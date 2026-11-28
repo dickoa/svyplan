@@ -271,11 +271,13 @@ print.svyplan_overlap <- function(x, ...) {
   .check_unused_dots(...)
   rot <- .overlap_rotation(x)
   respondent <- identical(.overlap_basis(x), "respondent")
-  cat(if (respondent) {
-    "Respondent overlap (planning, permanent attrition)\n\n"
-  } else {
-    "Rotation overlap (planning)\n\n"
-  })
+  cat(
+    if (respondent) {
+      "Respondent overlap (planning, permanent attrition)\n\n"
+    } else {
+      "Rotation overlap (planning)\n\n"
+    }
+  )
   cat(.fmt_rotation_header(rot))
   if (respondent) {
     cat(sprintf(
@@ -304,7 +306,8 @@ print.svyplan_overlap <- function(x, ...) {
   if (!is.null(visits) && !is.na(visits)) {
     cat(sprintf(
       "\n  %.3g visits per unit over a window of %d periods\n",
-      visits, attr(x, "window", exact = TRUE)
+      visits,
+      attr(x, "window", exact = TRUE)
     ))
   }
   invisible(x)
@@ -583,8 +586,8 @@ summary.svyplan_panel <- function(object, ...) {
       recruit = shown$recruit,
       n_resp = round(shown$head),
       n_in_sample = shown$in_sample,
-      waves = .fmt_panel_waves(object, brief = FALSE),
-      periods = .fmt_panel_period_table(object),
+      waves = .panel_waves_table(object),
+      periods = .panel_periods_table(object),
       composition = object$period_visits
     ),
     class = "summary.svyplan_panel"
@@ -619,11 +622,11 @@ print.summary.svyplan_panel <- function(x, ...) {
       "Waves alive at one period"
     }
   ))
-  print(x$waves, row.names = FALSE, right = FALSE)
+  print(.fmt_panel_columns(x$waves), row.names = FALSE, right = FALSE)
 
   if (!is.null(x$periods)) {
     cat(sprintf("\nBy period, %s start\n", plan$start))
-    print(x$periods, row.names = FALSE, right = FALSE)
+    print(.fmt_panel_columns(x$periods), row.names = FALSE, right = FALSE)
     cat("# $composition for the visits in sample at each period\n")
   }
   invisible(x)
@@ -655,12 +658,6 @@ print.summary.svyplan_panel <- function(x, ...) {
 }
 
 #' The plan evaluated at the whole units it would release
-#'
-#' Precision shown beside whole-unit counts is the precision of those
-#' counts, so the printed block describes one design. A count already whole
-#' is the plan itself. Should rounding up leave the plan's frame, the
-#' continuous plan is the one shown, and `whole` is `FALSE` so the block
-#' says so.
 #' @keywords internal
 #' @noRd
 .panel_operational <- function(x) {
@@ -683,22 +680,23 @@ print.summary.svyplan_panel <- function(x, ...) {
     return("")
   }
   whole <- .whole_count(.panel_recruit(x))
-  held <- if (identical(x$design, "fixed")) whole else whole * length(x$rotation)
+  held <- if (identical(x$design, "fixed")) {
+    whole
+  } else {
+    whole * length(x$rotation)
+  }
   sprintf(
     "whole units: %s %s hold %s, above N = %s, so these are continuous\n",
     .fmt_count_n(whole),
     if (identical(x$design, "fixed")) "issued" else "per period",
-    .fmt_count_n(held), .fmt_count_n(x$target$params$N)
+    .fmt_count_n(held),
+    .fmt_count_n(x$target$params$N)
   )
 }
 
 #' State the recruitment and what it leaves, in that order
 #'
-#' The two designs answer with different quantities, so the line names the
-#' quantity rather than printing a number a reader has to attribute. In the
-#' reverse direction the recruitment was supplied and may not reach the
-#' target, which the line says outright: a plan that misses is a fact about
-#' the plan and not a detail, so it stays on the printed line.
+#' A reverse-direction plan that misses the target says so on the printed line.
 #' @keywords internal
 #' @noRd
 .fmt_panel_headline <- function(x) {
@@ -776,11 +774,15 @@ print.summary.svyplan_panel <- function(x, ...) {
   )
   life <- length(x$rotation)
   if (life > x$n_cohorts) {
-    out <- paste0(out, sprintf(
-      "held: %s across %d cohorts, %d of them out of sample\n",
-      .fmt_count_n(round(.panel_shown(x)$recruit * life)), life,
-      life - x$n_cohorts
-    ))
+    out <- paste0(
+      out,
+      sprintf(
+        "held: %s across %d cohorts, %d of them out of sample\n",
+        .fmt_count_n(round(.panel_shown(x)$recruit * life)),
+        life,
+        life - x$n_cohorts
+      )
+    )
   }
   out
 }
@@ -799,7 +801,9 @@ print.summary.svyplan_panel <- function(x, ...) {
   k <- nrow(x$waves)
   sprintf(
     "complete histories: %s per period, the cohort at wave %d with all %d responses\n",
-    .fmt_count_n(round(.panel_shown(x)$wave[[k]])), k, k
+    .fmt_count_n(round(.panel_shown(x)$wave[[k]])),
+    k,
+    k
   )
 }
 
@@ -812,7 +816,9 @@ print.summary.svyplan_panel <- function(x, ...) {
     return("")
   }
   sprintf(
-    "life: %d periods (%s)\n", length(w), .fmt_rotation(w)
+    "life: %d periods (%s)\n",
+    length(w),
+    .fmt_rotation(w)
   )
 }
 
@@ -913,32 +919,50 @@ print.summary.svyplan_panel <- function(x, ...) {
 #' @keywords internal
 #' @noRd
 .fmt_panel_waves <- function(x, brief = FALSE) {
+  .fmt_panel_columns(.panel_waves_table(x, brief))
+}
+
+#' The wave table as numbers, read at the whole recruitment
+#' @keywords internal
+#' @noRd
+.panel_waves_table <- function(x, brief = FALSE) {
   w <- .panel_operational(x)$waves
-  out <- data.frame(
-    wave = w$wave,
-    retention = ifelse(is.na(w$retention), "", sprintf("%.3g", w$retention)),
-    n_resp = format(round(.panel_shown(x)$wave)),
-    se = sprintf("%.4g", w$se),
-    moe = sprintf("%.4g", w$moe),
-    stringsAsFactors = FALSE
-  )
-  if (brief) {
-    return(out)
+  out <- data.frame(wave = w$wave, retention = w$retention)
+  if (!brief) {
+    out$q <- w$q
+    out$loss <- w$loss_share
   }
-  out <- cbind(
-    out[c("wave", "retention")],
-    q = sprintf("%.4g", w$q),
-    loss = ifelse(is.na(w$loss_share), "", sprintf("%.3g", w$loss_share)),
-    out[c("n_resp", "se", "moe")],
-    stringsAsFactors = FALSE
-  )
-  if (!all(is.na(w$cv))) {
-    out$cv <- sprintf("%.3g", w$cv)
+  out$n_resp <- .panel_shown(x)$wave
+  out$se <- w$se
+  out$moe <- w$moe
+  if (!brief && !all(is.na(w$cv))) {
+    out$cv <- w$cv
   }
-  if (!is.null(w$expected_cases)) {
-    out$cases <- format(round(w$expected_cases))
+  if (!brief && !is.null(w$expected_cases)) {
+    out$cases <- w$expected_cases
   }
   out
+}
+
+#' Format a numeric panel table for printing
+#' @keywords internal
+#' @noRd
+.fmt_panel_columns <- function(d) {
+  fmt <- function(v, f) ifelse(is.na(v), "", sprintf(f, v))
+  counts <- c("n_resp", "entrants", "in_sample", "cases")
+  for (nm in names(d)) {
+    d[[nm]] <- switch(
+      nm,
+      retention = ,
+      loss = ,
+      cv = fmt(d[[nm]], "%.3g"),
+      q = ,
+      se = ,
+      moe = fmt(d[[nm]], "%.4g"),
+      if (nm %in% counts) format(round(d[[nm]])) else d[[nm]]
+    )
+  }
+  d
 }
 
 #' The table by period, on the display path
@@ -949,21 +973,28 @@ print.summary.svyplan_panel <- function(x, ...) {
 #' @keywords internal
 #' @noRd
 .fmt_panel_period_table <- function(x) {
+  d <- .panel_periods_table(x)
+  if (is.null(d)) NULL else .fmt_panel_columns(d)
+}
+
+#' The start-up table as numbers, read at the whole recruitment
+#' @keywords internal
+#' @noRd
+.panel_periods_table <- function(x) {
   if (is.null(x$periods)) {
     return(NULL)
   }
   l <- .panel_operational(x)$periods
   out <- data.frame(
     period = l$period,
-    entrants = format(round(l$n_entrants)),
-    in_sample = format(round(l$n_in_sample)),
-    n_resp = format(round(l$n_resp)),
-    se = sprintf("%.4g", l$se),
-    moe = sprintf("%.4g", l$moe),
-    stringsAsFactors = FALSE
+    entrants = l$n_entrants,
+    in_sample = l$n_in_sample,
+    n_resp = l$n_resp,
+    se = l$se,
+    moe = l$moe
   )
   if (!all(is.na(l$cv))) {
-    out$cv <- sprintf("%.3g", l$cv)
+    out$cv <- l$cv
   }
   out$equilibrium <- l$equilibrium
   out
@@ -992,9 +1023,7 @@ as.double.svyplan_panel <- function(x, ...) {
 #' @export
 as.integer.svyplan_panel <- function(x, ...) {
   .check_unused_dots(...)
-  # The assured count, when one was asked for, stays in $n_assured: which
-  # number to field is the planner's call and must not turn on whether an
-  # argument was set.
+  # Not $n_assured. Which count to field is the planner's call.
   .coerce_count(.whole_count(.panel_recruit(x)))
 }
 
@@ -1018,12 +1047,8 @@ as.data.frame.svyplan_panel <- function(
 
 #' Refuse in-place modification of a computed planning quantity
 #'
-#' These classes carry values and the quantities they were computed from, and
-#' a replacement changes the first while leaving the second: a doubled overlap
-#' still claiming its schedule, a design effect no longer the product of its
-#' components. Neither is a thing the package produces, so the assignment is
-#' named rather than performed. Arithmetic returns bare numerics for the same
-#' reason, and is the way to work with the values.
+#' A replacement would change the values and leave the quantities they were
+#' computed from, so the assignment is refused.
 #' @keywords internal
 #' @noRd
 .no_replacement <- function(what, from) {
@@ -1090,4 +1115,3 @@ as.data.frame.svyplan_panel <- function(
 `$<-.svyplan_df` <- function(x, name, value) {
   .no_replacement("design degrees of freedom", "design_df()")
 }
-

@@ -119,7 +119,7 @@ overlapping units, in \eqn{[0, 1]}.}
 round's sample, or \code{"independent"} for a retained panel topped up at
 each round by a fresh sample drawn independently of it from the whole
 frame. It changes only the finite population terms. See
-\code{\link[=prec_change]{prec_change()}}.}
+\link{overlap_model}.}
 
 \item{plan}{Optional \code{\link[=svyplan]{svyplan()}} object providing design defaults.}
 }
@@ -128,6 +128,8 @@ A \code{svyplan_power} object with components:
 \describe{
 \item{\code{n}}{Per-arm sample size (scalar or length-2).}
 \item{\code{power}}{Achieved power.}
+\item{\code{power_int}}{When the size was solved, the power at the whole
+per-group size that \code{print()} shows.}
 \item{\code{effect}}{DiD effect size.}
 \item{\code{type}}{\code{"did_prop"} or \code{"did_mean"}.}
 \item{\code{solved}}{Which quantity was solved for
@@ -257,7 +259,8 @@ Designing and Weighting Survey Samples}, 2nd ed. Springer. Chapter 4.
 }
 \seealso{
 \code{\link[=power_prop]{power_prop()}} for two-sample proportions, \code{\link[=power_mean]{power_mean()}} for
-two-sample means.
+two-sample means, \link{overlap_model} for the overlap model applied within
+each arm.
 
 Other power analysis functions:
 \code{\link[=power_mean]{power_mean()}},

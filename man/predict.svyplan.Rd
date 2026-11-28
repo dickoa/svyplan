@@ -62,8 +62,10 @@ A classic allocation reports \code{n} (the total), \code{se}, \code{moe}, \code{
 \code{rmoe} and \code{cost}, with \code{.max_domain_cv} when it has domains. A joint
 allocation reports \code{n}, \code{cost}, \code{objective_value} and \code{cv} when it has
 an objective, \code{.max_ratio} (the largest achieved over target ratio),
-\code{.n_fail} and \code{.feasible}. Given a list column \code{n}, the total is
-\code{total_n}.
+\code{.n_fail}, \code{.within_budget} and \code{.feasible}. \code{.within_budget} is
+\code{NA} when the assessment holds no budget. \code{.feasible} is \code{TRUE} when
+every target, bound and floor passes and the cost stays within the
+budget. Given a list column \code{n}, the total is \code{total_n}.
 }
 
 When \code{newdata} sets a target, \code{cv}, \code{moe}, \code{rmoe} or \code{power}, the
@@ -86,9 +88,10 @@ Valid parameters for \code{newdata} by object type:
 \item \strong{\code{n_mean}}: \code{var}, \code{mu}, \code{moe}, \code{rmoe}, \code{cv}, \code{alpha}, \code{N}, \code{deff},
 \code{resp_rate}, \code{eligibility_rate}, \code{eligible_per_unit}, \code{df}
 \item \strong{\code{n_ratio}}: \code{r}, \code{cv_num}, \code{cv_den}, \code{component_cor}, \code{moe}, \code{rmoe},
-\code{cv}, \code{alpha}, \code{N}, \code{deff}, \code{resp_rate}, \code{eligibility_rate}, \code{df}
+\code{cv}, \code{alpha}, \code{N}, \code{deff}, \code{resp_rate}, \code{eligibility_rate},
+\code{eligible_per_unit}, \code{df}
 \item \strong{\code{n_change}}: \code{moe}, \code{rmoe}, \code{cv}, \code{alpha}, \code{N}, \code{deff}, \code{resp_rate},
-\code{eligibility_rate}, \code{df}, \code{ratio}, \code{overlap}, \code{overlap_cor}, and \code{change} on
+\code{eligibility_rate}, \code{eligible_per_unit}, \code{df}, \code{ratio}, \code{overlap}, \code{overlap_cor}, and \code{change} on
 the mean scale only, since two proportions or two ratios determine it.
 A ratio change also takes \code{cv_num}, \code{cv_den} and \code{component_cor}, one
 value per row applied to both occasions, but not \code{r}, a pair that a
@@ -97,7 +100,7 @@ values the result was built from, so vary the design rather than the
 estimand. Sweeping \code{overlap} and \code{overlap_cor}
 is what prices a rotation against a fresh sample each round.
 \item \strong{\code{n_pooled}}: \code{moe}, \code{rmoe}, \code{cv}, \code{alpha}, \code{N}, \code{deff}, \code{resp_rate},
-\code{eligibility_rate}, \code{df}, \code{mu} on the mean scale, \code{r}, \code{cv_num},
+\code{eligibility_rate}, \code{eligible_per_unit}, \code{df}, \code{mu} on the mean scale, \code{r}, \code{cv_num},
 \code{cv_den} and \code{component_cor} on the ratio scale, and \code{occasions} only where
 the overlap and correlation are flat across lags, a shaped profile being
 a statement about a horizon that changing the horizon would contradict.
@@ -138,17 +141,18 @@ constrained allocation varies other controls, described below.
 \code{eligibility_rate}, \code{eligible_per_unit}, \code{df}. A result that solved for
 \code{p} varies the target it solved from, \code{cv} or \code{rmoe}, in place of \code{p}.
 \item \strong{\code{prec_mean}}: \code{var}, \code{n}, \code{mu}, \code{alpha}, \code{N}, \code{deff}, \code{resp_rate},
-\code{eligibility_rate}, \code{eligible_per_unit}, \code{df}. A result that solved for \code{mu} varies \code{cv} in
-place of \code{mu}.
+\code{eligibility_rate}, \code{eligible_per_unit}, \code{df}. A result that solved for
+\code{mu} varies the target it solved from, \code{cv} or \code{rmoe}, in place of \code{mu}.
 \item \strong{\code{prec_ratio}}: \code{r}, \code{n}, \code{cv_num}, \code{cv_den}, \code{component_cor},
-\code{alpha}, \code{N}, \code{deff}, \code{resp_rate}, \code{eligibility_rate}, \code{df}
+\code{alpha}, \code{N}, \code{deff}, \code{resp_rate}, \code{eligibility_rate},
+\code{eligible_per_unit}, \code{df}
 \item \strong{\code{prec_change}}: \code{n} for both occasions, or \code{n1} and \code{n2} for each
 (not both forms), \code{alpha}, \code{N}, \code{deff}, \code{resp_rate}, \code{eligibility_rate},
-\code{df}, \code{overlap}, \code{overlap_cor}, \code{change} on the mean scale, and
+\code{eligible_per_unit}, \code{df}, \code{overlap}, \code{overlap_cor}, \code{change} on the mean scale, and
 \code{cv_num}, \code{cv_den} and \code{component_cor} on the ratio scale, each applied
 to both occasions.
 \item \strong{\code{prec_pooled}}: \code{n}, \code{alpha}, \code{N}, \code{deff}, \code{resp_rate},
-\code{eligibility_rate}, \code{df}, \code{mu} on the mean scale, and \code{r}, \code{cv_num},
+\code{eligibility_rate}, \code{eligible_per_unit}, \code{df}, \code{mu} on the mean scale, and \code{r}, \code{cv_num},
 \code{cv_den} and \code{component_cor} on the ratio scale. Where the
 overlap is the same at every lag, also \code{overlap}. Where the correlation
 is, also \code{overlap_cor}. Where both are, also \code{occasions}. \code{cor_decay}
@@ -260,7 +264,8 @@ pw <- power_prop(p1 = 0.30, p2 = 0.35, n = 500, power = NULL)
 predict(pw, data.frame(n = seq(100, 1000, 100)))
 
 # Cluster design: sensitivity to icc (homogeneity)
-cl <- n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000)
+cl <- n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000,
+                unit_relvar = (1 - 0.3) / 0.3)
 predict(cl, data.frame(icc = c(0.01, 0.03, 0.05, 0.10, 0.15)))
 
 # Indicator names repeated across domains: each domain is sized on its

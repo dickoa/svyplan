@@ -1,6 +1,10 @@
 test_that("allocation summary formatters label take columns at every stage", {
-  allocation <- data.frame(take_2_continuous = 3.5, take_2_field = 4,
-                           take_3_continuous = 9.2, take_3_field = 9)
+  allocation <- data.frame(
+    take_2_continuous = 3.5,
+    take_2_field = 4,
+    take_3_continuous = 9.2,
+    take_3_field = 9
+  )
   labels <- c("take_2 cont.", "take_2 field", "take_3 cont.", "take_3 field")
   expect_identical(names(.fmt_alloc_summary_table(allocation)), labels)
   expect_identical(names(.fmt_bethel_summary_table(allocation)), labels)
@@ -30,7 +34,9 @@ summary_alloc_cluster_frame <- function(domains = FALSE) {
     resp_rate_1 = c(0.95, 0.90),
     N_1 = c(1000, 2000)
   )
-  if (domains) out$region <- c("N", "S")
+  if (domains) {
+    out$region <- c("N", "S")
+  }
   out
 }
 
@@ -41,8 +47,19 @@ test_that("n_alloc summary evaluates the operational field design", {
   expect_s3_class(s, "summary.svyplan_alloc")
   expect_identical(
     names(s),
-    c("kind", "question", "method", "mode", "overall", "continuous",
-      "allocation", "precision", "bounds", "domains", "assumptions")
+    c(
+      "kind",
+      "question",
+      "method",
+      "mode",
+      "overall",
+      "continuous",
+      "allocation",
+      "precision",
+      "bounds",
+      "domains",
+      "assumptions"
+    )
   )
   expect_identical(s$kind, "design")
   expect_identical(s$mode, "n")
@@ -64,14 +81,17 @@ test_that("n_alloc summary evaluates the operational field design", {
   expect_equal(s$overall$design_df, as.double(design_df(x)))
   expect_identical(nrow(s$bounds), nrow(x$detail))
   expect_null(s$domains)
-  expect_true(all(vapply(s$allocation, function(z) {
-    is.numeric(z) || is.character(z)
-  }, logical(1L))))
+  expect_true(all(vapply(
+    s$allocation,
+    function(z) {
+      is.numeric(z) || is.character(z)
+    },
+    logical(1L)
+  )))
   expect_error(summary(x, digits = 3), "unused argument")
 
   compact <- capture.output(print(x))
-  expect_true(any(grepl("expected respondents = 960.4", compact,
-                        fixed = TRUE)))
+  expect_true(any(grepl("expected respondents = 960.4", compact, fixed = TRUE)))
 })
 
 test_that("n_alloc summary print is sectioned and fits an ordinary console", {
@@ -111,8 +131,7 @@ test_that("prec_alloc summary evaluates the supplied allocation exactly", {
 
   compact <- capture.output(print(x))
   expect_true(any(grepl("n = 1200.5 (3 strata)", compact, fixed = TRUE)))
-  expect_true(any(grepl("expected respondents = 960.7", compact,
-                        fixed = TRUE)))
+  expect_true(any(grepl("expected respondents = 960.7", compact, fixed = TRUE)))
 
   out <- capture.output(print(s))
   expect_match(out[1L], "Allocation precision summary")
@@ -187,10 +206,14 @@ test_that("active allocation bounds are named in the summary", {
 
 test_that("summary of a non-allocation result is not an allocation summary", {
   expect_s3_class(summary(n_prop(p = 0.3, moe = 0.05)), "summary.svyplan_n")
-  expect_s3_class(summary(n_pooled(var = 100, moe = 1, occasions = 4)),
-                  "summary.svyplan_n")
-  expect_false(inherits(summary(n_pooled(var = 100, moe = 1, occasions = 4)),
-                        "summary.svyplan_alloc"))
+  expect_s3_class(
+    summary(n_pooled(var = 100, moe = 1, occasions = 4)),
+    "summary.svyplan_n"
+  )
+  expect_false(inherits(
+    summary(n_pooled(var = 100, moe = 1, occasions = 4)),
+    "summary.svyplan_alloc"
+  ))
 })
 
 ## Eligibility rate and eligible units per unit are reported apart
@@ -213,10 +236,18 @@ test_that("a classic allocation shows the scope rate and the yield apart", {
 })
 
 test_that("the summary names a moe or rmoe target", {
-  f <- data.frame(stratum = c("A", "B"), N = c(1000, 2000), sd = c(1, 2),
-                  mean = c(5, 6))
-  expect_true(any(grepl("attaining moe = 0.1",
-                        capture.output(summary(n_alloc(f, moe = 0.1))))))
-  expect_true(any(grepl("attaining rmoe = 0.02",
-                        capture.output(summary(n_alloc(f, rmoe = 0.02))))))
+  f <- data.frame(
+    stratum = c("A", "B"),
+    N = c(1000, 2000),
+    sd = c(1, 2),
+    mean = c(5, 6)
+  )
+  expect_true(any(grepl(
+    "attaining moe = 0.1",
+    capture.output(summary(n_alloc(f, moe = 0.1)))
+  )))
+  expect_true(any(grepl(
+    "attaining rmoe = 0.02",
+    capture.output(summary(n_alloc(f, rmoe = 0.02)))
+  )))
 })

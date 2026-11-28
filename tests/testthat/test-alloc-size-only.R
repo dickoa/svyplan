@@ -7,10 +7,20 @@
 test_that("power allocation on a size measure needs no placeholder", {
   fr <- .size_frame()
   fr$alloc_measure <- fr$N
-  sized <- n_alloc(fr, n = 60, alloc = "power", alloc_q = 0.25,
-                   min_n_stratum = 15)
-  placeholder <- n_alloc(transform(fr, sd = 1, mean = 1), n = 60,
-                         alloc = "power", alloc_q = 0.25, min_n_stratum = 15)
+  sized <- n_alloc(
+    fr,
+    n = 60,
+    alloc = "power",
+    alloc_q = 0.25,
+    min_n_stratum = 15
+  )
+  placeholder <- n_alloc(
+    transform(fr, sd = 1, mean = 1),
+    n = 60,
+    alloc = "power",
+    alloc_q = 0.25,
+    min_n_stratum = 15
+  )
   expect_identical(sized$detail$n_int, c(26L, 19L, 15L))
   expect_identical(sized$detail$n_int, placeholder$detail$n_int)
   expect_equal(sized$detail$n, placeholder$detail$n)
@@ -20,8 +30,12 @@ test_that("the size measure defaults to N", {
   fr <- .size_frame()
   expect_equal(
     n_alloc(fr, n = 60, alloc = "power", alloc_q = 0.25)$detail$n,
-    n_alloc(transform(fr, alloc_measure = N), n = 60, alloc = "power",
-            alloc_q = 0.25)$detail$n
+    n_alloc(
+      transform(fr, alloc_measure = N),
+      n = 60,
+      alloc = "power",
+      alloc_q = 0.25
+    )$detail$n
   )
 })
 
@@ -29,11 +43,22 @@ test_that("the response and design-effect adjustment stays in the weights", {
   fr <- .size_frame()
   rates <- c(0.9, 0.6, 0.8)
   deffs <- c(1.2, 2, 1.5)
-  sized <- n_alloc(fr, n = 300, alloc = "power", alloc_q = 0.5,
-                   resp_rate = rates, deff = deffs)
-  placeholder <- n_alloc(transform(fr, sd = 1, mean = 1), n = 300,
-                         alloc = "power", alloc_q = 0.5,
-                         resp_rate = rates, deff = deffs)
+  sized <- n_alloc(
+    fr,
+    n = 300,
+    alloc = "power",
+    alloc_q = 0.5,
+    resp_rate = rates,
+    deff = deffs
+  )
+  placeholder <- n_alloc(
+    transform(fr, sd = 1, mean = 1),
+    n = 300,
+    alloc = "power",
+    alloc_q = 0.5,
+    resp_rate = rates,
+    deff = deffs
+  )
   expect_equal(sized$detail$n, placeholder$detail$n)
   expect_false(isTRUE(all.equal(
     sized$detail$n,
@@ -48,8 +73,13 @@ test_that("proportional allocation needs no variance", {
 })
 
 test_that("a size-only result reports no precision", {
-  x <- n_alloc(.size_frame(), n = 60, alloc = "power", alloc_q = 0.25,
-               min_n_stratum = 15)
+  x <- n_alloc(
+    .size_frame(),
+    n = 60,
+    alloc = "power",
+    alloc_q = 0.25,
+    min_n_stratum = 15
+  )
   expect_identical(c(x$se, x$moe, x$cv), rep(NA_real_, 3))
   expect_true(all(is.na(x$detail[c(".se", ".moe", ".cv", ".share")])))
   expect_identical(c(x$operational$se, x$operational$cv), rep(NA_real_, 2))
@@ -71,8 +101,11 @@ test_that("a size-only result reports no precision", {
 
 test_that("a size-only cluster allocation reports no precision either", {
   cl <- data.frame(
-    stratum = c("A", "B"), N = c(4e5, 1e5), N_1 = c(800, 200),
-    take_2 = 20, icc_1 = 0.05
+    stratum = c("A", "B"),
+    N = c(4e5, 1e5),
+    N_1 = c(800, 200),
+    take_2 = 20,
+    icc_1 = 0.05
   )
   x <- n_alloc(cl, n = 600, alloc = "proportional")
   expect_identical(x$detail$n_1_int, c(24L, 6L))
@@ -82,17 +115,28 @@ test_that("a size-only cluster allocation reports no precision either", {
 
 test_that("precision targets and variance rules still need a variance", {
   fr <- .size_frame()
-  expect_error(n_alloc(fr, cv = 0.05, alloc = "proportional"),
-               "precision or 'budget' target needs 'sd', 'var' or 'p'")
-  expect_error(n_alloc(fr, budget = 100, alloc = "power"),
-               "precision or 'budget' target needs 'sd', 'var' or 'p'")
-  expect_error(n_alloc(fr, n = 60),
-               "alloc = \"neyman\" needs 'sd', 'var' or 'p'")
-  expect_error(n_alloc(fr, n = 60, alloc = "optimal"),
-               "alloc = \"optimal\" needs 'sd', 'var' or 'p'")
   expect_error(
-    n_alloc(transform(fr, alloc_measure = c(1, -1, 1)), n = 60,
-            alloc = "power"),
+    n_alloc(fr, cv = 0.05, alloc = "proportional"),
+    "precision or 'budget' target needs 'sd', 'var' or 'p'"
+  )
+  expect_error(
+    n_alloc(fr, budget = 100, alloc = "power"),
+    "precision or 'budget' target needs 'sd', 'var' or 'p'"
+  )
+  expect_error(
+    n_alloc(fr, n = 60),
+    "alloc = \"neyman\" needs 'sd', 'var' or 'p'"
+  )
+  expect_error(
+    n_alloc(fr, n = 60, alloc = "optimal"),
+    "alloc = \"optimal\" needs 'sd', 'var' or 'p'"
+  )
+  expect_error(
+    n_alloc(
+      transform(fr, alloc_measure = c(1, -1, 1)),
+      n = 60,
+      alloc = "power"
+    ),
     "'alloc_measure' must contain one positive finite value per stratum"
   )
 })

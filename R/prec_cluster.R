@@ -16,9 +16,9 @@
 #'   rejected.
 #' @param icc Numeric vector of stage homogeneities of length `stages - 1`, or
 #'   a `svyplan_varcomp` object.
-#' @param unit_relvar Unit relvariance, default 1. Required beside a
-#'   `svyplan_varcomp` backed out of a design effect and refused beside one
-#'   estimated from data. See [n_cluster()].
+#' @param unit_relvar Unit relvariance, as in [n_cluster()]. Without it, or
+#'   a `svyplan_varcomp` estimated from data, `$cv` is `NA`. Refused beside
+#'   a `svyplan_varcomp` estimated from data.
 #' @param var_ratio Ratio of stage component unit variance to the analysis
 #'   variable's unit variance, default 1. A scalar supplies stage 1 and derives
 #'   deeper ratios via `k_s = k_{s-1} * (1 - icc_{s-1})`. In a vector, an `NA`
@@ -50,7 +50,7 @@
 #'
 #' @return A `svyplan_prec` object with `type = "cluster"` and components
 #'   `$se`, `$moe`, and `$cv`. In the single-indicator method, only `$cv` is
-#'   computable (`$se` and `$moe` are `NA`). With an indicator data frame,
+#'   computable (`$se` and `$moe` are `NA`), and only with `unit_relvar`. With an indicator data frame,
 #'   per-indicator precision is in `$detail` (`.se`, `.moe`, `.rmoe`, `.cv`).
 #'   `$params` stores the stage response rates as `resp_rate_1`, ...,
 #'   `resp_rate_{S-1}` and `resp_rate`, the names the allocation frames use.
@@ -78,18 +78,19 @@
 #'   multi-indicator precision.
 #'
 #' @examples
-#' # Direct usage: 2-stage, 3-stage, and 4-stage
-#' prec_cluster(c(50, 12), icc = 0.05)
-#' prec_cluster(c(50, 12, 8), icc = c(0.01, 0.05))
-#' prec_cluster(c(15, 5, 4, 8), icc = c(0.01, 0.03, 0.06))
+#' # Direct usage: 2-stage, 3-stage, and 4-stage, for a proportion near 0.3
+#' rv <- (1 - 0.3) / 0.3
+#' prec_cluster(c(50, 12), icc = 0.05, unit_relvar = rv)
+#' prec_cluster(c(50, 12, 8), icc = c(0.01, 0.05), unit_relvar = rv)
+#' prec_cluster(c(15, 5, 4, 8), icc = c(0.01, 0.03, 0.06), unit_relvar = rv)
 #'
 #' # Round-trip from n_cluster
-#' res <- n_cluster(c(500, 50), icc = 0.05, cv = 0.05)
+#' res <- n_cluster(c(500, 50), icc = 0.05, cv = 0.05, unit_relvar = rv)
 #' prec_cluster(res)
-#' prec_cluster(res$operational$n, icc = 0.05)
+#' prec_cluster(res$operational$n, icc = 0.05, unit_relvar = rv)
 #'
 #' # Stage finite population correction (auto-enabled when N is supplied)
-#' prec_cluster(c(12, 20), icc = 0.05, N = c(16, 2400))
+#' prec_cluster(c(12, 20), icc = 0.05, N = c(16, 2400), unit_relvar = rv)
 #'
 #' # Several indicators under one 2-stage allocation
 #' indicators <- data.frame(
@@ -146,6 +147,19 @@ prec_cluster.default <- function(
       call. = FALSE
     )
   }
+  if (inherits(x, "svyplan_varcomp")) {
+    stop(
+      "a varcomp() result goes to 'icc', with the stage sizes as 'n', as in prec_cluster(n = c(50, 12), icc = vc)",
+      call. = FALSE
+    )
+  }
+  unnamed <- !nzchar(names(dots) %||% rep("", length(dots)))
+  if (any(unnamed)) {
+    stop(
+      "prec_cluster() takes the stage sizes first or as 'n', and every other input by name, as in prec_cluster(c(50, 12), icc = 0.05)",
+      call. = FALSE
+    )
+  }
   if (!is.null(x)) {
     if (!is.null(n)) {
       stop(
@@ -159,23 +173,37 @@ prec_cluster.default <- function(
   fpc <- match.arg(fpc)
   n_len <- if (is.numeric(n)) length(n) else NULL
   plan <- .plan_for_cluster_mode(plan, FALSE, fpc, stages = n_len)
-  plan <- .check_varcomp_components(icc, unit_relvar, var_ratio, plan,
-                                    "prec_cluster()")
-  .check_relvar_identified(
+  plan <- .check_varcomp_components(
     icc,
-    !is.null(unit_relvar) || "unit_relvar" %in% names(plan$defaults),
+    unit_relvar,
+    var_ratio,
+    plan,
     "prec_cluster()"
   )
-  .plan <- .merge_plan_args(plan, prec_cluster.default, match.call(), environment())
-  if (!is.null(.plan)) return(do.call(prec_cluster.default, c(.plan, dots)))
+  .plan <- .merge_plan_args(
+    plan,
+    prec_cluster.default,
+    match.call(),
+    environment()
+  )
+  if (!is.null(.plan)) {
+    return(do.call(prec_cluster.default, c(.plan, dots)))
+  }
   .check_unused_dots(...)
+  relvar_given <- .relvar_given(unit_relvar, icc)
 
   if (!is.numeric(n) || length(n) < 2L) {
     stop("'n' must be a numeric vector of length >= 2", call. = FALSE)
   }
-  if (anyNA(n)) stop("'n' must not contain NA values", call. = FALSE)
-  if (any(!is.finite(n))) stop("'n' must contain only finite values", call. = FALSE)
-  if (any(n <= 0)) stop("all elements of 'n' must be positive", call. = FALSE)
+  if (anyNA(n)) {
+    stop("'n' must not contain NA values", call. = FALSE)
+  }
+  if (any(!is.finite(n))) {
+    stop("'n' must contain only finite values", call. = FALSE)
+  }
+  if (any(n <= 0)) {
+    stop("all elements of 'n' must be positive", call. = FALSE)
+  }
   n <- .reorder_n_vec(n)
   stages <- length(n)
   stage_nms <- .stage_names(stages, names(n))
@@ -205,7 +233,9 @@ prec_cluster.default <- function(
         call. = FALSE
       )
     }
-    if (!is.null(pop)) .check_stage_fpc_varcomp(vc)
+    if (!is.null(pop)) {
+      .check_stage_fpc_varcomp(vc)
+    }
     icc <- vc$icc
     var_ratio <- vc$var_ratio
     if (!is.na(vc$unit_relvar)) unit_relvar <- vc$unit_relvar
@@ -231,18 +261,25 @@ prec_cluster.default <- function(
   rates <- resp_vec
   rates[stages] <- rates[stages] * yield
   rate_label <- paste(
-    c("resp_rate", if (eligibility_rate != 1) "eligibility_rate",
-      if (eligible_per_unit != 1) "eligible_per_unit"),
+    c(
+      "resp_rate",
+      if (eligibility_rate != 1) "eligibility_rate",
+      if (eligible_per_unit != 1) "eligible_per_unit"
+    ),
     collapse = " * "
   )
   for (s in 2L:stages) {
     .check_expected_take(
-      n[[s]], rates[s], stage_nms[s],
+      n[[s]],
+      rates[s],
+      stage_nms[s],
       if (s == stages) rate_label else sprintf("resp_rate[%d]", s)
     )
   }
 
-  if (!is.null(pop)) .check_stage_sizes(n, pop, stage_nms)
+  if (!is.null(pop)) {
+    .check_stage_sizes(n, pop, stage_nms)
+  }
 
   R_mat <- .stage_R_matrix(icc, unit_relvar, var_ratio)
   rates_mat <- matrix(rates, nrow = 1L)
@@ -251,22 +288,33 @@ prec_cluster.default <- function(
 
   names(icc) <- paste0("icc_", seq_len(stages - 1L))
   names(var_ratio) <- paste0("var_ratio_", seq_len(stages - 1L))
+  if (!relvar_given) {
+    cv_val <- NA_real_
+  }
   params <- list(
     n = n,
     icc = icc,
-    unit_relvar = unit_relvar,
+    unit_relvar = if (relvar_given) unit_relvar,
     var_ratio = var_ratio,
     resp_rate = .name_stage_resp_rate(resp_vec),
     stages = stages
   )
-  if (eligibility_rate != 1) params$eligibility_rate <- eligibility_rate
-  if (eligible_per_unit != 1) params$eligible_per_unit <- eligible_per_unit
-  if (!is.null(stage_cost)) params$stage_cost <- stage_cost
+  if (eligibility_rate != 1) {
+    params$eligibility_rate <- eligibility_rate
+  }
+  if (eligible_per_unit != 1) {
+    params$eligible_per_unit <- eligible_per_unit
+  }
+  if (!is.null(stage_cost)) {
+    params$stage_cost <- stage_cost
+  }
   if (!is.null(pop)) {
     params$fpc <- "stage"
     params$N <- pop$N
   }
-  if (anyNA(var_ratio_input)) params$var_ratio_input <- var_ratio_input
+  if (anyNA(var_ratio_input)) {
+    params$var_ratio_input <- var_ratio_input
+  }
 
   .new_svyplan_prec(
     se = NA_real_,
@@ -307,10 +355,18 @@ prec_cluster.svyplan_cluster <- function(x, ...) {
     prec_cluster.default,
     .roundtrip_args(args, dots, prec_cluster.default)
   )
-  if (!is.null(p$budget)) out$params$budget <- p$budget
-  if (!is.null(p$stage_n)) out$params$stage_n <- p$stage_n
-  if (!is.null(p$fixed_cost)) out$params$fixed_cost <- p$fixed_cost
-  if (!is.null(p[["control"]])) out$params$control <- p[["control"]]
+  if (!is.null(p$budget)) {
+    out$params$budget <- p$budget
+  }
+  if (!is.null(p$stage_n)) {
+    out$params$stage_n <- p$stage_n
+  }
+  if (!is.null(p$fixed_cost)) {
+    out$params$fixed_cost <- p$fixed_cost
+  }
+  if (!is.null(p[["control"]])) {
+    out$params$control <- p[["control"]]
+  }
   if (field) out else .mark_continuous_optimum(out, dots)
 }
 
@@ -319,7 +375,9 @@ prec_cluster.svyplan_cluster <- function(x, ...) {
 #' @noRd
 .check_prec_cluster_indicator_args <- function(n, icc, unit_relvar, var_ratio) {
   cols <- c(
-    n = "n_1", icc = "icc_1", unit_relvar = "unit_relvar",
+    n = "n_1",
+    icc = "icc_1",
+    unit_relvar = "unit_relvar",
     var_ratio = "var_ratio_1"
   )
   supplied <- !vapply(
@@ -327,7 +385,9 @@ prec_cluster.svyplan_cluster <- function(x, ...) {
     is.null,
     logical(1L)
   )
-  if (any(supplied)) .stop_carried_by_column(names(cols)[supplied], cols)
+  if (any(supplied)) {
+    .stop_carried_by_column(names(cols)[supplied], cols)
+  }
   invisible(TRUE)
 }
 
@@ -345,8 +405,9 @@ prec_cluster.svyplan_cluster <- function(x, ...) {
     }
     if ("resp_rate" %in% names(tgt)) tgt$resp_rate <- NA_real_
   }
-  if ("eligible_per_unit" %in% names(dots) &&
-      "eligible_per_unit" %in% names(tgt)) {
+  if (
+    "eligible_per_unit" %in% names(dots) && "eligible_per_unit" %in% names(tgt)
+  ) {
     tgt$eligible_per_unit <- NA_real_
   }
   tgt$cv <- NULL
@@ -381,7 +442,10 @@ prec_cluster.svyplan_cluster <- function(x, ...) {
     eligible_per_unit = x$params[["eligible_per_unit"]] %||% 1
   )
   allowed <- c(
-    "stage_cost", "domains", "resp_rate", "eligibility_rate",
+    "stage_cost",
+    "domains",
+    "resp_rate",
+    "eligibility_rate",
     "eligible_per_unit"
   )
   dot_names <- names(dots) %||% rep("", length(dots))
@@ -398,9 +462,12 @@ prec_cluster.svyplan_cluster <- function(x, ...) {
     args$stage_cost <- override_cost
   }
   if ("domains" %in% names(dots)) {
-    if (!is.null(dots$domains) &&
-        (!is.character(dots$domains) || anyNA(dots$domains) ||
-         any(!dots$domains %in% names(tgt)))) {
+    if (
+      !is.null(dots$domains) &&
+        (!is.character(dots$domains) ||
+          anyNA(dots$domains) ||
+          any(!dots$domains %in% names(tgt)))
+    ) {
       stop("'domains' must name columns in indicators", call. = FALSE)
     }
     args$domain_cols <- dots$domains %||% character(0)
@@ -417,8 +484,16 @@ prec_cluster.svyplan_cluster <- function(x, ...) {
     args$eligible_per_unit <- dots$eligible_per_unit
   }
   res <- do.call(.prec_multi_cluster, args)
-  for (p in c("budget", "stage_n", "joint", "allocation", "fixed_cost",
-              "min_n_domain", "mode", "control")) {
+  for (p in c(
+    "budget",
+    "stage_n",
+    "joint",
+    "allocation",
+    "fixed_cost",
+    "min_n_domain",
+    "mode",
+    "control"
+  )) {
     if (!is.null(x$params[[p]])) res$params[[p]] <- x$params[[p]]
   }
   res$params$cv_target <- x$indicators$cv

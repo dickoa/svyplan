@@ -42,20 +42,35 @@ test_that("n_mean -> prec_mean -> n_mean with deff and FPC", {
 })
 
 test_that("n_cluster -> prec_cluster round-trip", {
-  s1 <- n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000)
+  s1 <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    budget = 100000,
+    unit_relvar = 1
+  )
   p1 <- prec_cluster(s1)
   expect_equal(unname(p1$cv), unname(s1$cv), tolerance = 1e-6)
 })
 
 test_that("n_cluster -> prec_cluster -> n_cluster round-trip", {
-  s1 <- n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000)
+  s1 <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    budget = 100000,
+    unit_relvar = 1
+  )
   p1 <- prec_cluster(s1)
   s2 <- n_cluster(p1)
   expect_equal(unname(s2$cv), unname(s1$cv), tolerance = 1e-4)
 })
 
 test_that("n_cluster 3-stage -> prec_cluster round-trip", {
-  s1 <- n_cluster(stage_cost = c(500, 100, 50), icc = c(0.01, 0.05), cv = 0.05)
+  s1 <- n_cluster(
+    stage_cost = c(500, 100, 50),
+    icc = c(0.01, 0.05),
+    cv = 0.05,
+    unit_relvar = 1
+  )
   p1 <- prec_cluster(s1)
   expect_equal(unname(p1$cv), unname(s1$cv), tolerance = 1e-6)
 })
@@ -158,7 +173,12 @@ test_that("prec_multi rejects non-multi svyplan_n", {
 })
 
 test_that("prec_cluster.svyplan_cluster round-trip preserves icc", {
-  s1 <- n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000)
+  s1 <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    budget = 100000,
+    unit_relvar = 1
+  )
   expect_no_error(prec_cluster(s1))
 })
 
@@ -300,10 +320,19 @@ test_that("round-trip methods honor ... overrides", {
   m2 <- prec_mean(var = 100, n = xm$n, resp_rate = 0.8)
   expect_equal(m1$se, m2$se)
 
-  cl <- n_cluster(cv = 0.05, icc = 0.05, unit_relvar = 1,
-                  stage_cost = c(500, 50))
+  cl <- n_cluster(
+    cv = 0.05,
+    icc = 0.05,
+    unit_relvar = 1,
+    stage_cost = c(500, 50)
+  )
   c1 <- prec_cluster(cl, resp_rate = c(0.9, 1))
-  c2 <- prec_cluster(n = cl$n, icc = 0.05, unit_relvar = 1, resp_rate = c(0.9, 1))
+  c2 <- prec_cluster(
+    n = cl$n,
+    icc = 0.05,
+    unit_relvar = 1,
+    resp_rate = c(0.9, 1)
+  )
   expect_equal(c1$cv, c2$cv)
 })
 

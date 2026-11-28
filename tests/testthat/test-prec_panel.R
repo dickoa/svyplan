@@ -14,7 +14,10 @@ test_that("a panel sized at a wave reports the target's precision there", {
   )) {
     for (w in seq_len(5L)) {
       plan <- n_panel(
-        target, retention = lfs_ret, resp_rate = lfs_rr, target_wave = w
+        target,
+        retention = lfs_ret,
+        resp_rate = lfs_rr,
+        target_wave = w
       )
       back <- prec_panel(plan)
       expect_equal(back$moe, target$moe, tolerance = 1e-9)
@@ -29,7 +32,10 @@ test_that("a panel sized at a wave reports the target's precision there", {
 test_that("a rotating period round-trips on the pooled sample", {
   target <- n_prop(p = 0.3, moe = 0.03)
   plan <- n_panel(
-    target, retention = lfs_ret, resp_rate = lfs_rr, design = "rotating"
+    target,
+    retention = lfs_ret,
+    resp_rate = lfs_rr,
+    design = "rotating"
   )
   back <- prec_panel(plan)
   expect_equal(back$moe, target$moe, tolerance = 1e-9)
@@ -54,7 +60,10 @@ test_that("the recruitment the target asks for reproduces the target", {
   target <- n_prop(p = 0.3, moe = 0.03)
   plan <- n_panel(target, retention = lfs_ret, resp_rate = lfs_rr)
   direct <- prec_panel(
-    plan$n_issued, target, retention = lfs_ret, resp_rate = lfs_rr
+    plan$n_issued,
+    target,
+    retention = lfs_ret,
+    resp_rate = lfs_rr
   )
   expect_equal(direct$moe, target$moe, tolerance = 1e-9)
   expect_equal(direct$waves$se, plan$waves$se, tolerance = 1e-12)
@@ -72,10 +81,18 @@ test_that("a smaller recruitment is a wider interval and a shortfall", {
 
 test_that("assurance in the reverse direction is the same requirement", {
   target <- prec_mean(var = 100, n = 1000)
-  plan <- n_panel(target, retention = lfs_ret, resp_rate = lfs_rr,
-                  assurance = 0.9)
+  plan <- n_panel(
+    target,
+    retention = lfs_ret,
+    resp_rate = lfs_rr,
+    assurance = 0.9
+  )
   direct <- prec_panel(
-    1500, target, retention = lfs_ret, resp_rate = lfs_rr, assurance = 0.9
+    1500,
+    target,
+    retention = lfs_ret,
+    resp_rate = lfs_rr,
+    assurance = 0.9
   )
   expect_equal(direct$n_assured, plan$n_assured, tolerance = 1e-12)
   expect_gt(direct$n_assured, 1500)
@@ -86,16 +103,23 @@ test_that("the direct form validates what n_panel validates", {
   expect_error(prec_panel(0, target, retention = 0.9), "single positive size")
   expect_error(prec_panel(-5, target, retention = 0.9), "single positive size")
   expect_error(
-    prec_panel(c(100, 200), target, retention = 0.9), "single positive size"
+    prec_panel(c(100, 200), target, retention = 0.9),
+    "single positive size"
   )
   expect_error(prec_panel(500, target, retention = 2), "conditional retention")
   expect_error(
-    prec_panel(500, target, retention = 0.9, design = "rotating",
-               target_wave = 2),
+    prec_panel(
+      500,
+      target,
+      retention = 0.9,
+      design = "rotating",
+      target_wave = 2
+    ),
     "does not apply to a rotating panel"
   )
   expect_error(
-    prec_panel(500, 1000, retention = 0.9), "must be a result from"
+    prec_panel(500, 1000, retention = 0.9),
+    "must be a result from"
   )
   expect_error(
     prec_panel(500, target, retention = 0.9, resp_rte = 0.8),
@@ -115,7 +139,9 @@ test_that("named overrides replace the stored assumptions", {
   # new one being solved.
   expect_equal(worse$n_issued, plan$n_issued, tolerance = 1e-12)
   expect_equal(
-    prec_panel(plan, resp_rate = 0.6)$waves$q[1L], 0.6, tolerance = 1e-12
+    prec_panel(plan, resp_rate = 0.6)$waves$q[1L],
+    0.6,
+    tolerance = 1e-12
   )
 })
 
@@ -130,17 +156,25 @@ test_that("design cannot be overridden on a stored panel", {
     "'design' cannot be overridden"
   )
   expect_error(
-    prec_panel(fixed, design = "rotating"), "whole issue to one cohort"
+    prec_panel(fixed, design = "rotating"),
+    "whole issue to one cohort"
   )
-  rot <- n_panel(target, retention = lfs_ret, resp_rate = lfs_rr,
-                 design = "rotating")
+  rot <- n_panel(
+    target,
+    retention = lfs_ret,
+    resp_rate = lfs_rr,
+    design = "rotating"
+  )
   expect_error(prec_panel(rot, design = "fixed"), "entrants per period")
   # Restating the same design is refused too: the argument is the stored
   # one's, and an override that happens to agree still reads as permission.
   expect_error(prec_panel(fixed, design = "fixed"), "cannot be overridden")
   # The reinterpretation stays available where the count has to be restated.
   direct <- prec_panel(
-    fixed$n_issued, target, retention = lfs_ret, resp_rate = lfs_rr,
+    fixed$n_issued,
+    target,
+    retention = lfs_ret,
+    resp_rate = lfs_rr,
     design = "rotating"
   )
   expect_identical(direct$design, "rotating")
@@ -161,8 +195,7 @@ test_that("a fixed wave row is that wave's estimate", {
   for (w in seq_len(5L)) {
     expect_equal(
       plan$waves$moe[w],
-      prec_prop(p = 0.3, n = plan$waves$n_resp[w], N = 50000,
-                deff = 1.2)$moe,
+      prec_prop(p = 0.3, n = plan$waves$n_resp[w], N = 50000, deff = 1.2)$moe,
       tolerance = 1e-12
     )
   }
@@ -171,10 +204,15 @@ test_that("a fixed wave row is that wave's estimate", {
 test_that("a rotating wave row is one cohort, and the headline is the pool", {
   target <- n_prop(p = 0.3, moe = 0.03)
   plan <- n_panel(
-    target, retention = lfs_ret, resp_rate = lfs_rr, design = "rotating"
+    target,
+    retention = lfs_ret,
+    resp_rate = lfs_rr,
+    design = "rotating"
   )
   expect_equal(
-    plan$se, prec_prop(p = 0.3, n = plan$n_resp)$se, tolerance = 1e-12
+    plan$se,
+    prec_prop(p = 0.3, n = plan$n_resp)$se,
+    tolerance = 1e-12
   )
   for (w in seq_len(5L)) {
     expect_equal(
@@ -206,12 +244,24 @@ test_that("the panel applies no response rate of its own on top of attrition", {
 })
 
 test_that("the round trip carries a rotation, and may change it", {
-  x <- n_panel(n_prop(p = 0.5, moe = 0.031), retention = c(0.9, 0.85, 0.9),
-               resp_rate = 0.75, design = "rotating", start = "immediate",
-               rotation = "2-2-2")
+  x <- n_panel(
+    n_prop(p = 0.5, moe = 0.031),
+    retention = c(0.9, 0.85, 0.9),
+    resp_rate = 0.75,
+    design = "rotating",
+    start = "immediate",
+    rotation = "2-2-2"
+  )
   back <- prec_panel(x)
-  for (f in c("n_entrants", "n_held", "rotation", "periods", "period_visits",
-              "waves", "se")) {
+  for (f in c(
+    "n_entrants",
+    "n_held",
+    "rotation",
+    "periods",
+    "period_visits",
+    "waves",
+    "se"
+  )) {
     expect_identical(back[[f]], x[[f]], label = f)
   }
   other <- prec_panel(x, rotation = "4")

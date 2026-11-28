@@ -44,18 +44,33 @@ test_that("a mean without df is unaffected", {
 })
 
 test_that("predict on a ratio keeps the object's own df, both directions", {
-  sized <- n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
-                   moe = 0.2, df = 12)
+  sized <- n_ratio(
+    r = 2,
+    cv_num = 1.1,
+    cv_den = 0.6,
+    component_cor = 0.7,
+    moe = 0.2,
+    df = 12
+  )
   grid <- predict(sized, data.frame(deff = c(1, 1.5)))
   expect_equal(grid$n[1L], sized$n, tolerance = 1e-10)
   expect_equal(grid$moe[1L], qt(0.975, 12) * grid$se[1L], tolerance = 1e-10)
 
-  prec <- prec_ratio(r = 2, n = 400, cv_num = 1.1, cv_den = 0.6,
-                     component_cor = 0.7, df = 12)
+  prec <- prec_ratio(
+    r = 2,
+    n = 400,
+    cv_num = 1.1,
+    cv_den = 0.6,
+    component_cor = 0.7,
+    df = 12
+  )
   prec_grid <- predict(prec, data.frame(n = c(400, 900)))
   expect_equal(prec_grid$moe[1L], prec$moe, tolerance = 1e-10)
-  expect_equal(prec_grid$moe[1L], qt(0.975, 12) * prec_grid$se[1L],
-               tolerance = 1e-10)
+  expect_equal(
+    prec_grid$moe[1L],
+    qt(0.975, 12) * prec_grid$se[1L],
+    tolerance = 1e-10
+  )
 })
 
 test_that("predict on an allocation keeps the fit's df", {
@@ -66,10 +81,20 @@ test_that("predict on an allocation keeps the fit's df", {
   jf <- data.frame(stratum = c("A", "B"), N = c(50000, 30000))
   ms <- data.frame(stratum = c("A", "B"), name = "y", p = c(0.3, 0.4))
   tg <- data.frame(name = "y", moe = 0.03)
-  floor_cost <- n_alloc_joint(jf, measures = ms, targets = tg,
-                        df = 5)$operational$cost
-  fit <- n_alloc_joint(jf, measures = ms, targets = tg, objective = "y",
-                 budget = 3 * floor_cost, df = 5)
+  floor_cost <- n_alloc_joint(
+    jf,
+    measures = ms,
+    targets = tg,
+    df = 5
+  )$operational$cost
+  fit <- n_alloc_joint(
+    jf,
+    measures = ms,
+    targets = tg,
+    objective = "y",
+    budget = 3 * floor_cost,
+    df = 5
+  )
   expect_equal(svyplan:::.budget_grid(fit, 3)[1], floor_cost)
   short <- suppressWarnings(predict(fit, data.frame(budget = floor_cost - 1)))
   expect_false(short$.feasible)
@@ -78,18 +103,55 @@ test_that("predict on an allocation keeps the fit's df", {
 test_that("df can be varied for change, pooled and allocation results", {
   change <- n_change(p = c(0.3, 0.35), moe = 0.03, df = 30)
   res <- predict(change, data.frame(df = c(20, 40)))
-  expect_equal(res$n1, c(n_change(p = c(0.3, 0.35), moe = 0.03, df = 20)$n[1],
-                         n_change(p = c(0.3, 0.35), moe = 0.03, df = 40)$n[1]))
+  expect_equal(
+    res$n1,
+    c(
+      n_change(p = c(0.3, 0.35), moe = 0.03, df = 20)$n[1],
+      n_change(p = c(0.3, 0.35), moe = 0.03, df = 40)$n[1]
+    )
+  )
   pooled <- n_pooled(p = 0.3, moe = 0.02, occasions = 3, df = 30)
   res <- predict(pooled, data.frame(df = c(20, 40)))
-  expect_equal(res$n, c(
-    n_pooled(p = 0.3, moe = 0.02, occasions = 3, df = 20)$n,
-    n_pooled(p = 0.3, moe = 0.02, occasions = 3, df = 40)$n
-  ))
+  expect_equal(
+    res$n,
+    c(
+      n_pooled(p = 0.3, moe = 0.02, occasions = 3, df = 20)$n,
+      n_pooled(p = 0.3, moe = 0.02, occasions = 3, df = 40)$n
+    )
+  )
   f <- data.frame(stratum = c("a", "b"), N = c(1000, 2000), p = c(0.2, 0.4))
   alloc <- n_alloc(f, n = 500, df = 30)
   res <- predict(alloc, data.frame(df = c(5, 40)))
-  expect_equal(res$moe, c(n_alloc(f, n = 500, df = 5)$moe,
-                          n_alloc(f, n = 500, df = 40)$moe))
+  expect_equal(
+    res$moe,
+    c(n_alloc(f, n = 500, df = 5)$moe, n_alloc(f, n = 500, df = 40)$moe)
+  )
   expect_equal(predict(alloc, data.frame(alpha = 0.05))$moe, alloc$moe)
+})
+
+test_that("a joint grid reads df = NA as no df", {
+  frame <- data.frame(
+    stratum = c("a", "b", "c"),
+    N = c(30, 40, 50),
+    unit_cost = c(1, 1, 2)
+  )
+  measures <- data.frame(
+    stratum = rep(frame$stratum, 2),
+    name = rep(c("a", "b"), each = 3),
+    mean = 1,
+    sd = c(1, 2, 4, 4, 2, 1)
+  )
+  fit <- n_alloc_joint(
+    frame,
+    measures,
+    targets = data.frame(name = "a", moe = 0.7, df = 3)
+  )
+  plain <- n_alloc_joint(
+    frame,
+    measures,
+    targets = data.frame(name = "a", moe = 0.7)
+  )
+  out <- predict(fit, data.frame(df = c(3, NA)))
+  expect_equal(out$n[2], plain$n, tolerance = 1e-10)
+  expect_true(out$.feasible[2])
 })

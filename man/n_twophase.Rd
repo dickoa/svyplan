@@ -191,7 +191,9 @@ fraction taken among those classified units is \code{nu / r_1}),
 \code{n_issued}, \code{n_resp} (its expected responding part), and
 \code{take_all}, which is \code{TRUE}
 for strata that were supplied pinned \strong{and} for those the
-allocator truncated at \code{r_1}.}
+allocator truncated at \code{r_1}. Only a supplied stratum is held at its
+whole pool in \code{operational}, and a truncated one can be fielded
+below it.}
 \item{\code{single_phase}}{The design that skips phase 1 and measures the
 variable of interest directly, as \code{c(n = , cv = , cost = )}, its
 whole-unit form \code{n_int}, \code{cv_int} and \code{cost_int} (the units the
@@ -208,8 +210,8 @@ the per-stratum \code{n_int}, and the \code{cost} and \code{cv} it actually
 achieves. It is the cheapest whole design that meets the target in
 cv mode, and the most precise one the budget buys in budget mode,
 over every whole phase-1 size (or the one \code{n_phase1} fixes) and every
-whole phase-2 size its pool allows. A \code{take_all} stratum takes its
-whole pool at every phase-1 size. A greedy design, rounded and then
+whole phase-2 size its pool allows. A stratum supplied as \code{take_all}
+takes its whole pool at every phase-1 size. A greedy design, rounded and then
 repaired a unit at a time, starts a search that solves the phase-2
 sizes exactly at each phase-1 size its bound cannot rule out. The
 search stops after 2,000 phase-1 sizes, and each exact solve after
@@ -225,7 +227,11 @@ operational \code{cv} is then \code{Inf}. With \code{assurance} set it also carr
 respondents arrive with that probability, \code{assured_phase1}, the
 phase-1 size at which the planned classified count \verb{r_1 n_phase1}
 arrives with that probability, \code{pool}, the expected classified units
-per stratum at that size, and \code{assured_cost}.}
+per stratum at that size, and \code{assured_cost}. \code{assured_feasible} is
+\code{FALSE}, with a warning, when \code{assured_phase1} exceeds a finite \code{N},
+and \code{pool} is then read at \code{N} units. It is also \code{FALSE} when a
+stratum's \code{assured} issue exceeds what a phase-1 census classifies
+in that stratum, since no phase-1 size reaches it.}
 \item{\code{params}}{Validated inputs, read back by \code{\link[=prec_twophase]{prec_twophase()}}. They
 include the design decisions a stratum table cannot express, so that
 \code{n_twophase(prec_twophase(fit))} rebuilds this problem rather than a

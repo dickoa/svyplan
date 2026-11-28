@@ -20,8 +20,11 @@
     B = B,
     P = P,
     lo = pmax(1, ceiling(lo_i / P - 1e-9)),
-    hi = pmin(floor(hi_i / P + 1e-9), N_psu,
-              .psu_room(prep$N_h[h], prep$N_psu_h[h], P)),
+    hi = pmin(
+      floor(hi_i / P + 1e-9),
+      N_psu,
+      .psu_room(prep$N_h[h], prep$N_psu_h[h], P)
+    ),
     pc = if (costed) rows$psu_cost else P,
     C = w2s2d * infl / (P * r),
     D = w2s2d * infl / N_fpc
@@ -37,7 +40,9 @@
   storage.mode(B) <- "double"
   eff <- B * rep(prep$stage_resp_mat[h, -1L], each = n)
   Q <- matrix(1, n, S)
-  for (s in (S - 1L):1L) Q[, s] <- Q[, s + 1L] * eff[, s]
+  for (s in (S - 1L):1L) {
+    Q[, s] <- Q[, s + 1L] * eff[, s]
+  }
   vr <- prep$var_ratio_mat[h, ]
   icc <- prep$icc_mat[h, ]
   R_h <- c(vr * icc, vr[S - 1L] * (1 - icc[S - 1L]))
@@ -48,11 +53,16 @@
     M <- M[seq_len(S - 1L)]
     keep <- 1 - pmin(1, eff / rep(M, each = n))
   }
-  inflation <- R_h[1L] * Q[, 1L] +
+  inflation <- R_h[1L] *
+    Q[, 1L] +
     drop((keep * Q[, -1L, drop = FALSE]) %*% R_h[-1L])
   psu_cost <- if (isTRUE(prep$has_stage_costs)) {
     cum <- B
-    if (S > 2L) for (s in 2L:(S - 1L)) cum[, s] <- cum[, s - 1L] * B[, s]
+    if (S > 2L) {
+      for (s in 2L:(S - 1L)) {
+        cum[, s] <- cum[, s - 1L] * B[, s]
+      }
+    }
     prep$cost_mat[h, 1L] + drop(cum %*% prep$cost_mat[h, -1L])
   } else {
     rep(NA_real_, n)
@@ -82,8 +92,20 @@
 #' larger take can need fewer PSUs to reach a size floor.
 #' @keywords internal
 #' @noRd
-.ms_enumerate <- function(prep, h, base, free, floor_t, caps, lo_i, hi_i,
-                          slack, costed, keep, limit) {
+.ms_enumerate <- function(
+  prep,
+  h,
+  base,
+  free,
+  floor_t,
+  caps,
+  lo_i,
+  hi_i,
+  slack,
+  costed,
+  keep,
+  limit
+) {
   S1 <- length(base)
   cost <- if (costed) prep$cost_mat[h, ] else NULL
   low <- ifelse(free, floor_t, base)
@@ -101,9 +123,14 @@
     A <- pc_of(t0)
     B <- pc_of(t1) - A
     P_other <- prod(t[-last])
-    v_max <- min(caps[last], floor(hi_i / P_other + 1e-9),
-                 floor((slack - A) / B + 1e-9))
-    if (!(v_max >= low[last])) return(TRUE)
+    v_max <- min(
+      caps[last],
+      floor(hi_i / P_other + 1e-9),
+      floor((slack - A) / B + 1e-9)
+    )
+    if (!(v_max >= low[last])) {
+      return(TRUE)
+    }
     from <- low[last]
     while (from <= v_max) {
       to <- min(v_max, from + 1e5 - 1)
@@ -113,7 +140,9 @@
       M <- M[keep(M), , drop = FALSE]
       if (nrow(M)) {
         n <<- n + nrow(M)
-        if (n > limit) return(FALSE)
+        if (n > limit) {
+          return(FALSE)
+        }
         out[[length(out) + 1L]] <<- M
       }
       from <- to + 1
@@ -121,17 +150,29 @@
     TRUE
   }
   walk <- function(t, j) {
-    if (j == last) return(block(t))
-    if (!free[j]) return(walk(t, j + 1L))
+    if (j == last) {
+      return(block(t))
+    }
+    if (!free[j]) {
+      return(walk(t, j + 1L))
+    }
     v <- low[j]
     repeat {
-      if (v > caps[j]) break
+      if (v > caps[j]) {
+        break
+      }
       t[j] <- v
       tt <- t
-      if (j < S1) tt[(j + 1L):S1] <- low[(j + 1L):S1]
+      if (j < S1) {
+        tt[(j + 1L):S1] <- low[(j + 1L):S1]
+      }
       P <- prod(tt)
-      if (P > hi_i) break
-      if (pc_of(tt) > slack) break
+      if (P > hi_i) {
+        break
+      }
+      if (pc_of(tt) > slack) {
+        break
+      }
       if (.ms_cost_floor(floor_cost, t, j, low, high, lo_i, hi_i) <= slack) {
         if (!walk(t, j + 1L)) return(FALSE)
       }
@@ -139,8 +180,12 @@
     }
     TRUE
   }
-  if (!walk(low, 1L)) return(NULL)
-  if (!length(out)) return(matrix(numeric(0), 0L, S1))
+  if (!walk(low, 1L)) {
+    return(NULL)
+  }
+  if (!length(out)) {
+    return(matrix(numeric(0), 0L, S1))
+  }
   do.call(rbind, out)
 }
 
@@ -162,8 +207,12 @@
   n <- length(t$P)
   len <- pmax(0, a_hi - a_lo + 1)
   total <- sum(len)
-  if (total == 0) return(integer(0))
-  if (total > 2e6) return(NULL)
+  if (total == 0) {
+    return(integer(0))
+  }
+  if (total > 2e6) {
+    return(NULL)
+  }
   id <- rep(seq_len(n), len)
   a <- a_lo[id] + sequence(len) - 1
   cost <- a * t$pc[id]
@@ -182,13 +231,28 @@
 #' cost.
 #' @keywords internal
 #' @noRd
-.alloc_whole_cluster_multistage <- function(prep, alloc, mode, cv, budget,
-                                            ...) {
+.alloc_whole_cluster_multistage <- function(
+  prep,
+  alloc,
+  mode,
+  cv,
+  budget,
+  ...
+) {
   w <- .alloc_whole_cluster_multistage_at(prep, alloc, mode, cv, budget, ...)
-  if (identical(mode, "budget") && identical(w$status, "infeasible") &&
-        isTRUE(w$min_cost <= budget * (1 + 1e-8))) {
-    w <- .alloc_whole_cluster_multistage_at(prep, alloc, mode, cv,
-                                            w$min_cost, ...)
+  if (
+    identical(mode, "budget") &&
+      identical(w$status, "infeasible") &&
+      isTRUE(w$min_cost <= budget * (1 + 1e-8))
+  ) {
+    w <- .alloc_whole_cluster_multistage_at(
+      prep,
+      alloc,
+      mode,
+      cv,
+      w$min_cost,
+      ...
+    )
   }
   w
 }
@@ -196,12 +260,23 @@
 #' The whole design search at one budget
 #' @keywords internal
 #' @noRd
-.alloc_whole_cluster_multistage_at <- function(prep, alloc, mode, cv, budget,
-                                               deff, resp_rate, lo_i, hi_i,
-                                               b_rule, max_nodes, gap = 0,
-                                               target_se = NULL,
-                                               incumbent = NULL,
-                                               state_limit = 2000L) {
+.alloc_whole_cluster_multistage_at <- function(
+  prep,
+  alloc,
+  mode,
+  cv,
+  budget,
+  deff,
+  resp_rate,
+  lo_i,
+  hi_i,
+  b_rule,
+  max_nodes,
+  gap = 0,
+  target_se = NULL,
+  incumbent = NULL,
+  state_limit = 2000L
+) {
   H <- length(prep$N_h)
   W <- .alloc_scope_N(prep) / sum(.alloc_scope_N(prep))
   r <- rep_len(resp_rate, H)
@@ -217,21 +292,39 @@
     }
   }
   room_total <- if (mode == "cv") se_goal^2 * (1 + 1e-12)
-  cap <- if (mode == "cv") (incumbent$cost %||% Inf) * (1 + 1e-9) else
+  cap <- if (mode == "cv") {
+    (incumbent$cost %||% Inf) * (1 + 1e-9)
+  } else {
     .budget_room(budget)
+  }
 
   empty <- function() {
-    if (is.null(incumbent)) return(refused())
-    list(status = "heuristic", reason = "pruning", a = incumbent$a,
-         b = incumbent$b)
+    if (is.null(incumbent)) {
+      return(refused())
+    }
+    list(
+      status = "heuristic",
+      reason = "pruning",
+      a = incumbent$a,
+      b = incumbent$b
+    )
   }
-  ## A budget refusal names the cheapest whole design. Found apart from the
-  ## pruning, it also checks the refusal: a cheapest design within the cap
-  ## means the pruning lost a design, which is not a proof of infeasibility.
+  ## The cheapest design is found apart from the pruning. One within the cap
+  ## means the pruning lost a design, not that the budget is infeasible.
   refused <- function() {
-    if (mode != "budget") return(list(status = "infeasible", a = NULL))
+    if (mode != "budget") {
+      return(list(status = "infeasible", a = NULL))
+    }
     least_cost <- .ms_cheapest_cost(
-      prep, least, terms_of, free_mat, floor_mat, b_rule, lo_i, hi_i, costed
+      prep,
+      least,
+      terms_of,
+      free_mat,
+      floor_mat,
+      b_rule,
+      lo_i,
+      hi_i,
+      costed
     )
     if (!is.na(least_cost) && least_cost <= cap) {
       return(list(status = "heuristic", reason = "pruning", a = NULL))
@@ -242,13 +335,20 @@
   terms_of <- function(h, B) {
     .ms_state_terms(prep, h, B, lo_i[h], hi_i[h], costed, w2s2d[h], r[h])
   }
-  least <- vapply(seq_len(H), function(h) {
-    low <- ifelse(free_mat[h, ], floor_mat[h, ], b_rule[h, ])
-    high <- ifelse(free_mat[h, ],
-                   .whole_caps(.cluster_take_caps(prep, h)), b_rule[h, ])
-    unit_cost <- if (costed) prep$cost_mat[h, ] else c(rep(0, length(low)), 1)
-    .ms_cost_floor(unit_cost, low, 0L, low, high, lo_i[h], hi_i[h])
-  }, 1)
+  least <- vapply(
+    seq_len(H),
+    function(h) {
+      low <- ifelse(free_mat[h, ], floor_mat[h, ], b_rule[h, ])
+      high <- ifelse(
+        free_mat[h, ],
+        .whole_caps(.cluster_take_caps(prep, h)),
+        b_rule[h, ]
+      )
+      unit_cost <- if (costed) prep$cost_mat[h, ] else c(rep(0, length(low)), 1)
+      .ms_cost_floor(unit_cost, low, 0L, low, high, lo_i[h], hi_i[h])
+    },
+    1
+  )
   vmin <- rep(0, H)
   states <- vector("list", H)
   for (pass in seq_len(20L)) {
@@ -271,20 +371,36 @@
         B <- B[fits(B), , drop = FALSE]
       } else {
         caps <- .whole_caps(.cluster_take_caps(prep, h))
-        B <- .ms_enumerate(prep, h, b_rule[h, ], free_mat[h, ], floor_mat[h, ],
-                           caps, lo_i[h], hi_i[h], slack, costed, fits, 1e6)
+        B <- .ms_enumerate(
+          prep,
+          h,
+          b_rule[h, ],
+          free_mat[h, ],
+          floor_mat[h, ],
+          caps,
+          lo_i[h],
+          hi_i[h],
+          slack,
+          costed,
+          fits,
+          1e6
+        )
         if (is.null(B)) return(list(status = "heuristic", reason = "listing"))
       }
       t <- terms_of(h, B)
-      if (!length(t$P)) return(empty())
+      if (!length(t$P)) {
+        return(empty())
+      }
       new_least <- if (mode == "cv") {
         min(.ms_need(t, room) * t$pc)
       } else {
         min(t$lo * t$pc)
       }
       new_vmin <- min(t$C / t$hi - t$D)
-      if (new_least > least[h] * (1 + 1e-12) ||
-          new_vmin > vmin[h] * (1 + 1e-12)) {
+      if (
+        new_least > least[h] * (1 + 1e-12) ||
+          new_vmin > vmin[h] * (1 + 1e-12)
+      ) {
         changed <- TRUE
       }
       least[h] <- max(least[h], new_least)
@@ -305,7 +421,9 @@
     if (is.null(keep) || length(keep) > state_limit) {
       return(list(status = "heuristic", reason = "frontier"))
     }
-    if (!length(keep)) return(empty())
+    if (!length(keep)) {
+      return(empty())
+    }
     t <- lapply(t, function(v) {
       if (is.matrix(v)) v[keep, , drop = FALSE] else v[keep]
     })
@@ -313,10 +431,22 @@
     t$hi <- ar$hi[keep]
     states[[h]] <- t
   }
-  result <- .ms_search(states, mode, se_goal, budget, prep, costed, max_nodes,
-                       gap, incumbent)
-  if (!is.null(incumbent) && is.null(result$a) &&
-      result$status %in% c("infeasible", "limit")) {
+  result <- .ms_search(
+    states,
+    mode,
+    se_goal,
+    budget,
+    prep,
+    costed,
+    max_nodes,
+    gap,
+    incumbent
+  )
+  if (
+    !is.null(incumbent) &&
+      is.null(result$a) &&
+      result$status %in% c("infeasible", "limit")
+  ) {
     return(empty())
   }
   if (identical(result$status, "infeasible") && is.null(result$a)) {
@@ -326,17 +456,19 @@
 }
 
 #' The cost of the cheapest whole design within the bounds, or NA
-#'
-#' The strata share only the budget, so the cheapest design takes each
-#' stratum's cheapest. A stratum's is listed under a cost cap that doubles
-#' from the pruning's lower bound `least[h]`. The listing keeps every take
-#' vector whose designs can cost less than the cap, so the first cap that
-#' lists one holds the cheapest. NA when a listing is too long or no cap
-#' finds a design.
 #' @keywords internal
 #' @noRd
-.ms_cheapest_cost <- function(prep, least, terms_of, free_mat, floor_mat,
-                              b_rule, lo_i, hi_i, costed) {
+.ms_cheapest_cost <- function(
+  prep,
+  least,
+  terms_of,
+  free_mat,
+  floor_mat,
+  b_rule,
+  lo_i,
+  hi_i,
+  costed
+) {
   total <- 0
   for (h in seq_len(length(least))) {
     found <- NA_real_
@@ -349,11 +481,24 @@
       B <- if (!any(free_mat[h, ])) {
         matrix(b_rule[h, ], nrow = 1L)
       } else {
-        .ms_enumerate(prep, h, b_rule[h, ], free_mat[h, ], floor_mat[h, ],
-                      .whole_caps(.cluster_take_caps(prep, h)), lo_i[h],
-                      hi_i[h], cap_h, costed, fits, 1e6)
+        .ms_enumerate(
+          prep,
+          h,
+          b_rule[h, ],
+          free_mat[h, ],
+          floor_mat[h, ],
+          .whole_caps(.cluster_take_caps(prep, h)),
+          lo_i[h],
+          hi_i[h],
+          cap_h,
+          costed,
+          fits,
+          1e6
+        )
       }
-      if (is.null(B)) return(NA_real_)
+      if (is.null(B)) {
+        return(NA_real_)
+      }
       B <- B[fits(B), , drop = FALSE]
       if (nrow(B)) {
         t <- terms_of(h, B)
@@ -362,7 +507,9 @@
       }
       cap_h <- cap_h * 2
     }
-    if (is.na(found)) return(NA_real_)
+    if (is.na(found)) {
+      return(NA_real_)
+    }
     total <- total + found
   }
   total
@@ -371,20 +518,39 @@
 #' The cheapest design for a target at the variance floor
 #' @keywords internal
 #' @noRd
-.ms_floor_design <- function(states, owner, vmin, se_goal, pc, C, D, lo, hi,
-                             max_nodes, state_limit = 2000L) {
+.ms_floor_design <- function(
+  states,
+  owner,
+  vmin,
+  se_goal,
+  pc,
+  C,
+  D,
+  lo,
+  hi,
+  max_nodes,
+  state_limit = 2000L
+) {
   H <- length(vmin)
   allow <- se_goal^2 * (1 + 1e-12) - sum(vmin)
-  if (allow < 0) return(list(status = "infeasible", a = NULL))
+  if (allow < 0) {
+    return(list(status = "infeasible", a = NULL))
+  }
   base <- C / hi - D - vmin[owner]
-  front <- list(excess = 0, cost = 0, pick = matrix(0L, 1L, 0L),
-                a = matrix(0, 1L, 0L))
+  front <- list(
+    excess = 0,
+    cost = 0,
+    pick = matrix(0L, 1L, 0L),
+    a = matrix(0, 1L, 0L)
+  )
   for (h in seq_len(H)) {
     rows <- list()
     for (j in which(owner == h & base <= allow)) {
       a_lo <- if (C[j] > 0) {
-        max(lo[j], ceiling(C[j] * hi[j] / (C[j] + (allow - base[j]) * hi[j]) -
-                             1e-9))
+        max(
+          lo[j],
+          ceiling(C[j] * hi[j] / (C[j] + (allow - base[j]) * hi[j]) - 1e-9)
+        )
       } else {
         lo[j]
       }
@@ -392,20 +558,28 @@
       if (a_top - a_lo + 1 > state_limit) {
         return(list(status = "heuristic", reason = "numerical"))
       }
-      if (a_lo > a_top) next
+      if (a_lo > a_top) {
+        next
+      }
       a <- seq(a_lo, a_top)
       rows[[length(rows) + 1L]] <- data.frame(
-        j = j, a = a, cost = a * pc[j],
+        j = j,
+        a = a,
+        cost = a * pc[j],
         excess = base[j] + C[j] * (hi[j] - a) / (a * hi[j])
       )
     }
-    if (!length(rows)) return(list(status = "infeasible", a = NULL))
+    if (!length(rows)) {
+      return(list(status = "infeasible", a = NULL))
+    }
     cand <- do.call(rbind, rows)
     cand <- cand[cand$excess <= allow, , drop = FALSE]
     pair <- expand.grid(f = seq_along(front$cost), k = seq_len(nrow(cand)))
     ex <- front$excess[pair$f] + cand$excess[pair$k]
     keep <- ex <= allow
-    if (!any(keep)) return(list(status = "infeasible", a = NULL))
+    if (!any(keep)) {
+      return(list(status = "infeasible", a = NULL))
+    }
     pair <- pair[keep, , drop = FALSE]
     ex <- ex[keep]
     cost <- front$cost[pair$f] + cand$cost[pair$k]
@@ -415,7 +589,8 @@
       return(list(status = "heuristic", reason = "numerical"))
     }
     front <- list(
-      excess = ex[nd], cost = cost[nd],
+      excess = ex[nd],
+      cost = cost[nd],
       pick = cbind(front$pick[pair$f[nd], , drop = FALSE], cand$j[pair$k[nd]]),
       a = cbind(front$a[pair$f[nd], , drop = FALSE], cand$a[pair$k[nd]])
     )
@@ -425,10 +600,19 @@
   B <- do.call(rbind, lapply(states, `[[`, "B"))
   cost <- front$cost[best]
   list(
-    a = front$a[best, ], b = B[pick, , drop = FALSE], status = "optimal",
-    search = list(family = "whole units", status = "optimal", bound = cost,
-                  gap = 0, nodes = 0, max_nodes = max_nodes,
-                  states = length(owner), kept = length(front$cost))
+    a = front$a[best, ],
+    b = B[pick, , drop = FALSE],
+    status = "optimal",
+    search = list(
+      family = "whole units",
+      status = "optimal",
+      bound = cost,
+      gap = 0,
+      nodes = 0,
+      max_nodes = max_nodes,
+      states = length(owner),
+      kept = length(front$cost)
+    )
   )
 }
 
@@ -437,8 +621,17 @@
 #' The problem shapes are those of `.alloc_whole_cluster()`.
 #' @keywords internal
 #' @noRd
-.ms_search <- function(states, mode, se_goal, budget, prep, costed,
-                       max_nodes, gap, incumbent) {
+.ms_search <- function(
+  states,
+  mode,
+  se_goal,
+  budget,
+  prep,
+  costed,
+  max_nodes,
+  gap,
+  incumbent
+) {
   H <- length(states)
   owner <- rep(seq_len(H), vapply(states, function(t) length(t$P), 1L))
   col <- function(name) unlist(lapply(states, `[[`, name), use.names = FALSE)
@@ -449,15 +642,29 @@
   hi <- col("hi")
   if (mode == "cv") {
     v_at_hi <- C / hi - D
-    lightest <- vapply(seq_len(H), function(h) {
-      i <- which(owner == h)
-      i[which.min(v_at_hi[i])]
-    }, 1L)
+    lightest <- vapply(
+      seq_len(H),
+      function(h) {
+        i <- which(owner == h)
+        i[which.min(v_at_hi[i])]
+      },
+      1L
+    )
     vmin <- v_at_hi[lightest]
     room <- se_goal^2 - sum(vmin)
     if (room <= 1e-12 * se_goal^2) {
-      return(.ms_floor_design(states, owner, vmin, se_goal, pc, C, D, lo, hi,
-                              max_nodes))
+      return(.ms_floor_design(
+        states,
+        owner,
+        vmin,
+        se_goal,
+        pc,
+        C,
+        D,
+        lo,
+        hi,
+        max_nodes
+      ))
     }
     m <- .whole_target_scale() / room
     g2 <- C * m
@@ -469,9 +676,17 @@
   } else {
     room <- .budget_room(budget)
     Dmax <- vapply(seq_len(H), function(h) max(D[owner == h]), 1)
-    q <- .whole_problem(0, C, .whole_budget_load(pc, room), 0, lo, hi,
-                        owner = owner,
-                        o0 = Dmax[owner] - D, g0 = 0)
+    q <- .whole_problem(
+      0,
+      C,
+      .whole_budget_load(pc, room),
+      0,
+      lo,
+      hi,
+      owner = owner,
+      o0 = Dmax[owner] - D,
+      g0 = 0
+    )
     grain <- 0
     offset <- -sum(Dmax)
   }
@@ -484,7 +699,8 @@
       cost_h <- incumbent$a[h] * incumbent$pc[h]
       var_h <- incumbent$C[h] / incumbent$a[h] - incumbent$D[h]
       need <- .ms_need(list(C = C[i], D = D[i], lo = lo[i]), var_h)
-      fits <- need <= hi[i] & need * pc[i] <= cost_h * (1 + 1e-12) &
+      fits <- need <= hi[i] &
+        need * pc[i] <= cost_h * (1 + 1e-12) &
         C[i] / need - D[i] <= var_h + 1e-12 * abs(var_h)
       best <- if (any(fits)) {
         k <- which(fits)[which.min((need * pc[i])[fits])]
@@ -500,9 +716,16 @@
     }
     if (isTRUE(start)) start <- .whole_plan(q, a0, branch = pick)
   }
-  r_s <- .whole_search(q, start = start, grain = grain, max_nodes = max_nodes,
-                       gap = gap)
-  if (is.null(r_s$x)) return(list(status = r_s$status, a = NULL))
+  r_s <- .whole_search(
+    q,
+    start = start,
+    grain = grain,
+    max_nodes = max_nodes,
+    gap = gap
+  )
+  if (is.null(r_s$x)) {
+    return(list(status = r_s$status, a = NULL))
+  }
   B <- do.call(rbind, lapply(states, `[[`, "B"))
   list(
     a = as.numeric(r_s$x),

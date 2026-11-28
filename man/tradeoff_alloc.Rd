@@ -58,9 +58,18 @@ whole designs, statuses and search bound mean what they mean in
 
 With \code{baseline = "continuous"} and slopes the fit reports as
 \code{"available"}, \code{estimated_allow_cv} is the first-order estimate from the
-frontier's normal: the priorities under the sum rule, and
-\verb{$optimization$objective_weights} under the worst rule. It is \code{NA}
-otherwise.
+frontier's normal, and it is \code{NA} otherwise. The normal is the priorities
+under the sum rule and \verb{$optimization$objective_weights} under the worst
+rule. A binding target whose variance is a fixed combination of the
+components' variances adds its multiplier to each component in that
+combination. Both comparisons leave out the moves that would shift a
+stratum at its bound or the total of a level held at its sample floor.
+The estimate is \code{NA} when the exchange would break such a
+target, as one on the estimate of \code{allow} does, and when the components'
+variances are linearly dependent, as an overall component and those of
+all its domains are. It is also \code{NA} when those moves leave the variance
+of \code{improve} or of \code{allow} unchanged to first order, as they do for a
+level held at its floor whose strata no other component or target uses.
 }
 \examples{
 frame <- data.frame(stratum = c("A", "B", "C"), N = c(4000, 3000, 2000),
@@ -80,4 +89,13 @@ tradeoff_alloc(fit, improve = "income@.overall",
 }
 \seealso{
 \code{\link[=n_alloc_joint]{n_alloc_joint()}}, \code{\link[=prec_alloc_joint]{prec_alloc_joint()}}
+
+Other stratified design functions:
+\code{\link[=merge_psus]{merge_psus()}},
+\code{\link[=n_alloc]{n_alloc()}},
+\code{\link[=n_alloc_joint]{n_alloc_joint()}},
+\code{\link[=prec_alloc]{prec_alloc()}},
+\code{\link[=prec_alloc_joint]{prec_alloc_joint()}},
+\code{\link[=strata_bound]{strata_bound()}}
 }
+\concept{stratified design functions}

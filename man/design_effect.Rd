@@ -26,7 +26,14 @@ design_effect(x = NULL, ...)
 
 \method{design_effect}{numeric}(x, ...)
 
-\method{design_effect}{svyplan_cluster}(x, ..., weights = NULL, strata = NULL, aux_r2 = NULL)
+\method{design_effect}{svyplan_cluster}(
+  x,
+  ...,
+  weights = NULL,
+  strata = NULL,
+  aux_r2 = NULL,
+  continuous = FALSE
+)
 
 \method{design_effect}{svyplan_prec}(x, ..., weights = NULL, strata = NULL, aux_r2 = NULL)
 
@@ -39,7 +46,7 @@ design_effect(x = NULL, ...)
   aux_r2 = NULL
 )
 
-\method{design_effect}{svyplan_alloc}(x, ..., weights = NULL, aux_r2 = NULL)
+\method{design_effect}{svyplan_alloc}(x, ..., weights = NULL, aux_r2 = NULL, continuous = FALSE)
 
 \method{design_effect}{svyplan_n}(x, ..., weights = NULL)
 }
@@ -86,6 +93,10 @@ stratification component. Supply all four for both.}
 \eqn{[0, 1)} between the survey variable and auxiliary calibration
 variables. Multiplies the design effect by \eqn{1 - R^2}. Avoid supplying
 this when variance or ICC inputs are already computed on residuals.}
+
+\item{continuous}{For an \code{\link[=n_cluster]{n_cluster()}} result, \code{TRUE} reads the continuous
+optimum. The default \code{FALSE} reads the field design that \code{print()} and
+\code{\link[=design_df]{design_df()}} describe.}
 }
 \value{
 A \code{svyplan_deff} object: a numeric scalar carrying the component
@@ -240,7 +251,8 @@ rest \code{NULL}.
 nothing about which design component it describes.
 
 \item \code{design_effect(svyplan_cluster)}: Read \code{icc}, \code{var_ratio}, and the stage takes from a
-\code{\link[=n_cluster]{n_cluster()}} or \code{\link[=prec_cluster]{prec_cluster()}} allocation. The takes are those that
+\code{\link[=n_cluster]{n_cluster()}} or \code{\link[=prec_cluster]{prec_cluster()}} allocation, the field design of an
+\code{\link[=n_cluster]{n_cluster()}} result unless \code{continuous = TRUE}. The takes are those that
 respond (including \code{eligibility_rate} and \code{eligible_per_unit} at the final
 stage), so the design effect and the \code{cv} describe one design. A plan
 sized from an \code{indicators} table has no single design effect and is
@@ -257,7 +269,9 @@ estimate. The stage takes are your design choice, so \code{take} (length
 \code{stages - 1}) must be supplied.
 
 \item \code{design_effect(svyplan_alloc)}: Read the planned allocation from an
-\code{\link[=n_alloc]{n_alloc()}} result. This returns the allocation's own variance ratio,
+\code{\link[=n_alloc]{n_alloc()}} result, at its whole counts and whole takes unless
+\code{continuous = TRUE}, as \code{print()} and \code{\link[=design_df]{design_df()}} do. This returns the allocation's own
+variance ratio,
 computed from the stratum sizes, takes, standard deviations, means and
 any per-stratum cluster factors, rather than a product of separate
 weighting and stratification approximations. An allocation from stratum
@@ -306,7 +320,8 @@ deff
 n_prop(p = 0.3, moe = 0.05, deff = deff)
 
 # Read the design features off an existing plan
-plan <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05)
+plan <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05,
+                  unit_relvar = (1 - 0.3) / 0.3)
 design_effect(plan)
 
 }

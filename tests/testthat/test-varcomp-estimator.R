@@ -26,12 +26,16 @@ test_that("each estimator's components reproduce its closed form", {
   expect_identical(expansion$estimator, "expansion")
   expect_identical(ratio$estimator, "ratio")
   for (design in list(c(8, 5), c(15, 3))) {
-    expect_equal(prec_cluster(n = design, icc = expansion)$cv^2,
-                 .closed_form(fr, design[1], design[2], ratio = FALSE),
-                 tolerance = 1e-10)
-    expect_equal(prec_cluster(n = design, icc = ratio)$cv^2,
-                 .closed_form(fr, design[1], design[2], ratio = TRUE),
-                 tolerance = 1e-10)
+    expect_equal(
+      prec_cluster(n = design, icc = expansion)$cv^2,
+      .closed_form(fr, design[1], design[2], ratio = FALSE),
+      tolerance = 1e-10
+    )
+    expect_equal(
+      prec_cluster(n = design, icc = ratio)$cv^2,
+      .closed_form(fr, design[1], design[2], ratio = TRUE),
+      tolerance = 1e-10
+    )
   }
   expect_lt(ratio$varb, expansion$varb)
   expect_equal(ratio$varw, expansion$varw)
@@ -67,8 +71,10 @@ test_that("three stages, strata and weights carry the ratio estimator", {
   three <- varcomp(y ~ psu / ssu, data = fr, estimator = "ratio")
   expect_equal(three$varb, two$varb, tolerance = 1e-12)
   expect_identical(three$estimator, "ratio")
-  expect_lt(three$varw[["varw_1"]],
-            varcomp(y ~ psu / ssu, data = fr)$varw[["varw_1"]])
+  expect_lt(
+    three$varw[["varw_1"]],
+    varcomp(y ~ psu / ssu, data = fr)$varw[["varw_1"]]
+  )
 
   fr$st <- ifelse(fr$psu <= 20, "a", "b")
   by_stratum <- varcomp(y ~ psu, data = fr, strata = ~st, estimator = "ratio")
@@ -107,14 +113,27 @@ test_that("a survey design passes the estimator through", {
 
 test_that("the estimator is named in the print and refused on the back-out", {
   fr <- .unequal_frame()
-  expect_true(any(grepl("ratio estimator", capture.output(
-    print(varcomp(y ~ psu, data = fr, estimator = "ratio"))
-  ), fixed = TRUE)))
-  expect_false(any(grepl("estimator", capture.output(
-    print(varcomp(y ~ psu, data = fr))
-  ), fixed = TRUE)))
-  expect_error(varcomp(deff = 2, take = 10, estimator = "ratio"),
-               "without 'estimator'")
+  expect_true(any(grepl(
+    "ratio estimator",
+    capture.output(
+      print(varcomp(y ~ psu, data = fr, estimator = "ratio"))
+    ),
+    fixed = TRUE
+  )))
+  expect_false(any(grepl(
+    "estimator",
+    capture.output(
+      print(varcomp(y ~ psu, data = fr))
+    ),
+    fixed = TRUE
+  )))
+  expect_error(
+    varcomp(deff = 2, take = 10, estimator = "ratio"),
+    "without 'estimator'"
+  )
   expect_true(is.na(varcomp(deff = 2, take = 10)$estimator))
-  expect_error(varcomp(y ~ psu, data = fr, estimator = "mean"), "should be one of")
+  expect_error(
+    varcomp(y ~ psu, data = fr, estimator = "mean"),
+    "should be one of"
+  )
 })

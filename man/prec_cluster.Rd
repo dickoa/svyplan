@@ -89,9 +89,9 @@ preserved. Optional when passed as \code{x} in the default method.}
 \item{icc}{Numeric vector of stage homogeneities of length \code{stages - 1}, or
 a \code{svyplan_varcomp} object.}
 
-\item{unit_relvar}{Unit relvariance, default 1. Required beside a
-\code{svyplan_varcomp} backed out of a design effect and refused beside one
-estimated from data. See \code{\link[=n_cluster]{n_cluster()}}.}
+\item{unit_relvar}{Unit relvariance, as in \code{\link[=n_cluster]{n_cluster()}}. Without it, or
+a \code{svyplan_varcomp} estimated from data, \verb{$cv} is \code{NA}. Refused beside
+a \code{svyplan_varcomp} estimated from data.}
 
 \item{var_ratio}{Ratio of stage component unit variance to the analysis
 variable's unit variance, default 1. A scalar supplies stage 1 and derives
@@ -102,7 +102,7 @@ after the first entry is derived the same way. Refused when \code{icc} is a
 \value{
 A \code{svyplan_prec} object with \code{type = "cluster"} and components
 \verb{$se}, \verb{$moe}, and \verb{$cv}. In the single-indicator method, only \verb{$cv} is
-computable (\verb{$se} and \verb{$moe} are \code{NA}). With an indicator data frame,
+computable (\verb{$se} and \verb{$moe} are \code{NA}), and only with \code{unit_relvar}. With an indicator data frame,
 per-indicator precision is in \verb{$detail} (\code{.se}, \code{.moe}, \code{.rmoe}, \code{.cv}).
 \verb{$params} stores the stage response rates as \code{resp_rate_1}, ...,
 \verb{resp_rate_\{S-1\}} and \code{resp_rate}, the names the allocation frames use.
@@ -125,18 +125,19 @@ and \eqn{M_S = N e / N_{S-1}}{M_S = N e / N_(S-1)}, where \eqn{e} is
   \left(1 - \frac{n_s r_s}{M_s}\right)}.}{CV = sqrt(sum_{s=1}^S (R_s / prod_{j=1}^s (n_j r_j)) (1 - n_s r_s / M_s)).}
 }
 \examples{
-# Direct usage: 2-stage, 3-stage, and 4-stage
-prec_cluster(c(50, 12), icc = 0.05)
-prec_cluster(c(50, 12, 8), icc = c(0.01, 0.05))
-prec_cluster(c(15, 5, 4, 8), icc = c(0.01, 0.03, 0.06))
+# Direct usage: 2-stage, 3-stage, and 4-stage, for a proportion near 0.3
+rv <- (1 - 0.3) / 0.3
+prec_cluster(c(50, 12), icc = 0.05, unit_relvar = rv)
+prec_cluster(c(50, 12, 8), icc = c(0.01, 0.05), unit_relvar = rv)
+prec_cluster(c(15, 5, 4, 8), icc = c(0.01, 0.03, 0.06), unit_relvar = rv)
 
 # Round-trip from n_cluster
-res <- n_cluster(c(500, 50), icc = 0.05, cv = 0.05)
+res <- n_cluster(c(500, 50), icc = 0.05, cv = 0.05, unit_relvar = rv)
 prec_cluster(res)
-prec_cluster(res$operational$n, icc = 0.05)
+prec_cluster(res$operational$n, icc = 0.05, unit_relvar = rv)
 
 # Stage finite population correction (auto-enabled when N is supplied)
-prec_cluster(c(12, 20), icc = 0.05, N = c(16, 2400))
+prec_cluster(c(12, 20), icc = 0.05, N = c(16, 2400), unit_relvar = rv)
 
 # Several indicators under one 2-stage allocation
 indicators <- data.frame(

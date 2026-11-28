@@ -82,8 +82,10 @@ NULL
 #' @rdname summary.svyplan_alloc
 #' @export
 summary.svyplan_prec <- function(object, ...) {
-  if (identical(object$type, "alloc_joint") ||
-      (identical(object$type, "alloc") && identical(object$method, "bethel"))) {
+  if (
+    identical(object$type, "alloc_joint") ||
+      (identical(object$type, "alloc") && identical(object$method, "bethel"))
+  ) {
     .check_unused_dots(...)
     return(.summary_bethel_alloc(object, kind = "assessment"))
   }
@@ -183,8 +185,12 @@ summary.svyplan_prec <- function(object, ...) {
   # keeps the schema it has always had.
   out <- list(
     kind = kind,
-    question = .bethel_summary_question(mode, kind, budget,
-                                        p$objective_rule %||% "sum"),
+    question = .bethel_summary_question(
+      mode,
+      kind,
+      budget,
+      p$objective_rule %||% "sum"
+    ),
     mode = mode,
     stages = .bethel_plan_stages(object, problem),
     status = if (design) object$optimization$classification else "assessed",
@@ -248,11 +254,13 @@ summary.svyplan_prec <- function(object, ...) {
   )
   # The threshold is the cutoff's, so a relaxed rule is shown beside it.
   cutoff <- .psu_cutoff(object$params$certainty_cutoff, object$params$frame)
-  if (any(cutoff < 1)) out$cutoff <- cutoff
-  if (!is.null(detail$n_zone)) out$zones <- detail$n_zone
-  # The design effects the split produced already have a home, one row per
-  # stratum and constraint in the resolved planning inputs below, so they are
-  # not repeated here.
+  if (any(cutoff < 1)) {
+    out$cutoff <- cutoff
+  }
+  if (!is.null(detail$n_zone)) {
+    out$zones <- detail$n_zone
+  }
+  # The design effects are shown in the resolved planning inputs, not here.
   out
 }
 
@@ -331,27 +339,36 @@ summary.svyplan_prec <- function(object, ...) {
     ),
     budget_at_minimum = paste(
       "The slopes are not defined for active targets because the budget",
-      "equals the cheapest cost that meets them.", refit
+      "equals the cheapest cost that meets them.",
+      refit
     ),
     objective_multiplier_not_positive = paste(
       "Obj. sens. is not defined for active targets because the objective",
-      "has no positive price at this budget.", refit
+      "has no positive price at this budget.",
+      refit
     ),
     not_identifiable = paste(
       "Obj. sens. is not defined for active targets because the objective",
-      "shares its price with them.", refit
+      "shares its price with them.",
+      refit
     ),
     register = paste(
-      slopes, "not reported for a PSU register, whose prices hold for one",
-      "certainty configuration only.", refit
+      slopes,
+      "not reported for a PSU register, whose prices hold for one",
+      "certainty configuration only.",
+      refit
     ),
     not_optimal = paste(
-      slopes, "not reported because the continuous design is feasible but",
-      "not certified optimal.", refit
+      slopes,
+      "not reported because the continuous design is feasible but",
+      "not certified optimal.",
+      refit
     ),
     multipliers_not_verified = paste(
-      slopes, "not reported because no multipliers price the full",
-      "free-take problem at this design.", refit
+      slopes,
+      "not reported because no multipliers price the full",
+      "free-take problem at this design.",
+      refit
     ),
     NULL
   )
@@ -422,14 +439,16 @@ summary.svyplan_prec <- function(object, ...) {
   out[[if (design) "n_field" else "n_supplied"]] <- n_primary
   out$weight <- problem$population_N / n_primary
   out$cost <- problem$cost * decision
-  # A register's solver prices interviews at the marginal cost of its held
-  # classification, so its certainty visits are added here, and the field
-  # design is priced as it is drawn.
+  # A register's solver prices interviews at the marginal cost, so its
+  # certainty visits are added here.
   if (!is.null(p$psu) && all(c("cost_1", "cost_2") %in% names(p$frame))) {
     cost_1 <- rep_len(as.numeric(p$frame$cost_1), nrow(out))
     cost_2 <- rep_len(as.numeric(p$frame$cost_2), nrow(out))
-    held <- if (design) object$detail$n_psu_certain else
+    held <- if (design) {
+      object$detail$n_psu_certain
+    } else {
       p$certainty$n_psu_certain
+    }
     draw <- if (design) object$detail$n_psu_draw else p$certainty$n_psu_draw
     # A supplied allocation has no draw, so only its certainty visits are
     # added to the solver's price.
@@ -445,7 +464,11 @@ summary.svyplan_prec <- function(object, ...) {
       out[[paste0("N_", s)]] <- problem$stage$N_stages[, s]
     }
     if (design) {
-      out$n_1_continuous <- if ("n_1" %in% names(d)) d$n_1 else n_continuous / take
+      out$n_1_continuous <- if ("n_1" %in% names(d)) {
+        d$n_1
+      } else {
+        n_continuous / take
+      }
     }
     out[[if (design) "n_1_field" else "n_1_supplied"]] <-
       if (design && "n_1_int" %in% names(d)) d$n_1_int else decision
@@ -523,7 +546,8 @@ summary.svyplan_prec <- function(object, ...) {
   opt <- object$optimization
   ids <- object$params$problem$constraint_ids
   solver_ids <- .bethel_solver_ids(
-    object, length(opt$constraint_scale %||% numeric(0))
+    object,
+    length(opt$constraint_scale %||% numeric(0))
   )
   active <- opt$active_precision %||% integer(0)
   active_precision <- .bethel_solver_ids(object, max(c(0, active)))[active]
@@ -543,7 +567,8 @@ summary.svyplan_prec <- function(object, ...) {
   )
   diagnostics$pass <- diagnostics$value <= diagnostics$tolerance
   multiplier_ids <- .bethel_solver_ids(
-    object, length(opt$multiplier_identifiable %||% logical(0))
+    object,
+    length(opt$multiplier_identifiable %||% logical(0))
   )
   identifiable <- opt$multiplier_identifiable %||% logical(0)
   if (length(identifiable) > 0L) {
@@ -660,9 +685,8 @@ summary.svyplan_prec <- function(object, ...) {
     alpha = p$alpha,
     df = problem$df,
     stages = .bethel_plan_stages(object, problem),
-    # The solver saw a one-stage problem because a register hands it the
-    # clustering as a design effect, so the model it recorded describes the
-    # solve rather than the plan.
+    # A register hands the solver its clustering as a design effect, so the
+    # recorded model describes the solve and not the plan.
     variance_model = if (is.null(p$psu)) {
       problem$variance_model
     } else {
@@ -774,7 +798,9 @@ summary.svyplan_prec <- function(object, ...) {
     ),
     class = c("summary.svyplan_alloc", "list")
   )
-  if (design && !is.null(object$optimization)) out$search <- object$optimization
+  if (design && !is.null(object$optimization)) {
+    out$search <- object$optimization
+  }
   out
 }
 
@@ -829,9 +855,13 @@ summary.svyplan_prec <- function(object, ...) {
       eff_t <- takes_mat[h, ] * rr_mat[h, 2L:S]
       Q <- numeric(S)
       Q[S] <- 1
-      for (s in (S - 1L):1L) Q[s] <- Q[s + 1L] * eff_t[s]
+      for (s in (S - 1L):1L) {
+        Q[s] <- Q[s + 1L] * eff_t[s]
+      }
       R_h <- numeric(S)
-      for (s in seq_len(S - 1L)) R_h[s] <- vr_mat[h, s] * icc_mat[h, s]
+      for (s in seq_len(S - 1L)) {
+        R_h[s] <- vr_mat[h, s] * icc_mat[h, s]
+      }
       R_h[S] <- vr_mat[h, S - 1L] * (1 - icc_mat[h, S - 1L])
       f_stage <- numeric(S)
       if (identical(fpc_mode, "stage")) {
@@ -844,7 +874,8 @@ summary.svyplan_prec <- function(object, ...) {
           f_stage[s] <- min(1, eff_t[s - 1L] / M_s)
         }
       }
-      inflation[h] <- R_h[1L] * Q[1L] +
+      inflation[h] <- R_h[1L] *
+        Q[1L] +
         sum((1 - f_stage[2L:S]) * R_h[2L:S] * Q[2L:S])
     }
     R1_vec <- vr_mat[, 1L] * icc_mat[, 1L]
@@ -921,7 +952,11 @@ summary.svyplan_prec <- function(object, ...) {
   if (S >= 2L) {
     for (s in seq_len(S - 1L)) {
       stage_mat[, s] <- .alloc_resolve_h(
-        1, frame, paste0("resp_rate_", s), H, .check_resp_rate_h
+        1,
+        frame,
+        paste0("resp_rate_", s),
+        H,
+        .check_resp_rate_h
       )
     }
   }
@@ -944,9 +979,16 @@ summary.svyplan_prec <- function(object, ...) {
   stage_mat[, S] <- unit_raw * yield
   combined <- apply(stage_mat, 1L, prod)
   response <- combined / yield
-  list(unit = unit_raw * yield, psu = psu, stage_mat = stage_mat,
-       combined = combined, eligibility = yield, response = response,
-       scope = eligibility, per_unit = eligible_per_unit)
+  list(
+    unit = unit_raw * yield,
+    psu = psu,
+    stage_mat = stage_mat,
+    combined = combined,
+    eligibility = yield,
+    response = response,
+    scope = eligibility,
+    per_unit = eligible_per_unit
+  )
 }
 
 #' Overall fields on the same numerical basis as the stratum tables
@@ -1173,8 +1215,13 @@ print.summary.svyplan_bethel <- function(x, ...) {
       x$status,
       diag$value[diag$diagnostic %in% "relative_duality_gap"]
     )
-    cat(if (is.null(gap_note)) "\nContinuous optimum\n" else
-      sprintf("\nContinuous design, feasible, %s\n", gap_note))
+    cat(
+      if (is.null(gap_note)) {
+        "\nContinuous optimum\n"
+      } else {
+        sprintf("\nContinuous design, feasible, %s\n", gap_note)
+      }
+    )
     .print_bethel_overall(x$continuous, title = NULL)
   }
 
@@ -1223,8 +1270,10 @@ print.summary.svyplan_bethel <- function(x, ...) {
     if (design) "Continuous sample floors" else "Assessed sample floors"
   )
   if (design) {
-    .print_bethel_floors(x$operational_domain_floors,
-                         "Operational sample floors")
+    .print_bethel_floors(
+      x$operational_domain_floors,
+      "Operational sample floors"
+    )
   }
 
   .print_bethel_objective(
@@ -1270,11 +1319,13 @@ print.summary.svyplan_bethel <- function(x, ...) {
     ))
   }
   if (!is.null(x$assumptions$fixed_takes)) {
-    cat(if (isTRUE(x$assumptions$free_take)) {
-      "\nOptimized later-stage takes\n\n"
-    } else {
-      "\nFixed later-stage takes\n\n"
-    })
+    cat(
+      if (isTRUE(x$assumptions$free_take)) {
+        "\nOptimized later-stage takes\n\n"
+      } else {
+        "\nFixed later-stage takes\n\n"
+      }
+    )
     .print_bethel_table(x$assumptions$fixed_takes)
   }
   if (!is.null(x$certainty)) {
@@ -1289,7 +1340,9 @@ print.summary.svyplan_bethel <- function(x, ...) {
     tab <- x$certainty
     if (nrow(tab) > 0L) {
       cat("\n")
-      if (is.numeric(tab$threshold)) tab$threshold <- round(tab$threshold)
+      if (is.numeric(tab$threshold)) {
+        tab$threshold <- round(tab$threshold)
+      }
       .print_bethel_table(tab)
     }
   }
@@ -1326,15 +1379,20 @@ print.summary.svyplan_bethel <- function(x, ...) {
     )
   }
   if (isTRUE(values$n_floors > 0L)) {
-    rows[["Sample floors"]] <- sprintf("%d of %d met", values$n_floors_pass,
-                                       values$n_floors)
+    rows[["Sample floors"]] <- sprintf(
+      "%d of %d met",
+      values$n_floors_pass,
+      values$n_floors
+    )
   }
   if (!is.null(values$objective_value)) {
-    rows[[if (isTRUE(values$objective_worst)) {
-      "Worst weighted rel. var."
-    } else {
-      "Weighted rel. variance"
-    }]] <- sprintf(
+    rows[[
+      if (isTRUE(values$objective_worst)) {
+        "Worst weighted rel. var."
+      } else {
+        "Weighted rel. variance"
+      }
+    ]] <- sprintf(
       "%.6g (%d component%s)",
       values$objective_value,
       values$objective_components,
@@ -1358,10 +1416,17 @@ print.summary.svyplan_bethel <- function(x, ...) {
 #' @keywords internal
 #' @noRd
 .print_bethel_floors <- function(tab, title) {
-  if (is.null(tab) || nrow(tab) == 0L) return(invisible(NULL))
+  if (is.null(tab) || nrow(tab) == 0L) {
+    return(invisible(NULL))
+  }
   cat("\n", title, "\n\n", sep = "")
-  .print_bethel_table(tab[c("domain", "level", "required", "achieved",
-                            ".pass")])
+  .print_bethel_table(tab[c(
+    "domain",
+    "level",
+    "required",
+    "achieved",
+    ".pass"
+  )])
   invisible(NULL)
 }
 
@@ -1388,8 +1453,14 @@ print.summary.svyplan_bethel <- function(x, ...) {
   )
   .print_bethel_table(tab[result])
   diagnostics <- intersect(
-    c("constraint", ".residual", ".tolerance", ".multiplier", ".sensitivity",
-      ".objective_sensitivity"),
+    c(
+      "constraint",
+      ".residual",
+      ".tolerance",
+      ".multiplier",
+      ".sensitivity",
+      ".objective_sensitivity"
+    ),
     names(tab)
   )
   if (length(diagnostics) > 1L) {
@@ -1411,14 +1482,27 @@ print.summary.svyplan_bethel <- function(x, ...) {
     return(invisible(NULL))
   }
   worst <- ".binding" %in% names(tab)
-  cat("\n", title, if (worst) {
-    " (the largest contribution is the objective)"
-  } else {
-    " (contributions are additive)"
-  }, "\n\n", sep = "")
+  cat(
+    "\n",
+    title,
+    if (worst) {
+      " (the largest contribution is the objective)"
+    } else {
+      " (contributions are additive)"
+    },
+    "\n\n",
+    sep = ""
+  )
   cols <- intersect(
-    c("component", "priority", ".relvar", ".cv", ".contribution", ".share",
-      ".binding"),
+    c(
+      "component",
+      "priority",
+      ".relvar",
+      ".cv",
+      ".contribution",
+      ".share",
+      ".binding"
+    ),
     names(tab)
   )
   .print_bethel_table(tab[cols])
@@ -1450,8 +1534,11 @@ print.summary.svyplan_bethel <- function(x, ...) {
     sr <- opt$search
     cat(sprintf(
       "  %s: %s after %s node%s of %s, bound %s (gap %.3g%%)\n",
-      if (identical(sr$family, "whole units")) "whole-unit search" else
-        "field design search",
+      if (identical(sr$family, "whole units")) {
+        "whole-unit search"
+      } else {
+        "field design search"
+      },
       sr$status,
       format(sr$nodes, big.mark = ","),
       if (sr$nodes == 1) "" else "s",
@@ -1469,7 +1556,9 @@ print.summary.svyplan_bethel <- function(x, ...) {
     if (!is.null(sr$trials)) {
       cat(sprintf(
         "  worst-level bisection: %d trial%s, second stage %s\n",
-        sr$trials, if (sr$trials == 1L) "" else "s", sr$second_stage
+        sr$trials,
+        if (sr$trials == 1L) "" else "s",
+        sr$second_stage
       ))
     }
   }
@@ -1478,8 +1567,14 @@ print.summary.svyplan_bethel <- function(x, ...) {
   }
   if (!is.null(opt$objective_weights) && !anyNA(opt$objective_weights)) {
     cat("  sum-rule priorities giving the same continuous design:\n")
-    cat(sprintf("    %s %.4g\n", names(opt$objective_weights),
-                opt$objective_weights), sep = "")
+    cat(
+      sprintf(
+        "    %s %.4g\n",
+        names(opt$objective_weights),
+        opt$objective_weights
+      ),
+      sep = ""
+    )
   }
   if (!is.null(opt$budget_binding)) {
     cat(sprintf(
@@ -1707,7 +1802,7 @@ print.summary.svyplan_alloc <- function(x, ...) {
     .print_alloc_summary_values(
       x$continuous,
       show_response = any(x$assumptions$response_rate < 1) ||
-      !is.null(x$assumptions$eligibility_rate),
+        !is.null(x$assumptions$eligibility_rate),
       indent = "  "
     )
   }
@@ -1735,8 +1830,11 @@ print.summary.svyplan_alloc <- function(x, ...) {
 
   stage_cols <- c(
     "stratum",
-    grep("^(n_1|take_[0-9]+)($|_continuous|_field)", names(x$allocation),
-         value = TRUE)
+    grep(
+      "^(n_1|take_[0-9]+)($|_continuous|_field)",
+      names(x$allocation),
+      value = TRUE
+    )
   )
   if (length(stage_cols) > 1L) {
     cat("\nCluster stages by stratum\n\n")
@@ -1854,8 +1952,9 @@ print.summary.svyplan_alloc <- function(x, ...) {
   if (!is.null(x$assumptions$eligible_per_unit)) {
     cat(sprintf(
       "  eligible per unit: %s\n",
-      .fmt_by_stratum(x$assumptions$eligible_per_unit,
-                      function(v) sprintf("%.4g", v))
+      .fmt_by_stratum(x$assumptions$eligible_per_unit, function(v) {
+        sprintf("%.4g", v)
+      })
     ))
   }
   if (!is.null(x$assumptions$df)) {
@@ -2027,4 +2126,3 @@ print.summary.svyplan_alloc <- function(x, ...) {
   names(out) <- .alloc_take_labels(names(out))
   out
 }
-

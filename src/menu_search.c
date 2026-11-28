@@ -1,9 +1,4 @@
-/* Group minima for the menu search.
- *
- * The search keeps a node's states in consecutive runs, one per group, and
- * needs for each run and column the smallest value, its position and the
- * second smallest. R has no single call for that, and a loop over groups
- * dominates the time of a node. Ties go to the first position, as in
+/* Group minima for the menu search. Ties go to the first position, as in
  * which.min(). */
 #define R_NO_REMAP
 #include <R.h>
@@ -73,15 +68,8 @@ SEXP C_menu_group_min(SEXP x, SEXP ends) {
   return out;
 }
 
-/* Dominance among one group's states.
- *
- * `ord` lists states (rows of `C`, from 1) in the order they are visited,
- * cost first. A state is dropped when a state kept before it loads no
- * column more, read as C[kept, k] <= C[i, k] + 1e-15 in every column, as
- * the R loop it replaces compared them. The R loop held every kept state
- * against every later one and took most of a root on registers with
- * thousands of states per stratum. Returns, for each entry of `ord`,
- * whether it is kept. */
+/* A state is dropped when one kept before it has C[kept, k] <= C[i, k] + 1e-15
+ * in every column, the test of the R loop it replaces. */
 SEXP C_menu_dominated(SEXP C, SEXP ord) {
   if (!Rf_isReal(C) || !Rf_isMatrix(C)) Rf_error("'C' must be a double matrix");
   if (!Rf_isInteger(ord)) Rf_error("'ord' must be integer");
@@ -117,11 +105,8 @@ SEXP C_menu_dominated(SEXP C, SEXP ord) {
   return out;
 }
 
-/* Move each plan to cheaper states, largest saving first, without building
- * a residual-capacity matrix for every group. Groups are consecutive runs
- * ending at `ends`, and `pick` has one 1-based state per group. The
- * starting load is summed as .colSums() sums it, in long double when `ld`
- * is true, so every feasibility test matches the R scan's to the bit. */
+/* The starting load sums as .colSums() does, in long double when `ld` is
+ * true, so every feasibility test matches the R scan to the bit. */
 SEXP C_menu_step_down(SEXP cost, SEXP C, SEXP ends, SEXP pick, SEXP ld) {
   if (!Rf_isReal(cost)) Rf_error("'cost' must be double");
   if (!Rf_isReal(C) || !Rf_isMatrix(C)) Rf_error("'C' must be a double matrix");

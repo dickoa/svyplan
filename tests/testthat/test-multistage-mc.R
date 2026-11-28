@@ -10,8 +10,12 @@ test_that("4-stage and 5-stage n_cluster / prec_cluster round-trip exactly", {
   N4 <- c(40, 240, 1200, 12000)
 
   plan4 <- n_cluster(
-    stage_cost = sc4, icc = icc4, unit_relvar = 1.6,
-    cv = 0.05, resp_rate = rr4, N = N4
+    stage_cost = sc4,
+    icc = icc4,
+    unit_relvar = 1.6,
+    cv = 0.05,
+    resp_rate = rr4,
+    N = N4
   )
   expect_s3_class(plan4, "svyplan_cluster")
   expect_identical(plan4$stages, 4L)
@@ -27,8 +31,11 @@ test_that("4-stage and 5-stage n_cluster / prec_cluster round-trip exactly", {
 
   # 4-stage partial fixed stage_n
   fix4 <- n_cluster(
-    stage_cost = sc4, icc = icc4, unit_relvar = 1.6,
-    cv = 0.05, stage_n = c(NA, 3, NA, 8)
+    stage_cost = sc4,
+    icc = icc4,
+    unit_relvar = 1.6,
+    cv = 0.05,
+    stage_n = c(NA, 3, NA, 8)
   )
   expect_equal(unname(fix4$n[c(2, 4)]), c(3, 8))
   expect_equal(prec_cluster(fix4)$cv, 0.05, tolerance = 1e-6)
@@ -37,7 +44,10 @@ test_that("4-stage and 5-stage n_cluster / prec_cluster round-trip exactly", {
   sc5 <- c(1500, 600, 250, 80, 15)
   icc5 <- c(0.01, 0.03, 0.05, 0.10)
   plan5 <- n_cluster(
-    stage_cost = sc5, icc = icc5, unit_relvar = 1.2, budget = 120000
+    stage_cost = sc5,
+    icc = icc5,
+    unit_relvar = 1.2,
+    budget = 120000
   )
   expect_identical(plan5$stages, 5L)
   expect_identical(names(plan5$n), paste0("stage_", 1:5))
@@ -49,29 +59,39 @@ test_that("4-stage and 5-stage n_cluster / prec_cluster round-trip exactly", {
 test_that("full census gives zero CV and design_effect identity holds for S = 4, 5", {
   # 4-stage census: M = c(10, 5, 4, 6) => N = c(10, 50, 200, 1200)
   pc4 <- prec_cluster(
-    n = c(10, 5, 4, 6), icc = c(0.02, 0.05, 0.10),
-    unit_relvar = 1.5, N = c(10, 50, 200, 1200)
+    n = c(10, 5, 4, 6),
+    icc = c(0.02, 0.05, 0.10),
+    unit_relvar = 1.5,
+    N = c(10, 50, 200, 1200)
   )
   expect_equal(pc4$cv, 0, tolerance = 1e-12)
 
   # 5-stage census: M = c(6, 4, 3, 3, 5) => N = c(6, 24, 72, 216, 1080)
   pc5 <- prec_cluster(
-    n = c(6, 4, 3, 3, 5), icc = c(0.01, 0.03, 0.06, 0.10),
-    unit_relvar = 1.2, N = c(6, 24, 72, 216, 1080)
+    n = c(6, 4, 3, 3, 5),
+    icc = c(0.01, 0.03, 0.06, 0.10),
+    unit_relvar = 1.2,
+    N = c(6, 24, 72, 216, 1080)
   )
   expect_equal(pc5$cv, 0, tolerance = 1e-12)
 
   # design_effect() at unit takes equals var_ratio[1] for S = 4, 5
   for (vr1 in c(1, 1.35)) {
     expect_equal(
-      as.double(design_effect(icc = c(0.02, 0.05, 0.10), take = c(1, 1, 1),
-                              var_ratio = vr1)),
+      as.double(design_effect(
+        icc = c(0.02, 0.05, 0.10),
+        take = c(1, 1, 1),
+        var_ratio = vr1
+      )),
       vr1,
       tolerance = 1e-12
     )
     expect_equal(
-      as.double(design_effect(icc = c(0.01, 0.03, 0.06, 0.10),
-                              take = c(1, 1, 1, 1), var_ratio = vr1)),
+      as.double(design_effect(
+        icc = c(0.01, 0.03, 0.06, 0.10),
+        take = c(1, 1, 1, 1),
+        var_ratio = vr1
+      )),
       vr1,
       tolerance = 1e-12
     )
@@ -79,14 +99,18 @@ test_that("full census gives zero CV and design_effect identity holds for S = 4,
 
   # effective_n() == 1 / cv^2 (with unit_relvar = 1, no FPC) for S = 4, 5
   p4_nf <- prec_cluster(
-    n = c(20, 4, 3, 8), icc = c(0.02, 0.05, 0.10),
-    unit_relvar = 1, resp_rate = c(0.95, 0.9, 0.85, 0.8)
+    n = c(20, 4, 3, 8),
+    icc = c(0.02, 0.05, 0.10),
+    unit_relvar = 1,
+    resp_rate = c(0.95, 0.9, 0.85, 0.8)
   )
   expect_equal(effective_n(p4_nf), 1 / p4_nf$cv^2, tolerance = 1e-10)
 
   p5_nf <- prec_cluster(
-    n = c(15, 3, 2, 3, 5), icc = c(0.01, 0.03, 0.05, 0.10),
-    unit_relvar = 1, resp_rate = c(0.95, 0.95, 0.9, 0.9, 0.8)
+    n = c(15, 3, 2, 3, 5),
+    icc = c(0.01, 0.03, 0.05, 0.10),
+    unit_relvar = 1,
+    resp_rate = c(0.95, 0.95, 0.9, 0.9, 0.8)
   )
   expect_equal(effective_n(p5_nf), 1 / p5_nf$cv^2, tolerance = 1e-10)
 })
@@ -102,18 +126,26 @@ test_that("C branch-and-bound finds exact global integer optimum on 4-stage prob
   M <- c(15, 5, 4, 15)
   k <- c(1, 1 - icc[1], (1 - icc[1]) * (1 - icc[2]))
   R <- vr * c(k[1] * icc[1], k[2] * icc[2], k[3] * icc[3], k[3] * (1 - icc[3]))
-  cv2_all <- R[1] * (1 - grid$n1 / M[1]) / grid$n1 +
+  cv2_all <- R[1] *
+    (1 - grid$n1 / M[1]) /
+    grid$n1 +
     R[2] * (1 - grid$n2 / M[2]) / (grid$n1 * grid$n2) +
     R[3] * (1 - grid$n3 / M[3]) / (grid$n1 * grid$n2 * grid$n3) +
     R[4] * (1 - grid$n4 / M[4]) / (grid$n1 * grid$n2 * grid$n3 * grid$n4)
-  cost_all <- sc[1] * grid$n1 + sc[2] * grid$n1 * grid$n2 +
+  cost_all <- sc[1] *
+    grid$n1 +
+    sc[2] * grid$n1 * grid$n2 +
     sc[3] * grid$n1 * grid$n2 * grid$n3 +
     sc[4] * grid$n1 * grid$n2 * grid$n3 * grid$n4
 
   # CV mode
   target_cv <- 0.08
   fit_cv <- n_cluster(
-    stage_cost = sc, icc = icc, unit_relvar = vr, cv = target_cv, N = N_vec
+    stage_cost = sc,
+    icc = icc,
+    unit_relvar = vr,
+    cv = target_cv,
+    N = N_vec
   )
   feas_cv <- which(sqrt(pmax(cv2_all, 0)) <= target_cv + 1e-9)
   best_cost <- min(cost_all[feas_cv])
@@ -123,7 +155,11 @@ test_that("C branch-and-bound finds exact global integer optimum on 4-stage prob
   # Budget mode
   budget <- 16000
   fit_b <- n_cluster(
-    stage_cost = sc, icc = icc, unit_relvar = vr, budget = budget, N = N_vec
+    stage_cost = sc,
+    icc = icc,
+    unit_relvar = vr,
+    budget = budget,
+    N = N_vec
   )
   feas_b <- which(cost_all <= budget + 1e-9)
   best_cv <- sqrt(min(pmax(cv2_all[feas_b], 0)))
@@ -156,48 +192,87 @@ test_that("4-stage domain, classic and joint designs reassess at their whole siz
     expect_equal(op$.cost[op$region == lev], sum(sc * cumprod(n_d)))
   }
 
-  cl4_b <- n_cluster(ind4, stage_cost = sc, domains = "region",
-                     allocation = "joint", budget = 150000)
+  cl4_b <- n_cluster(
+    ind4,
+    stage_cost = sc,
+    domains = "region",
+    allocation = "joint",
+    budget = 150000
+  )
   expect_equal(cl4_b$operational$cost, sum(cl4_b$operational$domains$.cost))
   expect_lte(cl4_b$operational$cost, 150000)
 
   fr4 <- data.frame(
-    stratum = c("Urban", "Rural"), N = c(120000, 180000), sd = c(12, 16),
-    mean = c(50, 60), icc_1 = c(0.02, 0.03), icc_2 = c(0.05, 0.06),
-    icc_3 = c(0.10, 0.12), cost_1 = c(1000, 1200), cost_2 = c(300, 350),
-    cost_3 = c(80, 90), cost_4 = c(15, 20), N_1 = c(30, 40),
-    N_2 = c(300, 400), N_3 = c(3000, 4000)
+    stratum = c("Urban", "Rural"),
+    N = c(120000, 180000),
+    sd = c(12, 16),
+    mean = c(50, 60),
+    icc_1 = c(0.02, 0.03),
+    icc_2 = c(0.05, 0.06),
+    icc_3 = c(0.10, 0.12),
+    cost_1 = c(1000, 1200),
+    cost_2 = c(300, 350),
+    cost_3 = c(80, 90),
+    cost_4 = c(15, 20),
+    N_1 = c(30, 40),
+    N_2 = c(300, 400),
+    N_3 = c(3000, 4000)
   )
   a4 <- n_alloc(fr4, cv = 0.025, alloc = "optimal", fpc = "stage")
   d <- a4$detail
-  whole <- transform(fr4, take_2 = d$take_2_int, take_3 = d$take_3_int,
-                     take_4 = d$take_4_int)
-  expect_equal(prec_alloc(whole, n = d$n_int, fpc = "stage")$cv,
-               a4$operational$cv, tolerance = 1e-12)
-  cum <- cbind(1, d$take_2_int, d$take_2_int * d$take_3_int,
-               d$take_2_int * d$take_3_int * d$take_4_int)
+  whole <- transform(
+    fr4,
+    take_2 = d$take_2_int,
+    take_3 = d$take_3_int,
+    take_4 = d$take_4_int
+  )
+  expect_equal(
+    prec_alloc(whole, n = d$n_int, fpc = "stage")$cv,
+    a4$operational$cv,
+    tolerance = 1e-12
+  )
+  cum <- cbind(
+    1,
+    d$take_2_int,
+    d$take_2_int * d$take_3_int,
+    d$take_2_int * d$take_3_int * d$take_4_int
+  )
   costs <- as.matrix(fr4[paste0("cost_", 1:4)])
   expect_equal(a4$operational$cost, sum(d$n_1_int * rowSums(costs * cum)))
   expect_lte(a4$operational$cv, 0.025)
 
   jf4 <- data.frame(
-    stratum = c("Urban", "Rural"), N = c(120000, 180000), N_1 = c(40, 50),
-    N_2 = c(400, 500), N_3 = c(4000, 5000), take_2 = c(3, 3),
-    take_3 = c(2, 2), take_4 = c(5, 5), cost_1 = c(900, 1100),
-    cost_2 = c(220, 260), cost_3 = c(60, 70), cost_4 = c(15, 18)
+    stratum = c("Urban", "Rural"),
+    N = c(120000, 180000),
+    N_1 = c(40, 50),
+    N_2 = c(400, 500),
+    N_3 = c(4000, 5000),
+    take_2 = c(3, 3),
+    take_3 = c(2, 2),
+    take_4 = c(5, 5),
+    cost_1 = c(900, 1100),
+    cost_2 = c(220, 260),
+    cost_3 = c(60, 70),
+    cost_4 = c(15, 18)
   )
   jm4 <- data.frame(
     stratum = rep(c("Urban", "Rural"), 2),
     name = rep(c("prev", "income"), each = 2),
-    p = c(0.35, 0.45, NA, NA), mean = c(NA, NA, 500, 420),
-    sd = c(NA, NA, 180, 160), icc_1 = c(0.02, 0.03, 0.03, 0.04),
-    icc_2 = c(0.05, 0.06, 0.04, 0.05), icc_3 = c(0.09, 0.11, 0.08, 0.10)
+    p = c(0.35, 0.45, NA, NA),
+    mean = c(NA, NA, 500, 420),
+    sd = c(NA, NA, 180, 160),
+    icc_1 = c(0.02, 0.03, 0.03, 0.04),
+    icc_2 = c(0.05, 0.06, 0.04, 0.05),
+    icc_3 = c(0.09, 0.11, 0.08, 0.10)
   )
   jt4 <- data.frame(name = c("prev", "income"), cv = c(0.05, 0.04))
   j4 <- n_alloc_joint(jf4, measures = jm4, targets = jt4, fpc = "stage")
   field <- prec_alloc_joint(j4, n = j4$detail$n_int)
-  expect_equal(field$detail$.achieved, j4$operational$constraints$.achieved,
-               tolerance = 1e-12)
+  expect_equal(
+    field$detail$.achieved,
+    j4$operational$constraints$.achieved,
+    tolerance = 1e-12
+  )
   pred4 <- predict(j4, data.frame(take_4 = c(4, 5, 6)))
   expect_equal(pred4$cost_int[pred4$take_4 == 5], j4$operational$cost)
 })
@@ -208,7 +283,11 @@ srs_stage_var <- function(y, M, n) {
   V <- 0
   for (s in seq_len(S)) {
     m <- apply(arr, rev(seq_len(S))[seq_len(s)], mean)
-    S2 <- if (s == 1L) var(as.vector(m)) else mean(apply(m, seq_len(s - 1L), var))
+    S2 <- if (s == 1L) {
+      var(as.vector(m))
+    } else {
+      mean(apply(m, seq_len(s - 1L), var))
+    }
     V <- V + (1 - n[s] / M[s]) * S2 / prod(n[seq_len(s)])
   }
   V
@@ -252,8 +331,11 @@ test_that("4-stage SRSWOR precision equals the stage-wise variance of the popula
     est[r] <- tot / prod(n_draw)
   }
   ## the relative standard error of a standard deviation from reps draws
-  expect_equal(sd(est) / mean(pop$y), closed,
-               tolerance = 4 / sqrt(2 * (reps - 1)))
+  expect_equal(
+    sd(est) / mean(pop$y),
+    closed,
+    tolerance = 4 / sqrt(2 * (reps - 1))
+  )
 })
 
 test_that("5-stage SRSWOR precision equals the stage-wise variance of the population", {
@@ -263,8 +345,11 @@ test_that("5-stage SRSWOR precision equals the stage-wise variance of the popula
   vc <- varcomp(y ~ s1 / s2 / s3 / s4, data = pop)
   n_draw <- c(4L, 2L, 2L, 2L, 3L)
   pred <- prec_cluster(n = n_draw, icc = vc, N = cumprod(M))
-  expect_equal(pred$cv, sqrt(srs_stage_var(pop$y, M, n_draw)) / mean(pop$y),
-               tolerance = 1e-12)
+  expect_equal(
+    pred$cv,
+    sqrt(srs_stage_var(pop$y, M, n_draw)) / mean(pop$y),
+    tolerance = 1e-12
+  )
 })
 
 test_that("stratified 4-stage SRSWOR precision equals the stage-wise variance", {
@@ -279,26 +364,45 @@ test_that("stratified 4-stage SRSWOR precision equals the stage-wise variance", 
   n1_h <- c(4L, 5L)
   takes <- c(2L, 2L, 3L)
   frame <- data.frame(
-    stratum = c("A", "B"), N = c(nrow(dA), nrow(dB)),
-    N_1 = c(MA[1], MB[1]), N_2 = c(prod(MA[1:2]), prod(MB[1:2])),
+    stratum = c("A", "B"),
+    N = c(nrow(dA), nrow(dB)),
+    N_1 = c(MA[1], MB[1]),
+    N_2 = c(prod(MA[1:2]), prod(MB[1:2])),
     N_3 = c(prod(MA[1:3]), prod(MB[1:3])),
-    take_2 = takes[1], take_3 = takes[2], take_4 = takes[3],
-    cost_1 = c(500, 600), cost_2 = c(150, 180), cost_3 = c(50, 60),
+    take_2 = takes[1],
+    take_3 = takes[2],
+    take_4 = takes[3],
+    cost_1 = c(500, 600),
+    cost_2 = c(150, 180),
+    cost_3 = c(50, 60),
     cost_4 = c(10, 12)
   )
   measures <- data.frame(
-    stratum = st$stratum, name = "y", mean = st$mean, sd = st$sd,
-    icc_1 = st$icc_1, icc_2 = st$icc_2, icc_3 = st$icc_3,
-    var_ratio_1 = st$var_ratio_1, var_ratio_2 = st$var_ratio_2,
+    stratum = st$stratum,
+    name = "y",
+    mean = st$mean,
+    sd = st$sd,
+    icc_1 = st$icc_1,
+    icc_2 = st$icc_2,
+    icc_3 = st$icc_3,
+    var_ratio_1 = st$var_ratio_1,
+    var_ratio_2 = st$var_ratio_2,
     var_ratio_3 = st$var_ratio_3
   )
   prec <- prec_alloc_joint(
-    frame, n = n1_h * prod(takes), measures = measures,
-    targets = data.frame(name = "y", cv = 0.05), fpc = "stage"
+    frame,
+    n = n1_h * prod(takes),
+    measures = measures,
+    targets = data.frame(name = "y", cv = 0.05),
+    fpc = "stage"
   )
   W <- c(nrow(dA), nrow(dB)) / nrow(pop)
-  V <- W[1]^2 * srs_stage_var(dA$y, MA, c(n1_h[1], takes)) +
+  V <- W[1]^2 *
+    srs_stage_var(dA$y, MA, c(n1_h[1], takes)) +
     W[2]^2 * srs_stage_var(dB$y, MB, c(n1_h[2], takes))
-  expect_equal(prec$detail$.achieved[1L], sqrt(V) / mean(pop$y),
-               tolerance = 1e-12)
+  expect_equal(
+    prec$detail$.achieved[1L],
+    sqrt(V) / mean(pop$y),
+    tolerance = 1e-12
+  )
 })

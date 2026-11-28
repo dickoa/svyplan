@@ -7,7 +7,12 @@ test_that("print.svyplan_n outputs correctly", {
 })
 
 test_that("print.svyplan_cluster outputs correctly", {
-  result <- n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000)
+  result <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    budget = 100000,
+    unit_relvar = 1
+  )
   out <- capture.output(print(result))
   expect_match(out[1], "Optimal 2-stage allocation")
   expect_match(out[2], "stage_1")
@@ -44,23 +49,37 @@ test_that("as.double.svyplan_n returns raw n", {
 })
 
 test_that("as.integer.svyplan_cluster returns the operational stage vector", {
-  result <- n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000)
-  expect_identical(as.integer(result),
-                   setNames(as.integer(result$operational$n),
-                            c("stage_1", "stage_2")))
+  result <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    budget = 100000,
+    unit_relvar = 1
+  )
+  expect_identical(
+    as.integer(result),
+    setNames(as.integer(result$operational$n), c("stage_1", "stage_2"))
+  )
   expect_length(as.integer(result), 2L)
   expect_lte(result$operational$cost, 100000)
 })
 
 test_that("cluster integer coercion preserves three-stage and fallback names", {
-  result <- n_cluster(stage_cost = c(500, 50, 5), icc = c(0.05, 0.1),
-                      budget = 100000)
-  expect_identical(names(as.integer(result)),
-                   c("stage_1", "stage_2", "stage_3"))
+  result <- n_cluster(
+    stage_cost = c(500, 50, 5),
+    icc = c(0.05, 0.1),
+    budget = 100000,
+    unit_relvar = 1
+  )
+  expect_identical(
+    names(as.integer(result)),
+    c("stage_1", "stage_2", "stage_3")
+  )
   expect_identical(unname(as.integer(result)), as.integer(result$operational$n))
   result$operational <- NULL
-  expect_identical(as.integer(result),
-                   setNames(as.integer(ceiling(result$n)), names(result$n)))
+  expect_identical(
+    as.integer(result),
+    setNames(as.integer(ceiling(result$n)), names(result$n))
+  )
 })
 
 test_that("print returns invisible(x)", {
@@ -69,20 +88,35 @@ test_that("print returns invisible(x)", {
 })
 
 test_that("print shows fixed_cost when > 0", {
-  result <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05,
-                       fixed_cost = 5000)
+  result <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    cv = 0.05,
+    fixed_cost = 5000,
+    unit_relvar = 1
+  )
   out <- capture.output(print(result))
   expect_true(any(grepl("fixed: 5000", out)))
 })
 
 test_that("print hides fixed_cost when 0", {
-  result <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05)
+  result <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    cv = 0.05,
+    unit_relvar = 1
+  )
   out <- capture.output(print(result))
   expect_false(any(grepl("fixed", out)))
 })
 
 test_that("print shows field design and continuous optimum for cluster", {
-  x <- n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000)
+  x <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    budget = 100000,
+    unit_relvar = 1
+  )
   out <- capture.output(print(x))
   expect_true(any(grepl("field design", out)))
   expect_true(any(grepl("continuous optimum", out)))
@@ -90,15 +124,29 @@ test_that("print shows field design and continuous optimum for cluster", {
 })
 
 test_that("as.double.svyplan_cluster returns the continuous stage vector", {
-  x <- n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000)
+  x <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    budget = 100000,
+    unit_relvar = 1
+  )
   expect_equal(as.double(x), x$n)
   expect_length(as.double(x), length(as.integer(x)))
 })
 
 test_that("format.svyplan_cluster shows unrounded", {
-  x <- n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000)
+  x <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    budget = 100000,
+    unit_relvar = 1
+  )
   fmt <- format(x)
-  expected_unrounded <- format(signif(x$total_n, 8), trim = TRUE, scientific = FALSE)
+  expected_unrounded <- format(
+    signif(x$total_n, 8),
+    trim = TRUE,
+    scientific = FALSE
+  )
   expect_match(fmt, "unrounded")
   expect_true(grepl(expected_unrounded, fmt, fixed = TRUE))
 })
@@ -203,8 +251,12 @@ test_that("as.data.frame.svyplan_n returns one-row summary otherwise", {
 })
 
 test_that("as.data.frame.svyplan_cluster returns the stage table", {
-  res <- n_cluster(budget = 100000, icc = 0.05, unit_relvar = 1,
-                   stage_cost = c(500, 50))
+  res <- n_cluster(
+    budget = 100000,
+    icc = 0.05,
+    unit_relvar = 1,
+    stage_cost = c(500, 50)
+  )
   df <- as.data.frame(res)
   expect_equal(df$stage, c("stage_1", "stage_2"))
   expect_equal(df$n, as.numeric(res$n))
@@ -265,7 +317,14 @@ test_that("as.data.frame.svyplan_power has a stable two-group schema", {
   equal <- power_prop(p1 = 0.30, p2 = 0.35)
   unequal <- power_prop(p1 = 0.30, p2 = 0.35, ratio = 2)
   expected_names <- c(
-    "n1", "n2", "n1_int", "n2_int", "power", "effect", "type", "solved"
+    "n1",
+    "n2",
+    "n1_int",
+    "n2_int",
+    "power",
+    "effect",
+    "type",
+    "solved"
   )
 
   equal_df <- as.data.frame(equal)
@@ -288,7 +347,9 @@ test_that("a single binding constraint prints on one line with the total", {
   # the constraint total is on the field-design line, so the reader can see
   # that one of several is named without a separate see-also line
   expect_true(any(grepl(
-    sprintf("%d targets, all pass", nrow(fit$constraints)), out, fixed = TRUE
+    sprintf("%d targets, all pass", nrow(fit$constraints)),
+    out,
+    fixed = TRUE
   )))
   # confirmations that never vary are gone
   expect_false(any(grepl("status: optimal", out, fixed = TRUE)))
@@ -302,11 +363,16 @@ test_that("a single binding constraint prints on one line with the total", {
 test_that("active bounds are reported only when some are active", {
   z <- .bethel_fixture()
   bounded <- n_alloc_joint(
-    z$frame, measures = z$measures, targets = z$targets,
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
     min_n_stratum = min(z$frame$N)
   )
-  expect_true(any(grepl("active bounds:", capture.output(print(bounded)),
-                        fixed = TRUE)))
+  expect_true(any(grepl(
+    "active bounds:",
+    capture.output(print(bounded)),
+    fixed = TRUE
+  )))
 })
 
 test_that("print omits the subset label when every constraint is shown", {
@@ -350,8 +416,12 @@ test_that("a response rate below 1 never prints as 1", {
 })
 
 test_that("allocation and stage response rates never round onto a bound", {
-  frame <- data.frame(stratum = c("a", "b"), N = c(4000, 6000),
-                      var = c(4, 9), mean = c(10, 12))
+  frame <- data.frame(
+    stratum = c("a", "b"),
+    N = c(4000, 6000),
+    var = c(4, 9),
+    mean = c(10, 12)
+  )
   out <- capture.output(print(
     n_alloc(frame, cv = 0.05, alloc = "neyman", resp_rate = 0.999)
   ))
@@ -362,15 +432,20 @@ test_that("allocation and stage response rates never round onto a bound", {
   out <- capture.output(print(summary(
     n_alloc(frame, cv = 0.05, alloc = "neyman")
   )))
-  expect_true(any(grepl("response rate: 0.004 to 0.999 by stratum", out,
-                        fixed = TRUE)))
+  expect_true(any(grepl(
+    "response rate: 0.004 to 0.999 by stratum",
+    out,
+    fixed = TRUE
+  )))
 
   out <- capture.output(print(n_cluster(
-    stage_cost = c(500, 50), icc = 0.01, cv = 0.05, unit_relvar = 1,
+    stage_cost = c(500, 50),
+    icc = 0.01,
+    cv = 0.05,
+    unit_relvar = 1,
     resp_rate = c(0.999, 0.004)
   )))
-  expect_true(any(grepl("(resp_rate = c(0.999, 0.004))", out,
-                        fixed = TRUE)))
+  expect_true(any(grepl("(resp_rate = c(0.999, 0.004))", out, fixed = TRUE)))
 })
 
 test_that("a small alpha prints as itself", {
@@ -382,16 +457,23 @@ test_that("a small alpha prints as itself", {
 ## One string per object
 
 test_that("format() returns one string for every result class", {
-  frame <- data.frame(stratum = c("A", "B", "C", "D"),
-                      N = c(3500, 2500, 2500, 1500), sd = c(12, 25, 8, 40),
-                      mean = c(40, 70, 35, 90), unit_cost = c(2, 5, 1, 9))
+  frame <- data.frame(
+    stratum = c("A", "B", "C", "D"),
+    N = c(3500, 2500, 2500, 1500),
+    sd = c(12, 25, 8, 40),
+    mean = c(40, 70, 35, 90),
+    unit_cost = c(2, 5, 1, 9)
+  )
   objects <- list(
     n_prop(p = 0.3, moe = 0.05),
     n_change(p = c(0.3, 0.35), moe = 0.03, ratio = 2),
-    n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05),
+    n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05, unit_relvar = 1),
     prec_prop(p = 0.3, n = 400),
-    prec_cluster(icc = 0.05, n = c(n_psu = 50, n_per_psu = 10),
-                 unit_relvar = 1),
+    prec_cluster(
+      icc = 0.05,
+      n = c(n_psu = 50, n_per_psu = 10),
+      unit_relvar = 1
+    ),
     power_prop(p1 = 0.3, p2 = 0.35),
     n_twophase(frame, phase1_cost = 1, budget = 50000)
   )
@@ -399,16 +481,24 @@ test_that("format() returns one string for every result class", {
     expect_length(format(x), 1L)
     expect_false(grepl("NA", format(x)), info = class(x)[1L])
   }
-  expect_match(format(objects[[2L]]), "n=2839 then 1420")
+  # The pair is the smallest whole one meeting the target and the overlap
+  # bound, one unit below rounding each size up on its own.
+  expect_match(format(objects[[2L]]), "n=2835 then 1420")
   expect_match(format(objects[[5L]]), "cv=0.0539")
-  expect_match(format(objects[[7L]]),
-               "n_phase1=16927, n_phase2=8092, cv=0.0050")
+  expect_match(
+    format(objects[[7L]]),
+    "n_phase1=16927, n_phase2=8092, cv=0.0050"
+  )
 })
 
 test_that("a two-phase result and a two-occasion change convert to tables", {
-  frame <- data.frame(stratum = c("A", "B", "C", "D"),
-                      N = c(3500, 2500, 2500, 1500), sd = c(12, 25, 8, 40),
-                      mean = c(40, 70, 35, 90), unit_cost = c(2, 5, 1, 9))
+  frame <- data.frame(
+    stratum = c("A", "B", "C", "D"),
+    N = c(3500, 2500, 2500, 1500),
+    sd = c(12, 25, 8, 40),
+    mean = c(40, 70, 35, 90),
+    unit_cost = c(2, 5, 1, 9)
+  )
   fit <- n_twophase(frame, phase1_cost = 1, budget = 50000)
   expect_s3_class(fit, "list")
   expect_identical(as.data.frame(fit), fit$detail)
@@ -423,15 +513,22 @@ test_that("one-row tables and allocation predictions carry rmoe", {
   p <- prec_prop(p = 0.3, n = 300)
   expect_equal(as.data.frame(p)$rmoe, p$rmoe)
   expect_true(is.na(as.data.frame(prec_mean(var = 100, n = 300))$rmoe))
-  a <- n_alloc(data.frame(stratum = c("a", "b"), N = c(1000, 2000),
-                          p = c(0.2, 0.4)), cv = 0.05)
+  a <- n_alloc(
+    data.frame(stratum = c("a", "b"), N = c(1000, 2000), p = c(0.2, 0.4)),
+    cv = 0.05
+  )
   expect_equal(predict(a, data.frame(alpha = 0.05))$rmoe, a$rmoe)
 })
 
 test_that("cv() and SE() read every result class", {
   skip_if_not_installed("survey")
-  frame <- data.frame(stratum = c("A", "B"), N = c(3500, 2500),
-                      sd = c(12, 25), mean = c(40, 70), unit_cost = c(2, 5))
+  frame <- data.frame(
+    stratum = c("A", "B"),
+    N = c(3500, 2500),
+    sd = c(12, 25),
+    mean = c(40, 70),
+    unit_cost = c(2, 5)
+  )
   twophase <- n_twophase(frame, phase1_cost = 1, cv = 0.02)
   panel <- n_panel(n_prop(p = 0.3, moe = 0.03), retention = c(0.9, 0.9))
   set.seed(1)
@@ -440,7 +537,11 @@ test_that("cv() and SE() read every result class", {
     expect_equal(survey::cv(x), x$cv, info = class(x)[1L])
   }
   expect_equal(survey::SE(panel), panel$se)
-  expect_true(is.na(survey::SE(twophase)))
+  expect_equal(
+    survey::SE(twophase),
+    prec_twophase(twophase)$se,
+    tolerance = 1e-12
+  )
   expect_true(is.na(survey::SE(strata)))
 })
 
@@ -451,8 +552,10 @@ test_that("summary() of a result with no structured summary is the result", {
   for (case in list(
     list("prec_mean", prec_mean(var = 4, n = 100, mu = 2)),
     list("power_prop", power_prop(p1 = 0.30, p2 = 0.35)),
-    list("prec_multi", prec_multi(data.frame(name = c("a", "b"),
-                                             p = c(0.3, 0.1), n = 400)))
+    list(
+      "prec_multi",
+      prec_multi(data.frame(name = c("a", "b"), p = c(0.3, 0.1), n = 400))
+    )
   )) {
     x <- case[[2]]
     s <- summary(x)

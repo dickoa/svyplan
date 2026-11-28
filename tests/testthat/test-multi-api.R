@@ -61,14 +61,30 @@ test_that("simple and cluster round trips cannot be mixed", {
 ## A one-domain joint budget fit, and non-Wald round trips
 
 test_that("a one-domain joint budget fit holds min_n_domain", {
-  tab <- data.frame(name = "y", p = 0.3, cv = 0.1, icc_1 = 0.05, region = "A",
-                    N = 1e6, N_1 = 100)
+  tab <- data.frame(
+    name = "y",
+    p = 0.3,
+    cv = 0.1,
+    icc_1 = 0.05,
+    region = "A",
+    N = 1e6,
+    N_1 = 100
+  )
   fit <- function(budget, ...) {
-    n_cluster(tab, stage_cost = c(100, 10), domains = "region",
-              allocation = "joint", budget = budget, fpc = "stage", ...)
+    n_cluster(
+      tab,
+      stage_cost = c(100, 10),
+      domains = "region",
+      allocation = "joint",
+      budget = budget,
+      fpc = "stage",
+      ...
+    )
   }
-  expect_error(fit(2450, stage_n = c(2, NA), min_n_domain = 500),
-               "min_n_domain = 500 not achievable")
+  expect_error(
+    fit(2450, stage_n = c(2, NA), min_n_domain = 500),
+    "min_n_domain = 500 not achievable"
+  )
   held <- expect_no_warning(fit(8000, stage_n = c(2, NA), min_n_domain = 500))
   expect_gte(held$domains$.total_n, 500 * (1 - 1e-8))
   free <- fit(2450)
@@ -81,19 +97,25 @@ test_that("a non-Wald precision result sizes again in moe mode", {
     pr <- prec_multi(fit, prop_method = m)
     again <- n_multi(pr)
     expect_equal(again$n, fit$n, tolerance = 1e-8)
-    expect_equal(prec_multi(again)$detail$.moe, pr$detail$.moe,
-                 tolerance = 1e-8)
+    expect_equal(
+      prec_multi(again)$detail$.moe,
+      pr$detail$.moe,
+      tolerance = 1e-8
+    )
   }
 })
 
 test_that("a field size rounded up to the census does not warn", {
-  expect_no_warning(x <- n_multi(data.frame(name = "a", p = 0.5, moe = 0.005,
-                                            N = 100)))
+  expect_no_warning(
+    x <- n_multi(data.frame(name = "a", p = 0.5, moe = 0.005, N = 100))
+  )
   expect_lt(x$n, 100)
   expect_equal(x$detail$.cv_field, 0)
 })
 
 test_that("indicator table messages name the mean column", {
-  expect_error(n_multi(data.frame(name = "a", var = 4, rmoe = 0.1)),
-               "'mean' for a mean")
+  expect_error(
+    n_multi(data.frame(name = "a", var = 4, rmoe = 0.1)),
+    "'mean' for a mean"
+  )
 })

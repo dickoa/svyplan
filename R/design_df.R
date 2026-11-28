@@ -59,7 +59,9 @@
 #' element mode a `take_all` stratum is a census and contributes nothing.
 #' In cluster mode `take_all` marks an element-level census *inside* the
 #' stratum, which leaves the PSU stage sampling as before, so such a
-#' stratum still contributes \eqn{m_h - 1}. A phase-2 `take_all` stratum
+#' stratum still contributes \eqn{m_h - 1}. A cluster stratum that draws
+#' all of its `N_1` PSUs has no first-stage sampling, so it is a census at
+#' that stage and contributes nothing. A phase-2 `take_all` stratum
 #' likewise still contributes, since following up every phase-1 unit in a
 #' stratum does not remove the phase-1 sampling variance.
 #'
@@ -195,8 +197,13 @@ design_df <- function(x = NULL, ...) {
 #'   `n_psu`, not both.
 #'
 #' @export
-design_df.default <- function(x = NULL, ..., n_psu = NULL, n_strata = 1,
-                              n = NULL) {
+design_df.default <- function(
+  x = NULL,
+  ...,
+  n_psu = NULL,
+  n_strata = 1,
+  n = NULL
+) {
   .check_unused_dots(...)
   if (!is.null(x)) {
     stop(
@@ -217,7 +224,8 @@ design_df.default <- function(x = NULL, ..., n_psu = NULL, n_strata = 1,
   if (n_strata > units) {
     stop(
       sprintf(
-        "'n_strata' (%g) cannot exceed the %d units counted", n_strata,
+        "'n_strata' (%g) cannot exceed the %d units counted",
+        n_strata,
         as.integer(units)
       ),
       call. = FALSE
@@ -273,10 +281,12 @@ design_df.svyplan_prec <- function(x, ...) {
   if (abs(n_psu - round(n_psu)) > 1e-9) {
     stop(
       sprintf(
-        paste("this precision result has n_psu = %s, a continuous count,",
-              "and degrees of freedom count PSUs that will be fielded; pass",
-              "whole stage sizes to prec_cluster(), or call design_df() on",
-              "the plan, which carries its operational design"),
+        paste(
+          "this precision result has n_psu = %s, a continuous count,",
+          "and degrees of freedom count PSUs that will be fielded; pass",
+          "whole stage sizes to prec_cluster(), or call design_df() on",
+          "the plan, which carries its operational design"
+        ),
         format(signif(n_psu, 6))
       ),
       call. = FALSE
@@ -296,10 +306,12 @@ design_df.svyplan_prec <- function(x, ...) {
 .df_prec_alloc_counts <- function(x) {
   if (identical(x$type, "alloc_joint") || !is.null(x$params[["measures"]])) {
     stop(
-      paste("a joint prec_alloc_joint() result reports its constraints, not",
-            "a count per stratum; call design_df() on the allocation, or",
-            "pass the counts by name with design_df(n = ..., n_strata = ...)",
-            "or design_df(n_psu = ..., n_strata = ...)"),
+      paste(
+        "a joint prec_alloc_joint() result reports its constraints, not",
+        "a count per stratum; call design_df() on the allocation, or",
+        "pass the counts by name with design_df(n = ..., n_strata = ...)",
+        "or design_df(n_psu = ..., n_strata = ...)"
+      ),
       call. = FALSE
     )
   }
@@ -308,10 +320,12 @@ design_df.svyplan_prec <- function(x, ...) {
   if (any(abs(units - round(units)) > 1e-9)) {
     stop(
       sprintf(
-        paste("this precision result has %s counts that are not whole, and",
-              "degrees of freedom count units that will be fielded; pass",
-              "whole counts to prec_alloc(), or call design_df() on the",
-              "allocation, which carries its operational design"),
+        paste(
+          "this precision result has %s counts that are not whole, and",
+          "degrees of freedom count units that will be fielded; pass",
+          "whole counts to prec_alloc(), or call design_df() on the",
+          "allocation, which carries its operational design"
+        ),
         if (cluster) "PSU" else "stratum"
       ),
       call. = FALSE
@@ -337,10 +351,21 @@ design_df.svyplan_prec <- function(x, ...) {
   domains_tab$.df <- per
   domains_tab$.status <- status
   rownames(domains_tab) <- NULL
-  strata_tab <- data.frame(stratum = label, n_units = units, df = per,
-                           .status = status, stringsAsFactors = FALSE)
-  .df_result(sum(per), sum(units), nrow(dom), "psu", strata = strata_tab,
-             domains = domains_tab)
+  strata_tab <- data.frame(
+    stratum = label,
+    n_units = units,
+    df = per,
+    .status = status,
+    stringsAsFactors = FALSE
+  )
+  .df_result(
+    sum(per),
+    sum(units),
+    nrow(dom),
+    "psu",
+    strata = strata_tab,
+    domains = domains_tab
+  )
 }
 
 #' @param method For an allocation, `"nominal"` (default) counts units
@@ -349,14 +374,20 @@ design_df.svyplan_prec <- function(x, ...) {
 #' @describeIn design_df Count the units or PSUs of an [n_alloc()] or
 #'   [n_alloc_joint()] allocation, per stratum and per domain.
 #' @export
-design_df.svyplan_alloc <- function(x, ..., method = c("nominal", "satterthwaite")) {
+design_df.svyplan_alloc <- function(
+  x,
+  ...,
+  method = c("nominal", "satterthwaite")
+) {
   .check_unused_dots(...)
   method <- match.arg(method)
   if (!is.null(x$params$psu) && any(x$psu$certainty)) {
     stop(
-      paste("design_df() refuses allocations containing certainty PSUs,",
-            "whose within-PSU variance contributions need a",
-            "degrees-of-freedom convention it does not define"),
+      paste(
+        "design_df() refuses allocations containing certainty PSUs,",
+        "whose within-PSU variance contributions need a",
+        "degrees-of-freedom convention it does not define"
+      ),
       call. = FALSE
     )
   }
@@ -381,7 +412,11 @@ design_df.svyplan_alloc <- function(x, ..., method = c("nominal", "satterthwaite
 #'   [n_mean()], or [n_ratio()] size. A multi-indicator, change, or pooled
 #'   result is refused.
 #' @export
-design_df.svyplan_n <- function(x, ..., method = c("nominal", "satterthwaite")) {
+design_df.svyplan_n <- function(
+  x,
+  ...,
+  method = c("nominal", "satterthwaite")
+) {
   .check_unused_dots(...)
   method <- match.arg(method)
   if (identical(x$type, "multi")) {
@@ -393,9 +428,11 @@ design_df.svyplan_n <- function(x, ..., method = c("nominal", "satterthwaite")) 
   if (x$type %in% c("change", "pooled")) {
     stop(
       sprintf(
-        paste("a '%s' size counts units on more than one occasion, which",
-              "design_df() cannot read as one sample; pass each occasion's",
-              "count by name with design_df(n = ...)"),
+        paste(
+          "a '%s' size counts units on more than one occasion, which",
+          "design_df() cannot read as one sample; pass each occasion's",
+          "count by name with design_df(n = ...)"
+        ),
         x$type
       ),
       call. = FALSE
@@ -488,21 +525,25 @@ design_df.svyplan_twophase <- function(x, ...) {
 
 #' Stratum labels, whole-unit counts, and censuses of an allocation
 #'
-#' The stage a df is counted at is decided by the allocation itself: a
-#' frame carrying cluster columns is allocated in PSUs and its df counts
-#' those, while an element allocation counts units. `take_all` means
-#' different things in the two cases, which is why it is resolved here
-#' rather than by the caller.
+#' `take_all` means different things in the two cases, which is why it is
+#' resolved here rather than by the caller.
 #' @keywords internal
 #' @noRd
 .df_alloc_parts <- function(detail) {
   cluster <- any(c("n_psu_draw", "n_1_int", "n_1") %in% names(detail))
   if (cluster) {
-    units <- as.numeric(detail[["n_psu_draw"]] %||%
-                          detail[["n_1_int"]] %||% .whole_count(detail$n_1))
-    # take_all is an element-level census inside the stratum and leaves the
-    # PSU stage sampling, so no stratum drops out at this stage.
-    census <- rep(FALSE, nrow(detail))
+    units <- as.numeric(
+      detail[["n_psu_draw"]] %||%
+        detail[["n_1_int"]] %||%
+        .whole_count(detail$n_1)
+    )
+    # take_all is an element census and leaves the PSU stage sampling. Only a
+    # stratum that draws every PSU loses its first-stage df.
+    census <- if (is.null(detail[["n_psu_draw"]]) && !is.null(detail$N_1)) {
+      units >= detail$N_1
+    } else {
+      rep(FALSE, nrow(detail))
+    }
   } else {
     units <- as.numeric(detail[["n_int"]] %||% .whole_count(detail$n))
     census <- .df_take_all(detail)
@@ -517,12 +558,8 @@ design_df.svyplan_twophase <- function(x, ...) {
 
 #' Count a zoned register plan by its variance groups
 #'
-#' The zones are the design's strata. At two PSUs per zone each zone is a
-#' variance group of its own. At one per zone the zones are collapsed into
-#' the `.variance_group` groups, which can join strata. A stratum gives up
-#' one degree of freedom to every group it draws from, the count `survey::degf()` makes
-#' on that subset, so a stratum whose zone is pooled with another stratum's
-#' can show none of its own.
+#' A stratum whose zone is pooled with another stratum's can show no degree of
+#' freedom of its own, as `survey::degf()` counts it.
 #' @keywords internal
 #' @noRd
 .df_zoned <- function(x) {
@@ -530,18 +567,21 @@ design_df.svyplan_twophase <- function(x, ...) {
   units <- as.numeric(x$detail$n_psu_draw)
   tab <- x$psu[!is.na(x$psu$.zone), , drop = FALSE]
   group <- if (is.null(tab[[".variance_group"]])) {
-    paste(tab$stratum, tab$.zone)
+    .collision_free_key(tab$stratum, tab$.zone)
   } else {
     as.character(tab[[".variance_group"]])
   }
   groups_of <- function(h) unique(group[tab$stratum %in% h])
   n_groups <- vapply(stratum, function(h) length(groups_of(h)), numeric(1))
   per_stratum <- pmax(units - n_groups, 0)
-  shared <- vapply(stratum, function(h) {
-    any(tab$stratum[group %in% groups_of(h)] != h)
-  }, logical(1))
-  status <- ifelse(per_stratum > 0, "ok",
-                   ifelse(shared, "pooled", "singleton"))
+  shared <- vapply(
+    stratum,
+    function(h) {
+      any(tab$stratum[group %in% groups_of(h)] != h)
+    },
+    logical(1)
+  )
+  status <- ifelse(per_stratum > 0, "ok", ifelse(shared, "pooled", "singleton"))
   .warn_singleton_strata(stratum[status == "singleton"], "psu")
 
   strata_tab <- data.frame(
@@ -554,8 +594,13 @@ design_df.svyplan_twophase <- function(x, ...) {
     row.names = NULL
   )
   n_group <- length(unique(group))
-  .df_result(sum(units) - n_group, sum(units), n_group, "psu",
-             strata = strata_tab)
+  .df_result(
+    sum(units) - n_group,
+    sum(units),
+    n_group,
+    "psu",
+    strata = strata_tab
+  )
 }
 
 #' Take-all flags of a stratum table, absent meaning none
@@ -579,21 +624,17 @@ design_df.svyplan_twophase <- function(x, ...) {
 }
 
 #' Assemble a stratified count into its result
-#'
-#' The scalar, the per-stratum table and the per-domain table are all the
-#' same arithmetic over different sets of strata, so they are formed once
-#' here: a contributing stratum gives up one degree of freedom to its own
-#' mean, and a stratum carrying no sampling variance gives nothing and
-#' takes nothing.
 #' @keywords internal
 #' @noRd
 .df_stratified <- function(parts, x, domain_idx) {
   units <- parts$units
   census <- parts$census
   contrib <- !census & units > 0
-  status <- ifelse(census, "census",
-                   ifelse(units == 0, "unsampled",
-                          ifelse(units <= 1, "singleton", "ok")))
+  status <- ifelse(
+    census,
+    "census",
+    ifelse(units == 0, "unsampled", ifelse(units <= 1, "singleton", "ok"))
+  )
   per_stratum <- ifelse(contrib, pmax(units - 1, 0), 0)
 
   .warn_singleton_strata(parts$stratum[status == "singleton"], parts$stage)
@@ -629,8 +670,12 @@ design_df.svyplan_twophase <- function(x, ...) {
   }
 
   .df_result(
-    sum(per_stratum), sum(units[contrib]), sum(contrib), parts$stage,
-    strata = strata_tab, domains = domains_tab
+    sum(per_stratum),
+    sum(units[contrib]),
+    sum(contrib),
+    parts$stage,
+    strata = strata_tab,
+    domains = domains_tab
   )
 }
 
@@ -693,14 +738,27 @@ design_df.svyplan_twophase <- function(x, ...) {
 #' Finish a count into a svyplan_df, refusing an exhausted design
 #' @keywords internal
 #' @noRd
-.df_result <- function(df, n_units, n_strata, stage, strata = NULL,
-                       domains = NULL) {
+.df_result <- function(
+  df,
+  n_units,
+  n_strata,
+  stage,
+  strata = NULL,
+  domains = NULL
+) {
   if (df < 0) {
     stop(
       "the design has fewer sampled units than strata, so its variance estimator has no degrees of freedom",
       call. = FALSE
     )
   }
-  .new_svyplan_df(df, n_units, n_strata, stage, strata = strata,
-                  domains = domains, method = "nominal")
+  .new_svyplan_df(
+    df,
+    n_units,
+    n_strata,
+    stage,
+    strata = strata,
+    domains = domains,
+    method = "nominal"
+  )
 }

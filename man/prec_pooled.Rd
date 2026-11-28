@@ -25,6 +25,7 @@ prec_pooled(var = NULL, ...)
   deff = 1,
   resp_rate = 1,
   eligibility_rate = 1,
+  eligible_per_unit = 1,
   overlap = 0,
   overlap_cor = NULL,
   cor_decay = NULL,
@@ -92,6 +93,14 @@ section of \link{svyplan-package} for what the rate counts.}
 Default 1. It applies to every occasion, and with a finite \code{N} the
 population in scope is \code{N * eligibility_rate}. See the nonresponse
 section of \link{svyplan-package}.}
+
+\item{eligible_per_unit}{Eligible units per sampled unit, a positive
+number, default 1, such as women aged 15 to 49 per household, and it can
+exceed 1. It applies to every occasion. \code{n} and \code{N} stay in sampled
+units, while the precision is computed on the eligible respondents out
+of \code{N * eligibility_rate * eligible_per_unit} eligible units. Above 1,
+\code{deff} must carry the correlation among the eligible units of one
+sampled unit. See the section on eligible units in \code{\link[=n_prop]{n_prop()}}.}
 
 \item{overlap}{Fraction of one occasion's \strong{responding} sample carried
 into a later one, in \eqn{[0, 1]}. One number, meaning the same overlap at
@@ -276,15 +285,10 @@ estimate. \code{\link[=prec_change]{prec_change()}} and this page size the two a
 
 \subsection{Issued overlap and respondent overlap}{
 
-A bare number is the overlap between the \strong{responding} samples, matching
-\code{\link[=prec_change]{prec_change()}}. \code{\link[=design_overlap]{design_overlap()}} reports the overlap between the
-\strong{issued} ones, and the two coincide only at full response, so its
-result is accepted here at \code{resp_rate = 1} and refused below it. The
-conversion needs an assumption about how response at one occasion depends
-on response at another, which this function does not make. Under
-independent response the responding overlap is about \code{resp_rate} times
-the issued one, and stating it is the planner's decision rather than this
-function's.
+A bare number is the overlap between the \strong{responding} samples, as
+\link{overlap_model} defines it. \code{\link[=design_overlap]{design_overlap()}} reports the overlap
+between the \strong{issued} ones, and the two coincide only at full response,
+so its result is accepted here at \code{resp_rate = 1} and refused below it.
 
 \code{eligibility_rate} does not enter this check. Eligibility is a fixed
 attribute of a unit, so a unit out of scope at one occasion is out of
@@ -318,21 +322,10 @@ long horizon, and much of that region is also a rotation that would
 exhaust its own population, and the message says so when it does.
 }
 
-\subsection{What the overlap covariance assumes}{
-
-As in \code{\link[=prec_change]{prec_change()}}, the covariance is a model form, a correlation
-between occasions among the units they share and simple random sampling
-otherwise. It is not the design-based covariance of a complex master
-sample, which carries its own pairwise inclusion probabilities.
-}
-
 \subsection{How the shared units are drawn}{
 
-Under \code{overlap_draw = "fixed"} the shared units are a fixed count drawn
-with the rest of the sample. Under \code{"independent"} a retained panel is
-drawn once and each occasion adds a fresh sample drawn from the whole
-frame independently of it, each occasion's mean pooling all its units
-with equal weight. With \eqn{w} the lag-1 overlap, an occasion's
+The covariance and the two \code{overlap_draw} forms are those of
+\link{overlap_model}. With \eqn{w} the lag-1 overlap, an occasion's
 population term becomes \eqn{(w^2 + (1 - w)^2)/N} and the covariance's
 \eqn{w^2/N}, the factors \code{\link[=prec_change]{prec_change()}} gives at equal sizes. Beyond two
 occasions those terms depend on how each occasion's sample splits into
@@ -399,6 +392,7 @@ Other repeated survey functions:
 \code{\link[=n_change]{n_change()}},
 \code{\link[=n_panel]{n_panel()}},
 \code{\link[=n_pooled]{n_pooled()}},
+\code{\link{overlap_model}},
 \code{\link[=prec_change]{prec_change()}},
 \code{\link[=prec_panel]{prec_panel()}}
 }

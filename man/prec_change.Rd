@@ -24,6 +24,7 @@ prec_change(var = NULL, ...)
   deff = 1,
   resp_rate = 1,
   eligibility_rate = 1,
+  eligible_per_unit = 1,
   overlap = 0,
   overlap_cor = 0,
   overlap_draw = c("fixed", "independent"),
@@ -99,6 +100,14 @@ Default 1. It applies to both occasions, and with a finite \code{N} the
 population in scope is \code{N * eligibility_rate}. See the nonresponse
 section of \link{svyplan-package}.}
 
+\item{eligible_per_unit}{Eligible units per sampled unit, a positive
+number, default 1, such as women aged 15 to 49 per household, and it can
+exceed 1. It applies to both occasions. \code{n} and \code{N} stay in sampled
+units, while the precision is computed on the eligible respondents out
+of \code{N * eligibility_rate * eligible_per_unit} eligible units. Above 1,
+\code{deff} must carry the correlation among the eligible units of one
+sampled unit. See the section on eligible units in \code{\link[=n_prop]{n_prop()}}.}
+
 \item{overlap}{Fraction of the first occasion's \strong{responding} sample
 carried into the second, in \eqn{[0, 1]}, measured against the first
 occasion as \code{n12 / n1}, so it cannot exceed \code{n[2] / n[1]}. \code{0} (default)
@@ -122,7 +131,7 @@ draws them as a fixed count with the rest of each occasion's sample,
 as a rotating panel does. \code{"independent"} draws a retained panel once
 and, on each occasion, a fresh sample from the whole frame
 independently of it. The two differ only in the finite population
-terms. See Details.}
+terms. See \link{overlap_model}.}
 
 \item{df}{Degrees of freedom of the variance estimator the planned design
 will have, typically sampled PSUs minus strata, and available from
@@ -150,7 +159,9 @@ statement about the estimand and not about the design.}
 well when the proportion scale was used, and it is what the
 \code{\link[=n_change]{n_change()}} round trip reads the scale back from. A ratio keeps
 \code{r}, its three moments and the \code{unit_relvar} of each occasion, \code{var}
-then being the variance of its linearized variable.}
+then being the variance of its linearized variable. \code{overlap_share}
+is the variance as a share of the variance of two independent
+samples of the same sizes, finite-population terms included.}
 }
 
 Nothing here is rounded, so passing a continuous \code{n} back from
@@ -244,59 +255,15 @@ cross-occasion correlations of the two components where those are known.
 
 \subsection{What the overlap covariance assumes}{
 
-Positive overlap on a finite frame must also fit the population:
-\eqn{n_1 + n_2 - \mathrm{overlap}\,n_1 \le N}{n1 + n2 - overlap * n1 <= N},
-where the sizes count respondents after \code{resp_rate}. An inconsistent
-design is rejected even when \code{overlap_cor = 0}. In particular, two
-censuses require full overlap. The special \code{overlap = 0} convention
-continues to denote independent samples.
-
-The covariance is a model form, a correlation \code{overlap_cor} between
-occasions among the units the two occasions share, and simple random
-sampling otherwise. It is not the design-based covariance of two waves of
-a complex design, which carries the pairwise inclusion probabilities of
-the master sample the waves were coordinated from. Under a clustered or
-unequal-probability master the two can differ materially, and this
-function plans from the schedule rather than measuring a realization.
-\code{overlap} and \code{overlap_cor} are asserted here rather than derived, and nothing checks
-them against a rotation pattern.
-
-The sizes enter the covariance after \code{resp_rate} has netted them down, so
-\code{overlap} is the overlap between the two \strong{responding} samples, not
-between the issued ones. The two coincide at \code{resp_rate = 1}. Below it,
-converting an issued-sample overlap into this one needs an assumption
-about how response at the second occasion depends on response at the
-first, which this function does not make. Under independent response the
-responding overlap is the lower quantity, about \code{resp_rate} times the
-issued one. Supply the figure you expect among respondents.
-\code{\link[=design_overlap]{design_overlap()}} computes the issued figure a rotation schedule gives
-and states the conversion.
-}
-
-\subsection{How the shared units are drawn}{
-
-Under \code{overlap_draw = "fixed"} the shared units are a fixed count,
-\code{overlap * n1}, drawn with the rest of the sample, as in a rotating
-panel. Under \code{"independent"} a retained panel of that size is drawn once,
-and each occasion adds a fresh sample drawn from the whole frame
-independently of it. A unit can then enter twice on one occasion, and
-the frame check above does not apply, since each part fits the frame on
-its own. Each occasion's mean pools all its units with equal weight, a
-unit drawn twice counting twice. Writing \eqn{w_1 = \mathrm{overlap}}{w_1 = overlap}
-and \eqn{w_2 = k/n_2} for the retained shares, the per-unit part of
-\eqn{V} is unchanged and the population part becomes
-
-\deqn{-\frac{m_1v_1 + m_2v_2 - 2w_1w_2\rho\sqrt{v_1v_2}}{N}, \qquad
-      m_t = w_t^2 + (1 - w_t)^2.}{-(m_1 v_1 + m_2 v_2 - 2 w_1 w_2 rho sqrt(v_1v_2))/N,   m_t = w_t^2 + (1 - w_t)^2.}
-
-At \code{overlap = 0} this is the independent-samples result, so under
-\code{"independent"} the zero-overlap rule is a limit and not a special case.
-At \code{overlap = 1} with equal sizes both draws are the same full panel. In
-between, the gap is of order \eqn{1/N} and grows with the sampling
-fraction. At equal sizes and variances, half the units retained and
-\code{overlap_cor = 0.8}, the change variance under \code{"independent"} is 0.8\%
-lower than under \code{"fixed"} at a sampling fraction of 5\% and 1.7\% lower
-at 10\%. \code{\link[=prec_pooled]{prec_pooled()}} shows the larger gap of an average.
+\code{overlap} is the overlap between the responding samples, the covariance
+is a model form rather than the design-based covariance of a complex
+master sample, and a positive overlap must fit a finite frame. Under
+\code{overlap_draw = "independent"} the population part of the variance takes
+the form \link{overlap_model} gives. At equal sizes and variances, half the
+units retained and \code{overlap_cor = 0.8}, the change variance under
+\code{"independent"} is 0.8\% lower than under \code{"fixed"} at a sampling
+fraction of 5\% and 1.7\% lower at 10\%. \code{\link[=prec_pooled]{prec_pooled()}} shows the larger
+gap of an average.
 }
 
 \subsection{Round-trip with n_change}{
@@ -353,6 +320,7 @@ Other repeated survey functions:
 \code{\link[=n_change]{n_change()}},
 \code{\link[=n_panel]{n_panel()}},
 \code{\link[=n_pooled]{n_pooled()}},
+\code{\link{overlap_model}},
 \code{\link[=prec_panel]{prec_panel()}},
 \code{\link[=prec_pooled]{prec_pooled()}}
 }

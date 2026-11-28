@@ -32,8 +32,14 @@ test_that("prec_mean with deff and resp_rate", {
 })
 
 test_that("prec_mean with combined deff, FPC, resp_rate", {
-  result <- prec_mean(var = 100, n = 400, mu = 50,
-                      deff = 1.5, N = 5000, resp_rate = 0.9)
+  result <- prec_mean(
+    var = 100,
+    n = 400,
+    mu = 50,
+    deff = 1.5,
+    N = 5000,
+    resp_rate = 0.9
+  )
   n_net <- 400 * 0.9
   fpc <- 1 - n_net / 5000
   se_exp <- sqrt(1.5 * 100 * fpc / n_net)
@@ -120,12 +126,17 @@ test_that("solving for mu inverts the precision it reports", {
   expect_identical(r$solved, "mu")
   expect_equal(r$cv, 0.10)
   expect_equal(r$params$mu, r$se / 0.10)
-  expect_equal(prec_mean(var = 25, n = 1500, mu = r$params$mu, N = 2e6)$cv, 0.10)
+  expect_equal(
+    prec_mean(var = 25, n = 1500, mu = r$params$mu, N = 2e6)$cv,
+    0.10
+  )
 })
 
 test_that("mu and cv are mutually exclusive but both stay optional", {
-  expect_error(prec_mean(var = 25, n = 400, mu = 5, cv = 0.1),
-               "at most one of 'mu' or 'cv'")
+  expect_error(
+    prec_mean(var = 25, n = 400, mu = 5, cv = 0.1),
+    "at most one of 'mu', 'cv' or 'rmoe'"
+  )
   bare <- prec_mean(var = 25, n = 400)
   expect_true(is.na(bare$cv))
   expect_null(bare$solved)

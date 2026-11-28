@@ -1,0 +1,43 @@
+## predict() rows that leave a setting unset, and the search control
+
+test_that("NA in df or min_cases reads as not set on every route", {
+  f <- n_prop(p = 0.3, moe = 0.05)
+  g <- predict(f, data.frame(df = c(NA, 20)))
+  expect_equal(g$n, c(f$n, n_prop(p = 0.3, moe = 0.05, df = 20)$n))
+  g <- predict(f, data.frame(min_cases = c(NA, 200)))
+  expect_equal(g$n[1], f$n)
+  m <- n_mean(var = 100, mu = 50, cv = 0.05)
+  expect_equal(predict(m, data.frame(df = NA))$n, m$n)
+  expect_equal(predict(prec_prop(f), data.frame(df = NA))$se, prec_prop(f)$se)
+  mm <- n_multi(data.frame(name = "a", p = 0.3, moe = 0.05))
+  want <- n_multi(data.frame(name = "a", p = 0.3, moe = 0.05, df = 20))$n
+  expect_equal(predict(mm, data.frame(df = c(NA, 20)))$n, c(mm$n, want))
+})
+
+test_that("a domain-searched allocation keeps its control in predict()", {
+  fr <- data.frame(
+    stratum = paste0("s", 1:4),
+    region = c("N", "N", "S", "S"),
+    N = c(5000, 8000, 3000, 6000),
+    sd = c(10, 12, 9, 14),
+    mean = 50
+  )
+  fit <- n_alloc(
+    fr,
+    cv = 0.05,
+    domains = "region",
+    alloc = "optimal",
+    control = list(max_nodes = 7)
+  )
+  real <- n_alloc.default
+  seen <- list()
+  local_mocked_bindings(n_alloc.default = function(...) {
+    seen[[length(seen) + 1L]] <<- list(...)$control
+    real(...)
+  })
+  predict(fit, data.frame(cv = c(0.05, 0.06)))
+  expect_length(seen, 2L)
+  for (ctl in seen) {
+    expect_identical(ctl$max_nodes, 7)
+  }
+})

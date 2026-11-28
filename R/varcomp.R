@@ -36,6 +36,14 @@
 #'     `"se"` (a published design effect or standard error).}
 #'   \item{`estimator`}{The estimator the components describe,
 #'     `"expansion"` or `"ratio"`. `NA` for a backed-out `icc`.}
+#'   \item{`diagnostics`}{For a weighted sample of two or three stages, a
+#'     data frame with one row per between stage (`stage`, `"psu"` or
+#'     `"ssu"`, after a `stratum` column when `strata` is supplied). It
+#'     holds the relvariance before the floor at zero (`unfloored`), the
+#'     share of the spread of the totals that is subsampling noise
+#'     (`noise_share`), the share above which the sample does not identify
+#'     the stage (`threshold`), and `identified`. Absent for a frame and a
+#'     backed-out `icc`. See Details.}
 #' }
 #' The result can be exported with [as.data.frame()]. Unstratified results
 #' become a one-row component table. Stratified results return the table stored
@@ -109,6 +117,35 @@
 #' within-PSU variance twice. The `weights` correction is what removes that
 #' term. Neither path estimates the sampling variance of the sample's own
 #' estimate, whose estimator combines the two components differently.
+#'
+#' From a sample each component's moment estimate is unbiased, but `icc`
+#' and the relvariances are ratios of such estimates and carry a bias that
+#' falls quickly with the number of PSUs. On one PPS frame it was 4% of
+#' `icc` from 10 PSU draws and under 1% from 30.
+#'
+#' ## When a sample does not identify a between component
+#'
+#' A between component from a sample is the spread of the totals, less the
+#' part that subsampling inside them contributes, and it is floored at
+#' zero so that `icc` stays in \eqn{[0, 1]}. No nonnegative estimator is
+#' unbiased for a component that can be zero. The floor therefore biases
+#' the component upward on average, and a single sample whose noise
+#' exceeds the spread gets an `icc` of 0, which a plan then reads as no
+#' clustering. The noise dominates when few units are drawn per cluster and
+#' most of the variance lies below the stage.
+#'
+#' `$diagnostics` keeps, for each between stage, the unfloored relvariance
+#' and the noise share of the spread. The stage is identified when the
+#' spread exceeds the noise at the 5% level, read as an F ratio with one
+#' degree of freedom fewer than the clusters for the spread and the
+#' within-cluster degrees of freedom of the noise. The share at that limit
+#' is `threshold`, and a share above it warns. The F reading holds when the
+#' clusters have similar within-cluster variances and counts. When a few
+#' clusters carry most of the within variance, the noise is not F
+#' distributed, a zero component passes the test more often than 5% of the
+#' time, and the diagnostic is a screening rule. More units per cluster, a
+#' frame, or the `icc` backed out of a published design effect through
+#' `varcomp(deff = , take = )` identify the stage.
 #'
 #' ## What a survey.design can supply on its own
 #'
@@ -216,7 +253,8 @@
 #' Where the report gives a standard error instead of a design effect,
 #' `se` with the quantity it refers to forms the design effect against the
 #' simple random sample of the same size, \eqn{D = s^2 / (pq/n)} for a
-#' proportion and \eqn{D = s^2 / (S^2/n)} for a mean.
+#' proportion and \eqn{D = s^2 / (S^2/n)} for a mean. For a proportion
+#' `unit_relvar` is then \eqn{(1 - p) / p}{(1 - p) / p}.
 #'
 #' ## Which take identifies the icc
 #'
@@ -303,7 +341,10 @@
 #'       V_w=\sum_iN_i^2S_i^2/(p_it_U^2).}{V_b=sum_i p_i(t_i/p_i-t_U)^2/t_U^2, V_w=sum_iN_i^2S_i^2/(p_it_U^2).}
 #' In both cases `unit_relvar` is the ultimate-unit variance divided by the
 #' squared ultimate-unit mean, `icc = varb / (varb + varw)`, and
-#' `var_ratio = (varb + varw) / unit_relvar`.
+#' `var_ratio = (varb + varw) / unit_relvar`. From a weighted sample the
+#' variance adds back the with-replacement variance of the sample mean,
+#' which a pooled variance drops, so it reads slightly high when a large
+#' share of the PSUs is drawn without replacement.
 #'
 #' These are the components of the expansion estimator, which divides an
 #' estimated total by a known population size. A mean or a proportion is
@@ -353,16 +394,21 @@
 #' planning approximations, not exact variance estimators for arbitrary
 #' informative multistage samples.
 #'
-#' Clusters containing a single observation have undefined within-cluster
-#' variance. In this case, the within-cluster variance is imputed as the
-#' mean variance of the remaining clusters.
+#' On a complete frame a cluster holding a single unit has no
+#' within-cluster spread, so its variance is 0. In a weighted sample the
+#' same holds for a cluster whose weights sum to 1, which the sample
+#' observes in full. Any other cluster with one sampled observation says
+#' nothing about that spread, so it takes the mean variance of the clusters
+#' that have one.
 #'
 #' With `strata`, components are estimated separately within each
 #' stratum and returned as a per-stratum table in `$strata` (also via
 #' `as.data.frame()`). The pooled fields (`varb`, `icc`, ...) are not
 #' filled. The table's columns (`sd`, `mean`, `icc_1`, `var_ratio_1`)
 #' match the [n_alloc()] frame contract, so after adding stratum `N`
-#' it feeds a stratified two-stage allocation directly. When `prob` is
+#' it feeds a stratified two-stage allocation directly. On a sample, `sd`
+#' and `mean` estimate the stratum population under the same weights as
+#' `unit_relvar`, so `sd^2 / mean^2` equals it. When `prob` is
 #' combined with `strata`, supply one value per observation, summing
 #' to 1 within each stratum.
 #'
@@ -452,7 +498,8 @@
 #'
 #' # A 3-stage sample: 2 of 5 villages per district, 2 of 4 units per
 #' # village. Half of each village is sampled, so the stage-2 and stage-3
-#' # weights go in as two columns
+#' # weights go in as two columns. Six districts of two villages do not
+#' # identify the district component, and the warning says so
 #' villages <- unlist(lapply(split(unique(frame3$village),
 #'                                 rep(1:20, each = 5))[1:6],
 #'                           sample, size = 2))
@@ -521,9 +568,8 @@
 #'
 #' @export
 varcomp <- function(x, ...) {
-  # The back-out route has no data to dispatch on, and UseMethod() would
-  # dispatch on the first element of ..., which is then a published summary
-  # rather than an object.
+  # UseMethod() would dispatch on the first element of ..., which on the
+  # back-out route is a published summary.
   if (missing(x) || is.null(x)) {
     return(varcomp.default(NULL, ...))
   }
@@ -534,7 +580,8 @@ varcomp <- function(x, ...) {
 #'
 #' @param data A data frame (required for formula interface).
 #' @param prob First-stage selection probabilities (PPS). A one-sided
-#'   formula (e.g., `~pp`) when using the formula interface, or a numeric
+#'   formula (e.g., `~pp`) read from `data` or from the variables of a
+#'   `survey.design`, or a numeric
 #'   vector: either one value per observation (constant within each PSU)
 #'   or one value per PSU. A one-per-PSU vector is matched by name when
 #'   named. Unnamed values are taken in sorted order of the unique PSU
@@ -551,8 +598,9 @@ varcomp <- function(x, ...) {
 #' @param weights Optional sampling weights for estimating components
 #'   from a sample rather than a frame: a one-sided formula (e.g.,
 #'   `~w`) when using the formula interface, or a numeric vector with
-#'   one positive value per observation. Within each cluster the
-#'   summed weights must estimate the cluster population size. For a
+#'   one value per observation. Each weight is an expansion factor, so it
+#'   is at least 1, and normalized weights are refused. Within each cluster
+#'   the summed weights must estimate the cluster population size. For a
 #'   multistage sample use the within-cluster weights, not the full
 #'   design weight (see Details). For a three-stage sample, two columns
 #'   (`~w2 + w3`, or a two-column matrix or data frame) give the stage-2
@@ -567,33 +615,47 @@ varcomp <- function(x, ...) {
 #'   Details. Not used on the back-out.
 #'
 #' @export
-varcomp.formula <- function(x, ..., data = NULL, prob = NULL, strata = NULL,
-                            weights = NULL,
-                            estimator = c("expansion", "ratio")) {
+varcomp.formula <- function(
+  x,
+  ...,
+  data = NULL,
+  prob = NULL,
+  strata = NULL,
+  weights = NULL,
+  estimator = c("expansion", "ratio")
+) {
   .check_unused_dots(...)
   estimator <- match.arg(estimator)
   if (inherits(strata, "formula")) {
     strata_name <- all.vars(strata)
     if (length(strata_name) != 1L) {
-      stop("'strata' formula must reference exactly one variable",
-           call. = FALSE)
+      stop(
+        "'strata' formula must reference exactly one variable",
+        call. = FALSE
+      )
     }
     strata <- data[[strata_name]]
     if (is.null(strata)) {
-      stop(sprintf("variable '%s' not found in 'data'", strata_name),
-           call. = FALSE)
+      stop(
+        sprintf("variable '%s' not found in 'data'", strata_name),
+        call. = FALSE
+      )
     }
   }
   if (inherits(weights, "formula")) {
     w_name <- all.vars(weights)
     if (!length(w_name) %in% 1:2) {
-      stop("'weights' formula must reference one variable, or two for the stage-2 and stage-3 weights",
-           call. = FALSE)
+      stop(
+        "'weights' formula must reference one variable, or two for the stage-2 and stage-3 weights",
+        call. = FALSE
+      )
     }
     missing_w <- setdiff(w_name, names(data))
     if (length(missing_w) > 0L) {
-      stop(sprintf("variable '%s' not found in 'data'", missing_w[1L]),
-           call. = FALSE)
+      stop(
+        sprintf("variable '%s' not found in 'data'", missing_w[1L]),
+        call. = FALSE
+      )
     }
     weights <- if (length(w_name) == 1L) {
       data[[w_name]]
@@ -607,8 +669,14 @@ varcomp.formula <- function(x, ..., data = NULL, prob = NULL, strata = NULL,
       call. = FALSE
     )
   }
-  .varcomp_formula(x, data = data, prob = prob, strata = strata, w = weights,
-                   estimator = estimator)
+  .varcomp_formula(
+    x,
+    data = data,
+    prob = prob,
+    strata = strata,
+    w = weights,
+    estimator = estimator
+  )
 }
 
 #' @describeIn varcomp Default method for numeric vectors, and for the
@@ -636,21 +704,44 @@ varcomp.formula <- function(x, ..., data = NULL, prob = NULL, strata = NULL,
 #'   analysis variable's, 1 when unset. See [design_effect()].
 #'
 #' @export
-varcomp.default <- function(x, ..., stage_id = NULL, prob = NULL,
-                            strata = NULL, weights = NULL,
-                            estimator = c("expansion", "ratio"),
-                            deff = NULL, se = NULL, p = NULL, var = NULL,
-                            n = NULL, take = NULL,
-                            cv_take = NULL, var_ratio = NULL) {
+varcomp.default <- function(
+  x,
+  ...,
+  stage_id = NULL,
+  prob = NULL,
+  strata = NULL,
+  weights = NULL,
+  estimator = c("expansion", "ratio"),
+  deff = NULL,
+  se = NULL,
+  p = NULL,
+  var = NULL,
+  n = NULL,
+  take = NULL,
+  cv_take = NULL,
+  var_ratio = NULL
+) {
+  if (is.data.frame(x)) {
+    stop(
+      "a data frame goes to varcomp() through the formula interface, as in varcomp(y ~ psu, data = frame)",
+      call. = FALSE
+    )
+  }
   .check_unused_dots(...)
   estimator <- match.arg(estimator)
   back_out <- !is.null(deff) || !is.null(se)
   if (back_out) {
-    data_args <- names(Filter(Negate(is.null), list(
-      x = x, stage_id = stage_id, prob = prob, strata = strata,
-      weights = weights,
-      estimator = if (identical(estimator, "ratio")) estimator
-    )))
+    data_args <- names(Filter(
+      Negate(is.null),
+      list(
+        x = x,
+        stage_id = stage_id,
+        prob = prob,
+        strata = strata,
+        weights = weights,
+        estimator = if (identical(estimator, "ratio")) estimator
+      )
+    ))
     if (length(data_args) > 0L) {
       stop(
         sprintf(
@@ -661,15 +752,33 @@ varcomp.default <- function(x, ..., stage_id = NULL, prob = NULL,
       )
     }
     return(.varcomp_from_deff(
-      deff = deff, se = se, p = p, var = var, n = n,
-      take = take, cv_take = cv_take, var_ratio = var_ratio
+      deff = deff,
+      se = se,
+      p = p,
+      var = var,
+      n = n,
+      take = take,
+      cv_take = cv_take,
+      var_ratio = var_ratio
     ))
   }
-  .stop_deff_only_args(take = take, cv_take = cv_take, p = p, var = var,
-                       n = n, var_ratio = var_ratio)
+  .stop_deff_only_args(
+    take = take,
+    cv_take = cv_take,
+    p = p,
+    var = var,
+    n = n,
+    var_ratio = var_ratio
+  )
   if (is.numeric(x)) {
-    .varcomp_vector(x, stage_id = stage_id, prob = prob, strata = strata,
-                    w = weights, estimator = estimator)
+    .varcomp_vector(
+      x,
+      stage_id = stage_id,
+      prob = prob,
+      strata = strata,
+      w = weights,
+      estimator = estimator
+    )
   } else {
     stop(
       "'x' must be a formula, numeric vector, or survey design object, or unset with 'deff' to back an icc out of a published design effect",
@@ -707,16 +816,23 @@ varcomp.default <- function(x, ..., stage_id = NULL, prob = NULL,
 #'   extracted.
 #'
 #' @export
-varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
-                                  weights = NULL,
-                                  estimator = c("expansion", "ratio")) {
+varcomp.survey.design <- function(
+  x,
+  ...,
+  prob = NULL,
+  strata = NULL,
+  weights = NULL,
+  estimator = c("expansion", "ratio")
+) {
   estimator <- match.arg(estimator)
   dots <- list(...)
   is_formula <- vapply(dots, inherits, logical(1L), "formula")
   formula_idx <- which(is_formula)
   if (length(formula_idx) == 0L) {
-    stop("a one-sided formula specifying the outcome is required (e.g., ~y)",
-         call. = FALSE)
+    stop(
+      "a one-sided formula specifying the outcome is required (e.g., ~y)",
+      call. = FALSE
+    )
   }
   if (length(formula_idx) > 1L) {
     stop("supply exactly one outcome formula (e.g., ~y)", call. = FALSE)
@@ -725,6 +841,11 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
 
   strata <- .varcomp_design_var(strata, x, "strata")
   weights <- .varcomp_design_var(weights, x, "weights", max_vars = 2L)
+  prob <- if (is.list(prob) && !inherits(prob, "formula")) {
+    lapply(prob, .varcomp_design_var, x = x, what = "prob")
+  } else {
+    .varcomp_design_var(prob, x, "prob")
+  }
   formula <- dots[[formula_idx]]
 
   # The design's own strata are the ones it was built with, so an explicit
@@ -734,7 +855,8 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
   }
 
   x <- .varcomp_survey_element_ids(
-    x, has_stage3_weights = identical(ncol(weights), 2L)
+    x,
+    has_stage3_weights = identical(ncol(weights), 2L)
   )
   sw <- if (is.null(weights)) {
     w <- .varcomp_survey_within_w(x)
@@ -752,40 +874,49 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
 
   y <- x$variables[[y_name]]
   if (is.null(y)) {
-    stop(sprintf("variable '%s' not found in design variables", y_name),
-         call. = FALSE)
+    stop(
+      sprintf("variable '%s' not found in design variables", y_name),
+      call. = FALSE
+    )
   }
 
   cl <- x$cluster
   n_stages <- ncol(cl)
 
   if (n_stages == 1L && length(unique(cl[[1L]])) == nrow(cl)) {
-    stop("design has no clusters (ids = ~1). varcomp requires a clustered design",
-         call. = FALSE)
+    stop(
+      "design has no clusters (ids = ~1). varcomp requires a clustered design",
+      call. = FALSE
+    )
   }
 
   stage_id <- lapply(seq_len(n_stages), function(j) cl[[j]])
-  .varcomp_dispatch(y, stage_id, prob, sw$w, strata, estimator, sw$w3,
-                    sample = TRUE)
+  .varcomp_dispatch(
+    y,
+    stage_id,
+    prob,
+    sw$w,
+    strata,
+    estimator,
+    sw$w3,
+    sample = TRUE
+  )
 }
 
 #' Read a last ID column with one row per value as the element ID
 #'
-#' survey keeps one probability column per declared stage. When there are as
-#' many as there are ID columns, no draw sits below the last ID, so an ID
-#' with one row per value names the elements, and the design has one stage
-#' fewer than its ID columns suggest. A further probability column records a
-#' draw inside that unit, which keeps it a stage. One combined weight does
-#' not say which holds, so the reading is kept and the gap is named. Two
-#' explicit `weights` columns over two ID columns give stage-2 and stage-3
-#' weights, which declare the second ID an SSU whatever the probabilities.
+#' One combined weight does not say which holds, so the reading is kept and the
+#' gap is named.
 #' @keywords internal
 #' @noRd
 .varcomp_survey_element_ids <- function(x, has_stage3_weights = FALSE) {
   cl <- x$cluster
   k <- ncol(cl)
-  if (k < 2L || (k == 2L && has_stage3_weights) ||
-        length(unique(cl[[k]])) != nrow(cl)) {
+  if (
+    k < 2L ||
+      (k == 2L && has_stage3_weights) ||
+      length(unique(cl[[k]])) != nrow(cl)
+  ) {
     return(x)
   }
   n_prob <- ncol(x$allprob)
@@ -826,28 +957,18 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
   }
   missing_nm <- setdiff(nm, names(x$variables))
   if (length(missing_nm) > 0L) {
-    stop(sprintf("variable '%s' not found in design variables",
-                 missing_nm[1L]),
-         call. = FALSE)
+    stop(
+      sprintf("variable '%s' not found in design variables", missing_nm[1L]),
+      call. = FALSE
+    )
   }
   if (length(nm) == 1L) x$variables[[nm]] else as.data.frame(x$variables)[nm]
 }
 
 #' Within-cluster weights implied by a survey design
 #'
-#' The component estimator needs weights whose sum inside a cluster estimates
-#' that cluster's population size, so the stage-1 factor has to be excluded.
-#' A design built with per-stage `probs=` keeps the stages apart in `allprob`,
-#' and the columns after the first multiply to exactly that weight. A design
-#' built with `weights=` stores one combined column however deep its `ids=`
-#' goes, and the stage-1 factor cannot be divided back out of it.
-#'
-#' Unit weights carry no stage to separate, so the frame formulas apply inside
-#' each cluster and those designs pass. Any other single-column weight is
-#' refused rather than guessed at, because a design declared as `ids = ~psu`
-#' with a full design weight is equally consistent with a census inside each
-#' selected cluster and with a two-stage design that folded its second stage
-#' into the weight, and the two give materially different components.
+#' A single full weight column is refused, as it fits both a census inside each
+#' cluster and a folded second stage.
 #' @keywords internal
 #' @noRd
 .varcomp_survey_within_w <- function(x) {
@@ -860,7 +981,9 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
     return(.varcomp_check_w(as.numeric(within), "within-cluster weights"))
   }
 
-  if (is.null(.varcomp_check_w(as.numeric(stats::weights(x)), "design weights"))) {
+  if (
+    is.null(.varcomp_check_w(as.numeric(stats::weights(x)), "design weights"))
+  ) {
     return(NULL)
   }
 
@@ -890,15 +1013,11 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
 
 #' Back an icc out of a published design effect
 #'
-#' Inverts the two-stage clustering identity
-#' `deff = var_ratio * (1 + icc * (b - 1))` at the take that identifies it.
-#' Only `icc` and `var_ratio` come back: a scalar design effect fixes their
-#' product and nothing else, so the components and the unit relvariance are
-#' returned unidentified.
+#' A scalar design effect fixes only `icc` and `var_ratio`, so the components
+#' and unit relvariance come back unidentified.
 #' @keywords internal
 #' @noRd
-.varcomp_from_deff <- function(deff, se, p, var, n, take,
-                               cv_take, var_ratio) {
+.varcomp_from_deff <- function(deff, se, p, var, n, take, cv_take, var_ratio) {
   if (!is.null(deff) && !is.null(se)) {
     stop("supply either 'deff' or 'se', not both", call. = FALSE)
   }
@@ -947,32 +1066,33 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
   }
 
   .new_svyplan_varcomp(
-    varb        = NA_real_,
-    varw        = NA_real_,
-    icc         = icc,
-    var_ratio   = var_ratio,
-    unit_relvar = NA_real_,
-    stages      = 2L,
-    source      = "deff",
-    params      = list(take = take_info$value, take_nominal = take_info$nominal),
-    input       = input,
-    estimator   = NA_character_
+    varb = NA_real_,
+    varw = NA_real_,
+    icc = icc,
+    var_ratio = var_ratio,
+    unit_relvar = if (!is.null(p)) (1 - p) / p else NA_real_,
+    stages = 2L,
+    source = "deff",
+    params = list(take = take_info$value, take_nominal = take_info$nominal),
+    input = input,
+    estimator = NA_character_
   )
 }
 
 #' Reduce the realized takes to the one that identifies the icc
 #'
-#' The `b` in the clustering identity is the size-weighted average take,
-#' `sum(b_i^2) / sum(b_i) = b_bar (1 + cv_b^2)`, with `cv_b` the population
-#' coefficient of variation of the takes. A planned take is a constant, so
-#' the two coincide going forward. A published design effect was achieved
-#' with takes that varied, and using their arithmetic mean overstates a
-#' positive `icc` by about the same relative amount.
+#' The take is the size-weighted average, since the arithmetic mean of varying
+#' takes overstates a positive `icc`.
 #' @keywords internal
 #' @noRd
 .varcomp_take <- function(take, cv_take) {
-  if (!is.numeric(take) || length(take) == 0L ||
-      anyNA(take) || any(!is.finite(take)) || any(take <= 0)) {
+  if (
+    !is.numeric(take) ||
+      length(take) == 0L ||
+      anyNA(take) ||
+      any(!is.finite(take)) ||
+      any(take <= 0)
+  ) {
     stop("'take' must be positive and finite", call. = FALSE)
   }
   if (length(take) > 1L) {
@@ -988,8 +1108,13 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
   if (is.null(cv_take)) {
     return(list(value = take, nominal = take))
   }
-  if (!is.numeric(cv_take) || length(cv_take) != 1L || is.na(cv_take) ||
-      !is.finite(cv_take) || cv_take < 0) {
+  if (
+    !is.numeric(cv_take) ||
+      length(cv_take) != 1L ||
+      is.na(cv_take) ||
+      !is.finite(cv_take) ||
+      cv_take < 0
+  ) {
     stop("'cv_take' must be a non-negative finite scalar", call. = FALSE)
   }
   list(value = take * (1 + cv_take^2), nominal = take)
@@ -1054,9 +1179,23 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
 #' @keywords internal
 #' @noRd
 .varcomp_positive_w <- function(w, what) {
-  if (!is.numeric(w) || length(w) == 0L || anyNA(w) ||
-      any(!is.finite(w)) || any(w <= 0)) {
+  if (
+    !is.numeric(w) ||
+      length(w) == 0L ||
+      anyNA(w) ||
+      any(!is.finite(w)) ||
+      any(w <= 0)
+  ) {
     stop(sprintf("%s must be positive and finite", what), call. = FALSE)
+  }
+  if (any(w < 1 - 1e-8)) {
+    stop(
+      sprintf(
+        "%s must be at least 1, since they are read as expansion factors, the population units each sampled unit stands for. Rescale normalized weights to expansion weights first",
+        what
+      ),
+      call. = FALSE
+    )
   }
   invisible(TRUE)
 }
@@ -1093,16 +1232,24 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
 #' Parse formula interface and dispatch
 #' @keywords internal
 #' @noRd
-.varcomp_formula <- function(formula, data, prob, strata = NULL, w = NULL,
-                             estimator = "expansion") {
+.varcomp_formula <- function(
+  formula,
+  data,
+  prob,
+  strata = NULL,
+  w = NULL,
+  estimator = "expansion"
+) {
   if (is.null(data)) {
     stop("'data' is required for the formula interface", call. = FALSE)
   }
 
   vars <- all.vars(formula)
   if (length(vars) < 2L) {
-    stop("formula must have a response and at least one stage ID (e.g., y ~ cluster)",
-         call. = FALSE)
+    stop(
+      "formula must have a response and at least one stage ID (e.g., y ~ cluster)",
+      call. = FALSE
+    )
   }
 
   y_name <- vars[1L]
@@ -1120,13 +1267,16 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
         }
       }
     }
-    in_ok <- !slash_ok && length(tl) == 1L &&
+    in_ok <- !slash_ok &&
+      length(tl) == 1L &&
       length(strsplit(tl, ":")[[1L]]) == n_stg
     if (slash_ok) {
       stage_names <- tl[1L]
       for (i in seq_along(tl)[-1L]) {
-        stage_names <- c(stage_names,
-                         sub(paste0(tl[i - 1L], ":"), "", tl[i], fixed = TRUE))
+        stage_names <- c(
+          stage_names,
+          sub(paste0(tl[i - 1L], ":"), "", tl[i], fixed = TRUE)
+        )
       }
     } else if (in_ok) {
       stage_names <- rev(strsplit(tl, ":")[[1L]])
@@ -1159,8 +1309,16 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
   }
 
   sw <- .varcomp_split_w(w)
-  .varcomp_dispatch(y, stage_id, pp, sw$w, strata, estimator, sw$w3,
-                    sample = !is.null(w))
+  .varcomp_dispatch(
+    y,
+    stage_id,
+    pp,
+    sw$w,
+    strata,
+    estimator,
+    sw$w3,
+    sample = !is.null(w)
+  )
 }
 
 #' One stage's draw probabilities from a formula or a vector
@@ -1176,8 +1334,7 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
   }
   pp <- data[[prob_name]]
   if (is.null(pp)) {
-    stop(sprintf("variable '%s' not found in 'data'", prob_name),
-         call. = FALSE)
+    stop(sprintf("variable '%s' not found in 'data'", prob_name), call. = FALSE)
   }
   pp
 }
@@ -1218,22 +1375,45 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
 #' Vector interface
 #' @keywords internal
 #' @noRd
-.varcomp_vector <- function(x, stage_id, prob, strata = NULL, w = NULL,
-                            estimator = "expansion") {
+.varcomp_vector <- function(
+  x,
+  stage_id,
+  prob,
+  strata = NULL,
+  w = NULL,
+  estimator = "expansion"
+) {
   if (is.null(stage_id) || !is.list(stage_id)) {
     stop("'stage_id' must be a list of ID vectors", call. = FALSE)
   }
   sw <- .varcomp_split_w(w)
-  .varcomp_dispatch(x, stage_id, prob, sw$w, strata, estimator, sw$w3,
-                    sample = !is.null(w))
+  .varcomp_dispatch(
+    x,
+    stage_id,
+    prob,
+    sw$w,
+    strata,
+    estimator,
+    sw$w3,
+    sample = !is.null(w)
+  )
 }
 
 #' Dispatch to correct variance component estimator
 #' @keywords internal
 #' @noRd
-.varcomp_dispatch <- function(y, stage_id, prob, w = NULL, strata = NULL,
-                              estimator = "expansion", w3 = NULL,
-                              sample = !is.null(w)) {
+.varcomp_dispatch <- function(
+  y,
+  stage_id,
+  prob,
+  w = NULL,
+  strata = NULL,
+  estimator = "expansion",
+  w3 = NULL,
+  sample = !is.null(w),
+  moments = FALSE,
+  warn = TRUE
+) {
   if (!is.numeric(y) || length(y) == 0L) {
     stop("'y' must be a non-empty numeric vector", call. = FALSE)
   }
@@ -1247,8 +1427,10 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
     stop("'stage_id' must not be empty", call. = FALSE)
   }
   if (!is.null(w) && length(w) != length(y)) {
-    stop("'weights' must have the same length as the outcome vector",
-         call. = FALSE)
+    stop(
+      "'weights' must have the same length as the outcome vector",
+      call. = FALSE
+    )
   }
   if (!is.null(w3) && length(stage_id) != 2L) {
     stop(
@@ -1258,12 +1440,20 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
   }
   for (i in seq_along(stage_id)) {
     if (length(stage_id[[i]]) != length(y)) {
-      stop(sprintf("'stage_id[[%d]]' must have length %d (same as outcome vector)",
-                   i, length(y)), call. = FALSE)
+      stop(
+        sprintf(
+          "'stage_id[[%d]]' must have length %d (same as outcome vector)",
+          i,
+          length(y)
+        ),
+        call. = FALSE
+      )
     }
     if (anyNA(stage_id[[i]])) {
-      stop(sprintf("'stage_id[[%d]]' must not contain NA values", i),
-           call. = FALSE)
+      stop(
+        sprintf("'stage_id[[%d]]' must not contain NA values", i),
+        call. = FALSE
+      )
     }
   }
 
@@ -1301,16 +1491,111 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
       psu_pp <- rep(1 / M, M)
     }
     .varcomp_3stage_pps(
-      y, stage_id[[1L]], stage_id[[2L]], psu_pp, w, ssu_pp = prob[[2L]],
-      psu_srs = is.null(prob[[1L]]), center = center, w3 = w3,
+      y,
+      stage_id[[1L]],
+      stage_id[[2L]],
+      psu_pp,
+      w,
+      ssu_pp = prob[[2L]],
+      psu_srs = is.null(prob[[1L]]),
+      center = center,
+      w3 = w3,
       sample = sample
     )
   }
-  sel <- vapply(prob, function(p) if (is.null(p)) "srs" else "pps", character(1L))
+  sel <- vapply(
+    prob,
+    function(p) if (is.null(p)) "srs" else "pps",
+    character(1L)
+  )
   names(sel) <- paste0("stage_", seq_len(n_boundaries))
   vc$selection <- sel
   vc$input <- if (sample) "weighted" else "frame"
+  if (!moments) {
+    attr(vc, "moments") <- NULL
+  }
+  if (warn) {
+    .vc_warn_unidentified(vc$diagnostics, stages)
+  }
   vc
+}
+
+#' Warn when a sample does not identify a between component
+#'
+#' One warning per stage. A stratified result names its strata and leaves
+#' the figures to `$diagnostics`.
+#' @keywords internal
+#' @noRd
+.vc_warn_unidentified <- function(diagnostics, stages) {
+  if (is.null(diagnostics)) {
+    return(invisible(NULL))
+  }
+  failed <- diagnostics[!diagnostics$identified, , drop = FALSE]
+  for (stage in unique(failed$stage)) {
+    rows <- failed[failed$stage == stage, , drop = FALSE]
+    level <- if (stage == "psu") "PSU" else "SSU"
+    below <- if (stage == "ssu") {
+      "units per SSU"
+    } else if (stages == 3L) {
+      "SSUs per PSU"
+    } else {
+      "units per PSU"
+    }
+    icc <- if (stages == 2L) {
+      "icc"
+    } else if (stage == "psu") {
+      "icc_1"
+    } else {
+      "icc_2"
+    }
+    where <- if (is.null(rows$stratum)) {
+      "from this sample"
+    } else {
+      sprintf(
+        "in %s %s",
+        if (nrow(rows) == 1L) "stratum" else "strata",
+        paste0("'", rows$stratum, "'", collapse = ", ")
+      )
+    }
+    figures <- if (is.null(rows$stratum)) {
+      sprintf(
+        " (noise share %.3g, threshold %.3g)",
+        rows$noise_share,
+        rows$threshold
+      )
+    } else {
+      ""
+    }
+    floored <- if (any(rows$noise_share > 1)) {
+      sprintf(
+        " Where the share passes 1 the estimate is floored, and '%s' is 0.",
+        icc
+      )
+    } else {
+      ""
+    }
+    warning(warningCondition(
+      sprintf(
+        paste0(
+          "the between-%s component is not identified %s. The spread of the %s ",
+          "totals does not exceed their subsampling noise at the 5%% level%s, ",
+          "so '%s' is not distinguishable from 0.%s Draw more %s, compute the ",
+          "components from a frame, or back '%s' out of a published design ",
+          "effect with varcomp(deff = , take = ). See '$diagnostics'"
+        ),
+        level,
+        where,
+        level,
+        figures,
+        icc,
+        floored,
+        below,
+        icc
+      ),
+      class = "svyplan_component_unidentified"
+    ))
+  }
+  invisible(NULL)
 }
 
 #' Per-stratum variance components
@@ -1321,9 +1606,16 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
 #' be merged into an allocation frame directly.
 #' @keywords internal
 #' @noRd
-.varcomp_strata <- function(y, stage_id, prob, w, strata,
-                            estimator = "expansion", w3 = NULL,
-                            sample = !is.null(w)) {
+.varcomp_strata <- function(
+  y,
+  stage_id,
+  prob,
+  w,
+  strata,
+  estimator = "expansion",
+  w3 = NULL,
+  sample = !is.null(w)
+) {
   if (length(strata) != length(y)) {
     stop("'strata' must have the same length as the outcome", call. = FALSE)
   }
@@ -1353,7 +1645,9 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
         if (!is.null(w)) w[idx],
         estimator = estimator,
         w3 = if (!is.null(w3)) w3[idx],
-        sample = sample
+        sample = sample,
+        moments = TRUE,
+        warn = FALSE
       ),
       error = function(e) {
         # A register plan needs no estimate here, and collapsing would merge
@@ -1363,19 +1657,18 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
         } else {
           ""
         }
-        stop(sprintf("stratum '%s': %s%s", s, conditionMessage(e), hint),
-             call. = FALSE)
+        stop(
+          sprintf("stratum '%s': %s%s", s, conditionMessage(e), hint),
+          call. = FALSE
+        )
       }
     )
-    row <- if (is.null(w)) {
-      data.frame(stratum = s, sd = sd(y[idx]), mean = mean(y[idx]))
-    } else {
-      data.frame(
-        stratum = s,
-        sd = sqrt(.vc_group_var(y[idx], w[idx])),
-        mean = sum(w[idx] * y[idx]) / sum(w[idx])
-      )
-    }
+    mom <- attr(vc, "moments")
+    row <- data.frame(
+      stratum = s,
+      sd = sqrt(mom[["var"]]),
+      mean = mom[["mean"]]
+    )
     n_b <- vc$stages - 1L
     for (k in seq_len(n_b)) {
       row[[paste0("icc_", k)]] <- unname(vc$icc[k])
@@ -1392,21 +1685,38 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
       }
     }
     row$unit_relvar <- vc$unit_relvar
+    if (!is.null(vc$diagnostics)) {
+      attr(row, "diagnostics") <- cbind(
+        stratum = s,
+        vc$diagnostics,
+        stringsAsFactors = FALSE
+      )
+    }
     row
   })
 
+  diagnostics <- do.call(rbind, lapply(rows, attr, "diagnostics"))
+  rows <- lapply(rows, function(row) {
+    attr(row, "diagnostics") <- NULL
+    row
+  })
   tab <- do.call(rbind, rows)
   rownames(tab) <- NULL
-  .new_svyplan_varcomp(
-    varb    = NULL,
-    varw    = NULL,
-    icc   = NULL,
-    var_ratio       = NULL,
+  out <- .new_svyplan_varcomp(
+    varb = NULL,
+    varw = NULL,
+    icc = NULL,
+    var_ratio = NULL,
     unit_relvar = NULL,
-    stages  = length(stage_id) + 1L,
-    strata  = tab,
+    stages = length(stage_id) + 1L,
+    strata = tab,
     estimator = estimator
   )
+  if (!is.null(diagnostics)) {
+    rownames(diagnostics) <- NULL
+    out$diagnostics <- diagnostics
+  }
+  out
 }
 
 #' Map and validate PPS probabilities to per-PSU values
@@ -1418,16 +1728,23 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
 #' @noRd
 .varcomp_map_pp <- function(pp, y, psu_id, unique_psu) {
   M <- length(unique_psu)
-  if (!is.numeric(pp) || anyNA(pp) || any(!is.finite(pp)) ||
-      any(pp <= 0) || any(pp >= 1)) {
+  if (
+    !is.numeric(pp) ||
+      anyNA(pp) ||
+      any(!is.finite(pp)) ||
+      any(pp <= 0) ||
+      any(pp >= 1)
+  ) {
     stop("'prob' values must be strictly between 0 and 1", call. = FALSE)
   }
   if (length(pp) == length(y)) {
     grp_pp <- split(pp, match(psu_id, unique_psu))
     spread <- vapply(grp_pp, function(v) max(v) - min(v), numeric(1L))
     if (any(spread > 1e-12)) {
-      stop("'prob' must be constant within each PSU when given per observation",
-           call. = FALSE)
+      stop(
+        "'prob' must be constant within each PSU when given per observation",
+        call. = FALSE
+      )
     }
     pp_psu <- pp[match(unique_psu, psu_id)]
   } else if (length(pp) == M) {
@@ -1444,8 +1761,10 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
       pp_psu <- pp
     }
   } else {
-    stop("'prob' must have length equal to number of observations or number of PSUs",
-         call. = FALSE)
+    stop(
+      "'prob' must have length equal to number of observations or number of PSUs",
+      call. = FALSE
+    )
   }
   if (abs(sum(pp_psu) - 1) >= 1e-3) {
     stop("'prob' values must sum to 1", call. = FALSE)
@@ -1461,8 +1780,13 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
 #' @keywords internal
 #' @noRd
 .varcomp_map_ssu_pp <- function(ssu_pp, nested, ssu_levels, psu_of_ssu) {
-  if (!is.numeric(ssu_pp) || anyNA(ssu_pp) || any(!is.finite(ssu_pp)) ||
-      any(ssu_pp <= 0) || any(ssu_pp > 1)) {
+  if (
+    !is.numeric(ssu_pp) ||
+      anyNA(ssu_pp) ||
+      any(!is.finite(ssu_pp)) ||
+      any(ssu_pp <= 0) ||
+      any(ssu_pp > 1)
+  ) {
     stop("second-stage 'prob' values must lie in (0, 1]", call. = FALSE)
   }
   if (length(ssu_pp) != length(nested)) {
@@ -1568,21 +1892,26 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
 
 #' Fill in the variance of groups holding a single observation
 #'
-#' A singleton group carries no information about within-group spread, so
-#' it borrows the average of the groups that do.
+#' 0 on a frame or where the estimated group `size` is at most 1, the mean
+#' of the other groups otherwise.
 #' @keywords internal
 #' @noRd
-.vc_fill_singletons <- function(group_var) {
+.vc_fill_singletons <- function(group_var, frame = FALSE, size = NULL) {
   alone <- is.na(group_var)
+  single <- alone & (if (is.null(size)) FALSE else size <= 1 + 1e-8)
+  fill <- alone & !single
   if (all(alone)) {
-    warning("all clusters are singletons. Within-cluster variance set to 0",
-            call. = FALSE)
+    warning(
+      "all clusters are singletons. Within-cluster variance set to 0",
+      call. = FALSE
+    )
     group_var[] <- 0
     return(group_var)
   }
-  if (any(alone)) {
-    group_var[alone] <- mean(group_var[!alone])
+  if (any(fill)) {
+    group_var[fill] <- if (frame) 0 else mean(group_var[!alone])
   }
+  group_var[single] <- 0
   group_var
 }
 
@@ -1599,11 +1928,8 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
 
 #' The variable whose stage totals the components are built from
 #'
-#' The expansion estimator of a mean divides an estimated total by a known
-#' population size, so its components are those of `y`. The ratio
-#' estimator divides by an estimated size as well, and its linearized
-#' variance is that of the total of `y - ybar`. Only the totals move. The
-#' spread inside each group and the unit relvariance are those of `y`.
+#' Only the totals move. The spread inside each group and the unit relvariance
+#' are those of `y`.
 #' @keywords internal
 #' @noRd
 .vc_linearize <- function(y, w, center) {
@@ -1615,17 +1941,82 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
 
 #' One variance component, as a relvariance and as a bare numerator
 #'
-#' Every component here is a variance divided by the square of a total or a
-#' mean, and every one of those denominators is the same multiple of the
-#' population mean. Carrying the numerator on that common scale alongside
-#' the relvariance is what lets `icc` and `var_ratio` be formed when the
-#' mean is zero and each relvariance on its own is infinite.
+#' The numerator lets `icc` and `var_ratio` be formed when the mean is zero and
+#' each relvariance is infinite.
 #' @keywords internal
 #' @noRd
 .vc_component <- function(num, den) {
   list(
     num = num,
-    rel = if (den > 0) num / den else if (num > 0) Inf else 0
+    rel = if (den > 0) {
+      num / den
+    } else if (num > 0) {
+      Inf
+    } else {
+      0
+    }
+  )
+}
+
+#' A between component floored at zero, with what the floor hid
+#'
+#' `spread` is the dispersion of the totals and `noise` the part of it that
+#' subsampling inside them contributes, both on the scale of `num`. The
+#' moment estimate is their difference, floored at zero.
+#' @keywords internal
+#' @noRd
+.vc_floored <- function(spread, noise, den) {
+  out <- .vc_component(max(spread - noise, 0), den)
+  out$spread <- spread
+  out$noise <- noise
+  out$den <- den
+  out
+}
+
+#' A relvariance that keeps the sign of a numerator, infinite at a zero mean
+#' @keywords internal
+#' @noRd
+.vc_signed_rel <- function(num, den) {
+  if (den > 0) {
+    num / den
+  } else if (num == 0) {
+    0
+  } else {
+    sign(num) * Inf
+  }
+}
+
+#' Whether a sample identifies a between component
+#'
+#' The between term is identified when the spread of the totals exceeds
+#' their subsampling noise at the 5% level, read as an F ratio on `df1`
+#' and `df2` degrees of freedom. `noise_share` above `threshold` fails that
+#' test, and above 1 the estimate is floored at zero.
+#' @keywords internal
+#' @noRd
+.vc_identification <- function(stage, component, df1, df2) {
+  share <- if (component$spread > 0) {
+    component$noise / component$spread
+  } else if (component$noise > 0) {
+    Inf
+  } else {
+    0
+  }
+  threshold <- if (df1 > 0) {
+    1 / stats::qf(0.95, df1, if (df2 > 0) df2 else Inf)
+  } else {
+    NA_real_
+  }
+  data.frame(
+    stage = stage,
+    unfloored = .vc_signed_rel(
+      component$spread - component$noise,
+      component$den
+    ),
+    noise_share = share,
+    threshold = threshold,
+    identified = share == 0 || (!is.na(threshold) && share <= threshold),
+    stringsAsFactors = FALSE
   )
 }
 
@@ -1635,9 +2026,8 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
 #' @keywords internal
 #' @noRd
 .vc_between_srs <- function(psu_total, den, adjustment = 0) {
-  spread <- max(var(psu_total) - adjustment, 0)
   n <- length(psu_total)
-  .vc_component(spread * n^2, den)
+  .vc_floored(var(psu_total) * n^2, adjustment * n^2, den)
 }
 
 #' Relvariance of the between-PSU term, PPS first stage
@@ -1649,23 +2039,16 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
 .vc_between_pps <- function(psu_total, draw_prob, den, adjustment = 0) {
   grand_total <- sum(psu_total)
   spread <- sum(draw_prob * (psu_total / draw_prob - grand_total)^2)
-  .vc_component(max(spread - adjustment, 0), den)
+  .vc_floored(spread, adjustment, den)
 }
 
 #' Relvariance of the between-PSU term from a PPS sample of the PSUs
-#'
-#' With `z = t / q` over `m` with-replacement draws, `var(z)` estimates the
-#' single-draw variance, which adds `sum V_i / p_i` of estimation noise to
-#' the frame term, and `mean(noise / q^2)` estimates that noise. A common
-#' factor in `q` scales numerator and `den` alike. Both carry `m^2`, the
-#' scale of the summed draw weights that `den` is formed from.
 #' @keywords internal
 #' @noRd
 .vc_between_hh <- function(psu_total, draw_prob, den, noise = 0) {
   m <- length(psu_total)
   z <- psu_total / draw_prob
-  spread <- var(z) - mean(noise / draw_prob^2)
-  .vc_component(m^2 * max(spread, 0), den)
+  .vc_floored(m^2 * var(z), m^2 * mean(noise / draw_prob^2), den)
 }
 
 #' Element weights of a PPS sample, the within weight over the draw share
@@ -1688,19 +2071,23 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
 
 #' Unit relvariance and the denominator every component shares
 #'
-#' Each component is scaled by the square of the estimated grand total.
-#' That square is formed once here so all of them agree on it, and it is
-#' set to zero when the total is negligible next to the dispersion of the
-#' outcome. Such a total is a zero mean up to rounding: the relvariances
-#' it would produce are numerical noise whose value depends on the order
-#' the sum happened to be taken in, so they are reported as infinite on
-#' every platform rather than as a large finite number on some.
+#' The square is set to zero when the total is negligible next to the
+#' dispersion, so the relvariances are infinite on every platform.
 #' @keywords internal
 #' @noRd
-.vc_unit_relvar <- function(y, w) {
+.vc_unit_relvar <- function(y, w, psu_index = NULL) {
   center <- if (is.null(w)) mean(y) else sum(w * y) / sum(w)
-  spread <- if (is.null(w)) var(y) else .wtdvar(y, w)
   total_w <- if (is.null(w)) length(y) else sum(w)
+  spread <- if (is.null(w)) {
+    var(y)
+  } else if (is.null(psu_index)) {
+    .wtdvar(y, w)
+  } else {
+    # The squared sample mean overstates the squared population mean by the
+    # variance of the mean, here its ultimate-cluster estimate.
+    t_psu <- vapply(split(w * (y - center), psu_index), sum, numeric(1L))
+    sum(w * (y - center)^2) / total_w + length(t_psu) * var(t_psu) / total_w^2
+  }
   eps <- .vc_eps()
   scale <- max(abs(y))
   # A weighted variance bottoms out at rounding noise rather than at zero.
@@ -1712,17 +2099,16 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
   } else {
     (center * total_w)^2
   }
-  list(den = den, unit = .vc_component(spread * total_w^2, den))
+  list(
+    den = den,
+    unit = .vc_component(spread * total_w^2, den),
+    moments = c(mean = center, var = spread)
+  )
 }
 
 #' Homogeneity and ratio parameter for one pair of components
 #'
-#' `icc` is the share of the pair carried by the first component and
-#' `var_ratio` rescales the pair to unit relvariance. Both are ratios of
-#' components sharing a denominator, so both are formed from the
-#' numerators and stay defined wherever the outcome has variance to split,
-#' including at a mean of zero. Only an outcome with no variance leaves
-#' them at their neutral values.
+#' Both are formed from the numerators, so they stay defined at a mean of zero.
 #' @keywords internal
 #' @noRd
 .vc_ratios <- function(first, second, unit) {
@@ -1738,8 +2124,10 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
 #' @noRd
 .vc_warn_degenerate <- function(degenerate) {
   if (any(degenerate)) {
-    warning("the outcome has no variance to split. 'icc' set to 0 by convention",
-            call. = FALSE)
+    warning(
+      "the outcome has no variance to split. 'icc' set to 0 by convention",
+      call. = FALSE
+    )
   }
   invisible(NULL)
 }
@@ -1754,10 +2142,14 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
 #' @noRd
 .vc_warn_zero_mean <- function(unit) {
   if (unit$num > 0 && !is.finite(unit$rel)) {
-    warning(paste("the outcome mean is approximately zero, so the relvariances",
-                  "'varb', 'varw' and 'unit_relvar' are infinite; 'icc' and",
-                  "'var_ratio' do not depend on the mean and are reported"),
-            call. = FALSE)
+    warning(
+      paste(
+        "the outcome mean is approximately zero, so the relvariances",
+        "'varb', 'varw' and 'unit_relvar' are infinite; 'icc' and",
+        "'var_ratio' do not depend on the mean and are reported"
+      ),
+      call. = FALSE
+    )
   }
   invisible(NULL)
 }
@@ -1769,36 +2161,54 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
 #' first-stage draw probabilities used to scale the within-PSU term.
 #' @keywords internal
 #' @noRd
-.varcomp_2stage <- function(y, psu_id, draw_prob, w, levels, center = FALSE,
-                            sample = !is.null(w)) {
+.varcomp_2stage <- function(
+  y,
+  psu_id,
+  draw_prob,
+  w,
+  levels,
+  center = FALSE,
+  sample = !is.null(w)
+) {
   psu <- .vc_group(psu_id, levels)
   .check_min_psu(psu$count)
   hh <- sample && !is.null(draw_prob)
   w_unit <- if (hh) .vc_draw_weights(w, draw_prob, psu$index) else w
   summary <- .vc_summarise(.vc_linearize(y, w_unit, center), w, psu)
-  summary$var <- .vc_fill_singletons(summary$var)
+  summary$var <- .vc_fill_singletons(
+    summary$var,
+    frame = is.null(w),
+    size = summary$size
+  )
 
   correction <- 0
   if (!is.null(w)) {
     correction <- .vc_total_var(summary$observed, summary$size, summary$var)
   }
 
-  relvar <- .vc_unit_relvar(y, w_unit)
+  relvar <- .vc_unit_relvar(y, w_unit, if (!is.null(w)) psu$index)
   unit <- relvar$unit
 
   if (hh) {
-    between <- .vc_between_hh(summary$total, draw_prob, relvar$den,
-                              noise = if (is.null(w)) 0 else correction)
+    between <- .vc_between_hh(
+      summary$total,
+      draw_prob,
+      relvar$den,
+      noise = if (is.null(w)) 0 else correction
+    )
     scale <- draw_prob^2 / psu$count
   } else if (is.null(draw_prob)) {
     between <- .vc_between_srs(
-      summary$total, relvar$den,
+      summary$total,
+      relvar$den,
       adjustment = if (is.null(w)) 0 else mean(correction)
     )
     scale <- rep(1 / psu$count, psu$count)
   } else {
     between <- .vc_between_pps(
-      summary$total, draw_prob, relvar$den,
+      summary$total,
+      draw_prob,
+      relvar$den,
       adjustment = if (is.null(w)) {
         0
       } else {
@@ -1813,15 +2223,25 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
   .vc_warn_degenerate(ratios$degenerate)
   .vc_warn_zero_mean(unit)
 
-  .new_svyplan_varcomp(
-    varb    = between$rel,
-    varw    = within$rel,
-    icc   = ratios$icc,
-    var_ratio       = ratios$var_ratio,
+  out <- .new_svyplan_varcomp(
+    varb = between$rel,
+    varw = within$rel,
+    icc = ratios$icc,
+    var_ratio = ratios$var_ratio,
     unit_relvar = unit$rel,
-    stages  = 2L,
+    stages = 2L,
     estimator = if (center) "ratio" else "expansion"
   )
+  if (!is.null(w)) {
+    out$diagnostics <- .vc_identification(
+      "psu",
+      between,
+      psu$count - 1L,
+      sum(pmax(summary$observed - 1L, 0L))
+    )
+  }
+  attr(out, "moments") <- relvar$moments
+  out
 }
 
 #' 2-stage SRS variance components
@@ -1834,8 +2254,14 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
 #' 2-stage PPS variance components
 #' @keywords internal
 #' @noRd
-.varcomp_2stage_pps <- function(y, psu_id, pp, w = NULL, center = FALSE,
-                                sample = !is.null(w)) {
+.varcomp_2stage_pps <- function(
+  y,
+  psu_id,
+  pp,
+  w = NULL,
+  center = FALSE,
+  sample = !is.null(w)
+) {
   levels <- sort(unique(psu_id))
   # A lone PSU has prob 1, which the range check would report first and
   # hide the single-PSU condition the stratum hint keys on.
@@ -1846,20 +2272,22 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
 
 #' 3-stage PPS variance components
 #'
-#' Four terms are built from two nested groupings. At the PSU level the
-#' between-PSU dispersion of PSU totals gives `varb` and the spread of
-#' elements within a PSU gives the companion term the PSU homogeneity is
-#' measured against. At the SSU level the spread of SSU totals within a
-#' PSU gives `varw_1` and the spread of elements within an SSU gives
-#' `varw_2`. With `psu_srs`, `pp` is the equal draw probability and
-#' `varb` is the SRS term of two stages, on divisor `A - 1`, which the
-#' stage-by-stage correction `1 - a/A` needs to be exact.
+#' With `psu_srs`, `varb` uses the divisor `A - 1`, which the correction `1 -
+#' a/A` needs to be exact.
 #' @keywords internal
 #' @noRd
-.varcomp_3stage_pps <- function(y, psu_id, ssu_id, pp, w = NULL,
-                                ssu_pp = NULL, psu_srs = FALSE,
-                                center = FALSE, w3 = NULL,
-                                sample = !is.null(w)) {
+.varcomp_3stage_pps <- function(
+  y,
+  psu_id,
+  ssu_id,
+  pp,
+  w = NULL,
+  ssu_pp = NULL,
+  psu_srs = FALSE,
+  center = FALSE,
+  w3 = NULL,
+  sample = !is.null(w)
+) {
   psu_levels <- sort(unique(psu_id))
   psu <- .vc_group(psu_id, psu_levels)
   .check_min_psu(psu$count)
@@ -1877,52 +2305,87 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
   z <- .vc_linearize(y, w_unit, center)
   by_psu <- .vc_summarise(z, w, psu)
   by_ssu <- .vc_summarise(z, w, ssu)
-  by_psu$var <- .vc_fill_singletons(by_psu$var)
-  by_ssu$var <- .vc_fill_singletons(by_ssu$var)
+  # The element-stage fraction n_ij / N_ij needs the stage-3 weight. The
+  # summed within-PSU weight would read f2 * f3.
+  scope <- if (is.null(w3)) {
+    by_ssu$size
+  } else {
+    vapply(split(w3, ssu$index), sum, numeric(1L), USE.NAMES = FALSE)
+  }
+  ssu_count <- NULL
+  if (!is.null(w3)) {
+    w2_ssu <- vapply(
+      split(w / w3, ssu$index),
+      mean,
+      numeric(1L),
+      USE.NAMES = FALSE
+    )
+    ssu_count <- vapply(
+      split(w2_ssu, psu_of_ssu),
+      sum,
+      numeric(1L),
+      USE.NAMES = FALSE
+    )
+  }
+  by_psu$var <- .vc_fill_singletons(
+    by_psu$var,
+    frame = is.null(w),
+    size = by_psu$size
+  )
+  by_ssu$var <- .vc_fill_singletons(
+    by_ssu$var,
+    frame = is.null(w),
+    size = scope
+  )
 
   ssu_total_var <- .vc_fill_singletons(
-    vapply(split(by_ssu$total, psu_of_ssu), var, numeric(1L), USE.NAMES = FALSE)
+    vapply(
+      split(by_ssu$total, psu_of_ssu),
+      var,
+      numeric(1L),
+      USE.NAMES = FALSE
+    ),
+    frame = is.null(w),
+    size = ssu_count
   )
 
   psu_adjustment <- 0
   psu_noise <- 0
   if (!is.null(w)) {
-    # Estimated SSU totals carry element-stage sampling noise. Remove it
-    # from both terms built on those totals. The element-stage fraction is
-    # n_ij / N_ij, and only the stage-3 weight sums to N_ij: the summed
-    # within-PSU weight is N_ij * M_i / m_i. Without that weight the
-    # fraction read is f2 * f3, exact only when f3 is small.
-    scope <- if (is.null(w3)) {
-      by_ssu$size
-    } else {
-      vapply(split(w3, ssu$index), sum, numeric(1L), USE.NAMES = FALSE)
-    }
-    ssu_noise <- .vc_total_var(by_ssu$observed, by_ssu$size, by_ssu$var,
-                               scope)
+    ssu_noise <- .vc_total_var(by_ssu$observed, by_ssu$size, by_ssu$var, scope)
     grouped_noise <- split(ssu_noise, psu_of_ssu)
-    ssu_total_var <- pmax(
-      ssu_total_var - vapply(grouped_noise, mean, numeric(1L),
-                             USE.NAMES = FALSE),
-      0
+    ssu_spread <- ssu_total_var
+    ssu_noise_mean <- vapply(
+      grouped_noise,
+      mean,
+      numeric(1L),
+      USE.NAMES = FALSE
     )
+    ssu_total_var <- pmax(ssu_total_var - ssu_noise_mean, 0)
     psu_noise <- vapply(grouped_noise, sum, numeric(1L), USE.NAMES = FALSE)
-    # An estimated PSU total also carries SSU-stage noise,
-    # M_i^2 (1 - m_i / M_i) S^2_T / m_i. The SSU totals above carry the
-    # within-PSU weight, so their spread estimates (M_i / m_i)^2 S^2_T, and
-    # the term is m_i (1 - m_i / M_i) times it. M_i is the summed stage-2
-    # weight, which exists only when the stage-3 weight is given apart.
+    # PSU totals carry SSU-stage noise, m_i (1 - m_i / M_i) times the spread of
+    # the weighted SSU totals. M_i needs the stage-3 weight given apart.
     if (!is.null(w3)) {
-      w2_ssu <- vapply(split(w / w3, ssu$index), mean, numeric(1L),
-                       USE.NAMES = FALSE)
-      ssu_count <- vapply(split(w2_ssu, psu_of_ssu), sum, numeric(1L),
-                          USE.NAMES = FALSE)
-      psu_noise <- psu_noise + ssu_per_psu *
-        pmax(1 - ssu_per_psu / ssu_count, 0) * ssu_total_var
+      psu_noise <- psu_noise +
+        ssu_per_psu *
+          pmax(1 - ssu_per_psu / ssu_count, 0) *
+          ssu_total_var
     }
     psu_adjustment <- sum(psu_noise * (1 - draw_prob) / draw_prob)
+    # From the totals, since the pooled sample variance misweights the
+    # between-SSU part when few SSUs are drawn.
+    sq <- vapply(split(w * z^2, psu$index), sum, numeric(1L), USE.NAMES = FALSE)
+    N_hat <- by_psu$size
+    many <- N_hat > 1
+    by_psu$var <- 0
+    by_psu$var[many] <- pmax(
+      (sq[many] - (by_psu$total[many]^2 - psu_noise[many]) / N_hat[many]) /
+        (N_hat[many] - 1),
+      0
+    )
   }
 
-  relvar <- .vc_unit_relvar(y, w_unit)
+  relvar <- .vc_unit_relvar(y, w_unit, if (!is.null(w)) psu$index)
   unit <- relvar$unit
   den <- relvar$den
   ## A within term sums over the frame's PSUs. From a sample of them it is
@@ -1934,17 +2397,31 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
   } else if (psu_srs) {
     # The PPS adjustment at p = 1/A is (A - 1) times the summed noise, and
     # the SRS term subtracts its mean before scaling by A^2.
-    .vc_between_srs(by_psu$total, den,
-                    adjustment = psu_adjustment / ((psu$count - 1) * psu$count))
+    .vc_between_srs(
+      by_psu$total,
+      den,
+      adjustment = psu_adjustment / ((psu$count - 1) * psu$count)
+    )
   } else {
     .vc_between_pps(by_psu$total, draw_prob, den, adjustment = psu_adjustment)
   }
   element_in_psu <- .vc_within(by_psu$size, by_psu$var, per_psu, den)
   if (is.null(ssu_pp)) {
-    between_ssu <- .vc_within(ssu_per_psu, ssu_total_var, per_psu, den)
+    between_ssu <- if (is.null(w)) {
+      .vc_within(ssu_per_psu, ssu_total_var, per_psu, den)
+    } else {
+      ssu_weight <- ssu_per_psu^2 / per_psu
+      .vc_floored(
+        sum(ssu_weight * ssu_spread),
+        sum(ssu_weight * ssu_noise_mean),
+        den
+      )
+    }
     element_in_ssu <- .vc_component(
       sum(
-        ssu_per_psu[psu_of_ssu] * by_ssu$size^2 * by_ssu$var /
+        ssu_per_psu[psu_of_ssu] *
+          by_ssu$size^2 *
+          by_ssu$var /
           per_psu[psu_of_ssu]
       ),
       den
@@ -1967,26 +2444,58 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
   .vc_warn_degenerate(c(psu_ratios$degenerate, ssu_ratios$degenerate))
   .vc_warn_zero_mean(unit)
 
-  .new_svyplan_varcomp(
-    varb    = between_psu$rel,
-    varw    = c(varw_1 = between_ssu$rel, varw_2 = element_in_ssu$rel),
-    icc   = c(icc_1 = psu_ratios$icc, icc_2 = ssu_ratios$icc),
-    var_ratio       = c(var_ratio_1 = psu_ratios$var_ratio, var_ratio_2 = ssu_ratios$var_ratio),
+  out <- .new_svyplan_varcomp(
+    varb = between_psu$rel,
+    varw = c(varw_1 = between_ssu$rel, varw_2 = element_in_ssu$rel),
+    icc = c(icc_1 = psu_ratios$icc, icc_2 = ssu_ratios$icc),
+    var_ratio = c(
+      var_ratio_1 = psu_ratios$var_ratio,
+      var_ratio_2 = ssu_ratios$var_ratio
+    ),
     unit_relvar = unit$rel,
-    stages  = 3L,
+    stages = 3L,
     estimator = if (center) "ratio" else "expansion"
   )
+  if (!is.null(w)) {
+    ssu_df <- sum(pmax(ssu_per_psu - 1L, 0L))
+    element_df <- sum(pmax(by_ssu$observed - 1L, 0L))
+    ## The PSU totals carry the SSU-stage noise only when the stage-3 weight
+    ## is given apart, and that noise then has the SSU degrees of freedom.
+    psu_df <- if (!is.null(w3) && any(ssu_per_psu < ssu_count)) {
+      ssu_df
+    } else {
+      element_df
+    }
+    out$diagnostics <- rbind(
+      .vc_identification("psu", between_psu, psu$count - 1L, psu_df),
+      .vc_identification("ssu", between_ssu, ssu_df, element_df)
+    )
+  }
+  attr(out, "moments") <- relvar$moments
+  out
 }
 
 #' Map and validate stage-s (s >= 2) draw probabilities within each parent
 #' @keywords internal
 #' @noRd
-.varcomp_map_stage_pp <- function(stage_pp, nested, stage_levels, parent_of,
-                                  stage_idx) {
-  if (!is.numeric(stage_pp) || anyNA(stage_pp) || any(!is.finite(stage_pp)) ||
-      any(stage_pp <= 0) || any(stage_pp > 1)) {
-    stop(sprintf("stage-%d 'prob' values must lie in (0, 1]", stage_idx),
-         call. = FALSE)
+.varcomp_map_stage_pp <- function(
+  stage_pp,
+  nested,
+  stage_levels,
+  parent_of,
+  stage_idx
+) {
+  if (
+    !is.numeric(stage_pp) ||
+      anyNA(stage_pp) ||
+      any(!is.finite(stage_pp)) ||
+      any(stage_pp <= 0) ||
+      any(stage_pp > 1)
+  ) {
+    stop(
+      sprintf("stage-%d 'prob' values must lie in (0, 1]", stage_idx),
+      call. = FALSE
+    )
   }
   if (length(stage_pp) != length(nested)) {
     stop(
@@ -1997,8 +2506,11 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
   grouped <- split(stage_pp, match(nested, stage_levels))
   if (any(vapply(grouped, function(v) max(v) - min(v), numeric(1L)) > 1e-12)) {
     stop(
-      sprintf("stage-%d 'prob' must be constant within each stage-%d unit",
-              stage_idx, stage_idx),
+      sprintf(
+        "stage-%d 'prob' must be constant within each stage-%d unit",
+        stage_idx,
+        stage_idx
+      ),
       call. = FALSE
     )
   }
@@ -2006,8 +2518,11 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
   sums <- vapply(split(draw, parent_of), sum, numeric(1L))
   if (any(abs(sums - 1) >= 1e-3)) {
     stop(
-      sprintf("stage-%d 'prob' values must sum to 1 within each stage-%d parent",
-              stage_idx, stage_idx - 1L),
+      sprintf(
+        "stage-%d 'prob' values must sum to 1 within each stage-%d parent",
+        stage_idx,
+        stage_idx - 1L
+      ),
       call. = FALSE
     )
   }
@@ -2050,7 +2565,9 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
     }
     lev_s <- if (s == 1L) sort(unique(nest_s)) else unique(nest_s)
     grp_s <- .vc_group(nest_s, lev_s)
-    if (s == 1L) .check_min_psu(grp_s$count)
+    if (s == 1L) {
+      .check_min_psu(grp_s$count)
+    }
 
     parent_of_s <- if (s == 1L) {
       rep(1L, grp_s$count)
@@ -2059,7 +2576,7 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
     }
     children_per_parent <- tabulate(parent_of_s, nbins = count_prev)
     sum_s <- .vc_summarise(z, NULL, grp_s)
-    sum_s$var <- .vc_fill_singletons(sum_s$var)
+    sum_s$var <- .vc_fill_singletons(sum_s$var, frame = TRUE)
 
     if (is.null(prob[[s]])) {
       p_s <- 1 / children_per_parent[parent_of_s]
@@ -2068,8 +2585,13 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
         .vc_between_srs(sum_s$total, den)
       } else {
         child_var <- .vc_fill_singletons(
-          vapply(split(sum_s$total, parent_of_s), var, numeric(1L),
-                 USE.NAMES = FALSE)
+          vapply(
+            split(sum_s$total, parent_of_s),
+            var,
+            numeric(1L),
+            USE.NAMES = FALSE
+          ),
+          frame = TRUE
         )
         .vc_within(children_per_parent, child_var, parent_P, den)
       }
@@ -2115,7 +2637,7 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
   )
   names(varw_vec) <- paste0("varw_", seq_len(n_b))
 
-  .new_svyplan_varcomp(
+  out <- .new_svyplan_varcomp(
     varb = B_list[[1L]]$rel,
     varw = varw_vec,
     icc = icc_vec,
@@ -2124,4 +2646,6 @@ varcomp.survey.design <- function(x, ..., prob = NULL, strata = NULL,
     stages = stages,
     estimator = if (center) "ratio" else "expansion"
   )
+  attr(out, "moments") <- relvar$moments
+  out
 }

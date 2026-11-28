@@ -1,7 +1,10 @@
 test_that("two-stage generalized allocation exposes both public units", {
   z <- .bethel_multistage_fixture(2L)
   fit <- n_alloc_joint(
-    z$frame, measures = z$measures, targets = z$targets, min_n_stratum = 20
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    min_n_stratum = 20
   )
   d <- fit$detail
 
@@ -26,7 +29,10 @@ test_that("two-stage generalized allocation exposes both public units", {
 test_that("three-stage generalized allocation preserves fixed-take identities", {
   z <- .bethel_multistage_fixture(3L)
   fit <- n_alloc_joint(
-    z$frame, measures = z$measures, targets = z$targets, min_n_stratum = 20
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    min_n_stratum = 20
   )
   d <- fit$detail
 
@@ -49,19 +55,22 @@ test_that("the take sweep reproduces a refit at every grid point", {
 
   sweep <- predict(fit, data.frame(take_2 = takes))
 
-  manual <- do.call(rbind, lapply(takes, function(m) {
-    frame <- z$frame
-    frame$take_2 <- m
-    refit <- n_alloc_joint(frame, measures = z$measures, targets = z$targets)
-    data.frame(
-      n_1 = sum(refit$detail$n_1),
-      n = refit$n,
-      cost = refit$params$achieved$cost,
-      n_1_int = sum(refit$detail$n_1_int),
-      n_int = as.numeric(refit$operational$n),
-      cost_int = refit$operational$cost
-    )
-  }))
+  manual <- do.call(
+    rbind,
+    lapply(takes, function(m) {
+      frame <- z$frame
+      frame$take_2 <- m
+      refit <- n_alloc_joint(frame, measures = z$measures, targets = z$targets)
+      data.frame(
+        n_1 = sum(refit$detail$n_1),
+        n = refit$n,
+        cost = refit$params$achieved$cost,
+        n_1_int = sum(refit$detail$n_1_int),
+        n_int = as.numeric(refit$operational$n),
+        cost_int = refit$operational$cost
+      )
+    })
+  )
 
   expect_equal(sweep$take_2, takes)
   expect_true(all(sweep$.feasible))
@@ -74,13 +83,19 @@ test_that("the take sweep reproduces a refit at every grid point", {
 
 test_that("the take sweep varies every stratum and holds the rest of the plan", {
   z <- .bethel_multistage_fixture(2L)
-  fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                 min_n_stratum = 20)
+  fit <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    min_n_stratum = 20
+  )
 
   sweep <- predict(fit, data.frame(take_2 = 9))
   refit <- n_alloc_joint(
-    transform(z$frame, take_2 = 9), measures = z$measures,
-    targets = z$targets, min_n_stratum = 20
+    transform(z$frame, take_2 = 9),
+    measures = z$measures,
+    targets = z$targets,
+    min_n_stratum = 20
   )
 
   expect_equal(sweep$n, refit$n)
@@ -157,11 +172,18 @@ test_that("the take sweep refuses grids it cannot honour", {
 
 test_that("a budget-objective fit sweeps takes alongside the budget", {
   z <- .bethel_multistage_fixture(2L)
-  fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                 objective = "income", budget = 60000)
+  fit <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    objective = "income",
+    budget = 60000
+  )
 
-  crossed <- predict(fit, expand.grid(take_2 = c(8, 14),
-                                      budget = c(50000, 60000)))
+  crossed <- predict(
+    fit,
+    expand.grid(take_2 = c(8, 14), budget = c(50000, 60000))
+  )
   expect_equal(nrow(crossed), 4L)
   expect_true(all(crossed$.feasible))
   expect_true(all(crossed$cost_int <= crossed$budget))

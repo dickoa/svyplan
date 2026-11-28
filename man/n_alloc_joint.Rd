@@ -80,7 +80,10 @@ arguments where supported. A scalar \code{deff}, \code{resp_rate},
 every row that a target or the objective uses takes the value from its
 own column or the \code{frame} column. Register fits use \code{icc_1} and ultimate-unit
 \code{resp_rate}. They require eligibility as an argument or frame column,
-a variance ratio of 1, and no upper-stage response-rate columns.}
+a variance ratio of 1, and no upper-stage response-rate columns.
+A unit of \code{mean} and \code{sd} whose variances fall below about \code{5e-314} or
+above about \code{1e298} is refused, because doubles cannot hold them to ten
+digits.}
 
 \item{targets}{Optional long data frame with one precision target per row.
 Requires \code{name} and exactly one positive \code{cv}, \code{moe}, or \code{rmoe}. Optional
@@ -92,7 +95,9 @@ a domain row to every level of that domain in \code{frame}. Required unless both
 \item{objective}{Optional estimates whose priority-weighted relative variance
 is minimized within \code{budget}. Either a character vector of indicator names
 (overall domain, equal priority) or a data frame with \code{name} and optional
-\code{domain}, \code{level}, \code{priority}, and \code{component} columns. Requires \code{budget}.}
+\code{domain}, \code{level}, \code{priority}, and \code{component} columns. Requires \code{budget}.
+A component whose mean is negligible against its sd, or the reverse, so
+that its relative variance falls outside \code{1e-150} to \code{1e150}, is refused.}
 
 \item{budget}{Optional positive field budget. Must be supplied with
 \code{objective}.}
@@ -452,6 +457,7 @@ Other stratified design functions:
 \code{\link[=n_alloc]{n_alloc()}},
 \code{\link[=prec_alloc]{prec_alloc()}},
 \code{\link[=prec_alloc_joint]{prec_alloc_joint()}},
-\code{\link[=strata_bound]{strata_bound()}}
+\code{\link[=strata_bound]{strata_bound()}},
+\code{\link[=tradeoff_alloc]{tradeoff_alloc()}}
 }
 \concept{stratified design functions}

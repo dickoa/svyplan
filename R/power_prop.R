@@ -53,7 +53,7 @@
 #'   for a fixed count drawn with the rest of each occasion's sample, or
 #'   `"independent"` for a retained panel topped up on each occasion by a
 #'   fresh sample drawn independently of it from the whole frame. It changes
-#'   only the finite population terms. See [prec_change()].
+#'   only the finite population terms. See [overlap_model].
 #' @param method Variance method: `"wald"` (default), `"arcsine"`, or
 #'   `"logodds"`. The arcsine square-root transform is variance-stabilizing.
 #'   The log-odds transform is not, because its variance still depends on the
@@ -66,6 +66,8 @@
 #' \describe{
 #'   \item{`n`}{Per-group sample size (scalar or length-2 for unequal groups).}
 #'   \item{`power`}{Achieved power.}
+#'   \item{`power_int`}{When the size was solved, the power at the whole
+#'     per-group size that `print()` shows.}
 #'   \item{`effect`}{Difference in proportions (`abs(p2 - p1)`).}
 #'   \item{`type`}{`"proportion"`.}
 #'   \item{`solved`}{Which quantity was solved for
@@ -74,13 +76,6 @@
 #' }
 #'
 #' @details
-#' At positive overlap on a finite frame, the responding samples must obey
-#' `n1_net + n2_net - overlap * n1_net <= N`. This bound applies to supplied
-#' sizes and to the sample-size search, independently of `overlap_cor`, and
-#' a solved size is refused when its whole size `ceiling(n)` breaks it.
-#' A target requiring a larger union is unattainable at that overlap.
-#' Zero overlap retains the independent-samples convention.
-#'
 #' ## Choosing a method
 #'
 #' \describe{
@@ -177,6 +172,17 @@
 #' normal deviate for an alternative, and a t-based power calculation is a
 #' different procedure. Passing `df` is an error that says so.
 #'
+#' ## Overlap on a finite frame
+#'
+#' At positive overlap on a finite frame, the responding samples must obey
+#' `n1_net + n2_net - overlap * n1_net <= N`. This bound applies to supplied
+#' sizes and to the sample-size search, independently of `overlap_cor`.
+#' The whole sizes are the smallest whole pair that reaches the target and
+#' fits the frame, which can sit below the rounded-up sizes, and a target
+#' no such pair reaches is refused. A target requiring a larger union is
+#' unattainable at that overlap.
+#' Zero overlap retains the independent-samples convention.
+#'
 #' @references
 #' Valliant, R., Dever, J. A., and Kreuter, F. (2018). *Practical Tools for
 #' Designing and Weighting Survey Samples*, 2nd ed. Springer. Chapter 4.
@@ -190,6 +196,8 @@
 #'   [n_change()] and [prec_change()] size and evaluate the same quantity as
 #'   an estimate with a margin of error rather than as a test, and
 #'   [design_overlap()] derives the overlap from a rotation schedule.
+#'   [overlap_model] states the overlap model the repeated-survey functions
+#'   share.
 #'
 #' @examples
 #' # Sample size to detect a 5pp change from 30%
@@ -228,19 +236,35 @@ power_prop <- function(p1, ...) {
 
 #' @rdname power_prop
 #' @export
-power_prop.default <- function(p1, ..., p2 = NULL, n = NULL, power = 0.80,
-                       alpha = 0.05, N = Inf, deff = 1,
-                       resp_rate = 1,
-                       eligibility_rate = 1,
-                       eligible_per_unit = 1,
-                       alternative = c("two.sided", "one.sided"),
-                       ratio = 1,
-                       overlap = 0, overlap_cor = 0,
-                       overlap_draw = c("fixed", "independent"),
-                       method = c("wald", "arcsine", "logodds"),
-                       plan = NULL) {
-  .plan <- .merge_plan_args(plan, power_prop.default, match.call(), environment())
-  if (!is.null(.plan)) return(do.call(power_prop.default, c(.plan, list(...))))
+power_prop.default <- function(
+  p1,
+  ...,
+  p2 = NULL,
+  n = NULL,
+  power = 0.80,
+  alpha = 0.05,
+  N = Inf,
+  deff = 1,
+  resp_rate = 1,
+  eligibility_rate = 1,
+  eligible_per_unit = 1,
+  alternative = c("two.sided", "one.sided"),
+  ratio = 1,
+  overlap = 0,
+  overlap_cor = 0,
+  overlap_draw = c("fixed", "independent"),
+  method = c("wald", "arcsine", "logodds"),
+  plan = NULL
+) {
+  .plan <- .merge_plan_args(
+    plan,
+    power_prop.default,
+    match.call(),
+    environment()
+  )
+  if (!is.null(.plan)) {
+    return(do.call(power_prop.default, c(.plan, list(...))))
+  }
   .stop_power_df(...)
   .check_unused_dots(...)
   check_proportion(p1, "p1")
@@ -266,24 +290,34 @@ power_prop.default <- function(p1, ..., p2 = NULL, n = NULL, power = 0.80,
   rate <- resp_rate * eligibility_rate * eligible_per_unit
   ratio <- .resolve_ratio(n, ratio)
 
-  if (method != "wald" && overlap > 0)
+  if (method != "wald" && overlap > 0) {
     stop("overlap is only supported with method = 'wald'", call. = FALSE)
+  }
 
   null_count <- is.null(p2) + is.null(n) + is.null(power)
-  if (null_count != 1L)
+  if (null_count != 1L) {
     stop("leave exactly one of 'n', 'power', or 'p2' as NULL", call. = FALSE)
+  }
 
-  if (!is.null(p2)) check_proportion(p2, "p2")
+  if (!is.null(p2)) {
+    check_proportion(p2, "p2")
+  }
   if (!is.null(n)) {
     n <- .check_power_n(n)
     .check_overlap_n(overlap, n = n)
     n_pair <- rep_len(n, 2L) * rate
-    .check_overlap_frame(n_pair[1L], n_pair[2L], N_pair[1L],
-                         .frame_overlap(overlap, overlap_draw))
+    .check_overlap_frame(
+      n_pair[1L],
+      n_pair[2L],
+      N_pair[1L],
+      .frame_overlap(overlap, overlap_draw)
+    )
   } else {
     .check_overlap_n(overlap, ratio = ratio)
   }
-  if (!is.null(power)) check_proportion(power, "power")
+  if (!is.null(power)) {
+    check_proportion(power, "power")
+  }
   if (!is.null(power) && (is.null(n) || is.null(p2))) {
     .check_power_target(power, alpha)
   }
@@ -291,108 +325,298 @@ power_prop.default <- function(p1, ..., p2 = NULL, n = NULL, power = 0.80,
     .check_bernoulli_cor(c(p1, p2), overlap_cor, overlap)
   }
 
-  params <- list(p1 = p1, alpha = alpha, N = N, deff = deff,
-                 resp_rate = resp_rate, alternative = alternative,
-                 ratio = ratio, overlap = overlap, overlap_cor = overlap_cor,
-                 overlap_draw = overlap_draw, method = method)
-  if (eligibility_rate != 1) params$eligibility_rate <- eligibility_rate
-  if (eligible_per_unit != 1) params$eligible_per_unit <- eligible_per_unit
+  params <- list(
+    p1 = p1,
+    alpha = alpha,
+    N = N,
+    deff = deff,
+    resp_rate = resp_rate,
+    alternative = alternative,
+    ratio = ratio,
+    overlap = overlap,
+    overlap_cor = overlap_cor,
+    overlap_draw = overlap_draw,
+    method = method
+  )
+  if (eligibility_rate != 1) {
+    params$eligibility_rate <- eligibility_rate
+  }
+  if (eligible_per_unit != 1) {
+    params$eligible_per_unit <- eligible_per_unit
+  }
 
   if (is.null(n)) {
-    if (p1 == p2) stop("'p1' and 'p2' must differ", call. = FALSE)
+    if (p1 == p2) {
+      stop("'p1' and 'p2' must differ", call. = FALSE)
+    }
     params$p2 <- p2
     params$power <- power
 
-    res <- switch(method,
-      wald    = .power_prop_n_wald(p1, p2, power, alpha, N_pair, deff,
-                                  alternative, overlap, overlap_cor,
-                                  overlap_draw, ratio, rate, N_frame),
-      arcsine = .power_prop_n_arcsine(p1, p2, power, alpha, N_pair, deff,
-                                      alternative, ratio, rate, N_frame),
-      logodds = .power_prop_n_logodds(p1, p2, power, alpha, N_pair, deff,
-                                      alternative, ratio, rate, N_frame))
-
-    .check_whole_size(res, function(whole) {
-      net <- rep_len(whole, 2L) * rate
-      .check_overlap_frame(net[1L], net[2L], N_pair[1L],
-                           .frame_overlap(overlap, overlap_draw))
-    }, " per group")
-    n_eff <- res * rate
-    achieved_power <- switch(method,
-      wald = .power_prop_power_wald(
-        p1, p2, n_eff, alpha, N_pair, deff,
-        alternative, overlap, overlap_cor, overlap_draw
+    res <- switch(
+      method,
+      wald = .power_prop_n_wald(
+        p1,
+        p2,
+        power,
+        alpha,
+        N_pair,
+        deff,
+        alternative,
+        overlap,
+        overlap_cor,
+        overlap_draw,
+        ratio,
+        rate,
+        N_frame
       ),
-      arcsine = .power_prop_power_arcsine(
-        p1, p2, n_eff, alpha, N_pair, deff, alternative
+      arcsine = .power_prop_n_arcsine(
+        p1,
+        p2,
+        power,
+        alpha,
+        N_pair,
+        deff,
+        alternative,
+        ratio,
+        rate,
+        N_frame
       ),
-      logodds = .power_prop_power_logodds(
-        p1, p2, n_eff, alpha, N_pair, deff, alternative
+      logodds = .power_prop_n_logodds(
+        p1,
+        p2,
+        power,
+        alpha,
+        N_pair,
+        deff,
+        alternative,
+        ratio,
+        rate,
+        N_frame
       )
     )
 
-    .new_svyplan_power(n = res, power = achieved_power, effect = abs(p1 - p2),
-                       type = "proportion", solved = "n", params = params)
+    power_at <- function(n_eff) {
+      switch(
+        method,
+        wald = .power_prop_power_wald(
+          p1,
+          p2,
+          n_eff,
+          alpha,
+          N_pair,
+          deff,
+          alternative,
+          overlap,
+          overlap_cor,
+          overlap_draw
+        ),
+        arcsine = .power_prop_power_arcsine(
+          p1,
+          p2,
+          n_eff,
+          alpha,
+          N_pair,
+          deff,
+          alternative
+        ),
+        logodds = .power_prop_power_logodds(
+          p1,
+          p2,
+          n_eff,
+          alpha,
+          N_pair,
+          deff,
+          alternative
+        )
+      )
+    }
+    meets <- function(pair) {
+      pw <- tryCatch(power_at(pair * rate), error = function(e) NULL)
+      !is.null(pw) && pw >= power - 1e-9
+    }
+    fits <- function(whole) {
+      .check_gross_n(
+        whole,
+        N_frame,
+        label = c("group 1", "group 2"),
+        whole = TRUE
+      )
+      .check_overlap_n(overlap, n = whole)
+      net <- rep_len(whole, 2L) * rate
+      .check_overlap_frame(
+        net[1L],
+        net[2L],
+        N_pair[1L],
+        .frame_overlap(overlap, overlap_draw)
+      )
+    }
+    whole <- .whole_pair(res, overlap, meets, fits, " per group", N_frame)
+    .check_whole_size(res, fits, " per group", whole = whole)
+    achieved_power <- power_at(res * rate)
 
+    out <- .new_svyplan_power(
+      n = res,
+      power = achieved_power,
+      effect = abs(p1 - p2),
+      type = "proportion",
+      solved = "n",
+      params = params
+    )
+    if (length(res) == 2L) {
+      out$n_int <- whole
+    }
+    out$power_int <- power_at(rep_len(whole, length(res)) * rate)
+    out
   } else if (is.null(power)) {
-    if (p1 == p2) stop("'p1' and 'p2' must differ", call. = FALSE)
+    if (p1 == p2) {
+      stop("'p1' and 'p2' must differ", call. = FALSE)
+    }
     params$p2 <- p2
     params$n <- n
-    .check_gross_n(if (length(n) == 1L) c(n, n) else n, N_frame,
-                   label = c("group 1", "group 2"))
+    .check_gross_n(
+      if (length(n) == 1L) c(n, n) else n,
+      N_frame,
+      label = c("group 1", "group 2")
+    )
     n_eff <- n * rate
 
-    res <- switch(method,
-      wald    = .power_prop_power_wald(p1, p2, n_eff, alpha, N_pair, deff,
-                                      alternative, overlap, overlap_cor,
-                                      overlap_draw),
-      arcsine = .power_prop_power_arcsine(p1, p2, n_eff, alpha, N_pair, deff,
-                                          alternative),
-      logodds = .power_prop_power_logodds(p1, p2, n_eff, alpha, N_pair, deff,
-                                          alternative))
+    res <- switch(
+      method,
+      wald = .power_prop_power_wald(
+        p1,
+        p2,
+        n_eff,
+        alpha,
+        N_pair,
+        deff,
+        alternative,
+        overlap,
+        overlap_cor,
+        overlap_draw
+      ),
+      arcsine = .power_prop_power_arcsine(
+        p1,
+        p2,
+        n_eff,
+        alpha,
+        N_pair,
+        deff,
+        alternative
+      ),
+      logodds = .power_prop_power_logodds(
+        p1,
+        p2,
+        n_eff,
+        alpha,
+        N_pair,
+        deff,
+        alternative
+      )
+    )
 
-    .new_svyplan_power(n = n, power = res, effect = abs(p1 - p2),
-                       type = "proportion", solved = "power", params = params)
-
+    .new_svyplan_power(
+      n = n,
+      power = res,
+      effect = abs(p1 - p2),
+      type = "proportion",
+      solved = "power",
+      params = params
+    )
   } else {
     params$n <- n
     params$power <- power
-    .check_gross_n(if (length(n) == 1L) c(n, n) else n, N_frame,
-                   label = c("group 1", "group 2"))
+    .check_gross_n(
+      if (length(n) == 1L) c(n, n) else n,
+      N_frame,
+      label = c("group 1", "group 2")
+    )
     n_eff <- n * rate
 
-    res <- switch(method,
-      wald    = .power_prop_mde_wald(p1, n_eff, power, alpha, N_pair, deff,
-                                    alternative, overlap, overlap_cor,
-                                    overlap_draw),
-      arcsine = .power_prop_mde_arcsine(p1, n_eff, power, alpha, N_pair, deff,
-                                        alternative),
-      logodds = .power_prop_mde_logodds(p1, n_eff, power, alpha, N_pair, deff,
-                                        alternative))
+    res <- switch(
+      method,
+      wald = .power_prop_mde_wald(
+        p1,
+        n_eff,
+        power,
+        alpha,
+        N_pair,
+        deff,
+        alternative,
+        overlap,
+        overlap_cor,
+        overlap_draw
+      ),
+      arcsine = .power_prop_mde_arcsine(
+        p1,
+        n_eff,
+        power,
+        alpha,
+        N_pair,
+        deff,
+        alternative
+      ),
+      logodds = .power_prop_mde_logodds(
+        p1,
+        n_eff,
+        power,
+        alpha,
+        N_pair,
+        deff,
+        alternative
+      )
+    )
 
-    .new_svyplan_power(n = n, power = power, effect = abs(p1 - res),
-                       type = "proportion", solved = "mde",
-                       params = c(params, list(p2 = res)))
+    .new_svyplan_power(
+      n = n,
+      power = power,
+      effect = abs(p1 - res),
+      type = "proportion",
+      solved = "mde",
+      params = c(params, list(p2 = res))
+    )
   }
 }
 
 ## Wald internals
 
-.power_prop_n_wald <- function(p1, p2, power, alpha, N_pair, deff,
-                               alternative, overlap, overlap_cor, overlap_draw,
-                               ratio, resp_rate, N_frame = N_pair) {
+.power_prop_n_wald <- function(
+  p1,
+  p2,
+  power,
+  alpha,
+  N_pair,
+  deff,
+  alternative,
+  overlap,
+  overlap_cor,
+  overlap_draw,
+  ratio,
+  resp_rate,
+  N_frame = N_pair
+) {
   z_a <- .z_alpha(alpha, alternative)
   z_b <- qnorm(power)
   icc <- abs(p1 - p2)
-  q1 <- 1 - p1; q2 <- 1 - p2
+  q1 <- 1 - p1
+  q2 <- 1 - p2
   ov_term <- 2 * overlap * overlap_cor * sqrt(p1 * q1 * p2 * q2)
 
   r <- ratio
   power_n2 <- function(n2) {
     n_eff <- if (r == 1) c(n2, n2) else c(r * n2, n2)
     n_eff <- n_eff * resp_rate
-    .power_prop_power_wald(p1, p2, n_eff, alpha, N_pair, deff,
-                           alternative, overlap, overlap_cor, overlap_draw)
+    .power_prop_power_wald(
+      p1,
+      p2,
+      n_eff,
+      alpha,
+      N_pair,
+      deff,
+      alternative,
+      overlap,
+      overlap_cor,
+      overlap_draw
+    )
   }
   if (alternative == "one.sided" && all(is.infinite(N_pair))) {
     V_r <- p1 * q1 / r + p2 * q2 - ov_term
@@ -400,45 +624,96 @@ power_prop.default <- function(p1, ..., p2 = NULL, n = NULL, power = 0.80,
     n2 <- max(n2, 2, 2 / r)
   } else {
     n2 <- .solve_n2_from_power(
-      power, power_n2, N_pair, r, resp_rate,
-      overlap = .frame_overlap(overlap, overlap_draw), N_frame = N_frame
+      power,
+      power_n2,
+      N_pair,
+      r,
+      resp_rate,
+      overlap = .frame_overlap(overlap, overlap_draw),
+      N_frame = N_frame
     )
   }
   if (r == 1) n2 else c(r * n2, n2)
 }
 
-.power_prop_power_wald <- function(p1, p2, n_eff, alpha, N_pair, deff,
-                                   alternative, overlap, overlap_cor,
-                                   overlap_draw) {
+.power_prop_power_wald <- function(
+  p1,
+  p2,
+  n_eff,
+  alpha,
+  N_pair,
+  deff,
+  alternative,
+  overlap,
+  overlap_cor,
+  overlap_draw
+) {
   n_vec <- if (length(n_eff) == 1L) c(n_eff, n_eff) else n_eff
 
   z_a <- .z_alpha(alpha, alternative)
   icc <- abs(p1 - p2)
 
-  V_d <- .diff_var_fpc(n_vec, .bernoulli_var(c(p1, p2), N_pair), N_pair, deff,
-                       overlap, overlap_cor, overlap_draw)
+  V_d <- .diff_var_fpc(
+    n_vec,
+    .bernoulli_var(c(p1, p2), N_pair),
+    N_pair,
+    deff,
+    overlap,
+    overlap_cor,
+    overlap_draw
+  )
   V_d <- .safe_variance(V_d, "difference variance")
-  if (V_d == 0) return(1)
+  if (V_d == 0) {
+    return(1)
+  }
 
   se <- sqrt(V_d)
   pw <- pnorm(icc / se - z_a)
-  if (alternative == "two.sided")
+  if (alternative == "two.sided") {
     pw <- pw + pnorm(-icc / se - z_a)
+  }
   min(pw, 1)
 }
 
-.power_prop_mde_wald <- function(p1, n_eff, power, alpha, N_pair, deff,
-                                  alternative, overlap, overlap_cor,
-                                  overlap_draw) {
+.power_prop_mde_wald <- function(
+  p1,
+  n_eff,
+  power,
+  alpha,
+  N_pair,
+  deff,
+  alternative,
+  overlap,
+  overlap_cor,
+  overlap_draw
+) {
   n_vec <- if (length(n_eff) == 1L) c(n_eff, n_eff) else n_eff
-  if (all(vapply(seq_len(2L), function(i) {
-    .fpc_factor_prop(n_vec[i], N_pair[i]) == 0
-  }, logical(1L)))) .stop_census_mde()
+  if (
+    all(vapply(
+      seq_len(2L),
+      function(i) {
+        .fpc_factor_prop(n_vec[i], N_pair[i]) == 0
+      },
+      logical(1L)
+    ))
+  ) {
+    .stop_census_mde()
+  }
 
   target_fn <- function(p2) {
-    .power_prop_power_wald(p1, p2, n_eff, alpha, N_pair, deff,
-                           alternative, overlap, overlap_cor,
-                           overlap_draw) - power
+    .power_prop_power_wald(
+      p1,
+      p2,
+      n_eff,
+      alpha,
+      N_pair,
+      deff,
+      alternative,
+      overlap,
+      overlap_cor,
+      overlap_draw
+    ) -
+      power
   }
 
   eps <- 1e-8
@@ -447,32 +722,50 @@ power_prop.default <- function(p1, ..., p2 = NULL, n = NULL, power = 0.80,
 
   ## At p1 power is alpha, below any target, so the brackets start there and
   ## reach an alternative however close a large sample puts it.
-  up_lo <- p1; up_hi <- min(1 - eps, feasible[2L])
+  up_lo <- p1
+  up_hi <- min(1 - eps, feasible[2L])
   if (up_lo < up_hi) {
-    f_lo <- target_fn(up_lo); f_hi <- target_fn(up_hi)
+    f_lo <- target_fn(up_lo)
+    f_hi <- target_fn(up_hi)
     if (is.finite(f_lo) && is.finite(f_hi)) {
-      if (f_lo == 0) roots <- c(roots, list(up_lo))
-      else if (f_hi == 0) roots <- c(roots, list(up_hi))
-      else if (sign(f_lo) != sign(f_hi))
-        roots <- c(roots, list(uniroot(target_fn, c(up_lo, up_hi),
-                                       tol = 1e-15)$root))
+      if (f_lo == 0) {
+        roots <- c(roots, list(up_lo))
+      } else if (f_hi == 0) {
+        roots <- c(roots, list(up_hi))
+      } else if (sign(f_lo) != sign(f_hi)) {
+        roots <- c(
+          roots,
+          list(uniroot(target_fn, c(up_lo, up_hi), tol = 1e-15)$root)
+        )
+      }
     }
   }
 
-  dn_lo <- max(eps, feasible[1L]); dn_hi <- p1
+  dn_lo <- max(eps, feasible[1L])
+  dn_hi <- p1
   if (dn_lo < dn_hi) {
-    f_lo <- target_fn(dn_lo); f_hi <- target_fn(dn_hi)
+    f_lo <- target_fn(dn_lo)
+    f_hi <- target_fn(dn_hi)
     if (is.finite(f_lo) && is.finite(f_hi)) {
-      if (f_hi == 0) roots <- c(roots, list(dn_hi))
-      else if (f_lo == 0) roots <- c(roots, list(dn_lo))
-      else if (sign(f_lo) != sign(f_hi))
-        roots <- c(roots, list(uniroot(target_fn, c(dn_lo, dn_hi),
-                                       tol = 1e-15)$root))
+      if (f_hi == 0) {
+        roots <- c(roots, list(dn_hi))
+      } else if (f_lo == 0) {
+        roots <- c(roots, list(dn_lo))
+      } else if (sign(f_lo) != sign(f_hi)) {
+        roots <- c(
+          roots,
+          list(uniroot(target_fn, c(dn_lo, dn_hi), tol = 1e-15)$root)
+        )
+      }
     }
   }
 
-  if (length(roots) == 0L)
-    stop("no detectable alternative exists for the given n and power", call. = FALSE)
+  if (length(roots) == 0L) {
+    stop(
+      "no detectable alternative exists for the given n and power",
+      call. = FALSE
+    )
+  }
 
   dists <- vapply(roots, function(r) abs(r - p1), numeric(1L))
   roots[[which.min(dists)]]
@@ -480,9 +773,18 @@ power_prop.default <- function(p1, ..., p2 = NULL, n = NULL, power = 0.80,
 
 ## Arcsine internals
 
-.power_prop_n_arcsine <- function(p1, p2, power, alpha, N_pair, deff,
-                                   alternative, ratio, resp_rate,
-                                   N_frame = N_pair) {
+.power_prop_n_arcsine <- function(
+  p1,
+  p2,
+  power,
+  alpha,
+  N_pair,
+  deff,
+  alternative,
+  ratio,
+  resp_rate,
+  N_frame = N_pair
+) {
   z_a <- .z_alpha(alpha, alternative)
   z_b <- qnorm(power)
   diff_phi <- asin(sqrt(p1)) - asin(sqrt(p2))
@@ -491,22 +793,34 @@ power_prop.default <- function(p1, ..., p2 = NULL, n = NULL, power = 0.80,
   power_n2 <- function(n2) {
     n_eff <- if (r == 1) c(n2, n2) else c(r * n2, n2)
     n_eff <- n_eff * resp_rate
-    .power_prop_power_arcsine(p1, p2, n_eff, alpha, N_pair, deff,
-                              alternative)
+    .power_prop_power_arcsine(p1, p2, n_eff, alpha, N_pair, deff, alternative)
   }
   if (alternative == "one.sided" && all(is.infinite(N_pair))) {
     n2 <- ((z_a + z_b) / abs(diff_phi))^2 * deff * (1 / r + 1) / 4
     n2 <- n2 / resp_rate
     n2 <- max(n2, 2, 2 / r)
   } else {
-    n2 <- .solve_n2_from_power(power, power_n2, N_pair, r, resp_rate,
-                               N_frame = N_frame)
+    n2 <- .solve_n2_from_power(
+      power,
+      power_n2,
+      N_pair,
+      r,
+      resp_rate,
+      N_frame = N_frame
+    )
   }
   if (r == 1) n2 else c(r * n2, n2)
 }
 
-.power_prop_power_arcsine <- function(p1, p2, n_eff, alpha, N_pair, deff,
-                                      alternative) {
+.power_prop_power_arcsine <- function(
+  p1,
+  p2,
+  n_eff,
+  alpha,
+  N_pair,
+  deff,
+  alternative
+) {
   n_vec <- if (length(n_eff) == 1L) c(n_eff, n_eff) else n_eff
 
   z_a <- .z_alpha(alpha, alternative)
@@ -516,22 +830,34 @@ power_prop.default <- function(p1, ..., p2 = NULL, n = NULL, power = 0.80,
   fpc2 <- .fpc_factor_prop(n_vec[2], N_pair[2])
   se_phi <- sqrt(deff * (fpc1 / (4 * n_vec[1]) + fpc2 / (4 * n_vec[2])))
 
-  if (se_phi == 0) return(1)
+  if (se_phi == 0) {
+    return(1)
+  }
 
   z_test <- abs(diff_phi) / se_phi - z_a
   pw <- pnorm(z_test)
-  if (alternative == "two.sided")
+  if (alternative == "two.sided") {
     pw <- pw + pnorm(-abs(diff_phi) / se_phi - z_a)
+  }
   min(pw, 1)
 }
 
-.power_prop_mde_arcsine <- function(p1, n_eff, power, alpha, N_pair, deff,
-                                     alternative) {
+.power_prop_mde_arcsine <- function(
+  p1,
+  n_eff,
+  power,
+  alpha,
+  N_pair,
+  deff,
+  alternative
+) {
   n_vec <- if (length(n_eff) == 1L) c(n_eff, n_eff) else n_eff
   fpc1 <- .fpc_factor_prop(n_vec[1], N_pair[1])
   fpc2 <- .fpc_factor_prop(n_vec[2], N_pair[2])
   se_phi <- sqrt(deff * (fpc1 / (4 * n_vec[1]) + fpc2 / (4 * n_vec[2])))
-  if (se_phi == 0) .stop_census_mde()
+  if (se_phi == 0) {
+    .stop_census_mde()
+  }
   mde_phi <- .solve_normal_mde(power, se_phi, alpha, alternative)
 
   phi1 <- asin(sqrt(p1))
@@ -546,8 +872,12 @@ power_prop.default <- function(p1, ..., p2 = NULL, n = NULL, power = 0.80,
     if (p2_up > 0 && p2_up < 1 && p2_up != p1) roots <- c(roots, list(p2_up))
   }
 
-  if (length(roots) == 0L)
-    stop("no detectable alternative exists for the given n and power", call. = FALSE)
+  if (length(roots) == 0L) {
+    stop(
+      "no detectable alternative exists for the given n and power",
+      call. = FALSE
+    )
+  }
 
   dists <- vapply(roots, function(r) abs(r - p1), numeric(1L))
   roots[[which.min(dists)]]
@@ -555,12 +885,22 @@ power_prop.default <- function(p1, ..., p2 = NULL, n = NULL, power = 0.80,
 
 ## Log-odds internals
 
-.power_prop_n_logodds <- function(p1, p2, power, alpha, N_pair, deff,
-                                   alternative, ratio, resp_rate,
-                                   N_frame = N_pair) {
+.power_prop_n_logodds <- function(
+  p1,
+  p2,
+  power,
+  alpha,
+  N_pair,
+  deff,
+  alternative,
+  ratio,
+  resp_rate,
+  N_frame = N_pair
+) {
   z_a <- .z_alpha(alpha, alternative)
   z_b <- qnorm(power)
-  q1 <- 1 - p1; q2 <- 1 - p2
+  q1 <- 1 - p1
+  q2 <- 1 - p2
   diff_phi <- log(p1 / q1) - log(p2 / q2)
   # Allocation-weighted pooled null. resp_rate is common and cancels.
   p_bar <- (ratio * p1 + p2) / (ratio + 1)
@@ -570,92 +910,126 @@ power_prop.default <- function(p1, ..., p2 = NULL, n = NULL, power = 0.80,
   power_n2 <- function(n2) {
     n_eff <- if (r == 1) c(n2, n2) else c(r * n2, n2)
     n_eff <- n_eff * resp_rate
-    .power_prop_power_logodds(p1, p2, n_eff, alpha, N_pair, deff,
-                              alternative)
+    .power_prop_power_logodds(p1, p2, n_eff, alpha, N_pair, deff, alternative)
   }
   if (alternative == "one.sided" && all(is.infinite(N_pair))) {
     V0_coeff <- (1 / r + 1) / (p_bar * q_bar)
     VA_coeff <- 1 / (r * p1 * q1) + 1 / (p2 * q2)
     n2 <- ((z_a * sqrt(V0_coeff) + z_b * sqrt(VA_coeff)) /
-      abs(diff_phi))^2 * deff / resp_rate
+      abs(diff_phi))^2 *
+      deff /
+      resp_rate
     n2 <- max(n2, 2, 2 / r)
   } else {
-    n2 <- .solve_n2_from_power(power, power_n2, N_pair, r, resp_rate,
-                               N_frame = N_frame)
+    n2 <- .solve_n2_from_power(
+      power,
+      power_n2,
+      N_pair,
+      r,
+      resp_rate,
+      N_frame = N_frame
+    )
   }
   if (r == 1) n2 else c(r * n2, n2)
 }
 
-.power_prop_power_logodds <- function(p1, p2, n_eff, alpha, N_pair, deff,
-                                      alternative) {
+.power_prop_power_logodds <- function(
+  p1,
+  p2,
+  n_eff,
+  alpha,
+  N_pair,
+  deff,
+  alternative
+) {
   n_vec <- if (length(n_eff) == 1L) c(n_eff, n_eff) else n_eff
 
   z_a <- .z_alpha(alpha, alternative)
-  q1 <- 1 - p1; q2 <- 1 - p2
+  q1 <- 1 - p1
+  q2 <- 1 - p2
   diff_phi <- log(p1 / q1) - log(p2 / q2)
-  # Pooled null proportion, weighted by the sizes actually realized here. The
-  # size-solving path weights by 'ratio', which is these two sizes in the same
-  # proportion, so the two paths agree.
+  # Weighted by the realized sizes, which agrees with the size path's 'ratio'.
   p_bar <- (n_vec[1] * p1 + n_vec[2] * p2) / (n_vec[1] + n_vec[2])
   q_bar <- 1 - p_bar
 
   fpc1 <- .fpc_factor_prop(n_vec[1], N_pair[1])
   fpc2 <- .fpc_factor_prop(n_vec[2], N_pair[2])
 
-  V0 <- deff * (fpc1 / (n_vec[1] * p_bar * q_bar) +
-                fpc2 / (n_vec[2] * p_bar * q_bar))
-  VA <- deff * (fpc1 / (n_vec[1] * p1 * q1) +
-                fpc2 / (n_vec[2] * p2 * q2))
+  V0 <- deff *
+    (fpc1 / (n_vec[1] * p_bar * q_bar) + fpc2 / (n_vec[2] * p_bar * q_bar))
+  VA <- deff * (fpc1 / (n_vec[1] * p1 * q1) + fpc2 / (n_vec[2] * p2 * q2))
 
-  if (VA == 0) return(1)
+  if (VA == 0) {
+    return(1)
+  }
 
   z_test <- (abs(diff_phi) - z_a * sqrt(V0)) / sqrt(VA)
   pw <- pnorm(z_test)
-  if (alternative == "two.sided")
+  if (alternative == "two.sided") {
     pw <- pw + pnorm((-abs(diff_phi) - z_a * sqrt(V0)) / sqrt(VA))
+  }
   min(pw, 1)
 }
 
-.power_prop_mde_logodds <- function(p1, n_eff, power, alpha, N_pair, deff,
-                                     alternative) {
+.power_prop_mde_logodds <- function(
+  p1,
+  n_eff,
+  power,
+  alpha,
+  N_pair,
+  deff,
+  alternative
+) {
   n_vec <- if (length(n_eff) == 1L) c(n_eff, n_eff) else n_eff
-  if (all(vapply(seq_len(2L), function(i) {
-    .fpc_factor_prop(n_vec[i], N_pair[i]) == 0
-  }, logical(1L)))) .stop_census_mde()
+  if (
+    all(vapply(
+      seq_len(2L),
+      function(i) {
+        .fpc_factor_prop(n_vec[i], N_pair[i]) == 0
+      },
+      logical(1L)
+    ))
+  ) {
+    .stop_census_mde()
+  }
 
   target_fn <- function(p2) {
-    .power_prop_power_logodds(p1, p2, n_eff, alpha, N_pair, deff,
-                              alternative) - power
+    .power_prop_power_logodds(p1, p2, n_eff, alpha, N_pair, deff, alternative) -
+      power
   }
 
   eps <- 1e-8
   roots <- list()
 
-  # Power along p2 is not monotone. The variance under the alternative grows
-  # without bound toward 0 and 1 while the null variance stays bounded, so
-  # one-sided power rises from p1, peaks, and falls back toward 1/2 at the
-  # edge, and two-sided power, whose two tails then approach 1/2 each,
-  # climbs back toward 1. Each side is bracketed between p1 and its peak,
-  # where the rise is monotone.
+  # Power along p2 is not monotone. It peaks and falls back toward the edges,
+  # so each side is bracketed between p1 and its peak.
   side_root <- function(near, far) {
     if (abs(far - near) <= eps) {
       return(NULL)
     }
-    peak <- stats::optimize(target_fn, sort(c(near, far)), maximum = TRUE,
-                            tol = eps)
+    peak <- stats::optimize(
+      target_fn,
+      sort(c(near, far)),
+      maximum = TRUE,
+      tol = eps
+    )
     top <- if (target_fn(far) > peak$objective) far else peak$maximum
-    f_near <- target_fn(near); f_top <- target_fn(top)
+    f_near <- target_fn(near)
+    f_top <- target_fn(top)
     if (!is.finite(f_near) || !is.finite(f_top) || f_near >= 0 || f_top < 0) {
       return(NULL)
     }
     uniroot(target_fn, sort(c(near, top)), tol = 1e-15)$root
   }
-  roots <- c(roots, list(side_root(p1, 1 - eps)),
-             list(side_root(p1, eps)))
+  roots <- c(roots, list(side_root(p1, 1 - eps)), list(side_root(p1, eps)))
   roots <- Filter(Negate(is.null), roots)
 
-  if (length(roots) == 0L)
-    stop("no detectable alternative exists for the given n and power", call. = FALSE)
+  if (length(roots) == 0L) {
+    stop(
+      "no detectable alternative exists for the given n and power",
+      call. = FALSE
+    )
+  }
 
   dists <- vapply(roots, function(r) abs(r - p1), numeric(1L))
   roots[[which.min(dists)]]

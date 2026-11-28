@@ -6,10 +6,23 @@ test_that("minimum-cost Bethel summary separates field and continuous designs", 
   expect_s3_class(s, "summary.svyplan_bethel")
   expect_identical(
     names(s),
-    c("kind", "question", "mode", "stages", "status", "overall",
-      "continuous", "allocation", "constraints",
-      "operational_constraints", "objective", "operational_objective",
-      "bounds", "optimization", "assumptions")
+    c(
+      "kind",
+      "question",
+      "mode",
+      "stages",
+      "status",
+      "overall",
+      "continuous",
+      "allocation",
+      "constraints",
+      "operational_constraints",
+      "objective",
+      "operational_objective",
+      "bounds",
+      "optimization",
+      "assumptions"
+    )
   )
   expect_identical(s$kind, "design")
   expect_identical(s$mode, "targets")
@@ -37,8 +50,11 @@ test_that("minimum-cost Bethel summary separates field and continuous designs", 
 test_that("budget-objective summary retains both additive decompositions", {
   z <- .bethel_fixture()
   x <- n_alloc_joint(
-    z$frame, measures = z$measures, targets = z$targets,
-    objective = c("vaccination", "income"), budget = 5000
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    objective = c("vaccination", "income"),
+    budget = 5000
   )
   s <- summary(x)
 
@@ -85,15 +101,21 @@ test_that("Bethel precision summary assesses the supplied allocation exactly", {
   expect_false(s$bounds$pass[1L])
 
   objective_only <- prec_alloc_joint(
-    z$frame, n = fit$detail$n_int, measures = z$measures,
-    targets = z$targets, objective = "income"
+    z$frame,
+    n = fit$detail$n_int,
+    measures = z$measures,
+    targets = z$targets,
+    objective = "income"
   )
   objective_summary <- summary(objective_only)
   expect_identical(objective_summary$mode, "objective")
   expect_null(objective_summary$overall$budget)
   expect_match(objective_summary$question, "weighted objective")
-  expect_false(any(grepl("budget:", capture.output(print(objective_only)),
-                         fixed = TRUE)))
+  expect_false(any(grepl(
+    "budget:",
+    capture.output(print(objective_only)),
+    fixed = TRUE
+  )))
 })
 
 test_that("multistage Bethel summary exposes PSU decisions and fixed takes", {
@@ -114,17 +136,22 @@ test_that("multistage Bethel summary exposes PSU decisions and fixed takes", {
 test_that("Bethel summary print is sectioned, bounded, and explicit", {
   z <- .bethel_fixture()
   x <- n_alloc_joint(
-    z$frame, measures = z$measures, targets = z$targets,
-    objective = "income", budget = 5000
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    objective = "income",
+    budget = 5000
   )
   out <- capture.output(expect_invisible(print(summary(x))))
 
   expect_match(out[1L], "Generalized Bethel allocation summary")
   expect_true(any(grepl("Operational field design", out, fixed = TRUE)))
-  expect_true(any(grepl("Continuous precision constraints", out,
-                        fixed = TRUE)))
-  expect_true(any(grepl("Operational precision constraints", out,
-                        fixed = TRUE)))
+  expect_true(any(grepl("Continuous precision constraints", out, fixed = TRUE)))
+  expect_true(any(grepl(
+    "Operational precision constraints",
+    out,
+    fixed = TRUE
+  )))
   expect_true(any(grepl("contributions are additive", out, fixed = TRUE)))
   expect_true(any(grepl("Allocation bounds", out, fixed = TRUE)))
   expect_true(any(grepl("Optimization diagnostics", out, fixed = TRUE)))

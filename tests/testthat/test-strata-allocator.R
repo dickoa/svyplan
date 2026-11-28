@@ -53,10 +53,15 @@ test_that("a boundary search refuses to reach a total through a singleton stratu
 
   for (method in c("lh", "kozak")) {
     args <- list(
-      x = x, n_strata = 3, take_all_above = threshold,
-      method = method, max_iter = 50L
+      x = x,
+      n_strata = 3,
+      take_all_above = threshold,
+      method = method,
+      max_iter = 50L
     )
-    if (method == "kozak") args$n_restart <- 5L
+    if (method == "kozak") {
+      args$n_restart <- 5L
+    }
 
     for (n in 42:43) {
       expect_error(
@@ -78,7 +83,9 @@ test_that("no search method returns a stratum it cannot sample", {
 
   for (method in c("lh", "kozak")) {
     args <- list(x = x, n_strata = 4, method = method, max_iter = 50L)
-    if (method == "kozak") args$n_restart <- 10L
+    if (method == "kozak") {
+      args$n_restart <- 10L
+    }
 
     expect_error(
       do.call(strata_bound, c(args, list(n = 7))),
@@ -147,8 +154,13 @@ test_that("the fixed-n floor is refused before any boundary is searched", {
     "minimum feasible is 8"
   )
 
-  res <- strata_bound(x, n_strata = 3, n = 5, take_all_above = 50,
-                      method = "lh")
+  res <- strata_bound(
+    x,
+    n_strata = 3,
+    n = 5,
+    take_all_above = 50,
+    method = "lh"
+  )
   expect_equal(sum(res$strata$n), 5)
 })
 
@@ -156,8 +168,13 @@ test_that("an explicit one-unit take-all stratum is accepted", {
   set.seed(7)
   x <- c(runif(60, 1, 10), 100)
 
-  res <- strata_bound(x, n_strata = 3, n = 20, take_all_above = 50,
-                      method = "lh")
+  res <- strata_bound(
+    x,
+    n_strata = 3,
+    n = 20,
+    take_all_above = 50,
+    method = "lh"
+  )
 
   expect_equal(res$strata$N[3], 1L)
   expect_equal(res$strata$n[3], 1)
@@ -173,14 +190,17 @@ test_that("cv mode never returns a stratum it cannot sample", {
 
   for (target in c(0.2, 0.1, 0.02)) {
     for (method in c("lh", "kozak")) {
-      res <- strata_bound(x, n_strata = 3, cv = target,
-                          take_all_above = threshold, method = method,
-                          max_iter = 40L)
+      res <- strata_bound(
+        x,
+        n_strata = 3,
+        cv = target,
+        take_all_above = threshold,
+        method = method,
+        max_iter = 40L
+      )
       sampled <- !res$strata$take_all
-      expect_true(all(res$strata$N[sampled] >= 2),
-                  info = paste(method, target))
-      expect_true(all(res$strata$n[sampled] >= 2),
-                  info = paste(method, target))
+      expect_true(all(res$strata$N[sampled] >= 2), info = paste(method, target))
+      expect_true(all(res$strata$n[sampled] >= 2), info = paste(method, target))
     }
   }
 })
@@ -195,7 +215,9 @@ test_that("the unconstrained fast path equals an independent KKT oracle", {
   kkt <- function(a, total, m, M) {
     S <- function(l) sum(pmin(pmax(l * a, m), M))
     hi <- 1
-    while (S(hi) < total) hi <- hi * 2
+    while (S(hi) < total) {
+      hi <- hi * 2
+    }
     lambda <- uniroot(function(l) S(l) - total, c(0, hi), tol = 1e-14)$root
     pmin(pmax(lambda * a, m), M)
   }
@@ -208,7 +230,9 @@ test_that("the unconstrained fast path equals an independent KKT oracle", {
     m_h <- rep(2, L)
     M_h <- N_h
     total <- runif(1, sum(m_h), sum(M_h))
-    if (total > sum(M_h)) next
+    if (total > sum(M_h)) {
+      next
+    }
 
     expect_equal(
       svyplan:::.rna_alloc(a_h, total, m_h, M_h),
@@ -245,8 +269,10 @@ test_that("the fast path is declined exactly when a bound would bind", {
 
   # A zero weight whose lower bound is zero may use the fast path.
   expect_true(taken(c(3, 1, 0), 40, c(0, 0, 0), c(50, 50, 50)))
-  expect_equal(svyplan:::.rna_alloc(c(3, 1, 0), 40, c(0, 0, 0), c(50, 50, 50)),
-               c(30, 10, 0))
+  expect_equal(
+    svyplan:::.rna_alloc(c(3, 1, 0), 40, c(0, 0, 0), c(50, 50, 50)),
+    c(30, 10, 0)
+  )
 
   # A zero weight with a positive minimum, a take-all component included,
   # must decline and take the general path.
@@ -256,8 +282,12 @@ test_that("the fast path is declined exactly when a bound would bind", {
   expect_equal(res[3], 20)
 
   # Simultaneous lower and upper pressure must decline.
-  expect_false(taken(c(1295187.5, 631803.5, 61558864.5, 0), 100,
-                     c(2, 2, 2, 1), c(354, 58, 87, 1)))
+  expect_false(taken(
+    c(1295187.5, 631803.5, 61558864.5, 0),
+    100,
+    c(2, 2, 2, 1),
+    c(354, 58, 87, 1)
+  ))
 })
 
 test_that("every route out of the allocator satisfies the post-condition", {

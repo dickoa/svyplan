@@ -93,6 +93,7 @@ reference:
   - design_rotation
   - design_overlap
   - design_schedule
+  - overlap_model
 
 - title: Power
   desc: >

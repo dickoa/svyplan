@@ -14,8 +14,12 @@
 ## S1. Bounds in whole steps
 
 test_that("a floor rises to the next step and keeps its source", {
-  f <- data.frame(stratum = c("a", "b"), N = c(1000, 2000), n_step = 4,
-                  min_n_stratum = c(13, NA))
+  f <- data.frame(
+    stratum = c("a", "b"),
+    N = c(1000, 2000),
+    n_step = 4,
+    min_n_stratum = c(13, NA)
+  )
   d <- n_alloc(f, n = 40, alloc = "proportional")$detail
   expect_equal(d$.lower, c(16, 4))
   expect_identical(d$n_int, c(16L, 24L))
@@ -37,15 +41,25 @@ test_that("the population caps a stratum at its last whole step", {
 })
 
 test_that("a floor raised past the cap is refused by name", {
-  f <- data.frame(stratum = c("a", "b"), N = c(30, 1e5), n_step = 4,
-                  min_n_stratum = c(29, NA))
-  expect_error(n_alloc(f, n = 100, alloc = "proportional"),
-               "no whole number of steps fits the bounds of stratum a")
+  f <- data.frame(
+    stratum = c("a", "b"),
+    N = c(30, 1e5),
+    n_step = 4,
+    min_n_stratum = c(29, NA)
+  )
+  expect_error(
+    n_alloc(f, n = 100, alloc = "proportional"),
+    "no whole number of steps fits the bounds of stratum a"
+  )
 })
 
 test_that("a census stratum keeps its whole population", {
-  f <- data.frame(stratum = c("a", "b"), N = c(30, 1e5), n_step = 4,
-                  take_all = c(TRUE, FALSE))
+  f <- data.frame(
+    stratum = c("a", "b"),
+    N = c(30, 1e5),
+    n_step = 4,
+    take_all = c(TRUE, FALSE)
+  )
   d <- n_alloc(f, n = 70, alloc = "proportional")$detail
   expect_identical(d$n_int, c(30L, 40L))
   expect_identical(d$n_step, c(1L, 4L))
@@ -53,23 +67,32 @@ test_that("a census stratum keeps its whole population", {
 
 test_that("a stratum smaller than one step is refused by name", {
   f <- data.frame(stratum = c("a", "b"), N = c(3, 2000), n_step = 4)
-  expect_error(n_alloc(f, n = 40, alloc = "proportional"),
-               "no whole number of steps fits the bounds of stratum a")
+  expect_error(
+    n_alloc(f, n = 40, alloc = "proportional"),
+    "no whole number of steps fits the bounds of stratum a"
+  )
 })
 
 test_that("a floor above the population keeps the general message", {
-  f <- data.frame(stratum = c("a", "b"), N = c(10, 2000), n_step = 4,
-                  min_n_stratum = c(20, NA))
-  expect_error(n_alloc(f, n = 40, alloc = "proportional"),
-               "lower bounds exceed stratum population")
+  f <- data.frame(
+    stratum = c("a", "b"),
+    N = c(10, 2000),
+    n_step = 4,
+    min_n_stratum = c(20, NA)
+  )
+  expect_error(
+    n_alloc(f, n = 40, alloc = "proportional"),
+    "lower bounds exceed stratum population"
+  )
 })
 
 test_that("n_step takes whole numbers of at least one, NA for none", {
   f <- data.frame(stratum = c("a", "b"), N = c(1000, 2000))
   for (bad in list(c(0, 4), c(2.5, 4), c(-4, 4), c(Inf, 4), c("4", "4"))) {
-    expect_error(n_alloc(transform(f, n_step = bad), n = 40,
-                         alloc = "proportional"),
-                 "'n_step' must contain whole numbers >= 1")
+    expect_error(
+      n_alloc(transform(f, n_step = bad), n = 40, alloc = "proportional"),
+      "'n_step' must contain whole numbers >= 1"
+    )
   }
   plain <- n_alloc(f, n = 41, alloc = "proportional")
   for (none in list(c(NA, NA), c(1, 1))) {
@@ -77,8 +100,11 @@ test_that("n_step takes whole numbers of at least one, NA for none", {
     expect_identical(x$detail$n_int, plain$detail$n_int)
     expect_null(x$detail$n_step)
   }
-  mixed <- n_alloc(transform(f, n_step = c(NA, 4)), n = 41,
-                   alloc = "proportional")
+  mixed <- n_alloc(
+    transform(f, n_step = c(NA, 4)),
+    n = 41,
+    alloc = "proportional"
+  )
   expect_identical(mixed$detail$n_step, c(1L, 4L))
   expect_identical(mixed$detail$n_int %% c(1L, 4L), c(0L, 0L))
 })
@@ -113,13 +139,21 @@ test_that("one step for every stratum equals allocating in sets", {
     K <- sum(fl) + sample(5:60, 1)
     alloc <- sample(c("proportional", "power"), 1)
     stepped <- n_alloc(
-      data.frame(stratum = seq_len(H), N = N, n_step = k,
-                 min_n_stratum = k * fl),
-      n = K * k, alloc = alloc, alloc_q = 0.3
+      data.frame(
+        stratum = seq_len(H),
+        N = N,
+        n_step = k,
+        min_n_stratum = k * fl
+      ),
+      n = K * k,
+      alloc = alloc,
+      alloc_q = 0.3
     )$detail$n_int
     sets <- n_alloc(
       data.frame(stratum = seq_len(H), N = N, min_n_stratum = fl),
-      n = K, alloc = alloc, alloc_q = 0.3
+      n = K,
+      alloc = alloc,
+      alloc_q = 0.3
     )$detail$n_int
     expect_identical(stepped, as.integer(k * sets), info = paste("frame", i))
   }
@@ -168,12 +202,19 @@ test_that("the searched cv and budget modes return whole steps", {
 })
 
 test_that("the searched cv mode is the smallest design in steps", {
-  f <- data.frame(stratum = c("a", "b", "c"), N = c(4000, 2500, 900),
-                  p = c(0.2, 0.45, 0.3), n_step = c(4, 6, 8))
+  f <- data.frame(
+    stratum = c("a", "b", "c"),
+    N = c(4000, 2500, 900),
+    p = c(0.2, 0.45, 0.3),
+    n_step = c(4, 6, 8)
+  )
   target <- 0.06
   fit <- n_alloc(f, cv = target, alloc = "neyman")
-  grid <- expand.grid(a = seq(4, 400, 4), b = seq(6, 402, 6),
-                      c = seq(8, 400, 8))
+  grid <- expand.grid(
+    a = seq(4, 400, 4),
+    b = seq(6, 402, 6),
+    c = seq(8, 400, 8)
+  )
   grid <- as.matrix(grid[rowSums(grid) <= sum(fit$detail$n_int), ])
   W <- f$N / sum(f$N)
   S2 <- f$p * (1 - f$p) * f$N / (f$N - 1)
@@ -190,32 +231,50 @@ test_that("the searched cv mode is the smallest design in steps", {
   # a sample of the grid and on the fit's neighbours one step down.
   set.seed(7)
   rows <- grid[sample(nrow(grid), 200L), ]
-  near <- t(vapply(1:3, function(h) {
-    n <- fit$detail$n_int
-    n[h] <- n[h] - f$n_step[h]
-    n
-  }, numeric(3)))
+  near <- t(vapply(
+    1:3,
+    function(h) {
+      n <- fit$detail$n_int
+      n[h] <- n[h] - f$n_step[h]
+      n
+    },
+    numeric(3)
+  ))
   rows <- rbind(rows, fit$detail$n_int, near)
-  expect_equal(cv_of(rows),
-               unname(apply(rows, 1, function(n) prec_alloc(f, n = n)$cv)),
-               tolerance = 1e-12)
+  expect_equal(
+    cv_of(rows),
+    unname(apply(rows, 1, function(n) prec_alloc(f, n = n)$cv)),
+    tolerance = 1e-12
+  )
 })
 
 ## S5. Refusals, detail, print and round trips
 
 test_that("a two-stage frame and joint allocation refuse n_step", {
-  cl <- data.frame(stratum = c("a", "b"), N = c(1000, 2000), sd = 1,
-                   icc_1 = 0.1, take_2 = 10, n_step = 4)
+  cl <- data.frame(
+    stratum = c("a", "b"),
+    N = c(1000, 2000),
+    sd = 1,
+    icc_1 = 0.1,
+    take_2 = 10,
+    n_step = 4
+  )
   expect_error(n_alloc(cl, n = 40), "'n_step' applies to element frames")
-  expect_error(prec_alloc(cl, n = c(20, 20)),
-               "'n_step' applies to element frames")
+  expect_error(
+    prec_alloc(cl, n = c(20, 20)),
+    "'n_step' applies to element frames"
+  )
   jf <- data.frame(stratum = c("a", "b"), N = c(1000, 2000), n_step = 4)
   m <- data.frame(stratum = c("a", "b"), name = "p", p = 0.3)
   t <- data.frame(name = "p", cv = 0.1)
-  expect_error(n_alloc_joint(jf, measures = m, targets = t),
-               "'n_step' is not used for joint constrained allocation")
-  expect_error(prec_alloc_joint(jf, n = c(20, 20), measures = m, targets = t),
-               "'n_step' is not used for joint constrained allocation")
+  expect_error(
+    n_alloc_joint(jf, measures = m, targets = t),
+    "'n_step' is not used for joint constrained allocation"
+  )
+  expect_error(
+    prec_alloc_joint(jf, n = c(20, 20), measures = m, targets = t),
+    "'n_step' is not used for joint constrained allocation"
+  )
 })
 
 test_that("prec_alloc() assesses any n on a frame with steps", {

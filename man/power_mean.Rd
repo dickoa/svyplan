@@ -100,7 +100,7 @@ two need not agree in the limit when \code{N} is small.}
 for a fixed count drawn with the rest of each occasion's sample, or
 \code{"independent"} for a retained panel topped up on each occasion by a
 fresh sample drawn independently of it from the whole frame. It changes
-only the finite population terms. See \code{\link[=prec_change]{prec_change()}}.}
+only the finite population terms. See \link{overlap_model}.}
 
 \item{plan}{Optional \code{\link[=svyplan]{svyplan()}} object providing design defaults.}
 }
@@ -109,6 +109,8 @@ A \code{svyplan_power} object with components:
 \describe{
 \item{\code{n}}{Per-group sample size (scalar or length-2 for unequal groups).}
 \item{\code{power}}{Achieved power.}
+\item{\code{power_int}}{When the size was solved, the power at the whole
+per-group size that \code{print()} shows.}
 \item{\code{effect}}{Effect size (difference in means).}
 \item{\code{type}}{\code{"mean"}.}
 \item{\code{solved}}{Which quantity was solved for
@@ -122,13 +124,6 @@ two-sample test of means. Leave exactly one of \code{n}, \code{power}, or \code{
 as \code{NULL} to solve for that quantity.
 }
 \details{
-At positive overlap on a finite frame, the responding samples must obey
-\code{n1_net + n2_net - overlap * n1_net <= N}. This bound applies to supplied
-sizes and to the sample-size search, independently of \code{overlap_cor}, and
-a solved size is refused when its whole size \code{ceiling(n)} breaks it.
-A target requiring a larger union is unattainable at that overlap.
-Zero overlap retains the independent-samples convention.
-
 The \code{var} argument is the within-group population variance. Estimate it
 from a pilot study, a previous survey, or published data for a similar
 population. When uncertain, use a conservative (larger) estimate. This
@@ -147,13 +142,18 @@ where \code{r} is the allocation ratio n1/n2 (default 1). When \code{var} is
 scalar and \code{ratio = 1}, this simplifies to the familiar
 \code{V = 2 * var * (1 - overlap * overlap_cor)}.
 
-With a finite \code{N} the correction applies to the marginal terms but not
-to the overlap covariance, which carries a single \eqn{1/N}: for two
-SRSWOR samples sharing \eqn{k = overlap \cdot n_1}{k = overlap * n_1} units,
-\eqn{Cov(\bar y_1, \bar y_2) = \rho S_1S_2\{k/(n_1n_2) - 1/N\}}{Cov(ybar_1, ybar_2) = rho S_1S_2\{k/(n_1n_2) - 1/N\}}. At
-\code{overlap_cor = 1} with equal sizes and variances the population terms
-cancel exactly and the difference variance is
-\eqn{2S^2(1 - overlap)/n}, free of \code{N}.
+With a finite \code{N} the overlap covariance carries a single \eqn{1/N}, as
+\link{overlap_model} derives, so the population terms cancel at
+\code{overlap_cor = 1} with equal sizes and variances.
+
+At positive overlap on a finite frame, the responding samples must obey
+\code{n1_net + n2_net - overlap * n1_net <= N}. This bound applies to supplied
+sizes and to the sample-size search, independently of \code{overlap_cor}.
+The whole sizes are the smallest whole pair that reaches the target and
+fits the frame, which can sit below the rounded-up sizes, and a target
+no such pair reaches is refused. A target requiring a larger union is
+unattainable at that overlap.
+Zero overlap retains the independent-samples convention.
 \subsection{Normal approximation}{
 
 Critical values and power are computed from the standard normal, not
@@ -210,6 +210,8 @@ With \code{overlap} set, this is the two-occasion change of one population:
 \code{\link[=n_change]{n_change()}} and \code{\link[=prec_change]{prec_change()}} size and evaluate the same quantity as
 an estimate with a margin of error rather than as a test, and
 \code{\link[=design_overlap]{design_overlap()}} derives the overlap from a rotation schedule.
+\link{overlap_model} states the overlap model the repeated-survey functions
+share.
 
 Other power analysis functions:
 \code{\link[=power_did]{power_did()}},

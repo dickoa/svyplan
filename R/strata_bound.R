@@ -1,15 +1,13 @@
 #' Filter a plan for boundary determination
 #'
-#' `strata_bound()` orders `unit_cost` by ascending `x`, from the lowest
-#' stratum to the highest, while `n_alloc()` orders it by frame row. A vector
-#' carried in a profile is written for the latter, so applying it here would
-#' attach costs to the wrong strata whenever the two lengths happen to match.
-#' A scalar carries no ordering and is a genuine design constant, so it
-#' passes through.
+#' A vector `unit_cost` is dropped because `strata_bound()` orders strata by
+#' `x`, not by frame row. A scalar passes through.
 #' @keywords internal
 #' @noRd
 .strata_plan_defaults <- function(plan) {
-  if (is.null(plan)) return(NULL)
+  if (is.null(plan)) {
+    return(NULL)
+  }
   if (!inherits(plan, "svyplan")) {
     stop("'plan' must be a svyplan object", call. = FALSE)
   }
@@ -81,8 +79,8 @@
 #'   counts.
 #' @param eligibility_rate Share of issued units in scope, in (0, 1\],
 #'   default 1. It joins `resp_rate`, so `n * resp_rate * eligibility_rate`
-#'   is the number expected to respond. The correction then reads the frame
-#'   count rather than the population in scope, which errs on the large side.
+#'   is the number expected to respond, and the correction reads the
+#'   population in scope, `N * eligibility_rate`, as in [n_alloc()].
 #' @param n_class Positive whole number of histogram bins. Applies to
 #'   `method = "cumrootf"` only. Supplying it with another method is an
 #'   error rather than a silent no-op.
@@ -316,23 +314,34 @@
 #'
 #' @encoding UTF-8
 #' @export
-strata_bound <- function(x, n_strata, ..., n = NULL, cv = NULL,
-                         method = c("lh", "cumrootf", "geo", "kozak"),
-                         alloc = c("neyman", "optimal", "proportional", "power"),
-                         alloc_q = 0.5,
-                         unit_cost = NULL,
-                         take_all_above = NULL,
-                         deff = 1,
-                         resp_rate = 1,
-                         eligibility_rate = 1,
-                         n_class = NULL,
-                         max_iter = NULL,
-                         n_restart = NULL,
-                         plan = NULL) {
+strata_bound <- function(
+  x,
+  n_strata,
+  ...,
+  n = NULL,
+  cv = NULL,
+  method = c("lh", "cumrootf", "geo", "kozak"),
+  alloc = c("neyman", "optimal", "proportional", "power"),
+  alloc_q = 0.5,
+  unit_cost = NULL,
+  take_all_above = NULL,
+  deff = 1,
+  resp_rate = 1,
+  eligibility_rate = 1,
+  n_class = NULL,
+  max_iter = NULL,
+  n_restart = NULL,
+  plan = NULL
+) {
   .plan <- .merge_plan_args(
-    .strata_plan_defaults(plan), strata_bound, match.call(), environment()
+    .strata_plan_defaults(plan),
+    strata_bound,
+    match.call(),
+    environment()
   )
-  if (!is.null(.plan)) return(do.call(strata_bound, .plan))
+  if (!is.null(.plan)) {
+    return(do.call(strata_bound, .plan))
+  }
   .check_unused_dots(...)
   if (!is.numeric(x) || length(x) < 2L) {
     stop("'x' must be a numeric vector with at least 2 elements", call. = FALSE)
@@ -359,20 +368,35 @@ strata_bound <- function(x, n_strata, ..., n = NULL, cv = NULL,
   if (method %in% c("lh", "kozak") && !has_n && !has_cv) {
     stop("method '", method, "' requires 'n' or 'cv'", call. = FALSE)
   }
-  if (has_n) n <- check_count(n, "n")
-  if (has_cv) check_scalar(cv, "cv")
+  if (has_n) {
+    n <- check_count(n, "n")
+  }
+  if (has_cv) {
+    check_scalar(cv, "cv")
+  }
 
   if (!is.character(alloc)) {
-    stop("'alloc' must be one of \"proportional\", \"neyman\", \"optimal\", \"power\"",
-         call. = FALSE)
+    stop(
+      "'alloc' must be one of \"proportional\", \"neyman\", \"optimal\", \"power\"",
+      call. = FALSE
+    )
   }
   alloc <- match.arg(alloc)
   check_deff(deff)
   check_resp_rate(resp_rate)
   check_resp_rate(eligibility_rate, "eligibility_rate")
   rate <- resp_rate * eligibility_rate
+  # At a gross n the variance is the one at resp_rate alone times
+  # 1 / eligibility_rate.
+  deff_v <- deff / eligibility_rate
   if (alloc == "power") {
-    if (!is.numeric(alloc_q) || length(alloc_q) != 1L || is.na(alloc_q) || alloc_q < 0 || alloc_q > 1) {
+    if (
+      !is.numeric(alloc_q) ||
+        length(alloc_q) != 1L ||
+        is.na(alloc_q) ||
+        alloc_q < 0 ||
+        alloc_q > 1
+    ) {
       stop("'alloc_q' must be a numeric scalar in [0, 1]", call. = FALSE)
     }
     if (min(x) < 0 && max(x) > 0) {
@@ -387,8 +411,12 @@ strata_bound <- function(x, n_strata, ..., n = NULL, cv = NULL,
   L_work <- n_strata
 
   if (!is.null(take_all_above)) {
-    if (!is.numeric(take_all_above) || length(take_all_above) != 1L || is.na(take_all_above) ||
-        !is.finite(take_all_above)) {
+    if (
+      !is.numeric(take_all_above) ||
+        length(take_all_above) != 1L ||
+        is.na(take_all_above) ||
+        !is.finite(take_all_above)
+    ) {
       stop("'take_all_above' must be a finite numeric scalar", call. = FALSE)
     }
     n_take_all <- sum(x >= take_all_above)
@@ -400,7 +428,10 @@ strata_bound <- function(x, n_strata, ..., n = NULL, cv = NULL,
     }
     L_work <- n_strata - 1L
     if (L_work < 1L) {
-      stop("'n_strata' must be > 1 when 'take_all_above' is specified", call. = FALSE)
+      stop(
+        "'n_strata' must be > 1 when 'take_all_above' is specified",
+        call. = FALSE
+      )
     }
     x_work <- x[x < take_all_above]
   }
@@ -411,20 +442,29 @@ strata_bound <- function(x, n_strata, ..., n = NULL, cv = NULL,
   }
 
   if (method == "geo" && any(x_work <= 0)) {
-    stop("method 'geo' requires all values in 'x' to be positive", call. = FALSE)
+    stop(
+      "method 'geo' requires all values in 'x' to be positive",
+      call. = FALSE
+    )
   }
 
   if (is.null(unit_cost)) {
     cost_h <- rep(1, n_strata)
   } else {
-    if (!is.numeric(unit_cost) || anyNA(unit_cost) ||
-        any(!is.finite(unit_cost)) || any(unit_cost <= 0)) {
+    if (
+      !is.numeric(unit_cost) ||
+        anyNA(unit_cost) ||
+        any(!is.finite(unit_cost)) ||
+        any(unit_cost <= 0)
+    ) {
       stop("'unit_cost' must be positive and finite", call. = FALSE)
     }
     if (!length(unit_cost) %in% c(1L, n_strata)) {
       stop(
-        sprintf("'unit_cost' must have length 1 or %d (one per stratum)",
-                n_strata),
+        sprintf(
+          "'unit_cost' must have length 1 or %d (one per stratum)",
+          n_strata
+        ),
         call. = FALSE
       )
     }
@@ -432,36 +472,54 @@ strata_bound <- function(x, n_strata, ..., n = NULL, cv = NULL,
   }
 
   .check_method_controls(method, n_class, max_iter, n_restart)
-  if (!is.null(n_class)) n_class <- check_count(n_class, "n_class")
-  if (is.null(max_iter)) max_iter <- if (method == "kozak") 10000L else 200L
-  if (is.null(n_restart)) n_restart <- 5L
+  if (!is.null(n_class)) {
+    n_class <- check_count(n_class, "n_class")
+  }
+  if (is.null(max_iter)) {
+    max_iter <- if (method == "kozak") 10000L else 200L
+  }
+  if (is.null(n_restart)) {
+    n_restart <- 5L
+  }
   max_iter <- check_count(max_iter, "max_iter")
   n_restart <- check_count(n_restart, "n_restart")
 
   x_sort <- sort(x_work)
 
-  n_total <- if (has_n) n else if (has_cv) NULL else length(x) / 2
+  n_total <- if (has_n) {
+    n
+  } else if (has_cv) {
+    NULL
+  } else {
+    length(x) / 2
+  }
   search_target_V <- NULL
   if (has_cv && !is.null(take_all_above)) {
     N_full <- length(x)
     N_work <- length(x_work)
     x_ta <- x[x >= take_all_above]
     V_ta <- if (length(x_ta) > 1L) {
-      (length(x_ta) / N_full)^2 * stats::var(x_ta) * (1 - rate) /
-        (length(x_ta) * rate / deff)
+      (length(x_ta) / N_full)^2 *
+        stats::var(x_ta) *
+        (1 - resp_rate) /
+        (length(x_ta) * resp_rate / deff_v)
     } else {
       0
     }
     if (mean(x) == 0) {
-      stop("a 'cv' target is undefined when 'x' has mean zero; supply 'n' instead",
-           call. = FALSE)
+      stop(
+        "a 'cv' target is undefined when 'x' has mean zero; supply 'n' instead",
+        call. = FALSE
+      )
     }
     room <- (cv * abs(mean(x)))^2 - V_ta
     if (!(room > 0)) {
       stop(
         sprintf(
           "the take-all stratum alone gives cv %.4g at a response rate of %.4g, above the target %.4g, so no boundary meets it. Raise 'cv', 'resp_rate' or 'take_all_above'",
-          sqrt(V_ta) / abs(mean(x)), rate, cv
+          sqrt(V_ta) / abs(mean(x)),
+          rate,
+          cv
         ),
         call. = FALSE
       )
@@ -471,17 +529,18 @@ strata_bound <- function(x, n_strata, ..., n = NULL, cv = NULL,
 
   # Every sampled stratum needs two units, and a take-all stratum is enumerated
   # in full, so the total is bounded below before any boundary is chosen.
-  min_required <- 2L * L_work +
-    if (is.null(take_all_above)) 0L else n_take_all
+  min_required <- 2L * L_work + if (is.null(take_all_above)) 0L else n_take_all
   if (has_n && n < min_required) {
     stop(
-      "'n' is infeasible: minimum feasible is ", min_required,
+      "'n' is infeasible: minimum feasible is ",
+      min_required,
       call. = FALSE
     )
   }
   if (has_n && n > length(x)) {
     stop(
-      "'n' is infeasible: maximum feasible is ", length(x),
+      "'n' is infeasible: maximum feasible is ",
+      length(x),
       ", the population size",
       call. = FALSE
     )
@@ -489,8 +548,11 @@ strata_bound <- function(x, n_strata, ..., n = NULL, cv = NULL,
   if (!has_n && !has_cv && n_total < min_required) {
     stop(
       "with neither 'n' nor 'cv', the allocation is reported at half the ",
-      "population, ", format(n_total), " units, below the minimum feasible ",
-      min_required, "; supply 'n' or 'cv'",
+      "population, ",
+      format(n_total),
+      " units, below the minimum feasible ",
+      min_required,
+      "; supply 'n' or 'cv'",
       call. = FALSE
     )
   }
@@ -508,11 +570,22 @@ strata_bound <- function(x, n_strata, ..., n = NULL, cv = NULL,
     target_cv <- if (has_cv) cv else NULL
     n_opt <- if (has_n) {
       if (is.null(take_all_above)) n else n - n_take_all
-    } else NULL
-    res <- .strata_lh(x_sort, L_work, n_opt, target_cv, alloc, alloc_q,
-                       cost_h[seq_len(L_work)], max_iter,
-                       deff = deff, resp_rate = rate,
-                       target_V = search_target_V)
+    } else {
+      NULL
+    }
+    res <- .strata_lh(
+      x_sort,
+      L_work,
+      n_opt,
+      target_cv,
+      alloc,
+      alloc_q,
+      cost_h[seq_len(L_work)],
+      max_iter,
+      deff = deff_v,
+      resp_rate = resp_rate,
+      target_V = search_target_V
+    )
     bk <- res$bk
     converged <- res$converged
     search_feasible <- isTRUE(res$feasible)
@@ -520,11 +593,23 @@ strata_bound <- function(x, n_strata, ..., n = NULL, cv = NULL,
     target_cv <- if (has_cv) cv else NULL
     n_opt <- if (has_n) {
       if (is.null(take_all_above)) n else n - n_take_all
-    } else NULL
-    res <- .strata_kozak(x_sort, L_work, n_opt, target_cv, alloc, alloc_q,
-                          cost_h[seq_len(L_work)], max_iter, n_restart,
-                          deff = deff, resp_rate = rate,
-                          target_V = search_target_V)
+    } else {
+      NULL
+    }
+    res <- .strata_kozak(
+      x_sort,
+      L_work,
+      n_opt,
+      target_cv,
+      alloc,
+      alloc_q,
+      cost_h[seq_len(L_work)],
+      max_iter,
+      n_restart,
+      deff = deff_v,
+      resp_rate = resp_rate,
+      target_V = search_target_V
+    )
     bk <- res$bk
     converged <- res$converged
     search_feasible <- isTRUE(res$feasible)
@@ -555,9 +640,6 @@ strata_bound <- function(x, n_strata, ..., n = NULL, cv = NULL,
   }
   N_h <- tabulate(bins, nbins = n_strata)
 
-  # Reached when no boundary set can satisfy the request, so the search returns
-  # its starting point. Every method lands here, including the ones that do not
-  # search at all.
   if (.strata_degenerate(N_h, take_all_strata)) {
     stop(
       "computed strata must contain at least two population units, ",
@@ -572,7 +654,8 @@ strata_bound <- function(x, n_strata, ..., n = NULL, cv = NULL,
     stop(
       sprintf(
         "no stratification into %d strata satisfies the request; method '%s' found no feasible boundary set",
-        n_strata, method
+        n_strata,
+        method
       ),
       call. = FALSE
     )
@@ -604,20 +687,34 @@ strata_bound <- function(x, n_strata, ..., n = NULL, cv = NULL,
 
   if (has_cv && !has_n) {
     n_total <- .strata_n_for_cv(
-      x, bk, cv, alloc, alloc_q, cost_h, take_all_idx = take_all_strata,
-      deff = deff, resp_rate = rate
+      x,
+      bk,
+      cv,
+      alloc,
+      alloc_q,
+      cost_h,
+      take_all_idx = take_all_strata,
+      deff = deff_v,
+      resp_rate = resp_rate
     )
     if (!is.finite(n_total)) {
-      stop("target 'cv' is unattainable for the computed strata",
-           call. = FALSE)
+      stop("target 'cv' is unattainable for the computed strata", call. = FALSE)
     }
   } else if (!has_n) {
     n_total <- length(x) / 2
   }
 
-  alloc_res <- .strata_alloc(x, bk, n_total, alloc, alloc_q, cost_h,
-                             take_all_strata, deff = deff,
-                             resp_rate = rate)
+  alloc_res <- .strata_alloc(
+    x,
+    bk,
+    n_total,
+    alloc,
+    alloc_q,
+    cost_h,
+    take_all_strata,
+    deff = deff_v,
+    resp_rate = resp_rate
+  )
 
   lo_i <- as.integer(pmin(2, alloc_res$N_h))
   hi_i <- as.integer(alloc_res$N_h)
@@ -627,9 +724,20 @@ strata_bound <- function(x, n_strata, ..., n = NULL, cv = NULL,
   search <- NULL
   n_int <- if (has_cv && alloc %in% c("neyman", "optimal")) {
     whole <- .alloc_whole_element(
-      list(N_h = alloc_res$N_h, S_h = alloc_res$S_h,
-           mean_h = alloc_res$mean_h, cost_h = cost_h),
-      alloc, "cv", cv, NULL, deff, rate, lo_i, hi_i,
+      list(
+        N_h = alloc_res$N_h,
+        S_h = alloc_res$S_h,
+        mean_h = alloc_res$mean_h,
+        cost_h = cost_h
+      ),
+      alloc,
+      "cv",
+      cv,
+      NULL,
+      deff_v,
+      resp_rate,
+      lo_i,
+      hi_i,
       .search_control(NULL)$max_nodes
     )
     search <- whole$search
@@ -642,13 +750,13 @@ strata_bound <- function(x, n_strata, ..., n = NULL, cv = NULL,
 
   strata_df <- data.frame(
     stratum = seq_len(n_strata),
-    lower   = alloc_res$lower,
-    upper   = alloc_res$upper,
-    N       = alloc_res$N_h,
-    share   = alloc_res$W_h,
-    sd      = alloc_res$S_h,
-    mean    = alloc_res$mean_h,
-    n       = n_int,
+    lower = alloc_res$lower,
+    upper = alloc_res$upper,
+    N = alloc_res$N_h,
+    share = alloc_res$W_h,
+    sd = alloc_res$S_h,
+    mean = alloc_res$mean_h,
+    n = n_int,
     take_all = if (!is.null(take_all_above)) {
       seq_len(n_strata) %in% take_all_strata
     } else {
@@ -659,34 +767,39 @@ strata_bound <- function(x, n_strata, ..., n = NULL, cv = NULL,
   conv <- if (method %in% c("lh", "kozak")) converged else NA
 
   V_int <- .strata_variance(
-    alloc_res$W_h, alloc_res$S_h, n_int, alloc_res$N_h, deff, rate
+    alloc_res$W_h,
+    alloc_res$S_h,
+    n_int,
+    alloc_res$N_h,
+    deff_v,
+    resp_rate
   )
   ybar <- .aggregate_mean(alloc_res$W_h, alloc_res$mean_h)
   cv_int <- if (ybar == 0) Inf else sqrt(V_int) / abs(ybar)
 
   .new_svyplan_strata(
     boundaries = bk,
-    n_strata   = n_strata,
-    n          = sum(strata_df$n),
-    cv         = cv_int,
-    strata     = strata_df,
-    method     = method,
-    alloc      = alloc,
-    params     = list(
-      N         = length(x),
-      deff      = deff,
+    n_strata = n_strata,
+    n = sum(strata_df$n),
+    cv = cv_int,
+    strata = strata_df,
+    method = method,
+    alloc = alloc,
+    params = list(
+      N = length(x),
+      deff = deff,
       resp_rate = resp_rate,
       eligibility_rate = if (eligibility_rate != 1) eligibility_rate,
       unit_cost = unit_cost,
-      alloc_q   = if (alloc == "power") alloc_q else NULL,
-      max_iter  = if (method %in% c("lh", "kozak")) max_iter else NULL,
+      alloc_q = if (alloc == "power") alloc_q else NULL,
+      max_iter = if (method %in% c("lh", "kozak")) max_iter else NULL,
       n_restart = if (method == "kozak") n_restart else NULL,
       cv_continuous = alloc_res$cv,
       cv_target = if (has_cv) cv else NULL,
       take_all_above = take_all_above
     ),
-    converged  = conv,
-    search     = search
+    converged = conv,
+    search = search
   )
 }
 
@@ -704,7 +817,11 @@ strata_bound <- function(x, n_strata, ..., n = NULL, cv = NULL,
     max_iter = c("lh", "kozak"),
     n_restart = "kozak"
   )
-  supplied <- list(n_class = n_class, max_iter = max_iter, n_restart = n_restart)
+  supplied <- list(
+    n_class = n_class,
+    max_iter = max_iter,
+    n_restart = n_restart
+  )
   for (nm in names(users)) {
     if (!is.null(supplied[[nm]]) && !method %in% users[[nm]]) {
       stop(

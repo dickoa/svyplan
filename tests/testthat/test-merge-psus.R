@@ -27,14 +27,18 @@ test_that("PSUs are taken in order of first appearance, not of their ids", {
 
 test_that("a short run joins the PSU before it, or after it when it comes first", {
   expect_identical(.merge_psu_groups(c(5, 1, 5), 3), c(1L, 1L, 3L))
-  expect_identical(.merge_psu_groups(c(1, 1, 5, 1, 1, 1, 5), 3),
-                   c(1L, 1L, 1L, 4L, 4L, 4L, 7L))
+  expect_identical(
+    .merge_psu_groups(c(1, 1, 5, 1, 1, 1, 5), 3),
+    c(1L, 1L, 1L, 4L, 4L, 4L, 7L)
+  )
   expect_identical(.merge_psu_groups(c(4, 4), 3), c(1L, 2L))
   # A stratum below the floor in total is one PSU.
   expect_identical(.merge_psu_groups(c(1, 1, 1), 5), c(1L, 1L, 1L))
   # With no PSU at the floor, the whole stratum is one run.
-  expect_identical(.merge_psu_groups(c(1, 1, 1, 1, 1), 2),
-                   c(1L, 1L, 3L, 3L, 3L))
+  expect_identical(
+    .merge_psu_groups(c(1, 1, 1, 1, 1), 2),
+    c(1L, 1L, 3L, 3L, 3L)
+  )
 })
 
 test_that("every merged PSU reaches the floor and is contiguous in order", {
@@ -85,8 +89,10 @@ test_that("PSUs never merge across strata when applied per stratum", {
 test_that("size= weighs the rows of a PSU-level frame", {
   psu <- c("E1", "E2", "E3", "E4")
   households <- c(30, 10, 16, 40)
-  expect_identical(merge_psus(psu, 25, size = households),
-                   c("E1", "E2", "E2", "E4"))
+  expect_identical(
+    merge_psus(psu, 25, size = households),
+    c("E1", "E2", "E2", "E4")
+  )
   expect_identical(merge_psus(psu, 25), rep("E1", 4))
 })
 
@@ -96,8 +102,10 @@ test_that("the merged id keeps the type and class of the input", {
   expect_s3_class(out, "factor")
   expect_identical(levels(out), levels(f))
   expect_identical(as.character(out), c("a", "a", "a", "a"))
-  expect_identical(merge_psus(c(10L, 11L, 11L, 12L, 12L), 2),
-                   c(10L, 10L, 10L, 12L, 12L))
+  expect_identical(
+    merge_psus(c(10L, 11L, 11L, 12L, 12L), 2),
+    c(10L, 10L, 10L, 12L, 12L)
+  )
   expect_identical(merge_psus(c(1.5, 2.5, 2.5), 2), c(1.5, 1.5, 1.5))
   expect_identical(merge_psus(character(0), 2), character(0))
 })
@@ -127,11 +135,17 @@ test_that("a register refused for small PSUs plans after merging", {
   )
   plan_for <- function(psu) {
     n_alloc_joint(
-      data.frame(stratum = c("A", "B"),
-                 N = as.numeric(tapply(psu$N, psu$stratum, sum)),
-                 take_2 = 8),
-      measures = data.frame(stratum = c("A", "B"), name = "y", p = 0.5,
-                            icc_1 = 0.05),
+      data.frame(
+        stratum = c("A", "B"),
+        N = as.numeric(tapply(psu$N, psu$stratum, sum)),
+        take_2 = 8
+      ),
+      measures = data.frame(
+        stratum = c("A", "B"),
+        name = "y",
+        p = 0.5,
+        icc_1 = 0.05
+      ),
       targets = data.frame(name = "y", cv = 0.15),
       psu = psu
     )
@@ -142,8 +156,11 @@ test_that("a register refused for small PSUs plans after merging", {
     lapply(split(frame$psu_id, frame$stratum), merge_psus, min_size = 8),
     frame$stratum
   )
-  merged <- aggregate(N ~ stratum + psu_id,
-                      transform(frame, psu_id = merged, N = 1), sum)
+  merged <- aggregate(
+    N ~ stratum + psu_id,
+    transform(frame, psu_id = merged, N = 1),
+    sum
+  )
   expect_true(all(merged$N >= 8))
   expect_identical(sum(merged$N), sum(register$N))
   plan <- plan_for(merged)
@@ -157,16 +174,25 @@ test_that("a register naming a PSU twice is refused", {
     N = c(40, 30, 20, 50)
   )
   frame <- data.frame(stratum = c("A", "B"), N = c(70, 70), take_2 = 10)
-  measures <- data.frame(stratum = c("A", "B"), name = "y", p = 0.5,
-                         icc_1 = 0.05)
+  measures <- data.frame(
+    stratum = c("A", "B"),
+    name = "y",
+    p = 0.5,
+    icc_1 = 0.05
+  )
   targets <- data.frame(name = "y", cv = 0.1)
   expect_error(
     n_alloc_joint(frame, measures = measures, targets = targets, psu = psu),
     "'psu\\$psu_id' must name each PSU once, and .P2. appears more than once"
   )
   expect_error(
-    prec_alloc_joint(frame, n = c(30, 30), measures = measures, targets = targets,
-               psu = psu),
+    prec_alloc_joint(
+      frame,
+      n = c(30, 30),
+      measures = measures,
+      targets = targets,
+      psu = psu
+    ),
     "must name each PSU once"
   )
 })

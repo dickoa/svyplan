@@ -115,9 +115,10 @@ continuous design. Supply \code{n = fit$detail$n_int} to assess its whole
 counts. A free-take fit uses its stored whole takes with explicit \code{n}.
 \item For a register fit, \code{prec_alloc_joint(fit)} assesses the stored whole
 field design, including its certainty split, remainder draw, and
-per-PSU takes. Supplying \code{n}, \code{frame}, \code{psu}, \code{certainty_cutoff}, or
-\code{n_psu_per_zone} reconstructs the assessment. A raw \code{frame} with \code{psu}
-needs explicit totals and a fixed \code{take_2} in the frame.
+per-PSU takes, and so does \code{n = fit$detail$n_int}, as on the other
+fits. Any other \code{n}, or a supplied \code{frame}, \code{psu}, \code{certainty_cutoff},
+or \code{n_psu_per_zone}, reconstructs the assessment. A raw \code{frame} with
+\code{psu} needs explicit totals and a fixed \code{take_2} in the frame.
 }
 
 Pass an assessment to \code{\link[=predict.svyplan]{predict.svyplan()}} to vary assumptions such as
@@ -169,6 +170,7 @@ Other stratified design functions:
 \code{\link[=n_alloc]{n_alloc()}},
 \code{\link[=n_alloc_joint]{n_alloc_joint()}},
 \code{\link[=prec_alloc]{prec_alloc()}},
-\code{\link[=strata_bound]{strata_bound()}}
+\code{\link[=strata_bound]{strata_bound()}},
+\code{\link[=tradeoff_alloc]{tradeoff_alloc()}}
 }
 \concept{stratified design functions}

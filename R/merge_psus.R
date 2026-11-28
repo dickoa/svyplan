@@ -75,19 +75,30 @@ merge_psus <- function(id, min_size, size = NULL) {
   if (anyNA(id)) {
     stop("'id' must not have missing values", call. = FALSE)
   }
-  if (!is.numeric(min_size) || length(min_size) != 1L || is.na(min_size) ||
-        !is.finite(min_size) || min_size <= 0) {
+  if (
+    !is.numeric(min_size) ||
+      length(min_size) != 1L ||
+      is.na(min_size) ||
+      !is.finite(min_size) ||
+      min_size <= 0
+  ) {
     stop("'min_size' must be a single positive number", call. = FALSE)
   }
   n <- length(id)
   if (is.null(size)) {
     size <- rep(1, n)
-  } else if (!is.numeric(size) || length(size) != n || anyNA(size) ||
-               any(!is.finite(size)) || any(size < 0)) {
+  } else if (
+    !is.numeric(size) ||
+      length(size) != n ||
+      anyNA(size) ||
+      any(!is.finite(size)) ||
+      any(size < 0)
+  ) {
     stop(
       sprintf(
         "'size' must be a nonnegative number for every element of 'id' (it has length %d, 'id' has %d)",
-        length(size), n
+        length(size),
+        n
       ),
       call. = FALSE
     )

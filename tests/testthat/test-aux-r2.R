@@ -19,7 +19,12 @@ test_that("design_effect() supports optional aux_r2 calibration factor", {
   expect_equal(as.data.frame(d_cal)$deff_calibration, 0.7)
 
   # Composes on svyplan_cluster, svyplan_varcomp, svyplan_alloc, svyplan_prec
-  cl <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05)
+  cl <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    cv = 0.05,
+    unit_relvar = 1
+  )
   expect_equal(
     as.double(design_effect(cl, aux_r2 = 0.2)),
     as.double(design_effect(cl)) * 0.8,
@@ -40,7 +45,11 @@ test_that("design_effect() supports optional aux_r2 calibration factor", {
   fr <- data.frame(N = c(1000, 2000), sd = c(10, 20), mean = c(50, 70))
   al <- n_alloc(fr, n = 300, alloc = "neyman")
   d_al <- design_effect(al, aux_r2 = 0.25)
-  expect_equal(as.double(d_al), as.double(design_effect(al)) * 0.75, tolerance = 1e-12)
+  expect_equal(
+    as.double(d_al),
+    as.double(design_effect(al)) * 0.75,
+    tolerance = 1e-12
+  )
   expect_match(summary(d_al)$basis, "calibration")
   d_al_w <- design_effect(al, weights = w, aux_r2 = 0.25)
   expect_equal(

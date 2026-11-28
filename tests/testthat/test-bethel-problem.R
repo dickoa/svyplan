@@ -2,8 +2,10 @@ test_that("problem builder creates correct proportion coefficients", {
   z <- .bethel_fixture()
   p <- .build_bethel_problem(z$frame, z$measures, z$targets)
   k <- match("vaccination@.overall:cv", p$constraint_ids)
-  variance <- z$frame$N / (z$frame$N - 1) *
-    z$measures$p[1:4] * (1 - z$measures$p[1:4])
+  variance <- z$frame$N /
+    (z$frame$N - 1) *
+    z$measures$p[1:4] *
+    (1 - z$measures$p[1:4])
 
   expect_equal(p$A[, k], z$frame$N^2 * variance)
   expect_equal(p$B[k], -sum(z$frame$N * variance))
@@ -43,8 +45,11 @@ test_that("row-specific deff and response rates override scalar defaults", {
   z$measures$deff[1] <- 2
   z$measures$resp_rate[1] <- 0.5
   p <- .build_bethel_problem(
-    z$frame, z$measures, z$targets,
-    deff = 1.5, resp_rate = 0.8
+    z$frame,
+    z$measures,
+    z$targets,
+    deff = 1.5,
+    resp_rate = 0.8
   )
   k <- match("vaccination@.overall:cv", p$constraint_ids)
   variance <- 1000 / 999 * 0.5 * 0.5
@@ -68,7 +73,8 @@ test_that("builder rejects incomplete and ambiguous public tables", {
   )
   expect_error(
     .build_bethel_problem(
-      z$frame, z$measures,
+      z$frame,
+      z$measures,
       rbind(z$targets, z$targets[1, ])
     ),
     "duplicate"
@@ -102,8 +108,9 @@ test_that("unused measure values cannot change the allocation problem", {
   expect_equal(got$B, baseline$B)
   expect_equal(got$bound, baseline$bound)
   expect_equal(got$cost, baseline$cost)
-  expect_false(any(got$measures$stratum %in% c("NR", "SR") &
-                     got$measures$name == "income"))
+  expect_false(any(
+    got$measures$stratum %in% c("NR", "SR") & got$measures$name == "income"
+  ))
 })
 
 test_that("unused multistage rows need no stage planning values", {
@@ -116,7 +123,9 @@ test_that("unused multistage rows need no stage planning values", {
     augmented$mean[unused] <- Inf
     augmented$sd[unused] <- NA_real_
     augmented$icc_1[unused] <- NA_real_
-    if (stages == 3L) augmented$icc_2[unused] <- NA_real_
+    if (stages == 3L) {
+      augmented$icc_2[unused] <- NA_real_
+    }
 
     got <- .build_bethel_problem(z$frame, augmented, z$targets)
 
@@ -143,8 +152,14 @@ test_that("shared evaluator reproduces legacy one-indicator precision", {
   n <- c(100, 150, 200)
   got <- .precision_from_allocation(problem, n)
   legacy <- .alloc_metrics(
-    frame$N, measures$sd, measures$mean, n,
-    alpha = 0.05, deff = 1, resp_rate = 1, cost_h = rep(1, 3)
+    frame$N,
+    measures$sd,
+    measures$mean,
+    n,
+    alpha = 0.05,
+    deff = 1,
+    resp_rate = 1,
+    cost_h = rep(1, 3)
   )
 
   expect_equal(got$cv, legacy$cv)
@@ -171,12 +186,18 @@ test_that("builder applies costs, allocation bounds, and stable identifiers", {
   z$frame$max_weight <- c(100, 50, NA, NA)
   z$frame$take_all <- c(FALSE, FALSE, TRUE, FALSE)
   p <- .build_bethel_problem(
-    z$frame, z$measures, z$targets,
-    unit_cost = c(2, 3, 4, 5), min_n_stratum = 3
+    z$frame,
+    z$measures,
+    z$targets,
+    unit_cost = c(2, 3, 4, 5),
+    min_n_stratum = 3
   )
   reversed <- .build_bethel_problem(
-    z$frame, z$measures, z$targets[nrow(z$targets):1, ],
-    unit_cost = c(2, 3, 4, 5), min_n_stratum = 3
+    z$frame,
+    z$measures,
+    z$targets[nrow(z$targets):1, ],
+    unit_cost = c(2, 3, 4, 5),
+    min_n_stratum = 3
   )
 
   expect_equal(p$cost, c(2, 3, 4, 5))
@@ -236,16 +257,22 @@ test_that("a negligible total is judged against the terms that formed it", {
   # allocation must not depend on the unit the measure is expressed in
   z <- .bethel_fixture()
   z$targets <- data.frame(
-    name = "income", domain = ".overall", level = NA_character_,
-    cv = 0.05, moe = NA_real_
+    name = "income",
+    domain = ".overall",
+    level = NA_character_,
+    cv = 0.05,
+    moe = NA_real_
   )
   ref <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
   for (scale in c(1e-6, 1e-14, 1e-30)) {
     small <- z
     small$measures$mean <- small$measures$mean * scale
     small$measures$sd <- small$measures$sd * scale
-    fit <- n_alloc_joint(small$frame, measures = small$measures,
-                   targets = small$targets)
+    fit <- n_alloc_joint(
+      small$frame,
+      measures = small$measures,
+      targets = small$targets
+    )
     expect_equal(fit$n, ref$n)
   }
 

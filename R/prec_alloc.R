@@ -92,8 +92,11 @@ prec_alloc.default <- function(
   .check_unused_dots(...)
   .refuse_unnumbered_stage_columns(frame, "frame")
   .refuse_argument_beside_column(
-    frame, resp_rate = resp_rate, deff = deff,
-    eligibility_rate = eligibility_rate, eligible_per_unit = eligible_per_unit
+    frame,
+    resp_rate = resp_rate,
+    deff = deff,
+    eligibility_rate = eligibility_rate,
+    eligible_per_unit = eligible_per_unit
   )
   fpc <- match.arg(fpc)
   check_alpha(alpha)
@@ -125,17 +128,26 @@ prec_alloc.default <- function(
   }
   over <- n - prep$N_h > pmin(1e-9 * prep$N_h, 1e-6)
   if (any(over)) {
-    stop(sprintf("'n' exceeds the population bound for stratum: %s",
-                 paste(prep$stratum[over], collapse = ", ")), call. = FALSE)
+    stop(
+      sprintf(
+        "'n' exceeds the population bound for stratum: %s",
+        paste(prep$stratum[over], collapse = ", ")
+      ),
+      call. = FALSE
+    )
   }
   prep <- .cluster_take_rise(prep, n)
   if (isTRUE(prep$cluster) && !is.null(prep$N_psu_h)) {
     cap <- prep$N_psu_h * prep$take_prod_h
     over <- !is.na(cap) & n - cap > pmin(1e-9 * cap, 1e-6)
     if (any(over)) {
-      stop(sprintf(
-        "'n' needs more PSUs than 'N_1' holds at its takes for stratum: %s",
-        paste(prep$stratum[over], collapse = ", ")), call. = FALSE)
+      stop(
+        sprintf(
+          "'n' needs more PSUs than 'N_1' holds at its takes for stratum: %s",
+          paste(prep$stratum[over], collapse = ", ")
+        ),
+        call. = FALSE
+      )
     }
   }
 
@@ -189,7 +201,9 @@ prec_alloc.default <- function(
       deff = deff_arg,
       resp_rate = resp_rate_arg,
       eligibility_rate = if (!identical(eligibility_rate, 1)) eligibility_rate,
-      eligible_per_unit = if (!identical(eligible_per_unit, 1)) eligible_per_unit,
+      eligible_per_unit = if (!identical(eligible_per_unit, 1)) {
+        eligible_per_unit
+      },
       df = df,
       cost_h = prep$cost_h,
       domain_cols = prep$domain_cols,
@@ -223,9 +237,13 @@ prec_alloc.svyplan_alloc <- function(frame, ...) {
   sizing <- take$frame
   searched <- p$searched_takes
   if (!is.null(searched)) {
-    searched <- searched[, setdiff(colnames(searched),
-                                   grep("^take_[0-9]+$", names(list(...)),
-                                        value = TRUE)), drop = FALSE]
+    searched <- searched[,
+      setdiff(
+        colnames(searched),
+        grep("^take_[0-9]+$", names(list(...)), value = TRUE)
+      ),
+      drop = FALSE
+    ]
   }
   args <- list(
     frame = .alloc_frame_at_takes(sizing, searched),

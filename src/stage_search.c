@@ -5,15 +5,8 @@
 #include <math.h>
 #include <float.h>
 
-/*
- * Exact branch-and-bound whole-unit solver for S-stage cluster designs (S >= 2)
- * with J >= 1 indicators, optional stage-by-stage finite population correction,
- * stage-specific response rates, box constraints (covering fixed stages), and
- * optional minimum total sample size.
- *
- * All arrays are 0-indexed. Matrices (R, rates, M) are J x S in R column-major
- * order: element (j, s) is at index j + s * J.
- */
+/* Matrices (R, rates, M) are J x S in R column-major order, so element
+ * (j, s) is at index j + s * J. */
 
 typedef struct {
   int S;
@@ -204,11 +197,16 @@ static void eval_leaf(StageCtx *ctx, double P_prev, double C_prev) {
     }
     n_last = need;
     if (!R_FINITE(n_last)) return;
-    if ((R_FINITE(hi) && n_last > hi) || n_last > INT_MAX_D) return;
+    /* Cancellation near a last-stage census or a fixed take can carry the
+     * closed form past hi when hi itself passes the exact check. */
+    if (R_FINITE(hi) && n_last > hi) {
+      if (hi < floor_need) return;
+      n_last = hi;
+    }
+    if (n_last > INT_MAX_D) return;
     if (!leaf_cv_ok(ctx, last, P_prev, n_last)) return;
-    /* The closed form divides by a room one rounding error short of the
-     * accepted one, which can amplify into a whole unit, so step down while
-     * the exact check still holds. */
+    /* A rounding error in the room can put the closed form a whole unit high,
+     * so step down while the exact check still holds. */
     while (n_last - 1.0 >= floor_need &&
            leaf_cv_ok(ctx, last, P_prev, n_last - 1.0)) {
       n_last -= 1.0;

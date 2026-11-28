@@ -14,29 +14,49 @@
   take_2_max = NULL,
   take_2_step = NULL,
   unit_cost = NULL,
-  fpc = "unit"
+  fpc = "unit",
+  rate = NULL
 ) {
   if (!is.data.frame(frame) || nrow(frame) == 0L) {
     return(list(active = FALSE))
   }
   H <- nrow(frame)
   frame_names <- names(frame)
-  measure_names <- if (is.data.frame(measures)) names(measures) else character(0)
-  has_bound_args <- !is.null(take_2_min) || !is.null(take_2_max) || !is.null(take_2_step)
-  has_bound_cols <- any(c("take_2_min", "take_2_max", "take_2_step") %in% frame_names)
+  measure_names <- if (is.data.frame(measures)) {
+    names(measures)
+  } else {
+    character(0)
+  }
+  has_bound_args <- !is.null(take_2_min) ||
+    !is.null(take_2_max) ||
+    !is.null(take_2_step)
+  has_bound_cols <- any(
+    c("take_2_min", "take_2_max", "take_2_step") %in% frame_names
+  )
   has_bounds <- has_bound_args || has_bound_cols
 
   resolve_bound <- function(arg, col, default_val, allow_na_default = FALSE) {
     val <- if (!is.null(arg)) {
-      if (!is.numeric(arg) || !length(arg) %in% c(1L, H) || anyNA(arg) ||
-          any(!is.finite(arg))) {
-        stop(sprintf("'%s' must be one positive whole number, or one per stratum",
-                     col), call. = FALSE)
+      if (
+        !is.numeric(arg) ||
+          !length(arg) %in% c(1L, H) ||
+          anyNA(arg) ||
+          any(!is.finite(arg))
+      ) {
+        stop(
+          sprintf(
+            "'%s' must be one positive whole number, or one per stratum",
+            col
+          ),
+          call. = FALSE
+        )
       }
       rep_len(as.numeric(arg), H)
     } else if (col %in% frame_names) {
       v <- frame[[col]]
-      if (is.logical(v) && all(is.na(v))) v <- as.numeric(v)
+      if (is.logical(v) && all(is.na(v))) {
+        v <- as.numeric(v)
+      }
       if (!is.numeric(v)) {
         stop(sprintf("'frame$%s' must be numeric", col), call. = FALSE)
       }
@@ -48,8 +68,10 @@
     if (length(check_idx) > 0L) {
       v <- val[check_idx]
       if (any(!is.finite(v)) || any(v < 1) || any(abs(v - round(v)) > 1e-8)) {
-        stop(sprintf("'%s' must contain positive whole numbers", col),
-             call. = FALSE)
+        stop(
+          sprintf("'%s' must contain positive whole numbers", col),
+          call. = FALSE
+        )
       }
       val[check_idx] <- round(v)
     }
@@ -64,8 +86,10 @@
     )
     if (length(deeper) > 0L) {
       stop(
-        sprintf("certainty-aware allocation is two-stage; remove: %s",
-                paste(sQuote(unique(deeper)), collapse = ", ")),
+        sprintf(
+          "certainty-aware allocation is two-stage; remove: %s",
+          paste(sQuote(unique(deeper)), collapse = ", ")
+        ),
         call. = FALSE
       )
     }
@@ -90,8 +114,10 @@
     has_cost <- c("cost_1", "cost_2") %in% frame_names
     if (!all(has_cost)) {
       if (!has_take_col && !has_bounds) {
-        stop("'psu' requires the frame column 'take_2', the within-PSU take",
-             call. = FALSE)
+        stop(
+          "'psu' requires the frame column 'take_2', the within-PSU take",
+          call. = FALSE
+        )
       }
       stop(
         "free-take optimization requires stage costs 'cost_1' and 'cost_2' in 'frame'",
@@ -107,19 +133,41 @@
     fixed_idx <- which(!free)
     if (length(fixed_idx) > 0L) {
       tf <- take_raw[fixed_idx]
-      if (any(!is.finite(tf)) || any(tf < 1) || any(abs(tf - round(tf)) > 1e-8)) {
-        stop("'take_2' must contain positive whole numbers or NA", call. = FALSE)
+      if (
+        any(!is.finite(tf)) || any(tf < 1) || any(abs(tf - round(tf)) > 1e-8)
+      ) {
+        stop(
+          "'take_2' must contain positive whole numbers or NA",
+          call. = FALSE
+        )
       }
       take_raw[fixed_idx] <- round(tf)
     }
-    t_min <- resolve_bound(take_2_min, "take_2_min", 1, allow_na_default = TRUE)
-    t_min[is.na(t_min)] <- 1
-    t_max_user <- resolve_bound(take_2_max, "take_2_max", NA_real_, allow_na_default = TRUE)
-    t_step <- resolve_bound(take_2_step, "take_2_step", 1, allow_na_default = TRUE)
+    t_min <- resolve_bound(
+      take_2_min,
+      "take_2_min",
+      NA_real_,
+      allow_na_default = TRUE
+    )
+    t_min <- .freetake_take_floor(t_min, take_raw, free, rate, frame)
+    t_max_user <- resolve_bound(
+      take_2_max,
+      "take_2_max",
+      NA_real_,
+      allow_na_default = TRUE
+    )
+    t_step <- resolve_bound(
+      take_2_step,
+      "take_2_step",
+      1,
+      allow_na_default = TRUE
+    )
     t_step[is.na(t_step)] <- 1
     if (any(free & !is.na(t_max_user) & t_max_user < t_min)) {
-      stop("'take_2_max' must be at least 'take_2_min' in every free stratum",
-           call. = FALSE)
+      stop(
+        "'take_2_max' must be at least 'take_2_min' in every free stratum",
+        call. = FALSE
+      )
     }
 
     stratum <- as.character(frame[["stratum"]] %||% seq_len(H))
@@ -141,8 +189,11 @@
         b_h <- take_raw[h]
         if (length(rem_M) > 0L && any(rem_M < b_h)) {
           small <- i[!fl_h][rem_M < b_h]
-          label <- if (is.null(psu[["psu_id"]])) sprintf("row %d", small) else
+          label <- if (is.null(psu[["psu_id"]])) {
+            sprintf("row %d", small)
+          } else {
             as.character(psu$psu_id[small])
+          }
           shown <- paste(sQuote(utils::head(label, 5L)), collapse = ", ")
           if (length(label) > 5L) {
             shown <- sprintf("%s and %d more", shown, length(label) - 5L)
@@ -150,9 +201,11 @@
           stop(
             sprintf(
               "%d PSU%s in 'psu' hold%s fewer units than the take 'take_2' of %s stratum (%s). Merge each with a neighboring PSU, as merge_psus() does, or flag it in 'psu$certainty'",
-              length(label), if (length(label) == 1L) "" else "s",
+              length(label),
+              if (length(label) == 1L) "" else "s",
               if (length(label) == 1L) "s" else "",
-              if (length(label) == 1L) "its" else "their", shown
+              if (length(label) == 1L) "its" else "their",
+              shown
             ),
             call. = FALSE
           )
@@ -167,8 +220,11 @@
           min_rem <- floor(min(rem_M))
           if (t_min[h] > min_rem) {
             small <- i[!fl_h][rem_M < t_min[h]]
-            label <- if (is.null(psu[["psu_id"]])) sprintf("row %d", small) else
+            label <- if (is.null(psu[["psu_id"]])) {
+              sprintf("row %d", small)
+            } else {
               as.character(psu$psu_id[small])
+            }
             shown <- paste(sQuote(utils::head(label, 5L)), collapse = ", ")
             if (length(label) > 5L) {
               shown <- sprintf("%s and %d more", shown, length(label) - 5L)
@@ -176,17 +232,27 @@
             stop(
               sprintf(
                 "%d PSU%s in 'psu' hold%s fewer units than 'take_2_min' (%d) in stratum '%s' (%s). Lower 'take_2_min', merge with merge_psus(), or flag in 'psu$certainty'",
-                length(label), if (length(label) == 1L) "" else "s",
+                length(label),
+                if (length(label) == 1L) "" else "s",
                 if (length(label) == 1L) "s" else "",
-                as.integer(t_min[h]), stratum[h], shown
+                as.integer(t_min[h]),
+                stratum[h],
+                shown
               ),
               call. = FALSE
             )
           }
-          cap_h <- if (is.na(t_max_user[h])) min_rem else min(t_max_user[h], min_rem)
+          cap_h <- if (is.na(t_max_user[h])) {
+            min_rem
+          } else {
+            min(t_max_user[h], min_rem)
+          }
           m_max_int[h] <- cap_h
-          cand_takes[[h]] <- seq.int(as.integer(t_min[h]), as.integer(cap_h),
-                                     by = as.integer(t_step[h]))
+          cand_takes[[h]] <- seq.int(
+            as.integer(t_min[h]),
+            as.integer(cap_h),
+            by = as.integer(t_step[h])
+          )
         }
       }
     }
@@ -217,7 +283,10 @@
     stage_hits <- c(stage_hits, as.integer(sub("^cost_", "", cost_cols)))
   }
   if (length(sub_cols) > 0L) {
-    stage_hits <- c(stage_hits, as.integer(sub("^(N|icc|var_ratio)_", "", sub_cols)) + 1L)
+    stage_hits <- c(
+      stage_hits,
+      as.integer(sub("^(N|icc|var_ratio)_", "", sub_cols)) + 1L
+    )
   }
 
   if (length(stage_hits) == 0L) {
@@ -233,12 +302,19 @@
   stages <- max(2L, max(stage_hits))
   if (stages > 2L) {
     any_free_3p <- has_bounds ||
-      any(vapply(paste0("take_", 2L:stages), function(col) {
-        !col %in% frame_names || anyNA(frame[[col]])
-      }, logical(1L)))
+      any(vapply(
+        paste0("take_", 2L:stages),
+        function(col) {
+          !col %in% frame_names || anyNA(frame[[col]])
+        },
+        logical(1L)
+      ))
     if (any_free_3p) {
-      has_na_take <- any(vapply(intersect(paste0("take_", 2L:stages), frame_names),
-                                function(col) anyNA(frame[[col]]), logical(1L)))
+      has_na_take <- any(vapply(
+        intersect(paste0("take_", 2L:stages), frame_names),
+        function(col) anyNA(frame[[col]]),
+        logical(1L)
+      ))
       if (has_bounds || has_na_take) {
         stop(
           "free-take optimization in n_alloc_joint() supports two-stage designs; supply fixed takes for three or more stages",
@@ -307,28 +383,64 @@
   if (!is.numeric(N) || anyNA(N) || any(!is.finite(N)) || any(N <= 0)) {
     stop("'N' must contain positive finite values", call. = FALSE)
   }
-  if (!is.numeric(N_1) || anyNA(N_1) || any(!is.finite(N_1)) || any(N_1 < 1) ||
-      any(abs(N_1 - round(N_1)) > 1e-8)) {
+  if (
+    !is.numeric(N_1) ||
+      anyNA(N_1) ||
+      any(!is.finite(N_1)) ||
+      any(N_1 < 1) ||
+      any(abs(N_1 - round(N_1)) > 1e-8)
+  ) {
     stop("'N_1' must contain positive whole numbers", call. = FALSE)
   }
   N_1 <- as.numeric(round(N_1))
   if (any(N_1 > N + 1e-8)) {
-    stop("'N_1' must not exceed the ultimate-unit population 'N'", call. = FALSE)
+    stop(
+      "'N_1' must not exceed the ultimate-unit population 'N'",
+      call. = FALSE
+    )
   }
   M_bar <- N / N_1
+  if (identical(fpc, "stage")) {
+    .check_stage_take_caps(
+      matrix(take_raw),
+      matrix(!free),
+      N,
+      matrix(N_1),
+      as.character(frame[["stratum"]] %||% seq_len(H))
+    )
+  }
 
-  t_min <- resolve_bound(take_2_min, "take_2_min", 1, allow_na_default = TRUE)
-  t_min[is.na(t_min)] <- 1
-  t_max_user <- resolve_bound(take_2_max, "take_2_max", NA_real_, allow_na_default = TRUE)
-  t_step <- resolve_bound(take_2_step, "take_2_step", 1, allow_na_default = TRUE)
+  t_min <- resolve_bound(
+    take_2_min,
+    "take_2_min",
+    NA_real_,
+    allow_na_default = TRUE
+  )
+  t_min <- .freetake_take_floor(t_min, take_raw, free, rate, frame)
+  t_max_user <- resolve_bound(
+    take_2_max,
+    "take_2_max",
+    NA_real_,
+    allow_na_default = TRUE
+  )
+  t_step <- resolve_bound(
+    take_2_step,
+    "take_2_step",
+    1,
+    allow_na_default = TRUE
+  )
   t_step[is.na(t_step)] <- 1
 
   if (any(free & !is.na(t_max_user) & t_max_user < t_min)) {
-    stop("'take_2_max' must be at least 'take_2_min' in every free stratum",
-         call. = FALSE)
+    stop(
+      "'take_2_max' must be at least 'take_2_min' in every free stratum",
+      call. = FALSE
+    )
   }
-  if (identical(fpc, "stage") &&
-      any(free & !is.na(t_max_user) & t_max_user > M_bar + 1e-8)) {
+  if (
+    identical(fpc, "stage") &&
+      any(free & !is.na(t_max_user) & t_max_user > M_bar + 1e-8)
+  ) {
     stop(
       "under fpc = \"stage\", 'take_2_max' cannot exceed the average PSU size 'N / N_1'",
       call. = FALSE
@@ -338,8 +450,16 @@
     stop("'take_2_max' cannot exceed the stratum population 'N'", call. = FALSE)
   }
 
-  m_max_cont <- ifelse(free, ifelse(is.na(t_max_user), M_bar, t_max_user), take_raw)
-  m_max_int <- ifelse(free, ifelse(is.na(t_max_user), floor(M_bar + 1e-9), floor(t_max_user + 1e-9)), take_raw)
+  m_max_cont <- ifelse(
+    free,
+    ifelse(is.na(t_max_user), M_bar, t_max_user),
+    take_raw
+  )
+  m_max_int <- ifelse(
+    free,
+    ifelse(is.na(t_max_user), floor(M_bar + 1e-9), floor(t_max_user + 1e-9)),
+    take_raw
+  )
   m_min <- ifelse(free, t_min, take_raw)
   m_step <- ifelse(free, t_step, 1)
 
@@ -354,8 +474,11 @@
     if (!free[h]) {
       as.integer(take_raw[h])
     } else {
-      seq.int(as.integer(m_min[h]), as.integer(m_max_int[h]),
-              by = as.integer(m_step[h]))
+      seq.int(
+        as.integer(m_min[h]),
+        as.integer(m_max_int[h]),
+        by = as.integer(m_step[h])
+      )
     }
   })
 
@@ -372,13 +495,90 @@
   )
 }
 
+#' The lowest net rate of each stratum over the measure rows a fit reads
+#' @keywords internal
+#' @noRd
+.freetake_rates <- function(
+  frame,
+  measures,
+  needed,
+  resp_rate,
+  eligibility_rate,
+  eligible_per_unit
+) {
+  if (!is.data.frame(measures) || !"stratum" %in% names(measures)) {
+    return(NULL)
+  }
+  resp <- .joint_row_value("resp_rate", measures, frame, resp_rate)
+  elig <- .joint_row_value(
+    "eligibility_rate",
+    measures,
+    frame,
+    eligibility_rate
+  )
+  epu <- .joint_row_value(
+    "eligible_per_unit",
+    measures,
+    frame,
+    eligible_per_unit
+  )
+  used <- if (length(needed)) {
+    as.character(measures$name) %in% needed
+  } else {
+    rep(TRUE, nrow(measures))
+  }
+  stratum <- as.character(frame[["stratum"]] %||% seq_len(nrow(frame)))
+  row_h <- match(as.character(measures$stratum), stratum)
+  rate <- rep(NA_real_, length(stratum))
+  name <- rep(NA_character_, length(stratum))
+  net <- resp * elig * epu
+  for (h in seq_along(stratum)) {
+    r <- which(used & row_h %in% h)
+    if (!length(r)) {
+      next
+    }
+    j <- r[which.min(net[r])]
+    rate[h] <- net[j]
+    name[h] <- .rate_product_name(resp[j], elig[j], epu[j])
+  }
+  list(rate = rate, name = name, stratum = stratum)
+}
+
+#' Take floors of a free-take frame, refusing a take below one respondent
+#' @keywords internal
+#' @noRd
+.freetake_take_floor <- function(t_min, take_raw, free, rate, frame) {
+  given <- !is.na(t_min)
+  t_min[!given] <- 1
+  if (is.null(rate)) {
+    return(t_min)
+  }
+  for (h in which(!is.na(rate$rate))) {
+    where <- sprintf(" in stratum '%s'", rate$stratum[h])
+    if (!free[h]) {
+      .check_expected_take(
+        take_raw[h],
+        rate$rate[h],
+        "take_2",
+        rate$name[h],
+        where
+      )
+    } else if (given[h]) {
+      .check_expected_take(
+        t_min[h],
+        rate$rate[h],
+        "take_2_min",
+        rate$name[h],
+        where
+      )
+    } else {
+      t_min[h] <- .take_floor(rate$rate[h])
+    }
+  }
+  t_min
+}
+
 #' Exact global minimum of one stratum's 2-stage Lagrangian on its polygon
-#'
-#' Minimizes `c1 * x + c2 * y + A / x + B / y - D * (y / x)` over
-#' `1 <= x <= N1`, `L_ult <= y <= N`, `m_min * x <= y <= m_max * x`,
-#' where `x = n_1` and `y = n_1 * take_2`. Handles fixed takes
-#' (`m_min == m_max`), `D = 0` (`fpc = "none"` or `"stage"`, including `A <= 0`),
-#' and `D > 0` (`fpc = "unit"`).
 #' @keywords internal
 #' @noRd
 .freetake_stratum_min <- function(c1, c2, A, B, D, N1, N, L_ult, m_min, m_max) {
@@ -387,7 +587,9 @@
   best_y <- max(L_ult, m_min)
 
   eval_pt <- function(x, y) {
-    if (!is.finite(x) || !is.finite(y) || x <= 0 || y <= 0) return(invisible(NULL))
+    if (!is.finite(x) || !is.finite(y) || x <= 0 || y <= 0) {
+      return(invisible(NULL))
+    }
     val <- c1 * x + c2 * y + A / x + B / y - D * (y / x)
     if (is.finite(val) && val < best_val) {
       best_val <<- val
@@ -397,8 +599,12 @@
   }
 
   min_1d <- function(p, q, lo, hi) {
-    if (lo > hi + 1e-12) return(numeric(0))
-    if (lo > hi) lo <- hi <- 0.5 * (lo + hi)
+    if (lo > hi + 1e-12) {
+      return(numeric(0))
+    }
+    if (lo > hi) {
+      lo <- hi <- 0.5 * (lo + hi)
+    }
     pts <- c(lo, hi)
     if (p > 0 && q > 0) {
       t0 <- sqrt(q / p)
@@ -413,7 +619,9 @@
     x_hi <- min(N1, N / m0)
     p <- c1 + c2 * m0
     q <- max(0, A + B / m0)
-    for (x in min_1d(p, q, x_lo, x_hi)) eval_pt(x, m0 * x)
+    for (x in min_1d(p, q, x_lo, x_hi)) {
+      eval_pt(x, m0 * x)
+    }
     return(list(x = best_x, y = best_y, val = best_val))
   }
 
@@ -434,35 +642,50 @@
   {
     y_lo <- max(L_ult, m_min)
     y_hi <- min(N, m_max)
-    for (y in min_1d(c2 - D, B, y_lo, y_hi)) eval_pt(1, y)
+    for (y in min_1d(c2 - D, B, y_lo, y_hi)) {
+      eval_pt(1, y)
+    }
   }
   {
     y_lo <- max(L_ult, N1 * m_min)
     y_hi <- min(N, N1 * m_max)
-    for (y in min_1d(c2 - D / N1, B, y_lo, y_hi)) eval_pt(N1, y)
+    for (y in min_1d(c2 - D / N1, B, y_lo, y_hi)) {
+      eval_pt(N1, y)
+    }
   }
   {
     x_lo <- max(1, L_ult / m_max)
     x_hi <- min(N1, L_ult / m_min)
-    for (x in min_1d(c1, A - D * L_ult, x_lo, x_hi)) eval_pt(x, L_ult)
+    for (x in min_1d(c1, A - D * L_ult, x_lo, x_hi)) {
+      eval_pt(x, L_ult)
+    }
   }
   {
     x_lo <- max(1, N / m_max)
     x_hi <- min(N1, N / m_min)
-    for (x in min_1d(c1, A - D * N, x_lo, x_hi)) eval_pt(x, N)
+    for (x in min_1d(c1, A - D * N, x_lo, x_hi)) {
+      eval_pt(x, N)
+    }
   }
 
   if (A > 0 && B > 0) {
     if (D <= 0) {
       x0 <- sqrt(A / c1)
       y0 <- sqrt(B / c2)
-      if (x0 >= 1 - 1e-12 && x0 <= N1 + 1e-12 &&
-          y0 >= L_ult - 1e-12 && y0 <= N + 1e-12 &&
-          y0 >= m_min * x0 - 1e-12 && y0 <= m_max * x0 + 1e-12) {
+      if (
+        x0 >= 1 - 1e-12 &&
+          x0 <= N1 + 1e-12 &&
+          y0 >= L_ult - 1e-12 &&
+          y0 <= N + 1e-12 &&
+          y0 >= m_min * x0 - 1e-12 &&
+          y0 <= m_max * x0 + 1e-12
+      ) {
         eval_pt(
           min(max(x0, 1), N1),
-          min(max(y0, max(L_ult, m_min * min(max(x0, 1), N1))),
-              min(N, m_max * min(max(x0, 1), N1)))
+          min(
+            max(y0, max(L_ult, m_min * min(max(x0, 1), N1))),
+            min(N, m_max * min(max(x0, 1), N1))
+          )
         )
       }
     } else {
@@ -484,20 +707,33 @@
               rem <- A - D * y0
             }
             hv <- B / (y0 * y0) + D * sqrt(c1) / sqrt(rem) - c2
-            if (hv > 0) lo_r <- y0 else hi_r <- y0
-            if (abs(hv) <= 1e-14 * max(1, c2) || hi_r - lo_r <= 1e-13 * max(1, y0)) {
+            if (hv > 0) {
+              lo_r <- y0
+            } else {
+              hi_r <- y0
+            }
+            if (
+              abs(hv) <= 1e-14 * max(1, c2) || hi_r - lo_r <= 1e-13 * max(1, y0)
+            ) {
               break
             }
             hp <- -2 * B / (y0^3) + 0.5 * D^2 * sqrt(c1) / (rem * sqrt(rem))
             cand <- if (hp < -1e-30) y0 - hv / hp else 0.5 * (lo_r + hi_r)
-            if (cand <= lo_r || cand >= hi_r) cand <- 0.5 * (lo_r + hi_r)
+            if (cand <= lo_r || cand >= hi_r) {
+              cand <- 0.5 * (lo_r + hi_r)
+            }
             y0 <- cand
           }
           if (A - D * y0 > 0) {
             x0 <- sqrt((A - D * y0) / c1)
-            if (x0 >= 1 - 1e-10 && x0 <= N1 + 1e-10 &&
-                y0 >= L_ult - 1e-10 && y0 <= N + 1e-10 &&
-                y0 >= m_min * x0 - 1e-10 && y0 <= m_max * x0 + 1e-10) {
+            if (
+              x0 >= 1 - 1e-10 &&
+                x0 <= N1 + 1e-10 &&
+                y0 >= L_ult - 1e-10 &&
+                y0 <= N + 1e-10 &&
+                y0 >= m_min * x0 - 1e-10 &&
+                y0 <= m_max * x0 + 1e-10
+            ) {
               x0 <- min(max(x0, 1), N1)
               y0 <- min(max(y0, max(L_ult, m_min * x0)), min(N, m_max * x0))
               eval_pt(x0, y0)
@@ -527,22 +763,29 @@
   df = NULL,
   min_n_stratum = NULL,
   objective = NULL,
-  fpc = "unit"
+  fpc = "unit",
+  check_variance = TRUE
 ) {
   check_deff(deff)
   check_resp_rate(resp_rate)
   check_resp_rate(eligibility_rate, "eligibility_rate")
   check_eligible_per_unit(eligible_per_unit)
   check_alpha(alpha)
-  if (!is.null(df)) check_df(df)
+  if (!is.null(df)) {
+    check_df(df)
+  }
   min_n_stratum <- .resolve_min_n_stratum(min_n_stratum, frame)
 
   required_frame <- c("stratum", "N", "N_1", "cost_1", "cost_2")
   missing_frame <- setdiff(required_frame, names(frame))
   if (length(missing_frame) > 0L) {
-    stop(sprintf("free-take two-stage allocation frame must contain: %s",
-                 paste(sQuote(missing_frame), collapse = ", ")),
-         call. = FALSE)
+    stop(
+      sprintf(
+        "free-take two-stage allocation frame must contain: %s",
+        paste(sQuote(missing_frame), collapse = ", ")
+      ),
+      call. = FALSE
+    )
   }
   stratum <- as.character(frame$stratum)
   if (anyNA(stratum) || any(!nzchar(stratum)) || anyDuplicated(stratum)) {
@@ -553,17 +796,33 @@
   N_1 <- as.numeric(round(frame$N_1))
   c1 <- as.numeric(frame$cost_1)
   c2 <- as.numeric(frame$cost_2)
-  if (anyNA(c1) || any(!is.finite(c1)) || any(c1 <= 0) ||
-      anyNA(c2) || any(!is.finite(c2)) || any(c2 <= 0)) {
-    stop("'cost_1' and 'cost_2' must contain positive finite values",
-         call. = FALSE)
+  if (
+    anyNA(c1) ||
+      any(!is.finite(c1)) ||
+      any(c1 <= 0) ||
+      anyNA(c2) ||
+      any(!is.finite(c2)) ||
+      any(c2 <= 0)
+  ) {
+    stop(
+      "'cost_1' and 'cost_2' must contain positive finite values",
+      call. = FALSE
+    )
   }
   if ("cost" %in% names(frame)) {
-    stop("the per-stratum cost columns are 'cost_1' and 'cost_2'; 'cost' is the total field cost",
-         call. = FALSE)
+    stop(
+      "the per-stratum cost columns are 'cost_1' and 'cost_2'; 'cost' is the total field cost",
+      call. = FALSE
+    )
   }
-  max_weight <- if ("max_weight" %in% names(frame)) frame$max_weight else rep(NA_real_, H)
-  if (!is.numeric(max_weight)) stop("'max_weight' must be numeric", call. = FALSE)
+  max_weight <- if ("max_weight" %in% names(frame)) {
+    frame$max_weight
+  } else {
+    rep(NA_real_, H)
+  }
+  if (!is.numeric(max_weight)) {
+    stop("'max_weight' must be numeric", call. = FALSE)
+  }
   if (any(!is.na(max_weight) & (!is.finite(max_weight) | max_weight < 1))) {
     stop("'max_weight' must be >= 1 and finite when provided", call. = FALSE)
   }
@@ -592,14 +851,21 @@
   if (any(y_min > y_max + 1e-8)) {
     bad <- stratum[y_min > y_max + 1e-8]
     stop(
-      sprintf("stratum bounds and take bounds are infeasible for stratum: %s",
-              paste(bad, collapse = ", ")),
+      sprintf(
+        "stratum bounds and take bounds are infeasible for stratum: %s",
+        paste(bad, collapse = ", ")
+      ),
       call. = FALSE
     )
   }
 
   required <- .bethel_required_measures(
-    frame, measures, targets, objective, alpha, df
+    frame,
+    measures,
+    targets,
+    objective,
+    alpha,
+    df
   )
   measures <- required$measures
   target_spec <- required$target_spec
@@ -611,23 +877,35 @@
   measure_key <- .bethel_key(m_stratum, m_name)
 
   mcol <- function(name) {
-    if (name %in% names(measures)) measures[[name]] else rep(NA_real_, nrow(measures))
+    if (name %in% names(measures)) {
+      measures[[name]]
+    } else {
+      rep(NA_real_, nrow(measures))
+    }
   }
   p <- mcol("p")
   mean_value <- mcol("mean")
   var_value <- mcol("var")
   sd_value <- mcol("sd")
   for (z in list(p = p, mean = mean_value, var = var_value, sd = sd_value)) {
-    if (!is.numeric(z)) stop("measure statistics must be numeric", call. = FALSE)
+    if (!is.numeric(z)) {
+      stop("measure statistics must be numeric", call. = FALSE)
+    }
   }
   has_p <- !is.na(p)
   has_mean <- !is.na(mean_value)
   has_var <- !is.na(var_value)
   has_sd <- !is.na(sd_value)
-  if (any(!((has_p & !has_mean & !has_var & !has_sd) |
-            (!has_p & has_mean & xor(has_var, has_sd))))) {
-    stop("each measure row must specify either 'p', or 'mean' and exactly one of 'var'/'sd'",
-         call. = FALSE)
+  if (
+    any(
+      !((has_p & !has_mean & !has_var & !has_sd) |
+        (!has_p & has_mean & xor(has_var, has_sd)))
+    )
+  ) {
+    stop(
+      "each measure row must specify either 'p', or 'mean' and exactly one of 'var'/'sd'",
+      call. = FALSE
+    )
   }
   if (any(has_p & (!is.finite(p) | p < 0 | p > 1))) {
     stop("'p' must contain values in [0, 1]", call. = FALSE)
@@ -635,14 +913,29 @@
   if (any(has_mean & !is.finite(mean_value))) {
     stop("'mean' must contain finite values", call. = FALSE)
   }
-  if (any(has_var & (!is.finite(var_value) | var_value < 0)) ||
-      any(has_sd & (!is.finite(sd_value) | sd_value < 0))) {
-    stop("'var' and 'sd' must contain non-negative finite values", call. = FALSE)
+  if (
+    any(has_var & (!is.finite(var_value) | var_value < 0)) ||
+      any(has_sd & (!is.finite(sd_value) | sd_value < 0))
+  ) {
+    stop(
+      "'var' and 'sd' must contain non-negative finite values",
+      call. = FALSE
+    )
   }
   mean_norm <- ifelse(has_p, p, mean_value)
   var_norm <- ifelse(has_p, p * (1 - p), ifelse(has_var, var_value, sd_value^2))
-  elig_norm <- .joint_row_value("eligible_per_unit", measures, frame, eligible_per_unit)
-  scope_norm <- .joint_row_value("eligibility_rate", measures, frame, eligibility_rate)
+  elig_norm <- .joint_row_value(
+    "eligible_per_unit",
+    measures,
+    frame,
+    eligible_per_unit
+  )
+  scope_norm <- .joint_row_value(
+    "eligibility_rate",
+    measures,
+    frame,
+    eligibility_rate
+  )
   yield_norm <- scope_norm * elig_norm
   deff_norm <- .joint_row_value("deff", measures, frame, deff)
   resp_norm <- .joint_row_value("resp_rate", measures, frame, resp_rate)
@@ -657,16 +950,32 @@
     .bethel_reject_stage_rate(bad_rr, measures, frame, 2L)
   }
   icc_1 <- .bethel_stage_measure(
-    "icc_1", measures, frame, m_stratum, stratum,
-    required = TRUE, interval = c(0, 1)
+    "icc_1",
+    measures,
+    frame,
+    m_stratum,
+    stratum,
+    required = TRUE,
+    interval = c(0, 1)
   )
   vr_1 <- .bethel_stage_measure(
-    "var_ratio_1", measures, frame, m_stratum, stratum,
-    default = 1, positive = TRUE
+    "var_ratio_1",
+    measures,
+    frame,
+    m_stratum,
+    stratum,
+    default = 1,
+    positive = TRUE
   )
   rr_1 <- .bethel_stage_measure(
-    "resp_rate_1", measures, frame, m_stratum, stratum,
-    default = 1, interval = c(0, 1), positive = TRUE
+    "resp_rate_1",
+    measures,
+    frame,
+    m_stratum,
+    stratum,
+    default = 1,
+    interval = c(0, 1),
+    positive = TRUE
   )
 
   K <- length(target_spec$name)
@@ -731,24 +1040,51 @@
     domain_N_all[k] <- sum(N_k)
   }
 
-  m_mid <- 0.5 * (ft_spec$take_2_min + ft_spec$take_2_max_cont)
-  pos_var <- colSums(a_all + b_all / m_mid) > 0
+  m_lo <- ft_spec$take_2_min
+  pos_var <- colSums(a_all + b_all / m_lo) > 0 | !check_variance
   if (K > 0L && any(!pos_var[seq_len(K)])) {
-    stop(sprintf("precision constraints have no positive variance: %s",
-                 paste(target_spec$constraint[!pos_var[seq_len(K)]], collapse = ", ")),
-         call. = FALSE)
+    stop(
+      sprintf(
+        "precision constraints have no positive variance: %s",
+        paste(target_spec$constraint[!pos_var[seq_len(K)]], collapse = ", ")
+      ),
+      call. = FALSE
+    )
   }
   if (J > 0L && any(!pos_var[K + seq_len(J)])) {
-    stop(sprintf("objective components have no positive variance: %s",
-                 paste(objective_spec$component[!pos_var[K + seq_len(J)]],
-                       collapse = ", ")),
-         call. = FALSE)
+    stop(
+      sprintf(
+        "objective components have no positive variance: %s",
+        paste(
+          objective_spec$component[!pos_var[K + seq_len(J)]],
+          collapse = ", "
+        )
+      ),
+      call. = FALSE
+    )
+  }
+  out_of_range <- .variance_out_of_range(
+    pmax(abs(a_all), abs(b_all), abs(d_all), abs(e_all))
+  ) |
+    .variance_out_of_range(replace(var_all, is.na(var_all), 0))
+  .refuse_variance_range(
+    out_of_range[seq_len(K)],
+    target_spec$constraint,
+    "precision constraints"
+  )
+  if (J > 0L) {
+    .refuse_variance_range(
+      out_of_range[K + seq_len(J)],
+      objective_spec$component,
+      "objective components"
+    )
   }
 
   negligible_total <- function(k) {
     in_k <- membership[, k]
-    scale_total <- sum(abs(N[in_k] * scope_all[in_k, k] * elig_all[in_k, k] *
-                             mean_all[in_k, k]))
+    scale_total <- sum(abs(
+      N[in_k] * scope_all[in_k, k] * elig_all[in_k, k] * mean_all[in_k, k]
+    ))
     abs(total_all[k]) <= sqrt(.Machine$double.eps) * scale_total
   }
 
@@ -760,27 +1096,45 @@
       next
     }
     if (negligible_total(k)) {
-      stop(sprintf("%s is undefined for constraint '%s' with zero or negligible total",
-                   if (target_spec$metric[k] == "cv") "CV" else "relative margin of error",
-                   target_spec$constraint[k]), call. = FALSE)
+      stop(
+        sprintf(
+          "%s is undefined for constraint '%s' with zero or negligible total",
+          if (target_spec$metric[k] == "cv") {
+            "CV"
+          } else {
+            "relative margin of error"
+          },
+          target_spec$constraint[k]
+        ),
+        call. = FALSE
+      )
     }
-    scaled <- if (target_spec$metric[k] == "cv") target_spec$target[k] else
+    scaled <- if (target_spec$metric[k] == "cv") {
+      target_spec$target[k]
+    } else {
       target_spec$target[k] / q_target[k]
+    }
     Vmax[k] <- (scaled * abs(total_all[k]))^2
   }
+  .refuse_variance_range(
+    .variance_out_of_range(matrix(Vmax, 1L)),
+    target_spec$constraint,
+    "precision constraints"
+  )
 
-  ## A stratum whose take and PSU count are both fixed adds a constant to
-  ## each column. Held as its exact variance in `e`, it leaves the solver
-  ## only the free strata. A column with no free stratum, or a target the
-  ## fixed strata alone exceed, keeps its form. The exact form keeps the
-  ## original coefficients, since an assessed design may sit below a floor.
-  exact_all <- list(a = a_all, b = b_all, g = g_all, r1 = r1_all,
-                    resp = rsp_all, N = N, N_1 = N_1, fpc = fpc)
-  ## The bounds `1 <= x <= N_1`, `L_ult <= y <= N` and
-  ## `m_lo x <= y <= m_hi x` can leave a single design even when the take
-  ## limits differ, as when a sample floor fills every PSU at the largest
-  ## take.
-  m_lo <- ft_spec$take_2_min
+  ## Fixed strata are held as their exact variance in `e`. The exact form keeps
+  ## the original coefficients, as an assessed design may sit below a floor.
+  exact_all <- list(
+    a = a_all,
+    b = b_all,
+    g = g_all,
+    r1 = r1_all,
+    resp = rsp_all,
+    N = N,
+    N_1 = N_1,
+    fpc = fpc
+  )
+  ## The bounds can leave a single design even when the take limits differ.
   m_hi <- ft_spec$take_2_max_cont
   same <- function(lo, hi) abs(hi - lo) <= 1e-12 * pmax(abs(hi), 1)
   x_fix <- pmin(N_1, N / m_lo)
@@ -789,8 +1143,11 @@
     same(pmax(L_ult, m_lo * x_fix), y_fix)
   if (any(fixed)) {
     at_fix <- .freetake_terms(exact_all, x_fix, y_fix)
-    fold <- colSums(a_all[!fixed, , drop = FALSE] +
-                      b_all[!fixed, , drop = FALSE]) > 0
+    fold <- colSums(
+      a_all[!fixed, , drop = FALSE] +
+        b_all[!fixed, , drop = FALSE]
+    ) >
+      0
     fold[seq_len(K)] <- fold[seq_len(K)] &
       Vmax - colSums(at_fix[fixed, seq_len(K), drop = FALSE]) > 0
     for (mat in c("a_all", "b_all", "d_all", "g_all")) {
@@ -811,17 +1168,27 @@
   if (J > 0L) {
     for (j in seq_len(J)) {
       if (negligible_total(K + j)) {
-        stop(sprintf("the objective is undefined for component '%s' with zero or negligible total",
-                     objective_spec$component[j]), call. = FALSE)
+        stop(
+          sprintf(
+            "the objective is undefined for component '%s' with zero or negligible total",
+            objective_spec$component[j]
+          ),
+          call. = FALSE
+        )
       }
     }
     total_obj <- total_all[K + seq_len(J)]
     priority <- objective_spec$priority
-    w_obj <- priority / total_obj^2
     a_obj <- a_all[, K + seq_len(J), drop = FALSE]
     b_obj <- b_all[, K + seq_len(J), drop = FALSE]
     d_obj <- d_all[, K + seq_len(J), drop = FALSE]
     e_obj <- e_all[, K + seq_len(J), drop = FALSE]
+    .refuse_relative_range(
+      pmax(abs(a_obj), abs(b_obj), abs(d_obj), abs(e_obj)),
+      total_obj,
+      objective_spec$component
+    )
+    weighted <- function(v) as.numeric(.relative_to(v, total_obj) %*% priority)
     objective_part <- list(
       component = objective_spec$component,
       name = objective_spec$name,
@@ -834,17 +1201,22 @@
       b_mat = b_obj,
       d_mat = d_obj,
       e_mat = e_obj,
-      a_h = as.numeric(a_obj %*% w_obj),
-      b_h = as.numeric(b_obj %*% w_obj),
-      d_h = as.numeric(d_obj %*% w_obj),
-      e_h = as.numeric(e_obj %*% w_obj),
-      E0 = sum(e_obj %*% w_obj),
+      a_h = weighted(a_obj),
+      b_h = weighted(b_obj),
+      d_h = weighted(d_obj),
+      e_h = weighted(e_obj),
+      E0 = sum(weighted(e_obj)),
       exact = exact_cols(K + seq_len(J)),
       spec = objective_spec$objective
     )
-    if (sum(objective_part$a_h + objective_part$b_h / m_mid) <= 0) {
-      stop("the objective has no positive-priority component with positive variance",
-           call. = FALSE)
+    if (
+      check_variance &&
+        sum(objective_part$a_h + objective_part$b_h / m_lo) <= 0
+    ) {
+      stop(
+        "the objective has no positive-priority component with positive variance",
+        call. = FALSE
+      )
     }
   }
 
@@ -891,8 +1263,13 @@
     resp_hk = resp_all[, seq_len(K), drop = FALSE],
     elig_hk = elig_all[, seq_len(K), drop = FALSE],
     scope_hk = scope_all[, seq_len(K), drop = FALSE],
-    rates = .joint_rates_table(measures, m_stratum, resp_norm, scope_norm,
-                               matrix(rr_1, ncol = 1L)),
+    rates = .joint_rates_table(
+      measures,
+      m_stratum,
+      resp_norm,
+      scope_norm,
+      matrix(rr_1, ncol = 1L)
+    ),
     frame = frame,
     measures = measures,
     targets = target_spec$targets
@@ -900,14 +1277,6 @@
 }
 
 #' Each stratum's free-take variance in each column, with no cancellation
-#'
-#' The solver's form `a / x + b / y - d (y / x) - e` subtracts the
-#' correction from the gross terms. Here each correction is the share it
-#' leaves, a product of exact differences: under the ultimate-unit
-#' correction `(a / x + b / y)` times `1 - r1 resp y / N`, and under the
-#' stage correction the between-PSU term `g / x` times `1 - r1 x / N_1` and
-#' the within-PSU term `b / y` times `1 - resp (N_1 y) / (N x)`. A census
-#' term is exactly zero, and the remainder of a PSU census survives.
 #' @keywords internal
 #' @noRd
 .freetake_terms <- function(ex, x, y) {
@@ -915,8 +1284,10 @@
     ex$a / x + ex$b / y
   } else if (identical(ex$fpc, "stage")) {
     between <- .fpc_remaining(x, ex$N_1, ex$r1)
-    within <- pmax((ex$N * x - ex$N_1 * y) / (ex$N * x) * ex$resp +
-                     (1 - ex$resp), 0)
+    within <- pmax(
+      (ex$N * x - ex$N_1 * y) / (ex$N * x) * ex$resp + (1 - ex$resp),
+      0
+    )
     ex$g / x * between + ex$b / y * within
   } else {
     (ex$a / x + ex$b / y) * .fpc_remaining(y, ex$N, ex$r1 * ex$resp)
@@ -928,8 +1299,10 @@
 #' @noRd
 .freetake_var <- function(a, b, d, e, x, y) {
   m <- y / x
-  v <- drop(crossprod(a, 1 / x)) + drop(crossprod(b, 1 / y)) -
-    drop(crossprod(d, m)) - colSums(e)
+  v <- drop(crossprod(a, 1 / x)) +
+    drop(crossprod(b, 1 / y)) -
+    drop(crossprod(d, m)) -
+    colSums(e)
   scale <- pmax(
     abs(drop(crossprod(a, 1 / x))) + abs(drop(crossprod(b, 1 / y))),
     abs(drop(crossprod(d, m))) + abs(colSums(e))
@@ -943,12 +1316,27 @@
 #' @keywords internal
 #' @noRd
 .freetake_solve_core <- function(
-  a, b, d, e, Vmax, c1, c2, N1, N, L_ult, m_min, m_max,
-  constraint_ids, control = .bethel_control(), accept = NULL
+  a,
+  b,
+  d,
+  e,
+  Vmax,
+  c1,
+  c2,
+  N1,
+  N,
+  L_ult,
+  m_min,
+  m_max,
+  constraint_ids,
+  control = .bethel_control(),
+  accept = NULL
 ) {
   H <- length(c1)
   K <- ncol(a)
-  if (is.null(accept)) accept <- rep((1 + control$tolerance)^2 - 1, K)
+  if (is.null(accept)) {
+    accept <- rep((1 + control$tolerance)^2 - 1, K)
+  }
 
   eval_at_xy <- function(A_h, B_h, D_h, c1_s, c2_s) {
     x <- numeric(H)
@@ -956,8 +1344,16 @@
     val <- 0
     for (h in seq_len(H)) {
       res <- .freetake_stratum_min(
-        c1_s[h], c2_s[h], A_h[h], B_h[h], D_h[h],
-        N1[h], N[h], L_ult[h], m_min[h], m_max[h]
+        c1_s[h],
+        c2_s[h],
+        A_h[h],
+        B_h[h],
+        D_h[h],
+        N1[h],
+        N[h],
+        L_ult[h],
+        m_min[h],
+        m_max[h]
       )
       x[h] <- res$x
       y[h] <- res$y
@@ -968,10 +1364,17 @@
 
   infeasible <- integer(0)
   for (k in seq_len(K)) {
-    res_min <- eval_at_xy(a[, k], b[, k], d[, k], rep(1e-30, H), rep(1e-30, H))
-    vk_min <- .freetake_var(a[, k, drop = FALSE], b[, k, drop = FALSE],
-                            d[, k, drop = FALSE], e[, k, drop = FALSE],
-                            res_min$x, res_min$y)
+    ## A cost negligible against the row's own coefficients, in their unit.
+    tiny <- 1e-30 * max(abs(c(a[, k], b[, k], d[, k])), .Machine$double.xmin)
+    res_min <- eval_at_xy(a[, k], b[, k], d[, k], rep(tiny, H), rep(tiny, H))
+    vk_min <- .freetake_var(
+      a[, k, drop = FALSE],
+      b[, k, drop = FALSE],
+      d[, k, drop = FALSE],
+      e[, k, drop = FALSE],
+      res_min$x,
+      res_min$y
+    )
     if (vk_min > Vmax[k] * (1 + accept[k])) {
       infeasible <- c(infeasible, k)
     }
@@ -995,6 +1398,7 @@
       y = min_cost_pt$y,
       cost = sum(c1 * min_cost_pt$x + c2 * min_cost_pt$y),
       lambda = numeric(K),
+      lambda_unit = numeric(K),
       iterations = 0L,
       primal_residual = max(0, max(v_lo / Vmax - 1)),
       relative_duality_gap = 0,
@@ -1007,7 +1411,9 @@
 
   m_ref <- sqrt(m_min * m_max)
   cost_scale <- stats::median(c1 + c2 * m_ref)
-  if (!is.finite(cost_scale) || cost_scale <= 0) cost_scale <- 1
+  if (!is.finite(cost_scale) || cost_scale <= 0) {
+    cost_scale <- 1
+  }
   c1_s <- c1 / cost_scale
   c2_s <- c2 / cost_scale
   a_s <- sweep(a, 2L, Vmax, "/")
@@ -1030,14 +1436,24 @@
   for (k in seq_len(K)) {
     res_k <- function(lk) {
       pt <- eval_at_xy(a_s[, k] * lk, b_s[, k] * lk, d_s[, k] * lk, c1_s, c2_s)
-      .freetake_var(a_s[, k, drop = FALSE], b_s[, k, drop = FALSE],
-                    d_s[, k, drop = FALSE], e_s[, k, drop = FALSE],
-                    pt$x, pt$y) - 1
+      .freetake_var(
+        a_s[, k, drop = FALSE],
+        b_s[, k, drop = FALSE],
+        d_s[, k, drop = FALSE],
+        e_s[, k, drop = FALSE],
+        pt$x,
+        pt$y
+      ) -
+        1
     }
-    if (res_k(0) <= 1e-8) next
+    if (res_k(0) <= 1e-8) {
+      next
+    }
     hi <- 1
     for (i in seq_len(60L)) {
-      if (res_k(hi) <= 0) break
+      if (res_k(hi) <= 0) {
+        break
+      }
       hi <- hi * 10
     }
     if (is.finite(hi) && res_k(hi) <= 0) {
@@ -1051,7 +1467,9 @@
   cache_lam <- NULL
   cache_res <- NULL
   get_eval <- function(lam) {
-    if (!is.null(cache_lam) && identical(lam, cache_lam)) return(cache_res)
+    if (!is.null(cache_lam) && identical(lam, cache_lam)) {
+      return(cache_res)
+    }
     cache_lam <<- lam
     cache_res <<- dual_eval(lam)
     cache_res
@@ -1091,11 +1509,26 @@
   dual_cost <- ev$dual * cost_scale
   dual_par <- opt$par
   lambda_unscaled <- opt$par * cost_scale / Vmax
+  lambda_unit <- opt$par * cost_scale
   v_now <- .freetake_var(a, b, d, e, x, y)
   resid_rel <- v_now / Vmax - 1
   fixed <- function(m) {
-    .freetake_fixed_solve(a, b, d, e, Vmax, c1, c2, N1, N, L_ult, m,
-                          constraint_ids, control, accept)
+    .freetake_fixed_solve(
+      a,
+      b,
+      d,
+      e,
+      Vmax,
+      c1,
+      c2,
+      N1,
+      N,
+      L_ult,
+      m,
+      constraint_ids,
+      control,
+      accept
+    )
   }
   adopt <- function(s) {
     x <<- s$x
@@ -1103,9 +1536,10 @@
     primal_cost <<- s$cost
     resid_rel <<- .freetake_var(a, b, d, e, x, y) / Vmax - 1
     lambda_unscaled <<- s$lambda
-    multiplier <<- s$multiplier
+    lambda_unit <<- s$lambda_unit
+    fixed_unit <<- s$restart_unit
   }
-  multiplier <- NULL
+  fixed_unit <- NULL
   if (any(resid_rel > accept)) {
     s <- fixed(pmin(pmax(y / x, m_min), m_max))
     if (!is.null(s)) adopt(s)
@@ -1125,17 +1559,25 @@
     return(list(
       classification = "failed",
       converged = FALSE,
-      message = sprintf("continuous free-take solver failed feasibility (max residual %.3e)",
-                        max(resid_rel))
+      message = sprintf(
+        "continuous free-take solver failed feasibility (max residual %.3e)",
+        max(resid_rel)
+      )
     ))
   }
 
   ## Any lambda >= 0 bounds the cost, so this restart can only tighten it.
-  if (!(gap_of(primal_cost) <= control$kkt_tolerance) &&
-      length(multiplier) == K && all(is.finite(multiplier))) {
-    lam_fix <- pmax(0, multiplier * Vmax / cost_scale)
+  if (
+    !(gap_of(primal_cost) <= control$kkt_tolerance) &&
+      length(fixed_unit) == K &&
+      all(is.finite(fixed_unit))
+  ) {
+    lam_fix <- pmax(0, fixed_unit / cost_scale)
     opt3 <- stats::optim(
-      par = lam_fix, fn = fn, gr = gr, method = "L-BFGS-B",
+      par = lam_fix,
+      fn = fn,
+      gr = gr,
+      method = "L-BFGS-B",
       lower = rep(0, K),
       control = list(maxit = control$max_iterations, factr = 1, pgtol = 1e-14)
     )
@@ -1149,7 +1591,8 @@
   }
 
   rel_gap <- gap_of(primal_cost)
-  certified <- is.finite(dual_cost) && rel_gap >= -1e-6 &&
+  certified <- is.finite(dual_cost) &&
+    rel_gap >= -1e-6 &&
     rel_gap <= control$kkt_tolerance
   list(
     classification = if (certified) "optimal" else "feasible",
@@ -1158,12 +1601,13 @@
     y = y,
     cost = primal_cost,
     lambda = lambda_unscaled,
+    lambda_unit = lambda_unit,
     iterations = as.integer(opt$counts[["function"]]),
     convergence_code = as.integer(opt$convergence),
     primal_residual = max(0, max(resid_rel)),
     relative_duality_gap = rel_gap,
     dual_value = dual_cost,
-    dual_lambda = dual_par * cost_scale / Vmax,
+    dual_lambda_unit = dual_par * cost_scale,
     message = if (certified) {
       "optimal free-take two-stage allocation"
     } else {
@@ -1180,32 +1624,66 @@
 #' Solve the convex free-take problem at fixed per-stratum takes
 #' @keywords internal
 #' @noRd
-.freetake_fixed_solve <- function(a, b, d, e, Vmax, c1, c2, N1, N, L_ult, m,
-                                  constraint_ids, control, accept) {
+.freetake_fixed_solve <- function(
+  a,
+  b,
+  d,
+  e,
+  Vmax,
+  c1,
+  c2,
+  N1,
+  N,
+  L_ult,
+  m,
+  constraint_ids,
+  control,
+  accept
+) {
   A_fix <- a + sweep(b, 1L, m, "/")
   bound_fix <- Vmax + colSums(sweep(d, 1L, m, "*") + e)
   c_fix <- c1 + c2 * m
   lo_fix <- pmax(1, L_ult / m)
   hi_fix <- pmin(N1, N / m)
   A_fix[A_fix < 0 & A_fix > -1e-12 * max(abs(A_fix))] <- 0
-  if (any(!is.finite(A_fix)) || any(A_fix < 0) ||
-      any(!is.finite(bound_fix)) || any(bound_fix <= 0) ||
-      any(lo_fix > hi_fix)) {
+  if (
+    any(!is.finite(A_fix)) ||
+      any(A_fix < 0) ||
+      any(!is.finite(bound_fix)) ||
+      any(bound_fix <= 0) ||
+      any(lo_fix > hi_fix)
+  ) {
     return(NULL)
   }
   sol <- .bethel_solve(
-    A_fix, bound_fix, c_fix, lo_fix, hi_fix,
-    control = control, constraint_ids = constraint_ids,
+    A_fix,
+    bound_fix,
+    c_fix,
+    lo_fix,
+    hi_fix,
+    control = control,
+    constraint_ids = constraint_ids,
     accept = pmax(0, Vmax * accept / bound_fix)
   )
   ## An uncertified design still serves, checked against Vmax, not bound_fix.
   x <- sol$allocation
-  if (is.null(x)) return(NULL)
+  if (is.null(x)) {
+    return(NULL)
+  }
   x <- pmin(x * max(1, colSums(A_fix / x) / bound_fix), hi_fix)
   resid <- .freetake_var(a, b, d, e, x, x * m) / Vmax - 1
-  if (any(resid > accept + 1e-7)) return(NULL)
-  list(m = m, x = x, y = x * m, cost = sum(c_fix * x), lambda = sol$lambda,
-       multiplier = sol$cost_scale * sol$lambda_scaled / bound_fix)
+  if (any(resid > accept + 1e-7)) {
+    return(NULL)
+  }
+  list(
+    m = m,
+    x = x,
+    y = x * m,
+    cost = sum(c_fix * x),
+    lambda = sol$lambda,
+    lambda_unit = sol$lambda_cost * (Vmax / sol$lambda_scale),
+    restart_unit = sol$cost_scale * sol$lambda_scaled * (Vmax / bound_fix)
+  )
 }
 
 #' Improve a free-take incumbent by coordinate search over the takes
@@ -1217,12 +1695,16 @@
   cost_of <- function(s) if (is.null(s)) Inf else s$cost
   best <- NULL
   for (m0 in list(m_start, m_max, sqrt(m_min * m_max))) {
-    if (is.null(m0)) next
+    if (is.null(m0)) {
+      next
+    }
     s <- fixed(m0)
     if (cost_of(s) < cost_of(best)) best <- s
   }
   free <- which(m_max - m_min > 1e-12 * m_max)
-  if (is.null(best) || !length(free)) return(best)
+  if (is.null(best) || !length(free)) {
+    return(best)
+  }
   for (pass in seq_len(4L)) {
     before <- best$cost
     for (h in free) {
@@ -1235,7 +1717,9 @@
       sols <- lapply(grid, at)
       vals <- vapply(sols, cost_of, 1)
       j <- which.min(vals)
-      if (vals[j] < best$cost) best <- sols[[j]]
+      if (vals[j] < best$cost) {
+        best <- sols[[j]]
+      }
       o <- stats::optimize(
         function(lt) min(cost_of(at(exp(lt))), .Machine$double.xmax),
         log(grid[c(max(1L, j - 1L), min(9L, j + 1L))]),
@@ -1275,8 +1759,18 @@
 #' Cost breaks equal objective values.
 #' @keywords internal
 #' @noRd
-.freetake_stratum_obj_min <- function(c1, c2, A, B, D, N1, N, L_ult,
-                                      m_min, m_max) {
+.freetake_stratum_obj_min <- function(
+  c1,
+  c2,
+  A,
+  B,
+  D,
+  N1,
+  N,
+  L_ult,
+  m_min,
+  m_max
+) {
   pt <- .freetake_stratum_obj_points(B, D, N1, N, L_ult, m_min, m_max)
   x <- pt$x
   y <- pt$y
@@ -1301,12 +1795,28 @@
   base <- NULL
   if (K > 0L) {
     base <- .freetake_solve_core(
-      prob$a, prob$b, prob$d, prob$e, prob$Vmax,
-      prob$c1, prob$c2, prob$N_1, prob$N, prob$L_ult, m_min, m_max,
-      prob$constraint_ids, control = control
+      prob$a,
+      prob$b,
+      prob$d,
+      prob$e,
+      prob$Vmax,
+      prob$c1,
+      prob$c2,
+      prob$N_1,
+      prob$N,
+      prob$L_ult,
+      m_min,
+      m_max,
+      prob$constraint_ids,
+      control = control
     )
     if (identical(base$classification, "infeasible")) {
-      return(list(early = list(status = "infeasible_targets", infeasible = base$infeasible)))
+      return(list(
+        early = list(
+          status = "infeasible_targets",
+          infeasible = base$infeasible
+        )
+      ))
     }
     if (!base$classification %in% c("optimal", "feasible")) {
       return(list(early = list(status = "failed", message = base$message)))
@@ -1318,8 +1828,16 @@
     base_y <- numeric(H)
     for (h in seq_len(H)) {
       pt <- .freetake_stratum_min(
-        prob$c1[h], prob$c2[h], 0, 0, 0,
-        prob$N_1[h], prob$N[h], prob$L_ult[h], m_min[h], m_max[h]
+        prob$c1[h],
+        prob$c2[h],
+        0,
+        0,
+        0,
+        prob$N_1[h],
+        prob$N[h],
+        prob$L_ult[h],
+        m_min[h],
+        m_max[h]
       )
       base_x[h] <- pt$x
       base_y[h] <- pt$y
@@ -1331,36 +1849,58 @@
     ## The solve accepts each target within acc of its variance, so a bound
     ## from the nominal dual gives back the multipliers' share of that slack.
     acc <- (1 + control$tolerance)^2 - 1
-    exact <- K == 0L || is.null(base$dual_lambda)
+    dual_price <- base$dual_lambda_unit
+    exact <- K == 0L || is.null(dual_price)
     cost_bound <- if (exact) {
       cost_min
-    } else if (length(base$dual_lambda) == K && all(is.finite(base$dual_lambda))) {
-      base$dual_value - sum(pmax(base$dual_lambda, 0) * prob$Vmax * acc)
+    } else if (length(dual_price) == K && all(is.finite(dual_price))) {
+      base$dual_value - sum(pmax(dual_price, 0) * acc)
     } else {
       -Inf
     }
     if (budget < cost_bound - budget_tol) {
-      return(list(early = list(
-        status = "unaffordable",
-        cost_min = cost_bound,
-        shortfall = cost_bound - budget,
-        exact = exact
-      )))
+      return(list(
+        early = list(
+          status = "unaffordable",
+          cost_min = cost_bound,
+          shortfall = cost_bound - budget,
+          exact = exact
+        )
+      ))
     }
     relaxed <- if (!exact) {
       .freetake_solve_core(
-        prob$a, prob$b, prob$d, prob$e, prob$Vmax * (1 + acc),
-        prob$c1, prob$c2, prob$N_1, prob$N, prob$L_ult, m_min, m_max,
-        prob$constraint_ids, control = control, accept = rep(0, K)
+        prob$a,
+        prob$b,
+        prob$d,
+        prob$e,
+        prob$Vmax * (1 + acc),
+        prob$c1,
+        prob$c2,
+        prob$N_1,
+        prob$N,
+        prob$L_ult,
+        m_min,
+        m_max,
+        prob$constraint_ids,
+        control = control,
+        accept = rep(0, K)
       )
     }
     fits <- !is.null(relaxed$x) &&
       cost_at(relaxed$x, relaxed$y) <= budget + budget_tol &&
-      all(.freetake_var(prob$a, prob$b, prob$d, prob$e, relaxed$x, relaxed$y) <=
-            prob$Vmax * (1 + acc))
+      all(
+        .freetake_var(prob$a, prob$b, prob$d, prob$e, relaxed$x, relaxed$y) <=
+          prob$Vmax * (1 + acc)
+      )
     if (!fits) {
-      return(list(early = list(status = "unknown", cost_min = cost_min,
-                               cost_bound = cost_bound)))
+      return(list(
+        early = list(
+          status = "unknown",
+          cost_min = cost_min,
+          cost_bound = cost_bound
+        )
+      ))
     }
     base_x <- relaxed$x
     base_y <- relaxed$y
@@ -1370,14 +1910,24 @@
   ## the budget. Better designs are bought within the larger of the two.
   b_eff <- .budget_room(budget, cost_min)
 
-  list(base = base, x = base_x, y = base_y, cost_min = cost_min,
-       budget_tol = budget_tol, b_eff = b_eff)
+  list(
+    base = base,
+    x = base_x,
+    y = base_y,
+    cost_min = cost_min,
+    budget_tol = budget_tol,
+    b_eff = b_eff
+  )
 }
 
 #' Solve the fixed-budget continuous free-take 2-stage problem by epsilon-constraint
 #' @keywords internal
 #' @noRd
-.freetake_budget_solve_continuous <- function(prob, budget, control = .bethel_control()) {
+.freetake_budget_solve_continuous <- function(
+  prob,
+  budget,
+  control = .bethel_control()
+) {
   H <- prob$H
   K <- prob$K
   obj <- prob$objective
@@ -1392,7 +1942,9 @@
   cost_at <- function(x, y) sum(prob$c1 * x + prob$c2 * y)
 
   opening <- .freetake_budget_open(prob, budget, control)
-  if (!is.null(opening$early)) return(opening$early)
+  if (!is.null(opening$early)) {
+    return(opening$early)
+  }
   base <- opening$base
   base_x <- opening$x
   base_y <- opening$y
@@ -1404,9 +1956,16 @@
   up_y <- numeric(H)
   for (h in seq_len(H)) {
     pt <- .freetake_stratum_obj_min(
-      prob$c1[h], prob$c2[h],
-      obj$a_h[h], obj$b_h[h], obj$d_h[h],
-      prob$N_1[h], prob$N[h], prob$L_ult[h], m_min[h], m_max[h]
+      prob$c1[h],
+      prob$c2[h],
+      obj$a_h[h],
+      obj$b_h[h],
+      obj$d_h[h],
+      prob$N_1[h],
+      prob$N[h],
+      prob$L_ult[h],
+      m_min[h],
+      m_max[h]
     )
     up_x[h] <- pt$x
     up_y[h] <- pt$y
@@ -1414,10 +1973,11 @@
   cost_max <- cost_at(up_x, up_y)
   q_hi <- Q_at(base_x, base_y)
   q_lo <- Q_at(up_x, up_y)
-  up_meets <- K == 0L || all(
-    .freetake_var(prob$a, prob$b, prob$d, prob$e, up_x, up_y) <=
-      prob$Vmax * (1 + control$tolerance)^2
-  )
+  up_meets <- K == 0L ||
+    all(
+      .freetake_var(prob$a, prob$b, prob$d, prob$e, up_x, up_y) <=
+        prob$Vmax * (1 + control$tolerance)^2
+    )
 
   if (up_meets && cost_max <= b_eff) {
     return(list(
@@ -1444,21 +2004,48 @@
 
   solve_at <- function(qb) {
     .freetake_solve_core(
-      a_ext, b_ext, d_ext, e_ext, c(prob$Vmax, qb),
-      prob$c1, prob$c2, prob$N_1, prob$N, prob$L_ult, m_min, m_max,
-      ids_ext, control = control, accept = accept_ext
+      a_ext,
+      b_ext,
+      d_ext,
+      e_ext,
+      c(prob$Vmax, qb),
+      prob$c1,
+      prob$c2,
+      prob$N_1,
+      prob$N,
+      prob$L_ult,
+      m_min,
+      m_max,
+      ids_ext,
+      control = control,
+      accept = accept_ext
     )
   }
   finish <- function(s, qb, lower = NULL, binding = TRUE, iterations = 0L) {
-    dl <- s$dual_lambda
-    mu <- if (length(dl) == K + 1L && all(is.finite(dl))) dl[K + 1L] else NA_real_
+    ## Duals per unit of each row's ceiling, `qb` for the objective. The bound
+    ## stays in those units, so a tiny `qb` never divides the dual.
+    du <- s$dual_lambda_unit
+    objective_dual <- if (length(du) == K + 1L && all(is.finite(du))) {
+      du[K + 1L]
+    } else {
+      NA_real_
+    }
     value <- Q_at(s$x, s$y)
-    if (is.null(lower) && isTRUE(mu > 0) && isTRUE(is.finite(s$dual_value))) {
-      slack <- sum(dl[seq_len(K)] * prob$Vmax * accept_ext[seq_len(K)])
-      lower <- qb + (s$dual_value - max(budget, s$cost) - slack) / mu
+    if (
+      is.null(lower) &&
+        isTRUE(objective_dual > 0) &&
+        isTRUE(is.finite(s$dual_value))
+    ) {
+      slack <- sum(du[seq_len(K)] * accept_ext[seq_len(K)])
+      residual <- s$dual_value - max(budget, s$cost) - slack
+      lower <- qb * (1 + residual / objective_dual)
     }
     if (!is.null(lower) && is.finite(lower)) {
-      lower <- if (lower > value + 1e-9 * abs(value)) NULL else min(lower, value)
+      lower <- if (lower > value + 1e-9 * abs(value)) {
+        NULL
+      } else {
+        min(lower, value)
+      }
     }
     gap <- if (is.null(lower) || !is.finite(lower)) {
       NA_real_
@@ -1469,14 +2056,21 @@
     }
     obj_mult <- s$lambda[K + 1L]
     list(
-      status = if (is.finite(gap) && gap <= control$kkt_tolerance) "optimal"
-        else "feasible",
+      status = if (is.finite(gap) && gap <= control$kkt_tolerance) {
+        "optimal"
+      } else {
+        "feasible"
+      },
       x = s$x,
       y = s$y,
       solved = s,
       lambda = s$lambda[seq_len(K)],
       objective_multiplier = obj_mult,
-      budget_sensitivity = if (is.na(obj_mult) || obj_mult <= 0) NA_real_ else -1 / obj_mult,
+      budget_sensitivity = if (is.na(obj_mult) || obj_mult <= 0) {
+        NA_real_
+      } else {
+        -1 / obj_mult
+      },
       objective_bound = qb,
       objective_lower_bound = lower %||% NA_real_,
       objective_gap = gap,
@@ -1487,28 +2081,38 @@
     )
   }
 
-  s_base <- list(x = base_x, y = base_y, cost = cost_min,
-                 lambda = rep(NA_real_, K + 1L))
+  s_base <- list(
+    x = base_x,
+    y = base_y,
+    cost = cost_min,
+    lambda = rep(NA_real_, K + 1L)
+  )
   best <- NULL
   fallback <- function(iterations = 0L) {
-    if (is.null(best)) finish(s_base, q_hi, binding = FALSE) else
+    if (is.null(best)) {
+      finish(s_base, q_hi, binding = FALSE)
+    } else {
       finish(best$s, best$q, iterations = iterations)
+    }
   }
   span <- q_hi - q_lo
-  if (!(span > 0)) return(fallback())
+  if (!(span > 0)) {
+    return(fallback())
+  }
 
   bracket_lo <- q_lo + 1e-10 * span
   residual <- function(qb) {
     s <- solve_at(qb)
-    if (!s$classification %in% c("optimal", "feasible")) return(NA_real_)
+    if (!s$classification %in% c("optimal", "feasible")) {
+      return(NA_real_)
+    }
     if (s$cost <= b_eff && (is.null(best) || qb < best$q)) {
       best <<- list(q = qb, s = s)
     }
     s$cost - budget
   }
-  ## Near a zero floor the core can fail at the tightest objective. The
-  ## minimum cost does not rise as the bound loosens, so a failed start is
-  ## raised, never treated as the answer.
+  ## Near a zero floor the core can fail at the tightest objective. Minimum
+  ## cost does not rise as the bound loosens, so a failed start is raised.
   f_lo <- residual(bracket_lo)
   while (is.na(f_lo) && bracket_lo < q_lo + 0.1 * span) {
     bracket_lo <- q_lo + 10 * (bracket_lo - q_lo)
@@ -1516,27 +2120,40 @@
   }
   s_lo <- best
   if (!is.na(f_lo) && f_lo <= 0) {
-    return(finish(s_lo$s, bracket_lo, lower = if (up_meets) q_lo,
-                  binding = FALSE))
+    return(finish(
+      s_lo$s,
+      bracket_lo,
+      lower = if (up_meets) q_lo,
+      binding = FALSE
+    ))
   }
   f_hi <- residual(q_hi)
-  if (is.na(f_lo) || is.na(f_hi)) return(fallback())
+  if (is.na(f_lo) || is.na(f_hi)) {
+    return(fallback())
+  }
   if (f_hi >= 0) {
-    if (f_hi > budget_tol) return(fallback())
+    if (f_hi > budget_tol) {
+      return(fallback())
+    }
     objective_bound <- q_hi
     root_iterations <- 0L
   } else {
     root <- stats::uniroot(
-      residual, interval = c(bracket_lo, q_hi),
-      f.lower = f_lo, f.upper = f_hi,
-      tol = span * 1e-12, maxiter = 1000L
+      residual,
+      interval = c(bracket_lo, q_hi),
+      f.lower = f_lo,
+      f.upper = f_hi,
+      tol = span * 1e-12,
+      maxiter = 1000L
     )
     objective_bound <- root$root
     root_iterations <- root$iter
   }
   solved <- solve_at(objective_bound)
-  if (!solved$classification %in% c("optimal", "feasible") ||
-        solved$cost > b_eff) {
+  if (
+    !solved$classification %in% c("optimal", "feasible") ||
+      solved$cost > b_eff
+  ) {
     return(fallback(root_iterations))
   }
   finish(solved, objective_bound, iterations = root_iterations)
@@ -1566,8 +2183,10 @@
     ok <- lo <= hi
     if (!any(ok)) {
       stop(
-        sprintf("no integer (n_1, take_2) satisfies the bounds for stratum '%s'",
-                prob$stratum_ids[h]),
+        sprintf(
+          "no integer (n_1, take_2) satisfies the bounds for stratum '%s'",
+          prob$stratum_ids[h]
+        ),
         call. = FALSE
       )
     }
@@ -1591,7 +2210,11 @@
     for (k in seq_len(K)) {
       A_b <- prob$a[owner, k] + prob$b[owner, k] / m_vec
       B_b <- -prob$d[owner, k] * m_vec - prob$e[owner, k]
-      B_min_h <- vapply(seq_len(H), function(h) min(B_b[owner == h]), numeric(1L))
+      B_min_h <- vapply(
+        seq_len(H),
+        function(h) min(B_b[owner == h]),
+        numeric(1L)
+      )
       denom_k <- prob$Vmax[k] * accept_mult - sum(B_min_h)
       denom[k] <- denom_k
       ## As for a fixed take: the search's own 1 + 1e-9 must not stack on
@@ -1608,7 +2231,11 @@
     obj <- prob$objective
     A_obj <- obj$a_h[owner] + obj$b_h[owner] / m_vec
     B_obj <- -obj$d_h[owner] * m_vec - obj$e_h[owner]
-    B_min_h <- vapply(seq_len(H), function(h) min(B_obj[owner == h]), numeric(1L))
+    B_min_h <- vapply(
+      seq_len(H),
+      function(h) min(B_obj[owner == h]),
+      numeric(1L)
+    )
     obj_o0 <- B_obj - B_min_h[owner]
     obj_o2 <- pmax(0, A_obj)
     obj_offset <- sum(B_min_h)
@@ -1632,37 +2259,63 @@
 #' Exact integer `(n_1, take_2)` global search for minimum-cost mode
 #' @keywords internal
 #' @noRd
-.freetake_whole_targets <- function(prob, control, max_nodes, gap,
-                                    lambda_cont = NULL) {
+.freetake_whole_targets <- function(
+  prob,
+  control,
+  max_nodes,
+  gap,
+  lambda_cont = NULL
+) {
   bt <- .freetake_branch_table(prob, control$tolerance)
   B <- length(bt$owner)
   K <- prob$K
   q <- .whole_problem(
-    o1 = bt$cost, o2 = 0,
-    g1 = matrix(0, B, K), g2 = bt$g2,
-    lo = bt$lo, hi = bt$hi,
-    owner = bt$owner, o0 = 0, g0 = bt$g0
+    o1 = bt$cost,
+    o2 = 0,
+    g1 = matrix(0, B, K),
+    g2 = bt$g2,
+    lo = bt$lo,
+    hi = bt$hi,
+    owner = bt$owner,
+    o0 = 0,
+    g0 = bt$g0
   )
   lam_hint <- if (!is.null(lambda_cont) && length(lambda_cont) == K) {
     lambda_cont * bt$denom
   }
   grain <- .menu_grain(c(prob$c1, prob$c2))
-  r <- .whole_search(q, grain = grain, max_nodes = max_nodes, gap = gap,
-                     lambda = lam_hint)
+  r <- .whole_search(
+    q,
+    grain = grain,
+    max_nodes = max_nodes,
+    gap = gap,
+    lambda = lam_hint
+  )
   if (identical(r$status, "infeasible")) {
     bad <- prob$constraint_ids[
       .whole_load(q, .whole_plan(q, q$hi)) > 1 + 1e-9
     ]
-    if (!length(bad)) bad <- prob$constraint_ids
-    stop(sprintf("no feasible integer allocation meets constraints: %s",
-                 paste(bad, collapse = ", ")), call. = FALSE)
+    if (!length(bad)) {
+      bad <- prob$constraint_ids
+    }
+    stop(
+      sprintf(
+        "no feasible integer allocation meets constraints: %s",
+        paste(bad, collapse = ", ")
+      ),
+      call. = FALSE
+    )
   }
   if (is.null(r$x)) {
     stop(structure(
-      list(message = sprintf(
-        "no whole allocation meeting every target was found in %d search node%s, so whether one exists is unknown. Raise 'control$max_nodes'",
-        as.integer(max_nodes), if (max_nodes == 1) "" else "s"
-      ), call = NULL),
+      list(
+        message = sprintf(
+          "no whole allocation meeting every target was found in %d search node%s, so whether one exists is unknown. Raise 'control$max_nodes'",
+          as.integer(max_nodes),
+          if (max_nodes == 1) "" else "s"
+        ),
+        call = NULL
+      ),
       class = c("svyplan_plan_unknown", "error", "condition")
     ))
   }
@@ -1697,30 +2350,45 @@
   }
   lowest <- sum(bt$cost[cheap_b] * cheap_x)
   if (lowest > budget + budget_tol) {
-    stop(sprintf(
-      "no integer allocation fits the budget: the smallest allocation satisfying the stratum bounds costs %.6g against a budget of %.6g",
-      lowest, budget
-    ), call. = FALSE)
+    stop(
+      sprintf(
+        "no integer allocation fits the budget: the smallest allocation satisfying the stratum bounds costs %.6g against a budget of %.6g",
+        lowest,
+        budget
+      ),
+      call. = FALSE
+    )
   }
 
   start_x <- cheap_x
   start_b <- cheap_b
   if (K > 0L) {
     cheapest <- .freetake_whole_targets(prob, control, max_nodes, gap)
-    cost_cheap <- sum((prob$c1 + prob$c2 * cheapest$take_2_int) * cheapest$n_1_int)
+    cost_cheap <- sum(
+      (prob$c1 + prob$c2 * cheapest$take_2_int) * cheapest$n_1_int
+    )
     if (cost_cheap > budget + budget_tol) {
       if (cheapest$r$bound > budget + budget_tol) {
-        stop(sprintf(
-          "no integer allocation meets the precision targets within the budget: the cheapest target-feasible integer allocation costs %.6g against a budget of %.6g",
-          cost_cheap, budget
-        ), call. = FALSE)
+        stop(
+          sprintf(
+            "no integer allocation meets the precision targets within the budget: the cheapest target-feasible integer allocation costs %.6g against a budget of %.6g",
+            cost_cheap,
+            budget
+          ),
+          call. = FALSE
+        )
       }
       stop(structure(
-        list(message = sprintf(
-          "no whole allocation meeting the precision targets within 'budget' was found in %d search node%s, so whether one exists is unknown. The cheapest found costs %.6g and none costs less than %.6g. Raise 'control$max_nodes'",
-          as.integer(max_nodes), if (max_nodes == 1) "" else "s",
-          cost_cheap, cheapest$r$bound
-        ), call = NULL),
+        list(
+          message = sprintf(
+            "no whole allocation meeting the precision targets within 'budget' was found in %d search node%s, so whether one exists is unknown. The cheapest found costs %.6g and none costs less than %.6g. Raise 'control$max_nodes'",
+            as.integer(max_nodes),
+            if (max_nodes == 1) "" else "s",
+            cost_cheap,
+            cheapest$r$bound
+          ),
+          call = NULL
+        ),
         class = c("svyplan_plan_unknown", "error", "condition")
       ))
     }
@@ -1728,9 +2396,12 @@
     start_b <- cheapest$branch
   }
 
-  list(x = start_x, branch = start_b,
-       cost = sum((prob$c1 + prob$c2 * bt$m[start_b]) * start_x),
-       nodes = if (K > 0L) cheapest$r$nodes else 0)
+  list(
+    x = start_x,
+    branch = start_b,
+    cost = sum((prob$c1 + prob$c2 * bt$m[start_b]) * start_x),
+    nodes = if (K > 0L) cheapest$r$nodes else 0
+  )
 }
 
 #' Exact integer `(n_1, take_2)` global search for fixed-budget mode
@@ -1747,12 +2418,15 @@
   start_b <- opening$branch
 
   q <- .whole_problem(
-    o1 = 0, o2 = bt$obj_o2,
-    g1 = cbind(.whole_budget_load(bt$cost,
-                                  .budget_room(budget, opening$cost)),
-               matrix(0, B, K)),
+    o1 = 0,
+    o2 = bt$obj_o2,
+    g1 = cbind(
+      .whole_budget_load(bt$cost, .budget_room(budget, opening$cost)),
+      matrix(0, B, K)
+    ),
     g2 = cbind(0, bt$g2),
-    lo = bt$lo, hi = bt$hi,
+    lo = bt$lo,
+    hi = bt$hi,
     owner = bt$owner,
     o0 = bt$obj_o0,
     g0 = cbind(0, bt$g0)
@@ -1760,8 +2434,10 @@
   start_plan <- .whole_plan(q, start_x, branch = start_b)
   r <- .whole_search(q, start = start_plan, max_nodes = max_nodes, gap = gap)
   if (is.null(r$x)) {
-    stop("internal error: the budget search lost the plan it started from",
-         call. = FALSE)
+    stop(
+      "internal error: the budget search lost the plan it started from",
+      call. = FALSE
+    )
   }
   list(
     n_1_int = as.numeric(r$x),
@@ -1775,33 +2451,63 @@
 #' @keywords internal
 #' @noRd
 .freetake_assess <- function(
-  frame, measures, targets, objective,
-  n_1, take_2, alpha, deff, resp_rate, eligible_per_unit, eligibility_rate,
-  df, min_n_stratum, fpc, lambda = NULL, tolerance = .bethel_control()$tolerance,
+  frame,
+  measures,
+  targets,
+  objective,
+  n_1,
+  take_2,
+  alpha,
+  deff,
+  resp_rate,
+  eligible_per_unit,
+  eligibility_rate,
+  df,
+  min_n_stratum,
+  fpc,
+  lambda = NULL,
+  tolerance = .bethel_control()$tolerance,
   objective_rule = "sum"
 ) {
   H <- nrow(frame)
   prob_eval <- .freetake_build_problem(
-    frame = frame, measures = measures, targets = targets,
+    frame = frame,
+    measures = measures,
+    targets = targets,
     ft_spec = list(
-      active = TRUE, psu = FALSE, free = rep(FALSE, H),
-      take_fixed = take_2, take_2_min = take_2,
-      take_2_max_cont = take_2, take_2_max_int = floor(take_2),
-      take_2_step = rep(1, H), cand_takes = as.list(round(take_2))
+      active = TRUE,
+      psu = FALSE,
+      free = rep(FALSE, H),
+      take_fixed = take_2,
+      take_2_min = take_2,
+      take_2_max_cont = take_2,
+      take_2_max_int = floor(take_2),
+      take_2_step = rep(1, H),
+      cand_takes = as.list(round(take_2))
     ),
-    deff = deff, resp_rate = resp_rate,
-    eligible_per_unit = eligible_per_unit, eligibility_rate = eligibility_rate,
-    alpha = alpha, df = df, min_n_stratum = min_n_stratum,
-    objective = objective, fpc = fpc
+    deff = deff,
+    resp_rate = resp_rate,
+    eligible_per_unit = eligible_per_unit,
+    eligibility_rate = eligibility_rate,
+    alpha = alpha,
+    df = df,
+    min_n_stratum = min_n_stratum,
+    objective = objective,
+    fpc = fpc,
+    check_variance = FALSE
   )
   y <- n_1 * take_2
   K <- prob_eval$K
   variance <- if (K > 0L) {
     colSums(.freetake_terms(prob_eval$exact, n_1, y))
-  } else numeric(0)
+  } else {
+    numeric(0)
+  }
   if (any(variance < 0)) {
-    stop("internal error: allocation produced a materially negative variance",
-         call. = FALSE)
+    stop(
+      "internal error: allocation produced a materially negative variance",
+      call. = FALSE
+    )
   }
   se_total <- sqrt(variance)
   se <- se_total / prob_eval$domain_N
@@ -1810,7 +2516,11 @@
   cv <- se_total / abs(prob_eval$total)
   metric <- prob_eval$constraint_meta$.metric
   rmoe <- .rmoe_from_moe(moe, prob_eval$total / prob_eval$domain_N)
-  achieved <- as.numeric(ifelse(metric == "cv", cv, ifelse(metric == "moe", moe, rmoe)))
+  achieved <- as.numeric(ifelse(
+    metric == "cv",
+    cv,
+    ifelse(metric == "moe", moe, rmoe)
+  ))
   target <- prob_eval$constraint_meta$.target
   ratio <- achieved / target
   out <- prob_eval$constraint_meta
@@ -1831,14 +2541,22 @@
     out$.multiplier <- lambda
     sensitivity <- numeric(nrow(out))
     cv_idx <- metric == "cv"
-    sensitivity[cv_idx] <- -2 * lambda[cv_idx] * target[cv_idx] *
+    sensitivity[cv_idx] <- -2 *
+      lambda[cv_idx] *
+      target[cv_idx] *
       prob_eval$total[cv_idx]^2
     moe_idx <- metric == "moe"
-    sensitivity[moe_idx] <- -2 * lambda[moe_idx] *
-      prob_eval$domain_N[moe_idx]^2 * target[moe_idx] / q[moe_idx]^2
+    sensitivity[moe_idx] <- -2 *
+      lambda[moe_idx] *
+      prob_eval$domain_N[moe_idx]^2 *
+      target[moe_idx] /
+      q[moe_idx]^2
     rmoe_idx <- metric == "rmoe"
-    sensitivity[rmoe_idx] <- -2 * lambda[rmoe_idx] * target[rmoe_idx] *
-      prob_eval$total[rmoe_idx]^2 / q[rmoe_idx]^2
+    sensitivity[rmoe_idx] <- -2 *
+      lambda[rmoe_idx] *
+      target[rmoe_idx] *
+      prob_eval$total[rmoe_idx]^2 /
+      q[rmoe_idx]^2
     out$.sensitivity <- sensitivity
   }
 
@@ -1847,18 +2565,52 @@
     obj <- prob_eval$objective
     v_obj <- colSums(.freetake_terms(obj$exact, n_1, y))
     if (any(v_obj < 0)) {
-      stop("internal error: allocation produced a materially negative objective variance",
-           call. = FALSE)
+      stop(
+        "internal error: allocation produced a materially negative objective variance",
+        call. = FALSE
+      )
     }
     obj$rule <- objective_rule
-    obj_res <- .joint_objective_table(obj, v_obj / obj$total^2)
+    obj_res <- .joint_objective_table(obj, .relative_to(v_obj, obj$total))
   }
 
   list(
     constraints = out,
     cost = sum(prob_eval$c1 * n_1 + prob_eval$c2 * y),
     all_pass = all(out$.pass),
-    objective = obj_res
+    objective = obj_res,
+    problem = prob_eval
+  )
+}
+
+#' The planning problem a free-take result records for summary()
+#' @keywords internal
+#' @noRd
+.freetake_summary_problem <- function(prob, take_2, take_lo, take_hi) {
+  list(
+    stratum_ids = prob$stratum_ids,
+    constraint_ids = prob$constraint_ids,
+    population_N = prob$N,
+    stages = 2L,
+    variance_model = "two_stage_free_take_wald",
+    cost = prob$c1 + prob$c2 * take_2,
+    lower = pmax(prob$L_ult, take_lo) / take_2,
+    upper = pmin(prob$N, prob$N_1 * take_hi) / take_2,
+    df = prob$df,
+    membership = prob$membership,
+    mean_hk = prob$mean_hk,
+    var_hk = prob$var_hk,
+    deff_hk = prob$deff_hk,
+    resp_hk = prob$resp_hk,
+    elig_hk = prob$elig_hk,
+    scope_hk = prob$scope_hk,
+    stage = list(
+      stages = 2L,
+      take = take_2,
+      takes = matrix(take_2, ncol = 1L, dimnames = list(NULL, "take_2")),
+      N_stages = matrix(prob$N_1, ncol = 1L, dimnames = list(NULL, "N_1")),
+      costs = cbind(cost_1 = prob$c1, cost_2 = prob$c2)
+    )
   )
 }
 
@@ -1908,18 +2660,38 @@
   mode <- if (is.null(objective)) "targets" else "budget_objective"
   if (mode == "targets") {
     solved <- .freetake_solve_core(
-      prob$a, prob$b, prob$d, prob$e, prob$Vmax,
-      prob$c1, prob$c2, prob$N_1, prob$N, prob$L_ult,
-      ft_spec$take_2_min, ft_spec$take_2_max_cont,
-      prob$constraint_ids, control = control
+      prob$a,
+      prob$b,
+      prob$d,
+      prob$e,
+      prob$Vmax,
+      prob$c1,
+      prob$c2,
+      prob$N_1,
+      prob$N,
+      prob$L_ult,
+      ft_spec$take_2_min,
+      ft_spec$take_2_max_cont,
+      prob$constraint_ids,
+      control = control
     )
     if (identical(solved$classification, "infeasible")) {
-      stop(sprintf("precision targets are infeasible: %s",
-                   paste(solved$infeasible, collapse = ", ")), call. = FALSE)
+      stop(
+        sprintf(
+          "precision targets are infeasible: %s",
+          paste(solved$infeasible, collapse = ", ")
+        ),
+        call. = FALSE
+      )
     }
     if (!solved$classification %in% c("optimal", "feasible")) {
-      stop(sprintf("joint allocation solver failed certification: %s",
-                   solved$message), call. = FALSE)
+      stop(
+        sprintf(
+          "joint allocation solver failed certification: %s",
+          solved$message
+        ),
+        call. = FALSE
+      )
     }
     x_cont <- solved$x
     y_cont <- solved$y
@@ -1935,28 +2707,46 @@
       .freetake_budget_solve_continuous(prob, budget, control)
     }
     if (identical(fit$status, "infeasible_targets")) {
-      stop(sprintf("precision targets are infeasible: %s",
-                   paste(fit$infeasible, collapse = ", ")), call. = FALSE)
+      stop(
+        sprintf(
+          "precision targets are infeasible: %s",
+          paste(fit$infeasible, collapse = ", ")
+        ),
+        call. = FALSE
+      )
     }
     if (identical(fit$status, "unaffordable")) {
-      stop(sprintf(
-        "'budget' cannot fund the precision targets: the cheapest target-feasible design costs %s%.6g, short by %.6g",
-        if (isTRUE(fit$exact)) "" else "at least ",
-        fit$cost_min, fit$shortfall
-      ), call. = FALSE)
+      stop(
+        sprintf(
+          "'budget' cannot fund the precision targets: the cheapest target-feasible design costs %s%.6g, short by %.6g",
+          if (isTRUE(fit$exact)) "" else "at least ",
+          fit$cost_min,
+          fit$shortfall
+        ),
+        call. = FALSE
+      )
     }
     if (identical(fit$status, "unknown")) {
       stop(structure(
-        list(message = sprintf(
-          "no continuous design meeting the precision targets within 'budget' was found, so whether one exists is unknown. The cheapest found costs %.6g and none costs less than %.6g",
-          fit$cost_min, fit$cost_bound
-        ), call = NULL),
+        list(
+          message = sprintf(
+            "no continuous design meeting the precision targets within 'budget' was found, so whether one exists is unknown. The cheapest found costs %.6g and none costs less than %.6g",
+            fit$cost_min,
+            fit$cost_bound
+          ),
+          call = NULL
+        ),
         class = c("svyplan_plan_unknown", "error", "condition")
       ))
     }
     if (!fit$status %in% c("optimal", "feasible")) {
-      stop(sprintf("joint allocation solver failed certification: %s",
-                   fit$message %||% "unknown"), call. = FALSE)
+      stop(
+        sprintf(
+          "joint allocation solver failed certification: %s",
+          fit$message %||% "unknown"
+        ),
+        call. = FALSE
+      )
     }
     x_cont <- fit$x
     y_cont <- fit$y
@@ -1995,12 +2785,22 @@
   }
 
   cont_eval <- .freetake_assess(
-    frame, measures, targets, objective,
-    n_1 = x_cont, take_2 = take_cont,
-    alpha = alpha, deff = deff, resp_rate = resp_rate,
-    eligible_per_unit = eligible_per_unit, eligibility_rate = eligibility_rate,
-    df = df, min_n_stratum = min_n_stratum, fpc = fpc,
-    lambda = lambda, tolerance = control$tolerance,
+    frame,
+    measures,
+    targets,
+    objective,
+    n_1 = x_cont,
+    take_2 = take_cont,
+    alpha = alpha,
+    deff = deff,
+    resp_rate = resp_rate,
+    eligible_per_unit = eligible_per_unit,
+    eligibility_rate = eligibility_rate,
+    df = df,
+    min_n_stratum = min_n_stratum,
+    fpc = fpc,
+    lambda = lambda,
+    tolerance = control$tolerance,
     objective_rule = objective_rule
   )
   cols <- NULL
@@ -2013,15 +2813,30 @@
     obj <- prob$objective
     cols <- if (worst) {
       caps <- .freetake_worst_caps(prob)
-      list(a = caps$a, b = caps$b, d = caps$d, e = caps$e,
-           vmax = rep(fit$objective_bound, caps$J))
+      list(
+        a = caps$a,
+        b = caps$b,
+        d = caps$d,
+        e = caps$e,
+        vmax = rep(fit$objective_bound, caps$J)
+      )
     } else {
-      list(a = matrix(obj$a_h), b = matrix(obj$b_h), d = matrix(obj$d_h),
-           e = matrix(obj$e_h), vmax = fit$objective_bound)
+      list(
+        a = matrix(obj$a_h),
+        b = matrix(obj$b_h),
+        d = matrix(obj$d_h),
+        e = matrix(obj$e_h),
+        vmax = fit$objective_bound
+      )
     }
   }
-  slopes <- .freetake_slopes(prob, slope_fit, cont_eval$constraints, cols,
-                             control)
+  slopes <- .freetake_slopes(
+    prob,
+    slope_fit,
+    cont_eval$constraints,
+    cols,
+    control
+  )
   cont_eval$constraints$.sensitivity <- slopes$sensitivity
   if (mode == "budget_objective") {
     cont_eval$constraints$.objective_sensitivity <- slopes$objective
@@ -2030,17 +2845,31 @@
   optimization$slopes <- slopes$status
 
   if (mode == "targets") {
-    disc <- .freetake_whole_targets(prob, control, max_nodes, gap,
-                                    lambda_cont = lambda)
+    disc <- .freetake_whole_targets(
+      prob,
+      control,
+      max_nodes,
+      gap,
+      lambda_cont = lambda
+    )
     search_rec <- .whole_record(disc$r, "whole units (free take)", max_nodes)
   } else if (worst) {
-    disc <- .freetake_whole_worst(prob, budget, control, max_nodes,
-                                  continuous = list(x = x_cont, y = y_cont))
+    disc <- .freetake_whole_worst(
+      prob,
+      budget,
+      control,
+      max_nodes,
+      continuous = list(x = x_cont, y = y_cont)
+    )
     search_rec <- disc$search
   } else {
     disc <- .freetake_whole_budget(prob, budget, control, max_nodes, gap)
-    search_rec <- .whole_record(disc$r, "whole units (free take)", max_nodes,
-                                offset = disc$bt$obj_offset)
+    search_rec <- .whole_record(
+      disc$r,
+      "whole units (free take)",
+      max_nodes,
+      offset = disc$bt$obj_offset
+    )
   }
   optimization$search <- search_rec
 
@@ -2048,23 +2877,37 @@
   take_2_int <- disc$take_2_int
   n_int <- n_1_int * take_2_int
   int_eval <- .freetake_assess(
-    frame, measures, targets, objective,
-    n_1 = n_1_int, take_2 = take_2_int,
-    alpha = alpha, deff = deff, resp_rate = resp_rate,
-    eligible_per_unit = eligible_per_unit, eligibility_rate = eligibility_rate,
-    df = df, min_n_stratum = min_n_stratum, fpc = fpc,
-    lambda = NULL, tolerance = control$tolerance,
+    frame,
+    measures,
+    targets,
+    objective,
+    n_1 = n_1_int,
+    take_2 = take_2_int,
+    alpha = alpha,
+    deff = deff,
+    resp_rate = resp_rate,
+    eligible_per_unit = eligible_per_unit,
+    eligibility_rate = eligibility_rate,
+    df = df,
+    min_n_stratum = min_n_stratum,
+    fpc = fpc,
+    lambda = NULL,
+    tolerance = control$tolerance,
     objective_rule = objective_rule
   )
   if (!int_eval$all_pass) {
-    stop("internal error: free-take integer allocation failed final validation",
-         call. = FALSE)
+    stop(
+      "internal error: free-take integer allocation failed final validation",
+      call. = FALSE
+    )
   }
   if (mode == "budget_objective") {
     budget_tol <- control$tolerance * abs(budget)
     if (int_eval$cost > budget + budget_tol) {
-      stop("internal error: free-take integer allocation exceeded the budget",
-           call. = FALSE)
+      stop(
+        "internal error: free-take integer allocation exceeded the budget",
+        call. = FALSE
+      )
     }
   }
 
@@ -2087,9 +2930,11 @@
     .upper = pmin(prob$N, prob$N_1 * ft_spec$take_2_max_cont),
     .lower_n_1 = lower_n1,
     .upper_n_1 = upper_n1,
-    .binding = abs(x_cont - lower_n1) <= 1e-6 | abs(x_cont - upper_n1) <= 1e-6 |
-      (ft_spec$free & (abs(take_cont - ft_spec$take_2_min) <= 1e-6 |
-                       abs(take_cont - ft_spec$take_2_max_cont) <= 1e-6)),
+    .binding = abs(x_cont - lower_n1) <= 1e-6 |
+      abs(x_cont - upper_n1) <= 1e-6 |
+      (ft_spec$free &
+        (abs(take_cont - ft_spec$take_2_min) <= 1e-6 |
+          abs(take_cont - ft_spec$take_2_max_cont) <= 1e-6)),
     stringsAsFactors = FALSE
   )
 
@@ -2106,30 +2951,11 @@
     operational$budget_residual <- budget - int_eval$cost
   }
 
-  summary_problem <- list(
-    stratum_ids = prob$stratum_ids,
-    constraint_ids = prob$constraint_ids,
-    population_N = prob$N,
-    stages = 2L,
-    variance_model = "two_stage_free_take_wald",
-    cost = prob$c1 + prob$c2 * take_2_int,
-    lower = pmax(prob$L_ult, ft_spec$take_2_min) / take_2_int,
-    upper = pmin(prob$N, prob$N_1 * ft_spec$take_2_max_cont) / take_2_int,
-    df = prob$df,
-    membership = prob$membership,
-    mean_hk = prob$mean_hk,
-    var_hk = prob$var_hk,
-    deff_hk = prob$deff_hk,
-    resp_hk = prob$resp_hk,
-    elig_hk = prob$elig_hk,
-    scope_hk = prob$scope_hk,
-    stage = list(
-      stages = 2L,
-      take = take_2_int,
-      takes = matrix(take_2_int, ncol = 1L, dimnames = list(NULL, "take_2")),
-      N_stages = matrix(prob$N_1, ncol = 1L, dimnames = list(NULL, "N_1")),
-      costs = cbind(cost_1 = prob$c1, cost_2 = prob$c2)
-    )
+  summary_problem <- .freetake_summary_problem(
+    prob,
+    take_2_int,
+    ft_spec$take_2_min,
+    ft_spec$take_2_max_cont
   )
 
   params <- list(
@@ -2158,8 +2984,12 @@
     problem = summary_problem,
     achieved = list(n = sum(y_cont), cost = cont_eval$cost)
   )
-  if (eligible_per_unit != 1) params$eligible_per_unit <- eligible_per_unit
-  if (!identical(eligibility_rate, 1)) params$eligibility_rate <- eligibility_rate
+  if (eligible_per_unit != 1) {
+    params$eligible_per_unit <- eligible_per_unit
+  }
+  if (!identical(eligibility_rate, 1)) {
+    params$eligibility_rate <- eligibility_rate
+  }
   if (mode == "budget_objective") {
     params$objective <- prob$objective$spec
     params$budget <- budget
@@ -2213,18 +3043,32 @@
 ) {
   n_1 <- as.numeric(n) / as.numeric(take_2)
   ev <- .freetake_assess(
-    frame = frame, measures = measures, targets = targets,
-    objective = objective, n_1 = n_1, take_2 = as.numeric(take_2),
-    alpha = alpha, deff = deff, resp_rate = resp_rate,
-    eligible_per_unit = eligible_per_unit, eligibility_rate = eligibility_rate,
-    df = df, min_n_stratum = min_n_stratum, fpc = fpc,
-    lambda = NULL, tolerance = .bethel_control()$tolerance,
+    frame = frame,
+    measures = measures,
+    targets = targets,
+    objective = objective,
+    n_1 = n_1,
+    take_2 = as.numeric(take_2),
+    alpha = alpha,
+    deff = deff,
+    resp_rate = resp_rate,
+    eligible_per_unit = eligible_per_unit,
+    eligibility_rate = eligibility_rate,
+    df = df,
+    min_n_stratum = min_n_stratum,
+    fpc = fpc,
+    lambda = NULL,
+    tolerance = .bethel_control()$tolerance,
     objective_rule = objective_rule
   )
   stratum <- as.character(frame$stratum)
   N <- as.numeric(frame$N)
   N_1 <- as.numeric(round(frame$N_1))
-  max_weight <- if ("max_weight" %in% names(frame)) frame$max_weight else rep(NA_real_, nrow(frame))
+  max_weight <- if ("max_weight" %in% names(frame)) {
+    frame$max_weight
+  } else {
+    rep(NA_real_, nrow(frame))
+  }
   ub <- .alloc_bounds(N, max_weight, rep(FALSE, nrow(frame)), min_n_stratum)
   lo <- pmax(ub$m_h, as.numeric(take_2))
   hi <- pmin(N, N_1 * as.numeric(take_2))
@@ -2260,15 +3104,29 @@
     free_take = TRUE,
     stages = 2L,
     achieved = list(n = sum(as.numeric(n)), cost = ev$cost),
-    feasibility_tolerance = tol
+    feasibility_tolerance = tol,
+    problem = .freetake_summary_problem(
+      ev$problem,
+      as.numeric(take_2),
+      as.numeric(take_2),
+      as.numeric(take_2)
+    )
   )
-  if (eligible_per_unit != 1) params$eligible_per_unit <- eligible_per_unit
-  if (!identical(eligibility_rate, 1)) params$eligibility_rate <- eligibility_rate
+  if (eligible_per_unit != 1) {
+    params$eligible_per_unit <- eligible_per_unit
+  }
+  if (!identical(eligibility_rate, 1)) {
+    params$eligibility_rate <- eligibility_rate
+  }
   if (!is.null(ev$objective)) {
     params$objective <- objective
     params$budget <- budget
     params$achieved$objective_value <- ev$objective$value
-    params$budget_residual <- if (is.null(budget)) NA_real_ else budget - ev$cost
+    params$budget_residual <- if (is.null(budget)) {
+      NA_real_
+    } else {
+      budget - ev$cost
+    }
     params$objective_rule <- objective_rule
   }
   .new_svyplan_prec(

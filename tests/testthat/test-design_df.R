@@ -4,8 +4,12 @@ test_that("certainty PSU allocations cannot be counted as element samples", {
   frame <- data.frame(stratum = "S", N = 1000, take_2 = 10)
   psu <- data.frame(stratum = "S", psu_id = 1:10, N = c(550, rep(50, 9)))
   measures <- data.frame(stratum = "S", name = "y", p = .3, icc_1 = .08)
-  fit <- n_alloc_joint(frame, measures = measures,
-                 targets = data.frame(name = "y", cv = .2), psu = psu)
+  fit <- n_alloc_joint(
+    frame,
+    measures = measures,
+    targets = data.frame(name = "y", cv = .2),
+    psu = psu
+  )
   expect_true(any(fit$psu$certainty))
   expect_error(design_df(fit), "refuses allocations containing certainty PSUs")
 })
@@ -14,8 +18,12 @@ test_that("PSU registers without certainty units count operational PSUs", {
   frame <- data.frame(stratum = "S", N = 1000, take_2 = 10)
   psu <- data.frame(stratum = "S", psu_id = 1:20, N = 50)
   measures <- data.frame(stratum = "S", name = "y", p = .3, icc_1 = .08)
-  fit <- n_alloc_joint(frame, measures = measures,
-                 targets = data.frame(name = "y", cv = .2), psu = psu)
+  fit <- n_alloc_joint(
+    frame,
+    measures = measures,
+    targets = data.frame(name = "y", cv = .2),
+    psu = psu
+  )
   expect_false(any(fit$psu$certainty))
   expect_equal(fit$detail$n_psu_draw, 10)
   d <- design_df(fit)
@@ -27,10 +35,18 @@ test_that("PSU registers without certainty units count operational PSUs", {
 
 test_that("PSU-register counts subtract one constraint per stratum", {
   frame <- data.frame(stratum = c("A", "B"), N = 1000, take_2 = 10)
-  psu <- data.frame(stratum = rep(c("A", "B"), each = 20), psu_id = 1:40, N = 50)
-  measures <- data.frame(stratum = c("A", "B"), name = "y", p = .3,
-                         icc_1 = .08)
-  targets <- data.frame(name = "y", cv = .2, domain = "stratum", level = c("A", "B"))
+  psu <- data.frame(
+    stratum = rep(c("A", "B"), each = 20),
+    psu_id = 1:40,
+    N = 50
+  )
+  measures <- data.frame(stratum = c("A", "B"), name = "y", p = .3, icc_1 = .08)
+  targets <- data.frame(
+    name = "y",
+    cv = .2,
+    domain = "stratum",
+    level = c("A", "B")
+  )
   fit <- n_alloc_joint(frame, measures = measures, targets = targets, psu = psu)
   expect_false(any(fit$psu$certainty))
   d <- design_df(fit)
@@ -43,12 +59,24 @@ test_that("PSU-register counts subtract one constraint per stratum", {
 .zoned_degf <- function(fit, m) {
   tab <- fit$psu[!is.na(fit$psu$.zone), , drop = FALSE]
   tab$id <- seq_len(nrow(tab))
-  drawn <- do.call(rbind, lapply(
-    split(tab, paste(tab$stratum, tab$.zone)), function(z) z[seq_len(m), ]
-  ))
-  drawn$group <- if (m == 1L) drawn$.variance_group else paste(drawn$stratum, drawn$.zone)
-  design <- survey::svydesign(ids = ~id, strata = ~group,
-                              weights = rep(1, nrow(drawn)), data = drawn)
+  drawn <- do.call(
+    rbind,
+    lapply(
+      split(tab, paste(tab$stratum, tab$.zone)),
+      function(z) z[seq_len(m), ]
+    )
+  )
+  drawn$group <- if (m == 1L) {
+    drawn$.variance_group
+  } else {
+    paste(drawn$stratum, drawn$.zone)
+  }
+  design <- survey::svydesign(
+    ids = ~id,
+    strata = ~group,
+    weights = rep(1, nrow(drawn)),
+    data = drawn
+  )
   survey::degf(design)
 }
 
@@ -59,8 +87,13 @@ test_that("a zoned register counts its variance groups", {
   measures <- data.frame(stratum = "A", name = "y", p = 0.5, icc_1 = 0.05)
   targets <- data.frame(name = "y", cv = 0.08)
   for (m in 1:2) {
-    fit <- n_alloc_joint(frame, measures = measures, targets = targets, psu = psu,
-                   n_psu_per_zone = m)
+    fit <- n_alloc_joint(
+      frame,
+      measures = measures,
+      targets = targets,
+      psu = psu,
+      n_psu_per_zone = m
+    )
     expect_false(any(fit$psu$certainty))
     d <- design_df(fit)
     expect_equal(as.double(d), 12)
@@ -73,31 +106,50 @@ test_that("a zoned register counts its variance groups", {
 test_that("zones pooled across strata leave a stratum no df of its own", {
   skip_if_not_installed("survey")
   z <- .psu_wide_register(11)
-  fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                 psu = z$psu, n_psu_per_zone = 1)
+  fit <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu,
+    n_psu_per_zone = 1
+  )
   expect_false(any(fit$psu$certainty))
   d <- design_df(fit)
   expect_equal(as.double(d), .zoned_degf(fit, 1L))
   expect_identical(d$strata$.status, c("ok", "ok", "pooled"))
   # Each stratum keeps its zones less the variance groups they fall in, and
   # the stratum whose single zone joins another's group keeps none.
-  groups <- tapply(fit$psu$.variance_group, fit$psu$stratum,
-                   function(x) length(unique(x[!is.na(x)])))
-  expect_equal(d$strata$df,
-               fit$detail$n_zone - as.numeric(groups[fit$detail$stratum]))
+  groups <- tapply(fit$psu$.variance_group, fit$psu$stratum, function(x) {
+    length(unique(x[!is.na(x)]))
+  })
+  expect_equal(
+    d$strata$df,
+    fit$detail$n_zone - as.numeric(groups[fit$detail$stratum])
+  )
   expect_identical(d$strata$df[3], 0)
-  expect_equal(d$n_strata, length(unique(fit$psu$.variance_group[!is.na(fit$psu$.variance_group)])))
+  expect_equal(
+    d$n_strata,
+    length(unique(fit$psu$.variance_group[!is.na(fit$psu$.variance_group)]))
+  )
 })
 
 test_that("two PSUs per zone give one df per zone in each stratum", {
   frame <- data.frame(stratum = c("A", "B"), N = 1000, take_2 = 10)
   psu <- data.frame(stratum = rep(c("A", "B"), each = 20), N = 50)
-  measures <- data.frame(stratum = c("A", "B"), name = "y", p = .3,
-                         icc_1 = .08)
-  targets <- data.frame(name = "y", cv = .2, domain = "stratum",
-                        level = c("A", "B"))
-  fit <- n_alloc_joint(frame, measures = measures, targets = targets, psu = psu,
-                 n_psu_per_zone = 2)
+  measures <- data.frame(stratum = c("A", "B"), name = "y", p = .3, icc_1 = .08)
+  targets <- data.frame(
+    name = "y",
+    cv = .2,
+    domain = "stratum",
+    level = c("A", "B")
+  )
+  fit <- n_alloc_joint(
+    frame,
+    measures = measures,
+    targets = targets,
+    psu = psu,
+    n_psu_per_zone = 2
+  )
   d <- design_df(fit)
   expect_equal(d$strata$df, fit$detail$n_zone)
   expect_equal(d$strata$n_groups, fit$detail$n_zone)
@@ -136,7 +188,12 @@ test_that("an unstratified element design counts its units", {
 })
 
 test_that("an unstratified cluster design counts its whole PSUs", {
-  plan <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05)
+  plan <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    cv = 0.05,
+    unit_relvar = 1
+  )
   d <- design_df(plan)
   expect_equal(as.double(d), plan$operational$n[["stage_1"]] - 1)
   expect_identical(d$stage, "psu")
@@ -169,8 +226,11 @@ test_that("a stratification counts its allocation", {
 
 test_that("a two-phase allocation counts its phase-2 units", {
   frame <- data.frame(
-    stratum = c("a", "b"), N = c(1000, 2000), sd = c(5, 8),
-    mean = c(10, 20), unit_cost = c(20, 20)
+    stratum = c("a", "b"),
+    N = c(1000, 2000),
+    sd = c(5, 8),
+    mean = c(10, 20),
+    unit_cost = c(20, 20)
   )
   tp <- n_twophase(frame, phase1_cost = 2, budget = 20000)
   d <- design_df(tp)
@@ -196,7 +256,8 @@ test_that("the per-stratum table sums to the scalar", {
   alloc <- n_alloc(alloc_cluster_frame(), n = 3000)
   d <- design_df(alloc)
   expect_identical(
-    names(d$strata), c("stratum", "n_units", "df", ".status")
+    names(d$strata),
+    c("stratum", "n_units", "df", ".status")
   )
   expect_equal(sum(d$strata$df), as.double(d))
   expect_true(all(d$strata$.status == "ok"))
@@ -209,7 +270,8 @@ test_that("per-domain df is exact and sums to the scalar when domains partition"
   d <- design_df(alloc)
 
   expect_identical(
-    names(d$domains), c("province", ".domain", ".n_units", ".df", ".status")
+    names(d$domains),
+    c("province", ".domain", ".n_units", ".df", ".status")
   )
   expect_equal(sum(d$domains$.df), as.double(d))
 
@@ -231,8 +293,10 @@ test_that("domains covering part of the frame give less than the design df", {
 
 test_that("a take-all stratum is a census in element mode and drops out", {
   frame <- data.frame(
-    stratum = c("a", "b", "c"), N = c(100, 2000, 500),
-    sd = c(5, 8, 3), mean = c(10, 20, 5),
+    stratum = c("a", "b", "c"),
+    N = c(100, 2000, 500),
+    sd = c(5, 8, 3),
+    mean = c(10, 20, 5),
     take_all = c(TRUE, FALSE, FALSE)
   )
   alloc <- n_alloc(frame, n = 400)
@@ -267,9 +331,12 @@ test_that("cluster strata contribute their PSUs minus one to design df", {
 
 test_that("a one-PSU stratum is marked and warns naming the stratum", {
   frame <- data.frame(
-    stratum = c("a", "b", "c"), N = c(200, 60000, 8000),
-    sd = c(1, 20, 3), mean = c(10, 20, 5),
-    icc_1 = 0.05, take_2 = 40
+    stratum = c("a", "b", "c"),
+    N = c(200, 60000, 8000),
+    sd = c(1, 20, 3),
+    mean = c(10, 20, 5),
+    icc_1 = 0.05,
+    take_2 = 40
   )
   expect_warning(alloc <- n_alloc(frame, n = 3000), "single PSU")
   expect_warning(d <- design_df(alloc), "'a', 'c'")
@@ -283,13 +350,19 @@ test_that("a one-PSU stratum is marked and warns naming the stratum", {
 
 test_that("a whole design on a single PSU warns at construction", {
   expect_warning(
-    n_cluster(stage_cost = c(5000, 50), icc = 0.05, budget = 9000),
+    n_cluster(
+      stage_cost = c(5000, 50),
+      icc = 0.05,
+      budget = 9000,
+      unit_relvar = 1
+    ),
     "single PSU"
   )
   expect_warning(
     n_cluster(
       data.frame(name = "a", p = 0.3, cv = 0.5, icc_1 = 0.05),
-      stage_cost = c(5000, 50), budget = 9000
+      stage_cost = c(5000, 50),
+      budget = 9000
     ),
     "single PSU"
   )
@@ -297,8 +370,12 @@ test_that("a whole design on a single PSU warns at construction", {
 
 test_that("a small but positive df is reported, never warned about", {
   frame <- data.frame(
-    stratum = c("a", "b"), N = c(4000, 6000), sd = c(5, 8),
-    mean = c(10, 20), icc_1 = 0.05, take_2 = 30
+    stratum = c("a", "b"),
+    N = c(4000, 6000),
+    sd = c(5, 8),
+    mean = c(10, 20),
+    icc_1 = 0.05,
+    take_2 = 30
   )
   alloc <- n_alloc(frame, n = 300)
   expect_silent(d <- design_df(alloc))
@@ -335,7 +412,10 @@ test_that("svyplan_df fields are reached by name and unknown ones error", {
 
   df_row <- as.data.frame(d)
   expect_identical(nrow(df_row), 1L)
-  expect_identical(names(df_row), c("df", "n_units", "n_strata", "stage", "method", "nominal"))
+  expect_identical(
+    names(df_row),
+    c("df", "n_units", "n_strata", "stage", "method", "nominal")
+  )
   expect_match(format(d), "svyplan_df \\[psu, 280\\]")
 })
 
@@ -346,8 +426,17 @@ test_that("summary replaces the meaningless scalar numeric summary", {
   expect_s3_class(s, "summary.svyplan_df")
   expect_identical(
     names(s),
-    c("df", "n_units", "n_strata", "stage", "strata", "domains", "basis",
-      "method", "nominal")
+    c(
+      "df",
+      "n_units",
+      "n_strata",
+      "stage",
+      "strata",
+      "domains",
+      "basis",
+      "method",
+      "nominal"
+    )
   )
   expect_equal(s$df, 280)
   expect_equal(s$n_units, 300)
@@ -361,8 +450,11 @@ test_that("summary replaces the meaningless scalar numeric summary", {
   expect_match(out[1L], "Analysis of design degrees of freedom")
   expect_true(any(grepl("Overall", out, fixed = TRUE)))
   expect_true(any(grepl("Counted stage: PSU", out, fixed = TRUE)))
-  expect_true(any(grepl("Per-stratum counts were not supplied", out,
-                        fixed = TRUE)))
+  expect_true(any(grepl(
+    "Per-stratum counts were not supplied",
+    out,
+    fixed = TRUE
+  )))
   expect_false(any(grepl("Min.", out, fixed = TRUE)))
   expect_error(summary(d, digits = 2), "unused argument")
 })
@@ -383,15 +475,16 @@ test_that("summary prints additive strata and separate domain detail", {
   expect_true(any(grepl("Design df", out, fixed = TRUE)))
   expect_true(any(grepl("Overall", out, fixed = TRUE)))
   expect_true(any(grepl("Domain degrees of freedom", out, fixed = TRUE)))
-  expect_true(any(grepl("not additive to the overall row", out,
-                        fixed = TRUE)))
+  expect_true(any(grepl("not additive to the overall row", out, fixed = TRUE)))
   expect_true(any(grepl("province", out, fixed = TRUE)))
 })
 
 test_that("summary distinguishes sampled and counted units for a census", {
   frame <- data.frame(
-    stratum = c("a", "b", "c"), N = c(100, 2000, 500),
-    sd = c(5, 8, 3), mean = c(10, 20, 5),
+    stratum = c("a", "b", "c"),
+    N = c(100, 2000, 500),
+    sd = c(5, 8, 3),
+    mean = c(10, 20, 5),
     take_all = c(TRUE, FALSE, FALSE)
   )
   s <- summary(design_df(n_alloc(frame, n = 400)))
@@ -415,8 +508,7 @@ test_that("df widens the interval for every proportion method and the mean", {
     tight <- n_prop(p = 0.2, moe = 0.04, method = m, df = 12)
     expect_gt(tight$n, plain$n)
   }
-  expect_gt(n_mean(var = 100, moe = 1, df = 12)$n,
-            n_mean(var = 100, moe = 1)$n)
+  expect_gt(n_mean(var = 100, moe = 1, df = 12)$n, n_mean(var = 100, moe = 1)$n)
 })
 
 test_that("df = Inf reproduces the normal result where the quantile is substituted", {
@@ -427,27 +519,33 @@ test_that("df = Inf reproduces the normal result where the quantile is substitut
       tolerance = 1e-6
     )
   }
-  expect_equal(n_mean(var = 100, moe = 1, df = Inf)$n,
-               n_mean(var = 100, moe = 1)$n, tolerance = 1e-8)
-  expect_equal(prec_prop(p = 0.2, n = 500, df = Inf)$moe,
-               prec_prop(p = 0.2, n = 500)$moe, tolerance = 1e-8)
+  expect_equal(
+    n_mean(var = 100, moe = 1, df = Inf)$n,
+    n_mean(var = 100, moe = 1)$n,
+    tolerance = 1e-8
+  )
+  expect_equal(
+    prec_prop(p = 0.2, n = 500, df = Inf)$moe,
+    prec_prop(p = 0.2, n = 500)$moe,
+    tolerance = 1e-8
+  )
 })
 
-test_that("the beta baseline is the SRS df, not infinity", {
-  # Korn-Graubard rescales n_eff by the ratio of two t quantiles, and the
-  # reference is the SRS value n - 1. So an unset df matches df = n - 1,
-  # and df = Inf is a claim of more degrees of freedom than an SRS has,
-  # which narrows the interval rather than reproducing it.
+test_that("the beta baseline is the SRS df, and more df changes nothing", {
+  # The reference df is n - 1, never below df.
   n <- 500
   expect_equal(
     prec_prop(p = 0.2, n = n, method = "beta", df = n - 1)$moe,
     prec_prop(p = 0.2, n = n, method = "beta")$moe,
     tolerance = 1e-10
   )
-  expect_lt(
-    prec_prop(p = 0.2, n = n, method = "beta", df = Inf)$moe,
-    prec_prop(p = 0.2, n = n, method = "beta")$moe
-  )
+  for (df in c(n, 10 * n, Inf)) {
+    expect_equal(
+      prec_prop(p = 0.2, n = n, method = "beta", df = df)$moe,
+      prec_prop(p = 0.2, n = n, method = "beta")$moe,
+      tolerance = 1e-10
+    )
+  }
   expect_gt(
     prec_prop(p = 0.2, n = n, method = "beta", df = 20)$moe,
     prec_prop(p = 0.2, n = n, method = "beta")$moe
@@ -473,16 +571,25 @@ test_that("moe = q * se holds for wald and the mean engine only", {
 test_that("cv is invariant to df and to the interval method", {
   # df switches the interval quantile; it does not enter the sampling variance
   for (m in c("wald", "wilson", "logodds", "beta")) {
-    expect_equal(prec_prop(p = 0.2, n = 500, method = m, df = 15)$cv,
-                 prec_prop(p = 0.2, n = 500, method = m)$cv, tolerance = 1e-12)
+    expect_equal(
+      prec_prop(p = 0.2, n = 500, method = m, df = 15)$cv,
+      prec_prop(p = 0.2, n = 500, method = m)$cv,
+      tolerance = 1e-12
+    )
   }
-  expect_equal(prec_mean(var = 100, mu = 20, n = 500, df = 15)$cv,
-               prec_mean(var = 100, mu = 20, n = 500)$cv, tolerance = 1e-12)
+  expect_equal(
+    prec_mean(var = 100, mu = 20, n = 500, df = 15)$cv,
+    prec_mean(var = 100, mu = 20, n = 500)$cv,
+    tolerance = 1e-12
+  )
 
   base <- prec_prop(p = 0.2, n = 500, method = "wald", df = 15)$cv
   for (m in c("wilson", "logodds", "beta")) {
-    expect_equal(prec_prop(p = 0.2, n = 500, method = m, df = 15)$cv, base,
-                 tolerance = 1e-12)
+    expect_equal(
+      prec_prop(p = 0.2, n = 500, method = m, df = 15)$cv,
+      base,
+      tolerance = 1e-12
+    )
   }
 })
 
@@ -521,20 +628,41 @@ test_that("confint reads the design's own df", {
 })
 
 test_that("df is validated wherever it is accepted", {
-  expect_error(n_prop(p = 0.3, moe = 0.05, df = 0.5), "must be a single number >= 1")
-  expect_error(prec_prop(p = 0.3, n = 100, df = -1), "must be a single number >= 1")
-  expect_error(n_mean(var = 100, moe = 1, df = 0), "must be a single number >= 1")
-  expect_error(prec_mean(var = 100, n = 100, df = NA), "must be a single number >= 1")
+  expect_error(
+    n_prop(p = 0.3, moe = 0.05, df = 0.5),
+    "must be a single number >= 1"
+  )
+  expect_error(
+    prec_prop(p = 0.3, n = 100, df = -1),
+    "must be a single number >= 1"
+  )
+  expect_error(
+    n_mean(var = 100, moe = 1, df = 0),
+    "must be a single number >= 1"
+  )
+  expect_error(
+    prec_mean(var = 100, n = 100, df = NA),
+    "must be a single number >= 1"
+  )
 })
 
 test_that("the power functions refuse df and say why", {
-  expect_error(power_prop(p1 = 0.3, p2 = 0.4, df = 10),
-               "not accepted by the power functions")
-  expect_error(power_mean(var = 100, effect = 5, df = 10),
-               "a t-based power calculation is a different procedure")
   expect_error(
-    power_did(p1_pre = 0.3, p1_post = 0.4, p2_pre = 0.3, p2_post = 0.35,
-              df = 10),
+    power_prop(p1 = 0.3, p2 = 0.4, df = 10),
+    "not accepted by the power functions"
+  )
+  expect_error(
+    power_mean(var = 100, effect = 5, df = 10),
+    "a t-based power calculation is a different procedure"
+  )
+  expect_error(
+    power_did(
+      p1_pre = 0.3,
+      p1_post = 0.4,
+      p2_pre = 0.3,
+      p2_post = 0.35,
+      df = 10
+    ),
     "not accepted by the power functions"
   )
 })
@@ -546,13 +674,11 @@ test_that("a plan carries df into the sizing functions", {
   plan <- svyplan(deff = 1.8, df = design_df(alloc))
   expect_equal(
     n_prop(p = 0.3, moe = 0.05, plan = plan)$n,
-    n_prop(p = 0.3, moe = 0.05, deff = 1.8,
-           df = as.double(design_df(alloc)))$n
+    n_prop(p = 0.3, moe = 0.05, deff = 1.8, df = as.double(design_df(alloc)))$n
   )
   expect_equal(
     n_mean(var = 100, moe = 1, plan = plan)$n,
-    n_mean(var = 100, moe = 1, deff = 1.8,
-           df = as.double(design_df(alloc)))$n
+    n_mean(var = 100, moe = 1, deff = 1.8, df = as.double(design_df(alloc)))$n
   )
   expect_error(svyplan(df = 0.5), "must be a single number >= 1")
 })
@@ -587,17 +713,34 @@ test_that("the cluster and allocation prints report their design df", {
   alloc <- n_alloc(alloc_cluster_frame(), n = 3000)
   out <- capture.output(print(alloc))
   expect_true(any(grepl("^design df = ", out)))
-  expect_true(any(grepl(sprintf("design df = %g", as.double(design_df(alloc))),
-                        out)))
+  expect_true(any(grepl(
+    sprintf("design df = %g", as.double(design_df(alloc))),
+    out
+  )))
 
-  plan <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05)
+  plan <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    cv = 0.05,
+    unit_relvar = 1
+  )
   expect_true(any(grepl("^design df = ", capture.output(print(plan)))))
 })
 
 test_that("design degrees of freedom cannot be modified in place", {
   f <- design_df(n_psu = 40, n_strata = 4)
-  expect_error({f[1] <- 99}, "cannot be modified in place")
-  expect_error({f[[1]] <- 99}, "cannot be modified in place")
+  expect_error(
+    {
+      f[1] <- 99
+    },
+    "cannot be modified in place"
+  )
+  expect_error(
+    {
+      f[[1]] <- 99
+    },
+    "cannot be modified in place"
+  )
   expect_equal(as.double(f), 36)
 })
 
@@ -650,16 +793,23 @@ test_that("satterthwaite is refused without one share per stratum", {
     data.frame(stratum = "A", N = 100000, take_2 = 10),
     measures = data.frame(stratum = "A", name = "y", p = 0.5, icc_1 = 0.05),
     targets = data.frame(name = "y", cv = 0.08),
-    psu = register, n_psu_per_zone = 2
+    psu = register,
+    n_psu_per_zone = 2
   )
   expect_error(design_df(zoned, method = "satterthwaite"), "zoned register")
 })
 
 test_that("the summary of a Satterthwaite df names it and its nominal count", {
-  f <- data.frame(stratum = c("a", "b"), N = c(500, 50000), sd = c(200, 5),
-                  mean = c(1000, 20))
-  d <- design_df(n_alloc(f, n = 400, alloc = "proportional"),
-                 method = "satterthwaite")
+  f <- data.frame(
+    stratum = c("a", "b"),
+    N = c(500, 50000),
+    sd = c(200, 5),
+    mean = c(1000, 20)
+  )
+  d <- design_df(
+    n_alloc(f, n = 400, alloc = "proportional"),
+    method = "satterthwaite"
+  )
   s <- summary(d)
   expect_identical(s$method, "satterthwaite")
   expect_equal(s$nominal, 398)
@@ -679,88 +829,134 @@ test_that("Satterthwaite is refused for a single size", {
 ## Precision results, domains and single-size types
 
 test_that("a prec_cluster() result counts its whole PSUs", {
-  d <- design_df(prec_cluster(n = c(50, 12), icc = 0.05))
+  d <- design_df(prec_cluster(n = c(50, 12), icc = 0.05, unit_relvar = 1))
   expect_equal(as.double(d), 49)
   expect_equal(attr(d, "n_units"), 50)
-  fit <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05)
+  fit <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    cv = 0.05,
+    unit_relvar = 1
+  )
   expect_error(design_df(prec_cluster(fit)), "continuous count")
-  three <- prec_cluster(n = c(20, 4, 6), icc = c(0.05, 0.1))
+  three <- prec_cluster(n = c(20, 4, 6), icc = c(0.05, 0.1), unit_relvar = 1)
   expect_equal(as.double(design_df(three)), 19)
 })
 
 test_that("a prec_alloc() result counts like an allocation", {
-  fr <- data.frame(stratum = c("a", "b"), N = c(1000, 2000),
-                   mean = c(10, 20), sd = c(5, 10))
+  fr <- data.frame(
+    stratum = c("a", "b"),
+    N = c(1000, 2000),
+    mean = c(10, 20),
+    sd = c(5, 10)
+  )
   p <- prec_alloc(fr, n = c(10, 40))
   expect_equal(as.double(design_df(p)), 48)
-  expect_equal(as.double(design_df(p, method = "satterthwaite")),
-               as.double(design_df(n_alloc(fr, n = 50),
-                                   method = "satterthwaite")),
-               tolerance = 0.5)
+  expect_equal(
+    as.double(design_df(p, method = "satterthwaite")),
+    as.double(design_df(n_alloc(fr, n = 50), method = "satterthwaite")),
+    tolerance = 0.5
+  )
   expect_error(design_df(prec_prop(p = 0.3, n = 100)), "'proportion' result")
 })
 
 test_that("change and pooled sizes are refused, ratio sizes counted", {
-  expect_error(design_df(n_change(var = 100, moe = 2)), "more than one occasion")
-  expect_error(design_df(n_change(var = 100, moe = 2, ratio = 2)),
-               "more than one occasion")
+  expect_error(
+    design_df(n_change(var = 100, moe = 2)),
+    "more than one occasion"
+  )
+  expect_error(
+    design_df(n_change(var = 100, moe = 2, ratio = 2)),
+    "more than one occasion"
+  )
   expect_error(
     design_df(n_pooled(p = 0.3, occasions = 4, moe = 0.02, overlap = 0.5)),
     "more than one occasion"
   )
-  r <- n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
-               cv = 0.05)
+  r <- n_ratio(
+    r = 2,
+    cv_num = 1.1,
+    cv_den = 0.6,
+    component_cor = 0.7,
+    cv = 0.05
+  )
   expect_equal(as.double(design_df(r)), ceiling(r$n) - 1)
 })
 
 test_that("a cluster plan with domains counts each domain as a stratum", {
-  tab <- data.frame(name = "y", p = 0.3, cv = 0.1, icc_1 = 0.05,
-                    region = c("A", "B"))
-  x <- n_cluster(tab, stage_cost = c(100, 10),
-                 domains = "region")
+  tab <- data.frame(
+    name = "y",
+    p = 0.3,
+    cv = 0.1,
+    icc_1 = 0.05,
+    region = c("A", "B")
+  )
+  x <- n_cluster(tab, stage_cost = c(100, 10), domains = "region")
   op <- x$operational$domains
   d <- design_df(x)
   expect_equal(as.double(d), sum(op$stage_1) - 2)
   expect_equal(d$domains$region, c("A", "B"))
   expect_equal(d$domains$.df, op$stage_1 - 1)
   expect_equal(sum(d$domains$.df), as.double(d))
-  three <- n_cluster(transform(tab, icc_2 = 0.02),
-                     stage_cost = c(100, 30, 10), domains = "region")
-  expect_equal(as.double(design_df(three)),
-               sum(three$operational$domains$stage_1) - 2)
+  three <- n_cluster(
+    transform(tab, icc_2 = 0.02),
+    stage_cost = c(100, 30, 10),
+    domains = "region"
+  )
+  expect_equal(
+    as.double(design_df(three)),
+    sum(three$operational$domains$stage_1) - 2
+  )
 })
 
 test_that("a prec_alloc() result without a fielded count table is refused", {
   fr <- data.frame(stratum = c("A", "B"), N = c(1000, 2000))
   generalized <- prec_alloc_joint(
-    fr, n = c(50, 60),
+    fr,
+    n = c(50, 60),
     measures = data.frame(stratum = c("A", "B"), name = "y", p = c(0.3, 0.4)),
     targets = data.frame(name = "y", cv = 0.1)
   )
   expect_error(design_df(generalized), "joint prec_alloc_joint\\(\\) result")
 
-  el <- data.frame(stratum = c("a", "b"), N = c(1000, 2000),
-                   mean = c(10, 20), sd = c(5, 10))
-  expect_error(design_df(prec_alloc(n_alloc(el, n = 51))),
-               "stratum counts that are not whole")
+  el <- data.frame(
+    stratum = c("a", "b"),
+    N = c(1000, 2000),
+    mean = c(10, 20),
+    sd = c(5, 10)
+  )
+  expect_error(
+    design_df(prec_alloc(n_alloc(el, n = 51))),
+    "stratum counts that are not whole"
+  )
 
-  cl <- data.frame(stratum = c("a", "b"), N = c(400, 900), mean = c(10, 20),
-                   sd = c(5, 10), icc_1 = c(0.05, 0.1),
-                   cost_1 = c(100, 150), cost_2 = 10)
+  cl <- data.frame(
+    stratum = c("a", "b"),
+    N = c(400, 900),
+    mean = c(10, 20),
+    sd = c(5, 10),
+    icc_1 = c(0.05, 0.1),
+    cost_1 = c(100, 150),
+    cost_2 = 10
+  )
   plan <- n_alloc(cl, cv = 0.05)
   expect_error(design_df(prec_alloc(plan)), "PSU counts that are not whole")
   fixed <- transform(cl, take_2 = 10, cost_1 = NULL, cost_2 = NULL)
   d <- design_df(prec_alloc(fixed, n = c(30, 120)))
   expect_equal(as.double(d), 3 + 12 - 2)
-  expect_error(design_df(prec_alloc(fixed, n = c(35, 120))),
-               "PSU counts that are not whole")
+  expect_error(
+    design_df(prec_alloc(fixed, n = c(35, 120))),
+    "PSU counts that are not whole"
+  )
 })
 
 ## The df accessors carry the method
 
 test_that("as.list and as.data.frame carry the method and the nominal count", {
-  a <- n_alloc(data.frame(stratum = c("A", "B"), N = c(1000, 2000), sd = c(1, 2)),
-               n = 300)
+  a <- n_alloc(
+    data.frame(stratum = c("A", "B"), N = c(1000, 2000), sd = c(1, 2)),
+    n = 300
+  )
   ds <- design_df(a, method = "satterthwaite")
   expect_identical(as.list(ds)$method, "satterthwaite")
   expect_equal(as.data.frame(ds)$nominal, as.double(design_df(a)))
@@ -771,8 +967,13 @@ test_that("as.list and as.data.frame carry the method and the nominal count", {
 ## A stratum the design leaves empty
 
 test_that("an empty stratum is unsampled, not a singleton", {
-  f <- data.frame(stratum = c("A", "B"), N = c(1, 99), sd = 10, mean = 50,
-                  unit_cost = 1)
+  f <- data.frame(
+    stratum = c("A", "B"),
+    N = c(1, 99),
+    sd = 10,
+    mean = 50,
+    unit_cost = 1
+  )
   z <- suppressWarnings(n_twophase(f, phase1_cost = 1, budget = 60))
   expect_no_warning(d <- design_df(z))
   st <- attr(d, "strata")
@@ -782,11 +983,46 @@ test_that("an empty stratum is unsampled, not a singleton", {
 })
 
 test_that("the Satterthwaite count needs the variance shares only up to scale", {
-  a <- n_alloc(data.frame(stratum = c("A", "B", "C"), N = c(1000, 2000, 500),
-                          sd = c(1, 2, 3)), n = 300)
+  a <- n_alloc(
+    data.frame(
+      stratum = c("A", "B", "C"),
+      N = c(1000, 2000, 500),
+      sd = c(1, 2, 3)
+    ),
+    n = 300
+  )
   nominal <- design_df(a)
   share <- c(0.2, 0.3, 0.5)
   census <- rep(FALSE, 3)
-  expect_equal(as.double(.df_satterthwaite(nominal, share, census)),
-               as.double(.df_satterthwaite(nominal, 2 * share, census)))
+  expect_equal(
+    as.double(.df_satterthwaite(nominal, share, census)),
+    as.double(.df_satterthwaite(nominal, 2 * share, census))
+  )
+})
+
+## A cluster stratum that draws all of its PSUs
+
+# Rung 1 by hand. Stratum A draws all 3 PSUs and gives no df.
+test_that("a stratum drawing every PSU is a first-stage census", {
+  fr <- data.frame(
+    stratum = c("A", "B"),
+    N = c(300, 200000),
+    N_1 = c(3, 2000),
+    sd = c(3000, 10),
+    mean = 50,
+    icc_1 = 0.05,
+    take_2 = 10,
+    cost_1 = 100,
+    cost_2 = 10
+  )
+  for (fpc in c("unit", "stage", "none")) {
+    fit <- suppressWarnings(n_alloc(fr, cv = 0.03, fpc = fpc))
+    a <- fit$detail$n_1_int
+    expect_identical(a[1], 3L, info = fpc)
+    d <- design_df(fit)
+    expect_identical(as.numeric(d), a[2] - 1, info = fpc)
+    tab <- summary(d)$strata
+    expect_identical(tab$.status, c("census", "ok"))
+    expect_identical(tab$df, c(0, a[2] - 1))
+  }
 })

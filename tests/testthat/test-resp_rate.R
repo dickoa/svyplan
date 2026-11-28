@@ -18,24 +18,38 @@ test_that("n_mean resp_rate inflates sample size", {
 })
 
 test_that("n_cluster stage-1 resp_rate inflates stage-1 in CV mode", {
-  base <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05)
-  rr <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05,
-                   resp_rate = c(0.8, 1))
+  base <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    cv = 0.05,
+    unit_relvar = 1
+  )
+  rr <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    cv = 0.05,
+    resp_rate = c(0.8, 1),
+    unit_relvar = 1
+  )
   expect_equal(rr$n[1], base$n[1] / 0.8, tolerance = 1e-6)
   expect_equal(unname(rr$n[2]), unname(base$n[2]), tolerance = 1e-6)
 })
 
 test_that("power_prop resp_rate works for solve-n", {
   base <- power_prop(p1 = 0.3, p2 = 0.35, n = NULL, power = 0.8)
-  rr <- power_prop(p1 = 0.3, p2 = 0.35, n = NULL, power = 0.8,
-                    resp_rate = 0.8)
+  rr <- power_prop(p1 = 0.3, p2 = 0.35, n = NULL, power = 0.8, resp_rate = 0.8)
   expect_equal(rr$n, base$n / 0.8, tolerance = 1e-6)
 })
 
 test_that("power_mean resp_rate works for solve-n", {
   base <- power_mean(effect = 5, var = 100, n = NULL, power = 0.8)
-  rr <- power_mean(effect = 5, var = 100, n = NULL, power = 0.8,
-                    resp_rate = 0.8)
+  rr <- power_mean(
+    effect = 5,
+    var = 100,
+    n = NULL,
+    power = 0.8,
+    resp_rate = 0.8
+  )
   expect_equal(rr$n, base$n / 0.8, tolerance = 1e-6)
 })
 
@@ -156,17 +170,26 @@ test_that("multi-cluster scalar stage rates match indicator columns", {
     resp_rate = c(0.9, 0.8)
   )
   achieved_column <- prec_cluster(data.frame(
-    p = 0.3, n_1 = 40, take_2 = 10, icc_1 = 0.05,
-    resp_rate_1 = 0.9, resp_rate = 0.8
+    p = 0.3,
+    n_1 = 40,
+    take_2 = 10,
+    icc_1 = 0.05,
+    resp_rate_1 = 0.9,
+    resp_rate = 0.8
   ))
   expect_setequal(names(achieved$detail), names(achieved_column$detail))
-  expect_equal(achieved$detail[names(achieved_column$detail)],
-               achieved_column$detail)
+  expect_equal(
+    achieved$detail[names(achieved_column$detail)],
+    achieved_column$detail
+  )
 })
 
 test_that("multi-cluster validates every stage response rate", {
   three_stage <- data.frame(
-    p = 0.3, cv = 0.1, icc_1 = 0.05, icc_2 = 0.1
+    p = 0.3,
+    cv = 0.1,
+    icc_1 = 0.05,
+    icc_2 = 0.1
   )
   for (rate in c("resp_rate_1", "resp_rate_2", "resp_rate")) {
     bad <- three_stage
@@ -179,7 +202,10 @@ test_that("multi-cluster validates every stage response rate", {
 
   expect_error(
     prec_cluster(data.frame(
-      p = 0.3, n_1 = 20, take_2 = 10, icc_1 = 0.05,
+      p = 0.3,
+      n_1 = 20,
+      take_2 = 10,
+      icc_1 = 0.05,
       resp_rate_1 = 0
     )),
     "'resp_rate_1' values must be in"
@@ -236,39 +262,67 @@ test_that("resp_rate interacts correctly with FPC", {
 
 test_that("power_prop resp_rate works for solve-power", {
   base <- power_prop(p1 = 0.3, p2 = 0.35, n = 500, power = NULL)
-  rr <- power_prop(p1 = 0.3, p2 = 0.35, n = 500, power = NULL,
-                   resp_rate = 0.8)
+  rr <- power_prop(p1 = 0.3, p2 = 0.35, n = 500, power = NULL, resp_rate = 0.8)
   expect_true(rr$power < base$power)
 })
 
 ## Stage-specific response rates: the cluster family names its stage
 
 test_that("the cluster family's two rates act at different stages", {
-  base <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05)
-  psu <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05,
-                   resp_rate = c(0.8, 1))
-  unit <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05,
-                    resp_rate = 0.8)
+  base <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    cv = 0.05,
+    unit_relvar = 1
+  )
+  psu <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    cv = 0.05,
+    resp_rate = c(0.8, 1),
+    unit_relvar = 1
+  )
+  unit <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    cv = 0.05,
+    resp_rate = 0.8,
+    unit_relvar = 1
+  )
 
   # Losing whole PSUs is a pure sample-size loss: the take is unchanged and
   # stage 1 is inflated to cover it.
-  expect_equal(unname(psu$n[["stage_2"]]), unname(base$n[["stage_2"]]),
-               tolerance = 1e-9)
-  expect_equal(unname(psu$n[["stage_1"]]), unname(base$n[["stage_1"]]) / 0.8,
-               tolerance = 1e-9)
+  expect_equal(
+    unname(psu$n[["stage_2"]]),
+    unname(base$n[["stage_2"]]),
+    tolerance = 1e-9
+  )
+  expect_equal(
+    unname(psu$n[["stage_1"]]),
+    unname(base$n[["stage_1"]]) / 0.8,
+    tolerance = 1e-9
+  )
 
   # Losing ultimate units shrinks the realized cluster and so moves the
   # cost-optimal take itself; the two are not interchangeable.
-  expect_false(isTRUE(all.equal(unname(unit$n[["stage_2"]]),
-                                unname(base$n[["stage_2"]]))))
-  expect_false(isTRUE(all.equal(unname(unit$n[["stage_1"]]),
-                                unname(psu$n[["stage_1"]]))))
+  expect_false(isTRUE(all.equal(
+    unname(unit$n[["stage_2"]]),
+    unname(base$n[["stage_2"]])
+  )))
+  expect_false(isTRUE(all.equal(
+    unname(unit$n[["stage_1"]]),
+    unname(psu$n[["stage_1"]])
+  )))
 })
 
 test_that("stage columns are refused where the design has no such stage", {
   # A single-stage design has no PSU or SSU stage to lose units at.
-  tg2 <- data.frame(name = c("a", "b"), p = c(0.30, 0.10),
-                    moe = c(0.05, 0.05), resp_rate_1 = c(0.5, 0.9))
+  tg2 <- data.frame(
+    name = c("a", "b"),
+    p = c(0.30, 0.10),
+    moe = c(0.05, 0.05),
+    resp_rate_1 = c(0.5, 0.9)
+  )
   expect_error(n_multi(tg2), "stages this design does not have")
   expect_error(
     prec_multi(transform(tg2, moe = NULL, n = 500)),
@@ -277,11 +331,17 @@ test_that("stage columns are refused where the design has no such stage", {
 
   # A 2-stage cluster design has no SSU stage; those units are the ultimate
   # ones, so their nonresponse is 'resp_rate'.
-  tg3 <- data.frame(name = c("a", "b"), p = c(0.30, 0.10),
-                    cv = c(0.10, 0.15), icc_1 = c(0.02, 0.05),
-                    resp_rate_2 = c(0.9, 0.9))
-  expect_error(n_cluster(tg3, stage_cost = c(500, 50)),
-               "not applicable for 2-stage")
+  tg3 <- data.frame(
+    name = c("a", "b"),
+    p = c(0.30, 0.10),
+    cv = c(0.10, 0.15),
+    icc_1 = c(0.02, 0.05),
+    resp_rate_2 = c(0.9, 0.9)
+  )
+  expect_error(
+    n_cluster(tg3, stage_cost = c(500, 50)),
+    "not applicable for 2-stage"
+  )
   expect_error(
     prec_cluster(transform(tg3, cv = NULL, n_1 = 50, take_2 = 10)),
     "not applicable for 2-stage"
@@ -297,99 +357,188 @@ test_that("a cluster frame's two rates act at different stages", {
   r1 <- n_cluster(psu, stage_cost = c(500, 50))
   r2 <- n_cluster(unit, stage_cost = c(500, 50))
 
-  expect_equal(unname(r1$n[["stage_2"]]), unname(r0$n[["stage_2"]]),
-               tolerance = 1e-9)
-  expect_false(isTRUE(all.equal(unname(r2$n[["stage_2"]]),
-                                unname(r0$n[["stage_2"]]))))
+  expect_equal(
+    unname(r1$n[["stage_2"]]),
+    unname(r0$n[["stage_2"]]),
+    tolerance = 1e-9
+  )
+  expect_false(isTRUE(all.equal(
+    unname(r2$n[["stage_2"]]),
+    unname(r0$n[["stage_2"]])
+  )))
 })
 
 test_that("stage resp_rate validation names the argument it rejects", {
   expect_error(
-    n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05,
-              resp_rate = c(0, 1)),
+    n_cluster(
+      stage_cost = c(500, 50),
+      icc = 0.05,
+      cv = 0.05,
+      resp_rate = c(0, 1),
+      unit_relvar = 1
+    ),
     "resp_rate"
   )
   expect_error(
-    n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05,
-              resp_rate = c(1.5, 1)),
+    n_cluster(
+      stage_cost = c(500, 50),
+      icc = 0.05,
+      cv = 0.05,
+      resp_rate = c(1.5, 1),
+      unit_relvar = 1
+    ),
     "resp_rate"
   )
 })
 
 test_that("a plan carries stage resp_rate to the cluster family", {
-  plan <- svyplan(stage_cost = c(500, 50), icc = 0.05, resp_rate = c(0.85, 1))
+  plan <- svyplan(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    resp_rate = c(0.85, 1),
+    unit_relvar = 1
+  )
   expect_equal(plan$defaults$resp_rate, c(0.85, 1))
   expect_equal(
     n_cluster(cv = 0.05, plan = plan)$n,
-    n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05,
-              resp_rate = c(0.85, 1))$n
+    n_cluster(
+      stage_cost = c(500, 50),
+      icc = 0.05,
+      cv = 0.05,
+      resp_rate = c(0.85, 1),
+      unit_relvar = 1
+    )$n
   )
   expect_error(svyplan(resp_rate = c(0, 1)), "resp_rate")
 })
 
 test_that("the three stage rates enter the CV where decision 7 derives them", {
-  V <- 1.5; k1 <- 1; k2 <- 1; d1 <- 0.03; d2 <- 0.10
-  r1 <- 0.95; r2 <- 0.90; r3 <- 0.85
-  a <- 200; m <- 25; q <- 2
+  V <- 1.5
+  k1 <- 1
+  k2 <- 1
+  d1 <- 0.03
+  d2 <- 0.10
+  r1 <- 0.95
+  r2 <- 0.90
+  r3 <- 0.85
+  a <- 200
+  m <- 25
+  q <- 2
 
-  got <- prec_cluster(n = c(a, m, q), icc = c(d1, d2), unit_relvar = V,
-                      var_ratio = c(k1, k2), resp_rate = c(r1, r2, r3))$cv
-  mr <- m * r2; qr <- q * r3
-  manual <- sqrt(V * k1 * d1 / (a * r1) +
-                   V * k2 * (1 + d2 * (qr - 1)) / (a * r1 * mr * qr))
+  got <- prec_cluster(
+    n = c(a, m, q),
+    icc = c(d1, d2),
+    unit_relvar = V,
+    var_ratio = c(k1, k2),
+    resp_rate = c(r1, r2, r3)
+  )$cv
+  mr <- m * r2
+  qr <- q * r3
+  manual <- sqrt(
+    V * k1 * d1 / (a * r1) + V * k2 * (1 + d2 * (qr - 1)) / (a * r1 * mr * qr)
+  )
   expect_equal(got, manual, tolerance = 1e-12)
 
   # Lumping the two later rates into the PSU rate is the error the split
   # exists to prevent: it is conservative but wrong, by about 5 percent here.
-  lumped <- prec_cluster(n = c(a, m, q), icc = c(d1, d2), unit_relvar = V,
-                         var_ratio = c(k1, k2), resp_rate = c(r1 * r2 * r3, 1, 1))$cv
+  lumped <- prec_cluster(
+    n = c(a, m, q),
+    icc = c(d1, d2),
+    unit_relvar = V,
+    var_ratio = c(k1, k2),
+    resp_rate = c(r1 * r2 * r3, 1, 1)
+  )$cv
   expect_gt(lumped, got)
   expect_gt(lumped / got, 1.03)
 })
 
 test_that("the cost-optimal take follows sqrt(C1(1-icc)/(C2 icc r))", {
-  C1 <- 500; C2 <- 50; icc <- 0.05
+  C1 <- 500
+  C2 <- 50
+  icc <- 0.05
   for (r in c(1, 0.9, 0.8, 0.6)) {
-    got <- n_cluster(stage_cost = c(C1, C2), icc = icc, cv = 0.05,
-                     resp_rate = r)$n[["stage_2"]]
-    expect_equal(unname(got), sqrt(C1 * (1 - icc) / (C2 * icc * r)),
-                 tolerance = 1e-9)
+    got <- n_cluster(
+      stage_cost = c(C1, C2),
+      icc = icc,
+      cv = 0.05,
+      resp_rate = r,
+      unit_relvar = 1
+    )$n[["stage_2"]]
+    expect_equal(
+      unname(got),
+      sqrt(C1 * (1 - icc) / (C2 * icc * r)),
+      tolerance = 1e-9
+    )
   }
 
   # stage-1 resp_rate is a pure 1/n_1 factor and must not move the take.
-  base <- n_cluster(stage_cost = c(C1, C2), icc = icc, cv = 0.05)
-  psu <- n_cluster(stage_cost = c(C1, C2), icc = icc, cv = 0.05,
-                   resp_rate = c(0.7, 1))
-  expect_equal(unname(psu$n[["stage_2"]]), unname(base$n[["stage_2"]]),
-               tolerance = 1e-12)
-  expect_equal(unname(psu$n[["stage_1"]]), unname(base$n[["stage_1"]]) / 0.7,
-               tolerance = 1e-9)
+  base <- n_cluster(
+    stage_cost = c(C1, C2),
+    icc = icc,
+    cv = 0.05,
+    unit_relvar = 1
+  )
+  psu <- n_cluster(
+    stage_cost = c(C1, C2),
+    icc = icc,
+    cv = 0.05,
+    resp_rate = c(0.7, 1),
+    unit_relvar = 1
+  )
+  expect_equal(
+    unname(psu$n[["stage_2"]]),
+    unname(base$n[["stage_2"]]),
+    tolerance = 1e-12
+  )
+  expect_equal(
+    unname(psu$n[["stage_1"]]),
+    unname(base$n[["stage_1"]]) / 0.7,
+    tolerance = 1e-9
+  )
 })
 
 test_that("cost is charged on the gross take and n stays gross", {
-  C1 <- 500; C2 <- 50
-  res <- n_cluster(stage_cost = c(C1, C2), icc = 0.05, cv = 0.05,
-                   resp_rate = 0.8)
-  a <- res$n[["stage_1"]]; m <- res$n[["stage_2"]]
+  C1 <- 500
+  C2 <- 50
+  res <- n_cluster(
+    stage_cost = c(C1, C2),
+    icc = 0.05,
+    cv = 0.05,
+    resp_rate = 0.8,
+    unit_relvar = 1
+  )
+  a <- res$n[["stage_1"]]
+  m <- res$n[["stage_2"]]
   expect_equal(res$cost, a * (C1 + C2 * m), tolerance = 1e-8)
   expect_equal(res$total_n, a * m, tolerance = 1e-9)
 
   # and the operational design pays for whole issued units
   op <- res$operational
-  expect_equal(op$cost, op$n[["stage_1"]] * (C1 + C2 * op$n[["stage_2"]]),
-               tolerance = 1e-8)
+  expect_equal(
+    op$cost,
+    op$n[["stage_1"]] * (C1 + C2 * op$n[["stage_2"]]),
+    tolerance = 1e-8
+  )
 })
 
 test_that("n_alloc rebuilds its inflation factor from the responding take", {
-  fr <- data.frame(stratum = c("A", "B"), N = c(50000, 60000), sd = c(10, 12),
-                   icc_1 = c(0.05, 0.05),
-                   cost_1 = c(500, 500), cost_2 = c(10, 10))
+  fr <- data.frame(
+    stratum = c("A", "B"),
+    N = c(50000, 60000),
+    sd = c(10, 12),
+    icc_1 = c(0.05, 0.05),
+    cost_1 = c(500, 500),
+    cost_2 = c(10, 10)
+  )
   base <- n_alloc(fr, n = 2000)$detail$take_2
   unit <- n_alloc(transform(fr, resp_rate = 0.8), n = 2000)$detail$take_2
   psu <- n_alloc(transform(fr, resp_rate_1 = 0.8), n = 2000)$detail$take_2
 
-  expect_equal(unname(unit[1]), sqrt(500 / 10 * (1 - 0.05) / (0.05 * 0.8)),
-               tolerance = 1e-9)
+  expect_equal(
+    unname(unit[1]),
+    sqrt(500 / 10 * (1 - 0.05) / (0.05 * 0.8)),
+    tolerance = 1e-9
+  )
   expect_equal(psu, base, tolerance = 1e-12)
 })
 
@@ -398,9 +547,14 @@ test_that("the stratum SD is inflated by the responding take, not the issued one
   # only in response, so their realized cluster sizes differ and the
   # clustering penalty must differ with them; using the gross take would
   # inflate both alike and misallocate between them.
-  fr <- data.frame(stratum = c("A", "B"), N = c(50000, 60000),
-                   sd = c(10, 10), icc_1 = c(0.05, 0.05),
-                   take_2 = c(20, 20), resp_rate = c(0.5, 1.0))
+  fr <- data.frame(
+    stratum = c("A", "B"),
+    N = c(50000, 60000),
+    sd = c(10, 10),
+    icc_1 = c(0.05, 0.05),
+    take_2 = c(20, 20),
+    resp_rate = c(0.5, 1.0)
+  )
   res <- n_alloc(fr, n = 2000)
 
   # Stratum A realizes clusters of 10 and B of 20, so A suffers less
@@ -412,9 +566,12 @@ test_that("the stratum SD is inflated by the responding take, not the issued one
   # take instead inflates both strata alike and misallocates between them.
   rates <- c(0.5, 1.0)
   equivalent <- n_alloc(
-    data.frame(stratum = c("A", "B"), N = c(50000, 60000),
-               sd = 10 * sqrt(1 + 0.05 * (20 * rates - 1)),
-               resp_rate = rates),
+    data.frame(
+      stratum = c("A", "B"),
+      N = c(50000, 60000),
+      sd = 10 * sqrt(1 + 0.05 * (20 * rates - 1)),
+      resp_rate = rates
+    ),
     n = 2000
   )
   expect_equal(res$detail$n, equivalent$detail$n, tolerance = 1e-10)
@@ -423,8 +580,14 @@ test_that("the stratum SD is inflated by the responding take, not the issued one
 
 test_that("an expected take below one unit is refused as unsupported", {
   err <- tryCatch(
-    n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05,
-              stage_n = c(NA, 1), resp_rate = 0.4),
+    n_cluster(
+      stage_cost = c(500, 50),
+      icc = 0.05,
+      cv = 0.05,
+      stage_n = c(NA, 1),
+      resp_rate = 0.4,
+      unit_relvar = 1
+    ),
     error = conditionMessage
   )
   expect_match(err, "expected-take planning approximation is unsupported")
@@ -433,25 +596,46 @@ test_that("an expected take below one unit is refused as unsupported", {
 })
 
 test_that("effective_n nets every stage a cluster design loses units at", {
-  plan <- n_cluster(stage_cost = c(500, 100, 50), icc = c(0.02, 0.05),
-                    cv = 0.05, resp_rate = c(0.95, 0.9, 0.85))
+  plan <- n_cluster(
+    stage_cost = c(500, 100, 50),
+    icc = c(0.02, 0.05),
+    cv = 0.05,
+    resp_rate = c(0.95, 0.9, 0.85),
+    unit_relvar = 1
+  )
   expect_equal(
-    as.double(effective_n(plan)),
-    plan$total_n * (0.95 * 0.9 * 0.85) / as.double(design_effect(plan)),
+    as.double(effective_n(plan, continuous = TRUE)),
+    plan$total_n *
+      (0.95 * 0.9 * 0.85) /
+      as.double(design_effect(plan, continuous = TRUE)),
     tolerance = 1e-8
   )
 })
 
 test_that("a plan and predict() carry every stage rate", {
-  plan <- svyplan(stage_cost = c(500, 100, 50), icc = c(0.02, 0.05),
-                  resp_rate = c(0.95, 0.9, 0.85))
+  plan <- svyplan(
+    stage_cost = c(500, 100, 50),
+    icc = c(0.02, 0.05),
+    resp_rate = c(0.95, 0.9, 0.85),
+    unit_relvar = 1
+  )
   expect_equal(
     n_cluster(cv = 0.05, plan = plan)$n,
-    n_cluster(stage_cost = c(500, 100, 50), icc = c(0.02, 0.05), cv = 0.05,
-              resp_rate = c(0.95, 0.9, 0.85))$n
+    n_cluster(
+      stage_cost = c(500, 100, 50),
+      icc = c(0.02, 0.05),
+      cv = 0.05,
+      resp_rate = c(0.95, 0.9, 0.85),
+      unit_relvar = 1
+    )$n
   )
 
-  x <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05)
+  x <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    cv = 0.05,
+    unit_relvar = 1
+  )
   grid <- predict(x, data.frame(resp_rate = c(1, 0.8, 0.6)))
   expect_equal(nrow(grid), 3L)
   expect_true(all(diff(grid$stage_2) > 0))

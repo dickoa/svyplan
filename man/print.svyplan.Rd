@@ -29,6 +29,8 @@
 \alias{as.integer.svyplan_cluster}
 \alias{as.double.svyplan_cluster}
 \alias{as.data.frame.svyplan_n}
+\alias{as.integer.svyplan_twophase}
+\alias{as.double.svyplan_twophase}
 \alias{as.data.frame.svyplan_twophase}
 \alias{as.data.frame.svyplan_prec}
 \alias{as.data.frame.svyplan_varcomp}
@@ -118,6 +120,10 @@
   validRN = TRUE,
   ...
 )
+
+\method{as.integer}{svyplan_twophase}(x, ...)
+
+\method{as.double}{svyplan_twophase}(x, ...)
 
 \method{as.data.frame}{svyplan_twophase}(
   x,
@@ -230,7 +236,10 @@ otherwise. A count past R's integer range has no integer form, and
 \code{as.integer(x)} then stops with an error of class \code{svyplan_count_range}.
 \code{x$operational$n} keeps such a field count as a double. \code{as.double(x)}
 returns the continuous counterpart of the same shape. For \code{svyplan_strata}, both coercions return the total sample
-size. Boundary cutpoints remain available in \verb{$boundaries}.
+size. Boundary cutpoints remain available in \verb{$boundaries}. For a
+two-phase design, both return the named pair \code{n_phase1}, \code{n_phase2},
+the field design from \code{as.integer()} and the continuous optimum from
+\code{as.double()}.
 
 \code{as.data.frame()} returns the tabular form of a result, intended as
 the stable handoff to downstream packages. For
@@ -254,7 +263,8 @@ quantity that was solved for.
 }
 \examples{
 # print leads with the operational (whole-unit) design
-n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05)
+n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05,
+          unit_relvar = (1 - 0.3) / 0.3)
 
 # the tabular handoff to downstream packages
 as.data.frame(n_prop(p = 0.3, moe = 0.05))

@@ -116,7 +116,8 @@ units to release, not the completed interviews. \verb{$n} and
 \code{as.double()} keep the unrounded value, which is what makes the
 round trip through \code{\link[=prec_mean]{prec_mean()}} exact. \code{print()} and
 \code{as.integer()} round it up to the whole units you would field.
-Take the field figure from \code{as.integer()} rather than from \verb{$n}.}
+Take the field figure from \code{as.integer()} rather than from \verb{$n}. A
+target whose rounded-up size exceeds a finite \code{N} is refused.}
 \item{\code{se}, \code{moe}, \code{cv}, \code{rmoe}}{Precision the design achieves at that
 \code{n}, the same values \code{\link[=prec_mean]{prec_mean()}} reports for the same inputs.
 \code{moe} is \code{q * se}, with \code{q} defined in Details, and the interval is symmetric

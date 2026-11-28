@@ -75,7 +75,8 @@
 #'     `as.double()` keep the unrounded value, which is what makes the
 #'     round trip through [prec_mean()] exact. `print()` and
 #'     `as.integer()` round it up to the whole units you would field.
-#'     Take the field figure from `as.integer()` rather than from `$n`.}
+#'     Take the field figure from `as.integer()` rather than from `$n`. A
+#'     target whose rounded-up size exceeds a finite `N` is refused.}
 #'   \item{`se`, `moe`, `cv`, `rmoe`}{Precision the design achieves at that
 #'     `n`, the same values [prec_mean()] reports for the same inputs.
 #'     `moe` is `q * se`, with `q` defined in Details, and the interval is symmetric
@@ -239,6 +240,7 @@ n_mean.default <- function(
 
   n <- .census_size(.apply_resp_rate(n, resp_rate * yield), N)
   .check_attainable(n, N, resp_rate, eligibility_rate, eligible_per_unit)
+  .check_whole_size(n, function(whole) .check_gross_n(whole, N, whole = TRUE))
 
   params <- list(
     var = var,
@@ -281,9 +283,6 @@ n_mean.svyplan_prec <- function(var, ..., moe = NULL, cv = NULL, rmoe = NULL) {
     stop("n_mean requires a svyplan_prec of type 'mean'", call. = FALSE)
   }
   par <- x$params
-  # The achieved margin of error is the implied target, but only when the
-  # caller named none of the three: restoring it alongside an override
-  # would send two targets into a function that takes one.
   if (is.null(moe) && is.null(cv) && is.null(rmoe)) {
     moe <- x$moe
   }

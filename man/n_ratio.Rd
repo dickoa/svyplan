@@ -22,6 +22,7 @@ n_ratio(r = NULL, ...)
   deff = 1,
   resp_rate = 1,
   eligibility_rate = 1,
+  eligible_per_unit = 1,
   df = NULL,
   plan = NULL
 )
@@ -85,6 +86,14 @@ found occupied, in (0, 1]. Default 1. With a finite \code{N}, the population
 in scope is \code{N * eligibility_rate}. See the nonresponse section of
 \link{svyplan-package}.}
 
+\item{eligible_per_unit}{Eligible units per sampled unit, a positive
+number, default 1, such as women aged 15 to 49 per household, and it can
+exceed 1. \code{n} and \code{N} stay in sampled units, while the precision is
+computed on the eligible respondents out of
+\code{N * eligibility_rate * eligible_per_unit} eligible units. Above 1, \code{deff}
+must carry the correlation among the eligible units of one sampled unit.
+See the section on eligible units in \code{\link[=n_prop]{n_prop()}}.}
+
 \item{df}{Degrees of freedom of the variance estimator the planned design
 will have, available from \code{\link[=design_df]{design_df()}}. It switches the interval
 quantile from normal to t. \code{NULL} (default) applies no adjustment.}
@@ -98,7 +107,8 @@ A \code{svyplan_n} object with \code{type = "ratio"} and
 \item{\code{n}}{Required sample size, continuous and gross. It carries \code{deff}
 and the \code{1 / (resp_rate * eligibility_rate)} inflation, so it counts
 units to release rather than completed interviews. \code{print()} and
-\code{as.integer()} round it up.}
+\code{as.integer()} round it up, and a target whose rounded-up size
+exceeds a finite \code{N} is refused.}
 \item{\code{se}, \code{moe}, \code{cv}, \code{rmoe}}{Precision achieved at that \code{n}, on the
 ratio scale.}
 \item{\code{params}}{The inputs, plus \code{unit_relvar}, the coefficient

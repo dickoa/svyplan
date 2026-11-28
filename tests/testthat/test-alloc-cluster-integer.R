@@ -2,12 +2,18 @@
 
 cluster_frame <- function(N_1 = NULL) {
   fr <- data.frame(
-    stratum = c("North", "South"), N = c(40000, 60000),
-    sd = c(12, 15), mean = c(50, 60),
-    icc_1 = c(0.05, 0.08), var_ratio_1 = 1,
-    cost_1 = c(400, 550), cost_2 = c(45, 60)
+    stratum = c("North", "South"),
+    N = c(40000, 60000),
+    sd = c(12, 15),
+    mean = c(50, 60),
+    icc_1 = c(0.05, 0.08),
+    var_ratio_1 = 1,
+    cost_1 = c(400, 550),
+    cost_2 = c(45, 60)
   )
-  if (!is.null(N_1)) fr$N_1 <- N_1
+  if (!is.null(N_1)) {
+    fr$N_1 <- N_1
+  }
   fr
 }
 
@@ -15,9 +21,13 @@ test_that("the whole take stays at its optimum whatever the total factors into",
   fr <- cluster_frame()
   totals <- 1900:2060
   fits <- lapply(totals, function(n) n_alloc(fr, n = n))
-  drift <- vapply(fits, function(x) {
-    max(abs(x$detail$take_2_int - x$detail$take_2))
-  }, numeric(1L))
+  drift <- vapply(
+    fits,
+    function(x) {
+      max(abs(x$detail$take_2_int - x$detail$take_2))
+    },
+    numeric(1L)
+  )
   expect_true(all(drift < 1))
 
   cost <- vapply(fits, function(x) x$operational$cost, numeric(1L))
@@ -112,8 +122,15 @@ test_that("a take rises rather than the total falling when every stratum is capp
 test_that("a shortfall within half a take keeps the cost-optimal take", {
   ## 40 units per PSU hold the cost-optimal take of 37.7.
   fr <- data.frame(
-    stratum = "A", N = 2000, sd = 10, mean = 50, icc_1 = 0.05,
-    var_ratio_1 = 1, cost_1 = 1500, cost_2 = 20, N_1 = 50
+    stratum = "A",
+    N = 2000,
+    sd = 10,
+    mean = 50,
+    icc_1 = 0.05,
+    var_ratio_1 = 1,
+    cost_1 = 1500,
+    cost_2 = 20,
+    N_1 = 50
   )
   fit <- n_alloc(fr, n = 997)
   d <- fit$detail
@@ -124,15 +141,27 @@ test_that("a shortfall within half a take keeps the cost-optimal take", {
 
 test_that("an overshoot beyond half a take is an error naming the smallest design", {
   fr <- data.frame(
-    stratum = c("a", "b"), N = c(1000, 1000), sd = 10, mean = 50,
-    icc_1 = 0.05, take_2 = 10, cost_1 = 500, cost_2 = 50
+    stratum = c("a", "b"),
+    N = c(1000, 1000),
+    sd = 10,
+    mean = 50,
+    icc_1 = 0.05,
+    take_2 = 10,
+    cost_1 = 500,
+    cost_2 = 50
   )
   expect_error(n_alloc(fr, n = 30, min_n_stratum = 15), "holds 40 units")
   expect_equal(n_alloc(fr, n = 36, min_n_stratum = 15)$operational$n, 40)
 
   five <- data.frame(
-    stratum = letters[1:5], N = 1000, sd = 10, mean = 50, icc_1 = 0.05,
-    take_2 = 10, cost_1 = 500, cost_2 = 50
+    stratum = letters[1:5],
+    N = 1000,
+    sd = 10,
+    mean = 50,
+    icc_1 = 0.05,
+    take_2 = 10,
+    cost_1 = 500,
+    cost_2 = 50
   )
   expect_error(n_alloc(five, n = 30), "holds 50 units")
 })
@@ -145,27 +174,34 @@ test_that("prec_alloc() at the fielded stage sizes reproduces $operational", {
     n = n_alloc(fr, n = 2000),
     cv = n_alloc(fr, cv = 0.01),
     budget = n_alloc(fr, budget = 3e5),
-    stage = n_alloc(transform(fr, N_1 = c(2000, 3000)), n = 2000,
-                    fpc = "stage"),
+    stage = n_alloc(
+      transform(fr, N_1 = c(2000, 3000)),
+      n = 2000,
+      fpc = "stage"
+    ),
     capped = n_alloc(cluster_frame(N_1 = c(40, 900)), n = 3000)
   )
   for (mode in names(fits)) {
     fit <- fits[[mode]]
     d <- fit$detail
     field <- prec_alloc(fit, n = d$n_int, take_2 = d$take_2_int)
-    expect_equal(field$cv, fit$operational$cv, tolerance = 1e-12,
-                 label = mode)
-    expect_equal(field$se, fit$operational$se, tolerance = 1e-12,
-                 label = mode)
+    expect_equal(field$cv, fit$operational$cv, tolerance = 1e-12, label = mode)
+    expect_equal(field$se, fit$operational$se, tolerance = 1e-12, label = mode)
   }
 })
 
 test_that("an element allocation's field design needs no take", {
-  fr <- data.frame(stratum = c("a", "b", "c"), N = c(1000, 2000, 500),
-                   sd = c(10, 20, 5))
+  fr <- data.frame(
+    stratum = c("a", "b", "c"),
+    N = c(1000, 2000, 500),
+    sd = c(10, 20, 5)
+  )
   fit <- n_alloc(fr, n = 301)
-  expect_equal(prec_alloc(fit, n = fit$detail$n_int)$cv, fit$operational$cv,
-               tolerance = 1e-12)
+  expect_equal(
+    prec_alloc(fit, n = fit$detail$n_int)$cv,
+    fit$operational$cv,
+    tolerance = 1e-12
+  )
   expect_error(prec_alloc(fit, take_2 = 5), "no cluster stages")
 })
 
@@ -174,7 +210,8 @@ test_that("the take_2 override is honoured and validated", {
   d <- fit$detail
   base <- prec_alloc(fit, n = d$n_int)$cv
   expect_false(isTRUE(all.equal(
-    prec_alloc(fit, n = d$n_int, take_2 = d$take_2_int)$cv, base
+    prec_alloc(fit, n = d$n_int, take_2 = d$take_2_int)$cv,
+    base
   )))
   expect_equal(
     prec_alloc(fit, n = d$n_int, take_2 = 10)$cv,
@@ -184,22 +221,38 @@ test_that("the take_2 override is honoured and validated", {
   expect_error(prec_alloc(fit, take_2 = 0), "positive")
 
   joint <- n_alloc_joint(
-    data.frame(stratum = c("a", "b"), N = c(2e5, 1e5), N_1 = c(5e3, 3e3),
-               take_2 = 20, cost_1 = 300, cost_2 = 25),
-    measures = data.frame(stratum = c("a", "b"), name = "y", p = c(0.3, 0.4),
-                          icc_1 = 0.05, var_ratio_1 = 1),
+    data.frame(
+      stratum = c("a", "b"),
+      N = c(2e5, 1e5),
+      N_1 = c(5e3, 3e3),
+      take_2 = 20,
+      cost_1 = 300,
+      cost_2 = 25
+    ),
+    measures = data.frame(
+      stratum = c("a", "b"),
+      name = "y",
+      p = c(0.3, 0.4),
+      icc_1 = 0.05,
+      var_ratio_1 = 1
+    ),
     targets = data.frame(name = "y", cv = 0.05)
   )
   same <- prec_alloc_joint(joint, take_2 = 20)$detail$.achieved
   expect_equal(same, prec_alloc_joint(joint)$detail$.achieved)
   expect_false(isTRUE(all.equal(
-    prec_alloc_joint(joint, take_2 = 40)$detail$.achieved, same
+    prec_alloc_joint(joint, take_2 = 40)$detail$.achieved,
+    same
   )))
 })
 
 test_that("a PSU register keeps its own takes", {
   z <- .psu_fixture()
-  fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                 psu = z$psu)
+  fit <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
   expect_error(prec_alloc_joint(fit, take_2 = 10), "PSU register")
 })

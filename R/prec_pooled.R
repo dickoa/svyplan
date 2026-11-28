@@ -48,6 +48,13 @@
 #'   Default 1. It applies to every occasion, and with a finite `N` the
 #'   population in scope is `N * eligibility_rate`. See the nonresponse
 #'   section of [svyplan-package].
+#' @param eligible_per_unit Eligible units per sampled unit, a positive
+#'   number, default 1, such as women aged 15 to 49 per household, and it can
+#'   exceed 1. It applies to every occasion. `n` and `N` stay in sampled
+#'   units, while the precision is computed on the eligible respondents out
+#'   of `N * eligibility_rate * eligible_per_unit` eligible units. Above 1,
+#'   `deff` must carry the correlation among the eligible units of one
+#'   sampled unit. See the section on eligible units in [n_prop()].
 #' @param overlap Fraction of one occasion's **responding** sample carried
 #'   into a later one, in \eqn{[0, 1]}. One number, meaning the same overlap at
 #'   every lag, or one per lag, so `overlap[1]` is the consecutive-occasion
@@ -215,15 +222,10 @@
 #'
 #' ## Issued overlap and respondent overlap
 #'
-#' A bare number is the overlap between the **responding** samples, matching
-#' [prec_change()]. [design_overlap()] reports the overlap between the
-#' **issued** ones, and the two coincide only at full response, so its
-#' result is accepted here at `resp_rate = 1` and refused below it. The
-#' conversion needs an assumption about how response at one occasion depends
-#' on response at another, which this function does not make. Under
-#' independent response the responding overlap is about `resp_rate` times
-#' the issued one, and stating it is the planner's decision rather than this
-#' function's.
+#' A bare number is the overlap between the **responding** samples, as
+#' [overlap_model] defines it. [design_overlap()] reports the overlap
+#' between the **issued** ones, and the two coincide only at full response,
+#' so its result is accepted here at `resp_rate = 1` and refused below it.
 #'
 #' `eligibility_rate` does not enter this check. Eligibility is a fixed
 #' attribute of a unit, so a unit out of scope at one occasion is out of
@@ -255,20 +257,10 @@
 #' long horizon, and much of that region is also a rotation that would
 #' exhaust its own population, and the message says so when it does.
 #'
-#' ## What the overlap covariance assumes
-#'
-#' As in [prec_change()], the covariance is a model form, a correlation
-#' between occasions among the units they share and simple random sampling
-#' otherwise. It is not the design-based covariance of a complex master
-#' sample, which carries its own pairwise inclusion probabilities.
-#'
 #' ## How the shared units are drawn
 #'
-#' Under `overlap_draw = "fixed"` the shared units are a fixed count drawn
-#' with the rest of the sample. Under `"independent"` a retained panel is
-#' drawn once and each occasion adds a fresh sample drawn from the whole
-#' frame independently of it, each occasion's mean pooling all its units
-#' with equal weight. With \eqn{w} the lag-1 overlap, an occasion's
+#' The covariance and the two `overlap_draw` forms are those of
+#' [overlap_model]. With \eqn{w} the lag-1 overlap, an occasion's
 #' population term becomes \eqn{(w^2 + (1 - w)^2)/N} and the covariance's
 #' \eqn{w^2/N}, the factors [prec_change()] gives at equal sizes. Beyond two
 #' occasions those terms depend on how each occasion's sample splits into
@@ -354,6 +346,7 @@ prec_pooled.default <- function(
   deff = 1,
   resp_rate = 1,
   eligibility_rate = 1,
+  eligible_per_unit = 1,
   overlap = 0,
   overlap_cor = NULL,
   cor_decay = NULL,
@@ -362,24 +355,44 @@ prec_pooled.default <- function(
   plan = NULL
 ) {
   .refuse_alloc_object(var, "prec_pooled", "pooled")
-  .plan <- .merge_plan_args(plan, prec_pooled.default, match.call(), environment())
-  if (!is.null(.plan)) return(do.call(prec_pooled.default, c(.plan, list(...))))
+  .plan <- .merge_plan_args(
+    plan,
+    prec_pooled.default,
+    match.call(),
+    environment()
+  )
+  if (!is.null(.plan)) {
+    return(do.call(prec_pooled.default, c(.plan, list(...))))
+  }
   .check_unused_dots(...)
   check_population_size(N)
   check_resp_rate(eligibility_rate, "eligibility_rate")
-  check_eligible_population(N, 1, eligibility_rate,
-                            label = "N * eligibility_rate")
-  N_elig <- N * eligibility_rate
+  check_eligible_per_unit(eligible_per_unit)
+  check_eligible_population(N, eligible_per_unit, eligibility_rate)
+  yield <- eligibility_rate * eligible_per_unit
+  N_elig <- N * yield
   .check_occasions(occasions)
-  inputs <- .pooled_inputs(var, sd, p, mu, N_elig, r, cv_num, cv_den,
-                           component_cor, sizing = FALSE)
+  inputs <- .pooled_inputs(
+    var,
+    sd,
+    p,
+    mu,
+    N_elig,
+    r,
+    cv_num,
+    cv_den,
+    component_cor,
+    sizing = FALSE
+  )
   s <- inputs$scale
   check_scalar(n, "n")
   check_alpha(alpha)
   check_deff(deff)
   check_resp_rate(resp_rate)
-  rate <- resp_rate * eligibility_rate
-  if (!is.null(df)) check_df(df)
+  rate <- resp_rate * yield
+  if (!is.null(df)) {
+    check_df(df)
+  }
   ov <- .resolve_lag_overlap(overlap, occasions, resp_rate)
   rho <- .resolve_lag_cor(overlap_cor, cor_decay, occasions - 1L)
   overlap_draw <- match.arg(overlap_draw)
@@ -387,8 +400,20 @@ prec_pooled.default <- function(
   .check_gross_n(n, N, label = "each occasion")
 
   prec <- .prec_engine_pooled(
-    n, inputs$var, inputs$mu, N_elig, deff, rate, occasions, ov$overlap, rho,
-    overlap_draw, alpha, df, rotation = ov$rotation
+    n,
+    inputs$var,
+    inputs$mu,
+    N_elig,
+    deff,
+    rate,
+    occasions,
+    ov$overlap,
+    rho,
+    overlap_draw,
+    alpha,
+    df,
+    rotation = ov$rotation,
+    eligibility_rate = yield
   )
 
   params <- list(
@@ -409,13 +434,24 @@ prec_pooled.default <- function(
   params$overlap_rotation <- ov$rotation
   ## The lag inputs as given, so a round trip at another horizon or with
   ## the other correlation form rebuilds the profile.
-  if (is.null(ov$rotation)) params$overlap_input <- overlap
+  if (is.null(ov$rotation)) {
+    params$overlap_input <- overlap
+  }
   params$overlap_cor_input <- overlap_cor
   params$cor_decay <- cor_decay
-  if (eligibility_rate != 1) params$eligibility_rate <- eligibility_rate
-  if (!is.null(inputs$p)) params$p <- inputs$p
+  if (eligibility_rate != 1) {
+    params$eligibility_rate <- eligibility_rate
+  }
+  if (eligible_per_unit != 1) {
+    params$eligible_per_unit <- eligible_per_unit
+  }
+  if (!is.null(inputs$p)) {
+    params$p <- inputs$p
+  }
   params <- .add_ratio_params(params, inputs$ratio)
-  if (!is.null(inputs$mu)) params$mu <- inputs$mu_stored
+  if (!is.null(inputs$mu)) {
+    params$mu <- inputs$mu_stored
+  }
 
   .new_svyplan_prec(
     se = prec$se * s,
@@ -434,18 +470,26 @@ prec_pooled.svyplan_n <- function(var, ...) {
     stop("prec_pooled requires a svyplan_n of type 'pooled'", call. = FALSE)
   }
   par <- x$params
-  args <- c(.repeated_scale_args(par, "mu"), list(
-    n = x$n,
-    occasions = par$occasions,
-    alpha = par$alpha,
-    N = par$N,
-    deff = par$deff,
-    resp_rate = par$resp_rate %||% 1,
-    eligibility_rate = par[["eligibility_rate"]] %||% 1,
-    overlap_draw = par$overlap_draw,
-    df = par$df
-  ), .stored_overlap_args(par, "overlap" %in% names(list(...))),
-  .stored_lag_cor_args(par, names(list(...))))
-  out <- do.call(prec_pooled.default, .roundtrip_args(args, list(...), prec_pooled.default))
+  args <- c(
+    .repeated_scale_args(par, "mu"),
+    list(
+      n = x$n,
+      occasions = par$occasions,
+      alpha = par$alpha,
+      N = par$N,
+      deff = par$deff,
+      resp_rate = par$resp_rate %||% 1,
+      eligibility_rate = par[["eligibility_rate"]] %||% 1,
+      eligible_per_unit = par[["eligible_per_unit"]] %||% 1,
+      overlap_draw = par$overlap_draw,
+      df = par$df
+    ),
+    .stored_overlap_args(par, "overlap" %in% names(list(...))),
+    .stored_lag_cor_args(par, names(list(...)))
+  )
+  out <- do.call(
+    prec_pooled.default,
+    .roundtrip_args(args, list(...), prec_pooled.default)
+  )
   .mark_continuous_optimum(out, list(...))
 }

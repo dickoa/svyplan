@@ -32,8 +32,9 @@ in \code{\link[=n_twophase]{n_twophase()}}, with an extra \code{nu} column givin
 fraction actually used in each stratum. For \code{svyplan_twophase}
 objects: a result from \code{\link[=n_twophase]{n_twophase()}}.}
 
-\item{...}{Additional arguments passed to methods. Unused arguments are
-rejected.}
+\item{...}{For a \code{\link[=n_twophase]{n_twophase()}} result, named arguments of the default
+method that replace the fit's own, such as \code{n_phase1} to read the
+design at its whole phase-1 size. Unused arguments are rejected.}
 
 \item{n_phase1}{Phase-1 sample size, counted as units issued. \code{nu} is a
 share of that same base, so with phase-1 nonresponse the largest
@@ -58,7 +59,11 @@ as a fraction of the population mean the design estimates.
 The print shows both phase sizes as evaluated. A fit is read back at
 its continuous optimum, as the print says, so \verb{$cv} is the fit's
 \verb{$cv}. The whole design the fit fields, and the cv it achieves, are
-the fit's \verb{$operational$n} and \verb{$operational$cv}.
+the fit's \verb{$operational$n} and \verb{$operational$cv}. A whole \code{n_phase1}
+given alone keeps the fit's continuous rates \code{nu}, so the phase-2
+sizes stay continuous. The field design is assessed from both stored
+counts, with \code{nu} set to \verb{$operational$n_int} over the expected
+issued units \code{n_phase1 * share}, as in the example.
 }
 \description{
 Achieved precision for a two-phase design you already have, the inverse
@@ -78,7 +83,11 @@ prec_twophase(frame, n_phase1 = 2000, phase1_cost = 1)
 # Round trip from n_twophase, then the whole design it fields
 res <- n_twophase(frame[names(frame) != "nu"], cv = 0.02, phase1_cost = 1)
 prec_twophase(res)
-res$operational
+n1 <- as.integer(res)[["n_phase1"]]
+field <- frame
+field$nu <- res$operational$n_int / (n1 * res$detail$share)
+prec_twophase(field, n_phase1 = n1, phase1_cost = 1)$cv
+res$operational$cv
 
 # Ten units in two strata of five, all of the phase-1 sample measured:
 # an SRS of 4, whose variance S2 * (1/4 - 1/10) needs the exact 'between'

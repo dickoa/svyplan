@@ -1,13 +1,4 @@
-/* Exact branch-and-bound solver for the group-selection menu problem.
- *
- * Implements .menu_tree() in compiled C with:
- * - Row-major constraint storage for cache-contiguous dot products.
- * - Pre-sorted per-group states by cost for O(1)-break leaf scans.
- * - Binary min-heap for best-first open nodes and LIFO stack for dives.
- * - Fused single-pass Lagrangian subgradient and exact 1D piecewise-linear
- *   dual maximization without intermediate heap allocations.
- * - Interrupt-safe memory management via R_ToplevelExec().
- */
+/* Interrupts are polled through R_ToplevelExec() so no allocation leaks. */
 #define R_NO_REMAP
 #include <R.h>
 #include <Rinternals.h>
@@ -219,9 +210,8 @@ static int cmp_sort_item(const void *a, const void *b) {
   return (sa->orig < sb->orig) ? -1 : (sa->orig > sb->orig);
 }
 
-/* Children by descending bound, ties kept in creation order, so the dive
- * order and any result an early stop leaves do not depend on the C
- * library's qsort. */
+/* Not qsort, so the dive order and an early stop's result do not depend on
+ * the C library. */
 static void sort_kids_desc(MenuNode **kids, int n) {
   for (int a = 1; a < n; a++) {
     MenuNode *key = kids[a];

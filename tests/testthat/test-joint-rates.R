@@ -14,24 +14,38 @@ test_that("a joint scalar rate that no row reads is refused", {
   }
   fr <- rate_frame()
   m <- rate_measures()
-  expect_error(fit(transform(fr, resp_rate = 1), m, resp_rate = 0.65),
-               "frame column 'resp_rate' has a value on every row")
-  expect_error(fit(fr, transform(m, resp_rate = c(0.8, 0.9)), resp_rate = 0.65),
-               "uses takes 'resp_rate'")
   expect_error(
-    fit(transform(fr, resp_rate = c(NA, 0.7)),
-        transform(m, resp_rate = c(0.8, NA)), resp_rate = 0.65),
+    fit(transform(fr, resp_rate = 1), m, resp_rate = 0.65),
+    "frame column 'resp_rate' has a value on every row"
+  )
+  expect_error(
+    fit(fr, transform(m, resp_rate = c(0.8, 0.9)), resp_rate = 0.65),
+    "uses takes 'resp_rate'"
+  )
+  expect_error(
+    fit(
+      transform(fr, resp_rate = c(NA, 0.7)),
+      transform(m, resp_rate = c(0.8, NA)),
+      resp_rate = 0.65
+    ),
     "uses takes 'resp_rate'"
   )
   expect_error(
     fit(transform(fr, eligibility_rate = 0.9), m, eligibility_rate = 0.8),
     "frame column 'eligibility_rate'"
   )
-  expect_error(fit(fr, transform(m, deff = 1.2), deff = 1.5),
-               "uses takes 'deff'")
   expect_error(
-    prec_alloc_joint(transform(fr, resp_rate = 1), m, targets = rate_targets,
-                     n = c(100, 100), resp_rate = 0.65),
+    fit(fr, transform(m, deff = 1.2), deff = 1.5),
+    "uses takes 'deff'"
+  )
+  expect_error(
+    prec_alloc_joint(
+      transform(fr, resp_rate = 1),
+      m,
+      targets = rate_targets,
+      n = c(100, 100),
+      resp_rate = 0.65
+    ),
     "frame column 'resp_rate'"
   )
 })
@@ -45,48 +59,86 @@ test_that("an indicator that no target uses cannot keep an ignored scalar", {
     "uses takes 'resp_rate'"
   )
   expect_error(
-    prec_alloc_joint(fr, extra, targets = rate_targets, n = c(100, 100),
-                     resp_rate = 0.65),
+    prec_alloc_joint(
+      fr,
+      extra,
+      targets = rate_targets,
+      n = c(100, 100),
+      resp_rate = 0.65
+    ),
     "uses takes 'resp_rate'"
   )
-  two <- rbind(m, transform(m, name = "z", p = c(0.3, 0.2),
-                            resp_rate = c(NA, 0.7)))
+  two <- rbind(
+    m,
+    transform(m, name = "z", p = c(0.3, 0.2), resp_rate = c(NA, 0.7))
+  )
   objective <- data.frame(name = "z")
-  used <- n_alloc_joint(fr, two, targets = rate_targets, objective = objective,
-                        budget = 300, resp_rate = 0.65)
+  used <- n_alloc_joint(
+    fr,
+    two,
+    targets = rate_targets,
+    objective = objective,
+    budget = 300,
+    resp_rate = 0.65
+  )
   expect_identical(used$rates$resp_rate[used$rates$name == "z"], c(0.65, 0.7))
 })
 
 test_that("a fit refuses an override that its columns would ignore", {
   fr <- rate_frame()
   m <- transform(rate_measures(), resp_rate = c(0.8, 0.9))
-  stage <- transform(fr, N_1 = c(40, 30), take_2 = c(10, 8), cost_1 = 100,
-                     cost_2 = 10)
+  stage <- transform(
+    fr,
+    N_1 = c(40, 30),
+    take_2 = c(10, 8),
+    cost_1 = 100,
+    cost_2 = 10
+  )
   ms <- transform(m, icc_1 = 0.05)
-  psu <- data.frame(stratum = rep(c("A", "B"), each = 8),
-                    N = c(600, rep(200, 7), 450, 220, 165, rep(153, 5)))
-  register <- data.frame(stratum = c("A", "B"), N = c(2000, 1600),
-                         take_2 = c(10, 8))
+  psu <- data.frame(
+    stratum = rep(c("A", "B"), each = 8),
+    N = c(600, rep(200, 7), 450, 220, 165, rep(153, 5))
+  )
+  register <- data.frame(
+    stratum = c("A", "B"),
+    N = c(2000, 1600),
+    take_2 = c(10, 8)
+  )
   fits <- list(
     element = n_alloc_joint(fr, m, targets = rate_targets),
     fixed = n_alloc_joint(stage, ms, targets = rate_targets),
-    free = n_alloc_joint(transform(stage, take_2 = NULL), ms,
-                         targets = rate_targets),
+    free = n_alloc_joint(
+      transform(stage, take_2 = NULL),
+      ms,
+      targets = rate_targets
+    ),
     register = n_alloc_joint(register, ms, targets = rate_targets, psu = psu)
   )
   for (route in names(fits)) {
-    expect_error(prec_alloc_joint(fits[[route]], resp_rate = 0.65),
-                 "uses takes 'resp_rate'", label = route)
-    expect_error(prec_alloc_joint(fits[[route]], n = c(100, 100),
-                                  resp_rate = 0.65),
-                 "uses takes 'resp_rate'", label = route)
+    expect_error(
+      prec_alloc_joint(fits[[route]], resp_rate = 0.65),
+      "uses takes 'resp_rate'",
+      label = route
+    )
+    expect_error(
+      prec_alloc_joint(fits[[route]], n = c(100, 100), resp_rate = 0.65),
+      "uses takes 'resp_rate'",
+      label = route
+    )
   }
-  by_arg <- n_alloc_joint(fr, rate_measures(), targets = rate_targets,
-                          resp_rate = 0.65)
+  by_arg <- n_alloc_joint(
+    fr,
+    rate_measures(),
+    targets = rate_targets,
+    resp_rate = 0.65
+  )
   expect_error(prec_alloc_joint(by_arg, measures = m), "uses takes 'resp_rate'")
 
-  partial <- n_alloc_joint(fr, transform(m, resp_rate = c(0.8, NA)),
-                           targets = rate_targets)
+  partial <- n_alloc_joint(
+    fr,
+    transform(m, resp_rate = c(0.8, NA)),
+    targets = rate_targets
+  )
   assessed <- prec_alloc_joint(partial, resp_rate = 0.7)
   expect_identical(assessed$params$resp_rate, 0.7)
   expect_no_error(n_alloc_joint(assessed))
@@ -96,12 +148,19 @@ test_that("a joint scalar rate that one row reads is kept", {
   fr <- transform(rate_frame(), resp_rate = c(NA, 0.7))
   m <- rate_measures()
   used <- n_alloc_joint(fr, m, targets = rate_targets, resp_rate = 0.65)
-  spelled <- n_alloc_joint(transform(fr, resp_rate = c(0.65, 0.7)), m,
-                           targets = rate_targets)
+  spelled <- n_alloc_joint(
+    transform(fr, resp_rate = c(0.65, 0.7)),
+    m,
+    targets = rate_targets
+  )
   expect_equal(used$detail$n, spelled$detail$n)
   expect_no_error(
-    n_alloc_joint(transform(rate_frame(), resp_rate = 0.7), m,
-                  targets = rate_targets, resp_rate = 1)
+    n_alloc_joint(
+      transform(rate_frame(), resp_rate = 0.7),
+      m,
+      targets = rate_targets,
+      resp_rate = 1
+    )
   )
 })
 
@@ -113,12 +172,19 @@ test_that("a joint scalar rate that one row reads is kept", {
 
 joint_rate_fixture <- function() {
   list(
-    measures = data.frame(stratum = rep(c("A", "B"), 2),
-                          name = rep(c("y", "z"), each = 2),
-                          p = c(0.5, 0.4, 0.3, 0.2),
-                          resp_rate = c(NA, NA, 0.3, 0.3), icc_1 = 0.05),
-    frame = data.frame(stratum = c("A", "B"), N = c(4000, 3000),
-                       resp_rate = c(0.5, NA), eligibility_rate = c(0.9, NA))
+    measures = data.frame(
+      stratum = rep(c("A", "B"), 2),
+      name = rep(c("y", "z"), each = 2),
+      p = c(0.5, 0.4, 0.3, 0.2),
+      resp_rate = c(NA, NA, 0.3, 0.3),
+      icc_1 = 0.05
+    ),
+    frame = data.frame(
+      stratum = c("A", "B"),
+      N = c(4000, 3000),
+      resp_rate = c(0.5, NA),
+      eligibility_rate = c(0.9, NA)
+    )
   )
 }
 
@@ -133,19 +199,35 @@ refit_from_rates <- function(fit, frame, measures, ...) {
   }
   frame$eligibility_rate <- r$eligibility_rate[match(frame$stratum, r$stratum)]
   used <- !is.na(at)
-  n_alloc_joint(frame, measures[used, , drop = FALSE],
-                targets = rate_targets, ...)
+  n_alloc_joint(
+    frame,
+    measures[used, , drop = FALSE],
+    targets = rate_targets,
+    ...
+  )
 }
 
 test_that("a joint fit reports the rates it used on every route", {
   fx <- joint_rate_fixture()
-  stage <- transform(fx$frame, N_1 = c(40, 30), take_2 = c(10, 8),
-                     cost_1 = 100, cost_2 = 10, resp_rate_1 = c(0.9, NA))
-  psu <- data.frame(stratum = rep(c("A", "B"), each = 8),
-                    N = c(600, rep(200, 7), 450, 220, 165, rep(153, 5)))
-  register <- data.frame(stratum = c("A", "B"), N = c(2000, 1600),
-                         take_2 = c(10, 8), resp_rate = c(0.5, NA),
-                         eligibility_rate = c(0.9, NA))
+  stage <- transform(
+    fx$frame,
+    N_1 = c(40, 30),
+    take_2 = c(10, 8),
+    cost_1 = 100,
+    cost_2 = 10,
+    resp_rate_1 = c(0.9, NA)
+  )
+  psu <- data.frame(
+    stratum = rep(c("A", "B"), each = 8),
+    N = c(600, rep(200, 7), 450, 220, 165, rep(153, 5))
+  )
+  register <- data.frame(
+    stratum = c("A", "B"),
+    N = c(2000, 1600),
+    take_2 = c(10, 8),
+    resp_rate = c(0.5, NA),
+    eligibility_rate = c(0.9, NA)
+  )
   fits <- list(
     element = list(fx$frame, fx$measures[-5], list()),
     fixed = list(stage, fx$measures, list()),
@@ -155,8 +237,10 @@ test_that("a joint fit reports the rates it used on every route", {
   checked <- character()
   for (route in names(fits)) {
     f <- fits[[route]]
-    fit <- do.call(n_alloc_joint, c(list(f[[1]], f[[2]], targets = rate_targets,
-                                         resp_rate = 0.65), f[[3]]))
+    fit <- do.call(
+      n_alloc_joint,
+      c(list(f[[1]], f[[2]], targets = rate_targets, resp_rate = 0.65), f[[3]])
+    )
     r <- fit$rates
     expect_identical(r$name, c("y", "y"), label = route)
     expect_identical(r$resp_rate, c(0.5, 0.65), label = route)
@@ -175,9 +259,13 @@ test_that("a joint fit reports the rates it used on every route", {
 })
 
 test_that("a classic allocation reports the rates it used per stratum", {
-  frame <- data.frame(stratum = c("A", "B"), N = c(4000, 3000),
-                      sd = c(10, 12), resp_rate = c(0.5, NA),
-                      eligibility_rate = c(0.9, NA))
+  frame <- data.frame(
+    stratum = c("A", "B"),
+    N = c(4000, 3000),
+    sd = c(10, 12),
+    resp_rate = c(0.5, NA),
+    eligibility_rate = c(0.9, NA)
+  )
   scalar <- n_alloc(frame, n = 400, resp_rate = 0.7, eligibility_rate = 0.8)
   expect_identical(scalar$rates$resp_rate, c(0.5, 0.7))
   expect_identical(scalar$rates$eligibility_rate, c(0.9, 0.8))
@@ -185,9 +273,17 @@ test_that("a classic allocation reports the rates it used per stratum", {
   expect_identical(vector$rates$resp_rate, c(0.6, 0.65))
 
   cluster <- n_alloc(
-    transform(frame, icc_1 = 0.05, take_2 = c(10, 8), cost_1 = 500,
-              cost_2 = 10, N_1 = c(80, 60), resp_rate_1 = c(0.95, NA)),
-    n = 400, resp_rate = 0.7
+    transform(
+      frame,
+      icc_1 = 0.05,
+      take_2 = c(10, 8),
+      cost_1 = 500,
+      cost_2 = 10,
+      N_1 = c(80, 60),
+      resp_rate_1 = c(0.95, NA)
+    ),
+    n = 400,
+    resp_rate = 0.7
   )
   expect_identical(cluster$rates$resp_rate_1, c(0.95, 1))
   expect_identical(cluster$rates$resp_rate, c(0.5, 0.7))

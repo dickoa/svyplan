@@ -442,6 +442,12 @@ n_multi.default <- function(
   eligible_per_unit = 1,
   plan = NULL
 ) {
+  indicators <- .plan_fill_columns(
+    indicators,
+    plan,
+    c("alpha", "N", "deff", "df"),
+    "n_multi"
+  )
   .plan <- .merge_plan_args(plan, n_multi.default, match.call(), environment())
   if (!is.null(.plan)) {
     return(do.call(n_multi.default, c(.plan, list(...))))
@@ -565,16 +571,22 @@ n_multi.default <- function(
 #' them, so the rows are reordered the same way.
 #' @keywords internal
 #' @noRd
-.attach_target_provenance <- function(res, provenance, indicators,
-                                      domain_cols) {
+.attach_target_provenance <- function(
+  res,
+  provenance,
+  indicators,
+  domain_cols
+) {
   if (is.null(res$detail)) {
     return(res)
   }
   ord <- seq_len(nrow(indicators))
   if (length(domain_cols) > 0L) {
     key <- .domain_key(indicators, domain_cols)
-    ord <- unlist(split(ord, factor(key, levels = unique(key))),
-                  use.names = FALSE)
+    ord <- unlist(
+      split(ord, factor(key, levels = unique(key))),
+      use.names = FALSE
+    )
   }
   res$detail$.target_scale <- provenance$scale[ord]
   res$detail$.target <- provenance$value[ord]
@@ -589,8 +601,11 @@ n_multi.default <- function(
   if (!has_col && eligibility_rate == 1) {
     return(indicators)
   }
-  e <- if (has_col) indicators$eligibility_rate else
+  e <- if (has_col) {
+    indicators$eligibility_rate
+  } else {
     rep(NA_real_, nrow(indicators))
+  }
   e[is.na(e)] <- eligibility_rate
   indicators$eligibility_rate <- e
   indicators
@@ -623,23 +638,22 @@ n_multi.default <- function(
   if (!has_col && eligible_per_unit == 1) {
     return(indicators)
   }
-  e <- if (has_col) indicators$eligible_per_unit else rep(NA_real_, nrow(indicators))
+  e <- if (has_col) {
+    indicators$eligible_per_unit
+  } else {
+    rep(NA_real_, nrow(indicators))
+  }
   if (!is.numeric(e) && !all(is.na(e))) {
-    stop("'eligible_per_unit' values must be positive and finite", call. = FALSE)
+    stop(
+      "'eligible_per_unit' values must be positive and finite",
+      call. = FALSE
+    )
   }
   e <- as.numeric(e)
   e[is.na(e)] <- eligible_per_unit
   if (any(!is.finite(e)) || any(e <= 0)) {
-    stop("'eligible_per_unit' values must be positive and finite", call. = FALSE)
-  }
-  is_ratio <- .is_ratio_row(indicators)
-  bad <- which(e != 1 & is_ratio)
-  if (length(bad) > 0L) {
     stop(
-      sprintf(
-        "'eligible_per_unit' applies to proportion and mean rows, as in n_prop() and n_mean(), and to rows with only 'min_respondents'. Row(s) %s carry a ratio, so set their 'eligible_per_unit' to 1",
-        paste(bad, collapse = ", ")
-      ),
+      "'eligible_per_unit' values must be positive and finite",
       call. = FALSE
     )
   }
@@ -742,9 +756,13 @@ n_multi.default <- function(
     }
   }
 
-  .check_indicator_columns(indicators, domains, eligible = !multistage,
-                           stages = if (multistage) stages %||% 2L,
-                           context = if (multistage) context else "n_multi()")
+  .check_indicator_columns(
+    indicators,
+    domains,
+    eligible = !multistage,
+    stages = if (multistage) stages %||% 2L,
+    context = if (multistage) context else "n_multi()"
+  )
   .check_resp_rate_column(indicators, multistage, stages %||% 2L)
 
   has_p <- "p" %in% names(indicators)
@@ -840,7 +858,8 @@ n_multi.default <- function(
       stop(
         sprintf(
           "%d-stage mode requires column(s) %s in indicators",
-          stages %||% 2L, paste(sQuote(missing_icc), collapse = ", ")
+          stages %||% 2L,
+          paste(sQuote(missing_icc), collapse = ", ")
         ),
         call. = FALSE
       )
@@ -856,8 +875,10 @@ n_multi.default <- function(
     for (col in req_icc) {
       vals <- indicators[[col]]
       if (anyNA(vals) || any(!is.finite(vals))) {
-        stop(sprintf("'%s' must contain finite non-missing values", col),
-             call. = FALSE)
+        stop(
+          sprintf("'%s' must contain finite non-missing values", col),
+          call. = FALSE
+        )
       }
       if (any(vals < 0 | vals > 1)) {
         stop(sprintf("'%s' values must be in [0, 1]", col), call. = FALSE)
@@ -869,7 +890,10 @@ n_multi.default <- function(
   if (has_var && has_cv) {
     needs_mean <- !is.na(indicators$var) & !is.na(indicators$cv)
     if (any(needs_mean)) {
-      if (!"mean" %in% names(indicators) || any(is.na(indicators$mean[needs_mean]))) {
+      if (
+        !"mean" %in% names(indicators) ||
+          any(is.na(indicators$mean[needs_mean]))
+      ) {
         stop(
           "'mean' is required when 'var' and 'cv' are specified",
           call. = FALSE
@@ -920,8 +944,10 @@ n_multi.default <- function(
       if (col %in% names(indicators)) {
         vals <- indicators[[col]][!is.na(indicators[[col]])]
         if (any(vals <= 0) || any(!is.finite(vals))) {
-          stop(sprintf("'%s' values must be positive and finite", col),
-               call. = FALSE)
+          stop(
+            sprintf("'%s' values must be positive and finite", col),
+            call. = FALSE
+          )
         }
       }
     }
@@ -1081,23 +1107,11 @@ n_multi.default <- function(
 
 #' Convert moe to cv in multistage indicators
 #'
-#' The multistage model is driven by a relative standard error, so a margin
-#' of error target has to be restated as one. For a mean row that is exact:
-#' `cv = moe / (z |mu|)`, on the magnitude because a mean may be negative
-#' while a CV may not.
-#'
-#' For a proportion row it is exact only under `"wald"`, the one method whose
-#' half-width is `z se`. The others close their interval at a different
-#' standard error, so the restatement goes through the effective sample size
-#' the row's own method needs to reach that margin and reports the sampling
-#' CV there. Under `"wald"` this reproduces `moe / (z p)`, so no Wald result
-#' moves. Under the other three it is what makes `prop_method` reach the
-#' multistage path at all.
-#'
-#' Rows that already have cv are left unchanged.
+#' A mean row uses `abs(mu)`. A proportion row goes through the effective size
+#' its method needs, since only `"wald"` has the half-width `z se`.
 #' @keywords internal
 #' @noRd
-.convert_moe_to_cv <- function(indicators) {
+.convert_moe_to_cv <- function(indicators, n_net = NULL) {
   has_moe <- "moe" %in% names(indicators)
   if (!has_moe) {
     return(indicators)
@@ -1128,13 +1142,23 @@ n_multi.default <- function(
     } else if (has_p && !is.na(indicators$p[i])) {
       p_i <- indicators$p[i]
       method_i <- if (has_method) indicators$prop_method[i] else "wald"
-      n_eff <- .n_prop_effective(
-        p_i,
-        indicators$moe[i],
-        indicators$alpha[i],
-        method_i,
-        df_i
-      )
+      n_eff <- if (identical(method_i, "beta") && !is.null(df_i)) {
+        .kg_row_effective(
+          p_i,
+          indicators$moe[i],
+          indicators$alpha[i],
+          df_i,
+          if (is.null(n_net)) NA_real_ else n_net[i]
+        )
+      } else {
+        .n_prop_effective(
+          p_i,
+          indicators$moe[i],
+          indicators$alpha[i],
+          method_i,
+          df_i
+        )
+      }
       indicators$cv[i] <- sqrt(p_i * (1 - p_i) / n_eff) / p_i
     } else if (has_var && !is.na(indicators$var[i])) {
       z <- .q_alpha(indicators$alpha[i], df_i)
@@ -1143,6 +1167,24 @@ n_multi.default <- function(
   }
 
   indicators
+}
+
+#' Effective size a Korn-Graubard row needs at a given net size
+#'
+#' An `NA` net size takes the factor 1, the first pass of the cluster solve.
+#' @keywords internal
+#' @noRd
+.kg_row_effective <- function(p, moe, alpha, df, n_net = NA_real_) {
+  if (moe >= 0.5) {
+    stop("beta method requires 'moe' < 0.5", call. = FALSE)
+  }
+  n_cp <- .solve_n_from_moe(
+    function(n) .beta_moe(p, n, alpha),
+    moe,
+    what = "Korn-Graubard"
+  )
+  kappa <- if (is.na(n_net)) 1 else .kg_effective(1, n_net, alpha, df)
+  n_cp / kappa
 }
 
 #' Simple mode: compute n per indicator, take max
@@ -1158,9 +1200,8 @@ n_multi.default <- function(
   n_vec <- simple$n
   cv_target_vec <- simple$cv_target
 
-  # A case floor raises the row's own size, so the binding row is chosen
-  # among sizes that already satisfy both constraints. `.cv_target` keeps
-  # its precision meaning; `.cv_achieved` is read at the size that wins.
+  # `.cv_target` keeps its precision meaning. `.cv_achieved` is read at the
+  # size that wins.
   constraint <- rep("precision", nrow(indicators))
   floor_n <- .multi_min_cases_n(indicators)
   if (!is.null(floor_n)) {
@@ -1170,8 +1211,10 @@ n_multi.default <- function(
   }
   resp_floor_n <- .multi_min_respondents_n(indicators)
   if (!is.null(resp_floor_n)) {
-    constraint[!is.na(resp_floor_n) &
-                 (is.na(n_vec) | resp_floor_n > n_vec)] <- "min_respondents"
+    constraint[
+      !is.na(resp_floor_n) &
+        (is.na(n_vec) | resp_floor_n > n_vec)
+    ] <- "min_respondents"
     n_vec <- pmax(n_vec, resp_floor_n, na.rm = TRUE)
   }
 
@@ -1192,50 +1235,52 @@ n_multi.default <- function(
   elig <- .indicator_rate(indicators, "eligible_per_unit", nrow(indicators))
   scope <- .indicator_rate(indicators, "eligibility_rate", nrow(indicators))
   floor_only <- .floor_only_rows(indicators)
-  cv_at <- function(n_eval) vapply(
-    seq_len(nrow(indicators)),
-    function(i) {
-      if (floor_only[i]) {
-        return(NA_real_)
-      }
-      prec <- if (is_ratio[i]) {
-        .prec_engine_ratio(
-          indicators$r[i],
-          indicators$unit_relvar[i],
-          n_eval,
-          indicators$alpha[i],
-          indicators$N[i] * scope[i],
-          indicators$deff[i],
-          indicators$resp_rate[i] * scope[i],
-          .row_df(indicators, i)
-        )
-      } else if (has_p && !is.na(indicators$p[i])) {
-        .prec_engine_prop(
-          indicators$p[i],
-          n_eval,
-          indicators$alpha[i],
-          indicators$N[i] * scope[i] * elig[i],
-          indicators$deff[i],
-          indicators$resp_rate[i] * scope[i] * elig[i],
-          indicators$prop_method[i],
-          .row_df(indicators, i)
-        )
-      } else {
-        .prec_engine_mean(
-          indicators$var[i],
-          if (has_mean) indicators$mean[i] else NULL,
-          n_eval,
-          indicators$alpha[i],
-          indicators$N[i] * scope[i] * elig[i],
-          indicators$deff[i],
-          indicators$resp_rate[i] * scope[i] * elig[i],
-          .row_df(indicators, i)
-        )
-      }
-      prec$cv
-    },
-    numeric(1L)
-  )
+  cv_at <- function(n_eval) {
+    vapply(
+      seq_len(nrow(indicators)),
+      function(i) {
+        if (floor_only[i]) {
+          return(NA_real_)
+        }
+        prec <- if (is_ratio[i]) {
+          .prec_engine_ratio(
+            indicators$r[i],
+            indicators$unit_relvar[i],
+            n_eval,
+            indicators$alpha[i],
+            indicators$N[i] * scope[i],
+            indicators$deff[i],
+            indicators$resp_rate[i] * scope[i],
+            .row_df(indicators, i)
+          )
+        } else if (has_p && !is.na(indicators$p[i])) {
+          .prec_engine_prop(
+            indicators$p[i],
+            n_eval,
+            indicators$alpha[i],
+            indicators$N[i] * scope[i] * elig[i],
+            indicators$deff[i],
+            indicators$resp_rate[i] * scope[i] * elig[i],
+            indicators$prop_method[i],
+            .row_df(indicators, i)
+          )
+        } else {
+          .prec_engine_mean(
+            indicators$var[i],
+            if (has_mean) indicators$mean[i] else NULL,
+            n_eval,
+            indicators$alpha[i],
+            indicators$N[i] * scope[i] * elig[i],
+            indicators$deff[i],
+            indicators$resp_rate[i] * scope[i] * elig[i],
+            .row_df(indicators, i)
+          )
+        }
+        prec$cv
+      },
+      numeric(1L)
+    )
+  }
 
   cv_achieved <- cv_at(n_max)
   detail <- data.frame(
@@ -1243,8 +1288,11 @@ n_multi.default <- function(
     .n = n_vec,
     .cv_target = cv_target_vec,
     .cv_achieved = cv_achieved,
-    .cv_field = if (.whole_count(n_max) == n_max) cv_achieved else
-      .muffle_census(cv_at(.whole_count(n_max))),
+    .cv_field = if (.whole_count(n_max) == n_max) {
+      cv_achieved
+    } else {
+      .muffle_census(cv_at(.whole_count(n_max)))
+    },
     .binding = seq_len(nrow(indicators)) == idx,
     .constraint = constraint
   )
@@ -1306,6 +1354,7 @@ n_multi.default <- function(
         deff = indicators$deff[i],
         resp_rate = indicators$resp_rate[i],
         eligibility_rate = scope[i],
+        eligible_per_unit = elig[i],
         df = .row_df(indicators, i)
       )
     } else if (is_prop) {
@@ -1325,7 +1374,11 @@ n_multi.default <- function(
     } else {
       res_i <- n_mean.default(
         var = indicators$var[i],
-        mu = if (has_mean && !is.na(indicators$mean[i])) indicators$mean[i] else NULL,
+        mu = if (has_mean && !is.na(indicators$mean[i])) {
+          indicators$mean[i]
+        } else {
+          NULL
+        },
         moe = if (use_moe) indicators$moe[i] else NULL,
         cv = if (use_moe) NULL else indicators$cv[i],
         alpha = indicators$alpha[i],
@@ -1363,8 +1416,10 @@ n_multi.default <- function(
   results <- lapply(domain_levels, function(lev) {
     rows <- split_idx[[lev]]
     sub <- indicators[rows, , drop = FALSE]
-    sub_inner <- .label_by_row(sub[, !names(sub) %in% domain_cols,
-                                   drop = FALSE], rows)
+    sub_inner <- .label_by_row(
+      sub[, !names(sub) %in% domain_cols, drop = FALSE],
+      rows
+    )
     .n_multi_simple(sub_inner)
   })
   names(results) <- domain_levels
@@ -1384,12 +1439,8 @@ n_multi.default <- function(
 
 #' Domain shares for a natural-incidence total
 #'
-#' Under natural incidence each domain turns up in one population sample at
-#' its own rate, so the size that yields every domain quota is
-#' `max(.n / share)`: the binding domain is the one whose requirement is
-#' largest relative to how often it appears. The shares have to describe
-#' parts of one population, so they may sum to less than 1 when the domains
-#' cover only part of it, but not to more.
+#' The shares may sum to less than 1 when the domains cover only part of the
+#' population, but not to more.
 #' @keywords internal
 #' @noRd
 .domain_shares <- function(indicators, domain_levels, split_idx) {
@@ -1511,8 +1562,13 @@ n_multi.default <- function(
       domain_sampling = domain_sampling
     ),
     indicators = indicators,
-    detail = .stack_domain_detail(results, indicators, domain_cols,
-                                  domain_levels, split_idx),
+    detail = .stack_domain_detail(
+      results,
+      indicators,
+      domain_cols,
+      domain_levels,
+      split_idx
+    ),
     binding = binding_label,
     domains = domains
   )
@@ -1531,8 +1587,13 @@ n_multi.default <- function(
 #' precision result and is not stored here.
 #' @keywords internal
 #' @noRd
-.stack_domain_detail <- function(results, indicators, domain_cols,
-                                 domain_levels, split_idx) {
+.stack_domain_detail <- function(
+  results,
+  indicators,
+  domain_cols,
+  domain_levels,
+  split_idx
+) {
   keep <- c("name", ".n", ".cv_target", ".binding", ".constraint")
   rows <- lapply(domain_levels, function(lev) {
     d <- results[[lev]]$detail
@@ -1552,21 +1613,25 @@ n_multi.default <- function(
 #' @keywords internal
 #' @noRd
 .label_by_row <- function(sub, rows) {
-  if (!"name" %in% names(sub)) sub$name <- rows
+  if (!"name" %in% names(sub)) {
+    sub$name <- rows
+  }
   sub
 }
 
 #' Least root of a falling function inside a bracket
-#'
-#' `f(lo) > 0 >= f(hi)`. The Illinois form of regula falsi, with a
-#' bisection whenever three steps leave the bracket more than half as wide,
-#' which also covers a flat or jumping `f`. Stops when the bracket is
-#' narrower than `tol`, or when `f(hi)` is within `ftol` below zero, and
-#' returns the side where `f <= 0`. `NULL` when `max_iter` steps do not.
 #' @keywords internal
 #' @noRd
-.falling_root <- function(f, lo, hi, f_lo, f_hi, tol, ftol = 0,
-                          max_iter = 200L) {
+.falling_root <- function(
+  f,
+  lo,
+  hi,
+  f_lo,
+  f_hi,
+  tol,
+  ftol = 0,
+  max_iter = 200L
+) {
   side <- 0L
   width <- hi - lo
   for (i in seq_len(max_iter)) {
@@ -1574,23 +1639,31 @@ n_multi.default <- function(
       return(list(x = hi, f = f_hi))
     }
     halve <- i %% 3L == 0L && hi - lo > width / 2
-    if (i %% 3L == 0L) width <- hi - lo
+    if (i %% 3L == 0L) {
+      width <- hi - lo
+    }
     x <- if (!halve && is.finite(f_lo) && f_lo > f_hi) {
       lo + f_lo * (hi - lo) / (f_lo - f_hi)
     } else {
       NA_real_
     }
-    if (is.na(x) || x <= lo || x >= hi) x <- (lo + hi) / 2
+    if (is.na(x) || x <= lo || x >= hi) {
+      x <- (lo + hi) / 2
+    }
     fx <- f(x)
     if (fx > 0) {
       lo <- x
       f_lo <- fx
-      if (side < 0L) f_hi <- f_hi / 2
+      if (side < 0L) {
+        f_hi <- f_hi / 2
+      }
       side <- -1L
     } else {
       hi <- x
       f_hi <- fx
-      if (side > 0L) f_lo <- f_lo / 2
+      if (side > 0L) {
+        f_lo <- f_lo / 2
+      }
       side <- 1L
     }
   }
@@ -1599,23 +1672,8 @@ n_multi.default <- function(
 
 #' Split a budget to minimize the worst of several falling ratios
 #'
-#' `ratio(d, b)` is domain `d`'s worst achieved-to-target ratio at budget
-#' `b`, never rising with `b`, and `Inf` where `b` reaches no design.
-#' Every domain gets at least `lower[d]`. A worst ratio `t` is reachable
-#' when the least budgets `h_d(t)` at which each domain reaches it fit in
-#' `total`, so the optimum is the least such `t`, found by a bracketed root
-#' search on `sum(h_d(t)) - total` with each `h_d(t)` found the same way
-#' from the evaluations already made. No root of `ratio(d, b) = t` is
-#' assumed unique, since a ratio is flat once a domain takes its whole
-#' population.
-#'
-#' With `scaling`, each ratio is taken to fall as `1 / sqrt(b)`, which holds
-#' without a stage correction, a fixed PSU count or a size floor. The split
-#' is then proportional to `b r_d(b)^2` above the lower budgets, and it is
-#' kept only when the ratios it gives agree.
-#'
-#' Money left once every domain reaches `t` goes to the domains above their
-#' lower budget, since more never raises a ratio.
+#' No root of `ratio(d, b) = t` is assumed unique, since a ratio is flat once a
+#' domain takes its whole population.
 #' @keywords internal
 #' @noRd
 .joint_split <- function(ratio, lower, total, labels, scaling = FALSE) {
@@ -1648,8 +1706,11 @@ n_multi.default <- function(
   ## The split proportional to b r_d(b)^2 is exact when each ratio falls as
   ## 1 / sqrt(b). Otherwise its worst ratio still bounds the optimum above.
   propose <- NULL
-  K <- vapply(seq_len(nd), function(d) upper[d] * r_at(d, upper[d])^2,
-              numeric(1L))
+  K <- vapply(
+    seq_len(nd),
+    function(d) upper[d] * r_at(d, upper[d])^2,
+    numeric(1L)
+  )
   if (all(is.finite(K)) && all(K > 0)) {
     held <- rep(FALSE, nd)
     repeat {
@@ -1657,7 +1718,9 @@ n_multi.default <- function(
       rest <- total - sum(lower[held])
       b[!held] <- rest * K[!held] / sum(K[!held])
       low <- !held & b < lower
-      if (!any(low)) break
+      if (!any(low)) {
+        break
+      }
       held <- held | low
     }
     b[held] <- lower[held]
@@ -1679,12 +1742,24 @@ n_multi.default <- function(
     r <- seen[[d]]$r
     lo <- max(b[r > t])
     hi <- min(b[r <= t])
-    hit <- .falling_root(function(x) r_at(d, x) - t, lo, hi,
-                         r_at(d, lo) - t, r_at(d, hi) - t,
-                         tol = 1e-10 * upper[d], ftol = 1e-12 * t)
+    hit <- .falling_root(
+      function(x) r_at(d, x) - t,
+      lo,
+      hi,
+      r_at(d, lo) - t,
+      r_at(d, hi) - t,
+      tol = 1e-10 * upper[d],
+      ftol = 1e-12 * t
+    )
     if (is.null(hit)) {
-      stop(sprintf("the joint split found no budget for domain '%s' at a worst ratio of %.6g",
-                   labels[d], t), call. = FALSE)
+      stop(
+        sprintf(
+          "the joint split found no budget for domain '%s' at a worst ratio of %.6g",
+          labels[d],
+          t
+        ),
+        call. = FALSE
+      )
     }
     hit$x
   }
@@ -1696,23 +1771,40 @@ n_multi.default <- function(
   start <- lower + (total - sum(lower)) / nd
   t_hi <- max(vapply(seq_len(nd), function(d) r_at(d, start[d]), numeric(1L)))
   if (!is.null(propose)) {
-    t_hi <- min(t_hi, max(vapply(seq_len(nd), function(d) r_at(d, propose[d]),
-                                 numeric(1L))))
+    t_hi <- min(
+      t_hi,
+      max(vapply(seq_len(nd), function(d) r_at(d, propose[d]), numeric(1L)))
+    )
   }
   t_lo <- max(vapply(seq_len(nd), function(d) r_at(d, upper[d]), numeric(1L)))
   if (!is.finite(t_hi)) {
-    stop("the joint split found no design for every domain at an equal share of the budget",
-         call. = FALSE)
+    stop(
+      "the joint split found no design for every domain at an equal share of the budget",
+      call. = FALSE
+    )
   }
   g_lo <- over(t_lo)
   t <- if (g_lo <= 0) {
     t_lo
   } else {
-    hit <- .falling_root(over, t_lo, t_hi, g_lo, over(t_hi),
-                         tol = 1e-9 * t_hi, ftol = 1e-10 * total)
+    hit <- .falling_root(
+      over,
+      t_lo,
+      t_hi,
+      g_lo,
+      over(t_hi),
+      tol = 1e-9 * t_hi,
+      ftol = 1e-10 * total
+    )
     if (is.null(hit)) {
-      stop(sprintf("the joint split did not settle between worst ratios %.6g and %.6g",
-                   t_lo, t_hi), call. = FALSE)
+      stop(
+        sprintf(
+          "the joint split did not settle between worst ratios %.6g and %.6g",
+          t_lo,
+          t_hi
+        ),
+        call. = FALSE
+      )
     }
     hit$x
   }
@@ -1720,7 +1812,9 @@ n_multi.default <- function(
   left <- total - sum(b)
   if (left > 0) {
     up <- b > lower * (1 + 1e-12)
-    if (!any(up)) up <- rep(TRUE, nd)
+    if (!any(up)) {
+      up <- rep(TRUE, nd)
+    }
     b[up] <- b[up] + left * b[up] / sum(b[up])
   }
   b
@@ -1751,10 +1845,14 @@ n_multi.svyplan_prec <- function(indicators, ...) {
   if ("resp_rate" %in% names(dots)) {
     tgt$resp_rate <- NA_real_
   }
-  if ("eligible_per_unit" %in% names(dots) && "eligible_per_unit" %in% names(tgt)) {
+  if (
+    "eligible_per_unit" %in% names(dots) && "eligible_per_unit" %in% names(tgt)
+  ) {
     tgt$eligible_per_unit <- NA_real_
   }
-  if ("eligibility_rate" %in% names(dots) && "eligibility_rate" %in% names(tgt)) {
+  if (
+    "eligibility_rate" %in% names(dots) && "eligibility_rate" %in% names(tgt)
+  ) {
     tgt$eligibility_rate <- NA_real_
   }
   tgt$n <- NULL
@@ -1764,8 +1862,10 @@ n_multi.svyplan_prec <- function(indicators, ...) {
   stored_mode <- x$params$mode
   ## A non-Wald interval takes a margin target only, so its achieved margin
   ## is the target whatever mode the first fit used.
-  method <- c(dots[["prop_method"]] %||% x$params$prop_method,
-              if (!"prop_method" %in% names(dots)) tgt$prop_method)
+  method <- c(
+    dots[["prop_method"]] %||% x$params$prop_method,
+    if (!"prop_method" %in% names(dots)) tgt$prop_method
+  )
   non_wald <- any(!is.na(method) & method != "wald")
   if (non_wald && !is.null(x$detail) && ".moe" %in% names(x$detail)) {
     stored_mode <- "moe"

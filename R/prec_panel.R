@@ -116,8 +116,18 @@ prec_panel.default <- function(
   rot <- .check_panel_rotation(rotation, design, length(q))
 
   .panel_result(
-    tgt, n_recruit, resp_rate, retention, q, design, target_wave, assurance,
-    start, rotation = rotation, rot = rot, eligibility_rate = eligibility_rate
+    tgt,
+    n_recruit,
+    resp_rate,
+    retention,
+    q,
+    design,
+    target_wave,
+    assurance,
+    start,
+    rotation = rotation,
+    rot = rot,
+    eligibility_rate = eligibility_rate
   )
 }
 
@@ -153,9 +163,7 @@ prec_panel.svyplan_panel <- function(n_recruit, ...) {
     design = p$design,
     target_wave = p$target_wave,
     assurance = p$assurance,
-    # unlike `design`, this may be overridden: it selects which start-up is
-    # described and moves no stored quantity, the recruitment being fixed
-    # before any of it is computed
+    # Unlike `design`, `start` may be overridden. It moves no stored quantity.
     start = p$start,
     rotation = p$rotation
   )

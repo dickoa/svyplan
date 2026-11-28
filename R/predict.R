@@ -36,8 +36,10 @@
 #'     `rmoe` and `cost`, with `.max_domain_cv` when it has domains. A joint
 #'     allocation reports `n`, `cost`, `objective_value` and `cv` when it has
 #'     an objective, `.max_ratio` (the largest achieved over target ratio),
-#'     `.n_fail` and `.feasible`. Given a list column `n`, the total is
-#'     `total_n`.
+#'     `.n_fail`, `.within_budget` and `.feasible`. `.within_budget` is
+#'     `NA` when the assessment holds no budget. `.feasible` is `TRUE` when
+#'     every target, bound and floor passes and the cost stays within the
+#'     budget. Given a list column `n`, the total is `total_n`.
 #'
 #'   When `newdata` sets a target, `cv`, `moe`, `rmoe` or `power`, the
 #'   achieved value is reported beside it as `.cv_achieved`, `.moe_achieved`,
@@ -54,9 +56,10 @@
 #' - **`n_mean`**: `var`, `mu`, `moe`, `rmoe`, `cv`, `alpha`, `N`, `deff`,
 #'   `resp_rate`, `eligibility_rate`, `eligible_per_unit`, `df`
 #' - **`n_ratio`**: `r`, `cv_num`, `cv_den`, `component_cor`, `moe`, `rmoe`,
-#'   `cv`, `alpha`, `N`, `deff`, `resp_rate`, `eligibility_rate`, `df`
+#'   `cv`, `alpha`, `N`, `deff`, `resp_rate`, `eligibility_rate`,
+#'   `eligible_per_unit`, `df`
 #' - **`n_change`**: `moe`, `rmoe`, `cv`, `alpha`, `N`, `deff`, `resp_rate`,
-#'   `eligibility_rate`, `df`, `ratio`, `overlap`, `overlap_cor`, and `change` on
+#'   `eligibility_rate`, `eligible_per_unit`, `df`, `ratio`, `overlap`, `overlap_cor`, and `change` on
 #'   the mean scale only, since two proportions or two ratios determine it.
 #'   A ratio change also takes `cv_num`, `cv_den` and `component_cor`, one
 #'   value per row applied to both occasions, but not `r`, a pair that a
@@ -65,7 +68,7 @@
 #'   estimand. Sweeping `overlap` and `overlap_cor`
 #'   is what prices a rotation against a fresh sample each round.
 #' - **`n_pooled`**: `moe`, `rmoe`, `cv`, `alpha`, `N`, `deff`, `resp_rate`,
-#'   `eligibility_rate`, `df`, `mu` on the mean scale, `r`, `cv_num`,
+#'   `eligibility_rate`, `eligible_per_unit`, `df`, `mu` on the mean scale, `r`, `cv_num`,
 #'   `cv_den` and `component_cor` on the ratio scale, and `occasions` only where
 #'   the overlap and correlation are flat across lags, a shaped profile being
 #'   a statement about a horizon that changing the horizon would contradict.
@@ -106,17 +109,18 @@
 #'   `eligibility_rate`, `eligible_per_unit`, `df`. A result that solved for
 #'   `p` varies the target it solved from, `cv` or `rmoe`, in place of `p`.
 #' - **`prec_mean`**: `var`, `n`, `mu`, `alpha`, `N`, `deff`, `resp_rate`,
-#'   `eligibility_rate`, `eligible_per_unit`, `df`. A result that solved for `mu` varies `cv` in
-#'   place of `mu`.
+#'   `eligibility_rate`, `eligible_per_unit`, `df`. A result that solved for
+#'   `mu` varies the target it solved from, `cv` or `rmoe`, in place of `mu`.
 #' - **`prec_ratio`**: `r`, `n`, `cv_num`, `cv_den`, `component_cor`,
-#'   `alpha`, `N`, `deff`, `resp_rate`, `eligibility_rate`, `df`
+#'   `alpha`, `N`, `deff`, `resp_rate`, `eligibility_rate`,
+#'   `eligible_per_unit`, `df`
 #' - **`prec_change`**: `n` for both occasions, or `n1` and `n2` for each
 #'   (not both forms), `alpha`, `N`, `deff`, `resp_rate`, `eligibility_rate`,
-#'   `df`, `overlap`, `overlap_cor`, `change` on the mean scale, and
+#'   `eligible_per_unit`, `df`, `overlap`, `overlap_cor`, `change` on the mean scale, and
 #'   `cv_num`, `cv_den` and `component_cor` on the ratio scale, each applied
 #'   to both occasions.
 #' - **`prec_pooled`**: `n`, `alpha`, `N`, `deff`, `resp_rate`,
-#'   `eligibility_rate`, `df`, `mu` on the mean scale, and `r`, `cv_num`,
+#'   `eligibility_rate`, `eligible_per_unit`, `df`, `mu` on the mean scale, and `r`, `cv_num`,
 #'   `cv_den` and `component_cor` on the ratio scale. Where the
 #'   overlap is the same at every lag, also `overlap`. Where the correlation
 #'   is, also `overlap_cor`. Where both are, also `occasions`. `cor_decay`
@@ -227,7 +231,8 @@
 #' predict(pw, data.frame(n = seq(100, 1000, 100)))
 #'
 #' # Cluster design: sensitivity to icc (homogeneity)
-#' cl <- n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000)
+#' cl <- n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000,
+#'                 unit_relvar = (1 - 0.3) / 0.3)
 #' predict(cl, data.frame(icc = c(0.01, 0.03, 0.05, 0.10, 0.15)))
 #'
 #' # Indicator names repeated across domains: each domain is sized on its
@@ -316,8 +321,20 @@ predict.svyplan_n <- function(object, newdata, ...) {
   }
 
   if (object$type == "proportion") {
-    allowed <- c("p", "moe", "cv", "rmoe", "alpha", "N", "deff", "resp_rate",
-                 "eligibility_rate", "eligible_per_unit", "df", "min_cases")
+    allowed <- c(
+      "p",
+      "moe",
+      "cv",
+      "rmoe",
+      "alpha",
+      "N",
+      "deff",
+      "resp_rate",
+      "eligibility_rate",
+      "eligible_per_unit",
+      "df",
+      "min_cases"
+    )
     base <- object$params
     method <- object$method %||% "wald"
 
@@ -326,42 +343,90 @@ predict.svyplan_n <- function(object, newdata, ...) {
 
     .predict_grid(newdata, base, function(p) {
       res <- n_prop.default(
-        p = p$p, moe = p$moe, cv = p$cv, rmoe = p$rmoe,
-        alpha = p$alpha, N = p$N,
-        deff = p$deff, resp_rate = p$resp_rate,
+        p = p$p,
+        moe = p$moe,
+        cv = p$cv,
+        rmoe = p$rmoe,
+        alpha = p$alpha,
+        N = p$N,
+        deff = p$deff,
+        resp_rate = p$resp_rate,
         eligibility_rate = p[["eligibility_rate"]] %||% 1,
         eligible_per_unit = p$eligible_per_unit %||% 1,
-        method = method, df = p$df, min_cases = p$min_cases
+        method = method,
+        df = p$df,
+        min_cases = p$min_cases
       )
-      data.frame(n = res$n, se = res$se, moe = res$moe, cv = res$cv,
-                 rmoe = res$rmoe)
+      data.frame(
+        n = res$n,
+        se = res$se,
+        moe = res$moe,
+        cv = res$cv,
+        rmoe = res$rmoe
+      )
     })
-
   } else if (object$type == "mean") {
-    allowed <- c("var", "mu", "moe", "cv", "rmoe", "alpha", "N", "deff",
-                 "resp_rate",
-                 "eligibility_rate", "eligible_per_unit", "df")
+    allowed <- c(
+      "var",
+      "sd",
+      "mu",
+      "moe",
+      "cv",
+      "rmoe",
+      "alpha",
+      "N",
+      "deff",
+      "resp_rate",
+      "eligibility_rate",
+      "eligible_per_unit",
+      "df"
+    )
     base <- object$params
 
     .validate_newdata(newdata, allowed)
+    .check_var_sd_columns(newdata)
     base <- .resolve_exclusive(newdata, base, "moe", "cv", "rmoe")
 
     .predict_grid(newdata, base, function(p) {
       res <- n_mean.default(
-        var = p$var, mu = p$mu, moe = p$moe, cv = p$cv, rmoe = p$rmoe,
-        alpha = p$alpha, N = p$N,
-        deff = p$deff, resp_rate = p$resp_rate,
+        var = if (!is.null(p$sd)) .resolve_var(NULL, p$sd) else p$var,
+        mu = p$mu,
+        moe = p$moe,
+        cv = p$cv,
+        rmoe = p$rmoe,
+        alpha = p$alpha,
+        N = p$N,
+        deff = p$deff,
+        resp_rate = p$resp_rate,
         eligibility_rate = p[["eligibility_rate"]] %||% 1,
-        eligible_per_unit = p[["eligible_per_unit"]] %||% 1, df = p$df
+        eligible_per_unit = p[["eligible_per_unit"]] %||% 1,
+        df = p$df
       )
-      data.frame(n = res$n, se = res$se, moe = res$moe, cv = res$cv,
-                 rmoe = res$rmoe)
+      data.frame(
+        n = res$n,
+        se = res$se,
+        moe = res$moe,
+        cv = res$cv,
+        rmoe = res$rmoe
+      )
     })
-
   } else if (object$type == "ratio") {
-    allowed <- c("r", "cv_num", "cv_den", "component_cor", "moe", "cv",
-                 "rmoe", "alpha", "N", "deff", "resp_rate",
-                 "eligibility_rate", "df")
+    allowed <- c(
+      "r",
+      "cv_num",
+      "cv_den",
+      "component_cor",
+      "moe",
+      "cv",
+      "rmoe",
+      "alpha",
+      "N",
+      "deff",
+      "resp_rate",
+      "eligibility_rate",
+      "eligible_per_unit",
+      "df"
+    )
     base <- object$params
 
     .validate_newdata(newdata, allowed)
@@ -369,56 +434,108 @@ predict.svyplan_n <- function(object, newdata, ...) {
 
     .predict_grid(newdata, base, function(p) {
       res <- n_ratio.default(
-        r = p$r, cv_num = p$cv_num, cv_den = p$cv_den,
+        r = p$r,
+        cv_num = p$cv_num,
+        cv_den = p$cv_den,
         component_cor = p$component_cor,
-        moe = p$moe, cv = p$cv, rmoe = p$rmoe,
-        alpha = p$alpha, N = p$N,
-        deff = p$deff, resp_rate = p$resp_rate,
-        eligibility_rate = p[["eligibility_rate"]] %||% 1, df = p$df
+        moe = p$moe,
+        cv = p$cv,
+        rmoe = p$rmoe,
+        alpha = p$alpha,
+        N = p$N,
+        deff = p$deff,
+        resp_rate = p$resp_rate,
+        eligibility_rate = p[["eligibility_rate"]] %||% 1,
+        eligible_per_unit = p[["eligible_per_unit"]] %||% 1,
+        df = p$df
       )
-      data.frame(n = res$n, se = res$se, moe = res$moe, cv = res$cv,
-                 rmoe = res$rmoe)
+      data.frame(
+        n = res$n,
+        se = res$se,
+        moe = res$moe,
+        cv = res$cv,
+        rmoe = res$rmoe
+      )
     })
-
   } else if (object$type == "change") {
     base <- object$params
-    # 'change' is p[2] - p[1] on the proportion scale, so varying it there
-    # would ask for a change the two proportions contradict.
-    # A ratio's moments may be varied, its two ratios not, since a grid row
-    # holds one number and the change needs a pair.
-    allowed <- c("moe", "cv", "rmoe", "alpha", "N", "deff", "resp_rate",
-                 "eligibility_rate", "df", "ratio", "overlap", "overlap_cor",
-                 if (.repeated_free_level(base)) "change",
-                 if (!is.null(base[["r"]])) c("cv_num", "cv_den",
-                                              "component_cor"))
+    # 'change' is p[2] - p[1], so varying it contradicts the proportions. A
+    # ratio's two ratios are not varied because a grid row holds one number.
+    allowed <- c(
+      "moe",
+      "cv",
+      "rmoe",
+      "alpha",
+      "N",
+      "deff",
+      "resp_rate",
+      "eligibility_rate",
+      "eligible_per_unit",
+      "df",
+      "ratio",
+      "overlap",
+      "overlap_cor",
+      if (.repeated_free_level(base)) "change",
+      if (!is.null(base[["r"]])) c("cv_num", "cv_den", "component_cor")
+    )
 
     .validate_newdata(newdata, allowed)
     base <- .resolve_exclusive(newdata, base, "moe", "cv", "rmoe")
 
     .predict_grid(newdata, base, function(p) {
-      res <- do.call(n_change.default, c(.repeated_scale_args(p, "change"), list(
-        moe = p$moe, cv = p$cv, rmoe = p$rmoe,
-        alpha = p$alpha, N = p$N, deff = p$deff, resp_rate = p$resp_rate,
-        eligibility_rate = p[["eligibility_rate"]] %||% 1,
-        ratio = p[["ratio"]], overlap = p$overlap,
-        overlap_cor = p$overlap_cor,
-        overlap_draw = p$overlap_draw, df = p$df
-      )))
-      data.frame(n1 = res$n[1L], n2 = res$n[length(res$n)],
-                 se = res$se, moe = res$moe, cv = res$cv, rmoe = res$rmoe)
+      res <- do.call(
+        n_change.default,
+        c(
+          .repeated_scale_args(p, "change"),
+          list(
+            moe = p$moe,
+            cv = p$cv,
+            rmoe = p$rmoe,
+            alpha = p$alpha,
+            N = p$N,
+            deff = p$deff,
+            resp_rate = p$resp_rate,
+            eligibility_rate = p[["eligibility_rate"]] %||% 1,
+            eligible_per_unit = p[["eligible_per_unit"]] %||% 1,
+            ratio = p[["ratio"]],
+            overlap = p$overlap,
+            overlap_cor = p$overlap_cor,
+            overlap_draw = p$overlap_draw,
+            df = p$df
+          )
+        )
+      )
+      data.frame(
+        n1 = res$n[1L],
+        n2 = res$n[length(res$n)],
+        se = res$se,
+        moe = res$moe,
+        cv = res$cv,
+        rmoe = res$rmoe
+      )
     })
-
   } else if (object$type == "pooled") {
     base <- object$params
     # An issued profile is a respondent one only at full response. The
     # stored rotation carries that basis, so each row is checked on its own.
     flat <- length(unique(base$overlap)) == 1L &&
       length(unique(base$overlap_cor)) == 1L
-    allowed <- c("moe", "cv", "rmoe", "alpha", "N", "deff", "resp_rate",
-                 "eligibility_rate", "df", "cor_decay",
-                 if (flat) "occasions", if (.repeated_free_level(base)) "mu",
-                 if (!is.null(base[["r"]])) c("r", "cv_num", "cv_den",
-                                              "component_cor"))
+    allowed <- c(
+      "moe",
+      "cv",
+      "rmoe",
+      "alpha",
+      "N",
+      "deff",
+      "resp_rate",
+      "eligibility_rate",
+      "eligible_per_unit",
+      "df",
+      "cor_decay",
+      if (flat) "occasions",
+      if (.repeated_free_level(base)) "mu",
+      if (!is.null(base[["r"]])) c("r", "cv_num", "cv_den", "component_cor")
+    )
 
     .validate_newdata(newdata, allowed)
     base <- .resolve_exclusive(newdata, base, "moe", "cv", "rmoe")
@@ -429,24 +546,45 @@ predict.svyplan_n <- function(object, newdata, ...) {
     ## The grid varies the expanded lags, not the inputs a round trip reads.
     base$overlap_input <- NULL
     base$overlap_cor_input <- NULL
-    if (!"cor_decay" %in% names(newdata)) base$cor_decay <- NULL
+    if (!"cor_decay" %in% names(newdata)) {
+      base$cor_decay <- NULL
+    }
     if ("cor_decay" %in% names(newdata)) {
       base$overlap_cor <- NULL
     }
 
     .predict_grid(newdata, base, function(p) {
-      res <- do.call(n_pooled.default, c(.repeated_scale_args(p, "mu"), list(
-        occasions = p$occasions,
-        moe = p$moe, cv = p$cv, rmoe = p$rmoe,
-        alpha = p$alpha, N = p$N, deff = p$deff, resp_rate = p$resp_rate,
-        eligibility_rate = p[["eligibility_rate"]] %||% 1,
-        overlap_cor = p$overlap_cor,
-        cor_decay = p$cor_decay, overlap_draw = p$overlap_draw, df = p$df
-      ), .stored_overlap_args(p)))
-      data.frame(n = res$n, se = res$se, moe = res$moe, cv = res$cv,
-                 rmoe = res$rmoe)
+      res <- do.call(
+        n_pooled.default,
+        c(
+          .repeated_scale_args(p, "mu"),
+          list(
+            occasions = p$occasions,
+            moe = p$moe,
+            cv = p$cv,
+            rmoe = p$rmoe,
+            alpha = p$alpha,
+            N = p$N,
+            deff = p$deff,
+            resp_rate = p$resp_rate,
+            eligibility_rate = p[["eligibility_rate"]] %||% 1,
+            eligible_per_unit = p[["eligible_per_unit"]] %||% 1,
+            overlap_cor = p$overlap_cor,
+            cor_decay = p$cor_decay,
+            overlap_draw = p$overlap_draw,
+            df = p$df
+          ),
+          .stored_overlap_args(p)
+        )
+      )
+      data.frame(
+        n = res$n,
+        se = res$se,
+        moe = res$moe,
+        cv = res$cv,
+        rmoe = res$rmoe
+      )
     })
-
   } else {
     stop(
       sprintf(
@@ -462,18 +600,36 @@ predict.svyplan_n <- function(object, newdata, ...) {
 #' @export
 predict.svyplan_alloc <- function(object, newdata, ...) {
   .check_unused_dots(...)
-  allowed <- c("n", "cv", "moe", "rmoe", "budget", "alpha", "deff", "resp_rate",
-               "eligibility_rate", "eligible_per_unit", "df", "min_n_stratum",
-               "alloc_q")
+  allowed <- c(
+    "n",
+    "cv",
+    "moe",
+    "rmoe",
+    "budget",
+    "alpha",
+    "deff",
+    "resp_rate",
+    "eligibility_rate",
+    "eligible_per_unit",
+    "df",
+    "min_n_stratum",
+    "alloc_q"
+  )
   base <- object$params
   base_small <- list(
-    n = base[["n"]], cv = base[["cv"]], moe = base[["moe"]],
-    rmoe = base[["rmoe"]], budget = base[["budget"]],
-    alpha = base$alpha, deff = base$deff, resp_rate = base$resp_rate,
+    n = base[["n"]],
+    cv = base[["cv"]],
+    moe = base[["moe"]],
+    rmoe = base[["rmoe"]],
+    budget = base[["budget"]],
+    alpha = base$alpha,
+    deff = base$deff,
+    resp_rate = base$resp_rate,
     eligibility_rate = base[["eligibility_rate"]] %||% 1,
     eligible_per_unit = base[["eligible_per_unit"]] %||% 1,
     df = base$df,
-    min_n_stratum = base$min_n_stratum, alloc_q = base$alloc_q %||% 0.5
+    min_n_stratum = base$min_n_stratum,
+    alloc_q = base$alloc_q %||% 0.5
   )
 
   .validate_newdata(newdata, allowed)
@@ -487,15 +643,22 @@ predict.svyplan_alloc <- function(object, newdata, ...) {
     )
   }
   if (length(present) == 1L) {
-    for (col in setdiff(mode_cols, present)) base_small[[col]] <- NULL
+    for (col in setdiff(mode_cols, present)) {
+      base_small[[col]] <- NULL
+    }
   }
 
   .predict_grid(newdata, base_small, function(p) {
-    count_mode <- (!is.null(p$n)) + (!is.null(p$cv)) + (!is.null(p$moe)) +
-      (!is.null(p$rmoe)) + (!is.null(p$budget))
+    count_mode <- (!is.null(p$n)) +
+      (!is.null(p$cv)) +
+      (!is.null(p$moe)) +
+      (!is.null(p$rmoe)) +
+      (!is.null(p$budget))
     if (count_mode != 1L) {
-      stop("each predict row must define exactly one of n/cv/moe/rmoe/budget",
-           call. = FALSE)
+      stop(
+        "each predict row must define exactly one of n/cv/moe/rmoe/budget",
+        call. = FALSE
+      )
     }
     frame_i <- base$frame
     for (col in intersect(
@@ -507,7 +670,11 @@ predict.svyplan_alloc <- function(object, newdata, ...) {
     alloc_args <- list(
       frame = frame_i,
       domains = base$domain_cols,
-      n = p$n, cv = p$cv, moe = p$moe, rmoe = p$rmoe, budget = p$budget,
+      n = p$n,
+      cv = p$cv,
+      moe = p$moe,
+      rmoe = p$rmoe,
+      budget = p$budget,
       alloc = base$alloc %||% "neyman",
       alpha = p$alpha,
       deff = p$deff,
@@ -526,8 +693,11 @@ predict.svyplan_alloc <- function(object, newdata, ...) {
     } else {
       "budget"
     }
-    if (.classic_searched(alloc_args$alloc, row_mode,
-                          length(base$domain_cols) > 0L)) {
+    has_domains <- length(base$domain_cols) > 0L
+    if (
+      .classic_searched(alloc_args$alloc, row_mode, has_domains) ||
+        .domain_searched(alloc_args$alloc, row_mode, has_domains)
+    ) {
       alloc_args$control <- base[["control"]]
     }
     if (!.alloc_is_cluster(base$frame)) {
@@ -536,7 +706,11 @@ predict.svyplan_alloc <- function(object, newdata, ...) {
     alloc_args$fpc <- base$fpc %||% "unit"
     res <- do.call(n_alloc.default, alloc_args)
     data.frame(
-      n = res$n, se = res$se, moe = res$moe, cv = res$cv, rmoe = res$rmoe,
+      n = res$n,
+      se = res$se,
+      moe = res$moe,
+      cv = res$cv,
+      rmoe = res$rmoe,
       cost = res$params$achieved$cost
     )
   })
@@ -546,8 +720,15 @@ predict.svyplan_alloc <- function(object, newdata, ...) {
 #' @export
 predict.svyplan_multi <- function(object, newdata, ...) {
   .check_unused_dots(...)
-  allowed <- c("target_mult", "deff", "resp_rate", "eligibility_rate",
-               "eligible_per_unit", "alpha", "df")
+  allowed <- c(
+    "target_mult",
+    "deff",
+    "resp_rate",
+    "eligibility_rate",
+    "eligible_per_unit",
+    "alpha",
+    "df"
+  )
   .validate_newdata(newdata, allowed)
   p <- object$params
   ind_base <- object$indicators
@@ -564,14 +745,24 @@ predict.svyplan_multi <- function(object, newdata, ...) {
   dom_cols <- .predict_domain_cols(object)
   .predict_grid(newdata, base, function(r) {
     tbl <- .predict_scale_targets(ind_base, r$target_mult)
-    if ("deff" %in% varied) tbl$deff <- r$deff
-    if ("alpha" %in% varied) tbl$alpha <- r$alpha
-    if ("df" %in% varied) tbl$df <- r$df
-    if ("resp_rate" %in% varied && "resp_rate" %in% names(tbl)) tbl$resp_rate <- NULL
+    if ("deff" %in% varied) {
+      tbl$deff <- r$deff
+    }
+    if ("alpha" %in% varied) {
+      tbl$alpha <- r$alpha
+    }
+    if ("df" %in% varied) {
+      tbl$df <- r$df
+    }
+    if ("resp_rate" %in% varied && "resp_rate" %in% names(tbl)) {
+      tbl$resp_rate <- NULL
+    }
     if ("eligibility_rate" %in% varied && "eligibility_rate" %in% names(tbl)) {
       tbl$eligibility_rate <- NULL
     }
-    if ("eligible_per_unit" %in% varied && "eligible_per_unit" %in% names(tbl)) {
+    if (
+      "eligible_per_unit" %in% varied && "eligible_per_unit" %in% names(tbl)
+    ) {
       tbl$eligible_per_unit <- NULL
     }
     res <- n_multi.default(
@@ -625,7 +816,10 @@ predict.svyplan_cluster <- function(object, newdata, ..., control = NULL) {
       sprintf(
         "for %d-stage cluster predict, vary %s instead of 'var_ratio'",
         stages,
-        paste(sQuote(paste0("var_ratio_", seq_len(stages - 1L))), collapse = ", ")
+        paste(
+          sQuote(paste0("var_ratio_", seq_len(stages - 1L))),
+          collapse = ", "
+        )
       ),
       call. = FALSE
     )
@@ -649,11 +843,19 @@ predict.svyplan_cluster <- function(object, newdata, ..., control = NULL) {
   N_stage_cols <- c(paste0("N_", seq_len(stages - 1L)), "N")
 
   allowed <- unique(c(
-    "cv", "budget", "unit_relvar",
-    rr_stage_cols, "resp_rate", "eligibility_rate", "eligible_per_unit",
-    "fixed_cost", sn_cols,
+    "cv",
+    "budget",
+    "unit_relvar",
+    rr_stage_cols,
+    "resp_rate",
+    "eligibility_rate",
+    "eligible_per_unit",
+    "fixed_cost",
+    sn_cols,
     if (identical(object$params[["fpc"]], "stage")) N_stage_cols,
-    icc_meta$allowed, k_meta$allowed, cost_meta$allowed
+    icc_meta$allowed,
+    k_meta$allowed,
+    cost_meta$allowed
   ))
   .validate_newdata(newdata, allowed)
 
@@ -669,7 +871,9 @@ predict.svyplan_cluster <- function(object, newdata, ..., control = NULL) {
   base_N <- p[["N"]]
 
   base <- list(
-    stage_cost = p$stage_cost, icc = p$icc, unit_relvar = p$unit_relvar,
+    stage_cost = p$stage_cost,
+    icc = p$icc,
+    unit_relvar = p$unit_relvar,
     var_ratio = p[["var_ratio_input"]] %||% p$var_ratio,
     eligibility_rate = p[["eligibility_rate"]] %||% 1,
     eligible_per_unit = p[["eligible_per_unit"]] %||% 1,
@@ -691,10 +895,16 @@ predict.svyplan_cluster <- function(object, newdata, ..., control = NULL) {
   .predict_grid(newdata, base, function(params) {
     row_cost <- .apply_cluster_cost_cols(base$stage_cost, params, cost_meta$map)
     row_icc <- .apply_cluster_stage_cols(
-      base$icc, params, icc_meta$map, icc_meta$canonical
+      base$icc,
+      params,
+      icc_meta$map,
+      icc_meta$canonical
     )
     row_k <- .apply_cluster_stage_cols(
-      base$var_ratio, params, k_meta$map, k_meta$canonical
+      base$var_ratio,
+      params,
+      k_meta$map,
+      k_meta$canonical
     )
     row_rr <- base_rr
     for (s in seq_len(stages - 1L)) {
@@ -711,7 +921,9 @@ predict.svyplan_cluster <- function(object, newdata, ..., control = NULL) {
         row_sn[s] <- params[[sn_cols[s]]]
       }
     }
-    if (all(is.na(row_sn))) row_sn <- NULL
+    if (all(is.na(row_sn))) {
+      row_sn <- NULL
+    }
     row_N <- base_N
     if (!is.null(row_N)) {
       for (s in seq_len(stages)) {
@@ -720,21 +932,30 @@ predict.svyplan_cluster <- function(object, newdata, ..., control = NULL) {
         }
       }
     }
-    res <- tryCatch(n_cluster.default(
-      stage_cost = row_cost, icc = row_icc,
-      unit_relvar = params$unit_relvar, var_ratio = row_k,
-      cv = params$cv, budget = params$budget,
-      stage_n = row_sn,
-      resp_rate = row_rr,
-      eligibility_rate = params[["eligibility_rate"]] %||% 1,
-      eligible_per_unit = params[["eligible_per_unit"]] %||% 1,
-      fixed_cost = params$fixed_cost,
-      fpc = p[["fpc"]] %||% "auto",
-      N = row_N,
-      control = control
-    ), svyplan_plan_unknown = function(e) NULL)
+    res <- tryCatch(
+      n_cluster.default(
+        stage_cost = row_cost,
+        icc = row_icc,
+        unit_relvar = params$unit_relvar,
+        var_ratio = row_k,
+        cv = params$cv,
+        budget = params$budget,
+        stage_n = row_sn,
+        resp_rate = row_rr,
+        eligibility_rate = params[["eligibility_rate"]] %||% 1,
+        eligible_per_unit = params[["eligible_per_unit"]] %||% 1,
+        fixed_cost = params$fixed_cost,
+        fpc = p[["fpc"]] %||% "auto",
+        N = row_N,
+        control = control
+      ),
+      svyplan_plan_unknown = function(e) NULL
+    )
     if (is.null(res)) {
-      return(.predict_cluster_unknown(names(object$n), c("total_n", "cv", "cost")))
+      return(.predict_cluster_unknown(
+        names(object$n),
+        c("total_n", "cv", "cost")
+      ))
     }
     out <- as.list(res$n)
     out$total_n <- res$total_n
@@ -752,7 +973,9 @@ predict.svyplan_cluster <- function(object, newdata, ..., control = NULL) {
 .predict_cluster_unknown <- function(stage_names, cols, text = character(0)) {
   out <- as.list(rep(NA_real_, length(stage_names) + length(cols)))
   names(out) <- c(stage_names, cols)
-  for (nm in text) out[[nm]] <- NA_character_
+  for (nm in text) {
+    out[[nm]] <- NA_character_
+  }
   out$.status <- "unknown"
   out$.nodes <- NA_real_
   as.data.frame(out, stringsAsFactors = FALSE)
@@ -762,16 +985,31 @@ predict.svyplan_cluster <- function(object, newdata, ..., control = NULL) {
 #' @export
 predict.svyplan_power <- function(object, newdata, ...) {
   .check_unused_dots(...)
-  if (length(object$n) == 2L)
-    stop("predict() does not support power objects with unequal-group n; call power_*() directly",
-         call. = FALSE)
+  if (length(object$n) == 2L) {
+    stop(
+      "predict() does not support power objects with unequal-group n; call power_*() directly",
+      call. = FALSE
+    )
+  }
 
   solved <- object$solved
 
   if (object$type == "proportion") {
-    all_params <- c("p1", "p2", "n", "power", "alpha", "N", "deff",
-                    "resp_rate", "eligibility_rate", "eligible_per_unit", "alternative",
-                    "overlap", "overlap_cor")
+    all_params <- c(
+      "p1",
+      "p2",
+      "n",
+      "power",
+      "alpha",
+      "N",
+      "deff",
+      "resp_rate",
+      "eligibility_rate",
+      "eligible_per_unit",
+      "alternative",
+      "overlap",
+      "overlap_cor"
+    )
     excluded <- switch(solved, n = "n", power = "power", mde = "p2")
     allowed <- setdiff(all_params, excluded)
 
@@ -781,23 +1019,42 @@ predict.svyplan_power <- function(object, newdata, ...) {
 
     .predict_grid(newdata, base, function(p) {
       args <- list(
-        p1 = p$p1, p2 = p$p2, n = p$n, power = p$power,
-        alpha = p$alpha, N = p$N, deff = p$deff,
+        p1 = p$p1,
+        p2 = p$p2,
+        n = p$n,
+        power = p$power,
+        alpha = p$alpha,
+        N = p$N,
+        deff = p$deff,
         resp_rate = p$resp_rate,
         eligibility_rate = p[["eligibility_rate"]] %||% 1,
         eligible_per_unit = p[["eligible_per_unit"]] %||% 1,
-        alternative = p$alternative, overlap = p$overlap, overlap_cor = p$overlap_cor,
-        overlap_draw = p$overlap_draw, method = method
+        alternative = p$alternative,
+        overlap = p$overlap,
+        overlap_cor = p$overlap_cor,
+        overlap_draw = p$overlap_draw,
+        method = method
       )
       args[excluded] <- list(NULL)
       res <- do.call(power_prop, args)
       data.frame(n = res$n, power = res$power, effect = res$effect)
     })
-
   } else if (object$type == "mean") {
-    all_params <- c("effect", "var", "n", "power", "alpha", "N", "deff",
-                    "resp_rate", "eligibility_rate", "eligible_per_unit", "alternative",
-                    "overlap", "overlap_cor")
+    all_params <- c(
+      "effect",
+      "var",
+      "n",
+      "power",
+      "alpha",
+      "N",
+      "deff",
+      "resp_rate",
+      "eligibility_rate",
+      "eligible_per_unit",
+      "alternative",
+      "overlap",
+      "overlap_cor"
+    )
     excluded <- switch(solved, n = "n", power = "power", mde = "effect")
     allowed <- setdiff(all_params, excluded)
 
@@ -806,23 +1063,41 @@ predict.svyplan_power <- function(object, newdata, ...) {
 
     .predict_grid(newdata, base, function(p) {
       args <- list(
-        effect = p$effect, var = p$var, n = p$n, power = p$power,
-        alpha = p$alpha, N = p$N, deff = p$deff,
+        effect = p$effect,
+        var = p$var,
+        n = p$n,
+        power = p$power,
+        alpha = p$alpha,
+        N = p$N,
+        deff = p$deff,
         resp_rate = p$resp_rate,
         eligibility_rate = p[["eligibility_rate"]] %||% 1,
         eligible_per_unit = p[["eligible_per_unit"]] %||% 1,
-        alternative = p$alternative, overlap = p$overlap, overlap_cor = p$overlap_cor,
+        alternative = p$alternative,
+        overlap = p$overlap,
+        overlap_cor = p$overlap_cor,
         overlap_draw = p$overlap_draw
       )
       args[excluded] <- list(NULL)
       res <- do.call(power_mean, args)
       data.frame(n = res$n, power = res$power, effect = res$effect)
     })
-
   } else if (object$type %in% c("did_prop", "did_mean")) {
-    all_params <- c("effect", "n", "power", "alpha", "N", "deff",
-                    "resp_rate", "eligibility_rate", "eligible_per_unit", "alternative",
-                    "overlap", "overlap_cor", "ratio")
+    all_params <- c(
+      "effect",
+      "n",
+      "power",
+      "alpha",
+      "N",
+      "deff",
+      "resp_rate",
+      "eligibility_rate",
+      "eligible_per_unit",
+      "alternative",
+      "overlap",
+      "overlap_cor",
+      "ratio"
+    )
     excluded <- switch(solved, n = "n", power = "power", mde = "effect")
     allowed <- setdiff(all_params, excluded)
 
@@ -831,22 +1106,29 @@ predict.svyplan_power <- function(object, newdata, ...) {
 
     .predict_grid(newdata, base, function(p) {
       args <- list(
-        treat = p$treat, control = p$control,
-        outcome = p$outcome, var = p$var,
-        effect = p$effect, n = p$n, power = p$power,
-        alpha = p$alpha, N = p$N, deff = p$deff,
+        treat = p$treat,
+        control = p$control,
+        outcome = p$outcome,
+        var = p$var,
+        effect = p$effect,
+        n = p$n,
+        power = p$power,
+        alpha = p$alpha,
+        N = p$N,
+        deff = p$deff,
         resp_rate = p$resp_rate,
         eligibility_rate = p[["eligibility_rate"]] %||% 1,
         eligible_per_unit = p[["eligible_per_unit"]] %||% 1,
-        alternative = p$alternative, ratio = p$ratio,
-        overlap = p$overlap, overlap_cor = p$overlap_cor,
+        alternative = p$alternative,
+        ratio = p$ratio,
+        overlap = p$overlap,
+        overlap_cor = p$overlap_cor,
         overlap_draw = p$overlap_draw
       )
       args[excluded] <- list(NULL)
       res <- do.call(power_did, args)
       data.frame(n = res$n, power = res$power, effect = res$effect)
     })
-
   } else {
     stop(
       sprintf(
@@ -872,20 +1154,25 @@ predict.svyplan_prec <- function(object, newdata, ...) {
     )
   }
 
-  # A result that solved for the level varies 'cv' instead of the level, and
-  # reports the level back, mirroring how power objects treat solved-for
-  # parameters.
   solved <- object$solved
 
   if (object$type == "proportion") {
-    allowed <- c("p", "n", "alpha", "N", "deff", "resp_rate",
-                 "eligibility_rate", "eligible_per_unit", "df")
+    allowed <- c(
+      "p",
+      "n",
+      "alpha",
+      "N",
+      "deff",
+      "resp_rate",
+      "eligibility_rate",
+      "eligible_per_unit",
+      "df"
+    )
     base <- object$params
     method <- object$method %||% "wald"
     if (identical(solved, "p")) {
-      # The grid varies whichever target the level was solved from, so an
-      # 'rmoe' solve stays an 'rmoe' solve: re-solving it through 'cv'
-      # would drop the interval method the target was stated against.
+      # An 'rmoe' solve stays an 'rmoe' solve. Re-solving it through 'cv' would
+      # drop its interval method.
       metric <- if (is.null(base$rmoe)) "cv" else "rmoe"
       allowed <- c(setdiff(allowed, "p"), metric)
       base$p <- NULL
@@ -896,62 +1183,117 @@ predict.svyplan_prec <- function(object, newdata, ...) {
 
     .predict_grid(newdata, base, function(p) {
       res <- prec_prop.default(
-        p = p$p, n = p$n, cv = p$cv, rmoe = p$rmoe, alpha = p$alpha, N = p$N,
-        deff = p$deff, resp_rate = p$resp_rate,
+        p = p$p,
+        n = p$n,
+        cv = p$cv,
+        rmoe = p$rmoe,
+        alpha = p$alpha,
+        N = p$N,
+        deff = p$deff,
+        resp_rate = p$resp_rate,
         eligibility_rate = p[["eligibility_rate"]] %||% 1,
         eligible_per_unit = p$eligible_per_unit %||% 1,
-        method = method, df = p$df
+        method = method,
+        df = p$df
       )
-      out <- data.frame(se = res$se, moe = res$moe, cv = res$cv,
-                        rmoe = res$rmoe)
-      if (identical(solved, "p")) out <- cbind(data.frame(p = res$params$p), out)
+      out <- data.frame(
+        se = res$se,
+        moe = res$moe,
+        cv = res$cv,
+        rmoe = res$rmoe
+      )
+      if (identical(solved, "p")) {
+        out <- cbind(data.frame(p = res$params$p), out)
+      }
       out
     })
-
   } else if (object$type == "mean") {
-    allowed <- c("var", "n", "mu", "alpha", "N", "deff", "resp_rate",
-                 "eligibility_rate", "eligible_per_unit", "df")
+    allowed <- c(
+      "var",
+      "sd",
+      "n",
+      "mu",
+      "alpha",
+      "N",
+      "deff",
+      "resp_rate",
+      "eligibility_rate",
+      "eligible_per_unit",
+      "df"
+    )
     base <- object$params
     if (identical(solved, "mu")) {
-      allowed <- c(setdiff(allowed, "mu"), "cv")
+      metric <- if (is.null(base$rmoe)) "cv" else "rmoe"
+      allowed <- c(setdiff(allowed, "mu"), metric)
       base$mu <- NULL
-      base$cv <- object$cv
+      base[[metric]] <- object[[metric]]
     }
 
     .validate_newdata(newdata, allowed)
+    .check_var_sd_columns(newdata)
 
     .predict_grid(newdata, base, function(p) {
       res <- prec_mean.default(
-        var = p$var, n = p$n, mu = p$mu, cv = p$cv, alpha = p$alpha,
-        N = p$N, deff = p$deff, resp_rate = p$resp_rate,
+        var = if (!is.null(p$sd)) .resolve_var(NULL, p$sd) else p$var,
+        n = p$n,
+        mu = p$mu,
+        cv = p$cv,
+        rmoe = p$rmoe,
+        alpha = p$alpha,
+        N = p$N,
+        deff = p$deff,
+        resp_rate = p$resp_rate,
         eligibility_rate = p[["eligibility_rate"]] %||% 1,
-        eligible_per_unit = p[["eligible_per_unit"]] %||% 1, df = p$df
+        eligible_per_unit = p[["eligible_per_unit"]] %||% 1,
+        df = p$df
       )
-      out <- data.frame(se = res$se, moe = res$moe, cv = res$cv,
-                        rmoe = res$rmoe)
+      out <- data.frame(
+        se = res$se,
+        moe = res$moe,
+        cv = res$cv,
+        rmoe = res$rmoe
+      )
       if (identical(solved, "mu")) {
         out <- cbind(data.frame(mu = res$params$mu), out)
       }
       out
     })
-
   } else if (object$type == "ratio") {
-    allowed <- c("r", "n", "cv_num", "cv_den", "component_cor", "alpha", "N",
-                 "deff", "resp_rate", "eligibility_rate", "df")
+    allowed <- c(
+      "r",
+      "n",
+      "cv_num",
+      "cv_den",
+      "component_cor",
+      "alpha",
+      "N",
+      "deff",
+      "resp_rate",
+      "eligibility_rate",
+      "eligible_per_unit",
+      "df"
+    )
     base <- object$params
 
     .validate_newdata(newdata, allowed)
 
     .predict_grid(newdata, base, function(p) {
       res <- prec_ratio.default(
-        r = p$r, n = p$n, cv_num = p$cv_num, cv_den = p$cv_den,
-        component_cor = p$component_cor, alpha = p$alpha,
-        N = p$N, deff = p$deff, resp_rate = p$resp_rate,
-        eligibility_rate = p[["eligibility_rate"]] %||% 1, df = p$df
+        r = p$r,
+        n = p$n,
+        cv_num = p$cv_num,
+        cv_den = p$cv_den,
+        component_cor = p$component_cor,
+        alpha = p$alpha,
+        N = p$N,
+        deff = p$deff,
+        resp_rate = p$resp_rate,
+        eligibility_rate = p[["eligibility_rate"]] %||% 1,
+        eligible_per_unit = p[["eligible_per_unit"]] %||% 1,
+        df = p$df
       )
       data.frame(se = res$se, moe = res$moe, cv = res$cv, rmoe = res$rmoe)
     })
-
   } else if (object$type == "pooled") {
     .predict_prec_pooled(object, newdata)
   } else if (object$type == "change") {
@@ -995,37 +1337,67 @@ predict.svyplan_prec <- function(object, newdata, ...) {
   base <- object$params
   flat_ov <- length(unique(base$overlap)) == 1L
   flat_cor <- length(unique(base$overlap_cor)) == 1L
-  allowed <- c("n", "alpha", "N", "deff", "resp_rate", "eligibility_rate",
-               "df", if (.repeated_free_level(base)) "mu",
-               if (!is.null(base[["r"]])) c("r", "cv_num", "cv_den",
-                                            "component_cor"),
-               "cor_decay",
-               if (flat_ov && flat_cor) "occasions",
-               if (flat_ov) "overlap",
-               if (flat_cor) "overlap_cor")
+  allowed <- c(
+    "n",
+    "alpha",
+    "N",
+    "deff",
+    "resp_rate",
+    "eligibility_rate",
+    "eligible_per_unit",
+    "df",
+    if (.repeated_free_level(base)) "mu",
+    if (!is.null(base[["r"]])) c("r", "cv_num", "cv_den", "component_cor"),
+    "cor_decay",
+    if (flat_ov && flat_cor) "occasions",
+    if (flat_ov) "overlap",
+    if (flat_cor) "overlap_cor"
+  )
   .validate_newdata(newdata, allowed)
-  if (flat_ov) base$overlap <- base$overlap[1L]
-  if (flat_cor) base$overlap_cor <- base$overlap_cor[1L]
+  if (flat_ov) {
+    base$overlap <- base$overlap[1L]
+  }
+  if (flat_cor) {
+    base$overlap_cor <- base$overlap_cor[1L]
+  }
   ## The grid varies the expanded lags, not the inputs a round trip reads.
   base$overlap_input <- NULL
   base$overlap_cor_input <- NULL
-  if (!"cor_decay" %in% names(newdata)) base$cor_decay <- NULL
+  if (!"cor_decay" %in% names(newdata)) {
+    base$cor_decay <- NULL
+  }
   if ("cor_decay" %in% names(newdata)) {
     if ("overlap_cor" %in% names(newdata)) {
-      stop("newdata cannot contain both 'overlap_cor' and 'cor_decay'",
-           call. = FALSE)
+      stop(
+        "newdata cannot contain both 'overlap_cor' and 'cor_decay'",
+        call. = FALSE
+      )
     }
     base$overlap_cor <- NULL
   }
 
   .predict_grid(newdata, base, function(p) {
-    res <- do.call(prec_pooled.default, c(.repeated_scale_args(p, "mu"), list(
-      n = p$n, occasions = p$occasions,
-      alpha = p$alpha, N = p$N, deff = p$deff, resp_rate = p$resp_rate,
-      eligibility_rate = p[["eligibility_rate"]] %||% 1,
-      overlap_cor = p$overlap_cor,
-      cor_decay = p$cor_decay, overlap_draw = p$overlap_draw, df = p$df
-    ), .stored_overlap_args(p, "overlap" %in% names(newdata))))
+    res <- do.call(
+      prec_pooled.default,
+      c(
+        .repeated_scale_args(p, "mu"),
+        list(
+          n = p$n,
+          occasions = p$occasions,
+          alpha = p$alpha,
+          N = p$N,
+          deff = p$deff,
+          resp_rate = p$resp_rate,
+          eligibility_rate = p[["eligibility_rate"]] %||% 1,
+          eligible_per_unit = p[["eligible_per_unit"]] %||% 1,
+          overlap_cor = p$overlap_cor,
+          cor_decay = p$cor_decay,
+          overlap_draw = p$overlap_draw,
+          df = p$df
+        ),
+        .stored_overlap_args(p, "overlap" %in% names(newdata))
+      )
+    )
     data.frame(se = res$se, moe = res$moe, cv = res$cv, rmoe = res$rmoe)
   })
 }
@@ -1038,16 +1410,26 @@ predict.svyplan_prec <- function(object, newdata, ...) {
 #' @noRd
 .predict_prec_change <- function(object, newdata) {
   base <- object$params
-  allowed <- c("n", "n1", "n2", "alpha", "N", "deff", "resp_rate",
-               "eligibility_rate", "df", "overlap", "overlap_cor",
-               if (.repeated_free_level(base)) "change",
-               if (!is.null(base[["r"]])) c("cv_num", "cv_den",
-                                            "component_cor"))
+  allowed <- c(
+    "n",
+    "n1",
+    "n2",
+    "alpha",
+    "N",
+    "deff",
+    "resp_rate",
+    "eligibility_rate",
+    "eligible_per_unit",
+    "df",
+    "overlap",
+    "overlap_cor",
+    if (.repeated_free_level(base)) "change",
+    if (!is.null(base[["r"]])) c("cv_num", "cv_den", "component_cor")
+  )
   .validate_newdata(newdata, allowed)
   pair <- any(c("n1", "n2") %in% names(newdata))
   if (pair && "n" %in% names(newdata)) {
-    stop("newdata cannot contain 'n' together with 'n1' or 'n2'",
-         call. = FALSE)
+    stop("newdata cannot contain 'n' together with 'n1' or 'n2'", call. = FALSE)
   }
   n_obj <- base$n
   base$n1 <- n_obj[1L]
@@ -1055,29 +1437,36 @@ predict.svyplan_prec <- function(object, newdata, ...) {
 
   .predict_grid(newdata, base, function(p) {
     n <- if (pair) c(p$n1, p$n2) else p$n
-    res <- do.call(prec_change.default, c(.repeated_scale_args(p, "change"), list(
-      n = n,
-      alpha = p$alpha, N = p$N, deff = p$deff, resp_rate = p$resp_rate,
-      eligibility_rate = p[["eligibility_rate"]] %||% 1,
-      overlap = p$overlap, overlap_cor = p$overlap_cor,
-      overlap_draw = p$overlap_draw, df = p$df
-    )))
+    res <- do.call(
+      prec_change.default,
+      c(
+        .repeated_scale_args(p, "change"),
+        list(
+          n = n,
+          alpha = p$alpha,
+          N = p$N,
+          deff = p$deff,
+          resp_rate = p$resp_rate,
+          eligibility_rate = p[["eligibility_rate"]] %||% 1,
+          eligible_per_unit = p[["eligible_per_unit"]] %||% 1,
+          overlap = p$overlap,
+          overlap_cor = p$overlap_cor,
+          overlap_draw = p$overlap_draw,
+          df = p$df
+        )
+      )
+    )
     data.frame(se = res$se, moe = res$moe, cv = res$cv, rmoe = res$rmoe)
   })
 }
 
 #' Grid exploration for the precision of a stratum allocation
-#'
-#' A grid row cannot hold one size per stratum, so `n` is read two ways. A
-#' number rescales the object's stratum sizes to that total, keeping their
-#' shares, which is the allocation that was decided at another budget. A
-#' list column gives each row its own stratum vector, to compare candidate
-#' allocations side by side.
 #' @keywords internal
 #' @noRd
 .predict_prec_alloc <- function(object, newdata) {
   p <- object$params
-  joint <- identical(object$type, "alloc_joint") || identical(object$method, "bethel")
+  joint <- identical(object$type, "alloc_joint") ||
+    identical(object$method, "bethel")
   is_psu <- !is.null(p[["psu"]])
   stages <- p$stages %||% 1L
   if (is_psu && "n" %in% names(newdata)) {
@@ -1089,14 +1478,26 @@ predict.svyplan_prec <- function(object, newdata, ...) {
   allowed <- if (joint) {
     c(
       if (!is_psu) "n",
-      "alpha", "deff", "resp_rate", "eligibility_rate",
+      "alpha",
+      "deff",
+      "resp_rate",
+      "eligibility_rate",
       if (!is_psu) "eligible_per_unit",
-      "df", "var_mult", "cost_mult",
+      "df",
+      "var_mult",
+      "cost_mult",
       if (stages >= 2L || is_psu) "icc_mult"
     )
   } else {
-    c("n", "alpha", "deff", "resp_rate", "eligibility_rate",
-      "eligible_per_unit", "df")
+    c(
+      "n",
+      "alpha",
+      "deff",
+      "resp_rate",
+      "eligibility_rate",
+      "eligible_per_unit",
+      "df"
+    )
   }
   .validate_newdata(newdata, allowed, allowed_list = "n")
   H <- length(p$n)
@@ -1110,9 +1511,13 @@ predict.svyplan_prec <- function(object, newdata, ...) {
   given_n <- "n" %in% varied
   list_n <- given_n && is.list(newdata[["n"]])
   if (list_n) {
-    ok <- vapply(newdata[["n"]], function(v) {
-      is.numeric(v) && length(v) == H
-    }, logical(1))
+    ok <- vapply(
+      newdata[["n"]],
+      function(v) {
+        is.numeric(v) && length(v) == H
+      },
+      logical(1)
+    )
     if (!all(ok)) {
       stop(
         sprintf(
@@ -1124,12 +1529,20 @@ predict.svyplan_prec <- function(object, newdata, ...) {
     }
   }
   base <- list(
-    n = p$n, alpha = p$alpha, deff = p$deff, resp_rate = p$resp_rate,
-    eligibility_rate = p[["eligibility_rate"]] %||% 1, df = p$df,
+    n = p$n,
+    alpha = p$alpha,
+    deff = p$deff,
+    resp_rate = p$resp_rate,
+    eligibility_rate = p[["eligibility_rate"]] %||% 1,
+    df = p$df,
     eligible_per_unit = p[["eligible_per_unit"]] %||% 1,
-    var_mult = 1, cost_mult = 1, icc_mult = 1
+    var_mult = 1,
+    cost_mult = 1,
+    icc_mult = 1
   )
-  if (!joint) assessment_frame <- .alloc_frame_at_takes(p$frame, p$searched_takes)
+  if (!joint) {
+    assessment_frame <- .alloc_frame_at_takes(p$frame, p$searched_takes)
+  }
 
   .predict_grid(newdata, base, function(r) {
     n_h <- if (list_n) {
@@ -1142,26 +1555,42 @@ predict.svyplan_prec <- function(object, newdata, ...) {
     if (!joint) {
       frame_i <- assessment_frame
       for (col in intersect(
-        c("resp_rate", "deff", "eligibility_rate", "eligible_per_unit"), varied
+        c("resp_rate", "deff", "eligibility_rate", "eligible_per_unit"),
+        varied
       )) {
         frame_i[[col]] <- NULL
       }
       args <- list(
-        frame = frame_i, n = n_h, alpha = r$alpha, deff = r$deff,
-        resp_rate = r$resp_rate, eligibility_rate = r$eligibility_rate,
-        df = r$df, fpc = p$fpc %||% "unit",
+        frame = frame_i,
+        n = n_h,
+        alpha = r$alpha,
+        deff = r$deff,
+        resp_rate = r$resp_rate,
+        eligibility_rate = r$eligibility_rate,
+        df = r$df,
+        fpc = p$fpc %||% "unit",
         domains = p$domain_cols,
         eligible_per_unit = r$eligible_per_unit
       )
-      if (!.alloc_is_cluster(p$frame)) args$unit_cost <- p$cost_h
+      if (!.alloc_is_cluster(p$frame)) {
+        args$unit_cost <- p$cost_h
+      }
       res <- do.call(prec_alloc.default, args)
       total <- res$params$achieved$n
-      out <- data.frame(n = total, se = res$se, moe = res$moe, cv = res$cv,
-                        rmoe = res$rmoe, cost = res$params$achieved$cost)
+      out <- data.frame(
+        n = total,
+        se = res$se,
+        moe = res$moe,
+        cv = res$cv,
+        rmoe = res$rmoe,
+        cost = res$params$achieved$cost
+      )
       if (!is.null(res$domains)) {
         out$.max_domain_cv <- max(res$domains$.cv, na.rm = TRUE)
       }
-      if (list_n) names(out)[1L] <- "total_n"
+      if (list_n) {
+        names(out)[1L] <- "total_n"
+      }
       return(out)
     }
 
@@ -1170,20 +1599,32 @@ predict.svyplan_prec <- function(object, newdata, ...) {
     unit_cost_i <- p$unit_cost
     deff_i <- r$deff
     if ("deff" %in% varied) {
-      if ("deff" %in% names(frame_i)) frame_i$deff <- NULL
+      if ("deff" %in% names(frame_i)) {
+        frame_i$deff <- NULL
+      }
       if ("deff" %in% names(measures_i)) measures_i$deff <- NULL
     }
     if ("resp_rate" %in% varied) {
-      if ("resp_rate" %in% names(frame_i)) frame_i$resp_rate <- NULL
+      if ("resp_rate" %in% names(frame_i)) {
+        frame_i$resp_rate <- NULL
+      }
       if ("resp_rate" %in% names(measures_i)) measures_i$resp_rate <- NULL
     }
     if ("eligibility_rate" %in% varied) {
-      if ("eligibility_rate" %in% names(frame_i)) frame_i$eligibility_rate <- NULL
-      if ("eligibility_rate" %in% names(measures_i)) measures_i$eligibility_rate <- NULL
+      if ("eligibility_rate" %in% names(frame_i)) {
+        frame_i$eligibility_rate <- NULL
+      }
+      if ("eligibility_rate" %in% names(measures_i)) {
+        measures_i$eligibility_rate <- NULL
+      }
     }
     if ("eligible_per_unit" %in% varied) {
-      if ("eligible_per_unit" %in% names(frame_i)) frame_i$eligible_per_unit <- NULL
-      if ("eligible_per_unit" %in% names(measures_i)) measures_i$eligible_per_unit <- NULL
+      if ("eligible_per_unit" %in% names(frame_i)) {
+        frame_i$eligible_per_unit <- NULL
+      }
+      if ("eligible_per_unit" %in% names(measures_i)) {
+        measures_i$eligible_per_unit <- NULL
+      }
     }
     if ("var_mult" %in% varied) {
       scaled_v <- .predict_scale_deff(deff_i, frame_i, measures_i, r$var_mult)
@@ -1203,20 +1644,36 @@ predict.svyplan_prec <- function(object, newdata, ...) {
 
     if (is_psu) {
       if (!is.null(object$psu) && !is.null(p$certainty$n_psu_draw)) {
-        stratum <- as.character(frame_i[["stratum"]] %||% seq_len(nrow(frame_i)))
-        idx_of <- split(seq_len(nrow(p$psu)),
-                        factor(as.character(p$psu$stratum), levels = stratum))
+        stratum <- as.character(
+          frame_i[["stratum"]] %||% seq_len(nrow(frame_i))
+        )
+        idx_of <- split(
+          seq_len(nrow(p$psu)),
+          factor(as.character(p$psu$stratum), levels = stratum)
+        )
         certain <- object$psu$certainty
-        per_psu <- lapply(idx_of, function(i) object$psu[["take_2"]][i][certain[i]])
+        per_psu <- lapply(idx_of, function(i) {
+          object$psu[["take_2"]][i][certain[i]]
+        })
         n_psu_draw <- p$certainty$n_psu_draw
         take_ov <- if (isTRUE(p$free_take)) p[["take_2_int"]] else NULL
         res <- .psu_field_assess(
-          frame = frame_i, psu = p$psu, measures = measures_i,
-          targets = p$targets, unit_cost = unit_cost_i, alpha = r$alpha,
-          deff = deff_i, resp_rate = r$resp_rate,
-          min_n_stratum = p$min_n_stratum, objective = p$objective,
-          budget = p$budget, df = r$df, certain = certain, per_psu = per_psu,
-          n_psu_draw = n_psu_draw, eligibility_rate = r$eligibility_rate,
+          frame = frame_i,
+          psu = p$psu,
+          measures = measures_i,
+          targets = p$targets,
+          unit_cost = unit_cost_i,
+          alpha = r$alpha,
+          deff = deff_i,
+          resp_rate = r$resp_rate,
+          min_n_stratum = p$min_n_stratum,
+          objective = p$objective,
+          budget = p$budget,
+          df = r$df,
+          certain = certain,
+          per_psu = per_psu,
+          n_psu_draw = n_psu_draw,
+          eligibility_rate = r$eligibility_rate,
           take_override = take_ov
         )
         if (all(c("cost_1", "cost_2") %in% names(frame_i))) {
@@ -1224,44 +1681,74 @@ predict.svyplan_prec <- function(object, newdata, ...) {
           take_use <- take_ov %||% .psu_take(frame_i, p$psu, stratum)
           n_int <- vapply(per_psu, sum, numeric(1)) + n_psu_draw * take_use
           res$params$achieved$cost <- sum(
-            (n_cert + n_psu_draw) * as.numeric(frame_i$cost_1) +
+            (n_cert + n_psu_draw) *
+              as.numeric(frame_i$cost_1) +
               n_int * as.numeric(frame_i$cost_2)
           )
         }
       } else {
         held <- p$psu
-        if (!is.null(object$psu)) held$certainty <- object$psu$certainty
+        if (!is.null(object$psu)) {
+          held$certainty <- object$psu$certainty
+        }
         res <- .prec_alloc_psu(
-          frame = frame_i, psu = held, n = p$n, measures = measures_i,
-          targets = p$targets, objective = p$objective, budget = p$budget,
-          unit_cost = unit_cost_i, alpha = r$alpha, deff = deff_i,
-          resp_rate = r$resp_rate, min_n_stratum = p$min_n_stratum,
-          df = r$df, certainty_cutoff = p$certainty_cutoff,
+          frame = frame_i,
+          psu = held,
+          n = p$n,
+          measures = measures_i,
+          targets = p$targets,
+          objective = p$objective,
+          budget = p$budget,
+          unit_cost = unit_cost_i,
+          alpha = r$alpha,
+          deff = deff_i,
+          resp_rate = r$resp_rate,
+          min_n_stratum = p$min_n_stratum,
+          df = r$df,
+          certainty_cutoff = p$certainty_cutoff,
           n_psu_per_zone = p$n_psu_per_zone,
           eligibility_rate = r$eligibility_rate
         )
       }
     } else if (isTRUE(p$free_take)) {
       res <- .prec_alloc_freetake(
-        frame = frame_i, n = n_h, take_2 = p$take_2_h,
-        measures = measures_i, targets = p$targets,
-        alpha = r$alpha, deff = deff_i, resp_rate = r$resp_rate,
-        min_n_stratum = p$min_n_stratum, objective = p$objective,
-        budget = p$budget, df = r$df, fpc = p$fpc %||% "unit",
+        frame = frame_i,
+        n = n_h,
+        take_2 = p$take_2_h,
+        measures = measures_i,
+        targets = p$targets,
+        alpha = r$alpha,
+        deff = deff_i,
+        resp_rate = r$resp_rate,
+        min_n_stratum = p$min_n_stratum,
+        objective = p$objective,
+        budget = p$budget,
+        df = r$df,
+        fpc = p$fpc %||% "unit",
         eligible_per_unit = r$eligible_per_unit,
         eligibility_rate = r$eligibility_rate,
-        take_2_min = p[["take_2_min"]], take_2_max = p[["take_2_max"]], take_2_step = p[["take_2_step"]],
+        take_2_min = p[["take_2_min"]],
+        take_2_max = p[["take_2_max"]],
+        take_2_step = p[["take_2_step"]],
         objective_rule = p$objective_rule %||% "sum"
       )
     } else {
       res <- .prec_alloc_bethel(
-        frame = frame_i, n = n_h, measures = measures_i,
-        targets = p$targets, objective = p$objective, budget = p$budget,
-        unit_cost = unit_cost_i, alpha = r$alpha, deff = deff_i,
-        resp_rate = r$resp_rate, eligible_per_unit = r$eligible_per_unit,
+        frame = frame_i,
+        n = n_h,
+        measures = measures_i,
+        targets = p$targets,
+        objective = p$objective,
+        budget = p$budget,
+        unit_cost = unit_cost_i,
+        alpha = r$alpha,
+        deff = deff_i,
+        resp_rate = r$resp_rate,
+        eligible_per_unit = r$eligible_per_unit,
         eligibility_rate = r$eligibility_rate,
         min_n_stratum = .resolve_min_n_stratum(p$min_n_stratum, frame_i),
-        df = r$df, fpc = p$fpc %||% "unit",
+        df = r$df,
+        fpc = p$fpc %||% "unit",
         .allow_fractional_stages = !list_n,
         .finite_prop_var = TRUE,
         objective_rule = p$objective_rule %||% "sum",
@@ -1280,21 +1767,44 @@ predict.svyplan_prec <- function(object, newdata, ...) {
       out$.max_ratio <- max(res$detail$.ratio, na.rm = TRUE)
       out$.n_fail <- sum(!res$detail$.pass, na.rm = TRUE)
       out$.feasible <- all(res$detail$.pass, na.rm = TRUE) &&
-        all(res$bounds$.pass, na.rm = TRUE) && floors_pass
+        all(res$bounds$.pass, na.rm = TRUE) &&
+        floors_pass
     } else {
       out$.max_ratio <- NA_real_
       out$.n_fail <- 0L
       out$.feasible <- all(res$bounds$.pass, na.rm = TRUE) && floors_pass
     }
-    if (list_n) names(out)[1L] <- "total_n"
+    out$.within_budget <- if (is.null(p$budget)) {
+      NA
+    } else {
+      res$params$achieved$cost <= .budget_room(p$budget)
+    }
+    out$.feasible <- out$.feasible && !isFALSE(out$.within_budget)
+    if (list_n) {
+      names(out)[1L] <- "total_n"
+    }
     out
   })
 }
 
+#' Refuse a grid that varies both spellings of the variance
 #' @keywords internal
 #' @noRd
-.validate_newdata <- function(newdata, allowed, allowed_character = character(0),
-                              allowed_list = character(0)) {
+.check_var_sd_columns <- function(newdata) {
+  if (all(c("var", "sd") %in% names(newdata))) {
+    stop("newdata gives both 'var' and 'sd'. Give one of them", call. = FALSE)
+  }
+  invisible(NULL)
+}
+
+#' @keywords internal
+#' @noRd
+.validate_newdata <- function(
+  newdata,
+  allowed,
+  allowed_character = character(0),
+  allowed_list = character(0)
+) {
   if (!is.data.frame(newdata)) {
     stop("'newdata' must be a data frame", call. = FALSE)
   }
@@ -1306,10 +1816,13 @@ predict.svyplan_prec <- function(object, newdata, ...) {
   }
   twice <- unique(names(newdata)[duplicated(names(newdata))])
   if (length(twice) > 0L) {
-    stop(sprintf(
-      "newdata names %s more than once. Give each scenario parameter one column",
-      paste(sQuote(twice), collapse = ", ")
-    ), call. = FALSE)
+    stop(
+      sprintf(
+        "newdata names %s more than once. Give each scenario parameter one column",
+        paste(sQuote(twice), collapse = ", ")
+      ),
+      call. = FALSE
+    )
   }
 
   unknown <- setdiff(names(newdata), allowed)
@@ -1324,18 +1837,38 @@ predict.svyplan_prec <- function(object, newdata, ...) {
     )
   }
 
-  non_numeric <- names(newdata)[!vapply(newdata, is.numeric, logical(1))]
+  unset <- vapply(
+    newdata,
+    function(x) is.logical(x) && all(is.na(x)),
+    logical(1)
+  )
+  non_numeric <- names(newdata)[
+    !vapply(newdata, is.numeric, logical(1)) &
+      !(unset &
+        names(newdata) %in%
+          c("df", "min_cases"))
+  ]
   non_numeric <- setdiff(
     non_numeric,
-    intersect(allowed_list, names(newdata)[vapply(newdata, is.list, logical(1))])
+    intersect(
+      allowed_list,
+      names(newdata)[vapply(newdata, is.list, logical(1))]
+    )
   )
   if (length(non_numeric) > 0L) {
     char_ok <- non_numeric[
-      non_numeric %in% allowed_character &
-      vapply(newdata[non_numeric], function(x) is.character(x) || is.factor(x), logical(1))
+      non_numeric %in%
+        allowed_character &
+        vapply(
+          newdata[non_numeric],
+          function(x) is.character(x) || is.factor(x),
+          logical(1)
+        )
     ]
     bad <- setdiff(non_numeric, char_ok)
-    if (length(bad) == 0L) return(invisible(TRUE))
+    if (length(bad) == 0L) {
+      return(invisible(TRUE))
+    }
     stop(
       sprintf(
         "non-numeric columns in newdata: %s",
@@ -1355,13 +1888,17 @@ predict.svyplan_prec <- function(object, newdata, ...) {
   present <- names[names %in% names(newdata)]
   if (length(present) > 1L) {
     stop(
-      sprintf("newdata cannot contain more than one of %s",
-              paste(sQuote(names), collapse = ", ")),
+      sprintf(
+        "newdata cannot contain more than one of %s",
+        paste(sQuote(names), collapse = ", ")
+      ),
       call. = FALSE
     )
   }
   if (length(present) == 1L) {
-    for (dropped in setdiff(names, present)) base[[dropped]] <- NULL
+    for (dropped in setdiff(names, present)) {
+      base[[dropped]] <- NULL
+    }
   }
   base
 }
@@ -1377,9 +1914,17 @@ predict.svyplan_prec <- function(object, newdata, ...) {
     params <- base
     for (nm in nd_names) {
       val <- newdata[[nm]][i]
-      if (is.factor(val)) val <- as.character(val)
-      if (is.list(val)) val <- val[[1L]]
-      params[[nm]] <- val
+      if (is.factor(val)) {
+        val <- as.character(val)
+      }
+      if (is.list(val)) {
+        val <- val[[1L]]
+      }
+      if (nm %in% c("df", "min_cases") && length(val) == 1L && is.na(val)) {
+        params[nm] <- list(NULL)
+      } else {
+        params[[nm]] <- val
+      }
     }
 
     results[i] <- list(tryCatch(
@@ -1403,15 +1948,20 @@ predict.svyplan_prec <- function(object, newdata, ...) {
   ## Indexing by NA keeps each column's type, logical and integer included.
   na_row <- template[NA_integer_, , drop = FALSE]
 
-  result_df <- do.call(rbind, lapply(results, function(r) {
-    if (is.null(r)) na_row else r
-  }))
+  result_df <- do.call(
+    rbind,
+    lapply(results, function(r) {
+      if (is.null(r)) na_row else r
+    })
+  )
   rownames(result_df) <- NULL
 
   dup_cols <- intersect(names(result_df), nd_names)
   achieved <- intersect(dup_cols, c("cv", "moe", "rmoe", "power"))
-  result_df <- result_df[, !names(result_df) %in% setdiff(dup_cols, achieved),
-                         drop = FALSE]
+  result_df <- result_df[,
+    !names(result_df) %in% setdiff(dup_cols, achieved),
+    drop = FALSE
+  ]
   hit <- names(result_df) %in% achieved
   names(result_df)[hit] <- paste0(".", names(result_df)[hit], "_achieved")
 
@@ -1424,12 +1974,21 @@ predict.svyplan_prec <- function(object, newdata, ...) {
 #' @keywords internal
 #' @noRd
 .predict_scale_targets <- function(tbl, mult) {
-  if (is.null(tbl) || nrow(tbl) == 0L) return(tbl)
-  if (!is.numeric(mult) || length(mult) != 1L || is.na(mult) ||
-      !is.finite(mult) || mult <= 0) {
+  if (is.null(tbl) || nrow(tbl) == 0L) {
+    return(tbl)
+  }
+  if (
+    !is.numeric(mult) ||
+      length(mult) != 1L ||
+      is.na(mult) ||
+      !is.finite(mult) ||
+      mult <= 0
+  ) {
     stop("'target_mult' must be positive and finite", call. = FALSE)
   }
-  if (mult == 1) return(tbl)
+  if (mult == 1) {
+    return(tbl)
+  }
   for (col in intersect(c("cv", "moe", "rmoe"), names(tbl))) {
     idx <- !is.na(tbl[[col]])
     tbl[[col]][idx] <- tbl[[col]][idx] * mult
@@ -1441,19 +2000,30 @@ predict.svyplan_prec <- function(object, newdata, ...) {
 #' @keywords internal
 #' @noRd
 .predict_scale_icc <- function(tbl, mult) {
-  if (is.null(tbl) || !is.data.frame(tbl)) return(tbl)
-  if (!is.numeric(mult) || length(mult) != 1L || is.na(mult) ||
-      !is.finite(mult) || mult < 0) {
+  if (is.null(tbl) || !is.data.frame(tbl)) {
+    return(tbl)
+  }
+  if (
+    !is.numeric(mult) ||
+      length(mult) != 1L ||
+      is.na(mult) ||
+      !is.finite(mult) ||
+      mult < 0
+  ) {
     stop("'icc_mult' must be non-negative and finite", call. = FALSE)
   }
-  if (mult == 1) return(tbl)
+  if (mult == 1) {
+    return(tbl)
+  }
   cols <- grep("^icc(_[0-9]+)?$", names(tbl), value = TRUE)
   for (col in cols) {
     idx <- !is.na(tbl[[col]])
     scaled <- tbl[[col]][idx] * mult
     if (any(scaled > 1)) {
-      stop(sprintf("scaled '%s' exceeds 1 under 'icc_mult = %g'", col, mult),
-           call. = FALSE)
+      stop(
+        sprintf("scaled '%s' exceeds 1 under 'icc_mult = %g'", col, mult),
+        call. = FALSE
+      )
     }
     tbl[[col]][idx] <- scaled
   }
@@ -1464,14 +2034,23 @@ predict.svyplan_prec <- function(object, newdata, ...) {
 #' @keywords internal
 #' @noRd
 .predict_scale_costs <- function(frame, unit_cost, mult) {
-  if (!is.numeric(mult) || length(mult) != 1L || is.na(mult) ||
-      !is.finite(mult) || mult <= 0) {
+  if (
+    !is.numeric(mult) ||
+      length(mult) != 1L ||
+      is.na(mult) ||
+      !is.finite(mult) ||
+      mult <= 0
+  ) {
     stop("'cost_mult' must be positive and finite", call. = FALSE)
   }
-  if (mult == 1) return(list(frame = frame, unit_cost = unit_cost))
+  if (mult == 1) {
+    return(list(frame = frame, unit_cost = unit_cost))
+  }
   cost_cols <- grep("^cost_[0-9]+$", names(frame), value = TRUE)
   if (length(cost_cols) > 0L) {
-    for (col in cost_cols) frame[[col]] <- frame[[col]] * mult
+    for (col in cost_cols) {
+      frame[[col]] <- frame[[col]] * mult
+    }
   } else if (!is.null(unit_cost)) {
     unit_cost <- unit_cost * mult
   } else if ("unit_cost" %in% names(frame)) {
@@ -1486,11 +2065,18 @@ predict.svyplan_prec <- function(object, newdata, ...) {
 #' @keywords internal
 #' @noRd
 .predict_scale_deff <- function(deff, frame, measures, mult) {
-  if (!is.numeric(mult) || length(mult) != 1L || is.na(mult) ||
-      !is.finite(mult) || mult <= 0) {
+  if (
+    !is.numeric(mult) ||
+      length(mult) != 1L ||
+      is.na(mult) ||
+      !is.finite(mult) ||
+      mult <= 0
+  ) {
     stop("'var_mult' must be positive and finite", call. = FALSE)
   }
-  if (mult == 1) return(list(deff = deff, frame = frame, measures = measures))
+  if (mult == 1) {
+    return(list(deff = deff, frame = frame, measures = measures))
+  }
   deff <- deff * mult
   if ("deff" %in% names(frame)) {
     idx <- !is.na(frame$deff)
@@ -1509,8 +2095,11 @@ predict.svyplan_prec <- function(object, newdata, ...) {
 .predict_domain_cols <- function(object) {
   cols <- object$params[["domain_cols"]]
   if (!is.null(object$domains) && length(cols) == 0L) {
-    stop("this result has domains but records no domain columns, so ",
-         "predict() cannot refit it", call. = FALSE)
+    stop(
+      "this result has domains but records no domain columns, so ",
+      "predict() cannot refit it",
+      call. = FALSE
+    )
   }
   cols
 }
@@ -1521,14 +2110,23 @@ predict.svyplan_prec <- function(object, newdata, ...) {
 .predict_cluster_multi <- function(object, newdata, control = NULL) {
   p <- object$params
   ind_base <- p[["indicators_input"]] %||% object$indicators
-  allowed <- c("target_mult", "cost_mult", "icc_mult", "budget",
-               "resp_rate", "eligibility_rate", "eligible_per_unit",
-               "fixed_cost")
+  allowed <- c(
+    "target_mult",
+    "cost_mult",
+    "icc_mult",
+    "budget",
+    "resp_rate",
+    "eligibility_rate",
+    "eligible_per_unit",
+    "fixed_cost"
+  )
   .validate_newdata(newdata, allowed)
   varied <- names(newdata)
   dom_cols <- .predict_domain_cols(object)
   if ("icc_mult" %in% varied) {
-    for (m in newdata$icc_mult) .predict_scale_icc(ind_base, m)
+    for (m in newdata$icc_mult) {
+      .predict_scale_icc(ind_base, m)
+    }
   }
   base <- list(
     target_mult = 1,
@@ -1543,8 +2141,12 @@ predict.svyplan_prec <- function(object, newdata, ...) {
   .predict_grid(newdata, base, function(r) {
     ind <- .predict_scale_targets(ind_base, r$target_mult)
     ind <- .predict_scale_icc(ind, r$icc_mult)
-    if (!is.numeric(r$cost_mult) || is.na(r$cost_mult) ||
-        !is.finite(r$cost_mult) || r$cost_mult <= 0) {
+    if (
+      !is.numeric(r$cost_mult) ||
+        is.na(r$cost_mult) ||
+        !is.finite(r$cost_mult) ||
+        r$cost_mult <= 0
+    ) {
       stop("'cost_mult' must be positive and finite", call. = FALSE)
     }
     sc <- p$stage_cost * r$cost_mult
@@ -1554,30 +2156,41 @@ predict.svyplan_prec <- function(object, newdata, ...) {
     if ("eligibility_rate" %in% varied && "eligibility_rate" %in% names(ind)) {
       ind$eligibility_rate <- NULL
     }
-    if ("eligible_per_unit" %in% varied && "eligible_per_unit" %in% names(ind)) {
+    if (
+      "eligible_per_unit" %in% varied && "eligible_per_unit" %in% names(ind)
+    ) {
       ind$eligible_per_unit <- NULL
     }
-    res <- tryCatch(n_cluster.data.frame(
-      x = ind,
-      stage_cost = sc,
-      domains = dom_cols,
-      budget = if ("budget" %in% varied) r$budget else p[["budget"]],
-      stage_n = p[["stage_n"]],
-      allocation = p[["allocation"]] %||% "separate",
-      domain_sampling = p[["domain_sampling"]] %||% "separate",
-      min_n_domain = p[["min_n_domain"]],
-      fixed_cost = r$fixed_cost,
-      resp_rate = .predict_final_rate(p$resp_rate %||% 1, r$resp_rate,
-                                      "resp_rate" %in% varied),
-      eligibility_rate = r$eligibility_rate,
-      eligible_per_unit = r$eligible_per_unit,
-      N = p$N,
-      fpc = p$fpc %||% "auto",
-      control = control
-    ), svyplan_plan_unknown = function(e) NULL)
+    res <- tryCatch(
+      n_cluster.data.frame(
+        x = ind,
+        stage_cost = sc,
+        domains = dom_cols,
+        budget = if ("budget" %in% varied) r$budget else p[["budget"]],
+        stage_n = p[["stage_n"]],
+        allocation = p[["allocation"]] %||% "separate",
+        domain_sampling = p[["domain_sampling"]] %||% "separate",
+        min_n_domain = p[["min_n_domain"]],
+        fixed_cost = r$fixed_cost,
+        resp_rate = .predict_final_rate(
+          p$resp_rate %||% 1,
+          r$resp_rate,
+          "resp_rate" %in% varied
+        ),
+        eligibility_rate = r$eligibility_rate,
+        eligible_per_unit = r$eligible_per_unit,
+        N = p$N,
+        fpc = p$fpc %||% "auto",
+        control = control
+      ),
+      svyplan_plan_unknown = function(e) NULL
+    )
     if (is.null(res)) {
-      return(.predict_cluster_unknown(names(object$n), c("total_n", "cost"),
-                                      text = "binding"))
+      return(.predict_cluster_unknown(
+        names(object$n),
+        c("total_n", "cost"),
+        text = "binding"
+      ))
     }
     out <- if (!is.null(res$n) && !is.null(names(res$n))) {
       as.list(res$n)
@@ -1611,8 +2224,11 @@ predict.svyplan_prec <- function(object, newdata, ...) {
   } else {
     character(0)
   }
-  targets <- if (is.null(p$targets) || nrow(p$targets) == 0L) NULL else
+  targets <- if (is.null(p$targets) || nrow(p$targets) == 0L) {
+    NULL
+  } else {
     p$targets
+  }
   allowed <- c(
     if (budget_mode) "budget",
     take_cols,
@@ -1621,8 +2237,12 @@ predict.svyplan_prec <- function(object, newdata, ...) {
     if (!is.null(targets)) c("target_mult", "target_constraint"),
     "cost_mult",
     if (stages >= 2L || certainty) "icc_mult",
-    "deff", "resp_rate", "eligibility_rate",
-    if (!certainty) "eligible_per_unit", "alpha", "df"
+    "deff",
+    "resp_rate",
+    "eligibility_rate",
+    if (!certainty) "eligible_per_unit",
+    "alpha",
+    "df"
   )
   ## data.frame(target_constraint = NA) holds a logical NA, the selector
   ## that scales every target.
@@ -1630,67 +2250,98 @@ predict.svyplan_prec <- function(object, newdata, ...) {
   if (is.logical(sel) && all(is.na(sel))) {
     newdata$target_constraint <- as.character(sel)
   }
-  .validate_newdata(newdata, allowed,
-                    allowed_character = if (!is.null(targets)) "target_constraint")
-  if (free_take && "take_2" %in% names(newdata) &&
-        any(c("take_2_min", "take_2_max") %in% names(newdata))) {
-    stop("newdata cannot set 'take_2' beside 'take_2_min' or 'take_2_max': a fixed take leaves no bounds to search. Vary one or the other",
-         call. = FALSE)
+  .validate_newdata(
+    newdata,
+    allowed,
+    allowed_character = if (!is.null(targets)) "target_constraint"
+  )
+  if (
+    free_take &&
+      "take_2" %in% names(newdata) &&
+      any(c("take_2_min", "take_2_max") %in% names(newdata))
+  ) {
+    stop(
+      "newdata cannot set 'take_2' beside 'take_2_min' or 'take_2_max': a fixed take leaves no bounds to search. Vary one or the other",
+      call. = FALSE
+    )
   }
   varied <- names(newdata)
   named <- "target_constraint" %in% varied
   if (named) {
     if (!"target_mult" %in% varied) {
-      stop("newdata 'target_constraint' needs a 'target_mult' column to scale the target it names",
-           call. = FALSE)
+      stop(
+        "newdata 'target_constraint' needs a 'target_mult' column to scale the target it names",
+        call. = FALSE
+      )
     }
     id <- as.character(newdata$target_constraint)
     unknown <- setdiff(id[!is.na(id)], targets$constraint)
     if (length(unknown)) {
-      stop(sprintf(
-        "newdata 'target_constraint' names no target of the fit: %s. The fit's targets are %s",
-        paste(sQuote(unique(unknown)), collapse = ", "),
-        paste(sQuote(targets$constraint), collapse = ", ")
-      ), call. = FALSE)
+      stop(
+        sprintf(
+          "newdata 'target_constraint' names no target of the fit: %s. The fit's targets are %s",
+          paste(sQuote(unique(unknown)), collapse = ", "),
+          paste(sQuote(targets$constraint), collapse = ", ")
+        ),
+        call. = FALSE
+      )
     }
   }
 
   varied_takes <- intersect(take_cols, varied)
   for (nm in varied_takes) {
     value <- newdata[[nm]]
-    if (anyNA(value) || any(!is.finite(value)) || any(value < 1) ||
-          any(abs(value - round(value)) > 1e-8)) {
-      stop(sprintf("newdata '%s' must contain positive whole numbers", nm),
-           call. = FALSE)
+    if (
+      anyNA(value) ||
+        any(!is.finite(value)) ||
+        any(value < 1) ||
+        any(abs(value - round(value)) > 1e-8)
+    ) {
+      stop(
+        sprintf("newdata '%s' must contain positive whole numbers", nm),
+        call. = FALSE
+      )
     }
   }
   for (nm in intersect(c("take_2_min", "take_2_max"), varied)) {
     value <- newdata[[nm]]
-    if (anyNA(value) || any(!is.finite(value)) || any(value < 1) ||
-          any(abs(value - round(value)) > 1e-8)) {
-      stop(sprintf("newdata '%s' must contain positive whole numbers", nm),
-           call. = FALSE)
+    if (
+      anyNA(value) ||
+        any(!is.finite(value)) ||
+        any(value < 1) ||
+        any(abs(value - round(value)) > 1e-8)
+    ) {
+      stop(
+        sprintf("newdata '%s' must contain positive whole numbers", nm),
+        call. = FALSE
+      )
     }
   }
   if ("target_mult" %in% varied) {
     value <- newdata$target_mult
     if (anyNA(value) || any(!is.finite(value)) || any(value <= 0)) {
-      stop("newdata 'target_mult' must contain positive finite values",
-           call. = FALSE)
+      stop(
+        "newdata 'target_mult' must contain positive finite values",
+        call. = FALSE
+      )
     }
   }
   if ("cost_mult" %in% varied) {
     value <- newdata$cost_mult
     if (anyNA(value) || any(!is.finite(value)) || any(value <= 0)) {
-      stop("newdata 'cost_mult' must contain positive finite values",
-           call. = FALSE)
+      stop(
+        "newdata 'cost_mult' must contain positive finite values",
+        call. = FALSE
+      )
     }
   }
   if ("icc_mult" %in% varied) {
     value <- newdata$icc_mult
     if (anyNA(value) || any(!is.finite(value)) || any(value < 0)) {
-      stop("newdata 'icc_mult' must contain non-negative finite values",
-           call. = FALSE)
+      stop(
+        "newdata 'icc_mult' must contain non-negative finite values",
+        call. = FALSE
+      )
     }
     for (m in value) {
       .predict_scale_icc(p$measures, m)
@@ -1701,10 +2352,16 @@ predict.svyplan_prec <- function(object, newdata, ...) {
   # frame column, as for any other stratum input.
   if ("certainty_cutoff" %in% varied) {
     value <- newdata$certainty_cutoff
-    if (!is.numeric(value) || anyNA(value) || any(!is.finite(value)) ||
-          any(value <= 0 | value > 1)) {
-      stop("newdata 'certainty_cutoff' must contain values in (0, 1]",
-           call. = FALSE)
+    if (
+      !is.numeric(value) ||
+        anyNA(value) ||
+        any(!is.finite(value)) ||
+        any(value <= 0 | value > 1)
+    ) {
+      stop(
+        "newdata 'certainty_cutoff' must contain values in (0, 1]",
+        call. = FALSE
+      )
     }
   }
 
@@ -1739,8 +2396,13 @@ predict.svyplan_prec <- function(object, newdata, ...) {
     }
     alpha_i <- if ("alpha" %in% varied) newdata$alpha[i] else p$alpha
     df_i <- if ("df" %in% varied) newdata$df[i] else p$df
+    if (length(df_i) == 1L && is.na(df_i)) {
+      df_i <- NULL
+    }
 
-    for (nm in varied_takes) frame[[nm]] <- round(newdata[[nm]][i])
+    for (nm in varied_takes) {
+      frame[[nm]] <- round(newdata[[nm]][i])
+    }
     one <- if (named) newdata$target_constraint[i] else NA_character_
     if (!is.na(one)) {
       k <- match(one, targets$constraint)
@@ -1759,24 +2421,39 @@ predict.svyplan_prec <- function(object, newdata, ...) {
       frame <- .predict_scale_icc(frame, newdata$icc_mult[i])
     }
     if ("deff" %in% varied) {
-      if ("deff" %in% names(frame)) frame$deff <- NULL
+      if ("deff" %in% names(frame)) {
+        frame$deff <- NULL
+      }
       if ("deff" %in% names(measures)) measures$deff <- NULL
     }
     if ("resp_rate" %in% varied) {
-      if ("resp_rate" %in% names(frame)) frame$resp_rate <- NULL
+      if ("resp_rate" %in% names(frame)) {
+        frame$resp_rate <- NULL
+      }
       if ("resp_rate" %in% names(measures)) measures$resp_rate <- NULL
     }
     if ("eligibility_rate" %in% varied) {
-      if ("eligibility_rate" %in% names(frame)) frame$eligibility_rate <- NULL
-      if ("eligibility_rate" %in% names(measures)) measures$eligibility_rate <- NULL
+      if ("eligibility_rate" %in% names(frame)) {
+        frame$eligibility_rate <- NULL
+      }
+      if ("eligibility_rate" %in% names(measures)) {
+        measures$eligibility_rate <- NULL
+      }
     }
     if ("eligible_per_unit" %in% varied) {
-      if ("eligible_per_unit" %in% names(frame)) frame$eligible_per_unit <- NULL
+      if ("eligible_per_unit" %in% names(frame)) {
+        frame$eligible_per_unit <- NULL
+      }
       if ("eligible_per_unit" %in% names(measures)) {
         measures$eligible_per_unit <- NULL
       }
     }
-    if ("alpha" %in% varied && !is.null(targets_i) && "alpha" %in% names(targets_i)) {
+    if (
+      "alpha" %in%
+        varied &&
+        !is.null(targets_i) &&
+        "alpha" %in% names(targets_i)
+    ) {
       targets_i$alpha <- NA_real_
     }
     if ("df" %in% varied && !is.null(targets_i) && "df" %in% names(targets_i)) {
@@ -1785,21 +2462,26 @@ predict.svyplan_prec <- function(object, newdata, ...) {
 
     # If fixed take_2 is varied on a free-take fit, drop take bounds so fixed-take runs
     use_ft <- free_take && !("take_2" %in% varied_takes)
-    t_min_i <- if (!use_ft) NULL else if ("take_2_min" %in% varied) {
+    t_min_i <- if (!use_ft) {
+      NULL
+    } else if ("take_2_min" %in% varied) {
       round(newdata[["take_2_min"]][i])
     } else {
       p[["take_2_min"]]
     }
-    t_max_i <- if (!use_ft) NULL else if ("take_2_max" %in% varied) {
+    t_max_i <- if (!use_ft) {
+      NULL
+    } else if ("take_2_max" %in% varied) {
       round(newdata[["take_2_max"]][i])
     } else {
       p[["take_2_max"]]
     }
     t_step_i <- if (!use_ft) NULL else p[["take_2_step"]]
     if (!use_ft) {
-      frame <- frame[, setdiff(names(frame),
-                               c("take_2_min", "take_2_max", "take_2_step")),
-                     drop = FALSE]
+      frame <- frame[,
+        setdiff(names(frame), c("take_2_min", "take_2_max", "take_2_step")),
+        drop = FALSE
+      ]
     }
 
     budget <- if (!budget_mode) {
@@ -1854,8 +2536,11 @@ predict.svyplan_prec <- function(object, newdata, ...) {
         values$.target_base <- targets[[metric]][k]
         values$.target <- targets_i[[metric]][k]
       }
-      return(list(values = values, status = status,
-                  message = conditionMessage(fit)))
+      return(list(
+        values = values,
+        status = status,
+        message = conditionMessage(fit)
+      ))
     }
     values <- .bethel_predict_row(fit, cols)
     if (!is.na(one)) {
@@ -1872,7 +2557,9 @@ predict.svyplan_prec <- function(object, newdata, ...) {
     values <- .predict_budget_monotone(newdata, values)
   }
   for (i in seq_along(rows)) {
-    if (is.null(rows[[i]]$message) || isTRUE(values$.feasible[i])) next
+    if (is.null(rows[[i]]$message) || isTRUE(values$.feasible[i])) {
+      next
+    }
     label <- .predict_row_label(newdata[i, , drop = FALSE])
     warning(
       if (identical(rows[[i]]$status, "unknown")) {
@@ -1902,15 +2589,13 @@ predict.svyplan_prec <- function(object, newdata, ...) {
 
 #' A register budget grid whose objective never worsens with the budget
 #'
-#' Rows equal but for the budget are read in budget order. A plan fits
-#' every larger budget, so a row stopped at the node limit with a worse
-#' plan, or left without one, takes the best plan of a lower budget. Its
-#' status reads `"limit"`, as no search proved it at this budget. The
-#' continuous columns stay the row's own.
+#' Its status reads `"limit"`, as no search proved it at this budget.
 #' @keywords internal
 #' @noRd
 .predict_budget_monotone <- function(newdata, values) {
-  if (!"budget" %in% names(newdata)) return(values)
+  if (!"budget" %in% names(newdata)) {
+    return(values)
+  }
   other <- setdiff(names(newdata), "budget")
   ## Rows share a key only when every input but the budget is the same
   ## value: a missing value is its own, and numbers are compared exactly.
@@ -1926,9 +2611,20 @@ predict.svyplan_prec <- function(object, newdata, ...) {
     rep("", nrow(newdata))
   }
   field <- intersect(
-    c("n_psu_certain", "n_psu_draw", "n_zone", "objective_value", "cv",
-      "n_1_int", "n_int", "cost_int", "objective_value_int", ".achieved_int",
-      ".status", ".feasible"),
+    c(
+      "n_psu_certain",
+      "n_psu_draw",
+      "n_zone",
+      "objective_value",
+      "cv",
+      "n_1_int",
+      "n_int",
+      "cost_int",
+      "objective_value_int",
+      ".achieved_int",
+      ".status",
+      ".feasible"
+    ),
     names(values)
   )
   planned <- function(r) values$.status[r] %in% c("optimal", "gap", "limit")
@@ -1936,15 +2632,20 @@ predict.svyplan_prec <- function(object, newdata, ...) {
     rows <- which(key == k)
     best <- NA_integer_
     for (r in rows[order(newdata$budget[rows])]) {
-      if (!is.na(best) && values$.status[r] %in% c("gap", "limit", "unknown") &&
-            (!planned(r) ||
-               values$objective_value[best] < values$objective_value[r])) {
+      if (
+        !is.na(best) &&
+          values$.status[r] %in% c("gap", "limit", "unknown") &&
+          (!planned(r) ||
+            values$objective_value[best] < values$objective_value[r])
+      ) {
         values[r, field] <- values[best, field]
         values$.status[r] <- "limit"
       }
-      if (planned(r) && (is.na(best) ||
-                           values$objective_value[r] <
-                             values$objective_value[best])) {
+      if (
+        planned(r) &&
+          (is.na(best) ||
+            values$objective_value[r] < values$objective_value[best])
+      ) {
         best <- r
       }
     }
@@ -1955,26 +2656,43 @@ predict.svyplan_prec <- function(object, newdata, ...) {
 #' Result columns of a joint-allocation grid, in report order
 #' @keywords internal
 #' @noRd
-.bethel_predict_cols <- function(budget_mode, stages, certainty = FALSE,
-                                 zoned = FALSE, named = FALSE) {
+.bethel_predict_cols <- function(
+  budget_mode,
+  stages,
+  certainty = FALSE,
+  zoned = FALSE,
+  named = FALSE
+) {
   lead <- if (named) c(".target_base", ".target", ".achieved", ".achieved_int")
   if (certainty) {
     return(c(
-      lead, "n_psu_certain", "n_psu_draw", if (zoned) "n_zone", "n", "cost",
+      lead,
+      "n_psu_certain",
+      "n_psu_draw",
+      if (zoned) "n_zone",
+      "n",
+      "cost",
       if (budget_mode) c("objective_value", "cv"),
-      "n_1_int", "n_int", "cost_int", if (budget_mode) ".binding", ".status",
+      "n_1_int",
+      "n_int",
+      "cost_int",
+      if (budget_mode) ".binding",
+      ".status",
       ".feasible"
     ))
   }
   c(
     lead,
     if (stages > 1L) "n_1",
-    "n", "cost",
+    "n",
+    "cost",
     if (budget_mode) c("objective_value", "cv"),
     if (stages > 1L) "n_1_int",
-    "n_int", "cost_int",
+    "n_int",
+    "cost_int",
     if (budget_mode) c("objective_value_int", ".binding"),
-    ".status", ".feasible"
+    ".status",
+    ".feasible"
   )
 }
 
@@ -1995,8 +2713,12 @@ predict.svyplan_prec <- function(object, newdata, ...) {
   if (is.null(fit)) {
     values <- as.list(rep(NA_real_, length(cols)))
     names(values) <- cols
-    if (".binding" %in% cols) values$.binding <- NA
-    if (".status" %in% cols) values$.status <- status
+    if (".binding" %in% cols) {
+      values$.binding <- NA
+    }
+    if (".status" %in% cols) {
+      values$.status <- status
+    }
     values$.feasible <- if (identical(status, "unknown")) NA else FALSE
     return(as.data.frame(values, stringsAsFactors = FALSE))
   }

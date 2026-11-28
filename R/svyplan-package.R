@@ -60,7 +60,7 @@
 #'   several indicators at once, taking the most demanding \tab `n_multi()`/`prec_multi()` \cr
 #'   a multistage cluster design (two or more stages), for one indicator or a table of them \tab `n_cluster()`/`prec_cluster()` \cr
 #'   a classic stratum allocation across strata or domains, under a budget, total `n`, or target \tab `n_alloc()`/`prec_alloc()`, `strata_bound()` \cr
-#'   a joint allocation for multiple indicators, overlapping domains, or a PSU register \tab `n_alloc_joint()`/`prec_alloc_joint()` \cr
+#'   a joint allocation for multiple indicators, overlapping domains, or a PSU register \tab `n_alloc_joint()`/`prec_alloc_joint()`, `tradeoff_alloc()` \cr
 #'   a two-phase design that screens or follows up \tab `n_twophase()`/`prec_twophase()` \cr
 #'   a change between two occasions of a repeated survey \tab `n_change()`/`prec_change()` \cr
 #'   the average of several occasions of a repeated survey \tab `n_pooled()`/`prec_pooled()` \cr

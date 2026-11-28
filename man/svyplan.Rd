@@ -41,12 +41,19 @@ n_prop(p = 0.3, moe = 0.05, plan = plan)           # uses plan defaults
 n_prop(p = 0.3, moe = 0.05, plan = plan, deff = 2)  # deff = 2 wins
 }\if{html}{\out{</div>}}
 
-Defaults are applied only when their names match the called function's
-formals. Irrelevant defaults are silently ignored, except
-\code{eligibility_rate} and \code{eligible_per_unit}. A function without
-\code{eligibility_rate} would size from the units issued as if all were in
-scope, and one without \code{eligible_per_unit} would count eligible persons
-where the profile counts households, so either stops instead.
+Defaults fill the called function's arguments. The indicator tables of
+\code{\link[=n_multi]{n_multi()}}, \code{\link[=prec_multi]{prec_multi()}}, \code{\link[=n_cluster]{n_cluster()}} and \code{\link[=prec_cluster]{prec_cluster()}} carry
+some inputs as columns, and there a default fills a column the table
+lacks while a column the table has wins: \code{alpha}, \code{N}, \code{deff} and \code{df}
+for \code{\link[=n_multi]{n_multi()}} and \code{\link[=prec_multi]{prec_multi()}}, and \code{alpha}, \code{df} and \code{prop_method}
+for a cluster table. A default outside a function's model is ignored,
+such as \code{deff} for a cluster table, whose clustering comes from \code{icc}.
+Three defaults stop a function that has no single place for them.
+\code{\link[=n_twophase]{n_twophase()}} and \code{\link[=prec_twophase]{prec_twophase()}} take a design effect per phase
+(\code{phase1_deff}, \code{single_deff}), so a profile \code{deff} stops there. A
+function without \code{eligibility_rate} would size from the units issued as
+if all were in scope, and one without \code{eligible_per_unit} would count
+eligible persons where the profile counts households, so either stops.
 \code{prop_method} must
 be \code{"wald"}, \code{"wilson"}, \code{"logodds"}, or \code{"beta"} (validated at
 construction)
@@ -95,7 +102,8 @@ plan |> n_mean(100, mu = 50, cv = 0.05)
 plan |> power_prop(0.30, p2 = 0.35)
 
 # Cluster context
-cl_plan <- svyplan(stage_cost = c(500, 50), icc = 0.05, resp_rate = 0.85)
+cl_plan <- svyplan(stage_cost = c(500, 50), icc = 0.05, resp_rate = 0.85,
+                   unit_relvar = (1 - 0.3) / 0.3)
 cl_plan |> n_cluster(cv = 0.05)
 
 # Override a plan default

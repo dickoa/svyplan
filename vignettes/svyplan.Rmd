@@ -193,13 +193,15 @@ Profiles can also be piped into functions whose first argument accepts them:
 design |> n_prop(p = 0.70, moe = 0.05)
 ```
 
-A profile can also carry cluster context. Stage costs and the intraclass
-correlation stored in the profile are read by `n_cluster()`:
+A profile can also carry cluster context. Stage costs, the intraclass
+correlation and the unit relvariance stored in the profile are read by
+`n_cluster()`, which needs the last for a `cv` target:
 
 ```{r plan-cluster}
 cluster_design <- svyplan(
   stage_cost = c(500, 50),
   icc = 0.05,
+  unit_relvar = (1 - 0.3) / 0.3,
   resp_rate = 0.85
 )
 
@@ -217,7 +219,7 @@ paired `prec_` function evaluates precision under the same sizing model.
 | several indicators at once, taking the most demanding | `n_multi()`/`prec_multi()` |
 | a multistage cluster design (two or more stages), for one indicator or a table of them | `n_cluster()`/`prec_cluster()` |
 | a classic stratum allocation across strata or domains, under a budget, total `n`, or target | `n_alloc()`/`prec_alloc()`, `strata_bound()` |
-| a joint allocation for multiple indicators, overlapping domains, or a PSU register | `n_alloc_joint()`/`prec_alloc_joint()` |
+| a joint allocation for multiple indicators, overlapping domains, or a PSU register | `n_alloc_joint()`/`prec_alloc_joint()`, `tradeoff_alloc()` |
 | a two-phase design that screens or follows up | `n_twophase()`/`prec_twophase()` |
 | a change between two occasions of a repeated survey | `n_change()`/`prec_change()` |
 | the average of several occasions of a repeated survey | `n_pooled()`/`prec_pooled()` |

@@ -175,6 +175,12 @@ prec_multi.default <- function(
   plan = NULL
 ) {
   .refuse_alloc_object(indicators, "prec_multi", "multi")
+  indicators <- .plan_fill_columns(
+    indicators,
+    plan,
+    c("alpha", "N", "deff", "df"),
+    "prec_multi"
+  )
   merged <- .merge_plan_args(
     plan,
     prec_multi.default,
@@ -212,8 +218,12 @@ prec_multi.default <- function(
   }
 
   indicators <- .indicators_var_from_sd(indicators, domains)
-  .check_indicator_columns(indicators, domains, eligible = TRUE,
-                           context = "prec_multi()")
+  .check_indicator_columns(
+    indicators,
+    domains,
+    eligible = TRUE,
+    context = "prec_multi()"
+  )
   .check_resp_rate_column(indicators, FALSE)
   .stop_min_cases_column(
     indicators,
@@ -221,7 +231,10 @@ prec_multi.default <- function(
   )
 
   if (!"n" %in% names(indicators)) {
-    stop("'indicators' must contain an 'n' column for prec_multi", call. = FALSE)
+    stop(
+      "'indicators' must contain an 'n' column for prec_multi",
+      call. = FALSE
+    )
   }
   if (!is.null(domains)) {
     if (!is.character(domains) || anyNA(domains)) {
@@ -239,11 +252,14 @@ prec_multi.default <- function(
     }
   }
   domain_cols <- domains %||% character(0)
-  .prec_multi_simple(indicators, prop_method = prop_method,
-                     resp_rate = resp_rate,
-                     eligibility_rate = eligibility_rate,
-                     eligible_per_unit = eligible_per_unit,
-                     domain_cols = domain_cols)
+  .prec_multi_simple(
+    indicators,
+    prop_method = prop_method,
+    resp_rate = resp_rate,
+    eligibility_rate = eligibility_rate,
+    eligible_per_unit = eligible_per_unit,
+    domain_cols = domain_cols
+  )
 }
 
 #' Put the domain columns of an indicator table before its precision rows
@@ -263,11 +279,14 @@ prec_multi.default <- function(
 
 #' @keywords internal
 #' @noRd
-.prec_multi_simple <- function(indicators, prop_method = "wald",
-                              resp_rate = 1,
-                              eligibility_rate = 1,
-                              eligible_per_unit = 1,
-                              domain_cols = character(0)) {
+.prec_multi_simple <- function(
+  indicators,
+  prop_method = "wald",
+  resp_rate = 1,
+  eligibility_rate = 1,
+  eligible_per_unit = 1,
+  domain_cols = character(0)
+) {
   if (!"alpha" %in% names(indicators)) {
     indicators$alpha <- 0.05
   }
@@ -300,8 +319,7 @@ prec_multi.default <- function(
   is_ratio <- .is_ratio_row(indicators)
   .check_ratio_rows(indicators, sizing = FALSE)
   if (!has_p && !has_var && !any(is_ratio)) {
-    stop("'indicators' must contain a 'p', 'var', or 'r' column",
-         call. = FALSE)
+    stop("'indicators' must contain a 'p', 'var', or 'r' column", call. = FALSE)
   }
   # Exactly one estimand per row, the same rule n_multi() applies, so a table
   # the sizing path refuses cannot be evaluated by the precision path.
@@ -365,6 +383,7 @@ prec_multi.default <- function(
         deff = indicators$deff[i],
         resp_rate = indicators$resp_rate[i],
         eligibility_rate = scope[i],
+        eligible_per_unit = elig[i],
         df = .row_df(indicators, i)
       )
     } else if (is_prop) {
@@ -384,7 +403,11 @@ prec_multi.default <- function(
       res_i <- prec_mean.default(
         var = indicators$var[i],
         n = indicators$n[i],
-        mu = if (has_mean && !is.na(indicators$mean[i])) indicators$mean[i] else NULL,
+        mu = if (has_mean && !is.na(indicators$mean[i])) {
+          indicators$mean[i]
+        } else {
+          NULL
+        },
         alpha = indicators$alpha[i],
         N = indicators$N[i],
         deff = indicators$deff[i],
@@ -406,8 +429,11 @@ prec_multi.default <- function(
       name = labels,
       .se = se_vec,
       .moe = moe_vec,
-      .rmoe = .rmoe_from_moe(moe_vec, .indicator_estimand(indicators, nr),
-                             at_zero = NA_real_),
+      .rmoe = .rmoe_from_moe(
+        moe_vec,
+        .indicator_estimand(indicators, nr),
+        at_zero = NA_real_
+      ),
       .cv = cv_vec
     ),
     indicators,
@@ -458,15 +484,17 @@ prec_multi.svyplan_n <- function(indicators, ...) {
   if ("resp_rate" %in% names(dots)) {
     tgt$resp_rate <- NA_real_
   }
-  if ("eligible_per_unit" %in% names(dots) && "eligible_per_unit" %in% names(tgt)) {
+  if (
+    "eligible_per_unit" %in% names(dots) && "eligible_per_unit" %in% names(tgt)
+  ) {
     tgt$eligible_per_unit <- NA_real_
   }
-  if ("eligibility_rate" %in% names(dots) && "eligibility_rate" %in% names(tgt)) {
+  if (
+    "eligibility_rate" %in% names(dots) && "eligibility_rate" %in% names(tgt)
+  ) {
     tgt$eligibility_rate <- NA_real_
   }
-  # The design is assessed as sized: every row at the size the fit chose,
-  # not at its own requirement, which is the target it was sized to. Floors
-  # shaped that size and have no precision of their own to report.
+  # Assessed at the fitted size, not at each row's own requirement.
   tgt <- tgt[!.floor_only_rows(tgt), , drop = FALSE]
   tgt$min_cases <- NULL
   tgt$min_respondents <- NULL
@@ -488,14 +516,18 @@ prec_multi.svyplan_n <- function(indicators, ...) {
       dom$.n[dom_idx]
     }
   }
-  res <- do.call(prec_multi.default, c(
-    list(indicators = tgt, domains = dom_cols), dots
-  ))
-  # domain_sampling belongs here for the same reason as the rest: n_multi()
-  # cannot rebuild the design it describes without it, and reverts to
-  # "separate" rather than failing.
-  for (p in setdiff(c("mode", "prop_method", "min_n_domain", "domain_sampling"),
-                    names(dots))) {
+  res <- do.call(
+    prec_multi.default,
+    c(
+      list(indicators = tgt, domains = dom_cols),
+      dots
+    )
+  )
+  # Without domain_sampling, n_multi() reverts to "separate" and does not fail.
+  for (p in setdiff(
+    c("mode", "prop_method", "min_n_domain", "domain_sampling"),
+    names(dots)
+  )) {
     if (!is.null(x$params[[p]])) res$params[[p]] <- x$params[[p]]
   }
   res

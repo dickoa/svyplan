@@ -90,19 +90,30 @@ test_that("floors in cv and budget modes keep the targets", {
   expect_true(all(domain_totals(fit) >= 400 - 1e-8))
 
   fr$unit_cost <- c(10, 20, 10, 20, 15, 30)
-  fit <- n_alloc(fr, budget = 30000, domains = "province",
-                 min_n_domain = 300, alloc = "optimal")
+  fit <- n_alloc(
+    fr,
+    budget = 30000,
+    domains = "province",
+    min_n_domain = 300,
+    alloc = "optimal"
+  )
   expect_true(all(domain_totals(fit, "n_int") >= 300))
   expect_lte(sum(fit$detail$n_int * fr$unit_cost), 30000)
 })
 
 test_that("a cluster frame keeps the floors in whole PSUs", {
-  fr <- transform(floor_frame(), N_1 = c(200, 300, 80, 120, 30, 40),
-                  icc_1 = 0.05, take_2 = 12, cost_1 = 300,
-                  cost_2 = 20)
+  fr <- transform(
+    floor_frame(),
+    N_1 = c(200, 300, 80, 120, 30, 40),
+    icc_1 = 0.05,
+    take_2 = 12,
+    cost_1 = 300,
+    cost_2 = 20
+  )
   for (mode in list(list(n = 1500), list(cv = 0.09), list(budget = 60000))) {
     fit <- suppressWarnings(do.call(
-      n_alloc, c(list(fr, domains = "province", min_n_domain = 400), mode)
+      n_alloc,
+      c(list(fr, domains = "province", min_n_domain = 400), mode)
     ))
     expect_true(all(domain_totals(fit, "n_int") >= 400), info = names(mode))
     if (!is.null(mode$budget)) {
@@ -121,30 +132,53 @@ test_that("predict() and a summary keep the floors", {
 
 test_that("floors are refused where they cannot apply", {
   fr <- floor_frame()
-  expect_error(n_alloc(fr, n = 1000, domains = "province", min_n_domain = 400),
-               "below the 1200 the domain floors need")
-  expect_error(n_alloc(fr, n = 1500, min_n_domain = 400),
-               "needs 'domains'")
-  expect_error(n_alloc(transform(fr, zone = "z"), n = 1500,
-                       domains = c("province", "zone"), min_n_domain = 400),
-               "one 'domains' column")
-  expect_error(n_alloc(fr, n = 1500, domains = "province",
-                       min_n_domain = 10000),
-               "exceeds what domain")
-  expect_error(n_alloc(fr, n = 1500, domains = "province",
-                       min_n_domain = data.frame(domain = "province",
-                                                 level = "Z", min_n = 10)),
-               "not in 'province'")
-  expect_error(n_alloc(fr, n = 1500, domains = "province", min_n_domain = -1),
-               "non-negative")
-  expect_warning(n_alloc(fr, n = 1500, domains = "province",
-                         min_n_domain = 1),
-                 "changes nothing")
+  expect_error(
+    n_alloc(fr, n = 1000, domains = "province", min_n_domain = 400),
+    "below the 1200 the domain floors need"
+  )
+  expect_error(n_alloc(fr, n = 1500, min_n_domain = 400), "needs 'domains'")
+  expect_error(
+    n_alloc(
+      transform(fr, zone = "z"),
+      n = 1500,
+      domains = c("province", "zone"),
+      min_n_domain = 400
+    ),
+    "one 'domains' column"
+  )
+  expect_error(
+    n_alloc(fr, n = 1500, domains = "province", min_n_domain = 10000),
+    "exceeds what domain"
+  )
+  expect_error(
+    n_alloc(
+      fr,
+      n = 1500,
+      domains = "province",
+      min_n_domain = data.frame(domain = "province", level = "Z", min_n = 10)
+    ),
+    "not in 'province'"
+  )
+  expect_error(
+    n_alloc(fr, n = 1500, domains = "province", min_n_domain = -1),
+    "non-negative"
+  )
+  expect_warning(
+    n_alloc(fr, n = 1500, domains = "province", min_n_domain = 1),
+    "changes nothing"
+  )
   measures <- data.frame(stratum = fr$stratum, name = "y", p = fr$p)
   targets <- data.frame(name = "y", cv = 0.05)
-  expect_error(n_alloc_joint(fr, measures = measures, targets = targets,
-                       domains = "province", min_n_domain = 400),
-               "belongs? to n_alloc\\(\\)")
+  expect_error(
+    n_alloc_joint(
+      fr,
+      measures = measures,
+      targets = targets,
+      domains = "province",
+      min_n_domain = 400
+    ),
+    "belongs? to n_alloc\\(\\)"
+  )
 })
 
 test_that("floors survive the round trip through prec_alloc()", {
@@ -158,29 +192,47 @@ test_that("floors survive the round trip through prec_alloc()", {
   expect_true(all(domain_totals(back) >= 400 - 1e-8))
   expect_equal(back$params$min_n_domain, 400)
   # A precision result built from sizes carries no floors.
-  expect_null(prec_alloc(fr, n = fit$detail$n_int,
-                         domains = "province")$params$min_n_domain)
+  expect_null(
+    prec_alloc(
+      fr,
+      n = fit$detail$n_int,
+      domains = "province"
+    )$params$min_n_domain
+  )
 })
 
 test_that("the floor repair keeps every stratum on its n_step", {
-  frame <- data.frame(stratum = c("a", "b"), region = c("A", "B"),
-                      N = c(2000, 200), p = 0.3, n_step = 12)
+  frame <- data.frame(
+    stratum = c("a", "b"),
+    region = c("A", "B"),
+    N = c(2000, 200),
+    p = 0.3,
+    n_step = 12
+  )
   fit <- n_alloc(frame, n = 72, domains = "region", min_n_domain = 25)
   expect_equal(fit$detail$n_int, c(36, 36))
 
   # unequal steps in each mode
-  frame <- data.frame(stratum = letters[1:4], region = rep(c("A", "B"), each = 2),
-                      N = c(2000, 400, 150, 2000), p = c(0.2, 0.4, 0.3, 0.1),
-                      unit_cost = c(1, 3, 2, 4), n_step = c(4, 6, 12, 1))
+  frame <- data.frame(
+    stratum = letters[1:4],
+    region = rep(c("A", "B"), each = 2),
+    N = c(2000, 400, 150, 2000),
+    p = c(0.2, 0.4, 0.3, 0.1),
+    unit_cost = c(1, 3, 2, 4),
+    n_step = c(4, 6, 12, 1)
+  )
   for (args in list(list(n = 240), list(cv = 0.08), list(budget = 900))) {
     fit <- suppressWarnings(do.call(
-      n_alloc, c(list(frame, domains = "region", min_n_domain = 80), args)
+      n_alloc,
+      c(list(frame, domains = "region", min_n_domain = 80), args)
     ))
     n_int <- fit$detail$n_int
     expect_true(all(n_int %% frame$n_step == 0))
     expect_true(all(tapply(n_int, frame$region, sum) >= 80))
     expect_true(all(n_int <= frame$N))
-    if (!is.null(args$n)) expect_equal(sum(n_int), 240)
+    if (!is.null(args$n)) {
+      expect_equal(sum(n_int), 240)
+    }
     if (!is.null(args$budget)) expect_lte(sum(n_int * frame$unit_cost), 900)
   }
 })
@@ -188,10 +240,14 @@ test_that("the floor repair keeps every stratum on its n_step", {
 test_that("a total the floored steps reach only by moving strata together", {
   # domain B moves in steps of 6, so its floor of 40 costs 42, and A must
   # give back 2 with steps of 4 and 6: one more step of 4, one fewer of 6
-  frame <- data.frame(stratum = letters[1:4], region = rep(c("A", "B"), each = 2),
-                      N = c(2000, 2000, 150, 150),
-                      p = c(0.2221891, 0.2567148, 0.1899314, 0.3787320),
-                      unit_cost = c(4, 3, 3, 2), n_step = c(4, 6, 6, 6))
+  frame <- data.frame(
+    stratum = letters[1:4],
+    region = rep(c("A", "B"), each = 2),
+    N = c(2000, 2000, 150, 150),
+    p = c(0.2221891, 0.2567148, 0.1899314, 0.3787320),
+    unit_cost = c(4, 3, 3, 2),
+    n_step = c(4, 6, 6, 6)
+  )
   fit <- suppressWarnings(
     n_alloc(frame, n = 276, domains = "region", min_n_domain = 40)
   )
@@ -205,27 +261,53 @@ test_that("a total the floored steps reach only by moving strata together", {
 ## The status of a design searched by domain
 
 floor_status <- function(fit) {
-  vapply(fit$optimization$domains, function(r) {
-    paste(c(r$status, r$reason), collapse = ":")
-  }, character(1))
+  vapply(
+    fit$optimization$domains,
+    function(r) {
+      paste(c(r$status, r$reason), collapse = ":")
+    },
+    character(1)
+  )
 }
 
 test_that("a domain its floor sets is not reported as searched", {
   routes <- character(0)
-  fd <- data.frame(stratum = c("A", "B"), reg = c("X", "Y"), N = 10000,
-                   mean = 50, sd = 10, icc_1 = .05, icc_2 = .1,
-                   cost_1 = 500, cost_2 = 100, cost_3 = 20)
+  fd <- data.frame(
+    stratum = c("A", "B"),
+    reg = c("X", "Y"),
+    N = 10000,
+    mean = 50,
+    sd = 10,
+    icc_1 = .05,
+    icc_2 = .1,
+    cost_1 = 500,
+    cost_2 = 100,
+    cost_3 = 20
+  )
   fd2 <- fd[, setdiff(names(fd), c("icc_2", "cost_3"))]
   fd2$cost_2 <- 20
-  fe <- data.frame(stratum = c("A", "B"), reg = c("X", "Y"), N = 10000,
-                   mean = 50, sd = 10)
+  fe <- data.frame(
+    stratum = c("A", "B"),
+    reg = c("X", "Y"),
+    N = 10000,
+    mean = 50,
+    sd = 10
+  )
   for (route in c("three-stage", "two-stage", "element")) {
     frame <- switch(route, `three-stage` = fd, `two-stage` = fd2, element = fe)
-    fit <- suppressWarnings(n_alloc(frame, cv = .1, min_n_domain = 500,
-                                    domains = "reg", alloc = "optimal"))
+    fit <- suppressWarnings(n_alloc(
+      frame,
+      cv = .1,
+      min_n_domain = 500,
+      domains = "reg",
+      alloc = "optimal"
+    ))
     expect_identical(fit$operational$status, "heuristic", info = route)
-    expect_identical(unname(floor_status(fit)),
-                     c("heuristic:floor", "heuristic:floor"), info = route)
+    expect_identical(
+      unname(floor_status(fit)),
+      c("heuristic:floor", "heuristic:floor"),
+      info = route
+    )
     expect_output(print(fit), "search: not run", info = route)
     routes <- c(routes, route)
   }
@@ -233,11 +315,25 @@ test_that("a domain its floor sets is not reported as searched", {
 })
 
 test_that("a searched domain keeps its proof beside a floored one", {
-  fm <- data.frame(stratum = c("A", "B"), reg = c("X", "Y"), N = 10000,
-                   mean = 50, sd = c(10, 60), icc_1 = .05, icc_2 = .1,
-                   cost_1 = 500, cost_2 = 100, cost_3 = 20)
-  fit <- suppressWarnings(n_alloc(fm, cv = .1, min_n_domain = 300,
-                                  domains = "reg", alloc = "optimal"))
+  fm <- data.frame(
+    stratum = c("A", "B"),
+    reg = c("X", "Y"),
+    N = 10000,
+    mean = 50,
+    sd = c(10, 60),
+    icc_1 = .05,
+    icc_2 = .1,
+    cost_1 = 500,
+    cost_2 = 100,
+    cost_3 = 20
+  )
+  fit <- suppressWarnings(n_alloc(
+    fm,
+    cv = .1,
+    min_n_domain = 300,
+    domains = "reg",
+    alloc = "optimal"
+  ))
   expect_identical(fit$operational$status, "heuristic")
   expect_identical(unname(floor_status(fit)), c("heuristic:floor", "optimal"))
 })
@@ -245,15 +341,31 @@ test_that("a searched domain keeps its proof beside a floored one", {
 ## A searched domain the floor repair changes
 
 test_that("a floor repair after the search is reported as such", {
-  fr <- data.frame(stratum = c("A", "B", "C"), region = c("N", "N", "S"),
-                   N = 200, mean = 10, sd = c(2, 9.02, 2),
-                   unit_cost = c(4, 1, 1))
-  args <- list(fr, cv = 0.114105214604767, alloc = "optimal",
-               domains = "region", fpc = "none")
+  fr <- data.frame(
+    stratum = c("A", "B", "C"),
+    region = c("N", "N", "S"),
+    N = 200,
+    mean = 10,
+    sd = c(2, 9.02, 2),
+    unit_cost = c(4, 1, 1)
+  )
+  args <- list(
+    fr,
+    cv = 0.114105214604767,
+    alloc = "optimal",
+    domains = "region",
+    fpc = "none"
+  )
   free <- do.call(n_alloc, args)
-  floored <- do.call(n_alloc, c(args, list(
-    min_n_domain = data.frame(domain = "region", level = "N", min_n = 25)
-  )))
+  floored <- do.call(
+    n_alloc,
+    c(
+      args,
+      list(
+        min_n_domain = data.frame(domain = "region", level = "N", min_n = 25)
+      )
+    )
+  )
   in_n <- fr$region == "N"
   expect_equal(sum(free$detail$n_int[in_n]), 24)
   expect_equal(sum(floored$detail$n_int[in_n]), 25)
@@ -263,8 +375,10 @@ test_that("a floor repair after the search is reported as such", {
   expect_identical(rec[["1_N"]]$reason, "floor repair")
   expect_identical(rec[["1_N"]]$search$status, "optimal")
   expect_identical(rec[["1_S"]]$status, "optimal")
-  for (out in list(capture.output(print(floored)),
-                   capture.output(print(summary(floored))))) {
+  for (out in list(
+    capture.output(print(floored)),
+    capture.output(print(summary(floored)))
+  )) {
     txt <- paste(trimws(out), collapse = " ")
     expect_match(txt, "search: ran, then the floor repair raised", fixed = TRUE)
     expect_no_match(txt, "search: not run", fixed = TRUE)

@@ -15,10 +15,16 @@ OPT_TOL <- 1e-7
 BUDGET_TOL <- 1e-5
 
 cluster_row <- function(...) {
-  base <- data.frame(r = 420, cv_num = 1.20, cv_den = 0.45,
-                     component_cor = 0.65)
+  base <- data.frame(
+    r = 420,
+    cv_num = 1.20,
+    cv_den = 0.45,
+    component_cor = 0.65
+  )
   extra <- list(...)
-  for (nm in names(extra)) base[[nm]] <- extra[[nm]]
+  for (nm in names(extra)) {
+    base[[nm]] <- extra[[nm]]
+  }
   base
 }
 
@@ -29,8 +35,13 @@ test_that("the derived coefficient is the one the optimizer receives", {
 test_that("a one-row two-stage ratio table matches n_cluster()", {
   tbl <- cluster_row(cv = 0.05, icc_1 = 0.05, var_ratio_1 = 1)
   via_table <- n_cluster(tbl, stage_cost = c(500, 50))
-  direct <- n_cluster(stage_cost = c(500, 50), icc = 0.05,
-                      unit_relvar = CL_RELVAR, var_ratio = 1, cv = 0.05)
+  direct <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    unit_relvar = CL_RELVAR,
+    var_ratio = 1,
+    cv = 0.05
+  )
 
   expect_equal(unname(via_table$n), unname(direct$n), tolerance = OPT_TOL)
   expect_equal(via_table$total_n, direct$total_n, tolerance = OPT_TOL)
@@ -38,12 +49,15 @@ test_that("a one-row two-stage ratio table matches n_cluster()", {
 })
 
 test_that("a one-row three-stage ratio table matches n_cluster()", {
-  tbl <- cluster_row(cv = 0.05, icc_1 = 0.04, icc_2 = 0.10,
-                     var_ratio_1 = 1)
+  tbl <- cluster_row(cv = 0.05, icc_1 = 0.04, icc_2 = 0.10, var_ratio_1 = 1)
   via_table <- n_cluster(tbl, stage_cost = c(800, 120, 40))
-  direct <- n_cluster(stage_cost = c(800, 120, 40),
-                      icc = c(0.04, 0.10), unit_relvar = CL_RELVAR,
-                      var_ratio = 1, cv = 0.05)
+  direct <- n_cluster(
+    stage_cost = c(800, 120, 40),
+    icc = c(0.04, 0.10),
+    unit_relvar = CL_RELVAR,
+    var_ratio = 1,
+    cv = 0.05
+  )
 
   expect_equal(unname(via_table$n), unname(direct$n), tolerance = OPT_TOL)
   expect_equal(via_table$total_n, direct$total_n, tolerance = OPT_TOL)
@@ -55,8 +69,7 @@ test_that("a moe target converts exactly on the ratio scale", {
     stage_cost = c(500, 50)
   )
   by_cv <- n_cluster(
-    cluster_row(cv = 20 / (qnorm(0.975) * 420), icc_1 = 0.05,
-                var_ratio_1 = 1),
+    cluster_row(cv = 20 / (qnorm(0.975) * 420), icc_1 = 0.05, var_ratio_1 = 1),
     stage_cost = c(500, 50)
   )
 
@@ -66,8 +79,13 @@ test_that("a moe target converts exactly on the ratio scale", {
 test_that("budget mode routes a ratio row to the same allocation", {
   tbl <- cluster_row(cv = 0.05, icc_1 = 0.05, var_ratio_1 = 1)
   via_table <- n_cluster(tbl, stage_cost = c(500, 50), budget = 80000)
-  direct <- n_cluster(stage_cost = c(500, 50), icc = 0.05,
-                      unit_relvar = CL_RELVAR, var_ratio = 1, budget = 80000)
+  direct <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    unit_relvar = CL_RELVAR,
+    var_ratio = 1,
+    budget = 80000
+  )
 
   expect_equal(unname(via_table$n), unname(direct$n), tolerance = BUDGET_TOL)
 })
@@ -75,9 +93,14 @@ test_that("budget mode routes a ratio row to the same allocation", {
 test_that("a fixed stage size is honoured on a ratio row", {
   tbl <- cluster_row(cv = 0.05, icc_1 = 0.05, var_ratio_1 = 1)
   via_table <- n_cluster(tbl, stage_cost = c(500, 50), stage_n = c(NA, 12))
-  direct <- n_cluster(stage_cost = c(500, 50), icc = 0.05,
-                      unit_relvar = CL_RELVAR, var_ratio = 1, cv = 0.05,
-                      stage_n = c(NA, 12))
+  direct <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    unit_relvar = CL_RELVAR,
+    var_ratio = 1,
+    cv = 0.05,
+    stage_n = c(NA, 12)
+  )
 
   expect_equal(unname(via_table$n), unname(direct$n), tolerance = OPT_TOL)
   expect_equal(unname(via_table$n)[2L], 12)
@@ -88,8 +111,12 @@ test_that("a ratio row of indicators matches the scalar prec_cluster()", {
     cluster_row(n_1 = 45, take_2 = 14, icc_1 = 0.05, var_ratio_1 = 1),
     stage_cost = c(500, 50)
   )
-  direct <- prec_cluster(n = c(45, 14), icc = 0.05,
-                         unit_relvar = CL_RELVAR, var_ratio = 1)
+  direct <- prec_cluster(
+    n = c(45, 14),
+    icc = 0.05,
+    unit_relvar = CL_RELVAR,
+    var_ratio = 1
+  )
 
   expect_equal(via_table$detail$.cv, direct$cv, tolerance = OPT_TOL)
 })
@@ -104,8 +131,11 @@ test_that("a moe-sized ratio row reports se and moe on the ratio scale", {
   res <- prec_cluster(sized)
 
   expect_equal(res$detail$.se, res$detail$.cv * 420, tolerance = 1e-10)
-  expect_equal(res$detail$.moe, qnorm(0.975) * res$detail$.se,
-               tolerance = 1e-10)
+  expect_equal(
+    res$detail$.moe,
+    qnorm(0.975) * res$detail$.se,
+    tolerance = 1e-10
+  )
   expect_equal(res$detail$.rmoe, res$detail$.moe / 420, tolerance = 1e-10)
   expect_equal(res$detail$.moe, 20, tolerance = 1e-5)
 })
@@ -114,8 +144,12 @@ test_that("the multistage round trip returns the same allocation", {
   tbl <- cluster_row(cv = 0.05, icc_1 = 0.05, var_ratio_1 = 1)
   sized <- n_cluster(tbl, stage_cost = c(500, 50))
   prec <- prec_cluster(
-    cluster_row(n_1 = sized$n[1L], take_2 = sized$n[2L], icc_1 = 0.05,
-                var_ratio_1 = 1),
+    cluster_row(
+      n_1 = sized$n[1L],
+      take_2 = sized$n[2L],
+      icc_1 = 0.05,
+      var_ratio_1 = 1
+    ),
     stage_cost = c(500, 50)
   )
 
@@ -155,15 +189,13 @@ test_that("a component's icc cannot stand in for the linearized one", {
     stage_cost = c(500, 50)
   )
 
-  expect_false(isTRUE(all.equal(unname(ratio_icc$n),
-                                unname(component_icc$n))))
+  expect_false(isTRUE(all.equal(unname(ratio_icc$n), unname(component_icc$n))))
   expect_gt(component_icc$total_n, ratio_icc$total_n)
 })
 
 test_that("stage response rates reach a ratio row", {
   with_rate <- n_cluster(
-    cluster_row(cv = 0.05, icc_1 = 0.05, var_ratio_1 = 1,
-                resp_rate_1 = 0.8),
+    cluster_row(cv = 0.05, icc_1 = 0.05, var_ratio_1 = 1, resp_rate_1 = 0.8),
     stage_cost = c(500, 50)
   )
   without <- n_cluster(
@@ -187,19 +219,28 @@ test_that("the operational design is whole units", {
 
 test_that("an incomplete ratio quartet is still refused in cluster mode", {
   expect_error(
-    n_cluster(data.frame(r = 420, cv_num = 1.2, cv = 0.05,
-                               icc_1 = 0.05),
-                    stage_cost = c(500, 50)),
+    n_cluster(
+      data.frame(r = 420, cv_num = 1.2, cv = 0.05, icc_1 = 0.05),
+      stage_cost = c(500, 50)
+    ),
     "column\\(s\\) .*'cv_den'.*are absent"
   )
 })
 
 test_that("a cluster row may still declare only one estimand", {
   expect_error(
-    n_cluster(data.frame(p = 0.3, r = 420, cv_num = 1.2, cv_den = 0.45,
-                               component_cor = 0.65, cv = 0.05,
-                               icc_1 = 0.05),
-                    stage_cost = c(500, 50)),
+    n_cluster(
+      data.frame(
+        p = 0.3,
+        r = 420,
+        cv_num = 1.2,
+        cv_den = 0.45,
+        component_cor = 0.65,
+        cv = 0.05,
+        icc_1 = 0.05
+      ),
+      stage_cost = c(500, 50)
+    ),
     "only one of 'p', 'var', or 'r'"
   )
 })

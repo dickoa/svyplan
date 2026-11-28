@@ -43,6 +43,9 @@
 #'   own column or the `frame` column. Register fits use `icc_1` and ultimate-unit
 #'   `resp_rate`. They require eligibility as an argument or frame column,
 #'   a variance ratio of 1, and no upper-stage response-rate columns.
+#'   A unit of `mean` and `sd` whose variances fall below about `5e-314` or
+#'   above about `1e298` is refused, because doubles cannot hold them to ten
+#'   digits.
 #' @param ... Additional arguments passed to methods. Unused arguments are
 #'   rejected.
 #' @param targets Optional long data frame with one precision target per row.
@@ -55,6 +58,8 @@
 #'   is minimized within `budget`. Either a character vector of indicator names
 #'   (overall domain, equal priority) or a data frame with `name` and optional
 #'   `domain`, `level`, `priority`, and `component` columns. Requires `budget`.
+#'   A component whose mean is negligible against its sd, or the reverse, so
+#'   that its relative variance falls outside `1e-150` to `1e150`, is refused.
 #' @param budget Optional positive field budget. Must be supplied with
 #'   `objective`.
 #' @param objective_rule How `objective` combines its components. `"sum"`
@@ -430,9 +435,16 @@ n_alloc_joint.default <- function(
   .check_register_args(certainty_cutoff, n_psu_per_zone, frame, psu)
   .check_eligible_scope(eligible_per_unit, frame, measures, psu)
   .refuse_joint_argument_beside_columns(
-    frame, measures, targets, objective, alpha, df,
-    resp_rate = resp_rate, deff = deff,
-    eligibility_rate = eligibility_rate, eligible_per_unit = eligible_per_unit
+    frame,
+    measures,
+    targets,
+    objective,
+    alpha,
+    df,
+    resp_rate = resp_rate,
+    deff = deff,
+    eligibility_rate = eligibility_rate,
+    eligible_per_unit = eligible_per_unit
   )
   min_n_stratum <- .resolve_min_n_stratum(min_n_stratum, frame)
   fpc <- match.arg(fpc)
@@ -472,14 +484,31 @@ n_alloc_joint.default <- function(
   }
   .alloc_refuse_step(frame, "joint constrained allocation")
   ft_spec <- .resolve_freetake_spec(
-    frame = frame, measures = measures, psu = psu,
-    take_2_min = take_2_min, take_2_max = take_2_max, take_2_step = take_2_step,
-    unit_cost = unit_cost, fpc = fpc
+    frame = frame,
+    measures = measures,
+    psu = psu,
+    take_2_min = take_2_min,
+    take_2_max = take_2_max,
+    take_2_step = take_2_step,
+    unit_cost = unit_cost,
+    fpc = fpc,
+    rate = .freetake_rates(
+      frame,
+      measures,
+      c(
+        as.character(targets$name),
+        as.character(
+          if (is.data.frame(objective)) objective$name else objective
+        )
+      ),
+      resp_rate,
+      eligibility_rate,
+      eligible_per_unit
+    )
   )
 
   if (!is.null(min_n_domain) && (!is.null(psu) || isTRUE(ft_spec$active))) {
-    stop("joint 'min_n_domain' is available for element frames",
-         call. = FALSE)
+    stop("joint 'min_n_domain' is available for element frames", call. = FALSE)
   }
   if (!is.null(psu)) {
     if (!identical(fpc, "unit")) {
@@ -710,8 +739,14 @@ n_alloc_joint.svyplan_prec <- function(frame, ...) {
 .check_alloc_joint_args <- function(dots, replacement) {
   joint <- intersect(
     names(dots) %||% character(0),
-    c("measures", "targets", "objective", "psu", "certainty_cutoff",
-      "n_psu_per_zone")
+    c(
+      "measures",
+      "targets",
+      "objective",
+      "psu",
+      "certainty_cutoff",
+      "n_psu_per_zone"
+    )
   )
   if (length(joint) > 0L) {
     stop(

@@ -20,15 +20,19 @@ test_that("svyplan with all core params", {
 })
 
 test_that("svyplan with cluster context", {
-  plan <- svyplan(stage_cost = c(500, 50), icc = 0.05, resp_rate = c(0.85, 1))
+  plan <- svyplan(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    resp_rate = c(0.85, 1),
+    unit_relvar = 1
+  )
   expect_equal(plan$defaults$stage_cost, c(500, 50))
   expect_equal(plan$defaults$icc, 0.05)
   expect_equal(plan$defaults$resp_rate, c(0.85, 1))
 })
 
 test_that("svyplan with extended defaults", {
-  plan <- svyplan(alternative = "one.sided",
-                  overlap = 0.5, overlap_cor = 0.6)
+  plan <- svyplan(alternative = "one.sided", overlap = 0.5, overlap_cor = 0.6)
   expect_equal(plan$defaults$alternative, "one.sided")
   expect_equal(plan$defaults$overlap, 0.5)
   expect_equal(plan$defaults$overlap_cor, 0.6)
@@ -51,7 +55,10 @@ test_that("svyplan validates core typed params", {
   expect_error(svyplan(resp_rate = 1.5), "resp_rate")
   expect_error(svyplan(N = 0), "'N' must be greater than 1")
   expect_error(svyplan(N = NA_real_), "'N' must be greater than 1")
-  expect_error(svyplan(stage_cost = 10), "'stage_cost' must be a numeric vector")
+  expect_error(
+    svyplan(stage_cost = 10),
+    "'stage_cost' must be a numeric vector"
+  )
 })
 
 test_that("svyplan validates every supported default", {
@@ -100,11 +107,16 @@ test_that("svyplan accepts valid extended defaults", {
 
 test_that("svyplan validates related cluster defaults together", {
   expect_error(
-    svyplan(stage_cost = c(500, 100, 50), icc = 0.05),
+    svyplan(stage_cost = c(500, 100, 50), icc = 0.05, unit_relvar = 1),
     "'icc' must have length 2"
   )
   expect_error(
-    svyplan(stage_cost = c(500, 50), icc = 0.05, var_ratio = c(1, 2)),
+    svyplan(
+      stage_cost = c(500, 50),
+      icc = 0.05,
+      var_ratio = c(1, 2),
+      unit_relvar = 1
+    ),
     "'var_ratio' must have length 1"
   )
 })
@@ -190,7 +202,12 @@ test_that("n_prop without plan is unchanged", {
 })
 
 test_that("n_prop ignores irrelevant plan defaults", {
-  plan <- svyplan(deff = 1.5, stage_cost = c(500, 50), icc = 0.05)
+  plan <- svyplan(
+    deff = 1.5,
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    unit_relvar = 1
+  )
   res <- n_prop(p = 0.3, moe = 0.05, plan = plan)
   ref <- n_prop(p = 0.3, moe = 0.05, deff = 1.5)
   expect_equal(res$n, ref$n)
@@ -250,50 +267,90 @@ test_that("power_mean uses plan defaults", {
 test_that("power_did uses plan defaults", {
   plan <- svyplan(deff = 1.5, resp_rate = 0.9)
   res <- power_did(
-    treat = c(50, 55), control = c(50, 52),
-    outcome = "mean", var = 100, effect = 3, plan = plan
+    treat = c(50, 55),
+    control = c(50, 52),
+    outcome = "mean",
+    var = 100,
+    effect = 3,
+    plan = plan
   )
   ref <- power_did(
-    treat = c(50, 55), control = c(50, 52),
-    outcome = "mean", var = 100, effect = 3,
-    deff = 1.5, resp_rate = 0.9
+    treat = c(50, 55),
+    control = c(50, 52),
+    outcome = "mean",
+    var = 100,
+    effect = 3,
+    deff = 1.5,
+    resp_rate = 0.9
   )
   expect_equal(res$n, ref$n)
 })
 
 test_that("n_cluster uses plan for stage_cost/icc", {
-  plan <- svyplan(stage_cost = c(500, 50), icc = 0.05, resp_rate = c(0.85, 1))
+  plan <- svyplan(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    resp_rate = c(0.85, 1),
+    unit_relvar = 1
+  )
   res <- n_cluster(cv = 0.05, plan = plan)
-  ref <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05,
-                   resp_rate = c(0.85, 1))
+  ref <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    cv = 0.05,
+    resp_rate = c(0.85, 1),
+    unit_relvar = 1
+  )
   expect_equal(res$n, ref$n)
   expect_equal(res$cv, ref$cv)
 })
 
 test_that("n_cluster with budget from plan", {
-  plan <- svyplan(stage_cost = c(500, 50), icc = 0.05)
+  plan <- svyplan(stage_cost = c(500, 50), icc = 0.05, unit_relvar = 1)
   res <- n_cluster(budget = 100000, plan = plan)
-  ref <- n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000)
+  ref <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    budget = 100000,
+    unit_relvar = 1
+  )
   expect_equal(res$n, ref$n)
 })
 
 test_that("n_cluster explicit stage_cost overrides plan", {
-  plan <- svyplan(stage_cost = c(500, 50), icc = 0.05)
+  plan <- svyplan(stage_cost = c(500, 50), icc = 0.05, unit_relvar = 1)
   res <- n_cluster(stage_cost = c(800, 80), cv = 0.05, plan = plan)
-  ref <- n_cluster(stage_cost = c(800, 80), icc = 0.05, cv = 0.05)
+  ref <- n_cluster(
+    stage_cost = c(800, 80),
+    icc = 0.05,
+    cv = 0.05,
+    unit_relvar = 1
+  )
   expect_equal(res$n, ref$n)
 })
 
 test_that("n_cluster requires stage_cost and icc", {
   expect_error(n_cluster(cv = 0.05), "'stage_cost' is required")
-  expect_error(n_cluster(stage_cost = c(500, 50), cv = 0.05),
-               "'icc' is required")
+  expect_error(
+    n_cluster(stage_cost = c(500, 50), cv = 0.05),
+    "'icc' is required"
+  )
 })
 
 test_that("prec_cluster uses plan defaults", {
-  plan <- svyplan(stage_cost = c(500, 50), icc = 0.05, resp_rate = c(0.9, 1))
+  plan <- svyplan(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    resp_rate = c(0.9, 1),
+    unit_relvar = 1
+  )
   res <- prec_cluster(n = c(50, 12), plan = plan)
-  ref <- prec_cluster(n = c(50, 12), icc = 0.05, resp_rate = c(0.9, 1))
+  ref <- prec_cluster(
+    n = c(50, 12),
+    icc = 0.05,
+    resp_rate = c(0.9, 1),
+    unit_relvar = 1
+  )
   expect_equal(res$cv, ref$cv)
 })
 
@@ -367,8 +424,10 @@ test_that("empty plan is no-op", {
 })
 
 test_that("invalid plan argument errors", {
-  expect_error(n_prop(p = 0.3, moe = 0.05, plan = list(deff = 1.5)),
-               "'plan' must be a svyplan object")
+  expect_error(
+    n_prop(p = 0.3, moe = 0.05, plan = list(deff = 1.5)),
+    "'plan' must be a svyplan object"
+  )
 })
 
 test_that("plan with explicit default value (deff=1) -- explicit wins", {
@@ -423,25 +482,47 @@ test_that("pipe: plan |> power_mean", {
 
 test_that("pipe: plan |> power_did", {
   plan <- svyplan(deff = 1.5)
-  res <- plan |> power_did(c(50, 55), control = c(50, 52),
-                           outcome = "mean", var = 100, effect = 3)
-  ref <- power_did(treat = c(50, 55), control = c(50, 52),
-                   outcome = "mean", var = 100, effect = 3, deff = 1.5)
+  res <- plan |>
+    power_did(
+      c(50, 55),
+      control = c(50, 52),
+      outcome = "mean",
+      var = 100,
+      effect = 3
+    )
+  ref <- power_did(
+    treat = c(50, 55),
+    control = c(50, 52),
+    outcome = "mean",
+    var = 100,
+    effect = 3,
+    deff = 1.5
+  )
   expect_equal(res$n, ref$n)
 })
 
 test_that("pipe: plan |> n_cluster (stage_cost/icc from plan)", {
-  plan <- svyplan(stage_cost = c(500, 50), icc = 0.05, resp_rate = c(0.85, 1))
+  plan <- svyplan(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    resp_rate = c(0.85, 1),
+    unit_relvar = 1
+  )
   res <- plan |> n_cluster(cv = 0.05)
-  ref <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05,
-                   resp_rate = c(0.85, 1))
+  ref <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    cv = 0.05,
+    resp_rate = c(0.85, 1),
+    unit_relvar = 1
+  )
   expect_equal(res$n, ref$n)
 })
 
 test_that("pipe: plan |> prec_cluster", {
-  plan <- svyplan(stage_cost = c(500, 50), icc = 0.05)
+  plan <- svyplan(stage_cost = c(500, 50), icc = 0.05, unit_relvar = 1)
   res <- plan |> prec_cluster(c(50, 12))
-  ref <- prec_cluster(n = c(50, 12), icc = 0.05)
+  ref <- prec_cluster(n = c(50, 12), icc = 0.05, unit_relvar = 1)
   expect_equal(res$cv, ref$cv)
 })
 
@@ -490,7 +571,12 @@ test_that("pipe result equals plan= result for n_prop", {
 })
 
 test_that("pipe result equals plan= result for n_cluster", {
-  plan <- svyplan(stage_cost = c(500, 50), icc = 0.05, resp_rate = 0.85)
+  plan <- svyplan(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    resp_rate = 0.85,
+    unit_relvar = 1
+  )
   res_pipe <- plan |> n_cluster(cv = 0.05)
   res_plan <- n_cluster(cv = 0.05, plan = plan)
   expect_equal(res_pipe$n, res_plan$n)
@@ -553,23 +639,37 @@ test_that("named pipe: plan |> power_mean(var = ...) matches all styles", {
 test_that("named pipe: plan |> power_did(treat = ...) matches all styles", {
   plan <- svyplan(deff = 1.5)
   args <- list(control = c(50, 52), outcome = "mean", var = 100, effect = 3)
-  res_named_plan <- do.call(power_did, c(list(treat = c(50, 55), plan = plan), args))
+  res_named_plan <- do.call(
+    power_did,
+    c(list(treat = c(50, 55), plan = plan), args)
+  )
   res_pos_pipe <- do.call(power_did, c(list(plan, c(50, 55)), args))
-  res_named_pipe <- plan |> power_did(treat = c(50, 55), control = c(50, 52),
-                                       outcome = "mean", var = 100, effect = 3)
+  res_named_pipe <- plan |>
+    power_did(
+      treat = c(50, 55),
+      control = c(50, 52),
+      outcome = "mean",
+      var = 100,
+      effect = 3
+    )
   expect_equal(res_named_pipe$n, res_named_plan$n)
   expect_equal(res_named_pipe$n, res_pos_pipe$n)
 })
 
 test_that("named pipe: plan |> n_cluster(cv = ...) matches all styles", {
-  plan <- svyplan(stage_cost = c(500, 50), icc = 0.05, resp_rate = c(0.85, 1))
+  plan <- svyplan(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    resp_rate = c(0.85, 1),
+    unit_relvar = 1
+  )
   res_named_plan <- n_cluster(cv = 0.05, plan = plan)
   res_pos_pipe <- plan |> n_cluster(cv = 0.05)
   expect_equal(res_pos_pipe$n, res_named_plan$n)
 })
 
 test_that("named pipe: plan |> prec_cluster(n = ...) matches all styles", {
-  plan <- svyplan(icc = 0.05)
+  plan <- svyplan(icc = 0.05, unit_relvar = 1)
   res_named_plan <- prec_cluster(n = c(50, 12), plan = plan)
   res_pos_pipe <- plan |> prec_cluster(c(50, 12))
   res_named_pipe <- plan |> prec_cluster(n = c(50, 12))
@@ -735,19 +835,24 @@ test_that("a plan default reaches n_multi without disturbing prop_method", {
   # min_n_domain is applicable to n_multi() but prop_method is not set,
   # so the merge must leave prop_method at its own default.
   expect_equal(
-    n_multi(targets, domains = "region",
-            plan = svyplan(min_n_domain = 300))$n,
+    n_multi(targets, domains = "region", plan = svyplan(min_n_domain = 300))$n,
     n_multi(targets, domains = "region", min_n_domain = 300)$n
   )
   expect_equal(
-    n_multi(targets, domains = "region",
-            plan = svyplan(prop_method = "wilson"))$n,
+    n_multi(
+      targets,
+      domains = "region",
+      plan = svyplan(prop_method = "wilson")
+    )$n,
     n_multi(targets, domains = "region", prop_method = "wilson")$n
   )
   n_targets <- transform(targets, n = 500, moe = NULL)
   expect_equal(
-    prec_multi(n_targets, domains = "region",
-               plan = svyplan(prop_method = "wilson"))$cv,
+    prec_multi(
+      n_targets,
+      domains = "region",
+      plan = svyplan(prop_method = "wilson")
+    )$cv,
     prec_multi(n_targets, domains = "region", prop_method = "wilson")$cv
   )
 })
@@ -760,22 +865,30 @@ test_that("documented plan defaults match accepted defaults", {
     tools::Rd_db("svyplan")[["svyplan.Rd"]]
   }
   arguments <- rd[vapply(
-    rd, function(x) identical(attr(x, "Rd_tag"), "\\arguments"), logical(1L)
+    rd,
+    function(x) identical(attr(x, "Rd_tag"), "\\arguments"),
+    logical(1L)
   )][[1L]]
   items <- arguments[vapply(
-    arguments, function(x) identical(attr(x, "Rd_tag"), "\\item"),
+    arguments,
+    function(x) identical(attr(x, "Rd_tag"), "\\item"),
     logical(1L)
   )]
   dots <- items[vapply(
-    items, function(x) identical(paste(unlist(x[[1L]]), collapse = ""), "..."),
+    items,
+    function(x) identical(paste(unlist(x[[1L]]), collapse = ""), "..."),
     logical(1L)
   )][[1L]]
   code <- dots[[2L]][vapply(
-    dots[[2L]], function(x) identical(attr(x, "Rd_tag"), "\\code"),
+    dots[[2L]],
+    function(x) identical(attr(x, "Rd_tag"), "\\code"),
     logical(1L)
   )]
-  documented <- vapply(code, function(x) paste(unlist(x), collapse = ""),
-                       character(1L))
+  documented <- vapply(
+    code,
+    function(x) paste(unlist(x), collapse = ""),
+    character(1L)
+  )
 
   expect_setequal(documented, svyplan:::.svyplan_allowed_defaults())
 })
@@ -784,23 +897,41 @@ test_that("documented plan defaults match accepted defaults", {
 
 test_that("every sizing function refuses a sizing result as its input", {
   methods <- ls(asNamespace("svyplan")[[".__S3MethodsTable__."]])
-  sizing <- sub("\\.svyplan_prec$", "",
-                grep("^n_[a-z_]+\\.svyplan_prec$", methods, value = TRUE))
+  sizing <- sub(
+    "\\.svyplan_prec$",
+    "",
+    grep("^n_[a-z_]+\\.svyplan_prec$", methods, value = TRUE)
+  )
   fr <- data.frame(stratum = c("A", "B"), N = c(4000, 3000), p = c(0.5, 0.4))
   results <- list(
     n = n_prop(p = 0.3, moe = 0.05),
-    multi = n_multi(data.frame(name = c("a", "b"), p = c(0.3, 0.5),
-                               moe = 0.06)),
+    multi = n_multi(data.frame(
+      name = c("a", "b"),
+      p = c(0.3, 0.5),
+      moe = 0.06
+    )),
     alloc = n_alloc(fr, cv = 0.1),
-    joint = n_alloc_joint(fr[1:2],
-                          data.frame(stratum = c("A", "B"), name = "y",
-                                     p = c(0.5, 0.4)),
-                          targets = data.frame(name = "y", cv = 0.1)),
-    cluster = n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05),
+    joint = n_alloc_joint(
+      fr[1:2],
+      data.frame(stratum = c("A", "B"), name = "y", p = c(0.5, 0.4)),
+      targets = data.frame(name = "y", cv = 0.1)
+    ),
+    cluster = n_cluster(
+      stage_cost = c(500, 50),
+      icc = 0.05,
+      cv = 0.05,
+      unit_relvar = 1
+    ),
     twophase = n_twophase(
-      data.frame(stratum = c("A", "B"), N = c(3500, 2500), sd = c(12, 25),
-                 mean = c(40, 70), unit_cost = c(2, 5)),
-      phase1_cost = 1, budget = 20000
+      data.frame(
+        stratum = c("A", "B"),
+        N = c(3500, 2500),
+        sd = c(12, 25),
+        mean = c(40, 70),
+        unit_cost = c(2, 5)
+      ),
+      phase1_cost = 1,
+      budget = 20000
     ),
     power = power_prop(p1 = 0.3, p2 = 0.4, power = 0.8)
   )
@@ -809,22 +940,44 @@ test_that("every sizing function refuses a sizing result as its input", {
     for (kind in names(results)) {
       err <- expect_error(
         get(fn)(results[[kind]], resp_rate = 0.9),
-        sprintf("is a sizing result, not an input. To size again, call %s()",
-                fn),
-        fixed = TRUE, label = paste(fn, kind)
+        sprintf(
+          "is a sizing result, not an input. To size again, call %s()",
+          fn
+        ),
+        fixed = TRUE,
+        label = paste(fn, kind)
       )
-      expect_identical(grepl("predict()", conditionMessage(err), fixed = TRUE),
-                       kind != "twophase", label = paste(fn, kind))
+      expect_identical(
+        grepl("predict()", conditionMessage(err), fixed = TRUE),
+        kind != "twophase",
+        label = paste(fn, kind)
+      )
     }
     checked <- c(checked, fn)
   }
-  expect_setequal(checked, c("n_alloc", "n_alloc_joint", "n_change",
-                             "n_cluster", "n_mean", "n_multi", "n_pooled",
-                             "n_prop", "n_ratio", "n_twophase"))
-  expect_s3_class(n_alloc_joint(prec_alloc_joint(results$joint)),
-                  "svyplan_alloc_joint")
-  expect_s3_class(n_prop(svyplan(resp_rate = 0.9), p = 0.3, moe = 0.05),
-                  "svyplan_n")
+  expect_setequal(
+    checked,
+    c(
+      "n_alloc",
+      "n_alloc_joint",
+      "n_change",
+      "n_cluster",
+      "n_mean",
+      "n_multi",
+      "n_pooled",
+      "n_prop",
+      "n_ratio",
+      "n_twophase"
+    )
+  )
+  expect_s3_class(
+    n_alloc_joint(prec_alloc_joint(results$joint)),
+    "svyplan_alloc_joint"
+  )
+  expect_s3_class(
+    n_prop(svyplan(resp_rate = 0.9), p = 0.3, moe = 0.05),
+    "svyplan_n"
+  )
 })
 
 ## Plan profile validation
@@ -833,16 +986,25 @@ test_that("a profile refuses empty and non-numeric values and unnamed updates", 
   expect_error(svyplan(N = numeric(0)), "'N' must have at least one value")
   expect_identical(names(svyplan(N = NULL)$defaults), character(0))
   expect_error(svyplan(df = TRUE), "'df' must be a single number >= 1")
-  expect_error(suppressWarnings(svyplan(df = "abc")),
-               "'df' must be a single number >= 1")
+  expect_error(
+    suppressWarnings(svyplan(df = "abc")),
+    "'df' must be a single number >= 1"
+  )
   p <- svyplan(deff = 2, N = 100)
   expect_error(update(p, 0.1), "must be named")
   expect_error(update(p, deff = 3, deff = 4), "must be named, each name once")
   expect_identical(names(update(p, N = NULL)$defaults), "deff")
-  v <- varcomp(y ~ g, data = data.frame(y = c(1, 3, 2, 5, 4, 6, 8, 7, 9, 12, 10, 11),
-                                        g = rep(1:4, each = 3)))
+  v <- varcomp(
+    y ~ g,
+    data = data.frame(
+      y = c(1, 3, 2, 5, 4, 6, 8, 7, 9, 12, 10, 11),
+      g = rep(1:4, each = 3)
+    )
+  )
   out <- capture.output(print(svyplan(icc = v)))
   expect_match(out[2], "icc = svyplan_varcomp")
-  expect_equal(n_prop(p = 0.3, moe = 0.05, plan = svyplan(N = NULL))$n,
-               n_prop(p = 0.3, moe = 0.05)$n)
+  expect_equal(
+    n_prop(p = 0.3, moe = 0.05, plan = svyplan(N = NULL))$n,
+    n_prop(p = 0.3, moe = 0.05)$n
+  )
 })

@@ -160,7 +160,9 @@ print.summary.svyplan_deff <- function(x, ...) {
     has_w <- "weight" %in% component_names
     has_c <- "calibration" %in% component_names
     if (has_w && has_c) {
-      return("direct allocation variance ratio with weighting and calibration adjustments")
+      return(
+        "direct allocation variance ratio with weighting and calibration adjustments"
+      )
     }
     if (has_c) {
       return("direct allocation variance ratio with a calibration adjustment")
@@ -314,9 +316,7 @@ print.svyplan_strata <- function(x, ...) {
     x$n_strata,
     converged
   ))
-  # No `Boundaries:` line: the cut points are the lower and upper columns of
-  # the table below, and naming them twice at two precisions invites the
-  # reader to look for a difference.
+  # No Boundaries line. The cut points are the lower and upper table columns.
   alloc <- if (!is.null(x$alloc) && is.character(x$alloc)) {
     if (x$alloc == "power") {
       sprintf(", allocation: power (alloc_q = %.2f)", x$params$alloc_q)
@@ -372,8 +372,18 @@ print.svyplan_strata <- function(x, ...) {
   cat(sprintf("Stratum allocation (%s", alloc))
   if (cluster) {
     S <- x$stages %||% 2L
-    cat(", ", switch(as.character(S), "2" = "two", "3" = "three",
-                     "4" = "four", as.character(S)), "-stage", sep = "")
+    cat(
+      ", ",
+      switch(
+        as.character(S),
+        "2" = "two",
+        "3" = "three",
+        "4" = "four",
+        as.character(S)
+      ),
+      "-stage",
+      sep = ""
+    )
   }
   if (!is.na(H)) {
     cat(sprintf(", %d strata", H))
@@ -433,16 +443,20 @@ print.svyplan_strata <- function(x, ...) {
   if (!is.null(p[["eligibility_rate"]])) {
     parts <- c(
       parts,
-      sprintf("eligibility_rate = %s",
-              .fmt_by_stratum(p[["eligibility_rate"]], .fmt_prob))
+      sprintf(
+        "eligibility_rate = %s",
+        .fmt_by_stratum(p[["eligibility_rate"]], .fmt_prob)
+      )
     )
   }
   epu <- .alloc_summary_response_rates(x)$per_unit
   if (any(epu != 1)) {
     parts <- c(
       parts,
-      sprintf("eligible_per_unit = %s",
-              .fmt_by_stratum(epu, function(v) sprintf("%.4g", v)))
+      sprintf(
+        "eligible_per_unit = %s",
+        .fmt_by_stratum(epu, function(v) sprintf("%.4g", v))
+      )
     )
   }
   if (!is.null(resp_rate) && any(resp_rate < 1)) {
@@ -469,21 +483,14 @@ print.svyplan_strata <- function(x, ...) {
 
 #' Disclose an appreciable first-stage sampling fraction
 #'
-#' Under `fpc = "unit"` or `"none"`, `N_1` bounds the allocation but
-#' activates no first-stage correction, so a design taking a large share of
-#' the available PSUs is planned conservatively. `fpc = "stage"` applies that
-#' correction, and the note is not printed.
-#' The ultimate-unit `1 - n / N` does attenuate the between-PSU component, but
-#' it is smaller than the first-stage fraction this note reports, so the
-#' between-PSU term is still overstated. That is a property of the result worth
-#' seeing, but not an event to act on, so it is disclosed here rather than
-#' warned about. `predict()` re-runs the allocation once per grid row, and a
-#' warning would repeat with it.
+#' This is a note, not a warning, because `predict()` re-runs the allocation
+#' once per grid row and a warning would repeat with it.
 #' @keywords internal
 #' @noRd
 .print_psu_fraction_note <- function(detail, fpc = "unit", threshold = 0.1) {
-  if (identical(fpc, "stage") || is.null(detail) ||
-      !".frac_1" %in% names(detail)) {
+  if (
+    identical(fpc, "stage") || is.null(detail) || !".frac_1" %in% names(detail)
+  ) {
     return(invisible(NULL))
   }
   hit <- which(is.finite(detail$.frac_1) & detail$.frac_1 >= threshold)
@@ -576,7 +583,9 @@ print.svyplan_strata <- function(x, ...) {
       format(signif(search$bound, 6), big.mark = ",")
     ))
   }
-  if (!identical(search$status, "limit")) return(invisible(NULL))
+  if (!identical(search$status, "limit")) {
+    return(invisible(NULL))
+  }
   cat(sprintf(
     "search: stopped at the node limit, gap %.3g%% to a bound of %s\n",
     100 * search$gap,
@@ -590,7 +599,9 @@ print.svyplan_strata <- function(x, ...) {
 .print_search_skipped <- function(optimization, indent = "") {
   records <- optimization$domains %||% list(all = optimization$search)
   skipped <- Filter(function(r) identical(r$status, "heuristic"), records)
-  if (!length(skipped)) return(invisible(NULL))
+  if (!length(skipped)) {
+    return(invisible(NULL))
+  }
   reason <- vapply(skipped, function(r) r$reason %||% "listing", character(1))
   label <- function(nm) if (identical(nm, "all")) NULL else sQuote(nm)
   out <- character(0)
@@ -598,39 +609,78 @@ print.svyplan_strata <- function(x, ...) {
   repaired <- reason == "floor repair"
   rest <- !(pruning | repaired)
   if (any(rest)) {
-    why <- vapply(reason[rest], function(r) {
-      switch(r,
-             floor = "its size floor set the design",
-             listing = "too many take vectors to list",
-             frontier = "too many frontier states",
-             numerical = "too many designs at the variance floor")
-    }, character(1))
-    where <- if (identical(names(skipped)[rest], "all")) why else
+    why <- vapply(
+      reason[rest],
+      function(r) {
+        switch(
+          r,
+          floor = "its size floor set the design",
+          listing = "too many take vectors to list",
+          frontier = "too many frontier states",
+          numerical = "too many designs at the variance floor"
+        )
+      },
+      character(1)
+    )
+    where <- if (identical(names(skipped)[rest], "all")) {
+      why
+    } else {
       paste0(sQuote(names(skipped)[rest]), ": ", why)
-    out <- c(out, sprintf(
-      "search: not run (%s), so that design is the rounded continuous one",
-      paste(where, collapse = "; ")
-    ))
+    }
+    out <- c(
+      out,
+      sprintf(
+        "search: not run (%s), so that design is the rounded continuous one",
+        paste(where, collapse = "; ")
+      )
+    )
   }
   if (any(pruning)) {
-    out <- c(out, sprintf(
-      "search: incomplete (%s), so the feasible starting design is used",
-      paste(vapply(names(skipped)[pruning], function(nm) {
-        label(nm) %||% "numerical pruning"
-      }, character(1)), collapse = ", ")
-    ))
+    out <- c(
+      out,
+      sprintf(
+        "search: incomplete (%s), so the feasible starting design is used",
+        paste(
+          vapply(
+            names(skipped)[pruning],
+            function(nm) {
+              label(nm) %||% "numerical pruning"
+            },
+            character(1)
+          ),
+          collapse = ", "
+        )
+      )
+    )
   }
   if (any(repaired)) {
-    out <- c(out, sprintf(
-      "search: ran, then the floor repair raised %s, so that design is not proven",
-      paste(vapply(names(skipped)[repaired], function(nm) {
-        label(nm) %||% "the design"
-      }, character(1)), collapse = ", ")
-    ))
+    out <- c(
+      out,
+      sprintf(
+        "search: ran, then the floor repair raised %s, so that design is not proven",
+        paste(
+          vapply(
+            names(skipped)[repaired],
+            function(nm) {
+              label(nm) %||% "the design"
+            },
+            character(1)
+          ),
+          collapse = ", "
+        )
+      )
+    )
   }
   for (line in out) {
-    cat(strwrap(line, width = 80L, indent = nchar(indent),
-                exdent = nchar(indent) + 2L), sep = "\n")
+    cat(
+      strwrap(
+        line,
+        width = 80L,
+        indent = nchar(indent),
+        exdent = nchar(indent) + 2L
+      ),
+      sep = "\n"
+    )
   }
   invisible(NULL)
 }
@@ -639,8 +689,12 @@ print.svyplan_strata <- function(x, ...) {
 #' @keywords internal
 #' @noRd
 .bethel_gap_note <- function(status, gap) {
-  if (!identical(status, "feasible") || !is.numeric(gap) ||
-      length(gap) != 1L || !is.finite(gap)) {
+  if (
+    !identical(status, "feasible") ||
+      !is.numeric(gap) ||
+      length(gap) != 1L ||
+      !is.finite(gap)
+  ) {
     return(NULL)
   }
   sprintf("within %.3g%% of the dual bound", 100 * gap)
@@ -726,13 +780,22 @@ print.svyplan_strata <- function(x, ...) {
   # continuous solve, which is only its relaxation.
   cat(sprintf(
     "continuous %s: n = %s, cost = %.0f%s\n",
-    if (register) "relaxation" else if (is.null(gap_note)) "optimum" else "design",
+    if (register) {
+      "relaxation"
+    } else if (is.null(gap_note)) {
+      "optimum"
+    } else {
+      "design"
+    },
     .fmt_continuous_n(x$n),
     continuous_cost,
     if (!is.na(increase) && abs(increase) >= 0.005) {
       sprintf(
-        if (register) " (field design %+.2f%%)" else
-          " (integerizing costs %+.2f%%)",
+        if (register) {
+          " (field design %+.2f%%)"
+        } else {
+          " (integerizing costs %+.2f%%)"
+        },
         increase
       )
     } else {
@@ -754,8 +817,7 @@ print.svyplan_strata <- function(x, ...) {
       cat(sprintf(
         "worst cv = %.4f (%s)\n",
         sqrt(op$objective_value),
-        paste(.bethel_component_label(field[field$.binding, ]),
-              collapse = ", ")
+        paste(.bethel_component_label(field[field$.binding, ]), collapse = ", ")
       ))
     }
     # For a register both describe the relaxation, so summary() keeps them.
@@ -763,11 +825,13 @@ print.svyplan_strata <- function(x, ...) {
       if (!isTRUE(opt$budget_binding)) {
         at_upper <- length(opt$active_upper %||% integer(0)) ==
           length(x$detail$n)
-        cat(if (at_upper) {
-          "the budget is not binding: the allocation sits at its upper bounds\n"
-        } else {
-          "the budget is not binding: the objective reaches its floor below it\n"
-        })
+        cat(
+          if (at_upper) {
+            "the budget is not binding: the allocation sits at its upper bounds\n"
+          } else {
+            "the budget is not binding: the objective reaches its floor below it\n"
+          }
+        )
       } else if (is.finite(opt$budget_sensitivity %||% NA_real_)) {
         cat(sprintf(
           "one more unit of budget changes the objective by %.4g\n",
@@ -778,11 +842,17 @@ print.svyplan_strata <- function(x, ...) {
     obj <- x$objective
     if (!is.null(obj) && nrow(obj) > 0L) {
       shown <- utils::head(
-        obj[c("component", "priority", ".cv",
-              if (worst) ".binding" else ".share")],
+        obj[c(
+          "component",
+          "priority",
+          ".cv",
+          if (worst) ".binding" else ".share"
+        )],
         6L
       )
-      if (worst) shown$.binding <- ifelse(shown$.binding, "*", "")
+      if (worst) {
+        shown$.binding <- ifelse(shown$.binding, "*", "")
+      }
       cat("\n")
       print(shown, row.names = FALSE, right = FALSE)
       cat("\n")
@@ -855,10 +925,13 @@ print.svyplan_strata <- function(x, ...) {
       x$objective_value
     ))
     if (!is.null(x$params[["budget"]])) {
+      over <- x$params[["budget_residual"]] <
+        -.budget_slack(x$params[["budget"]])
       cat(sprintf(
-        "budget: %.6g, residual %.6g\n",
+        "budget: %.6g, residual %.6g%s\n",
         x$params[["budget"]],
-        x$params[["budget_residual"]]
+        x$params[["budget_residual"]],
+        if (isTRUE(over)) ", the design costs more than the budget" else ""
       ))
     }
   }
@@ -959,14 +1032,38 @@ predict.svyplan_strata <- function(object, newdata, labels = NULL, ...) {
       call. = FALSE
     )
   }
-  out <- cut(newdata, breaks = breaks, include.lowest = TRUE, labels = labels)
+  bins <- findInterval(newdata, object$boundaries, left.open = TRUE) + 1L
   take_all_above <- object$params$take_all_above
   if (!is.null(take_all_above)) {
-    # cut() uses right-closed intervals, whereas the take-all contract is
-    # x >= take_all_above.  Preserve the training assignment at equality.
-    out[newdata >= take_all_above] <- levels(out)[object$n_strata]
+    bins[newdata >= take_all_above] <- object$n_strata
   }
-  out
+  factor(
+    bins,
+    levels = seq_len(object$n_strata),
+    labels = labels %||%
+      .strata_interval_labels(
+        c(-Inf, object$boundaries, Inf),
+        !is.null(take_all_above)
+      )
+  )
+}
+
+#' Interval labels that follow the assignment rule of strata_bound()
+#'
+#' Strata are right-closed, the first is closed at both ends, and a
+#' take-all last stratum is closed at its cutoff.
+#' @keywords internal
+#' @noRd
+.strata_interval_labels <- function(edges, take_all) {
+  h <- length(edges) - 1L
+  e <- trimws(formatC(edges, digits = 3, width = 1L))
+  open <- c("[", rep("(", h - 1L))
+  close <- rep("]", h)
+  if (take_all && h > 1L) {
+    close[h - 1L] <- ")"
+    open[h] <- "["
+  }
+  paste0(open, e[-length(e)], ",", e[-1L], close)
 }
 
 #' @rdname print.svyplan
@@ -990,11 +1087,8 @@ print.svyplan_twophase <- function(x, ...) {
 
 #' The design as it would be fielded
 #'
-#' Every count printed here is a whole unit off `$operational`, because the
-#' continuous solution and the fielded one differ by a unit or two and one
-#' printed block must not carry both readings of the same design. The
-#' continuous values stay in the object, which is what keeps the round trip
-#' exact, and `summary()` is where they are read.
+#' Every count printed here is a whole unit off `$operational`, so one block
+#' never mixes the continuous and fielded designs.
 #' @keywords internal
 #' @noRd
 .twophase_shown <- function(x) {
@@ -1035,8 +1129,11 @@ print.svyplan_twophase <- function(x, ...) {
   shown <- .twophase_shown(x)
   sprintf(
     "expected responding: n_phase1 = %s | n_phase2 = %s\n",
-    format(round(shown$n[["n_phase1"]] *
-                   x$responding[["n_phase1"]] / x$n[["n_phase1"]])),
+    format(round(
+      shown$n[["n_phase1"]] *
+        x$responding[["n_phase1"]] /
+        x$n[["n_phase1"]]
+    )),
     format(round(sum(shown$n_int * x$detail$resp_rate)))
   )
 }
@@ -1099,12 +1196,11 @@ print.svyplan_twophase <- function(x, ...) {
   if (show_resp) {
     out$resp <- formatC(d$resp_rate, format = "f", digits = 2)
   }
-  # The print reads the field design, so its fraction is the whole take
-  # over the whole pool phase 1 classifies, on nu's scale (a share of the
-  # units issued, at most resp_rate). summary() keeps the continuous one
-  # beside the continuous issue.
+  # The print reads the field design, so nu is the whole take over the whole
+  # pool. summary() keeps the continuous fraction.
   nu <- if (brief) {
-    r1 <- x$params$resp_rate %||% 1
+    r1 <- (x$params$resp_rate %||% 1) *
+      (x$params[["eligibility_rate"]] %||% 1)
     pool <- floor(r1 * d$share * shown$n[["n_phase1"]] + 1e-9)
     ifelse(pool > 0, r1 * shown$n_int / pool, 0)
   } else {
@@ -1132,11 +1228,16 @@ print.svyplan_twophase <- function(x, ...) {
     return("")
   }
   sprintf(
-    "assured (%s): issue n_phase1 = %s | n_phase2 = %s (cost %s)\n",
+    "assured (%s): issue n_phase1 = %s | n_phase2 = %s (cost %s)%s\n",
     .fmt_prob(x$params$assurance),
     format(o$assured_phase1),
     format(sum(o$assured)),
-    format(round(o$assured_cost))
+    format(round(o$assured_cost)),
+    if (isFALSE(o$assured_feasible)) {
+      sprintf(", beyond the population of %s", .fmt_count_n(x$params$N))
+    } else {
+      ""
+    }
   )
 }
 
@@ -1233,7 +1334,9 @@ print.summary.svyplan_twophase <- function(x, ...) {
     ))
     cat(sprintf(
       "continuous optimum: n = %s (cv %s, cost %s)\n",
-      format(signif(s$n, 6)), fmt_cv(s$cv), format(round(s$cost))
+      format(signif(s$n, 6)),
+      fmt_cv(s$cv),
+      format(round(s$cost))
     ))
     cat(sprintf(
       "%s, and it %s the target\n",
@@ -1258,11 +1361,13 @@ print.summary.svyplan_twophase <- function(x, ...) {
   }
   which <- paste(search$limit, collapse = " and ")
   if (is.finite(search$gap)) {
-    sprintf("search: stopped at the %s limit, gap %.3g%% to a bound\n",
-            which, 100 * search$gap)
+    sprintf(
+      "search: stopped at the %s limit, gap %.3g%% to a bound\n",
+      which,
+      100 * search$gap
+    )
   } else {
-    sprintf("search: stopped at the %s limit, the best design found\n",
-            which)
+    sprintf("search: stopped at the %s limit, the best design found\n", which)
   }
 }
 
@@ -1446,13 +1551,16 @@ summary.svyplan_df <- function(object, ...) {
       basis = if (identical(method, "satterthwaite")) {
         sprintf(
           "Satterthwaite, combining the per-stratum df by each stratum's share of the variance. The per-stratum df add to the nominal %s, counted %s minus contributing strata",
-          format(nominal), unit_label
+          format(nominal),
+          unit_label
         )
       } else if (is.null(attr(object, "strata", exact = TRUE)$n_groups)) {
         sprintf("counted %s minus contributing strata", unit_label)
       } else {
-        sprintf("counted %s minus variance groups (zones, or collapsed zones)",
-                unit_label)
+        sprintf(
+          "counted %s minus variance groups (zones, or collapsed zones)",
+          unit_label
+        )
       },
       method = method,
       nominal = nominal
@@ -1656,4 +1764,3 @@ Ops.svyplan_df <- function(e1, e2) {
 Math.svyplan_df <- function(x, ...) {
   do.call(.Generic, c(list(as.double(x)), list(...)))
 }
-

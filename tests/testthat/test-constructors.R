@@ -10,12 +10,36 @@ test_that("svyplan_n constructors return canonical fields", {
   )
 
   expected <- c(
-    "n", "type", "method", "params", "se", "moe", "cv", "rmoe", "indicators",
-    "targets", "detail", "binding", "domains", "operational"
+    "n",
+    "type",
+    "method",
+    "params",
+    "se",
+    "moe",
+    "cv",
+    "rmoe",
+    "indicators",
+    "targets",
+    "detail",
+    "binding",
+    "domains",
+    "operational"
   )
   expected_alloc <- c(
-    "n", "stages", "type", "method", "params", "se", "moe", "cv", "rmoe",
-    "detail", "binding", "domains", "operational", "rates"
+    "n",
+    "stages",
+    "type",
+    "method",
+    "params",
+    "se",
+    "moe",
+    "cv",
+    "rmoe",
+    "detail",
+    "binding",
+    "domains",
+    "operational",
+    "rates"
   )
   # a proportion carries the one conditional field the schema adds, its
   # expected count of positive cases; an allocation has its own svyplan_alloc
@@ -44,8 +68,16 @@ test_that("design-df constructor produces a numeric result class", {
   expect_false(inherits(sqrt(result), "svyplan_df"))
   expect_identical(
     names(as.list(result)),
-    c("df", "n_units", "n_strata", "stage", "strata", "domains",
-      "method", "nominal")
+    c(
+      "df",
+      "n_units",
+      "n_strata",
+      "stage",
+      "strata",
+      "domains",
+      "method",
+      "nominal"
+    )
   )
 })
 

@@ -5,7 +5,8 @@
     region = c("R1", "R1", "R2", "R2"),
     residence = c("u", "r", "u", "r"),
     N = c(1e5, 5e4, 3e4, 6e4),
-    sd = 1, mean = 1
+    sd = 1,
+    mean = 1
   )
 }
 
@@ -15,11 +16,15 @@ test_that("label columns follow stratum in detail and as.data.frame()", {
   expect_identical(names(x$detail)[1:3], c("stratum", "region", "residence"))
   expect_identical(x$detail$region, fr$region)
   expect_identical(x$detail$residence, fr$residence)
-  expect_identical(names(as.data.frame(x))[1:3],
-                   c("stratum", "region", "residence"))
+  expect_identical(
+    names(as.data.frame(x))[1:3],
+    c("stratum", "region", "residence")
+  )
   expect_identical(x$params$strata_keys, c("region", "residence"))
-  expect_identical(x$detail$n_int,
-                   n_alloc(fr[c("N", "sd", "mean")], n = 400)$detail$n_int)
+  expect_identical(
+    x$detail$n_int,
+    n_alloc(fr[c("N", "sd", "mean")], n = 400)$detail$n_int
+  )
 })
 
 test_that("keys that do not identify the strata are not recorded", {
@@ -60,18 +65,23 @@ test_that("prec_alloc, rebuilds and domains carry the labels", {
   expect_identical(ev$detail$region, fr$region)
   expect_identical(ev$params$strata_keys, c("region", "residence"))
   expect_identical(n_alloc(ev)$detail$residence, fr$residence)
-  expect_identical(n_alloc(fr, n = 400, domains = "region")$detail$region,
-                   fr$region)
+  expect_identical(
+    n_alloc(fr, n = 400, domains = "region")$detail$region,
+    fr$region
+  )
 })
 
 test_that("cluster, joint and register allocations carry the labels", {
   fr <- .label_frame()
-  cl <- transform(fr, N_1 = c(200, 100, 60, 120), take_2 = 10,
-                  icc_1 = 0.05)
+  cl <- transform(fr, N_1 = c(200, 100, 60, 120), take_2 = 10, icc_1 = 0.05)
   expect_identical(n_alloc(cl, n = 400)$detail$region, fr$region)
 
-  jf <- data.frame(stratum = paste(fr$region, fr$residence),
-                   region = fr$region, residence = fr$residence, N = fr$N)
+  jf <- data.frame(
+    stratum = paste(fr$region, fr$residence),
+    region = fr$region,
+    residence = fr$residence,
+    N = fr$N
+  )
   jm <- data.frame(stratum = jf$stratum, name = "y", p = 0.3)
   tg <- data.frame(name = "y", cv = 0.05)
   joint <- n_alloc_joint(jf, measures = jm, targets = tg)
@@ -81,10 +91,16 @@ test_that("cluster, joint and register allocations carry the labels", {
   jf$take_2 <- 10
   jf$cost_1 <- 20
   jf$cost_2 <- 1
-  reg <- data.frame(stratum = rep(jf$stratum, each = 20),
-                    N = rep(jf$N / 20, each = 20))
-  register <- n_alloc_joint(jf, measures = transform(jm, icc_1 = 0.05),
-                      targets = tg, psu = reg)
+  reg <- data.frame(
+    stratum = rep(jf$stratum, each = 20),
+    N = rep(jf$N / 20, each = 20)
+  )
+  register <- n_alloc_joint(
+    jf,
+    measures = transform(jm, icc_1 = 0.05),
+    targets = tg,
+    psu = reg
+  )
   expect_identical(register$detail$region, fr$region)
   expect_true("n_psu_certain" %in% names(register$detail))
 })

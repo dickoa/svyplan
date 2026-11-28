@@ -27,6 +27,7 @@ n_pooled(var = NULL, ...)
   deff = 1,
   resp_rate = 1,
   eligibility_rate = 1,
+  eligible_per_unit = 1,
   overlap = 0,
   overlap_cor = NULL,
   cor_decay = NULL,
@@ -104,6 +105,14 @@ found occupied, in (0, 1]. Default 1. It applies to every occasion, and
 with a finite \code{N} the population in scope is \code{N * eligibility_rate}. See
 the nonresponse section of \link{svyplan-package}.}
 
+\item{eligible_per_unit}{Eligible units per sampled unit, a positive
+number, default 1, such as women aged 15 to 49 per household, and it can
+exceed 1. It applies to every occasion. \code{n} and \code{N} stay in sampled
+units, while the precision is computed on the eligible respondents out
+of \code{N * eligibility_rate * eligible_per_unit} eligible units. Above 1,
+\code{deff} must carry the correlation among the eligible units of one
+sampled unit. See the section on eligible units in \code{\link[=n_prop]{n_prop()}}.}
+
 \item{overlap}{Fraction of one occasion's \strong{responding} sample carried
 into a later one, in \eqn{[0, 1]}. One number, meaning the same overlap at
 every lag, or one per lag. A \code{\link[=design_overlap]{design_overlap()}} result is accepted
@@ -124,7 +133,7 @@ for a fixed count drawn with the rest of each occasion's sample, or
 \code{"independent"} for a retained panel topped up on each occasion by a
 fresh sample drawn independently of it from the whole frame. The
 second is defined for two occasions, or for more when no lag overlaps.
-See \code{\link[=prec_pooled]{prec_pooled()}}.}
+See \link{overlap_model} for the variance under each.}
 
 \item{df}{Degrees of freedom of the variance estimator the planned design
 will have, available from \code{\link[=design_df]{design_df()}}. It switches the interval
@@ -167,17 +176,6 @@ from quarterly rounds is the ordinary case, and that average is what
 "pooled" names here. This is the inverse of \code{\link[=prec_pooled]{prec_pooled()}}.
 }
 \details{
-A required size must fit the finite frame at each positive-overlap lag,
-\code{(2 - overlap[lag]) * n * resp_rate <= N}, and at each lag of a
-\code{\link[=design_overlap]{design_overlap()}} object that shares no unit, as \code{\link[=prec_pooled]{prec_pooled()}}
-describes, where the rotation and bare readings are compared. A target violating a
-pairwise bound is rejected, as is a size producing an invalid covariance
-matrix. The whole size \code{ceiling(n)} that \code{print()} and \code{as.integer()}
-report must meet the same conditions, and a target whose continuous size
-meets them but whose whole size does not is refused, since no whole size
-then reaches it.
-See \code{\link[=prec_pooled]{prec_pooled()}} for these necessary feasibility conditions.
-
 The pooled variance is \eqn{deff\{A/(n r) + B\}}{deff (A/(n r) + B)} in the gross size per
 occasion, with \eqn{r} the response rate times the eligibility rate,
 \eqn{N} the population in scope, \code{N * eligibility_rate}, \eqn{T} the
@@ -203,6 +201,17 @@ out of reach for want of precision however much the occasions overlap.
 Overlap raises the size a target needs, but it does not put a floor under
 the precision. The size can still exceed \eqn{N}, which is the ordinary
 boundary and is reported as unattainable there as everywhere else.
+
+A required size must fit the finite frame at each positive-overlap lag,
+\code{(2 - overlap[lag]) * n * resp_rate <= N}, and at each lag of a
+\code{\link[=design_overlap]{design_overlap()}} object that shares no unit, as \code{\link[=prec_pooled]{prec_pooled()}}
+describes, where the rotation and bare readings are compared. A target violating a
+pairwise bound is rejected, as is a size producing an invalid covariance
+matrix. The whole size \code{ceiling(n)} that \code{print()} and \code{as.integer()}
+report must meet the same conditions, and a target whose continuous size
+meets them but whose whole size does not is refused, since no whole size
+then reaches it.
+See \code{\link[=prec_pooled]{prec_pooled()}} for these necessary feasibility conditions.
 \subsection{A ratio of totals}{
 
 A ratio \eqn{R = \bar Y / \bar X}{R = Ybar / Xbar} enters through its
@@ -292,6 +301,7 @@ Other repeated survey functions:
 \code{\link[=design_schedule]{design_schedule()}},
 \code{\link[=n_change]{n_change()}},
 \code{\link[=n_panel]{n_panel()}},
+\code{\link{overlap_model}},
 \code{\link[=prec_change]{prec_change()}},
 \code{\link[=prec_panel]{prec_panel()}},
 \code{\link[=prec_pooled]{prec_pooled()}}

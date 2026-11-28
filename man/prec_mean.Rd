@@ -15,6 +15,7 @@ prec_mean(var = NULL, ...)
   sd = NULL,
   mu = NULL,
   cv = NULL,
+  rmoe = NULL,
   alpha = 0.05,
   N = Inf,
   deff = 1,
@@ -45,7 +46,12 @@ and \code{cv} and \code{rmoe} are then \code{NA}.}
 
 \item{cv}{Target relative standard error, supplied instead of \code{mu} to solve
 for the smallest mean the design measures that precisely. Supply at most
-one of \code{mu} or \code{cv}. Omitting both leaves \code{cv} undefined, as before.}
+one of \code{mu}, \code{cv} or \code{rmoe}. Omitting all three leaves \code{cv} undefined.}
+
+\item{rmoe}{Target margin of error relative to the mean, supplied instead
+of \code{mu} to solve for the smallest mean whose interval is that narrow
+relative to it, \code{mu = moe / rmoe}. Supply at most one of \code{mu}, \code{cv} or
+\code{rmoe}.}
 
 \item{alpha}{Significance level, default 0.05.}
 
@@ -97,7 +103,8 @@ mean to be relative to.}
 \item{\code{rmoe}}{Margin of error relative to the mean, \code{moe / abs(mu)}.
 \code{NA} exactly when \code{cv} is.}
 \item{\code{solved}}{\code{"mu"} when the mean was solved for, and absent
-otherwise. The solved value is in \code{params$mu}.}
+otherwise. The solved value is in \code{params$mu}, and an \code{rmoe} target
+is kept in \code{params$rmoe}.}
 \item{\code{params}}{The validated inputs (\code{var}, \code{n}, \code{alpha}, \code{N},
 \code{deff}, \code{resp_rate}, \code{eligibility_rate} and \code{eligible_per_unit} when not 1, \code{df}, and \code{mu} when given or solved for). Dispersion
 is always stored as \code{var}, including when you supplied \code{sd}.
@@ -166,6 +173,9 @@ prec_mean(var = 100, n = 400)
 
 # Smallest mean 400 units can report at a 5 percent CV
 prec_mean(var = 100, n = 400, cv = 0.05)$params$mu
+
+# Smallest mean 400 units can report within 10 percent of itself
+prec_mean(var = 100, n = 400, rmoe = 0.10)$params$mu
 
 # Round-trip from n_mean, then the whole sample to field
 res <- n_mean(var = 100, moe = 2)

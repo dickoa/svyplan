@@ -26,11 +26,14 @@ table_rows <- function(out, names) {
 }
 
 test_that("the indicator table reads every cv at the field design", {
-  fit <- n_cluster(coincide, stage_cost = c(500, 50),
-                   budget = 1e5)
+  fit <- n_cluster(coincide, stage_cost = c(500, 50), budget = 1e5)
   n <- fit$operational$n
-  expected <- cv_two_stage(coincide$p, coincide$icc_1, n[["stage_1"]],
-                           n[["stage_2"]])
+  expected <- cv_two_stage(
+    coincide$p,
+    coincide$icc_1,
+    n[["stage_1"]],
+    n[["stage_2"]]
+  )
   expect_equal(fit$operational$cv_by_target, expected, tolerance = 1e-10)
   out <- capture.output(print(fit))
   rows <- table_rows(out, coincide$name)
@@ -42,11 +45,9 @@ test_that("the indicator table reads every cv at the field design", {
 })
 
 test_that("worst cv and binding indicator are reported apart", {
-  fit <- n_cluster(diverge, stage_cost = c(500, 50),
-                   budget = 1e5)
+  fit <- n_cluster(diverge, stage_cost = c(500, 50), budget = 1e5)
   n <- fit$operational$n
-  cv <- cv_two_stage(diverge$p, diverge$icc_1, n[["stage_1"]],
-                     n[["stage_2"]])
+  cv <- cv_two_stage(diverge$p, diverge$icc_1, n[["stage_1"]], n[["stage_2"]])
   expect_identical(which.max(cv), 1L)
   expect_identical(which.max(cv / diverge$cv), 2L)
   expect_identical(fit$operational$binding, "b")
@@ -61,18 +62,18 @@ test_that("worst cv and binding indicator are reported apart", {
 })
 
 test_that("a design that meets every target names no shortfall", {
-  fit <- n_cluster(coincide, stage_cost = c(500, 50),
-                   budget = 1e5)
+  fit <- n_cluster(coincide, stage_cost = c(500, 50), budget = 1e5)
   out <- capture.output(print(fit))
   expect_true(any(grepl("^worst cv = [0-9.]+ \\(anemia\\)", out)))
   expect_true("binding: anemia" %in% out)
   expect_false(any(grepl("^short of target", out)))
 
-  cv_mode <- n_cluster(transform(coincide, moe = NULL,
-                                              cv = c(0.08, 0.15)), stage_cost = c(500, 50))
+  cv_mode <- n_cluster(
+    transform(coincide, moe = NULL, cv = c(0.08, 0.15)),
+    stage_cost = c(500, 50)
+  )
   expect_true(all(cv_mode$operational$cv_by_target <= c(0.08, 0.15)))
-  expect_false(any(grepl("^short of target",
-                         capture.output(print(cv_mode)))))
+  expect_false(any(grepl("^short of target", capture.output(print(cv_mode)))))
 })
 
 test_that("every no-domain cluster route stores the field binding", {
@@ -80,9 +81,16 @@ test_that("every no-domain cluster route stores the field binding", {
   fits <- list(
     two_stage = n_cluster(rows, stage_cost = c(500, 50)),
     three_stage = n_cluster(
-      transform(rows, icc_2 = c(0.05, 0.10)), stage_cost = c(500, 100, 50)),
-    stage_fpc = n_cluster(coincide, stage_cost = c(500, 50),
-                          budget = 1e5, fpc = "stage", N = c(300, 30000))
+      transform(rows, icc_2 = c(0.05, 0.10)),
+      stage_cost = c(500, 100, 50)
+    ),
+    stage_fpc = n_cluster(
+      coincide,
+      stage_cost = c(500, 50),
+      budget = 1e5,
+      fpc = "stage",
+      N = c(300, 30000)
+    )
   )
   seen <- character(0)
   for (route in names(fits)) {
@@ -119,8 +127,11 @@ test_that("the separate-quota total is the sum of the ceiled quotas", {
   out <- capture.output(print(fit))
   expect_true(sprintf("n = %d (sum of domain quotas)", field) %in% out)
 
-  natural <- n_multi(transform(dom, share = ifelse(region == "N", 0.4, 0.6)),
-                     domains = "region", domain_sampling = "natural")
+  natural <- n_multi(
+    transform(dom, share = ifelse(region == "N", 0.4, 0.6)),
+    domains = "region",
+    domain_sampling = "natural"
+  )
   expect_identical(as.integer(natural), as.integer(ceiling(natural$n)))
 })
 
@@ -132,26 +143,39 @@ test_that("a repeated indicator name is refused at every entry point", {
   expect_error(n_multi(transform(twice, moe = 0.05)), msg)
   expect_error(prec_multi(transform(twice, n = 400)), msg)
   expect_error(
-    n_cluster(transform(twice, moe = 0.05, icc_1 = 0.05), stage_cost = c(500, 50), budget = 1e5),
+    n_cluster(
+      transform(twice, moe = 0.05, icc_1 = 0.05),
+      stage_cost = c(500, 50),
+      budget = 1e5
+    ),
     msg
   )
   expect_error(
-    prec_cluster(transform(twice, n_1 = 60, take_2 = 12,
-                                        icc_1 = 0.05)),
+    prec_cluster(transform(twice, n_1 = 60, take_2 = 12, icc_1 = 0.05)),
     msg
   )
   expect_error(
-    n_multi(data.frame(name = c("a", "a"), p = c(0.3, NA), moe = c(0.05, NA),
-                       min_respondents = c(NA, 800))),
+    n_multi(data.frame(
+      name = c("a", "a"),
+      p = c(0.3, NA),
+      moe = c(0.05, NA),
+      min_respondents = c(NA, 800)
+    )),
     msg
   )
   expect_error(
-    n_multi(data.frame(name = "a", region = "N", p = c(0.3, 0.2),
-                       moe = 0.05), domains = "region"),
+    n_multi(
+      data.frame(name = "a", region = "N", p = c(0.3, 0.2), moe = 0.05),
+      domains = "region"
+    ),
     "of the same domain"
   )
-  across <- data.frame(name = "a", region = c("N", "S"), p = c(0.3, 0.2),
-                       moe = 0.05)
+  across <- data.frame(
+    name = "a",
+    region = c("N", "S"),
+    p = c(0.3, 0.2),
+    moe = 0.05
+  )
   expect_s3_class(n_multi(across, domains = "region"), "svyplan_n")
   expect_s3_class(
     prec_multi(transform(across, moe = NULL, n = 400), domains = "region"),
@@ -162,41 +186,65 @@ test_that("a repeated indicator name is refused at every entry point", {
 ## The stored cv is the worst continuous cv
 
 test_that("cv is the worst continuous cv, not the binding row's", {
-  fit <- n_cluster(diverge, stage_cost = c(500, 50),
-                   budget = 1e5)
+  fit <- n_cluster(diverge, stage_cost = c(500, 50), budget = 1e5)
   n <- fit$n
-  cv <- cv_two_stage(diverge$p, diverge$icc_1, n[["stage_1"]],
-                     n[["stage_2"]])
+  cv <- cv_two_stage(diverge$p, diverge$icc_1, n[["stage_1"]], n[["stage_2"]])
   expect_equal(fit$detail$.cv_achieved, cv, tolerance = 1e-10)
   expect_identical(fit$binding, "b")
   expect_equal(fit$cv, max(fit$detail$.cv_achieved))
   expect_equal(fit$cv, fit$detail$.cv_achieved[fit$detail$name == "a"])
   expect_equal(survey::cv(fit), fit$cv)
-  expect_equal(with(fit$detail, .cv_achieved[.binding]), cv[2L],
-               tolerance = 1e-10)
+  expect_equal(
+    with(fit$detail, .cv_achieved[.binding]),
+    cv[2L],
+    tolerance = 1e-10
+  )
 })
 
 test_that("cv is the largest precision of the design on every route", {
   rows <- transform(coincide, moe = NULL, cv = c(0.08, 0.15))
-  dom <- rbind(transform(rows, region = "N"),
-               transform(rows, region = "S", p = c(0.32, 0.12)))
+  dom <- rbind(
+    transform(rows, region = "N"),
+    transform(rows, region = "S", p = c(0.32, 0.12))
+  )
   fits <- list(
     two_stage_cv = n_cluster(rows, stage_cost = c(500, 50)),
-    two_stage_budget = n_cluster(diverge, stage_cost = c(500, 50), budget = 1e5),
-    stage_fpc_diverge = n_cluster(diverge, stage_cost = c(500, 50), budget = 1e5,
-                                  fpc = "stage", N = c(300, 30000)),
-    three_stage_diverge = n_cluster(transform(diverge,
-                                                           icc_2 = 0.1), stage_cost = c(500, 100, 50),
-                                    budget = 2e5),
-    three_stage = n_cluster(transform(rows,
-                                                   icc_2 = c(0.05, 0.10)), stage_cost = c(500, 100, 50)),
-    stage_fpc = n_cluster(coincide, stage_cost = c(500, 50),
-                          budget = 1e5, fpc = "stage", N = c(300, 30000)),
-    domains = n_cluster(dom, stage_cost = c(500, 50),
-                        domains = "region"),
-    joint = n_cluster(dom, stage_cost = c(500, 50),
-                      domains = "region", budget = 2e5,
-                      allocation = "joint")
+    two_stage_budget = n_cluster(
+      diverge,
+      stage_cost = c(500, 50),
+      budget = 1e5
+    ),
+    stage_fpc_diverge = n_cluster(
+      diverge,
+      stage_cost = c(500, 50),
+      budget = 1e5,
+      fpc = "stage",
+      N = c(300, 30000)
+    ),
+    three_stage_diverge = n_cluster(
+      transform(diverge, icc_2 = 0.1),
+      stage_cost = c(500, 100, 50),
+      budget = 2e5
+    ),
+    three_stage = n_cluster(
+      transform(rows, icc_2 = c(0.05, 0.10)),
+      stage_cost = c(500, 100, 50)
+    ),
+    stage_fpc = n_cluster(
+      coincide,
+      stage_cost = c(500, 50),
+      budget = 1e5,
+      fpc = "stage",
+      N = c(300, 30000)
+    ),
+    domains = n_cluster(dom, stage_cost = c(500, 50), domains = "region"),
+    joint = n_cluster(
+      dom,
+      stage_cost = c(500, 50),
+      domains = "region",
+      budget = 2e5,
+      allocation = "joint"
+    )
   )
   seen <- character(0)
   for (route in names(fits)) {
@@ -208,18 +256,29 @@ test_that("cv is the largest precision of the design on every route", {
     } else {
       expect_equal(fit$cv, max(fit$domains$.cv), label = route)
       by_domain <- tapply(prec$cv, prec$detail$region, max)
-      expect_equal(fit$domains$.cv,
-                   as.vector(by_domain[fit$domains$region]),
-                   tolerance = 1e-10, label = route)
+      expect_equal(
+        fit$domains$.cv,
+        as.vector(by_domain[fit$domains$region]),
+        tolerance = 1e-10,
+        label = route
+      )
     }
-    expect_equal(fit$operational$cv,
-                 max(fit$operational$cv_by_target %||%
-                       fit$operational$domains$.cv), label = route)
+    expect_equal(
+      fit$operational$cv,
+      max(
+        fit$operational$cv_by_target %||%
+          fit$operational$domains$.cv
+      ),
+      label = route
+    )
     seen <- c(seen, route)
   }
   expect_setequal(seen, names(fits))
-  for (route in c("two_stage_budget", "stage_fpc_diverge",
-                  "three_stage_diverge")) {
+  for (route in c(
+    "two_stage_budget",
+    "stage_fpc_diverge",
+    "three_stage_diverge"
+  )) {
     d <- fits[[route]]$detail
     expect_false(d$.binding[which.max(d$.cv_achieved)], label = route)
   }
@@ -228,12 +287,15 @@ test_that("cv is the largest precision of the design on every route", {
 test_that("one indicator row keeps the scalar cv", {
   one <- data.frame(name = "a", p = 0.3, cv = 0.05, icc_1 = 0.05)
   for (budget in list(NULL, 1e5)) {
-    ind <- n_cluster(one, stage_cost = c(500, 50),
-                     budget = budget)
+    ind <- n_cluster(one, stage_cost = c(500, 50), budget = budget)
     cv_target <- if (is.null(budget)) 0.05
-    scalar <- n_cluster(stage_cost = c(500, 50), icc = 0.05,
-                        unit_relvar = 0.7 / 0.3, cv = cv_target,
-                        budget = budget)
+    scalar <- n_cluster(
+      stage_cost = c(500, 50),
+      icc = 0.05,
+      unit_relvar = 0.7 / 0.3,
+      cv = cv_target,
+      budget = budget
+    )
     expect_equal(ind$cv, scalar$cv, tolerance = 1e-6)
   }
 })

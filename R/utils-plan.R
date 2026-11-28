@@ -5,8 +5,13 @@
 #' @keywords internal
 #' @noRd
 .refuse_result_as_input <- function(x, arg, fn) {
-  results <- c("svyplan_n", "svyplan_alloc", "svyplan_cluster",
-               "svyplan_twophase", "svyplan_power")
+  results <- c(
+    "svyplan_n",
+    "svyplan_alloc",
+    "svyplan_cluster",
+    "svyplan_twophase",
+    "svyplan_power"
+  )
   if (!inherits(x, results)) {
     return(invisible(NULL))
   }
@@ -18,7 +23,9 @@
   stop(
     sprintf(
       "'%s' is a sizing result, not an input. To size again, call %s() with the original inputs and the values to change%s",
-      arg, fn, scenarios
+      arg,
+      fn,
+      scenarios
     ),
     call. = FALSE
   )
@@ -55,9 +62,69 @@
     plan_idx <- unnamed[vapply(dots[unnamed], inherits, logical(1), "svyplan")]
     plan <- dots[[plan_idx]]
     dots <- dots[-plan_idx]
-    return(do.call(fn, c(setNames(list(first), first_name), list(plan = plan), dots)))
+    return(do.call(
+      fn,
+      c(setNames(list(first), first_name), list(plan = plan), dots)
+    ))
+  }
+  fits <- unnamed[vapply(dots[unnamed], .is_svyplan_result, logical(1))]
+  if (length(fits) == 1L && !.is_svyplan_result(first)) {
+    return(.dispatch_result(dots[[fits]], first, first_name, fn, dots[-fits]))
   }
   NULL
+}
+
+#' Whether a value is a fitted svyplan result
+#' @keywords internal
+#' @noRd
+.is_svyplan_result <- function(x) {
+  inherits(
+    x,
+    c(
+      "svyplan_n",
+      "svyplan_prec",
+      "svyplan_power",
+      "svyplan_cluster",
+      "svyplan_alloc",
+      "svyplan_twophase"
+    )
+  )
+}
+
+#' Re-dispatch on a fit whose estimand was named, as an override
+#'
+#' The value travels as `.override`, which `.roundtrip_args()` reads.
+#' @keywords internal
+#' @noRd
+.dispatch_result <- function(fit, value, value_name, fn, dots) {
+  ns <- asNamespace("svyplan")
+  generic <- sub(
+    "\\.default$",
+    "",
+    Find(function(nm) identical(ns[[nm]], fn), ls(ns))
+  )
+  has_method <- any(vapply(
+    class(fit),
+    function(cl) {
+      !is.null(utils::getS3method(generic, cl, optional = TRUE))
+    },
+    logical(1)
+  ))
+  if (!has_method) {
+    stop(
+      sprintf(
+        "%s() does not take a %s result. Call it with the inputs, with '%s' among them",
+        generic,
+        class(fit)[1L],
+        value_name
+      ),
+      call. = FALSE
+    )
+  }
+  do.call(
+    ns[[generic]],
+    c(list(fit), dots, list(.override = setNames(list(value), value_name)))
+  )
 }
 
 #' Name of the function a profile is merged into
@@ -76,40 +143,83 @@
   sub("\\.default$", "", name)
 }
 
+#' Fill the columns a table lacks from a profile
+#'
+#' A column the table carries wins, its `NA` entries included.
+#' @keywords internal
+#' @noRd
+.plan_fill_columns <- function(table, plan, cols, fn) {
+  if (!inherits(plan, "svyplan") || !is.data.frame(table)) {
+    return(table)
+  }
+  d <- plan$defaults
+  for (k in setdiff(intersect(cols, names(d)), names(table))) {
+    if (length(d[[k]]) != 1L) {
+      stop(
+        sprintf(
+          "the profile gives '%s' one value per stage, and %s() reads it as one column. Set the column in the table, or use a profile without it",
+          k,
+          fn
+        ),
+        call. = FALSE
+      )
+    }
+    table[[k]] <- d[[k]]
+  }
+  table
+}
+
+#' Refuse a profile default a function has no single slot for
+#' @keywords internal
+#' @noRd
+.plan_refuse_default <- function(plan, name, fn, instead) {
+  if (inherits(plan, "svyplan") && !is.null(plan$defaults[[name]])) {
+    stop(
+      sprintf(
+        "the profile sets '%s', which %s() does not read. Set %s instead",
+        name,
+        fn,
+        instead
+      ),
+      call. = FALSE
+    )
+  }
+  invisible(NULL)
+}
+
 #' Merge plan defaults into a function call
-#'
-#' Pure function that returns a merged argument list when plan defaults
-#' need to be applied, or `NULL` when no merging is needed. Uses
-#' `formals()` introspection on the target function to determine which
-#' plan defaults are applicable.
-#'
-#' @param plan A `svyplan` object or `NULL`.
-#' @param fn The target function (e.g., `n_prop.default`).
-#' @param mc The result of `match.call()` from the caller.
-#' @param env The calling function's `environment()`.
-#' @return A named list of merged arguments, or `NULL`.
 #' @keywords internal
 #' @noRd
 .merge_plan_args <- function(plan, fn, mc, env) {
-  if (is.null(plan)) return(NULL)
-  if (!inherits(plan, "svyplan"))
+  if (is.null(plan)) {
+    return(NULL)
+  }
+  if (!inherits(plan, "svyplan")) {
     stop("'plan' must be a svyplan object", call. = FALSE)
+  }
 
   defaults <- plan$defaults
-  if (length(defaults) == 0L) return(NULL)
+  if (length(defaults) == 0L) {
+    return(NULL)
+  }
 
   target_fmls <- setdiff(names(formals(fn)), c("...", "plan"))
-  if (!is.null(defaults$prop_method) && "method" %in% target_fmls &&
-      !"prop_method" %in% target_fmls) {
+  if (
+    !is.null(defaults$prop_method) &&
+      "method" %in% target_fmls &&
+      !"prop_method" %in% target_fmls
+  ) {
     choices <- tryCatch(eval(formals(fn)$method), error = function(e) NULL)
     has_choices <- is.character(choices) && length(choices) > 1L
     if (!has_choices || defaults$prop_method %in% choices) {
       defaults$method <- defaults$prop_method
     }
   }
-  if (!is.null(defaults[["eligibility_rate"]]) &&
+  if (
+    !is.null(defaults[["eligibility_rate"]]) &&
       defaults[["eligibility_rate"]] != 1 &&
-      !"eligibility_rate" %in% target_fmls) {
+      !"eligibility_rate" %in% target_fmls
+  ) {
     stop(
       sprintf(
         "the profile sets 'eligibility_rate', which %s() does not take. Drop it from the profile for this call",
@@ -118,8 +228,11 @@
       call. = FALSE
     )
   }
-  if (!is.null(defaults$eligible_per_unit) && defaults$eligible_per_unit != 1 &&
-      !"eligible_per_unit" %in% target_fmls) {
+  if (
+    !is.null(defaults$eligible_per_unit) &&
+      defaults$eligible_per_unit != 1 &&
+      !"eligible_per_unit" %in% target_fmls
+  ) {
     stop(
       sprintf(
         "the profile sets 'eligible_per_unit', which %s() does not take. Drop it from the profile for this call, or fold it into 'resp_rate' when it is at most 1",
@@ -130,8 +243,11 @@
   }
   explicit <- names(mc)[-1L]
   by_stage <- c("resp_rate", "N", "stage_n")
-  long <- by_stage[vapply(by_stage, function(k) length(defaults[[k]]) > 1L,
-                          logical(1))]
+  long <- by_stage[vapply(
+    by_stage,
+    function(k) length(defaults[[k]]) > 1L,
+    logical(1)
+  )]
   long <- setdiff(intersect(long, target_fmls), explicit)
   if (length(long) > 0L && !"stage_cost" %in% target_fmls) {
     stop(
@@ -149,10 +265,14 @@
     )
   }
   applicable <- defaults[names(defaults) %in% target_fmls]
-  if (length(applicable) == 0L) return(NULL)
+  if (length(applicable) == 0L) {
+    return(NULL)
+  }
 
   fill <- applicable[!names(applicable) %in% explicit]
-  if (length(fill) == 0L) return(NULL)
+  if (length(fill) == 0L) {
+    return(NULL)
+  }
 
   args <- mget(target_fmls, envir = env)
   args[names(fill)] <- fill
@@ -166,6 +286,9 @@
 #' @keywords internal
 #' @noRd
 .roundtrip_args <- function(args, dots, fn) {
+  if (!is.null(dots[[".override"]])) {
+    dots <- c(dots[names(dots) != ".override"], dots[[".override"]])
+  }
   if (length(dots) == 0L) {
     return(args)
   }
@@ -183,6 +306,25 @@
       ),
       call. = FALSE
     )
+  }
+  # One estimand input replaces the fit's own, never joins it.
+  twins <- intersect(c("var", "sd", "p", "r"), names(formals(fn)))
+  if (any(nms %in% twins)) {
+    args[setdiff(twins, nms)] <- list(NULL)
+    if ("r" %in% setdiff(twins, nms)) {
+      moments <- intersect(
+        c("cv_num", "cv_den", "component_cor"),
+        setdiff(names(args), nms)
+      )
+      args[moments] <- list(NULL)
+    }
+    if (
+      any(nms %in% c("p", "r")) &&
+        !"change" %in% nms &&
+        "change" %in% names(args)
+    ) {
+      args["change"] <- list(NULL)
+    }
   }
   args[nms] <- dots
   args
@@ -224,19 +366,21 @@
 
 #' Column names that are near misses for a recognized indicator column
 #'
-#' Extra columns are allowed, as in the `n_alloc()` frame, so this rejects
-#' only names that the rest of the package would lead a reader to expect
-#' here: the spelling the `n_alloc()` frame uses for the same quantity,
-#' the argument name a neighboring function takes, or the singular of
-#' the argument this table is passed as.
+#' Extra columns are allowed, so only near misses of recognized names are
+#' rejected.
 #' @keywords internal
 #' @noRd
 .indicator_column_aliases <- function() {
   c(
-    indicator = "name", indicators = "name", label = "name",
-    mu = "mean", method = "prop_method",
-    icc = "icc_1", var_ratio = "var_ratio_1",
-    rme = "rmoe", RMoE = "rmoe"
+    indicator = "name",
+    indicators = "name",
+    label = "name",
+    mu = "mean",
+    method = "prop_method",
+    icc = "icc_1",
+    var_ratio = "var_ratio_1",
+    rme = "rmoe",
+    RMoE = "rmoe"
   )
 }
 
@@ -258,8 +402,11 @@
   }
   values <- indicators$sd
   present <- !is.na(values)
-  if (!is.numeric(values) || any(values[present] <= 0) ||
-      any(!is.finite(values[present]))) {
+  if (
+    !is.numeric(values) ||
+      any(values[present] <= 0) ||
+      any(!is.finite(values[present]))
+  ) {
     stop("all 'sd' values must be positive and finite", call. = FALSE)
   }
   indicators$var <- values^2
@@ -306,7 +453,8 @@
     stop(
       sprintf(
         "row %d sets %s; each row must have only one of 'p', 'var', or 'r'",
-        i, paste(sQuote(colnames(markers)[markers[i, ]]), collapse = " and ")
+        i,
+        paste(sQuote(colnames(markers)[markers[i, ]]), collapse = " and ")
       ),
       call. = FALSE
     )
@@ -324,11 +472,8 @@
 #' @noRd
 .indicator_scale <- function(indicators) {
   out <- rep(NA_real_, nrow(indicators))
-  # Precedence r, then p, then mu, each filling only what is still unset. The
-  # `is.na(out)` guard is what stops a mean's `mu`, legitimate in a mixed
-  # table, from rescaling a ratio row. Validation rejects a row carrying two
-  # markers before any scale is reported, so the precedence between them is
-  # not observable and no test can pin it.
+  # The `is.na(out)` guard keeps a mean, legitimate in a mixed table, from
+  # rescaling a ratio row.
   for (col in c("r", "p", "mean")) {
     if (!col %in% names(indicators)) {
       next
@@ -341,11 +486,8 @@
 
 #' Take a relative margin of error target in a table and make it absolute
 #'
-#' Follows `.indicators_var_from_sd()`: accept the alternate spelling,
-#' refuse it alongside the one it competes with, convert once, and let
-#' every path downstream see only `moe`. A row's scale comes from its own
-#' estimand marker via `.indicator_scale()`, so an `rmoe` row without one is
-#' an error rather than a row that quietly drops out of the target set.
+#' An `rmoe` row without an estimand marker is an error, never a row that drops
+#' out of the target set.
 #' @keywords internal
 #' @noRd
 .indicators_moe_from_rmoe <- function(indicators, domains = NULL) {
@@ -389,9 +531,13 @@
 #' legitimately be called `label` or `method`.
 #' @keywords internal
 #' @noRd
-.check_indicator_columns <- function(indicators, domains = NULL,
-                                     eligible = FALSE, stages = NULL,
-                                     context = "n_multi()") {
+.check_indicator_columns <- function(
+  indicators,
+  domains = NULL,
+  eligible = FALSE,
+  stages = NULL,
+  context = "n_multi()"
+) {
   domains <- as.character(domains)
   reserved <- domains[domains == "name" | startsWith(domains, ".")]
   if (length(reserved) > 0L) {
@@ -432,15 +578,15 @@
 #' @keywords internal
 #' @noRd
 .check_stage_columns <- function(nms, stages, context) {
-  m <- regmatches(nms, regexec("^(icc|var_ratio|N|take|n|cost)_([0-9]+)$",
-                               nms))
+  m <- regmatches(nms, regexec("^(icc|var_ratio|N|take|n|cost)_([0-9]+)$", nms))
   hit <- lengths(m) == 3L
   if (is.null(stages)) {
     if (any(hit)) {
       stop(
         sprintf(
           "column(s) %s describe cluster stages, which %s does not read. Size a cluster design with n_cluster(<table>, stage_cost = ), or assess one with prec_cluster(<table>)",
-          paste(sQuote(nms[hit]), collapse = ", "), context
+          paste(sQuote(nms[hit]), collapse = ", "),
+          context
         ),
         call. = FALSE
       )
@@ -449,14 +595,21 @@
   }
   stem <- vapply(m[hit], `[`, "", 2L)
   k <- as.integer(vapply(m[hit], `[`, "", 3L))
-  past <- ifelse(stem == "take", k > stages | k < 2L,
-                 ifelse(stem == "n", k != 1L,
-                        ifelse(stem == "cost", k > stages, k >= stages)))
+  past <- ifelse(
+    stem == "take",
+    k > stages | k < 2L,
+    ifelse(
+      stem == "n",
+      k != 1L,
+      ifelse(stem == "cost", k > stages, k >= stages)
+    )
+  )
   if (any(past)) {
     stop(
       sprintf(
         "column(s) %s are past the last stage of this %d-stage design. Drop them, or give 'stage_cost' one value per stage",
-        paste(sQuote(nms[hit][past]), collapse = ", "), stages
+        paste(sQuote(nms[hit][past]), collapse = ", "),
+        stages
       ),
       call. = FALSE
     )
@@ -562,8 +715,11 @@
   out[set] <- vapply(
     which(set),
     function(i) {
-      .n_from_min_cases(indicators$min_cases[i], indicators$p[i],
-                        indicators$resp_rate[i] * elig[i])
+      .n_from_min_cases(
+        indicators$min_cases[i],
+        indicators$p[i],
+        indicators$resp_rate[i] * elig[i]
+      )
     },
     numeric(1L)
   )
@@ -577,7 +733,11 @@
   for (col in c("min_cases", "min_respondents")) {
     if (col %in% names(indicators) && any(!is.na(indicators[[col]]))) {
       stop(
-        sprintf("'%s' sizes a single-stage indicator table and %s", col, context),
+        sprintf(
+          "'%s' sizes a single-stage indicator table and %s",
+          col,
+          context
+        ),
         call. = FALSE
       )
     }
@@ -611,8 +771,10 @@
     return(invisible(TRUE))
   }
   vals <- indicators$min_respondents[!is.na(indicators$min_respondents)]
-  if (length(vals) > 0L &&
-      (!is.numeric(vals) || any(vals <= 0) || any(!is.finite(vals)))) {
+  if (
+    length(vals) > 0L &&
+      (!is.numeric(vals) || any(vals <= 0) || any(!is.finite(vals)))
+  ) {
     stop("'min_respondents' values must be positive and finite", call. = FALSE)
   }
   if (all(floor_only)) {
@@ -624,15 +786,22 @@
   if (length(domains) > 0L && all(domains %in% names(indicators))) {
     key <- .domain_key(indicators, domains)
     bare_keys <- names(which(tapply(floor_only, key, all)))
-    bare <- vapply(bare_keys, function(k) {
-      vals <- vapply(indicators[match(k, key), domains, drop = FALSE],
-                     as.character, character(1L))
-      if (length(domains) == 1L) {
-        vals
-      } else {
-        paste(paste0(domains, " = ", vals), collapse = ", ")
-      }
-    }, character(1L))
+    bare <- vapply(
+      bare_keys,
+      function(k) {
+        vals <- vapply(
+          indicators[match(k, key), domains, drop = FALSE],
+          as.character,
+          character(1L)
+        )
+        if (length(domains) == 1L) {
+          vals
+        } else {
+          paste(paste0(domains, " = ", vals), collapse = ", ")
+        }
+      },
+      character(1L)
+    )
     if (length(bare) > 0L) {
       stop(
         sprintf(
@@ -650,7 +819,8 @@
       stop(
         sprintf(
           "row(s) %s carry '%s' but no 'p', 'var' or 'r'. A row with only 'min_respondents' has no estimate to target",
-          paste(hit, collapse = ", "), col
+          paste(hit, collapse = ", "),
+          col
         ),
         call. = FALSE
       )
@@ -666,8 +836,10 @@
 #' @keywords internal
 #' @noRd
 .multi_min_respondents_n <- function(indicators) {
-  if (!"min_respondents" %in% names(indicators) ||
-      all(is.na(indicators$min_respondents))) {
+  if (
+    !"min_respondents" %in% names(indicators) ||
+      all(is.na(indicators$min_respondents))
+  ) {
     return(NULL)
   }
   elig <- .indicator_rate(indicators, "eligible_per_unit", nrow(indicators)) *
@@ -762,13 +934,8 @@
 
 #' Resolve the dispersion input of the mean-based functions
 #'
-#' `var` and `sd` are two spellings of the same input, and exactly one is
-#' required. `sd` is accepted because stratum frames and published survey
-#' reports quote standard deviations rather than variances.
-#'
 #' @param var Population variance, or `NULL`.
 #' @param sd Population standard deviation, or `NULL`.
-#' @return The variance.
 #' @keywords internal
 #' @noRd
 .resolve_var <- function(var, sd) {

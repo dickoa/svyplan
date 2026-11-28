@@ -103,6 +103,7 @@ Other stratified design functions:
 \code{\link[=n_alloc]{n_alloc()}},
 \code{\link[=n_alloc_joint]{n_alloc_joint()}},
 \code{\link[=prec_alloc_joint]{prec_alloc_joint()}},
-\code{\link[=strata_bound]{strata_bound()}}
+\code{\link[=strata_bound]{strata_bound()}},
+\code{\link[=tradeoff_alloc]{tradeoff_alloc()}}
 }
 \concept{stratified design functions}

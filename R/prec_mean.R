@@ -15,7 +15,11 @@
 #'   and `cv` and `rmoe` are then `NA`.
 #' @param cv Target relative standard error, supplied instead of `mu` to solve
 #'   for the smallest mean the design measures that precisely. Supply at most
-#'   one of `mu` or `cv`. Omitting both leaves `cv` undefined, as before.
+#'   one of `mu`, `cv` or `rmoe`. Omitting all three leaves `cv` undefined.
+#' @param rmoe Target margin of error relative to the mean, supplied instead
+#'   of `mu` to solve for the smallest mean whose interval is that narrow
+#'   relative to it, `mu = moe / rmoe`. Supply at most one of `mu`, `cv` or
+#'   `rmoe`.
 #' @param alpha Significance level, default 0.05.
 #' @param N Population size. `Inf` (default) means no finite population
 #'   correction.
@@ -58,7 +62,8 @@
 #'   \item{`rmoe`}{Margin of error relative to the mean, `moe / abs(mu)`.
 #'     `NA` exactly when `cv` is.}
 #'   \item{`solved`}{`"mu"` when the mean was solved for, and absent
-#'     otherwise. The solved value is in `params$mu`.}
+#'     otherwise. The solved value is in `params$mu`, and an `rmoe` target
+#'     is kept in `params$rmoe`.}
 #'   \item{`params`}{The validated inputs (`var`, `n`, `alpha`, `N`,
 #'     `deff`, `resp_rate`, `eligibility_rate` and `eligible_per_unit` when not 1, `df`, and `mu` when given or solved for). Dispersion
 #'     is always stored as `var`, including when you supplied `sd`.
@@ -128,6 +133,9 @@
 #' # Smallest mean 400 units can report at a 5 percent CV
 #' prec_mean(var = 100, n = 400, cv = 0.05)$params$mu
 #'
+#' # Smallest mean 400 units can report within 10 percent of itself
+#' prec_mean(var = 100, n = 400, rmoe = 0.10)$params$mu
+#'
 #' # Round-trip from n_mean, then the whole sample to field
 #' res <- n_mean(var = 100, moe = 2)
 #' prec_mean(res)
@@ -163,6 +171,7 @@ prec_mean.default <- function(
   sd = NULL,
   mu = NULL,
   cv = NULL,
+  rmoe = NULL,
   alpha = 0.05,
   N = Inf,
   deff = 1,
@@ -173,8 +182,15 @@ prec_mean.default <- function(
   plan = NULL
 ) {
   .refuse_alloc_object(var, "prec_mean", "mean")
-  .plan <- .merge_plan_args(plan, prec_mean.default, match.call(), environment())
-  if (!is.null(.plan)) return(do.call(prec_mean.default, c(.plan, list(...))))
+  .plan <- .merge_plan_args(
+    plan,
+    prec_mean.default,
+    match.call(),
+    environment()
+  )
+  if (!is.null(.plan)) {
+    return(do.call(prec_mean.default, c(.plan, list(...))))
+  }
   .check_unused_dots(...)
   var <- .resolve_var(var, sd)
   check_scalar(var, "var")
@@ -188,19 +204,34 @@ prec_mean.default <- function(
   .check_gross_n(n, N)
   N_elig <- check_eligible_population(N, eligible_per_unit, eligibility_rate)
   rate <- resp_rate * eligibility_rate * eligible_per_unit
-  if (!is.null(mu) && !is.null(cv)) {
-    stop("specify at most one of 'mu' or 'cv'", call. = FALSE)
+  if (sum(!vapply(list(mu, cv, rmoe), is.null, logical(1L))) > 1L) {
+    stop("specify at most one of 'mu', 'cv' or 'rmoe'", call. = FALSE)
   }
   if (!is.null(mu)) {
     check_mu(mu, zero_ok = TRUE)
   }
 
-  if (!is.null(df)) check_df(df)
+  if (!is.null(df)) {
+    check_df(df)
+  }
 
-  solved <- if (!is.null(cv)) "mu" else NULL
-  if (!is.null(solved)) {
+  solved <- if (!is.null(cv) || !is.null(rmoe)) "mu" else NULL
+  if (!is.null(cv)) {
     check_scalar(cv, "cv")
     mu <- .prec_solve_mean(cv, var, n, alpha, N_elig, deff, rate, df)
+  } else if (!is.null(rmoe)) {
+    check_scalar(rmoe, "rmoe")
+    mu <- .prec_solve_mean(
+      rmoe,
+      var,
+      n,
+      alpha,
+      N_elig,
+      deff,
+      rate,
+      df,
+      metric = "rmoe"
+    )
   }
 
   prec <- .prec_engine_mean(var, mu, n, alpha, N_elig, deff, rate, df)
@@ -226,6 +257,9 @@ prec_mean.default <- function(
 
   if (!is.null(mu)) {
     params$mu <- mu
+  }
+  if (!is.null(rmoe)) {
+    params$rmoe <- rmoe
   }
 
   .new_svyplan_prec(
@@ -258,6 +292,9 @@ prec_mean.svyplan_n <- function(var, ...) {
     eligible_per_unit = par[["eligible_per_unit"]] %||% 1,
     df = par$df
   )
-  out <- do.call(prec_mean.default, .roundtrip_args(args, list(...), prec_mean.default))
+  out <- do.call(
+    prec_mean.default,
+    .roundtrip_args(args, list(...), prec_mean.default)
+  )
   .mark_continuous_optimum(out, list(...))
 }

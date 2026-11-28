@@ -6,17 +6,24 @@
     stringsAsFactors = FALSE
   )
   set.seed(seed)
-  psu <- do.call(rbind, lapply(seq_len(nrow(frame)), function(h) {
-    k <- c(300, 200, 140, 90)[h]
-    size <- round(rlnorm(k, log(frame$N[h] / k), sdlog))
-    if (large > 0L) size[seq_len(large)] <- size[seq_len(large)] * 25
-    size <- pmax(round(size * frame$N[h] / sum(size)), take)
-    size[length(size)] <- size[length(size)] + frame$N[h] - sum(size)
-    data.frame(
-      psu_id = sprintf("%s%03d", frame$stratum[h], seq_len(k)),
-      stratum = frame$stratum[h], N = size, stringsAsFactors = FALSE
-    )
-  }))
+  psu <- do.call(
+    rbind,
+    lapply(seq_len(nrow(frame)), function(h) {
+      k <- c(300, 200, 140, 90)[h]
+      size <- round(rlnorm(k, log(frame$N[h] / k), sdlog))
+      if (large > 0L) {
+        size[seq_len(large)] <- size[seq_len(large)] * 25
+      }
+      size <- pmax(round(size * frame$N[h] / sum(size)), take)
+      size[length(size)] <- size[length(size)] + frame$N[h] - sum(size)
+      data.frame(
+        psu_id = sprintf("%s%03d", frame$stratum[h], seq_len(k)),
+        stratum = frame$stratum[h],
+        N = size,
+        stringsAsFactors = FALSE
+      )
+    })
+  )
   measures <- data.frame(
     stratum = rep(frame$stratum, 2),
     name = rep(c("literacy", "income"), each = nrow(frame)),
@@ -35,20 +42,25 @@
   for (i in seq_len(k)) {
     H <- sample(2:6, 1)
     take <- sample(c(5, 10, 20, 30), 1)
-    psu <- do.call(rbind, lapply(seq_len(H), function(h) {
-      m <- sample(c(1, 2, 5, 20, 60), 1, prob = c(0.1, 0.1, 0.2, 0.3, 0.3))
-      data.frame(
-        stratum = LETTERS[h],
-        N = pmax(round(rlnorm(m, log(400), runif(1, 0.2, 1.5))), take)
-      )
-    }))
+    psu <- do.call(
+      rbind,
+      lapply(seq_len(H), function(h) {
+        m <- sample(c(1, 2, 5, 20, 60), 1, prob = c(0.1, 0.1, 0.2, 0.3, 0.3))
+        data.frame(
+          stratum = LETTERS[h],
+          N = pmax(round(rlnorm(m, log(400), runif(1, 0.2, 1.5))), take)
+        )
+      })
+    )
     frame <- data.frame(
       stratum = LETTERS[seq_len(H)],
       N = as.numeric(tapply(psu$N, psu$stratum, sum)[LETTERS[seq_len(H)]]),
       take_2 = take
     )
     measures <- data.frame(
-      stratum = frame$stratum, name = "y", p = runif(H, 0.1, 0.6),
+      stratum = frame$stratum,
+      name = "y",
+      p = runif(H, 0.1, 0.6),
       icc_1 = runif(H, 0, 0.15)
     )
     targets <- data.frame(name = "y", cv = runif(1, 0.02, 0.12))
@@ -60,20 +72,25 @@
   set.seed(seed)
   H <- sample(2:6, 1)
   take <- sample(c(5, 10, 20, 30), 1)
-  psu <- do.call(rbind, lapply(seq_len(H), function(h) {
-    m <- sample(c(1, 2, 3, 4, 5, 8, 20, 60), 1)
-    data.frame(
-      stratum = LETTERS[h],
-      N = pmax(round(rlnorm(m, log(400), runif(1, 0.2, 1.8))), take)
-    )
-  }))
+  psu <- do.call(
+    rbind,
+    lapply(seq_len(H), function(h) {
+      m <- sample(c(1, 2, 3, 4, 5, 8, 20, 60), 1)
+      data.frame(
+        stratum = LETTERS[h],
+        N = pmax(round(rlnorm(m, log(400), runif(1, 0.2, 1.8))), take)
+      )
+    })
+  )
   frame <- data.frame(
     stratum = LETTERS[seq_len(H)],
     N = as.numeric(tapply(psu$N, psu$stratum, sum)[LETTERS[seq_len(H)]]),
     take_2 = take
   )
   measures <- data.frame(
-    stratum = frame$stratum, name = "y", p = runif(H, 0.1, 0.6),
+    stratum = frame$stratum,
+    name = "y",
+    p = runif(H, 0.1, 0.6),
     icc_1 = runif(H, 0, 0.3)
   )
   targets <- data.frame(name = "y", cv = runif(1, 0.02, 0.15))

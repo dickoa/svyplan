@@ -76,7 +76,7 @@
 #'   round's sample, or `"independent"` for a retained panel topped up at
 #'   each round by a fresh sample drawn independently of it from the whole
 #'   frame. It changes only the finite population terms. See
-#'   [prec_change()].
+#'   [overlap_model].
 #' @param plan Optional [svyplan()] object providing design defaults.
 #' @param ... Additional arguments passed to methods. Unused arguments are rejected.
 #'
@@ -84,6 +84,8 @@
 #' \describe{
 #'   \item{`n`}{Per-arm sample size (scalar or length-2).}
 #'   \item{`power`}{Achieved power.}
+#'   \item{`power_int`}{When the size was solved, the power at the whole
+#'     per-group size that `print()` shows.}
 #'   \item{`effect`}{DiD effect size.}
 #'   \item{`type`}{`"did_prop"` or `"did_mean"`.}
 #'   \item{`solved`}{Which quantity was solved for
@@ -172,7 +174,8 @@
 #'
 #' @family power analysis functions
 #' @seealso [power_prop()] for two-sample proportions, [power_mean()] for
-#'   two-sample means.
+#'   two-sample means, [overlap_model] for the overlap model applied within
+#'   each arm.
 #'
 #' @examples
 #' # DiD sample size for means. The effect is the contrast the two paths
@@ -238,8 +241,15 @@ power_did.default <- function(
   overlap_draw = c("fixed", "independent"),
   plan = NULL
 ) {
-  .plan <- .merge_plan_args(plan, power_did.default, match.call(), environment())
-  if (!is.null(.plan)) return(do.call(power_did.default, c(.plan, list(...))))
+  .plan <- .merge_plan_args(
+    plan,
+    power_did.default,
+    match.call(),
+    environment()
+  )
+  if (!is.null(.plan)) {
+    return(do.call(power_did.default, c(.plan, list(...))))
+  }
   .stop_power_df(...)
   .check_unused_dots(...)
   outcome <- match.arg(outcome)
@@ -249,7 +259,9 @@ power_did.default <- function(
       call. = FALSE
     )
   }
-  if (!is.null(sd)) var <- .resolve_var(var, sd)
+  if (!is.null(sd)) {
+    var <- .resolve_var(var, sd)
+  }
   alternative <- match.arg(alternative)
 
   treat <- .check_did_path(treat, "treat", outcome)
@@ -290,29 +302,42 @@ power_did.default <- function(
     null_count <- 1L
   }
   if (null_count != 1L) {
-    stop("leave exactly one of 'n', 'power', or 'effect' as NULL",
-         call. = FALSE)
-  }
-  if (!is.null(effect) &&
-      abs(abs(effect) - abs(effect_implied)) >
-        1e-8 * max(1, abs(effect_implied))) {
-    warning(
-      sprintf(
-        "'effect' (%g) differs from the difference-in-differences implied by 'treat' and 'control' (%g); the supplied value is used for the contrast and 'treat'/'control' only for the variance",
-        effect, abs(effect_implied)
-      ),
+    stop(
+      "leave exactly one of 'n', 'power', or 'effect' as NULL",
       call. = FALSE
     )
+  }
+  if (
+    !is.null(effect) &&
+      abs(abs(effect) - abs(effect_implied)) >
+        1e-8 * max(1, abs(effect_implied))
+  ) {
+    warning(warningCondition(
+      sprintf(
+        "'effect' (%g) differs from the difference-in-differences implied by 'treat' and 'control' (%g); the supplied value is used for the contrast and 'treat'/'control' only for the variance",
+        effect,
+        abs(effect_implied)
+      ),
+      class = "svyplan_did_effect_override"
+    ))
   }
 
   if (!is.null(n)) {
     n <- .check_power_n(n)
     n_pair <- rep_len(n, 2L) * rate
-    .check_overlap_frame(n_pair, n_pair, N_pair,
-                         .frame_overlap(overlap, overlap_draw))
+    .check_overlap_frame(
+      n_pair,
+      n_pair,
+      N_pair,
+      .frame_overlap(overlap, overlap_draw)
+    )
   }
-  if (!is.null(power)) check_proportion(power, "power")
-  if (!is.null(effect)) check_scalar(effect, "effect")
+  if (!is.null(power)) {
+    check_proportion(power, "power")
+  }
+  if (!is.null(effect)) {
+    check_scalar(effect, "effect")
+  }
   if (!is.null(power) && (is.null(n) || is.null(effect))) {
     .check_power_target(power, alpha)
   }
@@ -320,14 +345,22 @@ power_did.default <- function(
   if (outcome == "mean") {
     var_parts <- .did_var_parts(var)
     var_terms <- .did_var_terms_mean(
-      var_parts, overlap, overlap_cor, overlap_draw
+      var_parts,
+      overlap,
+      overlap_cor,
+      overlap_draw
     )
   } else {
     var_parts <- NULL
     .check_bernoulli_cor(treat, overlap_cor, overlap)
     .check_bernoulli_cor(control, overlap_cor, overlap)
     var_terms <- .did_var_terms_prop(
-      treat, control, overlap, overlap_cor, overlap_draw, N_pair
+      treat,
+      control,
+      overlap,
+      overlap_cor,
+      overlap_draw,
+      N_pair
     )
   }
 
@@ -347,10 +380,16 @@ power_did.default <- function(
     overlap_cor = overlap_cor,
     overlap_draw = overlap_draw
   )
-  if (eligibility_rate != 1) params$eligibility_rate <- eligibility_rate
-  if (eligible_per_unit != 1) params$eligible_per_unit <- eligible_per_unit
+  if (eligibility_rate != 1) {
+    params$eligibility_rate <- eligibility_rate
+  }
+  if (eligible_per_unit != 1) {
+    params$eligible_per_unit <- eligible_per_unit
+  }
 
-  if (!is.null(var_parts)) params$var <- var_parts
+  if (!is.null(var_parts)) {
+    params$var <- var_parts
+  }
 
   if (is.null(n)) {
     params$effect <- effect
@@ -359,8 +398,10 @@ power_did.default <- function(
     r <- ratio
     ## Measured against the level variances, as power_mean() does, since
     ## the change variances are what the overlap may have cancelled.
-    .check_change_variance(var_terms$change[1] / r + var_terms$change[2],
-                           sum(var_terms$level))
+    .check_change_variance(
+      var_terms$change[1] / r + var_terms$change[2],
+      sum(var_terms$level)
+    )
     power_n2 <- function(n2) {
       n_vec <- if (r == 1) c(n2, n2) else c(r * n2, n2)
       n_eff <- n_vec * rate
@@ -383,30 +424,59 @@ power_did.default <- function(
       n2 <- max(n2, 2, 2 / r)
     } else {
       n2 <- .solve_n2_from_power(
-        power, power_n2, N_pair, r, rate,
-        overlap = .frame_overlap(overlap, overlap_draw), within_arm = TRUE,
+        power,
+        power_n2,
+        N_pair,
+        r,
+        rate,
+        overlap = .frame_overlap(overlap, overlap_draw),
+        within_arm = TRUE,
         N_frame = N_frame
       )
     }
     n0 <- if (r == 1) n2 else c(r * n2, n2)
-    .check_whole_size(n0, function(whole) {
-      net <- rep_len(whole, 2L) * rate
-      .check_overlap_frame(net, net, N_pair,
-                           .frame_overlap(overlap, overlap_draw))
-    }, " per group")
+    .check_whole_size(
+      n0,
+      function(whole) {
+        net <- rep_len(whole, 2L) * rate
+        .check_overlap_frame(
+          net,
+          net,
+          N_pair,
+          .frame_overlap(overlap, overlap_draw)
+        )
+      },
+      " per group"
+    )
     achieved_power <- power_n2(n2)
 
-    .new_svyplan_power(
-      n = n0, power = achieved_power, effect = effect,
-      type = type, solved = "n", params = params
+    out <- .new_svyplan_power(
+      n = n0,
+      power = achieved_power,
+      effect = effect,
+      type = type,
+      solved = "n",
+      params = params
     )
-
+    out$power_int <- .power_did_power_core(
+      effect = effect,
+      n_eff = rep_len(.whole_count(n0), 2L) * rate,
+      var_terms = var_terms,
+      alpha = alpha,
+      N_pair = N_pair,
+      deff = deff,
+      alternative = alternative
+    )
+    out
   } else if (is.null(power)) {
     params$effect <- effect
     params$n <- n
     n_vec <- if (length(n) == 1L) c(n, n) else n
-    .check_gross_n(n_vec, N_frame,
-                   label = c("the treatment group", "the control group"))
+    .check_gross_n(
+      n_vec,
+      N_frame,
+      label = c("the treatment group", "the control group")
+    )
     n_eff <- n_vec * rate
 
     pw <- .power_did_power_core(
@@ -420,16 +490,22 @@ power_did.default <- function(
     )
 
     .new_svyplan_power(
-      n = n, power = pw, effect = effect,
-      type = type, solved = "power", params = params
+      n = n,
+      power = pw,
+      effect = effect,
+      type = type,
+      solved = "power",
+      params = params
     )
-
   } else {
     params$n <- n
     params$power <- power
     n_vec <- if (length(n) == 1L) c(n, n) else n
-    .check_gross_n(n_vec, N_frame,
-                   label = c("the treatment group", "the control group"))
+    .check_gross_n(
+      n_vec,
+      N_frame,
+      label = c("the treatment group", "the control group")
+    )
     n_eff <- n_vec * rate
 
     mde <- .power_did_mde_core(
@@ -443,8 +519,12 @@ power_did.default <- function(
     )
 
     .new_svyplan_power(
-      n = n, power = power, effect = mde,
-      type = type, solved = "mde", params = params
+      n = n,
+      power = power,
+      effect = mde,
+      type = type,
+      solved = "mde",
+      params = params
     )
   }
 }
@@ -453,8 +533,10 @@ power_did.default <- function(
 #' @noRd
 .check_did_path <- function(x, name, outcome) {
   if (!is.numeric(x) || length(x) != 2L || anyNA(x) || any(!is.finite(x))) {
-    stop(sprintf("'%s' must be a finite numeric vector of length 2", name),
-         call. = FALSE)
+    stop(
+      sprintf("'%s' must be a finite numeric vector of length 2", name),
+      call. = FALSE
+    )
   }
   if (outcome == "prop") {
     if (any(x <= 0 | x >= 1)) {
@@ -479,22 +561,19 @@ power_did.default <- function(
   if (any(var <= 0)) {
     stop("all 'var' values must be positive", call. = FALSE)
   }
-  if (length(var) == 1L) return(rep(var, 4L))
-  if (length(var) == 2L) return(c(var[1], var[1], var[2], var[2]))
+  if (length(var) == 1L) {
+    return(rep(var, 4L))
+  }
+  if (length(var) == 2L) {
+    return(c(var[1], var[1], var[2], var[2]))
+  }
   var
 }
 
 #' Per-arm variance of the before-after change
 #'
-#' Returns the per-unit variance and, alongside it, the census term the
-#' finite population correction subtracts. The overlap covariance carries a
-#' single \eqn{1/N} rather than the arm's marginal factor, so the change
-#' variance splits as \eqn{v/n - v^{census}/N}{v/n - v^census/N} with the census term the
-#' same expression at full overlap. At `overlap = 0`, the two occasions are
-#' independent populations and the census term therefore has no cross term,
-#' matching `.diff_var_fpc()`. Independent draws weight the census term by
-#' the factors of `.overlap_pop_factors()`, both rounds of an arm being the
-#' same size.
+#' The overlap covariance carries a single \eqn{1/N}, not the arm's marginal
+#' factor, as in `.diff_var_fpc()`.
 #' @keywords internal
 #' @noRd
 .did_var_pair <- function(v0, v1, overlap, overlap_cor, overlap_draw, what) {
@@ -504,7 +583,9 @@ power_did.default <- function(
     level = v0 + v1,
     change = .safe_variance(v0 + v1 - 2 * overlap * cross, what),
     census = .safe_variance(
-      f$marginal[1L] * v0 + f$marginal[2L] * v1 -
+      f$marginal[1L] *
+        v0 +
+        f$marginal[2L] * v1 -
         if (overlap > 0) 2 * f$cross * cross else 0,
       what
     )
@@ -513,44 +594,77 @@ power_did.default <- function(
 
 #' @keywords internal
 #' @noRd
-.did_var_terms_prop <- function(treat, control, overlap, overlap_cor,
-                                overlap_draw, N_pair) {
-  t0 <- treat[1]; t1 <- treat[2]
-  c0 <- control[1]; c1 <- control[2]
+.did_var_terms_prop <- function(
+  treat,
+  control,
+  overlap,
+  overlap_cor,
+  overlap_draw,
+  N_pair
+) {
+  t0 <- treat[1]
+  t1 <- treat[2]
+  c0 <- control[1]
+  c1 <- control[2]
 
   vt <- .did_var_pair(
     .bernoulli_var(t0, N_pair[1L]),
     .bernoulli_var(t1, N_pair[1L]),
-    overlap, overlap_cor, overlap_draw, "treated change variance"
+    overlap,
+    overlap_cor,
+    overlap_draw,
+    "treated change variance"
   )
   vc <- .did_var_pair(
     .bernoulli_var(c0, N_pair[2L]),
     .bernoulli_var(c1, N_pair[2L]),
-    overlap, overlap_cor, overlap_draw, "control change variance"
+    overlap,
+    overlap_cor,
+    overlap_draw,
+    "control change variance"
   )
 
-  list(change = c(vt$change, vc$change), census = c(vt$census, vc$census),
-       level = c(vt$level, vc$level))
+  list(
+    change = c(vt$change, vc$change),
+    census = c(vt$census, vc$census),
+    level = c(vt$level, vc$level)
+  )
 }
 
 #' @keywords internal
 #' @noRd
-.did_var_terms_mean <- function(var_parts, overlap, overlap_cor,
-                                overlap_draw) {
-  vt <- .did_var_pair(var_parts[1], var_parts[2], overlap, overlap_cor,
-                      overlap_draw, "treated change variance")
-  vc <- .did_var_pair(var_parts[3], var_parts[4], overlap, overlap_cor,
-                      overlap_draw, "control change variance")
+.did_var_terms_mean <- function(var_parts, overlap, overlap_cor, overlap_draw) {
+  vt <- .did_var_pair(
+    var_parts[1],
+    var_parts[2],
+    overlap,
+    overlap_cor,
+    overlap_draw,
+    "treated change variance"
+  )
+  vc <- .did_var_pair(
+    var_parts[3],
+    var_parts[4],
+    overlap,
+    overlap_cor,
+    overlap_draw,
+    "control change variance"
+  )
 
-  list(change = c(vt$change, vc$change), census = c(vt$census, vc$census),
-       level = c(vt$level, vc$level))
+  list(
+    change = c(vt$change, vc$change),
+    census = c(vt$census, vc$census),
+    level = c(vt$level, vc$level)
+  )
 }
 
 #' DiD variance with the correction applied to each arm
 #' @keywords internal
 #' @noRd
 .did_var_d <- function(n_eff, var_terms, N_pair, deff) {
-  if (length(n_eff) == 1L) n_eff <- c(n_eff, n_eff)
+  if (length(n_eff) == 1L) {
+    n_eff <- c(n_eff, n_eff)
+  }
   per_unit <- var_terms$change / n_eff
   census <- ifelse(is.infinite(N_pair), 0, var_terms$census / N_pair)
   deff * sum(per_unit - census)
@@ -559,12 +673,20 @@ power_did.default <- function(
 #' @keywords internal
 #' @noRd
 .power_did_power_core <- function(
-  effect, n_eff, var_terms, alpha, N_pair, deff, alternative
+  effect,
+  n_eff,
+  var_terms,
+  alpha,
+  N_pair,
+  deff,
+  alternative
 ) {
   z_a <- .z_alpha(alpha, alternative)
   V_d <- .did_var_d(n_eff, var_terms, N_pair, deff)
   V_d <- .safe_variance(V_d, "DiD variance")
-  if (V_d == 0) return(1)
+  if (V_d == 0) {
+    return(1)
+  }
 
   se <- sqrt(V_d)
   icc <- abs(effect)
@@ -578,10 +700,22 @@ power_did.default <- function(
 #' @keywords internal
 #' @noRd
 .power_did_mde_core <- function(
-  n_eff, power, alpha, N_pair, deff, alternative, var_terms
+  n_eff,
+  power,
+  alpha,
+  N_pair,
+  deff,
+  alternative,
+  var_terms
 ) {
   V_d <- .did_var_d(n_eff, var_terms, N_pair, deff)
   V_d <- .safe_variance(V_d, "DiD variance")
 
-  .solve_normal_mde(power, sqrt(V_d), alpha, alternative)
+  .solve_normal_mde(
+    power,
+    sqrt(V_d),
+    alpha,
+    alternative,
+    census = any(n_eff >= N_pair)
+  )
 }

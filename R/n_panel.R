@@ -403,19 +403,26 @@ n_panel <- function(
   }
 
   .panel_result(
-    tgt, n_recruit, resp_rate, retention, q, design, target_wave,
-    assurance, start, solved = "n_recruit", rotation = rotation, rot = rot,
+    tgt,
+    n_recruit,
+    resp_rate,
+    retention,
+    q,
+    design,
+    target_wave,
+    assurance,
+    start,
+    solved = "n_recruit",
+    rotation = rotation,
+    rot = rot,
     eligibility_rate = eligibility_rate
   )
 }
 
 #' The responding requirement and the estimand a panel target carries
 #'
-#' The target is an evaluator as much as a number: `$params` and `$type`
-#' are what every wave's precision is computed from. `resp_rate` is removed
-#' here rather than approximately undone later, which is exact because the
-#' `n_*` functions apply it last, after the finite population correction
-#' and after any `min_cases` floor.
+#' `resp_rate` is removed here, which is exact because the `n_*` functions apply
+#' it last, after the FPC and any `min_cases` floor.
 #' @keywords internal
 #' @noRd
 .panel_target <- function(target) {
@@ -434,13 +441,17 @@ n_panel <- function(
     stop(
       sprintf(
         "a panel target must estimate a mean, a proportion or a ratio, not '%s'%s",
-        target$type, hint
+        target$type,
+        hint
       ),
       call. = FALSE
     )
   }
-  if (!is.null(target$domains) || !is.null(target$indicators) ||
-      !is.null(target$operational)) {
+  if (
+    !is.null(target$domains) ||
+      !is.null(target$indicators) ||
+      !is.null(target$operational)
+  ) {
     stop(
       "a panel target must be a single indicator over one population; size the domains or the indicators separately and call n_panel() on each",
       call. = FALSE
@@ -479,21 +490,18 @@ n_panel <- function(
   if (isTRUE(all.equal(e, 1))) {
     return(sprintf("%s %.3g", lead, .panel_target_rate(params)))
   }
-  sprintf("response %.3g times eligibility %.3g (%.3g)",
-          params$resp_rate %||% 1, e, .panel_target_rate(params))
+  sprintf(
+    "response %.3g times eligibility %.3g (%.3g)",
+    params$resp_rate %||% 1,
+    e,
+    .panel_target_rate(params)
+  )
 }
 
 #' A recruitment response the panel names twice
 #'
-#' A target sized with its own `resp_rate` carries a gross issued count, and
-#' the panel reads it back to the responding requirement. Where the two
-#' rates agree that is invisible and unsurprising, the panel re-applying at
-#' wave 1 exactly what it removed. Where they disagree the user has named
-#' two recruitment responses and only one of them is used, which is the
-#' whole of the confusion and the whole of what is worth reporting.
-#'
-#' The condition lives here rather than at each of its two call sites so
-#' that the warning and the line `summary()` prints cannot drift apart.
+#' The condition lives here rather than at each of its two call sites so that
+#' the warning and the line `summary()` prints cannot drift apart.
 #' @keywords internal
 #' @noRd
 .panel_rate_conflict <- function(target_rr, resp_rate) {
@@ -509,27 +517,41 @@ n_panel <- function(
 #' @keywords internal
 #' @noRd
 .warn_panel_target_rate <- function(tgt, resp_rate, eligibility_rate = 1) {
-  rr <- .panel_rate_conflict(.panel_target_rate(tgt$params),
-                             resp_rate * eligibility_rate)
+  rr <- .panel_rate_conflict(
+    .panel_target_rate(tgt$params),
+    resp_rate * eligibility_rate
+  )
   population <- .panel_population_conflict(tgt, eligibility_rate)
   if (is.null(rr) && is.null(population)) {
     return(invisible(NULL))
   }
-  own <- if (eligibility_rate == 1) "'resp_rate'" else
+  own <- if (eligibility_rate == 1) {
+    "'resp_rate'"
+  } else {
     "'resp_rate' times 'eligibility_rate'"
+  }
   msg <- if (!is.null(rr)) {
     sprintf(
       "the target's own %s is not used: a panel applies its own %s (%.3g) at wave 1, and the target is read as %s responding",
-      .panel_target_rate_label(tgt$params), own, resp_rate * eligibility_rate,
+      .panel_target_rate_label(tgt$params),
+      own,
+      resp_rate * eligibility_rate,
       .fmt_count_n(round(tgt$n_target))
     )
   }
   if (!is.null(population)) {
-    msg <- paste(c(msg, sprintf(
-      "the target was sized against %s units in scope, N times its eligibility %.3g, and the panel keeps that population: its own 'eligibility_rate' (%.3g) only converts respondents to issued units",
-      .fmt_count_n(population), tgt$params[["eligibility_rate"]] %||% 1,
-      eligibility_rate
-    )), collapse = ". Also, ")
+    msg <- paste(
+      c(
+        msg,
+        sprintf(
+          "the target was sized against %s units in scope, N times its eligibility %.3g, and the panel keeps that population: its own 'eligibility_rate' (%.3g) only converts respondents to issued units",
+          .fmt_count_n(population),
+          tgt$params[["eligibility_rate"]] %||% 1,
+          eligibility_rate
+        )
+      ),
+      collapse = ". Also, "
+    )
   }
   warning(msg, call. = FALSE)
   invisible(NULL)
@@ -579,8 +601,14 @@ n_panel <- function(
 .panel_q <- function(resp_rate, retention, eligibility_rate = 1) {
   check_resp_rate(resp_rate)
   check_resp_rate(eligibility_rate, "eligibility_rate")
-  if (!is.numeric(retention) || length(retention) < 1L || anyNA(retention) ||
-      !all(is.finite(retention)) || any(retention <= 0) || any(retention > 1)) {
+  if (
+    !is.numeric(retention) ||
+      length(retention) < 1L ||
+      anyNA(retention) ||
+      !all(is.finite(retention)) ||
+      any(retention <= 0) ||
+      any(retention > 1)
+  ) {
     stop(
       "'retention' must give one conditional retention per wave transition, each in (0, 1]",
       call. = FALSE
@@ -621,9 +649,14 @@ n_panel <- function(
   if (is.null(target_wave)) {
     return(k)
   }
-  if (!is.numeric(target_wave) || length(target_wave) != 1L ||
-      is.na(target_wave) || target_wave != trunc(target_wave) ||
-      target_wave < 1 || target_wave > k) {
+  if (
+    !is.numeric(target_wave) ||
+      length(target_wave) != 1L ||
+      is.na(target_wave) ||
+      target_wave != trunc(target_wave) ||
+      target_wave < 1 ||
+      target_wave > k
+  ) {
     stop(
       sprintf("'target_wave' must be a whole number in 1:%d", k),
       call. = FALSE
@@ -634,20 +667,19 @@ n_panel <- function(
 
 #' The start a rotating design is brought up on
 #'
-#' `NULL` is not "no start-up": every rotating design has one. It means the
-#' start-up is not being planned here, which is the contract every result had
-#' before this argument existed, so the default leaves them untouched.
-#'
-#' A fixed panel recruits one cohort and reaches its own size at its first
-#' wave, so there is nothing for this to select between.
+#' `NULL` means the start-up is not planned here, not that the design has none.
 #' @keywords internal
 #' @noRd
 .check_panel_start <- function(start, design) {
   if (is.null(start)) {
     return(NULL)
   }
-  if (!is.character(start) || length(start) != 1L || is.na(start) ||
-      !start %in% c("gradual", "immediate")) {
+  if (
+    !is.character(start) ||
+      length(start) != 1L ||
+      is.na(start) ||
+      !start %in% c("gradual", "immediate")
+  ) {
     stop(
       "'start' must be \"gradual\", \"immediate\" or NULL",
       call. = FALSE
@@ -693,7 +725,10 @@ n_panel <- function(
     stop(
       sprintf(
         "the rotation interviews a unit %d times over its %d-period life, so 'retention' takes %d values, one per interview transition; it has %d",
-        visits, length(w), visits - 1L, k - 1L
+        visits,
+        length(w),
+        visits - 1L,
+        k - 1L
       ),
       call. = FALSE
     )
@@ -707,8 +742,13 @@ n_panel <- function(
   if (is.null(assurance)) {
     return(NULL)
   }
-  if (!is.numeric(assurance) || length(assurance) != 1L || is.na(assurance) ||
-      assurance <= 0 || assurance >= 1) {
+  if (
+    !is.numeric(assurance) ||
+      length(assurance) != 1L ||
+      is.na(assurance) ||
+      assurance <= 0 ||
+      assurance >= 1
+  ) {
     stop("'assurance' must be a probability in (0, 1)", call. = FALSE)
   }
   assurance
@@ -729,17 +769,23 @@ n_panel <- function(
   msg <- if (identical(design, "fixed")) {
     sprintf(
       "the cohort would have to issue %s units, more than the population of %s; the target is out of reach at that wave under this retention",
-      round(n_units, 1), N
+      round(n_units, 1),
+      N
     )
   } else if (visits == k) {
     sprintf(
       "the %d cohorts alive at one period would hold %s units, more than the population of %s",
-      k, round(n_units, 1), N
+      k,
+      round(n_units, 1),
+      N
     )
   } else {
     sprintf(
       "the %d cohorts held at one period, %d of them in sample, would hold %s units, more than the population of %s",
-      k, visits, round(n_units, 1), N
+      k,
+      visits,
+      round(n_units, 1),
+      N
     )
   }
   stop(msg, call. = FALSE)
@@ -752,21 +798,20 @@ n_panel <- function(
 #' @keywords internal
 #' @noRd
 .panel_units <- function(n_recruit, design, k) {
-  if (identical(design, "fixed")) .whole_count(n_recruit) else k * .whole_count(n_recruit)
+  if (identical(design, "fixed")) {
+    .whole_count(n_recruit)
+  } else {
+    k * .whole_count(n_recruit)
+  }
 }
 
 #' Report a whole-unit design a continuous one fits inside
 #'
-#' The continuous plan is checked against the frame before this, and clears
-#' it. Rounding up to whole units can still not fit, by as much as one unit
-#' per live cohort, and the number a planner would field is the rounded one.
-#' Reported rather than refused: the plan the object stores is feasible, and
-#' the remedy is either a design decision (cohorts of unequal size, which
-#' this function does not describe) or a smaller target.
+#' This is a warning, not an error, because the stored continuous plan is
+#' feasible.
 #' @keywords internal
 #' @noRd
-.warn_panel_whole_units <- function(n_recruit, N, design, k,
-                                    gapped = FALSE) {
+.warn_panel_whole_units <- function(n_recruit, N, design, k, gapped = FALSE) {
   if (!is.finite(N)) {
     return(invisible(TRUE))
   }
@@ -777,9 +822,12 @@ n_panel <- function(
   warning(
     sprintf(
       "the whole-unit design %s against a population of %s, though the continuous design of %s fits; equal cohorts cannot be fielded at this size",
-      sprintf(if (gapped) "holds %s units" else "puts %s units in sample",
-              .fmt_count_n(units)),
-      .fmt_count_n(N), format(round(n_recruit, 1))
+      sprintf(
+        if (gapped) "holds %s units" else "puts %s units in sample",
+        .fmt_count_n(units)
+      ),
+      .fmt_count_n(N),
+      format(round(n_recruit, 1))
     ),
     call. = FALSE
   )
@@ -788,15 +836,11 @@ n_panel <- function(
 
 #' Report an assurance level a finite population cannot deliver
 #'
-#' A separate message from the one above, and a different situation: there the
-#' continuous plan fits and only its rounding does not, while here no design
-#' inside the frame reaches the target that often. Saying "though the
-#' continuous assured design fits" of a figure that exceeds `N` would
-#' contradict itself.
+#' This message stays apart from the whole-unit one, since here no design inside
+#' the frame reaches the target that often.
 #' @keywords internal
 #' @noRd
-.warn_panel_assurance <- function(n_assured, N, design, k,
-                                 gapped = FALSE) {
+.warn_panel_assurance <- function(n_assured, N, design, k, gapped = FALSE) {
   if (!is.finite(N)) {
     return(invisible(TRUE))
   }
@@ -804,14 +848,24 @@ n_panel <- function(
   if (units <= N) {
     return(invisible(TRUE))
   }
-  warning(
+  .warn_assurance_beyond(units, N, if (gapped) "held" else "in sample")
+}
+
+#' Warn that an assurance level asks for more units than the frame holds
+#'
+#' Returns `FALSE` invisibly, the value of `assured_feasible`.
+#' @keywords internal
+#' @noRd
+.warn_assurance_beyond <- function(units, N, where) {
+  warning(warningCondition(
     sprintf(
       "the requested assurance would take %s units %s, more than the population of %s; the level is unattainable, and no size inside the frame reaches the target that often",
-      .fmt_count_n(units), if (gapped) "held" else "in sample",
+      .fmt_count_n(units),
+      where,
       .fmt_count_n(N)
     ),
-    call. = FALSE
-  )
+    class = "svyplan_assurance_unattainable"
+  ))
   invisible(FALSE)
 }
 
@@ -831,7 +885,8 @@ n_panel <- function(
   warning(
     sprintf(
       "wave%s %s expect%s less than one respondent (%s); the precision reported there describes a sample the design does not field",
-      if (length(thin) > 1L) "s" else "", paste(thin, collapse = ", "),
+      if (length(thin) > 1L) "s" else "",
+      paste(thin, collapse = ", "),
       if (length(thin) > 1L) "" else "s",
       paste(sprintf("%.3g", n_wave[thin]), collapse = ", ")
     ),
@@ -842,11 +897,8 @@ n_panel <- function(
 
 #' Refuse an assurance the target's yield leaves undetermined
 #'
-#' The assured recruitment is a binomial in responding sampled units. A
-#' mean number of eligible units per sampled unit does not give the
-#' distribution of eligible respondents, so no probability of reaching the
-#' target follows from it. One eligible unit or none, independently, is the
-#' panel's `eligibility_rate`, which the binomial does carry.
+#' A mean count of eligible units per sampled unit gives no distribution of
+#' eligible respondents, so no assurance follows from it.
 #' @keywords internal
 #' @noRd
 .check_panel_assurance_yield <- function(assurance, params) {
@@ -870,15 +922,30 @@ n_panel <- function(
 #' same arithmetic on the same rates.
 #' @keywords internal
 #' @noRd
-.panel_result <- function(tgt, n_recruit, resp_rate, retention, q, design,
-                          target_wave, assurance, start = NULL,
-                          solved = NULL, rotation = NULL, rot = NULL,
-                          eligibility_rate = 1) {
+.panel_result <- function(
+  tgt,
+  n_recruit,
+  resp_rate,
+  retention,
+  q,
+  design,
+  target_wave,
+  assurance,
+  start = NULL,
+  solved = NULL,
+  rotation = NULL,
+  rot = NULL,
+  eligibility_rate = 1
+) {
   k <- length(q)
   tgt$eligibility_rate <- eligibility_rate
   .check_panel_assurance_yield(assurance, tgt$params)
-  if (!is.numeric(n_recruit) || length(n_recruit) != 1L ||
-      !is.finite(n_recruit) || n_recruit <= 0) {
+  if (
+    !is.numeric(n_recruit) ||
+      length(n_recruit) != 1L ||
+      !is.finite(n_recruit) ||
+      n_recruit <= 0
+  ) {
     stop("'n_recruit' must be a single positive size", call. = FALSE)
   }
   life <- if (identical(design, "fixed")) k else length(rot)
@@ -890,7 +957,11 @@ n_panel <- function(
 
   n_wave <- n_recruit * q
   .warn_panel_empty_waves(n_wave)
-  .check_panel_eligible_frame(n_wave, tgt, eligibility_rate)
+  counts <- setNames(n_wave, sprintf("wave %d", seq_along(n_wave)))
+  if (!identical(design, "fixed")) {
+    counts <- c(counts, `rotating equilibrium` = sum(n_wave))
+  }
+  .check_panel_eligible_frame(counts, tgt, eligibility_rate)
   prec <- lapply(n_wave, function(m) .panel_prec_at(tgt, m))
   loss <- c(1, q[-k]) - q
   total_loss <- 1 - q[[k]]
@@ -905,12 +976,11 @@ n_panel <- function(
     moe = vapply(prec, function(z) z$moe, numeric(1L)),
     cv = vapply(prec, function(z) z$cv, numeric(1L))
   )
-  # Present for a proportion only, as `expected_cases` is on every other
-  # result: it is where a min_cases floor can be read wave by wave, and the
-  # waves past the target one are the place it stops holding.
   if (identical(tgt$type, "proportion")) {
     waves$expected_cases <- vapply(
-      prec, function(z) z$expected_cases %||% NA_real_, numeric(1L)
+      prec,
+      function(z) z$expected_cases %||% NA_real_,
+      numeric(1L)
     )
   }
 
@@ -931,7 +1001,11 @@ n_panel <- function(
     }
     # Recorded, not warned: a warning does not survive into the object.
     assured_feasible <- .warn_panel_assurance(
-      assured, tgt$N, design, life, gapped
+      assured,
+      tgt$N,
+      design,
+      life,
+      gapped
     )
     assured
   }
@@ -947,7 +1021,9 @@ n_panel <- function(
     target_wave = target_wave,
     assurance = assurance
   )
-  if (eligibility_rate != 1) params$eligibility_rate <- eligibility_rate
+  if (eligibility_rate != 1) {
+    params$eligibility_rate <- eligibility_rate
+  }
   # Assigning NULL removes the element, so these lines are both branches.
   params$start <- start
   params$rotation <- rotation
@@ -979,7 +1055,9 @@ n_panel <- function(
   m <- numeric(k)
   for (co in cohorts) {
     stage <- t - co$entry + 1L
-    if (stage < 1L || stage > length(co$w) || co$w[[stage]] <= 0) next
+    if (stage < 1L || stage > length(co$w) || co$w[[stage]] <= 0) {
+      next
+    }
     v <- sum(co$w[seq_len(stage)] > 0)
     m[[v]] <- m[[v]] + 1
   }
@@ -1003,11 +1081,18 @@ n_panel <- function(
 
   n_in_sample <- vapply(cohorts, function(m) n_recruit * sum(m), numeric(1L))
   n_resp <- vapply(cohorts, function(m) n_recruit * sum(m * q), numeric(1L))
+  .check_panel_eligible_frame(
+    setNames(n_resp, sprintf("start-up period %d", periods)),
+    tgt,
+    tgt$eligibility_rate %||% 1
+  )
   prec <- lapply(n_resp, function(m) .panel_prec_at(tgt, m))
   # an immediate start selects the whole design at its first period, and
   # one cohort a period after that
   entering <- rep(1, life + 1L)
-  if (identical(start, "immediate")) entering[[1L]] <- life
+  if (identical(start, "immediate")) {
+    entering[[1L]] <- life
+  }
 
   by_period <- data.frame(
     period = periods,
@@ -1022,22 +1107,27 @@ n_panel <- function(
   )
   if (identical(tgt$type, "proportion")) {
     by_period$expected_cases <- vapply(
-      prec, function(z) z$expected_cases %||% NA_real_, numeric(1L)
+      prec,
+      function(z) z$expected_cases %||% NA_real_,
+      numeric(1L)
     )
   }
 
   # Long, not one column per visit: the visits present vary by period, so
   # columns would be mostly empty and their count would follow the life.
-  visits <- do.call(rbind, lapply(periods, function(t) {
-    m <- cohorts[[t]]
-    v <- which(m > 0)
-    data.frame(
-      period = t,
-      visit = v,
-      n_issued = n_recruit * m[v],
-      n_resp = n_recruit * m[v] * q[v]
-    )
-  }))
+  visits <- do.call(
+    rbind,
+    lapply(periods, function(t) {
+      m <- cohorts[[t]]
+      v <- which(m > 0)
+      data.frame(
+        period = t,
+        visit = v,
+        n_issued = n_recruit * m[v],
+        n_resp = n_recruit * m[v] * q[v]
+      )
+    })
+  )
   rownames(visits) <- NULL
 
   list(periods = by_period, period_visits = visits)
@@ -1045,12 +1135,8 @@ n_panel <- function(
 
 #' Precision of the embedded estimand at a responding count
 #'
-#' The target's own precision statement is not an input to its evaluator.
-#' `cv` and `rmoe` are formals of [prec_mean()] and [prec_prop()] with a
-#' different meaning there, solving for the estimand rather than stating a
-#' target, so passing a stored target through would silently reverse the
-#' direction. Those, and the two arguments the panel sets itself, are the
-#' only ones dropped: everything else the target validated is carried.
+#' A stored `cv` or `rmoe` is dropped, since in [prec_mean()] and [prec_prop()]
+#' they solve for the estimand and would reverse the direction.
 #' @keywords internal
 #' @noRd
 .panel_prec_at <- function(tgt, n_resp) {
@@ -1078,13 +1164,8 @@ n_panel <- function(
 
 #' Entrants per period whose pooled respondents clear a target
 #'
-#' At equilibrium the respondents at one period are
-#' \eqn{\sum_s \mathrm{Binomial}(m, q_s)}{sum_s Binomial(m, q_s)} over the live cohorts, whose
-#' cumulative response probabilities differ, so this is Poisson-binomial and
-#' not \eqn{\mathrm{Binomial}(km, \bar{q})}{Binomial(km, qbar)}. The distribution is assembled
-#' exactly, one convolution per cohort, and its tail is monotone in the entrants \eqn{m},
-#' so the smallest sufficient \eqn{m} is bracketed by doubling and then
-#' bisected.
+#' The respondents over the live cohorts are Poisson-binomial, not `Binomial(k
+#' m, qbar)`, as the cohorts' response probabilities differ.
 #' @keywords internal
 #' @noRd
 .panel_assure_rotating <- function(need, q, level) {
@@ -1135,18 +1216,25 @@ n_panel <- function(
 #' its own can exceed.
 #' @keywords internal
 #' @noRd
-.check_panel_eligible_frame <- function(n_wave, tgt, eligibility_rate) {
+.check_panel_eligible_frame <- function(counts, tgt, eligibility_rate) {
   N <- tgt$N
   if (is.null(N) || !is.finite(N)) {
     return(invisible(TRUE))
   }
   target_elig <- tgt$params[["eligibility_rate"]] %||% 1
   room <- N * target_elig
-  if (max(n_wave) > room * (1 + 1e-9)) {
+  over <- which(counts > room * (1 + 1e-9))
+  if (length(over)) {
+    i <- over[which.max(counts[over])]
     stop(
       sprintf(
-        "the panel's first wave holds %.1f respondents, more than the %g eligible units the target describes (N = %g at its eligibility_rate = %g). The panel's eligibility_rate is %g. Give both the same rate, or raise 'N'",
-        max(n_wave), room, N, target_elig, eligibility_rate
+        "the panel's %s holds %.1f respondents, more than the %g eligible units the target describes (N = %g at its eligibility_rate = %g). The panel's eligibility_rate is %g. Give both the same rate, or raise 'N'",
+        names(counts)[i],
+        counts[[i]],
+        room,
+        N,
+        target_elig,
+        eligibility_rate
       ),
       call. = FALSE
     )

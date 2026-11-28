@@ -55,9 +55,10 @@
 #'   counts. A free-take fit uses its stored whole takes with explicit `n`.
 #' * For a register fit, `prec_alloc_joint(fit)` assesses the stored whole
 #'   field design, including its certainty split, remainder draw, and
-#'   per-PSU takes. Supplying `n`, `frame`, `psu`, `certainty_cutoff`, or
-#'   `n_psu_per_zone` reconstructs the assessment. A raw `frame` with `psu`
-#'   needs explicit totals and a fixed `take_2` in the frame.
+#'   per-PSU takes, and so does `n = fit$detail$n_int`, as on the other
+#'   fits. Any other `n`, or a supplied `frame`, `psu`, `certainty_cutoff`,
+#'   or `n_psu_per_zone`, reconstructs the assessment. A raw `frame` with
+#'   `psu` needs explicit totals and a fixed `take_2` in the frame.
 #'
 #' Pass an assessment to [predict.svyplan()] to vary assumptions such as
 #' response, variance, or cost. Leave `n` out of the scenario grid to hold the
@@ -154,9 +155,16 @@ prec_alloc_joint.default <- function(
   .check_register_args(certainty_cutoff, n_psu_per_zone, frame, psu)
   .check_eligible_scope(eligible_per_unit, frame, measures, psu)
   .refuse_joint_argument_beside_columns(
-    frame, measures, targets, objective, alpha, df,
-    resp_rate = resp_rate, deff = deff,
-    eligibility_rate = eligibility_rate, eligible_per_unit = eligible_per_unit
+    frame,
+    measures,
+    targets,
+    objective,
+    alpha,
+    df,
+    resp_rate = resp_rate,
+    deff = deff,
+    eligibility_rate = eligibility_rate,
+    eligible_per_unit = eligible_per_unit
   )
   fpc <- match.arg(fpc)
   objective_rule <- match.arg(objective_rule)
@@ -180,8 +188,7 @@ prec_alloc_joint.default <- function(
   min_n_stratum <- .resolve_min_n_stratum(min_n_stratum, frame)
   .alloc_refuse_step(frame, "joint constrained allocation")
   if (!is.null(min_n_domain) && !is.null(psu)) {
-    stop("joint 'min_n_domain' is available for element frames",
-         call. = FALSE)
+    stop("joint 'min_n_domain' is available for element frames", call. = FALSE)
   }
 
   if (!is.null(psu)) {
@@ -249,9 +256,14 @@ prec_alloc_joint.svyplan_alloc_joint <- function(frame, ...) {
   take <- .alloc_take_override(p$frame, dots, isTRUE(p$stages > 1L))
   given <- function(nm) if (nm %in% names(dots)) dots[[nm]] else p[[nm]]
   .refuse_joint_argument_beside_columns(
-    given("frame"), given("measures"), given("targets"), given("objective"),
-    given("alpha"), given("df"),
-    resp_rate = given("resp_rate"), deff = given("deff"),
+    given("frame"),
+    given("measures"),
+    given("targets"),
+    given("objective"),
+    given("alpha"),
+    given("df"),
+    resp_rate = given("resp_rate"),
+    deff = given("deff"),
     eligibility_rate = given("eligibility_rate"),
     eligible_per_unit = given("eligible_per_unit")
   )
@@ -263,15 +275,26 @@ prec_alloc_joint.svyplan_alloc_joint <- function(frame, ...) {
     (is.null(dot_names) || any(!nzchar(dot_names)) || "n" %in% dot_names)
   if (!is.null(p$psu)) {
     design <- c("n", "frame", "psu", "certainty_cutoff", "n_psu_per_zone")
-    if (!n_explicit && !any(dot_names %in% design)) {
-      .roundtrip_args(list(), dots, .prec_alloc_psu)
-      return(.prec_alloc_psu_design(obj, dots))
+    stored_n <- "n" %in%
+      dot_names &&
+      identical(
+        unname(as.numeric(dots$n)),
+        unname(as.numeric(obj$detail$n_int))
+      )
+    if (
+      (!n_explicit || stored_n) &&
+        !any(setdiff(dot_names, "n") %in% design)
+    ) {
+      rest <- dots[setdiff(dot_names, "n")]
+      .roundtrip_args(list(), rest, .prec_alloc_psu)
+      return(.prec_alloc_psu_design(obj, rest))
     }
     if (isTRUE(p$free_take) && !("frame" %in% dot_names)) {
       p$frame$take_2 <- obj$detail$take_2_int
-      p$frame <- p$frame[, setdiff(names(p$frame),
-                                   c("take_2_min", "take_2_max", "take_2_step")),
-                         drop = FALSE]
+      p$frame <- p$frame[,
+        setdiff(names(p$frame), c("take_2_min", "take_2_max", "take_2_step")),
+        drop = FALSE
+      ]
     }
     held <- p$psu
     held$certainty <- obj$psu$certainty
@@ -298,7 +321,9 @@ prec_alloc_joint.svyplan_alloc_joint <- function(frame, ...) {
       .prec_alloc_psu,
       .roundtrip_args(args, dots, .prec_alloc_psu)
     )
-    if (!("psu" %in% dot_names)) out$params$psu <- p$psu
+    if (!("psu" %in% dot_names)) {
+      out$params$psu <- p$psu
+    }
     out$params$control <- p[["control"]]
     return(out)
   }
@@ -333,9 +358,10 @@ prec_alloc_joint.svyplan_alloc_joint <- function(frame, ...) {
       return(out)
     }
     p$frame$take_2 <- obj$detail$take_2_int
-    p$frame <- p$frame[, setdiff(names(p$frame),
-                                 c("take_2_min", "take_2_max", "take_2_step")),
-                       drop = FALSE]
+    p$frame <- p$frame[,
+      setdiff(names(p$frame), c("take_2_min", "take_2_max", "take_2_step")),
+      drop = FALSE
+    ]
   }
   args <- list(
     frame = p$frame,

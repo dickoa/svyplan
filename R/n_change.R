@@ -64,6 +64,13 @@
 #'   found occupied, in (0, 1\]. Default 1. It applies to both occasions, and
 #'   with a finite `N` the population in scope is `N * eligibility_rate`. See
 #'   the nonresponse section of [svyplan-package].
+#' @param eligible_per_unit Eligible units per sampled unit, a positive
+#'   number, default 1, such as women aged 15 to 49 per household, and it can
+#'   exceed 1. It applies to both occasions. `n` and `N` stay in sampled
+#'   units, while the precision is computed on the eligible respondents out
+#'   of `N * eligibility_rate * eligible_per_unit` eligible units. Above 1,
+#'   `deff` must carry the correlation among the eligible units of one
+#'   sampled unit. See the section on eligible units in [n_prop()].
 #' @param ratio Size of the first occasion relative to the second, so
 #'   `ratio = 2` sizes a large baseline against a smaller follow-up. Default
 #'   1, equal occasions, which returns a single size. Because `overlap` is
@@ -90,7 +97,7 @@
 #'   for a fixed count drawn with the rest of each occasion's sample, or
 #'   `"independent"` for a retained panel topped up on each occasion by a
 #'   fresh sample drawn independently of it from the whole frame. See
-#'   [prec_change()] for the variance under each.
+#'   [overlap_model] for the variance under each.
 #' @param df Degrees of freedom of the variance estimator the planned design
 #'   will have, typically sampled PSUs minus strata, and available from
 #'   [design_df()]. It switches the interval quantile from normal to t.
@@ -116,7 +123,10 @@
 #'     `cv`, or `rmoe` was the target. Dispersion is always stored as `var`,
 #'     a pair, and `p` is kept as well when the proportion scale was used.
 #'     A ratio keeps `r`, its three moments and the `unit_relvar` of each
-#'     occasion, `var` then being the variance of its linearized variable.}
+#'     occasion, `var` then being the variance of its linearized variable.
+#'     `overlap_share` is the variance at `n` as a share of the variance of
+#'     two independent samples of that size, finite-population terms
+#'     included.}
 #' }
 #'
 #' @details
@@ -132,6 +142,10 @@
 #' covariance it induces is subtracted in a difference and added in a sum. A
 #' design serving more than one of the three takes the largest of the three
 #' requirements, since none dominates.
+#'
+#' The estimate of change is the difference of the two occasion estimates,
+#' each from its own occasion's sample. Composite estimators, which also
+#' carry forward an earlier occasion's estimate, are out of scope.
 #'
 #' The change variance is \eqn{A/n_2 + B} in the net second-occasion size,
 #' where
@@ -180,22 +194,26 @@
 #' At positive overlap, the two responding samples must fit their shared
 #' finite population. A target whose required sizes violate
 #' `n1_net + n2_net - overlap * n1_net <= N` is unattainable at the stated
-#' overlap, even if each individual sample fits, and so is one whose whole
-#' size `ceiling(n)` breaks the bound. Increase overlap or relax the
-#' precision target. See [prec_change()] for the variance and bound.
+#' overlap, even if each individual sample fits. The whole sizes are the
+#' smallest whole pair that reaches the target and fits the frame, which
+#' can sit below the rounded-up sizes, and a target no such pair reaches
+#' is unattainable too. Increase overlap or relax the precision target.
+#' See [prec_change()] for the variance and bound.
 #'
 #' Two boundaries are worth knowing before reading a result. Full overlap
 #' with unit correlation at equal sizes and variances leaves the change with
 #' no sampling variance at all, since the same units are measured twice, so no
 #' size is identified and the function says so rather than returning zero.
 #'
-#' At a finite `N` with equal occasions and full response, the requirement
-#' rises toward `N` but never past it, because two censuses of one
-#' population measure the change exactly. Every target is attainable there,
-#' and a demanding one simply returns a near-census. Unequal occasions or a
-#' response rate below 1 remove that guarantee, since the size released is
-#' then larger than the sample carrying the precision, and a target beyond
-#' reach is reported as unattainable.
+#' At a finite `N` with equal occasions and full response, at zero or full
+#' overlap, the requirement rises toward `N` but never past it, because two
+#' censuses of one population measure the change exactly. Every target is
+#' attainable there, and a demanding one simply returns a near-census.
+#' Between the two, the union of the samples, `(2 - overlap) * n`, must
+#' still fit in `N`, so a demanding target can be unattainable. Unequal
+#' occasions or a response rate below 1 remove the guarantee at any
+#' overlap, since the size released is then larger than the sample carrying
+#' the precision, and a target beyond reach is reported as unattainable.
 #'
 #' ## Sizing for a change, a level, or an average
 #'
@@ -283,6 +301,7 @@ n_change.default <- function(
   deff = 1,
   resp_rate = 1,
   eligibility_rate = 1,
+  eligible_per_unit = 1,
   ratio = 1,
   overlap = 0,
   overlap_cor = 0,
@@ -297,17 +316,26 @@ n_change.default <- function(
   .check_unused_dots(...)
   check_resp_rate(eligibility_rate, "eligibility_rate")
   N_frame <- .check_power_N(N)
-  check_eligible_population(N_frame, 1, eligibility_rate,
-                            label = "N * eligibility_rate")
-  N_pair <- N_frame * eligibility_rate
-  inputs <- .change_inputs(var, sd, p, change, N_pair, r, cv_num, cv_den,
-                           component_cor)
+  check_eligible_per_unit(eligible_per_unit)
+  check_eligible_population(N_frame, eligible_per_unit, eligibility_rate)
+  N_pair <- N_frame * eligibility_rate * eligible_per_unit
+  inputs <- .change_inputs(
+    var,
+    sd,
+    p,
+    change,
+    N_pair,
+    r,
+    cv_num,
+    cv_den,
+    component_cor
+  )
   s <- inputs$scale
   check_precision(moe, cv, rmoe)
   check_alpha(alpha)
   check_deff(deff)
   check_resp_rate(resp_rate)
-  rate <- resp_rate * eligibility_rate
+  rate <- resp_rate * eligibility_rate * eligible_per_unit
   check_scalar(ratio, "ratio")
   check_overlap(overlap)
   check_overlap_cor(overlap_cor)
@@ -315,7 +343,9 @@ n_change.default <- function(
   .check_overlap_N(overlap, N_pair)
   .check_overlap_n(overlap, ratio = ratio)
   .check_bernoulli_cor(inputs$p, overlap_cor, overlap)
-  if (!is.null(df)) check_df(df)
+  if (!is.null(df)) {
+    check_df(df)
+  }
 
   q <- .q_alpha(alpha, df)
   if (!is.null(cv)) {
@@ -345,28 +375,85 @@ n_change.default <- function(
   }
 
   n <- .n_change_from_se(
-    target_se, inputs$var_pair, N_pair, deff, rate,
-    ratio, overlap, overlap_cor, overlap_draw
+    target_se,
+    inputs$var_pair,
+    N_pair,
+    deff,
+    rate,
+    ratio,
+    overlap,
+    overlap_cor,
+    overlap_draw
   )
   solved <- n
   n <- .census_size(n, if (length(n) == 1L) min(N_frame) else N_frame)
 
   n_vec <- if (length(n) == 1L) c(n, n) else n
-  .check_attainable(n_vec[1L], N_frame[1L], resp_rate, eligibility_rate)
-  .check_attainable(n_vec[2L], N_frame[2L], resp_rate, eligibility_rate)
-  .check_whole_size(n, function(whole) {
-    net <- rep_len(whole, 2L) * rate
-    .check_overlap_frame(net[1L], net[2L], N_pair[1L],
-                         .frame_overlap(overlap, overlap_draw))
-  }, " per occasion")
-
-  prec <- .prec_engine_change(
-    n, inputs$var_pair, inputs$change, N_pair, deff, rate,
-    overlap, overlap_cor, overlap_draw, alpha, df
+  .check_attainable(
+    n_vec[1L],
+    N_frame[1L],
+    resp_rate,
+    eligibility_rate,
+    eligible_per_unit
   )
-  # The inversion is closed form on n <= N, so a mismatch here means the
-  # linear form and the variance it inverts have drifted apart, not that
-  # the inputs were unusual.
+  .check_attainable(
+    n_vec[2L],
+    N_frame[2L],
+    resp_rate,
+    eligibility_rate,
+    eligible_per_unit
+  )
+  prec <- .prec_engine_change(
+    n,
+    inputs$var_pair,
+    inputs$change,
+    N_pair,
+    deff,
+    rate,
+    overlap,
+    overlap_cor,
+    overlap_draw,
+    alpha,
+    df
+  )
+  meets <- function(pair) {
+    pr <- tryCatch(
+      .prec_engine_change(
+        pair,
+        inputs$var_pair,
+        inputs$change,
+        N_pair,
+        deff,
+        rate,
+        overlap,
+        overlap_cor,
+        overlap_draw,
+        alpha,
+        df
+      ),
+      error = function(e) NULL
+    )
+    !is.null(pr) && pr$se <= target_se * (1 + 1e-9)
+  }
+  fits <- function(whole) {
+    .check_gross_n(
+      whole,
+      N_frame,
+      label = c("occasion 1", "occasion 2"),
+      whole = TRUE
+    )
+    .check_overlap_n(overlap, n = whole)
+    net <- rep_len(whole, 2L) * rate
+    .check_overlap_frame(
+      net[1L],
+      net[2L],
+      N_pair[1L],
+      .frame_overlap(overlap, overlap_draw)
+    )
+  }
+  whole <- .whole_pair(n, overlap, meets, fits, " per occasion", N_frame)
+  .check_whole_size(n, fits, " per occasion", whole = whole)
+
   ## A size snapped to the census beats the target rather than meeting it.
   snapped <- any(n != solved)
   off <- if (snapped) prec$se - target_se else abs(prec$se - target_se)
@@ -389,10 +476,30 @@ n_change.default <- function(
     overlap_draw = overlap_draw,
     df = df
   )
-  if (eligibility_rate != 1) params$eligibility_rate <- eligibility_rate
-  if (!is.null(inputs$p)) params$p <- inputs$p
+  if (eligibility_rate != 1) {
+    params$eligibility_rate <- eligibility_rate
+  }
+  if (eligible_per_unit != 1) {
+    params$eligible_per_unit <- eligible_per_unit
+  }
+  if (!is.null(inputs$p)) {
+    params$p <- inputs$p
+  }
   params <- .add_ratio_params(params, inputs$ratio)
-  if (!is.null(inputs$change)) params$change <- inputs$change_stored
+  if (!is.null(inputs$change)) {
+    params$change <- inputs$change_stored
+  }
+  params$overlap_share <- .change_overlap_share(
+    prec,
+    n,
+    inputs,
+    N_pair,
+    deff,
+    rate,
+    overlap_draw,
+    alpha,
+    df
+  )
   if (!is.null(moe)) {
     params$moe <- moe
   } else if (!is.null(rmoe)) {
@@ -401,7 +508,7 @@ n_change.default <- function(
     params$cv <- cv
   }
 
-  .new_svyplan_n(
+  out <- .new_svyplan_n(
     n = n,
     type = "change",
     params = params,
@@ -409,37 +516,47 @@ n_change.default <- function(
     moe = prec$moe * s,
     cv = prec$cv
   )
+  if (length(n) == 2L) {
+    out$n_int <- whole
+  }
+  out
 }
 
 #' @rdname n_change
 #' @export
-n_change.svyplan_prec <- function(var, ..., moe = NULL, cv = NULL,
-                                  rmoe = NULL) {
+n_change.svyplan_prec <- function(
+  var,
+  ...,
+  moe = NULL,
+  cv = NULL,
+  rmoe = NULL
+) {
   x <- var
   if (x$type != "change") {
     stop("n_change requires a svyplan_prec of type 'change'", call. = FALSE)
   }
   par <- x$params
-  # The achieved margin of error is the implied target, but only when the
-  # caller named none of the three: restoring it alongside an override
-  # would send two targets into a function that takes one.
   if (is.null(moe) && is.null(cv) && is.null(rmoe)) {
     moe <- x$moe
   }
-  args <- c(.repeated_scale_args(par, "change"), list(
-    moe = moe,
-    cv = cv,
-    rmoe = rmoe,
-    alpha = par$alpha,
-    N = par$N,
-    deff = par$deff,
-    resp_rate = par$resp_rate,
-    eligibility_rate = par[["eligibility_rate"]] %||% 1,
-    ratio = if (length(par$n) == 2L) par$n[1L] / par$n[2L] else 1,
-    overlap = par$overlap,
-    overlap_cor = par$overlap_cor,
-    overlap_draw = par$overlap_draw,
-    df = par$df
-  ))
+  args <- c(
+    .repeated_scale_args(par, "change"),
+    list(
+      moe = moe,
+      cv = cv,
+      rmoe = rmoe,
+      alpha = par$alpha,
+      N = par$N,
+      deff = par$deff,
+      resp_rate = par$resp_rate,
+      eligibility_rate = par[["eligibility_rate"]] %||% 1,
+      eligible_per_unit = par[["eligible_per_unit"]] %||% 1,
+      ratio = if (length(par$n) == 2L) par$n[1L] / par$n[2L] else 1,
+      overlap = par$overlap,
+      overlap_cor = par$overlap_cor,
+      overlap_draw = par$overlap_draw,
+      df = par$df
+    )
+  )
   do.call(n_change.default, .roundtrip_args(args, list(...), n_change.default))
 }

@@ -42,7 +42,10 @@
 #' `as.integer(x)` then stops with an error of class `svyplan_count_range`.
 #' `x$operational$n` keeps such a field count as a double. `as.double(x)`
 #' returns the continuous counterpart of the same shape. For `svyplan_strata`, both coercions return the total sample
-#' size. Boundary cutpoints remain available in `$boundaries`.
+#' size. Boundary cutpoints remain available in `$boundaries`. For a
+#' two-phase design, both return the named pair `n_phase1`, `n_phase2`,
+#' the field design from `as.integer()` and the continuous optimum from
+#' `as.double()`.
 #'
 #' `as.data.frame()` returns the tabular form of a result, intended as
 #' the stable handoff to downstream packages. For
@@ -67,7 +70,8 @@
 #'
 #' @examples
 #' # print leads with the operational (whole-unit) design
-#' n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05)
+#' n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05,
+#'           unit_relvar = (1 - 0.3) / 0.3)
 #'
 #' # the tabular handoff to downstream packages
 #' as.data.frame(n_prop(p = 0.3, moe = 0.05))
@@ -86,15 +90,22 @@ NULL
   if (is.null(N_vec)) {
     cat(sprintf(
       "corrected by stage for %s in 'indicators'\n",
-      if (length(p[["domain_cols"]]) > 0L) "each domain's population" else
+      if (length(p[["domain_cols"]]) > 0L) {
+        "each domain's population"
+      } else {
         "the population"
+      }
     ))
   } else if (length(N_vec) == length(p[["stage_cost"]])) {
     nms <- .stage_names(length(N_vec), names(p[["stage_cost"]]))
     cat(sprintf(
       "corrected by stage for %s\n",
-      paste(nms, "=", vapply(N_vec, .fmt_count_n, character(1L)),
-            collapse = " | ")
+      paste(
+        nms,
+        "=",
+        vapply(N_vec, .fmt_count_n, character(1L)),
+        collapse = " | "
+      )
     ))
   } else {
     cat(sprintf(
@@ -113,7 +124,18 @@ NULL
 #' @keywords internal
 #' @noRd
 .net_rate <- function(p) {
-  (p[["resp_rate"]] %||% 1) * (p[["eligibility_rate"]] %||% 1)
+  (p[["resp_rate"]] %||% 1) * .params_yield(p)
+}
+
+#' The label of the net count, or NULL when it equals the issued one
+#' @keywords internal
+#' @noRd
+.net_label <- function(p) {
+  if (!is.null(p[["eligible_per_unit"]])) {
+    "eligible respondents"
+  } else if (.net_rate(p) < 1) {
+    "net"
+  }
 }
 
 #' @keywords internal
@@ -129,18 +151,26 @@ NULL
     if (all(rr[-length(rr)] == 1)) {
       parts <- c(parts, sprintf("resp_rate = %s", .fmt_prob(rr[length(rr)])))
     } else {
-      parts <- c(parts, sprintf(
-        "resp_rate = c(%s)",
-        paste(vapply(rr, .fmt_prob, ""), collapse = ", ")
-      ))
+      parts <- c(
+        parts,
+        sprintf(
+          "resp_rate = c(%s)",
+          paste(vapply(rr, .fmt_prob, ""), collapse = ", ")
+        )
+      )
     }
   }
   if (!is.null(p[["eligibility_rate"]])) {
-    parts <- c(parts, sprintf("eligibility_rate = %s",
-                              .fmt_prob(p[["eligibility_rate"]])))
+    parts <- c(
+      parts,
+      sprintf("eligibility_rate = %s", .fmt_prob(p[["eligibility_rate"]]))
+    )
   }
   if (!is.null(p[["eligible_per_unit"]])) {
-    parts <- c(parts, sprintf("eligible_per_unit = %.4g", p[["eligible_per_unit"]]))
+    parts <- c(
+      parts,
+      sprintf("eligible_per_unit = %.4g", p[["eligible_per_unit"]])
+    )
   }
   if (length(parts) == 0L) {
     return(invisible(NULL))
@@ -173,11 +203,7 @@ NULL
 
 #' Format a probability without letting it round onto a bound
 #'
-#' Two decimals everywhere it already reads well, and more where rounding
-#' would print a value the validators refuse or the surrounding condition
-#' denies: an assurance of 0.999 shown as 1.00 names a level `n_panel()` and
-#' `n_twophase()` both reject, and a response rate of 0.999 shown as 1.00
-#' contradicts the test that made the line appear at all.
+#' Rounding 0.999 to 1.00 would print a level the validators refuse.
 #' @keywords internal
 #' @noRd
 .fmt_prob <- function(p) {
@@ -240,21 +266,51 @@ print.svyplan_alloc <- function(x, ...) {
   p <- x$params
   cat(sprintf("Sample size for pooled estimate (%s)\n", .pooled_scale_label(p)))
   cat(sprintf("n = %s per occasion", .fmt_count_n(.whole_count(x$n))))
-  if (.net_rate(p) < 1) {
-    cat(sprintf(" (net: %s)", .fmt_count_n(.whole_count(x$n * .net_rate(p)))))
+  if (!is.null(.net_label(p))) {
+    cat(sprintf(
+      " (%s: %s)",
+      .net_label(p),
+      .fmt_count_n(.whole_count(x$n * .net_rate(p)))
+    ))
   }
   cat(sprintf(", %d occasions", p$occasions))
-  parts <- c(.fmt_pooled_estimand(p), .fmt_deff(p$deff))
+  parts <- c(
+    .fmt_pooled_estimand(p),
+    .fmt_repeated_target(p),
+    .fmt_deff(p$deff),
+    .fmt_repeated_rates(p)
+  )
   cat(sprintf(" (%s)\n", paste(parts, collapse = ", ")))
   cat(.fmt_lag_overlap(p))
-  cat(sprintf("se = %.4g, moe = %.4g", x$se, x$moe))
-  if (!is.na(x$cv)) {
-    cat(sprintf(", cv = %.4g", x$cv))
-  }
-  if (!is.null(x$rmoe) && !is.na(x$rmoe)) {
-    cat(sprintf(", rmoe = %.4g", x$rmoe))
-  }
-  cat("\n")
+  cat("# summary() for the precision at the field size and the derived sizes\n")
+}
+
+#' The target a repeated-survey size was solved for
+#' @keywords internal
+#' @noRd
+.fmt_repeated_target <- function(p) {
+  c(
+    if (!is.null(p$moe)) sprintf("moe = %.4g", p$moe),
+    if (!is.null(p$rmoe)) sprintf("rmoe = %.3f", p$rmoe),
+    if (!is.null(p$cv)) sprintf("cv = %.3f", p$cv)
+  )
+}
+
+#' The response and eligibility rates a repeated-survey size nets by
+#' @keywords internal
+#' @noRd
+.fmt_repeated_rates <- function(p) {
+  c(
+    if (!is.null(p$resp_rate) && p$resp_rate < 1) {
+      sprintf("resp_rate = %s", .fmt_prob(p$resp_rate))
+    },
+    if (!is.null(p[["eligibility_rate"]])) {
+      sprintf("eligibility_rate = %s", .fmt_prob(p[["eligibility_rate"]]))
+    },
+    if (!is.null(p[["eligible_per_unit"]])) {
+      sprintf("eligible_per_unit = %.4g", p[["eligible_per_unit"]])
+    }
+  )
 }
 
 #' The scale a change or pooled estimate is stated on
@@ -305,9 +361,12 @@ print.svyplan_alloc <- function(x, ...) {
 .fmt_lag_overlap <- function(p) {
   ov <- p$overlap %||% 0
   rho <- p$overlap_cor %||% 0
-  rotation_term <- .pooled_coupled(p[["overlap_rotation"]],
-                                   p$overlap_draw %||% "fixed") &&
-    all(is.finite(p$N %||% Inf)) && any(rho[ov == 0] > 0)
+  rotation_term <- .pooled_coupled(
+    p[["overlap_rotation"]],
+    p$overlap_draw %||% "fixed"
+  ) &&
+    all(is.finite(p$N %||% Inf)) &&
+    any(rho[ov == 0] > 0)
   if (all(ov * rho == 0) && !rotation_term) {
     return(sprintf(
       "No between-occasion covariance (overlap x overlap_cor = 0)%s\n",
@@ -339,8 +398,11 @@ print.svyplan_alloc <- function(x, ...) {
 #' @keywords internal
 #' @noRd
 .fmt_overlap_draw <- function(p) {
-  if (identical(p$overlap_draw, "independent") && any((p$overlap %||% 0) > 0) &&
-        all(is.finite(p$N))) {
+  if (
+    identical(p$overlap_draw, "independent") &&
+      any((p$overlap %||% 0) > 0) &&
+      all(is.finite(p$N))
+  ) {
     ", independent draws"
   } else {
     ""
@@ -357,22 +419,21 @@ print.svyplan_alloc <- function(x, ...) {
 .print_change_n <- function(x) {
   p <- x$params
   cat(sprintf("Sample size for change (%s)\n", .change_scale_label(p)))
-  cat(.fmt_change_n(x$n, .net_rate(p)))
+  cat(.fmt_change_n(
+    x$n,
+    .net_rate(p),
+    whole = x[["n_int"]],
+    label = .net_label(p)
+  ))
   parts <- c(
     .fmt_change_estimand(p),
-    if (!is.null(p$moe)) sprintf("moe = %.4g", p$moe),
-    if (!is.null(p$rmoe)) sprintf("rmoe = %.3f", p$rmoe),
-    if (!is.null(p$cv)) sprintf("cv = %.3f", p$cv),
+    .fmt_repeated_target(p),
     .fmt_deff(p$deff),
-    if (!is.null(p$resp_rate) && p$resp_rate < 1) {
-      sprintf("resp_rate = %s", .fmt_prob(p$resp_rate))
-    },
-    if (!is.null(p[["eligibility_rate"]])) {
-      sprintf("eligibility_rate = %s", .fmt_prob(p[["eligibility_rate"]]))
-    }
+    .fmt_repeated_rates(p)
   )
   cat(sprintf(" (%s)\n", paste(parts, collapse = ", ")))
   cat(.fmt_overlap(p))
+  cat("# summary() for the precision at the field size and the derived sizes\n")
 }
 
 #' @keywords internal
@@ -383,25 +444,49 @@ print.svyplan_alloc <- function(x, ...) {
 
 #' @keywords internal
 #' @noRd
-.fmt_change_n <- function(n, resp_rate, exact = FALSE) {
-  net <- !is.null(resp_rate) && resp_rate < 1
+.fmt_change_n <- function(
+  n,
+  resp_rate,
+  exact = FALSE,
+  whole = NULL,
+  label = "net"
+) {
+  net <- !is.null(label)
   fmt_n <- if (exact) {
     .evaluated_n_formatter(n)
   } else {
     function(v) .fmt_count_n(.whole_count(v))
   }
+  if (!is.null(whole)) {
+    out <- sprintf(
+      "n = %s then %s",
+      .fmt_count_n(whole[1L]),
+      .fmt_count_n(whole[2L])
+    )
+    if (net) {
+      out <- sprintf(
+        "%s (%s: %s then %s)",
+        out,
+        label,
+        fmt_n(n[1L] * resp_rate),
+        fmt_n(n[2L] * resp_rate)
+      )
+    }
+    return(out)
+  }
   if (length(n) == 1L) {
     out <- sprintf("n = %s per occasion", fmt_n(n))
     if (net) {
-      out <- sprintf("%s (net: %s)", out, fmt_n(n * resp_rate))
+      out <- sprintf("%s (%s: %s)", out, label, fmt_n(n * resp_rate))
     }
     return(out)
   }
   out <- sprintf("n = %s then %s", fmt_n(n[1L]), fmt_n(n[2L]))
   if (net) {
     out <- sprintf(
-      "%s (net: %s then %s)",
+      "%s (%s: %s then %s)",
       out,
+      label,
       fmt_n(n[1L] * resp_rate),
       fmt_n(n[2L] * resp_rate)
     )
@@ -426,11 +511,8 @@ print.svyplan_alloc <- function(x, ...) {
 
 #' Report the overlap and the correlation as the one product they are
 #'
-#' Either at zero leaves the change with no covariance term, so the line
-#' names that state rather than printing two numbers whose joint meaning a
-#' reader has to reconstruct. It says what the model does, not that the
-#' occasions are disjoint: a full overlap at zero correlation shares every
-#' unit and still contributes nothing.
+#' The line says the change has no covariance term, not that the occasions are
+#' disjoint.
 #' @keywords internal
 #' @noRd
 .fmt_overlap <- function(p) {
@@ -446,9 +528,39 @@ print.svyplan_alloc <- function(x, ...) {
     "overlap = %.3g, overlap_cor = %.3g (%.1f%% of the independent variance)%s\n",
     overlap,
     overlap_cor,
-    100 * .change_var_share(p),
+    100 * (p[["overlap_share"]] %||% .change_var_share(p)),
     .fmt_overlap_draw(p)
   )
+}
+
+#' Share of the independent-samples variance at a fitted size, frame included
+#' @keywords internal
+#' @noRd
+.change_overlap_share <- function(
+  prec,
+  n,
+  inputs,
+  N_pair,
+  deff,
+  rate,
+  overlap_draw,
+  alpha,
+  df
+) {
+  indep <- .prec_engine_change(
+    n,
+    inputs$var_pair,
+    inputs$change,
+    N_pair,
+    deff,
+    rate,
+    0,
+    0,
+    overlap_draw,
+    alpha,
+    df
+  )
+  if (!(indep$se > 0)) NA_real_ else prec$se^2 / indep$se^2
 }
 
 #' Share of the two-independent-samples variance the overlap leaves
@@ -487,9 +599,13 @@ print.svyplan_alloc <- function(x, ...) {
       .fmt_count_n(field),
       .fmt_count_n(.whole_count(field * (resp_rate %||% 1) * .params_yield(p)))
     ))
-  } else if (!is.null(eligibility_rate) ||
-             (!is.null(resp_rate) && resp_rate < 1)) {
-    net_n <- .whole_count(field * (resp_rate %||% 1) * (eligibility_rate %||% 1))
+  } else if (
+    !is.null(eligibility_rate) ||
+      (!is.null(resp_rate) && resp_rate < 1)
+  ) {
+    net_n <- .whole_count(
+      field * (resp_rate %||% 1) * (eligibility_rate %||% 1)
+    )
     cat(sprintf(
       "n = %s gross (net: %s)",
       .fmt_count_n(field),
@@ -506,9 +622,8 @@ print.svyplan_alloc <- function(x, ...) {
   if (!is.null(p$var)) {
     parts <- c(parts, sprintf("var = %.2f", p$var))
   }
-  # A ratio reports its derived coefficient rather than the three moments it
-  # was built from, which would not fit the line. Exact extraction and a type
-  # gate, because `p$r` partial-matches `resp_rate` on every other estimand.
+  # Exact extraction and a type gate, because `p$r` partial-matches
+  # `resp_rate` on every other estimand.
   if (identical(x$type, "ratio")) {
     parts <- c(parts, sprintf("r = %.4g", p[["r"]]))
     parts <- c(parts, sprintf("unit_relvar = %.3g", p[["unit_relvar"]]))
@@ -527,8 +642,10 @@ print.svyplan_alloc <- function(x, ...) {
     parts <- c(parts, sprintf("resp_rate = %s", .fmt_prob(resp_rate)))
   }
   if (!is.null(eligibility_rate)) {
-    parts <- c(parts, sprintf("eligibility_rate = %s",
-                              .fmt_prob(eligibility_rate)))
+    parts <- c(
+      parts,
+      sprintf("eligibility_rate = %s", .fmt_prob(eligibility_rate))
+    )
   }
   if (!is.null(eligible_per_unit)) {
     parts <- c(parts, sprintf("eligible_per_unit = %.4g", eligible_per_unit))
@@ -541,20 +658,16 @@ print.svyplan_alloc <- function(x, ...) {
   cases <- if (!is.null(x$expected_cases)) x$expected_cases * field / x$n
   .print_expected_cases(cases, x$binding, p$min_cases)
   if (x$type %in% c("proportion", "mean", "ratio")) {
-    cat("# summary() for the precision at the field size and the derived sizes\n")
+    cat(
+      "# summary() for the precision at the field size and the derived sizes\n"
+    )
   }
 }
 
-#' Report the expected count of positive cases, and what it bound against
-#'
-#' Printed for every proportion result, since it is the number the choice
-#' between the interval methods turns on. The binding constraint is named
-#' only when there were two of them to choose between.
 #' Report the design degrees of freedom a plan can derive
 #'
-#' Counted from the whole-unit design rather than the continuous optimum,
-#' so it is the number the fielded design would have. Silent when the plan
-#' does not know its PSU or stratum counts.
+#' Counted from the whole-unit design rather than the continuous optimum, so it
+#' is the number the fielded design would have.
 #' @keywords internal
 #' @noRd
 .print_design_df <- function(x) {
@@ -566,6 +679,7 @@ print.svyplan_alloc <- function(x, ...) {
   invisible(NULL)
 }
 
+#' Report the expected count of positive cases, and what it bound against
 #' @keywords internal
 #' @noRd
 .print_expected_cases <- function(cases, binding = NULL, min_cases = NULL) {
@@ -663,7 +777,7 @@ print.svyplan_alloc <- function(x, ...) {
       cat(sprintf(
         "Largest single domain = %s (binding: %s)\n",
         .fmt_count_n(.whole_count(x$n_domain_max)),
-        .summary_label(x$binding)
+        .summary_label(x$domains$.binding[which.max(x$domains$.n)])
       ))
     }
     cat("\n")
@@ -678,12 +792,16 @@ print.svyplan_alloc <- function(x, ...) {
       .summary_label(x$binding)
     ))
     cat("\n")
-    d <- .truncate_labels(x$detail[, c("name", ".n", ".cv_target"),
-                                   drop = FALSE], "name")
+    d <- .truncate_labels(
+      x$detail[, c("name", ".n", ".cv_target"), drop = FALSE],
+      "name"
+    )
     d$.n <- .whole_count(d$.n)
     d$.cv_target <- .fmt_cv_column(d$.cv_target)
-    d$.cv_achieved <- .fmt_cv_column(x$detail$.cv_field %||%
-                                       x$detail$.cv_achieved)
+    d$.cv_achieved <- .fmt_cv_column(
+      x$detail$.cv_field %||%
+        x$detail$.cv_achieved
+    )
     d$.binding <- ifelse(x$detail$.binding, "*", "")
     print(d, row.names = FALSE, right = FALSE)
   }
@@ -723,18 +841,38 @@ print.svyplan_cluster <- function(x, ...) {
 #' @keywords internal
 #' @noRd
 .print_stage_search <- function(search, lead = "", mode = "cv") {
-  if (!identical(search$status, "limit")) return(invisible(NULL))
+  if (!identical(search$status, "limit")) {
+    return(invisible(NULL))
+  }
   where <- if (!is.null(search$by_domain) && any(search$by_domain == "limit")) {
-    sprintf(" in %s", paste(names(search$by_domain)[search$by_domain == "limit"],
-                            collapse = ", "))
+    sprintf(
+      " in %s",
+      paste(
+        names(search$by_domain)[search$by_domain == "limit"],
+        collapse = ", "
+      )
+    )
   } else {
     ""
   }
-  cat(lead, paste(strwrap(sprintf(
-    "search: stopped at the node limit of %s%s, the best design found, not proven %s",
-    format(search$max_nodes, big.mark = ",", scientific = FALSE), where,
-    if (identical(mode, "budget")) "most precise" else "cheapest"
-  ), width = 80L, exdent = 2L), collapse = "\n"), "\n", sep = "")
+  cat(
+    lead,
+    paste(
+      strwrap(
+        sprintf(
+          "search: stopped at the node limit of %s%s, the best design found, not proven %s",
+          format(search$max_nodes, big.mark = ",", scientific = FALSE),
+          where,
+          if (identical(mode, "budget")) "most precise" else "cheapest"
+        ),
+        width = 80L,
+        exdent = 2L
+      ),
+      collapse = "\n"
+    ),
+    "\n",
+    sep = ""
+  )
 }
 
 #' A cluster heading claims optimality only for a proven whole design
@@ -743,8 +881,11 @@ print.svyplan_cluster <- function(x, ...) {
 .cluster_heading <- function(search, multi = FALSE) {
   proven <- is.null(search$status) || identical(search$status, "optimal")
   if (multi) {
-    if (proven) "Multi-indicator optimal allocation" else
+    if (proven) {
+      "Multi-indicator optimal allocation"
+    } else {
       "Multi-indicator allocation"
+    }
   } else {
     if (proven) "Optimal allocation" else "Allocation"
   }
@@ -760,10 +901,15 @@ print.svyplan_cluster <- function(x, ...) {
 #' @keywords internal
 #' @noRd
 .print_single_cluster <- function(x) {
-  cat(trimws(sprintf("%s %d-stage allocation",
-                     sub(" ?[Aa]llocation$", "",
-                         .cluster_heading(x$operational$search)),
-                     x$stages)), "\n", sep = "")
+  cat(
+    trimws(sprintf(
+      "%s %d-stage allocation",
+      sub(" ?[Aa]llocation$", "", .cluster_heading(x$operational$search)),
+      x$stages
+    )),
+    "\n",
+    sep = ""
+  )
   op <- x$operational
   n_display <- if (!is.null(op)) op$n else .whole_count(x$n)
   total_display <- if (!is.null(op)) op$total_n else prod(n_display)
@@ -806,10 +952,15 @@ print.svyplan_cluster <- function(x, ...) {
   fc <- x$params$fixed_cost
   op_cv <- if (!is.null(op)) op$cv else x$cv
   op_cost <- if (!is.null(op)) op$cost else x$cost
-  if (!is.null(fc) && fc > 0) {
-    cat(sprintf("cv = %.4f, cost = %.0f (fixed: %.0f)\n", op_cv, op_cost, fc))
+  cv_txt <- if (is.na(op_cv)) {
+    "cv needs 'unit_relvar'"
   } else {
-    cat(sprintf("cv = %.4f, cost = %.0f\n", op_cv, op_cost))
+    sprintf("cv = %.4f", op_cv)
+  }
+  if (!is.null(fc) && fc > 0) {
+    cat(sprintf("%s, cost = %.0f (fixed: %.0f)\n", cv_txt, op_cost, fc))
+  } else {
+    cat(sprintf("%s, cost = %.0f\n", cv_txt, op_cost))
   }
   .print_stage_search(op$search, mode = .cluster_mode(x$params))
   .print_design_df(x)
@@ -828,7 +979,8 @@ print.svyplan_cluster <- function(x, ...) {
     }
     cat(sprintf(
       "%s (%d-stage, %d domains%s%s)\n",
-      .cluster_heading(x$operational$search, multi = TRUE), x$stages,
+      .cluster_heading(x$operational$search, multi = TRUE),
+      x$stages,
       nrow(x$domains),
       joint_label,
       min_n_label
@@ -868,7 +1020,8 @@ print.svyplan_cluster <- function(x, ...) {
     if (!isTRUE(x$params$joint) && !is.null(x$params$budget)) {
       cat(sprintf(
         "budget = %.0f for each domain, total cost = %.0f\n",
-        x$params$budget, cost_display
+        x$params$budget,
+        cost_display
       ))
     }
     .print_stage_fpc(x$params)
@@ -880,9 +1033,11 @@ print.svyplan_cluster <- function(x, ...) {
     .print_stage_search(op$search, lead = "\n", mode = .cluster_mode(x$params))
     cat("\n# summary() for each indicator's precision at the field design\n")
   } else {
-    cat(sprintf("%s (%d-stage)\n",
-                .cluster_heading(x$operational$search, multi = TRUE),
-                x$stages))
+    cat(sprintf(
+      "%s (%d-stage)\n",
+      .cluster_heading(x$operational$search, multi = TRUE),
+      x$stages
+    ))
     op <- x$operational
     n_display <- if (!is.null(op)) op$n else .whole_count(x$n)
     total_display <- if (!is.null(op)) op$total_n else prod(n_display)
@@ -918,7 +1073,9 @@ print.svyplan_cluster <- function(x, ...) {
     }
     cat(sprintf(
       "worst cv = %.4f (%s), cost = %s\n",
-      cv_field[worst], .summary_label(d$name[worst]), cost_label
+      cv_field[worst],
+      .summary_label(d$name[worst]),
+      cost_label
     ))
     cat(sprintf("binding: %s\n", .summary_label(d$name[bind])))
     short <- cv_field > d$.cv_target * (1 + 1e-9)
@@ -929,16 +1086,23 @@ print.svyplan_cluster <- function(x, ...) {
       ))
     }
     cat("\n")
-    d <- .truncate_labels(d[, c("name", ".n", ".cv_target"), drop = FALSE],
-                          "name")
+    d <- .truncate_labels(
+      d[, c("name", ".n", ".cv_target"), drop = FALSE],
+      "name"
+    )
     d$.n <- .whole_count(d$.n)
     d$.cv_target <- sprintf("%.4f", d$.cv_target)
     d$.cv_achieved <- sprintf("%.4f", cv_field)
     d$.binding <- ifelse(seq_len(nrow(d)) == bind, "*", "")
     print(d, row.names = FALSE, right = FALSE)
-    .print_stage_search(x$operational$search, lead = "\n",
-                        mode = .cluster_mode(x$params))
-    cat("\n# summary() for the continuous optimum and each indicator's precision\n")
+    .print_stage_search(
+      x$operational$search,
+      lead = "\n",
+      mode = .cluster_mode(x$params)
+    )
+    cat(
+      "\n# summary() for the continuous optimum and each indicator's precision\n"
+    )
   }
 }
 
@@ -946,11 +1110,15 @@ print.svyplan_cluster <- function(x, ...) {
 #' @export
 print.svyplan_prec <- function(x, ...) {
   .check_unused_dots(...)
-  if (identical(x$type, "alloc_joint") ||
-      (x$type == "alloc" && identical(x$method, "bethel"))) {
+  if (
+    identical(x$type, "alloc_joint") ||
+      (x$type == "alloc" && identical(x$method, "bethel"))
+  ) {
     .print_bethel_prec(x)
-  } else if (x$type == "multi" ||
-             (identical(x$type, "cluster") && !is.null(x$detail))) {
+  } else if (
+    x$type == "multi" ||
+      (identical(x$type, "cluster") && !is.null(x$detail))
+  ) {
     .print_multi_prec(x)
   } else if (x$type == "change") {
     .print_change_prec(x)
@@ -968,13 +1136,15 @@ print.svyplan_prec <- function(x, ...) {
   p <- x$params
   cat(sprintf(
     "Sampling precision for pooled estimate (%s)\n",
-    paste(c(.pooled_scale_label(p), .continuous_optimum_note(p)),
-          collapse = ", ")
+    paste(
+      c(.pooled_scale_label(p), .continuous_optimum_note(p)),
+      collapse = ", "
+    )
   ))
   fmt_n <- .evaluated_n_formatter(p$n)
   cat(sprintf("n = %s per occasion", fmt_n(p$n)))
-  if (.net_rate(p) < 1) {
-    cat(sprintf(" (net: %s)", fmt_n(p$n * .net_rate(p))))
+  if (!is.null(.net_label(p))) {
+    cat(sprintf(" (%s: %s)", .net_label(p), fmt_n(p$n * .net_rate(p))))
   }
   cat(sprintf(", %d occasions", p$occasions))
   parts <- c(.fmt_pooled_estimand(p), .fmt_deff(p$deff))
@@ -996,10 +1166,12 @@ print.svyplan_prec <- function(x, ...) {
   p <- x$params
   cat(sprintf(
     "Sampling precision for change (%s)\n",
-    paste(c(.change_scale_label(p), .continuous_optimum_note(p)),
-          collapse = ", ")
+    paste(
+      c(.change_scale_label(p), .continuous_optimum_note(p)),
+      collapse = ", "
+    )
   ))
-  cat(.fmt_change_n(p$n, .net_rate(p), exact = TRUE))
+  cat(.fmt_change_n(p$n, .net_rate(p), exact = TRUE, label = .net_label(p)))
   parts <- c(.fmt_change_estimand(p), .fmt_deff(p$deff))
   cat(sprintf(" (%s)\n", paste(parts, collapse = ", ")))
   cat(.fmt_overlap(p))
@@ -1095,6 +1267,8 @@ print.svyplan_prec <- function(x, ...) {
       cat(", ")
     }
     cat(sprintf("cv = %.4f", x$cv[1L]))
+  } else if (identical(x$type, "cluster")) {
+    cat("cv needs 'unit_relvar', the outcome's unit relvariance")
   }
   if (!is.null(x$rmoe) && !is.na(x$rmoe[1L])) {
     cat(sprintf(", rmoe = %.4f", x$rmoe[1L]))
@@ -1240,8 +1414,11 @@ print.svyplan_varcomp <- function(x, ...) {
   if (is.null(sel) || anyNA(sel)) {
     return("")
   }
-  stage <- sub("^stage_([0-9]+)$", "stage \\1",
-               names(sel) %||% paste0("stage_", seq_along(sel)))
+  stage <- sub(
+    "^stage_([0-9]+)$",
+    "stage \\1",
+    names(sel) %||% paste0("stage_", seq_along(sel))
+  )
   paste0(
     ", ",
     paste(toupper(sel), stage, collapse = ", "),
@@ -1269,7 +1446,12 @@ print.svyplan_varcomp <- function(x, ...) {
       ""
     }
   ))
-  cat("varb, varw and unit_relvar are not identified by a design effect\n")
+  if (is.na(x$unit_relvar)) {
+    cat("varb, varw and unit_relvar are not identified by a design effect\n")
+  } else {
+    cat(sprintf("unit_relvar = %.4f, from p\n", x$unit_relvar))
+    cat("varb and varw are not identified by a design effect\n")
+  }
   invisible(x)
 }
 
@@ -1302,13 +1484,23 @@ print.svyplan_power <- function(x, ...) {
   # eligible persons, which is what the power is computed on.
   rate_all <- (p$resp_rate %||% 1) * .params_yield(p)
   show_net <- !is.null(p[["eligible_per_unit"]]) || rate_all < 1
-  net_label <- if (is.null(p[["eligible_per_unit"]])) "net" else
+  net_label <- if (is.null(p[["eligible_per_unit"]])) {
+    "net"
+  } else {
     "eligible respondents"
+  }
 
   is_did <- startsWith(x$type, "did")
+  # The whole size is fielded, so its power is the one printed.
+  shown_power <- if (identical(x$solved, "n")) {
+    x[["power_int"]] %||% x$power
+  } else {
+    x$power
+  }
+  per <- if (is_did) "per arm per wave" else "per group"
   if (length(x$n) == 2L) {
-    n1 <- .whole_count(x$n[1])
-    n2 <- .whole_count(x$n[2])
+    n1 <- .field_n(x)[1L]
+    n2 <- .field_n(x)[2L]
     lab1 <- if (is_did) "n_treat" else "n1"
     lab2 <- if (is_did) "n_control" else "n2"
     if (show_net) {
@@ -1321,7 +1513,7 @@ print.svyplan_power <- function(x, ...) {
         .fmt_count_n(n1 + n2),
         net_label,
         .fmt_count_n(.whole_count((n1 + n2) * rate_all)),
-        x$power,
+        shown_power,
         x$effect
       ))
     } else {
@@ -1332,25 +1524,27 @@ print.svyplan_power <- function(x, ...) {
         lab2,
         .fmt_count_n(n2),
         .fmt_count_n(n1 + n2),
-        x$power,
+        shown_power,
         x$effect
       ))
     }
   } else if (show_net) {
     net_n <- .whole_count(x$n * rate_all)
     cat(sprintf(
-      "n = %s (%s: %s, per group), power = %.3f, effect = %.4f\n",
+      "n = %s (%s: %s, %s), power = %.3f, effect = %.4f\n",
       .fmt_count_n(.whole_count(x$n)),
       net_label,
       .fmt_count_n(net_n),
-      x$power,
+      per,
+      shown_power,
       x$effect
     ))
   } else {
     cat(sprintf(
-      "n = %s (per group), power = %.3f, effect = %.4f\n",
+      "n = %s (%s), power = %.3f, effect = %.4f\n",
       .fmt_count_n(.whole_count(x$n)),
-      x$power,
+      per,
+      shown_power,
       x$effect
     ))
   }
@@ -1388,12 +1582,22 @@ print.svyplan_power <- function(x, ...) {
     parts <- c(parts, sprintf("resp_rate = %s", .fmt_prob(p$resp_rate)))
   }
   if (!is.null(p[["eligibility_rate"]])) {
-    parts <- c(parts, sprintf("eligibility_rate = %s",
-                              .fmt_prob(p[["eligibility_rate"]])))
+    parts <- c(
+      parts,
+      sprintf("eligibility_rate = %s", .fmt_prob(p[["eligibility_rate"]]))
+    )
   }
   if (!is.null(p[["eligible_per_unit"]])) {
-    parts <- c(parts, sprintf("eligible_per_unit = %.4g",
-                              p[["eligible_per_unit"]]))
+    parts <- c(
+      parts,
+      sprintf("eligible_per_unit = %.4g", p[["eligible_per_unit"]])
+    )
+  }
+  if (identical(x$type, "mean") && !is.null(p$var)) {
+    parts <- c(
+      parts,
+      sprintf("var = %s", paste(sprintf("%.4g", p$var), collapse = ", "))
+    )
   }
   if (!is.null(p$var) && length(p$var) == 4L) {
     parts <- c(
@@ -1430,9 +1634,14 @@ print.svyplan_power <- function(x, ...) {
 #' @export
 format.svyplan_n <- function(x, ...) {
   .check_unused_dots(...)
-  n_field <- if (identical(x$type, "multi")) .multi_field_n(x) else .whole_count(x$n)
-  paste0("svyplan_n [n=", paste(n_field, collapse = " then "), ", ",
-         x$type, "]")
+  n_field <- if (identical(x$type, "multi")) .multi_field_n(x) else .field_n(x)
+  paste0(
+    "svyplan_n [n=",
+    paste(n_field, collapse = " then "),
+    ", ",
+    x$type,
+    "]"
+  )
 }
 
 #' @rdname print.svyplan
@@ -1440,7 +1649,11 @@ format.svyplan_n <- function(x, ...) {
 format.svyplan_alloc <- function(x, ...) {
   .check_unused_dots(...)
   n_field <- if (!is.null(x$operational)) x$operational$n else .whole_count(x$n)
-  cls <- if (inherits(x, "svyplan_alloc_joint")) "svyplan_alloc_joint" else "svyplan_alloc"
+  cls <- if (inherits(x, "svyplan_alloc_joint")) {
+    "svyplan_alloc_joint"
+  } else {
+    "svyplan_alloc"
+  }
   paste0(cls, " [n=", n_field, ", ", x$method, "]")
 }
 
@@ -1482,9 +1695,12 @@ format.svyplan_twophase <- function(x, ...) {
   .check_unused_dots(...)
   o <- .twophase_shown(x)
   paste0(
-    "svyplan_twophase [n_phase1=", .fmt_count_n(o$n[["n_phase1"]]),
-    ", n_phase2=", .fmt_count_n(o$n[["n_phase2"]]),
-    if (!is.na(o$cv)) paste0(", cv=", sprintf("%.4f", o$cv)), "]"
+    "svyplan_twophase [n_phase1=",
+    .fmt_count_n(o$n[["n_phase1"]]),
+    ", n_phase2=",
+    .fmt_count_n(o$n[["n_phase2"]]),
+    if (!is.na(o$cv)) paste0(", cv=", sprintf("%.4f", o$cv)),
+    "]"
   )
 }
 
@@ -1505,11 +1721,7 @@ format.svyplan_varcomp <- function(x, ...) {
 #' @export
 format.svyplan_power <- function(x, ...) {
   .check_unused_dots(...)
-  n_str <- if (length(x$n) == 2L) {
-    paste0(.whole_count(x$n[1]), ",", .whole_count(x$n[2]))
-  } else {
-    as.character(.whole_count(x$n))
-  }
+  n_str <- paste(.field_n(x), collapse = ",")
   paste0("svyplan_power [", x$type, ", ", x$solved, ", n=", n_str, "]")
 }
 
@@ -1662,15 +1874,23 @@ confint.svyplan_alloc <- function(object, parm, level = 0.95, ...) {
 #' @keywords internal
 #' @noRd
 .refuse_alloc_object <- function(x, fn, type = NULL) {
-  if (!inherits(x, "svyplan_alloc")) return(invisible(NULL))
+  if (!inherits(x, "svyplan_alloc")) {
+    return(invisible(NULL))
+  }
+  reader <- if (inherits(x, "svyplan_alloc_joint")) {
+    "prec_alloc_joint()"
+  } else {
+    "prec_alloc()"
+  }
   stop(
     sprintf(
-      "%s. Read an allocation back with prec_alloc()",
+      "%s. Read an allocation back with %s",
       if (is.null(type)) {
         sprintf("%s not supported for this type", fn)
       } else {
         sprintf("%s requires a svyplan_n of type '%s'", fn, type)
-      }
+      },
+      reader
     ),
     call. = FALSE
   )
@@ -1837,7 +2057,7 @@ as.integer.svyplan_n <- function(x, ...) {
   if (identical(x$type, "multi")) {
     return(.coerce_count(.multi_field_n(x)))
   }
-  .coerce_count(.whole_count(x$n))
+  .coerce_count(.field_n(x))
 }
 
 #' @rdname print.svyplan
@@ -1919,6 +2139,21 @@ as.data.frame.svyplan_n <- function(
     if (nrow(out) == 2L) cbind(occasion = 1:2, out) else out
   }
   as.data.frame(out, row.names = row.names, optional = optional)
+}
+
+#' @rdname print.svyplan
+#' @export
+as.integer.svyplan_twophase <- function(x, ...) {
+  .check_unused_dots(...)
+  n <- .twophase_shown(x)$n
+  setNames(.coerce_count(n), names(n))
+}
+
+#' @rdname print.svyplan
+#' @export
+as.double.svyplan_twophase <- function(x, ...) {
+  .check_unused_dots(...)
+  x$n
 }
 
 #' @rdname print.svyplan
@@ -2025,9 +2260,15 @@ as.data.frame.svyplan_varcomp <- function(
   } else {
     n_b <- x$stages - 1L
     cols <- list(stages = x$stages, varb = x$varb)
-    for (k in seq_len(n_b)) cols[[paste0("varw_", k)]] <- unname(x$varw[k])
-    for (k in seq_len(n_b)) cols[[paste0("icc_", k)]] <- unname(x$icc[k])
-    for (k in seq_len(n_b)) cols[[paste0("var_ratio_", k)]] <- unname(x$var_ratio[k])
+    for (k in seq_len(n_b)) {
+      cols[[paste0("varw_", k)]] <- unname(x$varw[k])
+    }
+    for (k in seq_len(n_b)) {
+      cols[[paste0("icc_", k)]] <- unname(x$icc[k])
+    }
+    for (k in seq_len(n_b)) {
+      cols[[paste0("var_ratio_", k)]] <- unname(x$var_ratio[k])
+    }
     cols$unit_relvar <- x$unit_relvar
     as.data.frame(cols, stringsAsFactors = stringsAsFactors)
   }
@@ -2062,7 +2303,7 @@ as.data.frame.svyplan_cluster <- function(
 #' @export
 as.integer.svyplan_power <- function(x, ...) {
   .check_unused_dots(...)
-  .coerce_count(.whole_count(x$n))
+  .coerce_count(.field_n(x))
 }
 
 #' @rdname print.svyplan

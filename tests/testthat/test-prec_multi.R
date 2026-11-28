@@ -1,8 +1,8 @@
 test_that("prec_multi simple mode computes per-indicator precision", {
   targets <- data.frame(
     name = c("stunting", "vaccination", "anemia"),
-    p    = c(0.30, 0.70, 0.10),
-    n    = c(400, 400, 400)
+    p = c(0.30, 0.70, 0.10),
+    n = c(400, 400, 400)
   )
   result <- prec_multi(targets)
   expect_s3_class(result, "svyplan_prec")
@@ -18,10 +18,10 @@ test_that("prec_multi simple mode computes per-indicator precision", {
 
 test_that("prec_multi simple mode with deff and resp_rate", {
   targets <- data.frame(
-    name      = c("stunting", "vaccination"),
-    p         = c(0.30, 0.70),
-    n         = c(500, 500),
-    deff      = c(1.5, 2.0),
+    name = c("stunting", "vaccination"),
+    p = c(0.30, 0.70),
+    n = c(500, 500),
+    deff = c(1.5, 2.0),
     resp_rate = c(0.8, 0.9)
   )
   result <- prec_multi(targets)
@@ -96,11 +96,11 @@ test_that("prec_multi validates prop_method values in simple mode", {
 
 test_that("prec_multi multistage mode computes per-indicator CV", {
   targets <- data.frame(
-    name   = c("stunting", "anemia"),
-    p      = c(0.30, 0.10),
-    n_1    = c(50, 50),
+    name = c("stunting", "anemia"),
+    p = c(0.30, 0.10),
+    n_1 = c(50, 50),
     take_2 = c(12, 12),
-    icc_1  = c(0.02, 0.05)
+    icc_1 = c(0.02, 0.05)
   )
   result <- prec_cluster(targets, stage_cost = c(500, 50))
   expect_equal(result$type, "cluster")
@@ -172,7 +172,9 @@ test_that("a negative mu round trips, since CV divides by its absolute value", {
 
 test_that("prec_multi cluster requires take_2 column", {
   targets <- data.frame(
-    p = 0.3, n_1 = 50, icc_1 = 0.05
+    p = 0.3,
+    n_1 = 50,
+    icc_1 = 0.05
   )
   expect_error(
     prec_cluster(targets, stage_cost = c(500, 50)),
@@ -182,19 +184,32 @@ test_that("prec_multi cluster requires take_2 column", {
 
 test_that("prec_multi 3-stage requires take_3 column", {
   targets <- data.frame(
-    p = 0.3, n_1 = 50, take_2 = 10, icc_1 = 0.05, icc_2 = 0.1
+    p = 0.3,
+    n_1 = 50,
+    take_2 = 10,
+    icc_1 = 0.05,
+    icc_2 = 0.1
   )
-  expect_error(prec_cluster(targets, stage_cost = c(500, 100, 50)),
-               "a 3-stage table needs take column\\(s\\) 'take_3'")
-  expect_error(prec_cluster(transform(targets, icc_2 = NULL),
-                            stage_cost = c(500, 100, 50)),
-               "a 3-stage table needs take column\\(s\\) 'take_3'")
+  expect_error(
+    prec_cluster(targets, stage_cost = c(500, 100, 50)),
+    "a 3-stage table needs take column\\(s\\) 'take_3'"
+  )
+  expect_error(
+    prec_cluster(
+      transform(targets, icc_2 = NULL),
+      stage_cost = c(500, 100, 50)
+    ),
+    "a 3-stage table needs take column\\(s\\) 'take_3'"
+  )
   expect_error(prec_cluster(targets), "'icc_2'.*past the last stage")
 })
 
 test_that("prec_multi cluster rejects NA in take_2", {
   targets <- data.frame(
-    p = c(0.3, 0.1), n_1 = c(50, 50), take_2 = c(10, NA), icc_1 = c(0.05, 0.02)
+    p = c(0.3, 0.1),
+    n_1 = c(50, 50),
+    take_2 = c(10, NA),
+    icc_1 = c(0.05, 0.02)
   )
   expect_error(
     prec_cluster(targets, stage_cost = c(500, 50)),
@@ -204,7 +219,11 @@ test_that("prec_multi cluster rejects NA in take_2", {
 
 test_that("prec_multi cluster rejects negative unit_relvar", {
   targets <- data.frame(
-    p = 0.3, n_1 = 50, take_2 = 10, icc_1 = 0.05, unit_relvar = -1
+    p = 0.3,
+    n_1 = 50,
+    take_2 = 10,
+    icc_1 = 0.05,
+    unit_relvar = -1
   )
   expect_error(
     prec_cluster(targets, stage_cost = c(500, 50)),
@@ -214,7 +233,11 @@ test_that("prec_multi cluster rejects negative unit_relvar", {
 
 test_that("prec_multi cluster rejects zero unit_relvar", {
   targets <- data.frame(
-    p = 0.3, n_1 = 50, take_2 = 10, icc_1 = 0.05, unit_relvar = 0
+    p = 0.3,
+    n_1 = 50,
+    take_2 = 10,
+    icc_1 = 0.05,
+    unit_relvar = 0
   )
   expect_error(
     prec_cluster(targets, stage_cost = c(500, 50)),
@@ -224,7 +247,11 @@ test_that("prec_multi cluster rejects zero unit_relvar", {
 
 test_that("prec_multi cluster rejects negative var_ratio_1", {
   targets <- data.frame(
-    p = 0.3, n_1 = 50, take_2 = 10, icc_1 = 0.05, var_ratio_1 = -1
+    p = 0.3,
+    n_1 = 50,
+    take_2 = 10,
+    icc_1 = 0.05,
+    var_ratio_1 = -1
   )
   expect_error(
     prec_cluster(targets, stage_cost = c(500, 50)),
@@ -234,7 +261,12 @@ test_that("prec_multi cluster rejects negative var_ratio_1", {
 
 test_that("prec_multi cluster rejects negative var_ratio_2", {
   targets <- data.frame(
-    p = 0.3, n_1 = 50, take_2 = 10, take_3 = 5, icc_1 = 0.05, icc_2 = 0.05,
+    p = 0.3,
+    n_1 = 50,
+    take_2 = 10,
+    take_3 = 5,
+    icc_1 = 0.05,
+    icc_2 = 0.05,
     var_ratio_2 = -1
   )
   expect_error(
@@ -273,7 +305,13 @@ test_that("prec_multi cluster rejects NA icc_1", {
 })
 
 test_that("prec_multi 3-stage rejects missing icc_2", {
-  targets <- data.frame(p = 0.3, n_1 = 50, take_2 = 10, take_3 = 5, icc_1 = 0.05)
+  targets <- data.frame(
+    p = 0.3,
+    n_1 = 50,
+    take_2 = 10,
+    take_3 = 5,
+    icc_1 = 0.05
+  )
   expect_error(
     prec_cluster(targets, stage_cost = c(500, 100, 50)),
     "requires.*icc_2"
@@ -282,7 +320,12 @@ test_that("prec_multi 3-stage rejects missing icc_2", {
 
 test_that("prec_multi 3-stage rejects NA icc_2", {
   targets <- data.frame(
-    p = 0.3, n_1 = 50, take_2 = 10, take_3 = 5, icc_1 = 0.05, icc_2 = NA_real_
+    p = 0.3,
+    n_1 = 50,
+    take_2 = 10,
+    take_3 = 5,
+    icc_1 = 0.05,
+    icc_2 = NA_real_
   )
   expect_error(
     prec_cluster(targets, stage_cost = c(500, 100, 50)),
@@ -291,25 +334,35 @@ test_that("prec_multi 3-stage rejects NA icc_2", {
 })
 
 test_that("prec_multi rejects gross n above a finite row N with the label", {
-  tg <- data.frame(name = c("ok", "bad"), p = c(0.3, 0.4),
-                   n = c(50, 120), N = c(Inf, 100))
+  tg <- data.frame(
+    name = c("ok", "bad"),
+    p = c(0.3, 0.4),
+    n = c(50, 120),
+    N = c(Inf, 100)
+  )
   expect_error(prec_multi(tg), "for bad")
 })
 
 test_that("prop_method reaches the multistage path and Wald is unchanged", {
   base <- data.frame(name = "stunting", p = 0.10, moe = 0.03, icc_1 = 0.02)
-  sizes <- vapply(c("wald", "wilson", "logodds", "beta"), function(m) {
-    tg <- base
-    tg$prop_method <- m
-    n_cluster(tg, stage_cost = c(500, 50))$total_n
-  }, numeric(1L))
+  sizes <- vapply(
+    c("wald", "wilson", "logodds", "beta"),
+    function(m) {
+      tg <- base
+      tg$prop_method <- m
+      n_cluster(tg, stage_cost = c(500, 50))$total_n
+    },
+    numeric(1L)
+  )
 
   # A Wald moe target still converts as moe / (z p), so the Wald size is the
   # one the package returned before the conversion became method-specific.
   expect_equal(unname(sizes[["wald"]]), 546.5310, tolerance = 1e-4)
-  expect_equal(unname(sizes[["wald"]]),
-               n_cluster(base, stage_cost = c(500, 50))$total_n,
-               tolerance = 1e-10)
+  expect_equal(
+    unname(sizes[["wald"]]),
+    n_cluster(base, stage_cost = c(500, 50))$total_n,
+    tolerance = 1e-10
+  )
 
   # The stricter intervals demand more, in the order they demand it in the
   # single-indicator path.
@@ -318,22 +371,34 @@ test_that("prop_method reaches the multistage path and Wald is unchanged", {
 
 test_that("the multistage moe round trip closes under every method", {
   for (m in c("wald", "wilson", "logodds", "beta")) {
-    tg <- data.frame(name = "stunting", p = 0.10, moe = 0.03, icc_1 = 0.02,
-                     prop_method = m)
+    tg <- data.frame(
+      name = "stunting",
+      p = 0.10,
+      moe = 0.03,
+      icc_1 = 0.02,
+      prop_method = m
+    )
     achieved <- prec_cluster(n_cluster(tg, stage_cost = c(500, 50)))
     expect_equal(achieved$detail$.moe, 0.03, tolerance = 1e-8)
-    expect_equal(achieved$detail$.se, achieved$detail$.cv * 0.10,
-                 tolerance = 1e-12)
+    expect_equal(
+      achieved$detail$.se,
+      achieved$detail$.cv * 0.10,
+      tolerance = 1e-12
+    )
   }
 })
 
 test_that("a negative mean keeps the multistage moe conversion positive", {
-  tg <- data.frame(name = "balance", var = 100, mean = -10, moe = 1,
-                   icc_1 = 0.05)
+  tg <- data.frame(
+    name = "balance",
+    var = 100,
+    mean = -10,
+    moe = 1,
+    icc_1 = 0.05
+  )
   res <- n_cluster(tg, stage_cost = c(500, 50))
   expect_gt(res$detail$.cv_target, 0)
-  expect_equal(res$detail$.cv_target, res$detail$.cv_achieved,
-               tolerance = 1e-6)
+  expect_equal(res$detail$.cv_target, res$detail$.cv_achieved, tolerance = 1e-6)
 
   achieved <- prec_cluster(res)
   expect_gt(achieved$detail$.se, 0)
@@ -342,38 +407,57 @@ test_that("a negative mean keeps the multistage moe conversion positive", {
 
 test_that("prec_multi applies a row's df to mean indicators", {
   tg <- data.frame(name = "x", var = 100, n = 100, mean = 10, df = 5)
-  expect_equal(prec_multi(tg)$detail$.moe,
-               prec_mean(var = 100, n = 100, mu = 10, df = 5)$moe,
-               tolerance = 1e-10)
+  expect_equal(
+    prec_multi(tg)$detail$.moe,
+    prec_mean(var = 100, n = 100, mu = 10, df = 5)$moe,
+    tolerance = 1e-10
+  )
 
   # The quantile has to move, otherwise the row silently reports the normal
   # interval that the documented promise says df replaces.
-  expect_gt(prec_multi(tg)$detail$.moe,
-            prec_multi(data.frame(name = "x", var = 100, n = 100, mean = 10))$detail$.moe)
+  expect_gt(
+    prec_multi(tg)$detail$.moe,
+    prec_multi(data.frame(
+      name = "x",
+      var = 100,
+      n = 100,
+      mean = 10
+    ))$detail$.moe
+  )
 })
 
 test_that("df is applied per row across mixed indicator types", {
   tg <- data.frame(
     name = c("prop", "mean"),
-    p    = c(0.3, NA),
-    var  = c(NA, 100),
-    n    = c(100, 100),
-    mean   = c(NA, 10),
-    df   = c(NA, 5)
+    p = c(0.3, NA),
+    var = c(NA, 100),
+    n = c(100, 100),
+    mean = c(NA, 10),
+    df = c(NA, 5)
   )
   res <- prec_multi(tg)
-  expect_equal(res$detail$.moe[1],
-               prec_prop(p = 0.3, n = 100)$moe, tolerance = 1e-10)
-  expect_equal(res$detail$.moe[2],
-               prec_mean(var = 100, n = 100, mu = 10, df = 5)$moe,
-               tolerance = 1e-10)
+  expect_equal(
+    res$detail$.moe[1],
+    prec_prop(p = 0.3, n = 100)$moe,
+    tolerance = 1e-10
+  )
+  expect_equal(
+    res$detail$.moe[2],
+    prec_mean(var = 100, n = 100, mu = 10, df = 5)$moe,
+    tolerance = 1e-10
+  )
 })
 
 test_that("a negative mean does not misdirect budget-mode binding", {
   # The demanding indicator carries the negative mean. A signed conversion
   # makes its target negative, so the worst-ratio search cannot select it.
-  tg <- data.frame(name = c("balance", "income"), var = c(100, 400),
-                   mean = c(-10, 50), moe = c(1, 10), icc_1 = c(0.05, 0.05))
+  tg <- data.frame(
+    name = c("balance", "income"),
+    var = c(100, 400),
+    mean = c(-10, 50),
+    moe = c(1, 10),
+    icc_1 = c(0.05, 0.05)
+  )
   res <- n_cluster(tg, stage_cost = c(500, 50), budget = 200000)
 
   expect_true(all(res$detail$.cv_target > 0))
@@ -406,14 +490,23 @@ test_that("prec_cluster() fills every detail column from sizes alone", {
 
 test_that("prec_cluster() scales .se by each estimand without a target", {
   mean_row <- prec_cluster(data.frame(
-    var = 100, mean = -10, n_1 = 60, take_2 = 12, icc_1 = 0.05
+    var = 100,
+    mean = -10,
+    n_1 = 60,
+    take_2 = 12,
+    icc_1 = 0.05
   ))$detail
   expect_gt(mean_row$.se, 0)
   expect_equal(mean_row$.se, mean_row$.cv * 10, tolerance = 1e-12)
 
   ratio_row <- prec_cluster(data.frame(
-    r = 0.4, cv_num = 0.5, cv_den = 0.3, component_cor = 0.6,
-    n_1 = 60, take_2 = 12, icc_1 = 0.03
+    r = 0.4,
+    cv_num = 0.5,
+    cv_den = 0.3,
+    component_cor = 0.6,
+    n_1 = 60,
+    take_2 = 12,
+    icc_1 = 0.03
   ))$detail
   expect_equal(ratio_row$.se, ratio_row$.cv * 0.4, tolerance = 1e-12)
   expect_equal(ratio_row$.rmoe, ratio_row$.moe / 0.4, tolerance = 1e-12)
@@ -421,8 +514,12 @@ test_that("prec_cluster() scales .se by each estimand without a target", {
 
 test_that("a cv-target allocation reports .se and .moe on the way back", {
   fit <- n_cluster(
-    data.frame(name = c("a", "b"), p = c(0.3, 0.1), cv = c(0.10, 0.15),
-               icc_1 = c(0.02, 0.05)),
+    data.frame(
+      name = c("a", "b"),
+      p = c(0.3, 0.1),
+      cv = c(0.10, 0.15),
+      icc_1 = c(0.02, 0.05)
+    ),
     stage_cost = c(500, 50)
   )
   d <- prec_cluster(fit)$detail
@@ -440,8 +537,11 @@ test_that("a prec object carrying no mode round trips on its cv", {
   # restate the target through a row's interval method, exact only under Wald.
   p <- prec_cluster(
     data.frame(
-      name = c("a", "b"), p = c(0.30, 0.10), n_1 = c(60, 60),
-      take_2 = c(12, 12), icc_1 = c(0.02, 0.05)
+      name = c("a", "b"),
+      p = c(0.30, 0.10),
+      n_1 = c(60, 60),
+      take_2 = c(12, 12),
+      icc_1 = c(0.02, 0.05)
     ),
     stage_cost = c(500, 50)
   )
@@ -455,8 +555,11 @@ test_that("a prec object carrying no mode round trips on its cv", {
 ## Assessing a sizing result
 
 test_that("prec_multi(fit) assesses every row at the size the fit chose", {
-  fit <- n_multi(data.frame(name = c("easy", "hard"), p = 0.5,
-                            moe = c(0.10, 0.01)))
+  fit <- n_multi(data.frame(
+    name = c("easy", "hard"),
+    p = 0.5,
+    moe = c(0.10, 0.01)
+  ))
   pr <- prec_multi(fit)
   expect_equal(pr$cv, fit$detail$.cv_achieved)
   expect_equal(pr$params$indicators$n, rep(fit$n, 2))
@@ -464,8 +567,13 @@ test_that("prec_multi(fit) assesses every row at the size the fit chose", {
 })
 
 test_that("prec_multi(fit) assesses a domain at its quota or its yield", {
-  ind <- data.frame(name = "a", p = 0.5, moe = 0.05, dom = c("A", "B"),
-                    share = c(0.25, 0.75))
+  ind <- data.frame(
+    name = "a",
+    p = 0.5,
+    moe = 0.05,
+    dom = c("A", "B"),
+    share = c(0.25, 0.75)
+  )
   sep <- n_multi(ind, domains = "dom")
   expect_equal(prec_multi(sep)$params$indicators$n, sep$domains$.n)
 
@@ -478,18 +586,31 @@ test_that("prec_multi(fit) assesses a domain at its quota or its yield", {
 })
 
 test_that("prec_multi(fit) drops the floors that shaped the size", {
-  binding <- n_multi(data.frame(name = c("a", "b"), p = c(0.3, 0.02),
-                                moe = c(0.05, 0.01), min_cases = c(NA, 60)))
-  slack <- n_multi(data.frame(name = c("a", "b"), p = c(0.3, 0.02),
-                              moe = c(0.05, 0.01), min_cases = c(NA, 1)))
+  binding <- n_multi(data.frame(
+    name = c("a", "b"),
+    p = c(0.3, 0.02),
+    moe = c(0.05, 0.01),
+    min_cases = c(NA, 60)
+  ))
+  slack <- n_multi(data.frame(
+    name = c("a", "b"),
+    p = c(0.3, 0.02),
+    moe = c(0.05, 0.01),
+    min_cases = c(NA, 1)
+  ))
   for (fit in list(binding, slack)) {
     pr <- prec_multi(fit)
     expect_equal(pr$cv, fit$detail$.cv_achieved)
     expect_null(pr$params$indicators$min_cases)
   }
   doms <- n_multi(
-    data.frame(name = c("a", "w"), p = c(0.3, NA), moe = c(0.05, NA),
-               min_respondents = c(NA, 900), dom = rep(c("A", "B"), each = 2)),
+    data.frame(
+      name = c("a", "w"),
+      p = c(0.3, NA),
+      moe = c(0.05, NA),
+      min_respondents = c(NA, 900),
+      dom = rep(c("A", "B"), each = 2)
+    ),
     domains = "dom"
   )
   pr <- prec_multi(doms)
@@ -499,20 +620,35 @@ test_that("prec_multi(fit) drops the floors that shaped the size", {
 })
 
 test_that("prec_multi() keeps the domain key on every row of $detail", {
-  ind <- data.frame(lga = c("A", "B", "C"), name = "mcpr",
-                    p = c(0.2, 0.08, 0.15), n = c(800, 900, 1000),
-                    eligible_per_unit = c(0.6, 2.3, 1.2))
+  ind <- data.frame(
+    lga = c("A", "B", "C"),
+    name = "mcpr",
+    p = c(0.2, 0.08, 0.15),
+    n = c(800, 900, 1000),
+    eligible_per_unit = c(0.6, 2.3, 1.2)
+  )
   pr <- prec_multi(ind, domains = "lga")
   expect_identical(names(pr$detail)[1:2], c("lga", "name"))
   expect_identical(pr$detail$lga, ind$lga)
   shuffled <- prec_multi(ind[c(3, 1, 2), ], domains = "lga")$detail
-  expect_equal(shuffled[match(ind$lga, shuffled$lga), ], pr$detail,
-               ignore_attr = TRUE)
+  expect_equal(
+    shuffled[match(ind$lga, shuffled$lga), ],
+    pr$detail,
+    ignore_attr = TRUE
+  )
   no_domain <- transform(ind[, -1], name = paste0("mcpr_", ind$lga))
   expect_identical(names(prec_multi(no_domain)$detail)[1], "name")
 
-  cl <- prec_cluster(data.frame(
-    region = c("N", "S"), name = "a", p = 0.3, n_1 = 40, take_2 = 10,
-    icc_1 = 0.05), domains = "region")
+  cl <- prec_cluster(
+    data.frame(
+      region = c("N", "S"),
+      name = "a",
+      p = 0.3,
+      n_1 = 40,
+      take_2 = 10,
+      icc_1 = 0.05
+    ),
+    domains = "region"
+  )
   expect_identical(cl$detail$region, c("N", "S"))
 })

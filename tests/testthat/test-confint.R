@@ -15,8 +15,11 @@ test_that("proportion confint uses the net sample, not n/deff, in the FPC", {
   expect_equal(unname(diff(ci[1, ]) / 2), result$moe, tolerance = 1e-10)
 
   prec <- prec_prop(p = 0.5, n = result$n, N = 100, deff = 2)
-  expect_equal(unname(diff(confint(prec)[1, ]) / 2), prec$moe,
-               tolerance = 1e-10)
+  expect_equal(
+    unname(diff(confint(prec)[1, ]) / 2),
+    prec$moe,
+    tolerance = 1e-10
+  )
 })
 
 test_that("confint.svyplan_n works for mean", {
@@ -78,7 +81,9 @@ test_that("confint.svyplan_n uses Wilson endpoints for method='wilson'", {
   n_eff <- result$n
   z <- qnorm(1 - alpha / 2)
   center <- (p + z^2 / (2 * n_eff)) / (1 + z^2 / n_eff)
-  half <- z * sqrt(p * (1 - p) / n_eff + z^2 / (4 * n_eff^2)) / (1 + z^2 / n_eff)
+  half <- z *
+    sqrt(p * (1 - p) / n_eff + z^2 / (4 * n_eff^2)) /
+    (1 + z^2 / n_eff)
   expected <- c(center - half, center + half)
 
   expect_equal(as.numeric(ci[1, ]), expected, tolerance = 1e-10)
@@ -106,7 +111,7 @@ test_that("confint.svyplan_prec fails for mean without mu", {
 })
 
 test_that("confint.svyplan_prec fails for cluster type", {
-  result <- prec_cluster(n = c(50, 12), icc = 0.05)
+  result <- prec_cluster(n = c(50, 12), icc = 0.05, unit_relvar = 1)
   expect_error(confint(result), "not supported")
 })
 

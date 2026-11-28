@@ -29,24 +29,40 @@ test_that("clustering component follows the three-stage variance model", {
 test_that("clustering component reproduces prec_cluster precision exactly", {
   specs <- list(
     list(cost = c(500, 50), icc = 0.05, var_ratio = 1, unit_relvar = 1),
-    list(cost = c(500, 100, 50), icc = c(0.01, 0.05), var_ratio = 1, unit_relvar = 1),
-    list(cost = c(500, 100, 50), icc = c(0.01, 0.05),
-         var_ratio = c(1.2, 1.2 * 0.99), unit_relvar = 2)
+    list(
+      cost = c(500, 100, 50),
+      icc = c(0.01, 0.05),
+      var_ratio = 1,
+      unit_relvar = 1
+    ),
+    list(
+      cost = c(500, 100, 50),
+      icc = c(0.01, 0.05),
+      var_ratio = c(1.2, 1.2 * 0.99),
+      unit_relvar = 2
+    )
   )
   for (spec in specs) {
     plan <- n_cluster(
-      stage_cost = spec$cost, icc = spec$icc, var_ratio = spec$var_ratio,
-      unit_relvar = spec$unit_relvar, cv = 0.05
+      stage_cost = spec$cost,
+      icc = spec$icc,
+      var_ratio = spec$var_ratio,
+      unit_relvar = spec$unit_relvar,
+      cv = 0.05
     )
-    deff <- as.double(design_effect(plan))
+    deff <- as.double(design_effect(plan, continuous = TRUE))
     expect_equal(deff, plan$cv^2 * plan$total_n / spec$unit_relvar)
-    expect_equal(effective_n(plan), spec$unit_relvar / plan$cv^2)
+    expect_equal(
+      effective_n(plan, continuous = TRUE),
+      spec$unit_relvar / plan$cv^2
+    )
   }
 })
 
 test_that("named icc and var_ratio vectors are reordered to canonical stage order", {
   straight <- design_effect(
-    icc = c(0.01, 0.05), take = c(10, 4),
+    icc = c(0.01, 0.05),
+    take = c(10, 4),
     var_ratio = c(1.2, 1.2 * 0.99)
   )
   swapped <- design_effect(
@@ -75,15 +91,16 @@ test_that("clustering component validates its inputs", {
     "must have length 1"
   )
   expect_error(
-    design_effect(icc = 0.05, take = 0.5), ">= 1"
+    design_effect(icc = 0.05, take = 0.5),
+    ">= 1"
   )
   expect_error(
-    design_effect(icc = c(0.01, 0.05), take = c(10, 4),
-                  var_ratio = c(1, 2, 3)),
+    design_effect(icc = c(0.01, 0.05), take = c(10, 4), var_ratio = c(1, 2, 3)),
     "'var_ratio' must contain 1 or 2"
   )
   expect_error(
-    design_effect(icc = 0.05, take = 25, var_ratio = -1), "positive finite"
+    design_effect(icc = 0.05, take = 25, var_ratio = -1),
+    "positive finite"
   )
 })
 
@@ -116,7 +133,8 @@ test_that("proportional allocation costs nothing in weighting", {
   N <- c(4000, 3000, 3000)
   prop <- 600 * N / sum(N)
   expect_equal(
-    as.double(design_effect(strata = data.frame(N = N, n = prop))), 1
+    as.double(design_effect(strata = data.frame(N = N, n = prop))),
+    1
   )
 })
 
@@ -127,7 +145,8 @@ test_that("stratification component is the proportional-allocation gain", {
   mu <- sum(share * frame$mean)
   between <- sum(share * (frame$mean - mu)^2)
   expect_equal(
-    as.double(design_effect(strata = frame)), within / (within + between)
+    as.double(design_effect(strata = frame)),
+    within / (within + between)
   )
   expect_lte(as.double(design_effect(strata = frame)), 1)
 })
@@ -138,16 +157,22 @@ test_that("stratification gain is 1 when stratum means are equal", {
 })
 
 test_that("var and p are accepted as aliases of sd and mean", {
-  a <- design_effect(strata = data.frame(N = c(10, 20), sd = c(0.2, 0.3),
-                                         mean = c(0.5, 0.8)))
-  b <- design_effect(strata = data.frame(N = c(10, 20), var = c(0.04, 0.09),
-                                         p = c(0.5, 0.8)))
+  a <- design_effect(
+    strata = data.frame(N = c(10, 20), sd = c(0.2, 0.3), mean = c(0.5, 0.8))
+  )
+  b <- design_effect(
+    strata = data.frame(N = c(10, 20), var = c(0.04, 0.09), p = c(0.5, 0.8))
+  )
   expect_equal(as.double(a), as.double(b))
 })
 
 test_that("components multiply", {
-  frame <- data.frame(N = c(50000, 120000), n = c(600, 400),
-                      sd = c(12, 20), mean = c(55, 48))
+  frame <- data.frame(
+    N = c(50000, 120000),
+    n = c(600, 400),
+    sd = c(12, 20),
+    mean = c(55, 48)
+  )
   full <- design_effect(icc = 0.05, take = 25, strata = frame)
   parts <- attr(full, "components")
   expect_named(parts, c("cluster", "weight", "strata"))
@@ -173,7 +198,8 @@ test_that("at least one component is required", {
 test_that("strata table is validated", {
   expect_error(design_effect(strata = list(N = 1)), "non-empty data frame")
   expect_error(
-    design_effect(strata = data.frame(n = 1:2)), "must have an 'N' column"
+    design_effect(strata = data.frame(n = 1:2)),
+    "must have an 'N' column"
   )
   expect_error(
     design_effect(strata = data.frame(N = c(10, 20))),
@@ -192,8 +218,9 @@ test_that("strata table is validated", {
     "finite non-missing"
   )
   expect_error(
-    design_effect(strata = data.frame(N = c(10, 20), sd = c(-1, 2),
-                                      mean = c(1, 2))),
+    design_effect(
+      strata = data.frame(N = c(10, 20), sd = c(-1, 2), mean = c(1, 2))
+    ),
     "must be non-negative"
   )
   expect_error(
@@ -201,15 +228,17 @@ test_that("strata table is validated", {
     "needs 'mean'"
   )
   expect_error(
-    design_effect(strata = data.frame(N = c(10, 20), sd = c(0, 0),
-                                      mean = c(0, 0))),
+    design_effect(
+      strata = data.frame(N = c(10, 20), sd = c(0, 0), mean = c(0, 0))
+    ),
     "no within-stratum variability"
   )
   # a stratification that explains everything has a component of zero, which
   # is not a design effect either
   expect_error(
-    design_effect(strata = data.frame(N = c(10, 20), sd = c(0, 0),
-                                      mean = c(7, 9))),
+    design_effect(
+      strata = data.frame(N = c(10, 20), sd = c(0, 0), mean = c(7, 9))
+    ),
     "no within-stratum variability"
   )
 })
@@ -257,15 +286,16 @@ test_that("three-stage varcomp needs both takes", {
   district <- rep(1:20, each = 60)
   village <- rep(1:200, each = 6)
   frame <- data.frame(
-    income = 50000 + rnorm(20, 0, 4000)[district] +
-      rnorm(200, 0, 3000)[village] + rnorm(1200, 0, 9000),
+    income = 50000 +
+      rnorm(20, 0, 4000)[district] +
+      rnorm(200, 0, 3000)[village] +
+      rnorm(1200, 0, 9000),
     district = district,
     village = village
   )
   vc <- varcomp(income ~ district / village, data = frame)
   expect_error(design_effect(vc, take = 5), "must have length 2")
-  expect_s3_class(design_effect(vc, take = c(5, 4)),
-                  "svyplan_deff")
+  expect_s3_class(design_effect(vc, take = c(5, 4)), "svyplan_deff")
 })
 
 test_that("stratified varcomp is rejected with a pointer to its table", {
@@ -287,7 +317,7 @@ test_that("an allocation returns its own variance ratio, not a decomposition", {
     mean = c(50, 60, 55)
   )
   alloc <- n_alloc(frame, n = 600)
-  deff <- design_effect(alloc)
+  deff <- design_effect(alloc, continuous = TRUE)
   parts <- attr(deff, "components")
   expect_named(parts, "allocation")
 
@@ -314,8 +344,10 @@ test_that("extra weights are an additional Kish factor on the allocation", {
 
   expect_named(parts, c("allocation", "weight"))
   expect_equal(unname(parts[["allocation"]]), as.double(design_effect(alloc)))
-  expect_equal(unname(parts[["weight"]]),
-               as.double(design_effect(weights = extra)))
+  expect_equal(
+    unname(parts[["weight"]]),
+    as.double(design_effect(weights = extra))
+  )
   expect_equal(as.double(deff), prod(unname(parts)))
 })
 
@@ -362,7 +394,7 @@ test_that("a clustered allocation contributes its stratum cluster factors", {
     cost_2 = c(40, 60)
   )
   alloc <- n_alloc(frame, cv = 0.05)
-  deff <- design_effect(alloc)
+  deff <- design_effect(alloc, continuous = TRUE)
   d <- alloc$detail
   # the per-stratum factors enter the ratio stratum by stratum, not averaged
   factor_h <- 1 + frame$icc_1 * (d$take_2 - 1)
@@ -400,13 +432,19 @@ test_that("a clustered allocation deff is the exact variance ratio when sd agree
     D_h <- tweak$var_ratio_1 * (1 + tweak$icc_1 * (d$take_2 - 1))
     S2 <- sum(W * d$sd^2) + sum(W * (d$mean - sum(W * d$mean))^2)
     exact <- sum(d$n) * sum(W^2 * d$sd^2 * D_h / d$n) / S2
-    expect_equal(as.double(design_effect(fit)), exact, tolerance = 1e-8)
+    expect_equal(
+      as.double(design_effect(fit, continuous = TRUE)),
+      exact,
+      tolerance = 1e-8
+    )
   }
 })
 
 test_that("non-allocation sizing results are rejected", {
-  expect_error(design_effect(n_prop(p = 0.3, moe = 0.05)),
-               "reads a stratified allocation")
+  expect_error(
+    design_effect(n_prop(p = 0.3, moe = 0.05)),
+    "reads a stratified allocation"
+  )
 })
 
 test_that("design effects can be used directly and combined", {
@@ -429,9 +467,14 @@ test_that("design effects can be used directly and combined", {
 
 test_that("display and export methods are explicit", {
   deff <- design_effect(
-    icc = 0.05, take = 20,
-    strata = data.frame(N = c(10, 20), n = c(5, 5), sd = c(2, 3),
-                        mean = c(5, 8))
+    icc = 0.05,
+    take = 20,
+    strata = data.frame(
+      N = c(10, 20),
+      n = c(5, 5),
+      sd = c(2, 3),
+      mean = c(5, 8)
+    )
   )
   expect_output(print(deff), "^Planning design effect: [0-9.]+$")
   expect_output(print(deff), "Clustering", fixed = TRUE, negate = TRUE)
@@ -492,7 +535,10 @@ test_that("allocation summaries distinguish direct and adjusted ratios", {
     cost_2 = c(40, 60)
   )
   alloc <- n_alloc(frame, cv = 0.05)
-  direct <- paste(capture.output(summary(design_effect(alloc))), collapse = "\n")
+  direct <- paste(
+    capture.output(summary(design_effect(alloc))),
+    collapse = "\n"
+  )
   adjusted <- paste(
     capture.output(summary(design_effect(alloc, weights = c(1, 1, 2, 2)))),
     collapse = "\n"
@@ -500,16 +546,28 @@ test_that("allocation summaries distinguish direct and adjusted ratios", {
 
   expect_match(direct, "Basis: direct allocation variance ratio")
   expect_match(direct, "per-stratum clustering")
-  expect_match(adjusted, "direct allocation variance ratio with a Kish weighting adjustment")
+  expect_match(
+    adjusted,
+    "direct allocation variance ratio with a Kish weighting adjustment"
+  )
   expect_match(adjusted, "Components combine multiplicatively")
 })
 
 test_that("unused arguments are rejected", {
-  expect_error(design_effect(icc = 0.05, take = 20, methd = "kish"),
-               "unused argument.*methd")
   expect_error(
-    design_effect(n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05),
-                  methd = "kish"),
+    design_effect(icc = 0.05, take = 20, methd = "kish"),
+    "unused argument.*methd"
+  )
+  expect_error(
+    design_effect(
+      n_cluster(
+        stage_cost = c(500, 50),
+        icc = 0.05,
+        cv = 0.05,
+        unit_relvar = 1
+      ),
+      methd = "kish"
+    ),
     "unused argument.*methd"
   )
 })
@@ -522,7 +580,11 @@ test_that("the three-stage factor reduces to var_ratio_1 without clustering", {
   for (d1 in c(0.01, 0.05, 0.2304)) {
     for (kp in c(1, 1.4)) {
       expect_equal(
-        as.double(design_effect(icc = c(d1, 0.15), take = c(1, 1), var_ratio = kp)),
+        as.double(design_effect(
+          icc = c(d1, 0.15),
+          take = c(1, 1),
+          var_ratio = kp
+        )),
         kp
       )
     }
@@ -534,15 +596,22 @@ test_that("the three-stage factor matches the exact variance decomposition", {
   # effect of an a x m x q design is 1 + d1(mq - 1) + d2(q - 1) on
   # total-referenced deltas. The package's within-PSU-referenced icc_2 is
   # d2 / (1 - d1).
-  s1 <- 1.2; s2 <- 0.9; s3 <- 2.0
+  s1 <- 1.2
+  s2 <- 0.9
+  s3 <- 2.0
   total <- s1^2 + s2^2 + s3^2
   d1 <- s1^2 / total
   d2 <- s2^2 / total
   icc_2 <- d2 / (1 - d1)
 
-  for (spec in list(c(m = 1, q = 1), c(m = 4, q = 3), c(m = 8, q = 5),
-                    c(m = 10, q = 1))) {
-    m <- spec[["m"]]; q <- spec[["q"]]
+  for (spec in list(
+    c(m = 1, q = 1),
+    c(m = 4, q = 3),
+    c(m = 8, q = 5),
+    c(m = 10, q = 1)
+  )) {
+    m <- spec[["m"]]
+    q <- spec[["q"]]
     expect_equal(
       as.double(design_effect(icc = c(d1, icc_2), take = c(m, q))),
       1 + d1 * (m * q - 1) + d2 * (q - 1),
@@ -560,9 +629,14 @@ test_that("a icc_1 of 1 leaves no three-stage design to identify", {
 
 test_that("as.list gives the same fields as as.data.frame", {
   deff <- design_effect(
-    icc = 0.05, take = 20,
-    strata = data.frame(N = c(10, 20), n = c(5, 5), sd = c(2, 3),
-                        mean = c(5, 8))
+    icc = 0.05,
+    take = 20,
+    strata = data.frame(
+      N = c(10, 20),
+      n = c(5, 5),
+      sd = c(2, 3),
+      mean = c(5, 8)
+    )
   )
 
   lst <- as.list(deff)
@@ -582,9 +656,14 @@ test_that("as.list on a one-component design effect repeats the overall value", 
 
 test_that("components are reachable by name through $ and [[", {
   deff <- design_effect(
-    icc = 0.05, take = 20,
-    strata = data.frame(N = c(10, 20), n = c(5, 5), sd = c(2, 3),
-                        mean = c(5, 8))
+    icc = 0.05,
+    take = 20,
+    strata = data.frame(
+      N = c(10, 20),
+      n = c(5, 5),
+      sd = c(2, 3),
+      mean = c(5, 8)
+    )
   )
 
   expect_equal(deff$deff, as.double(deff))
@@ -614,7 +693,7 @@ test_that("as.list rejects unused arguments", {
 })
 
 test_that("design_effect and effective_n read a prec_cluster result", {
-  p <- prec_cluster(n = c(50, 12), icc = 0.05)
+  p <- prec_cluster(n = c(50, 12), icc = 0.05, unit_relvar = 1)
 
   deff <- design_effect(p)
   expect_s3_class(deff, "svyplan_deff")
@@ -633,8 +712,18 @@ test_that("other prec types carry the deff you supplied, and are rejected", {
 
 test_that("a planning design effect cannot be modified in place", {
   d <- design_effect(icc = 0.05, take = 5)
-  expect_error({d[1] <- 99}, "cannot be modified in place")
-  expect_error({d[[1]] <- 99}, "cannot be modified in place")
+  expect_error(
+    {
+      d[1] <- 99
+    },
+    "cannot be modified in place"
+  )
+  expect_error(
+    {
+      d[[1]] <- 99
+    },
+    "cannot be modified in place"
+  )
   expect_error(pmax(d, 99), "cannot be modified in place")
   # A replacement would leave the value no longer the product of the
   # components the object still carries.
@@ -652,60 +741,104 @@ test_that("effective_n() of a cluster result equals 1 / cv^2", {
     list(resp_rate = c(0.8, 0.7), eligible_per_unit = 1.5)
   )
   for (rates in cases) {
-    x <- do.call(prec_cluster, c(list(c(100, 20), icc = 0.05), rates))
+    x <- do.call(
+      prec_cluster,
+      c(list(c(100, 20), icc = 0.05, unit_relvar = 1), rates)
+    )
     expect_equal(effective_n(x), 1 / x$cv^2)
     rr <- rates[["resp_rate"]] %||% 1
     r_u <- if (length(rr) == 2L) rr[2L] else rr[1L]
     take <- 20 * r_u * (rates[["eligible_per_unit"]] %||% 1)
     expect_equal(as.double(design_effect(x)), 1 + 0.05 * (take - 1))
   }
-  z <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05,
-                 unit_relvar = 1, resp_rate = 0.5, stage_n = c(NA, 20))
-  expect_equal(effective_n(z), 1 / z$cv^2)
-  e <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05,
-                 unit_relvar = 1, resp_rate = 0.9, eligible_per_unit = 2.3,
-                 stage_n = c(NA, 20))
-  expect_equal(effective_n(e), 1 / e$cv^2)
+  z <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    cv = 0.05,
+    unit_relvar = 1,
+    resp_rate = 0.5,
+    stage_n = c(NA, 20)
+  )
+  expect_equal(effective_n(z, continuous = TRUE), 1 / z$cv^2)
+  e <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    cv = 0.05,
+    unit_relvar = 1,
+    resp_rate = 0.9,
+    eligible_per_unit = 2.3,
+    stage_n = c(NA, 20)
+  )
+  expect_equal(effective_n(e, continuous = TRUE), 1 / e$cv^2)
 })
 
 test_that("a three-stage result reads the SSU and ultimate responding takes", {
-  x <- prec_cluster(c(50, 6, 10), icc = c(0.05, 0.1),
-                    resp_rate = c(0.9, 0.8, 0.7), eligible_per_unit = 1.4)
+  x <- prec_cluster(
+    c(50, 6, 10),
+    icc = c(0.05, 0.1),
+    resp_rate = c(0.9, 0.8, 0.7),
+    eligible_per_unit = 1.4,
+    unit_relvar = 1
+  )
   expect_equal(effective_n(x), 1 / x$cv^2)
   expect_equal(
     as.double(design_effect(x)),
-    as.double(design_effect(icc = c(0.05, 0.1),
-                            take = c(6 * 0.8, 10 * 0.7 * 1.4),
-                            var_ratio = x$params$var_ratio))
+    as.double(design_effect(
+      icc = c(0.05, 0.1),
+      take = c(6 * 0.8, 10 * 0.7 * 1.4),
+      var_ratio = x$params$var_ratio
+    ))
   )
 })
 
 test_that("an allocation's design effect reads a frame deff like the argument", {
-  frame <- data.frame(stratum = c("a", "b"), N = c(1000, 2000),
-                      mean = c(10, 20), sd = c(5, 10))
+  frame <- data.frame(
+    stratum = c("a", "b"),
+    N = c(1000, 2000),
+    mean = c(10, 20),
+    sd = c(5, 10)
+  )
   from_frame <- n_alloc(transform(frame, deff = c(2, 3)), n = 200)
   from_arg <- n_alloc(frame, n = 200, deff = c(2, 3))
   expect_equal(from_frame$cv, from_arg$cv)
-  expect_equal(as.double(design_effect(from_frame)),
-               as.double(design_effect(from_arg)))
-  expect_equal(as.double(design_effect(from_frame)), 1.988455, tolerance = 1e-6)
-  expect_equal(effective_n(from_frame), effective_n(from_arg))
+  expect_equal(
+    as.double(design_effect(from_frame, continuous = TRUE)),
+    as.double(design_effect(from_arg, continuous = TRUE))
+  )
+  expect_equal(
+    as.double(design_effect(from_frame, continuous = TRUE)),
+    1.988455,
+    tolerance = 1e-6
+  )
+  expect_equal(
+    effective_n(from_frame, continuous = TRUE),
+    effective_n(from_arg, continuous = TRUE)
+  )
 
   cluster <- transform(frame, take_2 = 10, icc_1 = c(0.03, 0.06))
   from_frame <- n_alloc(transform(cluster, deff = c(1.2, 1.5)), n = 1000)
   from_arg <- n_alloc(cluster, n = 1000, deff = c(1.2, 1.5))
-  expect_equal(as.double(design_effect(from_frame)),
-               as.double(design_effect(from_arg)))
-  expect_gt(as.double(design_effect(from_frame)),
-            as.double(design_effect(n_alloc(cluster, n = 1000))))
+  expect_equal(
+    as.double(design_effect(from_frame, continuous = TRUE)),
+    as.double(design_effect(from_arg, continuous = TRUE))
+  )
+  expect_gt(
+    as.double(design_effect(from_frame, continuous = TRUE)),
+    as.double(design_effect(n_alloc(cluster, n = 1000)))
+  )
 })
 
 ## A take clamped to one expected response
 
 test_that("a fit clamped to one expected response gives its design effect", {
   for (rate in c(0.06, 0.1, 0.36, 0.72)) {
-    cl <- suppressWarnings(n_cluster(stage_cost = c(10, 500), icc = 0.9,
-                                     cv = 0.05, resp_rate = rate))
+    cl <- suppressWarnings(n_cluster(
+      stage_cost = c(10, 500),
+      icc = 0.9,
+      cv = 0.05,
+      resp_rate = rate,
+      unit_relvar = 1
+    ))
     expect_true(is.finite(as.numeric(design_effect(cl))))
     expect_true(is.finite(as.numeric(effective_n(cl))))
   }
@@ -717,17 +850,27 @@ test_that("a fit clamped to one expected response gives its design effect", {
 test_that("a strata table with p alone carries the stratification component", {
   st <- data.frame(N = c(1000, 2000), n = c(100, 200), p = c(0.1, 0.8))
   ref <- transform(st, p = NULL, sd = sqrt(p * (1 - p)), mean = p)
-  expect_equal(as.numeric(design_effect(strata = st)),
-               as.numeric(design_effect(strata = ref)))
+  expect_equal(
+    as.numeric(design_effect(strata = st)),
+    as.numeric(design_effect(strata = ref))
+  )
   expect_lt(as.numeric(design_effect(strata = st)), 0.6)
-  expect_error(design_effect(strata = transform(st, p = c(5, 10))),
-               "must be in \\[0, 1\\]")
-  expect_error(design_effect(strata = data.frame(N = 1:2 * 1000, sd = 1,
-                                                 var = 1, mean = 1:2)),
-               "both 'sd' and 'var'")
-  expect_error(design_effect(strata = data.frame(N = 1:2 * 1000, sd = 1,
-                                                 p = c(0.1, 0.2), mean = 1:2)),
-               "both 'mean' and 'p'")
+  expect_error(
+    design_effect(strata = transform(st, p = c(5, 10))),
+    "must be in \\[0, 1\\]"
+  )
+  expect_error(
+    design_effect(
+      strata = data.frame(N = 1:2 * 1000, sd = 1, var = 1, mean = 1:2)
+    ),
+    "both 'sd' and 'var'"
+  )
+  expect_error(
+    design_effect(
+      strata = data.frame(N = 1:2 * 1000, sd = 1, p = c(0.1, 0.2), mean = 1:2)
+    ),
+    "both 'mean' and 'p'"
+  )
 })
 
 test_that("a weighting design effect does not depend on the weight scale", {
@@ -735,4 +878,63 @@ test_that("a weighting design effect does not depend on the weight scale", {
   base <- as.numeric(design_effect(weights = w))
   expect_equal(as.numeric(design_effect(weights = w * 1e155)), base)
   expect_equal(as.numeric(design_effect(weights = w * 1e-170)), base)
+})
+
+test_that("a free-take allocation reports the design effect of its field design", {
+  ## Oracle: the field design assessed with its whole PSU counts and takes,
+  ## whose standard error is the stored operational one.
+  fr <- data.frame(
+    stratum = c("a", "b"),
+    N = c(4000, 6000),
+    N_1 = c(200, 300),
+    icc_1 = c(0.05, 0.1),
+    sd = c(5, 3),
+    mean = 10,
+    cost_1 = c(200, 150),
+    cost_2 = c(10, 17)
+  )
+  fr3 <- data.frame(
+    stratum = c("a", "b"),
+    N = c(40000, 60000),
+    N_1 = c(200, 300),
+    N_2 = c(2000, 3000),
+    icc_1 = c(0.05, 0.1),
+    icc_2 = 0.2,
+    sd = c(5, 3),
+    mean = 10,
+    cost_1 = 200,
+    cost_2 = 40,
+    cost_3 = 5
+  )
+  seen <- character()
+  for (frame in list(fr, fr3)) {
+    for (al in c("optimal", "neyman", "proportional")) {
+      fit <- suppressWarnings(n_alloc(frame, cv = 0.03, alloc = al))
+      d <- fit$detail
+      takes <- d[grep("^take_[0-9]_int$", names(d))]
+      names(takes) <- sub("_int$", "", names(takes))
+      field <- do.call(prec_alloc, c(list(fit, n = d$n_int), takes))
+      expect_equal(field$se, fit$operational$se, tolerance = 1e-12)
+      expect_equal(
+        as.double(design_effect(fit)),
+        as.double(design_effect(field)),
+        tolerance = 1e-12
+      )
+      expect_equal(
+        as.double(effective_n(fit)),
+        as.double(effective_n(field)),
+        tolerance = 1e-12
+      )
+      seen <- c(seen, paste(length(takes), al))
+    }
+  }
+  expect_setequal(
+    seen,
+    paste(rep(1:2, each = 3), c("optimal", "neyman", "proportional"))
+  )
+  fixed <- suppressWarnings(n_alloc(
+    transform(fr, take_2 = c(10, 8)),
+    cv = 0.03
+  ))
+  expect_equal(as.double(design_effect(fixed)), 1.471326, tolerance = 1e-6)
 })

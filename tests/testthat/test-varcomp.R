@@ -52,8 +52,15 @@ test_that("unstratified variance components have explicit export schemas", {
   expect_identical(
     names(three_df),
     c(
-      "stages", "varb", "varw_1", "varw_2", "icc_1",
-      "icc_2", "var_ratio_1", "var_ratio_2", "unit_relvar"
+      "stages",
+      "varb",
+      "varw_1",
+      "varw_2",
+      "icc_1",
+      "icc_2",
+      "var_ratio_1",
+      "var_ratio_2",
+      "unit_relvar"
     )
   )
   expect_equal(two_df$icc, two_stage$icc)
@@ -212,8 +219,11 @@ test_that("an explicit strata argument overrides the design's own", {
     other = rep(c("a", "b"), each = 100)
   )
   dsgn <- survey::svydesign(
-    ids = ~cluster, strata = ~stratum, data = frame,
-    weights = rep(1, 200), nest = TRUE
+    ids = ~cluster,
+    strata = ~stratum,
+    data = frame,
+    weights = rep(1, 200),
+    nest = TRUE
   )
   native <- varcomp(dsgn, ~y)
   override <- varcomp(dsgn, ~y, strata = ~other)
@@ -368,7 +378,7 @@ test_that("varcomp accepts '/' and '%in%' for multi-stage formula", {
     varcomp(y ~ psu + ssu + psu:ssu, data = frame, prob = ~pp),
     "must express nesting"
   )
-  res_slash <- varcomp(y ~ psu/ssu, data = frame, prob = ~pp)
+  res_slash <- varcomp(y ~ psu / ssu, data = frame, prob = ~pp)
   res_in <- varcomp(y ~ ssu %in% psu, data = frame, prob = ~pp)
   expect_equal(res_slash$icc, res_in$icc, tolerance = 1e-10)
   expect_equal(res_slash$varb, res_in$varb, tolerance = 1e-10)
@@ -382,7 +392,7 @@ test_that("3-stage SRS works without prob", {
     psu = rep(1:20, each = 20),
     ssu = rep(1:100, each = 4)
   )
-  vc <- varcomp(y ~ psu/ssu, data = frame)
+  vc <- varcomp(y ~ psu / ssu, data = frame)
   expect_s3_class(vc, "svyplan_varcomp")
   expect_equal(vc$stages, 3L)
   expect_length(vc$icc, 2L)
@@ -400,21 +410,23 @@ test_that("3-stage SRS differs from PPS with uniform prob only in the between te
     pp = rep(1 / M, 400),
     w = runif(400, 1, 3)
   )
-  vc_srs <- varcomp(y ~ psu/ssu, data = frame)
-  vc_pps <- varcomp(y ~ psu/ssu, data = frame, prob = ~pp)
+  vc_srs <- varcomp(y ~ psu / ssu, data = frame)
+  vc_pps <- varcomp(y ~ psu / ssu, data = frame, prob = ~pp)
   # SRS divides the spread of PSU totals by M - 1, the PPS expression by M.
   expect_equal(vc_srs$varb, vc_pps$varb * M / (M - 1), tolerance = 1e-10)
   expect_equal(vc_srs$varw, vc_pps$varw, tolerance = 1e-10)
   expect_equal(vc_srs$unit_relvar, vc_pps$unit_relvar, tolerance = 1e-10)
-  expect_equal(vc_srs$icc[["icc_2"]], vc_pps$icc[["icc_2"]],
-               tolerance = 1e-10)
-  expect_equal(vc_srs$var_ratio[["var_ratio_2"]],
-               vc_pps$var_ratio[["var_ratio_2"]], tolerance = 1e-10)
+  expect_equal(vc_srs$icc[["icc_2"]], vc_pps$icc[["icc_2"]], tolerance = 1e-10)
+  expect_equal(
+    vc_srs$var_ratio[["var_ratio_2"]],
+    vc_pps$var_ratio[["var_ratio_2"]],
+    tolerance = 1e-10
+  )
   within <- function(vc) vc$var_ratio[[1L]] * (1 - vc$icc[[1L]])
   expect_equal(within(vc_srs), within(vc_pps), tolerance = 1e-10)
 
-  w_srs <- varcomp(y ~ psu/ssu, data = frame, weights = ~w)
-  w_pps <- varcomp(y ~ psu/ssu, data = frame, prob = ~pp, weights = ~w)
+  w_srs <- varcomp(y ~ psu / ssu, data = frame, weights = ~w)
+  w_pps <- varcomp(y ~ psu / ssu, data = frame, prob = ~pp, weights = ~w)
   # A sample at equal draw probabilities is an SRS of the PSUs.
   expect_equal(w_srs$varb, w_pps$varb, tolerance = 1e-10)
   expect_equal(w_srs$varw, w_pps$varw, tolerance = 1e-10)
@@ -438,7 +450,7 @@ test_that("3-stage SRS works with vector interface", {
   psu <- rep(1:20, each = 20)
   ssu <- rep(1:100, each = 4)
   vc_vec <- varcomp(y, stage_id = list(psu, ssu))
-  vc_frm <- varcomp(y ~ psu/ssu, data = data.frame(y, psu, ssu))
+  vc_frm <- varcomp(y ~ psu / ssu, data = data.frame(y, psu, ssu))
   expect_equal(vc_vec$icc, vc_frm$icc, tolerance = 1e-10)
   expect_equal(vc_vec$var_ratio, vc_frm$var_ratio, tolerance = 1e-10)
 })
@@ -462,23 +474,26 @@ test_that("survey.design method with unit weights matches frame", {
   expect_equal(result$icc, ref$icc, tolerance = 1e-12)
 })
 
-test_that("weighted correction shrinks the between component", {
-  skip_if_not_installed("survey")
-  set.seed(1061)
-  frame <- data.frame(
-    income = rnorm(200, 50000, 10000),
-    district = rep(1:20, each = 10)
-  )
-  ref <- varcomp(income ~ district, data = frame)
-  dsgn <- survey::svydesign(
-    ids = ~district,
-    data = frame,
-    weights = rep(7, 200)
-  )
-  result <- varcomp(dsgn, ~income, weights = rep(7, 200))
-  expect_lt(result$varb, ref$varb)
-  expect_equal(result$varw, ref$varw, tolerance = 1e-12)
-})
+test_that(
+  "weighted correction shrinks the between component",
+  quiet_unidentified({
+    skip_if_not_installed("survey")
+    set.seed(1061)
+    frame <- data.frame(
+      income = rnorm(200, 50000, 10000),
+      district = rep(1:20, each = 10)
+    )
+    ref <- varcomp(income ~ district, data = frame)
+    dsgn <- survey::svydesign(
+      ids = ~district,
+      data = frame,
+      weights = rep(7, 200)
+    )
+    result <- varcomp(dsgn, ~income, weights = rep(7, 200))
+    expect_lt(result$varb, ref$varb)
+    expect_equal(result$varw, ref$varw, tolerance = 1e-12)
+  })
+)
 
 test_that("survey.design method applies within-cluster weights", {
   skip_if_not_installed("survey")
@@ -488,12 +503,15 @@ test_that("survey.design method applies within-cluster weights", {
   pop$y <- rnorm(nrow(pop), rnorm(M, 100, 15)[pop$psu], 20)
   truth <- varcomp(y ~ psu, data = pop)
 
-  s <- do.call(rbind, lapply(split(pop, pop$psu), function(d) {
-    q <- if (d$psu[1] %% 2 == 0) 8L else 24L
-    out <- d[sample.int(nrow(d), q), ]
-    out$w <- nrow(d) / q
-    out
-  }))
+  s <- do.call(
+    rbind,
+    lapply(split(pop, pop$psu), function(d) {
+      q <- if (d$psu[1] %% 2 == 0) 8L else 24L
+      out <- d[sample.int(nrow(d), q), ]
+      out$w <- nrow(d) / q
+      out
+    })
+  )
   dsgn <- survey::svydesign(ids = ~psu, weights = ~w, data = s)
   wtd <- varcomp(dsgn, ~y, weights = ~w)
   unw <- varcomp(s$y, stage_id = list(s$psu))
@@ -512,12 +530,15 @@ test_that("weighted 2-stage PPS recovers the population icc", {
   pp <- sizes / sum(sizes)
   truth <- varcomp(pop$y, stage_id = list(pop$psu), prob = pp)
 
-  s <- do.call(rbind, lapply(split(pop, pop$psu), function(d) {
-    q <- if (nrow(d) > 100) 10L else 30L
-    out <- d[sample.int(nrow(d), q), ]
-    out$w <- nrow(d) / q
-    out
-  }))
+  s <- do.call(
+    rbind,
+    lapply(split(pop, pop$psu), function(d) {
+      q <- if (nrow(d) > 100) 10L else 30L
+      out <- d[sample.int(nrow(d), q), ]
+      out$w <- nrow(d) / q
+      out
+    })
+  )
   dsgn <- survey::svydesign(ids = ~psu, weights = ~w, data = s)
   wtd <- varcomp(dsgn, ~y, prob = pp, weights = ~w)
   unw <- varcomp(s$y, stage_id = list(s$psu), prob = pp)
@@ -559,7 +580,7 @@ test_that("3-stage survey.design with unit weights matches frame", {
   frame$y <- rnorm(nrow(frame), rnorm(M, 100, 12)[frame$psu], 15)
   ref <- varcomp(y ~ psu / ssu, data = frame)
   dsgn <- survey::svydesign(
-    ids = ~psu + ssu,
+    ids = ~ psu + ssu,
     data = frame,
     weights = rep(1, nrow(frame))
   )
@@ -577,10 +598,13 @@ test_that("3-stage weighted components stay finite and bounded", {
     ssu = rep(rep(1:4, each = 10), times = M)
   )
   frame$y <- rnorm(nrow(frame), rnorm(M, 100, 12)[frame$psu], 15)
-  s <- frame[unlist(lapply(split(seq_len(nrow(frame)), frame$psu),
-                           function(ix) sample(ix, 24))), ]
+  s <- frame[
+    unlist(lapply(split(seq_len(nrow(frame)), frame$psu), function(ix) {
+      sample(ix, 24)
+    })),
+  ]
   s$w <- 40 / 24
-  dsgn <- survey::svydesign(ids = ~psu + ssu, data = s, weights = ~w)
+  dsgn <- survey::svydesign(ids = ~ psu + ssu, data = s, weights = ~w)
   res <- varcomp(dsgn, ~y, weights = ~w)
   expect_true(all(is.finite(res$icc)))
   expect_true(all(res$icc >= 0 & res$icc <= 1))
@@ -632,8 +656,10 @@ test_that("strata works for 3-stage and the vector interface", {
   )
   vc <- varcomp(d$y, stage_id = list(d$psu, d$ssu), strata = d$dom)
   expect_equal(vc$stages, 3L)
-  expect_true(all(c("icc_1", "icc_2", "var_ratio_1", "var_ratio_2",
-                    "varw_1", "varw_2") %in% names(vc$strata)))
+  expect_true(all(
+    c("icc_1", "icc_2", "var_ratio_1", "var_ratio_2", "varw_1", "varw_2") %in%
+      names(vc$strata)
+  ))
 })
 
 test_that("strata works on survey.design objects", {
@@ -658,11 +684,12 @@ test_that("stratified varcomp is rejected where a pooled one is needed", {
     y = rnorm(400, 50, 10)
   )
   vc <- varcomp(y ~ ea, data = d, strata = ~region)
-  expect_error(n_cluster(stage_cost = c(500, 50), icc = vc, cv = 0.05),
-               "stratified varcomp")
+  expect_error(
+    n_cluster(stage_cost = c(500, 50), icc = vc, cv = 0.05),
+    "stratified varcomp"
+  )
   expect_error(design_effect(vc, take = 10), "stratified varcomp")
-  expect_error(prec_cluster(n = c(20, 10), icc = vc),
-               "stratified varcomp")
+  expect_error(prec_cluster(n = c(20, 10), icc = vc), "stratified varcomp")
   pooled <- varcomp(y ~ ea, data = d)
   pooled_df <- as.data.frame(pooled)
   expect_equal(nrow(pooled_df), 1L)
@@ -672,39 +699,55 @@ test_that("stratified varcomp is rejected where a pooled one is needed", {
 test_that("strata validates inputs", {
   y <- rnorm(40)
   id <- rep(1:4, each = 10)
-  expect_error(varcomp(y, stage_id = list(id), strata = rep("a", 39)),
-               "same length")
   expect_error(
-    varcomp(y, stage_id = list(rep(1:6, each = 5)),
-            strata = rep(c("a", "b"), each = 20)),
+    varcomp(y, stage_id = list(id), strata = rep("a", 39)),
+    "same length"
+  )
+  expect_error(
+    varcomp(
+      y,
+      stage_id = list(rep(1:6, each = 5)),
+      strata = rep(c("a", "b"), each = 20)
+    ),
     "must have length 40"
   )
-  expect_error(varcomp(y, stage_id = list(id), strata = c(NA, rep("a", 39))),
-               "NA")
   expect_error(
-    varcomp(y, stage_id = list(id), strata = rep(c("a", "b"), each = 20),
-            prob = rep(0.25, 4)),
+    varcomp(y, stage_id = list(id), strata = c(NA, rep("a", 39))),
+    "NA"
+  )
+  expect_error(
+    varcomp(
+      y,
+      stage_id = list(id),
+      strata = rep(c("a", "b"), each = 20),
+      prob = rep(0.25, 4)
+    ),
     "one value per observation"
   )
 })
 
 test_that("single-PSU data is rejected with a clear message", {
   y <- rnorm(20)
-  expect_error(varcomp(y, stage_id = list(rep(1, 20))),
-               "at least two PSUs")
+  expect_error(varcomp(y, stage_id = list(rep(1, 20))), "at least two PSUs")
   d <- data.frame(
     y = rnorm(60),
     psu = c(rep(1, 20), rep(2:3, each = 20)),
     region = c(rep("Solo", 20), rep("Duo", 40))
   )
-  expect_error(varcomp(y ~ psu, data = d, strata = ~region),
-               "stratum 'Solo': at least two PSUs")
-  expect_error(varcomp(y ~ psu, data = d, strata = ~region),
-               "n_alloc_joint\\(psu =\\), leave its icc_1 NA")
+  expect_error(
+    varcomp(y ~ psu, data = d, strata = ~region),
+    "stratum 'Solo': at least two PSUs"
+  )
+  expect_error(
+    varcomp(y ~ psu, data = d, strata = ~region),
+    "n_alloc_joint\\(psu =\\), leave its icc_1 NA"
+  )
   # The register hint is for strata only. An unstratified call has no
   # stratum to leave out.
-  err <- tryCatch(varcomp(y, stage_id = list(rep(1, 20))),
-                  error = conditionMessage)
+  err <- tryCatch(
+    varcomp(y, stage_id = list(rep(1, 20))),
+    error = conditionMessage
+  )
   expect_false(grepl("n_alloc", err))
 })
 
@@ -715,39 +758,61 @@ test_that("a single-PSU stratum gets the same message under PPS", {
     region = c(rep("Solo", 20), rep("Duo", 40))
   )
   d$share <- ave(d$y, d$psu, FUN = length) / ave(d$y, d$region, FUN = length)
-  expect_error(varcomp(y ~ psu, data = d, strata = ~region, prob = ~share),
-               "stratum 'Solo': at least two PSUs")
-  expect_error(varcomp(y ~ psu, data = d, strata = ~region, prob = ~share),
-               "n_alloc_joint\\(psu =\\), leave its icc_1 NA")
-  expect_error(varcomp(rnorm(20), stage_id = list(rep(1, 20)), prob = 1),
-               "at least two PSUs")
+  expect_error(
+    varcomp(y ~ psu, data = d, strata = ~region, prob = ~share),
+    "stratum 'Solo': at least two PSUs"
+  )
+  expect_error(
+    varcomp(y ~ psu, data = d, strata = ~region, prob = ~share),
+    "n_alloc_joint\\(psu =\\), leave its icc_1 NA"
+  )
+  expect_error(
+    varcomp(rnorm(20), stage_id = list(rep(1, 20)), prob = 1),
+    "at least two PSUs"
+  )
 })
 
 test_that("varcomp validates outcomes, stage ids, and probabilities", {
   psu <- rep(1:3, each = 2)
-  expect_error(varcomp(c(1, 2, Inf, 4, 5, 6), stage_id = list(psu)),
-               "finite")
-  expect_error(varcomp(1:6, stage_id = list(c(1, 1, NA, NA, 3, 3))),
-               "must not contain NA")
-  expect_error(varcomp(1:6, stage_id = list(psu), prob = c(1.2, -0.1, -0.1)),
-               "strictly between 0 and 1")
-  expect_error(varcomp(1:6, stage_id = list(psu), prob = c(0.5, 0.5, 0)),
-               "strictly between 0 and 1")
+  expect_error(varcomp(c(1, 2, Inf, 4, 5, 6), stage_id = list(psu)), "finite")
   expect_error(
-    varcomp(1:6, stage_id = list(psu),
-            prob = c(0.2, 0.8, 0.3, 0.3, 0.5, 0.5)),
+    varcomp(1:6, stage_id = list(c(1, 1, NA, NA, 3, 3))),
+    "must not contain NA"
+  )
+  expect_error(
+    varcomp(1:6, stage_id = list(psu), prob = c(1.2, -0.1, -0.1)),
+    "strictly between 0 and 1"
+  )
+  expect_error(
+    varcomp(1:6, stage_id = list(psu), prob = c(0.5, 0.5, 0)),
+    "strictly between 0 and 1"
+  )
+  expect_error(
+    varcomp(1:6, stage_id = list(psu), prob = c(0.2, 0.8, 0.3, 0.3, 0.5, 0.5)),
     "constant within each PSU"
   )
 })
 
 test_that("named per-PSU probabilities are matched by PSU id", {
   psu <- rep(1:3, each = 2)
-  a <- varcomp(1:6, stage_id = list(psu), prob = c("1" = 0.2, "2" = 0.3, "3" = 0.5))
-  b <- varcomp(1:6, stage_id = list(psu), prob = c("3" = 0.5, "1" = 0.2, "2" = 0.3))
+  a <- varcomp(
+    1:6,
+    stage_id = list(psu),
+    prob = c("1" = 0.2, "2" = 0.3, "3" = 0.5)
+  )
+  b <- varcomp(
+    1:6,
+    stage_id = list(psu),
+    prob = c("3" = 0.5, "1" = 0.2, "2" = 0.3)
+  )
   expect_equal(a$varb, b$varb)
   expect_equal(a$icc, b$icc)
   expect_error(
-    varcomp(1:6, stage_id = list(psu), prob = c("1" = 0.2, "2" = 0.3, "9" = 0.5)),
+    varcomp(
+      1:6,
+      stage_id = list(psu),
+      prob = c("1" = 0.2, "2" = 0.3, "9" = 0.5)
+    ),
     "must match the PSU identifiers"
   )
 })
@@ -791,8 +856,7 @@ test_that("'weights' works with a PPS first stage and with strata", {
 
   ref_s <- varcomp(dsgn, ~y, strata = ~region, weights = ~w)
   frm_s <- varcomp(y ~ psu, data = s, weights = ~w, strata = ~region)
-  expect_equal(frm_s$strata$icc_1, ref_s$strata$icc_1,
-               tolerance = 1e-12)
+  expect_equal(frm_s$strata$icc_1, ref_s$strata$icc_1, tolerance = 1e-12)
   expect_equal(frm_s$strata$sd, ref_s$strata$sd, tolerance = 1e-12)
 })
 
@@ -810,18 +874,30 @@ test_that("unit 'weights' collapse to the exact frame formulas", {
 
 test_that("'weights' argument is validated", {
   s <- data.frame(y = rnorm(20), psu = rep(1:4, each = 5), w = 2)
-  expect_error(varcomp(y ~ psu, data = s, weights = rep(-1, 20)),
-               "positive and finite")
-  expect_error(varcomp(y ~ psu, data = s, weights = rep(NA_real_, 20)),
-               "positive and finite")
-  expect_error(varcomp(s$y, stage_id = list(s$psu), weights = c(2, 2)),
-               "same length as the outcome")
-  expect_error(varcomp(y ~ psu, data = s, weights = ~nope),
-               "not found in 'data'")
-  expect_error(varcomp(y ~ psu, data = s, weights = ~w + y + psu),
-               "one variable, or two for the stage-2 and stage-3 weights")
-  expect_error(varcomp(s$y, stage_id = list(s$psu), weights = cbind(s$w, s$w)),
-               "this design has two stages")
+  expect_error(
+    varcomp(y ~ psu, data = s, weights = rep(-1, 20)),
+    "positive and finite"
+  )
+  expect_error(
+    varcomp(y ~ psu, data = s, weights = rep(NA_real_, 20)),
+    "positive and finite"
+  )
+  expect_error(
+    varcomp(s$y, stage_id = list(s$psu), weights = c(2, 2)),
+    "same length as the outcome"
+  )
+  expect_error(
+    varcomp(y ~ psu, data = s, weights = ~nope),
+    "not found in 'data'"
+  )
+  expect_error(
+    varcomp(y ~ psu, data = s, weights = ~ w + y + psu),
+    "one variable, or two for the stage-2 and stage-3 weights"
+  )
+  expect_error(
+    varcomp(s$y, stage_id = list(s$psu), weights = cbind(s$w, s$w)),
+    "this design has two stages"
+  )
 })
 
 test_that("formula interface warns on a samplyr sample without weights", {
@@ -913,9 +989,9 @@ test_that("a constant outcome is degenerate whether or not weights are given", {
   # centring a constant outcome cancels exactly under equal weights only, so
   # the weighted variance bottoms out at rounding noise rather than at zero
   psu_id <- rep(seq_len(4), each = 3)
-  for (seed in c(3L, 4L, 8L, 17L)) {
+  for (seed in c(1L, 4L, 7L, 8L)) {
     set.seed(seed)
-    w <- runif(12, 0.3, 9)
+    w <- runif(12, 1.3, 10)
     expect_warning(
       res <- varcomp(rep(7, 12), stage_id = list(psu_id), weights = w),
       "no variance to split"
@@ -987,8 +1063,10 @@ test_that("a constant take reduces to itself", {
   vc <- varcomp(deff = 1.8, take = rep(20, 7))
   expect_equal(vc$params$take, 20)
   expect_equal(vc$icc, varcomp(deff = 1.8, take = 20)$icc)
-  expect_equal(varcomp(deff = 1.8, take = 20, cv_take = 0)$icc,
-               varcomp(deff = 1.8, take = 20)$icc)
+  expect_equal(
+    varcomp(deff = 1.8, take = 20, cv_take = 0)$icc,
+    varcomp(deff = 1.8, take = 20)$icc
+  )
 })
 
 test_that("cv_take is the summary form of the same reduction", {
@@ -1006,8 +1084,11 @@ test_that("the nominal take overstates a positive icc", {
   expect_lt(weighted, nominal)
   expect_equal(c(nominal, weighted), c(0.8 / 19, 0.8 / 20.8))
   # The relative overstatement tracks the relative gap in the take.
-  expect_equal((nominal - weighted) / weighted, (20 * 1.09 - 20) / (20 - 1),
-               tolerance = 0.02)
+  expect_equal(
+    (nominal - weighted) / weighted,
+    (20 * 1.09 - 20) / (20 - 1),
+    tolerance = 0.02
+  )
 })
 
 test_that("a published standard error forms the same design effect", {
@@ -1047,8 +1128,10 @@ test_that("a published DEFT is squared and its weighting loss divided out", {
     (deft^2 * 49 / 76 - 1) / 11.3
   )
   restored <- design_effect(clustering, take = 15) * kish
-  expect_equal(n_prop(p = 0.28, cv = 0.05, deff = restored)$params$deff,
-               as.double(restored))
+  expect_equal(
+    n_prop(p = 0.28, cv = 0.05, deff = restored)$params$deff,
+    as.double(restored)
+  )
 
   se <- 0.021
   formed <- se^2 / (0.30 * 0.70 / 1200)
@@ -1059,22 +1142,27 @@ test_that("a published DEFT is squared and its weighting loss divided out", {
 })
 
 test_that("a design effect below var_ratio gives a negative icc and warns", {
-  expect_warning(vc <- varcomp(deff = 0.8, take = 20),
-                 "beat simple random sampling")
+  expect_warning(
+    vc <- varcomp(deff = 0.8, take = 20),
+    "beat simple random sampling"
+  )
   expect_lt(vc$icc, 0)
   expect_equal(vc$icc, (0.8 - 1) / 19)
   # the warning says where the value will be refused
   expect_error(design_effect(vc, take = 20), "must be in \\[0, 1\\]")
   expect_error(
-    n_cluster(stage_cost = c(500, 50), icc = vc, budget = 1e5,
-              unit_relvar = 0.6),
+    n_cluster(
+      stage_cost = c(500, 50),
+      icc = vc,
+      budget = 1e5,
+      unit_relvar = 0.6
+    ),
     "must be in \\[0, 1\\]"
   )
 })
 
 test_that("an icc above 1 warns rather than being clamped", {
-  expect_warning(vc <- varcomp(deff = 30, take = 20),
-                 "unequal weighting")
+  expect_warning(vc <- varcomp(deff = 30, take = 20), "unequal weighting")
   expect_gt(vc$icc, 1)
 })
 
@@ -1085,12 +1173,15 @@ test_that("the back-out validates its inputs", {
   expect_error(varcomp(deff = 1.8, take = -2), "positive and finite")
   expect_error(varcomp(deff = 1.8, take = NA_real_), "positive and finite")
   expect_error(varcomp(deff = 0, take = 20), "'deff' must be positive")
-  expect_error(varcomp(deff = 1.8, take = 20, cv_take = -0.1),
-               "non-negative")
-  expect_error(varcomp(deff = 1.8, take = c(10, 20), cv_take = 0.2),
-               "takes that were not supplied")
-  expect_error(varcomp(deff = 1.8, take = 20, var_ratio = 0),
-               "'var_ratio' must be positive")
+  expect_error(varcomp(deff = 1.8, take = 20, cv_take = -0.1), "non-negative")
+  expect_error(
+    varcomp(deff = 1.8, take = c(10, 20), cv_take = 0.2),
+    "takes that were not supplied"
+  )
+  expect_error(
+    varcomp(deff = 1.8, take = 20, var_ratio = 0),
+    "'var_ratio' must be positive"
+  )
 })
 
 test_that("a design-effect back-out is two-stage, and a take vector gives PSU sizes", {
@@ -1102,28 +1193,44 @@ test_that("a design-effect back-out is two-stage, and a take vector gives PSU si
 })
 
 test_that("the two back-out entry points do not mix", {
-  expect_error(varcomp(deff = 1.8, se = 0.02, take = 20),
-               "either 'deff' or 'se'")
-  expect_error(varcomp(deff = 1.8, take = 20, p = 0.3),
-               "'deff' is already the design effect")
-  expect_error(varcomp(se = 0.021, n = 1200, take = 20),
-               "'p' for a proportion or 'var' for a mean")
-  expect_error(varcomp(se = 0.021, p = 0.3, var = 4, n = 1200, take = 20),
-               "'p' for a proportion or 'var' for a mean")
-  expect_error(varcomp(se = 0.021, p = 1.3, n = 1200, take = 20),
-               "'p' must be in \\(0, 1\\)")
+  expect_error(
+    varcomp(deff = 1.8, se = 0.02, take = 20),
+    "either 'deff' or 'se'"
+  )
+  expect_error(
+    varcomp(deff = 1.8, take = 20, p = 0.3),
+    "'deff' is already the design effect"
+  )
+  expect_error(
+    varcomp(se = 0.021, n = 1200, take = 20),
+    "'p' for a proportion or 'var' for a mean"
+  )
+  expect_error(
+    varcomp(se = 0.021, p = 0.3, var = 4, n = 1200, take = 20),
+    "'p' for a proportion or 'var' for a mean"
+  )
+  expect_error(
+    varcomp(se = 0.021, p = 1.3, n = 1200, take = 20),
+    "'p' must be in \\(0, 1\\)"
+  )
 })
 
 test_that("back-out arguments and data do not mix", {
   set.seed(88)
   y <- rnorm(40)
   psu <- rep(1:8, each = 5)
-  expect_error(varcomp(y, stage_id = list(psu), deff = 1.8, take = 20),
-               "takes no data")
-  expect_error(varcomp(y, stage_id = list(psu), take = 20),
-               "belongs to the design effect back-out")
-  expect_error(varcomp(y, stage_id = list(psu), cv_take = 0.2, var_ratio = 2),
-               "belong to the design effect back-out")
+  expect_error(
+    varcomp(y, stage_id = list(psu), deff = 1.8, take = 20),
+    "takes no data"
+  )
+  expect_error(
+    varcomp(y, stage_id = list(psu), take = 20),
+    "belongs to the design effect back-out"
+  )
+  expect_error(
+    varcomp(y, stage_id = list(psu), cv_take = 0.2, var_ratio = 2),
+    "belong to the design effect back-out"
+  )
 })
 
 test_that("an estimated varcomp keeps the data provenance", {
@@ -1135,15 +1242,23 @@ test_that("an estimated varcomp keeps the data provenance", {
   expect_identical(varcomp(y ~ psu, data = frame, strata = NULL)$source, "data")
 })
 
-test_that("the unit relvariance a design effect cannot give is demanded", {
+test_that("a design effect without unit_relvar plans a budget but no cv", {
   vc <- varcomp(deff = 1.8, take = 20)
-  expect_error(n_cluster(stage_cost = c(500, 50), icc = vc, budget = 1e5),
-               "not identified by a design effect")
-  expect_error(prec_cluster(n = c(40, 20), icc = vc),
-               "not identified by a design effect")
+  expect_true(is.na(
+    n_cluster(stage_cost = c(500, 50), icc = vc, budget = 1e5)$cv
+  ))
+  expect_true(is.na(prec_cluster(n = c(40, 20), icc = vc)$cv))
+  expect_error(
+    n_cluster(stage_cost = c(500, 50), icc = vc, cv = 0.05),
+    "a 'cv' target needs 'unit_relvar'"
+  )
 
-  res <- n_cluster(stage_cost = c(500, 50), icc = vc, budget = 1e5,
-                   unit_relvar = 0.6)
+  res <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = vc,
+    budget = 1e5,
+    unit_relvar = 0.6
+  )
   expect_s3_class(res, "svyplan_cluster")
   expect_equal(res$params$unit_relvar, 0.6)
   expect_equal(unname(res$params$icc), vc$icc)
@@ -1152,13 +1267,16 @@ test_that("the unit relvariance a design effect cannot give is demanded", {
 test_that("a plan supplies the unit relvariance a design effect cannot", {
   vc <- varcomp(deff = 1.8, take = 20)
   bare <- svyplan(stage_cost = c(500, 50))
-  expect_error(n_cluster(icc = vc, budget = 1e5, plan = bare),
-               "not identified by a design effect")
+  expect_true(is.na(n_cluster(icc = vc, budget = 1e5, plan = bare)$cv))
   filled <- svyplan(stage_cost = c(500, 50), unit_relvar = 0.6)
   expect_equal(
     n_cluster(icc = vc, budget = 1e5, plan = filled)$cv,
-    n_cluster(stage_cost = c(500, 50), icc = vc, budget = 1e5,
-              unit_relvar = 0.6)$cv
+    n_cluster(
+      stage_cost = c(500, 50),
+      icc = vc,
+      budget = 1e5,
+      unit_relvar = 0.6
+    )$cv
   )
 })
 
@@ -1167,8 +1285,12 @@ test_that("an estimated varcomp refuses a supplied unit relvariance", {
   frame <- data.frame(y = rnorm(200, 50, 10), psu = rep(1:20, each = 10))
   vc <- varcomp(y ~ psu, data = frame)
   expect_error(
-    n_cluster(stage_cost = c(500, 50), icc = vc, budget = 1e5,
-              unit_relvar = 99),
+    n_cluster(
+      stage_cost = c(500, 50),
+      icc = vc,
+      budget = 1e5,
+      unit_relvar = 99
+    ),
     "'unit_relvar' is estimated by the varcomp\\(\\) result"
   )
   expect_error(
@@ -1187,19 +1309,26 @@ test_that("a varcomp refuses a supplied variance ratio", {
     "or pass 'icc' as numbers"
   )
   expect_error(
-    n_cluster(stage_cost = c(500, 50), icc = back, cv = 0.05,
-              unit_relvar = 0.6, var_ratio = 3),
+    n_cluster(
+      stage_cost = c(500, 50),
+      icc = back,
+      cv = 0.05,
+      unit_relvar = 0.6,
+      var_ratio = 3
+    ),
     "varcomp\\(deff = , var_ratio = \\)"
   )
   expect_error(
-    prec_cluster(n = c(40, 20), icc = back, unit_relvar = 0.6,
-                 var_ratio = 3),
+    prec_cluster(n = c(40, 20), icc = back, unit_relvar = 0.6, var_ratio = 3),
     "'var_ratio' is set by the varcomp\\(\\) result"
   )
   expect_equal(
-    n_cluster(stage_cost = c(500, 50),
-              icc = varcomp(deff = 1.8, take = 20, var_ratio = 1.2),
-              cv = 0.05, unit_relvar = 0.6)$params$var_ratio[[1]],
+    n_cluster(
+      stage_cost = c(500, 50),
+      icc = varcomp(deff = 1.8, take = 20, var_ratio = 1.2),
+      cv = 0.05,
+      unit_relvar = 0.6
+    )$params$var_ratio[[1]],
     1.2
   )
 })
@@ -1220,16 +1349,17 @@ test_that("a profile's components yield to a varcomp passed as icc", {
   )
   expect_equal(
     n_cluster(icc = back, cv = 0.05, plan = pl)$n,
-    n_cluster(stage_cost = c(500, 50), icc = back, cv = 0.05,
-              unit_relvar = 5)$n
+    n_cluster(stage_cost = c(500, 50), icc = back, cv = 0.05, unit_relvar = 5)$n
   )
   in_plan <- svyplan(stage_cost = c(500, 50), icc = est, unit_relvar = 5)
   expect_equal(
     n_cluster(cv = 0.05, plan = in_plan)$n,
     n_cluster(stage_cost = c(500, 50), icc = est, cv = 0.05)$n
   )
-  expect_error(n_cluster(cv = 0.05, plan = in_plan, var_ratio = 2),
-               "'var_ratio' is set by the varcomp\\(\\) result")
+  expect_error(
+    n_cluster(cv = 0.05, plan = in_plan, var_ratio = 2),
+    "'var_ratio' is set by the varcomp\\(\\) result"
+  )
 })
 
 test_that("a backed-out varcomp prints and exports its provenance", {
@@ -1264,30 +1394,49 @@ test_that("a backed-out icc drives the cluster functions", {
 })
 
 test_that("the back-out refuses data arguments alongside a design effect", {
-  expect_error(varcomp(deff = 1.8, take = 20, weights = rep(1, 4)),
-               "without 'weights'")
-  expect_error(varcomp(deff = 1.8, take = 20, strata = ~region),
-               "without 'strata'")
-  expect_error(varcomp(deff = 1.8, take = 20, prob = rep(0.25, 4)),
-               "without 'prob'")
+  expect_error(
+    varcomp(deff = 1.8, take = 20, weights = rep(1, 4)),
+    "without 'weights'"
+  )
+  expect_error(
+    varcomp(deff = 1.8, take = 20, strata = ~region),
+    "without 'strata'"
+  )
+  expect_error(
+    varcomp(deff = 1.8, take = 20, prob = rep(0.25, 4)),
+    "without 'prob'"
+  )
 })
 
 test_that("two-stage probs recover the conditional weights exactly", {
   skip_if_not_installed("survey")
   set.seed(4242)
-  NP <- 40; nb <- 20
+  NP <- 40
+  nb <- 20
   psu <- rep(seq_len(NP), each = nb)
   y <- rnorm(NP, 0, 1)[psu] + rnorm(NP * nb, 0, 3)
   keep <- sort(sample(NP, 10))
-  s <- do.call(rbind, lapply(keep, function(g) {
-    ix <- sample(which(psu == g), 5)
-    data.frame(psu = g, y = y[ix], p1 = 10 / NP, p2 = 5 / nb,
-               w_full = (NP / 10) * (nb / 5), w_within = nb / 5)
-  }))
+  s <- do.call(
+    rbind,
+    lapply(keep, function(g) {
+      ix <- sample(which(psu == g), 5)
+      data.frame(
+        psu = g,
+        y = y[ix],
+        p1 = 10 / NP,
+        p2 = 5 / nb,
+        w_full = (NP / 10) * (nb / 5),
+        w_within = nb / 5
+      )
+    })
+  )
 
   # The stage probabilities are kept apart, so the method recovers exactly the
   # within-cluster weights the estimator documents that it needs.
-  auto <- varcomp(survey::svydesign(ids = ~psu, probs = ~p1 + p2, data = s), ~y)
+  auto <- varcomp(
+    survey::svydesign(ids = ~psu, probs = ~ p1 + p2, data = s),
+    ~y
+  )
   ref <- varcomp(s$y, stage_id = list(s$psu), weights = s$w_within)
   expect_equal(auto$icc, ref$icc, tolerance = 1e-12)
   expect_equal(auto$varb, ref$varb, tolerance = 1e-12)
@@ -1302,85 +1451,110 @@ test_that("three-stage probs recover the conditional weights", {
   skip_if_not_installed("survey")
   set.seed(4243)
   s <- expand.grid(el = 1:3, ssu = 1:4, psu = 1:12)
-  s$y <- rnorm(12, 0, 1)[s$psu] + rnorm(48, 0, 0.7)[with(s, (psu - 1) * 4 + ssu)] +
+  s$y <- rnorm(12, 0, 1)[s$psu] +
+    rnorm(48, 0, 0.7)[with(s, (psu - 1) * 4 + ssu)] +
     rnorm(nrow(s), 0, 2)
-  s$p1 <- 0.25; s$p2 <- 0.5; s$p3 <- 0.6
+  s$p1 <- 0.25
+  s$p2 <- 0.5
+  s$p3 <- 0.6
 
   auto <- varcomp(
-    survey::svydesign(ids = ~psu + ssu, probs = ~p1 + p2 + p3, data = s), ~y
+    survey::svydesign(ids = ~ psu + ssu, probs = ~ p1 + p2 + p3, data = s),
+    ~y
   )
-  ref <- varcomp(s$y, stage_id = list(s$psu, s$ssu),
-                 weights = cbind(rep(1 / 0.5, nrow(s)), rep(1 / 0.6, nrow(s))))
+  ref <- varcomp(
+    s$y,
+    stage_id = list(s$psu, s$ssu),
+    weights = cbind(rep(1 / 0.5, nrow(s)), rep(1 / 0.6, nrow(s)))
+  )
   expect_equal(auto$icc, ref$icc, tolerance = 1e-12)
   expect_equal(auto$stages, 3L)
 
   # One combined column reads the element-stage fraction as f2 * f3, so it
   # differs once f3 is not small.
-  combined <- varcomp(s$y, stage_id = list(s$psu, s$ssu),
-                      weights = rep(1 / (0.5 * 0.6), nrow(s)))
+  combined <- varcomp(
+    s$y,
+    stage_id = list(s$psu, s$ssu),
+    weights = rep(1 / (0.5 * 0.6), nrow(s))
+  )
   expect_false(isTRUE(all.equal(combined$icc, ref$icc, tolerance = 1e-3)))
 })
 
-test_that("a weights-only multistage design is refused, not guessed at", {
-  skip_if_not_installed("survey")
-  set.seed(4244)
-  s <- data.frame(psu = rep(1:10, each = 5), y = rnorm(50), w = 16)
-  dsgn <- survey::svydesign(ids = ~psu, weights = ~w, data = s)
+test_that(
+  "a weights-only multistage design is refused, not guessed at",
+  quiet_unidentified({
+    skip_if_not_installed("survey")
+    set.seed(4244)
+    s <- data.frame(psu = rep(1:10, each = 5), y = rnorm(50), w = 16)
+    dsgn <- survey::svydesign(ids = ~psu, weights = ~w, data = s)
 
-  # A constant full weight is equally consistent with a census inside each
-  # cluster and with a two-stage design that folded stage 2 into the weight.
-  expect_error(varcomp(dsgn, ~y), "cannot be recovered")
-  expect_error(varcomp(dsgn, ~y), "weights=")
+    # A constant full weight is equally consistent with a census inside each
+    # cluster and with a two-stage design that folded stage 2 into the weight.
+    expect_error(varcomp(dsgn, ~y), "cannot be recovered")
+    expect_error(varcomp(dsgn, ~y), "weights=")
 
-  # Naming the conditional weights resolves it.
-  expect_s3_class(varcomp(dsgn, ~y, weights = rep(4, 50)), "svyplan_varcomp")
+    # Naming the conditional weights resolves it.
+    expect_s3_class(varcomp(dsgn, ~y, weights = rep(4, 50)), "svyplan_varcomp")
 
-  # Unit weights carry no stage to separate, so they still go straight through.
-  unit <- survey::svydesign(ids = ~psu, weights = rep(1, 50), data = s)
-  expect_equal(varcomp(unit, ~y)$icc,
-               varcomp(y ~ psu, data = s)$icc, tolerance = 1e-12)
-})
-
-test_that("recovered components are near-unbiased for the frame components", {
-  skip_if_not_installed("survey")
-  set.seed(4245)
-  NP <- 60; nb <- 30
-
-  # The estimand is the frame's own B^2 / W^2 relvariance icc, recomputed per
-  # replicate, not the superpopulation ratio sigma_b^2 / (sigma_b^2 +
-  # sigma_w^2). Benchmarking against the latter measures the wrong thing and
-  # makes the biased estimator look like the better one.
-  one <- function() {
-    psu <- rep(seq_len(NP), each = nb)
-    y <- rnorm(NP, 0, 1)[psu] + rnorm(NP * nb, 0, 3)
-    keep <- sort(sample(NP, 15))
-    s <- do.call(rbind, lapply(keep, function(g) {
-      ix <- sample(which(psu == g), 6)
-      data.frame(psu = g, y = y[ix], p1 = 15 / NP, p2 = 6 / nb,
-                 w_full = (NP / 15) * (nb / 6))
-    }))
-    c(
-      frame = varcomp(y, stage_id = list(psu))$icc,
-      recovered = varcomp(
-        survey::svydesign(ids = ~psu, probs = ~p1 + p2, data = s), ~y
-      )$icc,
-      full = varcomp(s$y, stage_id = list(s$psu), weights = s$w_full)$icc
+    # Unit weights carry no stage to separate, so they still go straight through.
+    unit <- survey::svydesign(ids = ~psu, weights = rep(1, 50), data = s)
+    expect_equal(
+      varcomp(unit, ~y)$icc,
+      varcomp(y ~ psu, data = s)$icc,
+      tolerance = 1e-12
     )
-  }
-  est <- vapply(seq_len(60), function(i) one(), numeric(3L))
-  bias_recovered <- mean(est["recovered", ] - est["frame", ])
-  bias_full <- mean(est["full", ] - est["frame", ])
+  })
+)
 
-  # Averaged over replicates, so the test does not turn on one draw.
-  expect_lt(abs(bias_recovered), 0.015)
-  expect_lt(abs(bias_recovered), abs(bias_full))
-})
+test_that(
+  "recovered components are near-unbiased for the frame components",
+  quiet_unidentified({
+    skip_if_not_installed("survey")
+    set.seed(4245)
+    NP <- 60
+    nb <- 30
+
+    # The estimand is the frame's own B^2 / W^2 relvariance icc, recomputed per
+    # replicate, not the superpopulation ratio sigma_b^2 / (sigma_b^2 +
+    # sigma_w^2). Benchmarking against the latter measures the wrong thing and
+    # makes the biased estimator look like the better one.
+    one <- function() {
+      psu <- rep(seq_len(NP), each = nb)
+      y <- rnorm(NP, 0, 1)[psu] + rnorm(NP * nb, 0, 3)
+      keep <- sort(sample(NP, 15))
+      s <- do.call(
+        rbind,
+        lapply(keep, function(g) {
+          ix <- sample(which(psu == g), 6)
+          data.frame(
+            psu = g,
+            y = y[ix],
+            p1 = 15 / NP,
+            p2 = 6 / nb,
+            w_full = (NP / 15) * (nb / 6)
+          )
+        })
+      )
+      c(
+        frame = varcomp(y, stage_id = list(psu))$icc,
+        recovered = varcomp(
+          survey::svydesign(ids = ~psu, probs = ~ p1 + p2, data = s),
+          ~y
+        )$icc,
+        full = varcomp(s$y, stage_id = list(s$psu), weights = s$w_full)$icc
+      )
+    }
+    est <- vapply(seq_len(60), function(i) one(), numeric(3L))
+    bias_recovered <- mean(est["recovered", ] - est["frame", ])
+    bias_full <- mean(est["full", ] - est["frame", ])
+
+    # Averaged over replicates, so the test does not turn on one draw.
+    expect_lt(abs(bias_recovered), 0.015)
+    expect_lt(abs(bias_recovered), abs(bias_full))
+  })
+)
 
 ## How the components were obtained travels with them
-##
-## Components from a size-proportional stage do not describe a design that
-## draws that stage by simple random sampling, so the planning functions need
-## to know which one they were handed.
 
 .vc_unequal_frame <- function(seed = 11) {
   set.seed(seed)
@@ -1405,23 +1579,24 @@ test_that("every estimation route records its selection and input", {
   expect_identical(pps2$selection, c(stage_1 = "pps"))
   w2 <- varcomp(y ~ psu, data = fr, weights = rep(2, nrow(fr)))
   expect_identical(w2$input, "weighted")
-  three <- varcomp(y ~ psu/ssu, data = fr)
+  three <- varcomp(y ~ psu / ssu, data = fr)
   expect_identical(three$selection, c(stage_1 = "srs", stage_2 = "srs"))
-  both <- varcomp(y ~ psu/ssu, data = fr, prob = list(~psu_share, ~ssu_share))
+  both <- varcomp(y ~ psu / ssu, data = fr, prob = list(~psu_share, ~ssu_share))
   expect_identical(both$selection, c(stage_1 = "pps", stage_2 = "pps"))
   st <- varcomp(y ~ psu, data = fr, strata = ifelse(fr$psu <= 6, "a", "b"))
   expect_identical(st$selection, c(stage_1 = "srs"))
   expect_identical(varcomp(deff = 1.8, take = 20)$input, "deff")
   expect_true(is.na(varcomp(deff = 1.8, take = 20)$selection))
   expect_identical(
-    varcomp(se = 0.021, p = 0.3, n = 1200, take = 20)$input, "se"
+    varcomp(se = 0.021, p = 0.3, n = 1200, take = 20)$input,
+    "se"
   )
 })
 
 test_that("print names the selection of each stage", {
   fr <- .vc_unequal_frame()
   out <- capture.output(
-    print(varcomp(y ~ psu/ssu, data = fr, prob = list(NULL, ~ssu_share)))
+    print(varcomp(y ~ psu / ssu, data = fr, prob = list(NULL, ~ssu_share)))
   )
   expect_match(out[1], "3-stage, SRS stage 1, PPS stage 2, frame", fixed = TRUE)
 })
@@ -1430,7 +1605,7 @@ test_that("print names the selection of each stage", {
 
 test_that("the PPS second stage follows the one-draw formulas", {
   fr <- .vc_unequal_frame()
-  vc <- varcomp(y ~ psu/ssu, data = fr, prob = list(~psu_share, ~ssu_share))
+  vc <- varcomp(y ~ psu / ssu, data = fr, prob = list(~psu_share, ~ssu_share))
   p_i <- tapply(fr$psu_share, fr$psu, `[`, 1)
   t_U <- sum(fr$y)
   W2 <- 0
@@ -1450,8 +1625,8 @@ test_that("the PPS second stage follows the one-draw formulas", {
 
 test_that("drawing SSUs by size removes the size effect from var_ratio_2", {
   fr <- .vc_unequal_frame()
-  srs <- varcomp(y ~ psu/ssu, data = fr, prob = ~psu_share)
-  pps <- varcomp(y ~ psu/ssu, data = fr, prob = list(~psu_share, ~ssu_share))
+  srs <- varcomp(y ~ psu / ssu, data = fr, prob = ~psu_share)
+  pps <- varcomp(y ~ psu / ssu, data = fr, prob = list(~psu_share, ~ssu_share))
   derived <- pps$var_ratio[[1]] * (1 - pps$icc[[1]])
   expect_equal(pps$var_ratio[["var_ratio_2"]], derived, tolerance = 0.1)
   expect_gt(srs$var_ratio[["var_ratio_2"]], 2 * derived)
@@ -1465,12 +1640,21 @@ test_that("a stratified frame takes the second-stage prob per stratum", {
   fr$region <- ifelse(fr$psu <= 6, "a", "b")
   fr$psu_share <- ave(fr$y, fr$psu, FUN = length) /
     ave(fr$y, fr$region, FUN = length)
-  st <- varcomp(y ~ psu/ssu, data = fr, strata = ~region,
-                prob = list(~psu_share, ~ssu_share))
-  one <- varcomp(y ~ psu/ssu, data = fr[fr$region == "a", ],
-                 prob = list(~psu_share, ~ssu_share))
-  expect_equal(st$strata$var_ratio_2[st$strata$stratum == "a"],
-               one$var_ratio[["var_ratio_2"]])
+  st <- varcomp(
+    y ~ psu / ssu,
+    data = fr,
+    strata = ~region,
+    prob = list(~psu_share, ~ssu_share)
+  )
+  one <- varcomp(
+    y ~ psu / ssu,
+    data = fr[fr$region == "a", ],
+    prob = list(~psu_share, ~ssu_share)
+  )
+  expect_equal(
+    st$strata$var_ratio_2[st$strata$stratum == "a"],
+    one$var_ratio[["var_ratio_2"]]
+  )
 })
 
 test_that("a second-stage prob is refused where it has no meaning", {
@@ -1480,118 +1664,169 @@ test_that("a second-stage prob is refused where it has no meaning", {
     "1 to 1 entries"
   )
   expect_error(
-    varcomp(y ~ psu/ssu, data = fr, prob = list(NULL, ~ssu_share),
-            weights = rep(2, nrow(fr))),
+    varcomp(
+      y ~ psu / ssu,
+      data = fr,
+      prob = list(NULL, ~ssu_share),
+      weights = rep(2, nrow(fr))
+    ),
     "complete frame only"
   )
   bad <- fr
   bad$ssu_share[1] <- bad$ssu_share[1] / 2
   expect_error(
-    varcomp(y ~ psu/ssu, data = bad, prob = list(NULL, ~ssu_share)),
+    varcomp(y ~ psu / ssu, data = bad, prob = list(NULL, ~ssu_share)),
     "constant within each SSU"
   )
   bad <- fr
   bad$ssu_share <- bad$ssu_share / 2
   expect_error(
-    varcomp(y ~ psu/ssu, data = bad, prob = list(NULL, ~ssu_share)),
+    varcomp(y ~ psu / ssu, data = bad, prob = list(NULL, ~ssu_share)),
     "sum to 1 across the SSUs"
   )
 })
 
 ## The element-stage fraction at three stages
 
-test_that("stage-2 and stage-3 weights read the element fraction alone", {
-  A <- 120; M <- 12; Nij <- 12; a <- 30; m <- 3; n <- 6
-  set.seed(21)
-  pop <- expand.grid(k = seq_len(Nij), ssu = seq_len(M), psu = seq_len(A))
-  pop$y <- 50 + rnorm(A, 0, 3)[pop$psu] +
-    rnorm(A * M, 0, 2)[(pop$psu - 1) * M + pop$ssu] + rnorm(nrow(pop), 0, 6)
-  truth <- varcomp(y ~ psu / ssu, data = pop)$varw[["varw_1"]]
-  draw <- function() {
-    idx <- unlist(lapply(sample(A, a), function(i) {
-      unlist(lapply(sample(M, m), function(j) {
-        ((i - 1) * M + (j - 1)) * Nij + sample(Nij, n)
+test_that(
+  "stage-2 and stage-3 weights read the element fraction alone",
+  quiet_unidentified({
+    A <- 120
+    M <- 12
+    Nij <- 12
+    a <- 30
+    m <- 3
+    n <- 6
+    set.seed(21)
+    pop <- expand.grid(k = seq_len(Nij), ssu = seq_len(M), psu = seq_len(A))
+    pop$y <- 50 +
+      rnorm(A, 0, 3)[pop$psu] +
+      rnorm(A * M, 0, 2)[(pop$psu - 1) * M + pop$ssu] +
+      rnorm(nrow(pop), 0, 6)
+    truth <- varcomp(y ~ psu / ssu, data = pop)$varw[["varw_1"]]
+    draw <- function() {
+      idx <- unlist(lapply(sample(A, a), function(i) {
+        unlist(lapply(sample(M, m), function(j) {
+          ((i - 1) * M + (j - 1)) * Nij + sample(Nij, n)
+        }))
       }))
-    }))
-    s <- pop[idx, ]
-    one <- rep((M / m) * (Nij / n), nrow(s))
-    two <- cbind(rep(M / m, nrow(s)), rep(Nij / n, nrow(s)))
-    c(one = varcomp(y ~ psu / ssu, data = s, weights = one)$varw[["varw_1"]],
-      two = varcomp(y ~ psu / ssu, data = s, weights = two)$varw[["varw_1"]])
-  }
-  bias <- rowMeans(replicate(200, draw())) / truth - 1
-  # f3 = 0.5: one combined column reads f2 * f3 and removes too much noise.
-  expect_lt(bias[["one"]], -0.10)
-  expect_lt(abs(bias[["two"]]), 0.05)
-})
-
-test_that("subsampled SSUs leave the between-PSU numerator unbiased", {
-  ## Oracle: the exact design expectation over every sample of 2 PSUs, 2
-  ## SSUs per PSU and n elements per SSU, all by SRS. The shared
-  ## denominator is the squared estimated total, so the unbiased quantity
-  ## is varb times that square over a^2, against the frame's over A^2.
-  ## Totals are far apart, so no sample clips a spread at zero.
-  M <- c(3, 4, 3)
-  fr <- do.call(rbind, lapply(seq_along(M), function(i) {
-    expand.grid(el = 1:3, ssu = seq_len(M[i]), psu = i)
-  }))
-  fr$y <- c(0, 30, 70)[fr$psu] + c(0, 6, 13, 21)[fr$ssu] +
-    c(-0.5, 0.2, 0.4)[fr$el] * fr$ssu
-  frame <- varcomp(fr$y, stage_id = list(fr$psu, fr$ssu))
-  target <- frame$varb * sum(fr$y)^2 / 3^2
-  pick <- function(i, n) {
-    units <- fr[fr$psu == i, ]
-    out <- list()
-    for (ssus in combn(M[i], 2, simplify = FALSE)) {
-      sets <- combn(3, n, simplify = FALSE)
-      for (a in sets) for (b in sets) {
-        rows <- rbind(units[units$ssu == ssus[1] & units$el %in% a, ],
-                      units[units$ssu == ssus[2] & units$el %in% b, ])
-        rows$w2 <- M[i] / 2
-        rows$w3 <- 3 / n
-        out[[length(out) + 1L]] <- rows
-      }
+      s <- pop[idx, ]
+      one <- rep((M / m) * (Nij / n), nrow(s))
+      two <- cbind(rep(M / m, nrow(s)), rep(Nij / n, nrow(s)))
+      c(
+        one = varcomp(y ~ psu / ssu, data = s, weights = one)$varw[["varw_1"]],
+        two = varcomp(y ~ psu / ssu, data = s, weights = two)$varw[["varw_1"]]
+      )
     }
-    out
-  }
-  for (n in c(2, 3)) {
-    per_psu <- lapply(seq_along(M), pick, n = n)
-    ## Each PSU pair has probability 1/3, and within a pair every sample
-    ## is equally likely, so pairs are averaged after their own samples.
-    by_pair <- lapply(combn(3, 2, simplify = FALSE), function(pair) {
-      grid <- expand.grid(seq_along(per_psu[[pair[1]]]),
-                          seq_along(per_psu[[pair[2]]]))
-      mapply(function(j, k) {
-        s <- rbind(per_psu[[pair[1]]][[j]], per_psu[[pair[2]]][[k]])
-        v <- varcomp(s$y, stage_id = list(s$psu, s$ssu),
-                     weights = cbind(s$w2, s$w3))
-        c(v$varb, v$varb * sum(s$w2 * s$w3 * s$y)^2 / 2^2)
-      }, grid[[1]], grid[[2]])
-    })
-    expect_true(all(vapply(by_pair, function(x) all(x[1, ] > 0), NA)),
-                label = paste("n =", n))
-    expect_equal(mean(vapply(by_pair, function(x) mean(x[2, ]), 0)), target,
-                 tolerance = 1e-10, label = paste("n =", n))
-  }
-})
+    bias <- rowMeans(replicate(200, draw())) / truth - 1
+    # f3 = 0.5: one combined column reads f2 * f3 and removes too much noise.
+    expect_lt(bias[["one"]], -0.10)
+    expect_lt(abs(bias[["two"]]), 0.05)
+  })
+)
+
+test_that(
+  "subsampled SSUs leave the between-PSU numerator unbiased",
+  quiet_unidentified({
+    ## The oracle is the exact expectation over every SRS sample of 2 PSUs, 2 SSUs each.
+    ## The unbiased quantity is varb times the squared estimated total over a^2.
+    M <- c(3, 4, 3)
+    fr <- do.call(
+      rbind,
+      lapply(seq_along(M), function(i) {
+        expand.grid(el = 1:3, ssu = seq_len(M[i]), psu = i)
+      })
+    )
+    fr$y <- c(0, 30, 70)[fr$psu] +
+      c(0, 6, 13, 21)[fr$ssu] +
+      c(-0.5, 0.2, 0.4)[fr$el] * fr$ssu
+    frame <- varcomp(fr$y, stage_id = list(fr$psu, fr$ssu))
+    target <- frame$varb * sum(fr$y)^2 / 3^2
+    pick <- function(i, n) {
+      units <- fr[fr$psu == i, ]
+      out <- list()
+      for (ssus in combn(M[i], 2, simplify = FALSE)) {
+        sets <- combn(3, n, simplify = FALSE)
+        for (a in sets) {
+          for (b in sets) {
+            rows <- rbind(
+              units[units$ssu == ssus[1] & units$el %in% a, ],
+              units[units$ssu == ssus[2] & units$el %in% b, ]
+            )
+            rows$w2 <- M[i] / 2
+            rows$w3 <- 3 / n
+            out[[length(out) + 1L]] <- rows
+          }
+        }
+      }
+      out
+    }
+    for (n in c(2, 3)) {
+      per_psu <- lapply(seq_along(M), pick, n = n)
+      ## Each PSU pair has probability 1/3, and within a pair every sample
+      ## is equally likely, so pairs are averaged after their own samples.
+      by_pair <- lapply(combn(3, 2, simplify = FALSE), function(pair) {
+        grid <- expand.grid(
+          seq_along(per_psu[[pair[1]]]),
+          seq_along(per_psu[[pair[2]]])
+        )
+        mapply(
+          function(j, k) {
+            s <- rbind(per_psu[[pair[1]]][[j]], per_psu[[pair[2]]][[k]])
+            v <- varcomp(
+              s$y,
+              stage_id = list(s$psu, s$ssu),
+              weights = cbind(s$w2, s$w3)
+            )
+            c(v$varb, v$varb * sum(s$w2 * s$w3 * s$y)^2 / 2^2)
+          },
+          grid[[1]],
+          grid[[2]]
+        )
+      })
+      expect_true(
+        all(vapply(by_pair, function(x) all(x[1, ] > 0), NA)),
+        label = paste("n =", n)
+      )
+      expect_equal(
+        mean(vapply(by_pair, function(x) mean(x[2, ]), 0)),
+        target,
+        tolerance = 1e-10,
+        label = paste("n =", n)
+      )
+    }
+  })
+)
 
 test_that("every interface takes the stage-3 weight the same way", {
   skip_if_not_installed("survey")
   set.seed(5)
   s <- expand.grid(el = 1:4, ssu = 1:3, psu = 1:10)
-  s$y <- rnorm(10, 0, 2)[s$psu] + rnorm(30)[(s$psu - 1) * 3 + s$ssu] +
+  s$y <- rnorm(10, 0, 2)[s$psu] +
+    rnorm(30)[(s$psu - 1) * 3 + s$ssu] +
     rnorm(nrow(s), 0, 3)
-  s$w2 <- 4; s$w3 <- 2.5
-  s$p1 <- 0.2; s$p2 <- 1 / 4; s$p3 <- 1 / 2.5
-  ref <- varcomp(s$y, stage_id = list(s$psu, s$ssu),
-                 weights = cbind(s$w2, s$w3))
+  s$w2 <- 4
+  s$w3 <- 2.5
+  s$p1 <- 0.2
+  s$p2 <- 1 / 4
+  s$p3 <- 1 / 2.5
+  ref <- varcomp(
+    s$y,
+    stage_id = list(s$psu, s$ssu),
+    weights = cbind(s$w2, s$w3)
+  )
   fits <- list(
     varcomp(y ~ psu / ssu, data = s, weights = ~ w2 + w3),
     varcomp(y ~ psu / ssu, data = s, weights = s[c("w2", "w3")]),
-    varcomp(survey::svydesign(ids = ~psu + ssu, probs = ~p1 + p2 + p3,
-                              data = s), ~y),
-    varcomp(survey::svydesign(ids = ~psu + ssu, probs = ~p1 + p2 + p3,
-                              data = s), ~y, weights = ~ w2 + w3)
+    varcomp(
+      survey::svydesign(ids = ~ psu + ssu, probs = ~ p1 + p2 + p3, data = s),
+      ~y
+    ),
+    varcomp(
+      survey::svydesign(ids = ~ psu + ssu, probs = ~ p1 + p2 + p3, data = s),
+      ~y,
+      weights = ~ w2 + w3
+    )
   )
   for (fit in fits) {
     expect_equal(fit$varw, ref$varw, tolerance = 1e-12)
@@ -1599,31 +1834,50 @@ test_that("every interface takes the stage-3 weight the same way", {
   }
   # Two probability columns take every element of a sampled SSU, so the
   # SSU totals carry no element-stage noise.
-  census <- varcomp(survey::svydesign(ids = ~psu + ssu, probs = ~p1 + p2,
-                                      data = s), ~y)
-  expect_equal(census$icc,
-               varcomp(s$y, stage_id = list(s$psu, s$ssu),
-                       weights = cbind(s$w2, 1))$icc,
-               tolerance = 1e-12)
+  census <- varcomp(
+    survey::svydesign(ids = ~ psu + ssu, probs = ~ p1 + p2, data = s),
+    ~y
+  )
+  expect_equal(
+    census$icc,
+    varcomp(s$y, stage_id = list(s$psu, s$ssu), weights = cbind(s$w2, 1))$icc,
+    tolerance = 1e-12
+  )
 })
 
-test_that("strata keep the stage-3 weight of each stratum", {
-  set.seed(6)
-  s <- expand.grid(el = 1:4, ssu = 1:3, psu = 1:16)
-  s$region <- ifelse(s$psu <= 8, "North", "South")
-  s$y <- rnorm(16, 0, 2)[s$psu] + rnorm(48)[(s$psu - 1) * 3 + s$ssu] +
-    rnorm(nrow(s), 0, 3)
-  s$w2 <- 4; s$w3 <- 2.5
-  fit <- varcomp(y ~ psu / ssu, data = s, strata = ~region,
-                 weights = ~ w2 + w3)
-  for (r in c("North", "South")) {
-    one <- varcomp(y ~ psu / ssu, data = s[s$region == r, ],
-                   weights = ~ w2 + w3)
-    row <- fit$strata[fit$strata$stratum == r, ]
-    expect_equal(c(row$icc_1, row$icc_2), unname(one$icc),
-                 tolerance = 1e-12, info = r)
-  }
-})
+test_that(
+  "strata keep the stage-3 weight of each stratum",
+  quiet_unidentified({
+    set.seed(6)
+    s <- expand.grid(el = 1:4, ssu = 1:3, psu = 1:16)
+    s$region <- ifelse(s$psu <= 8, "North", "South")
+    s$y <- rnorm(16, 0, 2)[s$psu] +
+      rnorm(48)[(s$psu - 1) * 3 + s$ssu] +
+      rnorm(nrow(s), 0, 3)
+    s$w2 <- 4
+    s$w3 <- 2.5
+    fit <- varcomp(
+      y ~ psu / ssu,
+      data = s,
+      strata = ~region,
+      weights = ~ w2 + w3
+    )
+    for (r in c("North", "South")) {
+      one <- varcomp(
+        y ~ psu / ssu,
+        data = s[s$region == r, ],
+        weights = ~ w2 + w3
+      )
+      row <- fit$strata[fit$strata$stratum == r, ]
+      expect_equal(
+        c(row$icc_1, row$icc_2),
+        unname(one$icc),
+        tolerance = 1e-12,
+        info = r
+      )
+    }
+  })
+)
 
 ## Nested IDs that hold the separator
 
@@ -1639,59 +1893,81 @@ test_that("nested IDs holding a dot do not merge different units", {
 
 test_that("two weight columns on a two-stage survey design are refused", {
   skip_if_not_installed("survey")
-  fr <- data.frame(psu = rep(1:6, each = 4), y = c(1:24) %% 7,
-                   w2 = 2, w3 = 3, w = 6)
+  fr <- data.frame(
+    psu = rep(1:6, each = 4),
+    y = c(1:24) %% 7,
+    w2 = 2,
+    w3 = 3,
+    w = 6
+  )
   dsgn <- survey::svydesign(ids = ~psu, weights = ~w, data = fr)
-  expect_error(varcomp(dsgn, ~y, weights = ~ w2 + w3),
-               "two 'weights' columns")
+  expect_error(varcomp(dsgn, ~y, weights = ~ w2 + w3), "two 'weights' columns")
 })
 
 ## The stage count of a survey design read from its probabilities
 
-test_that("a last ID column with one row per value is the element only without a draw below it", {
-  skip_if_not_installed("survey")
-  s <- data.frame(psu = rep(1:3, each = 3), id = 1:9,
-                  y = c(1, 3, 7, 2, 8, 9, 4, 5, 14),
-                  p1 = 0.5, p2 = 0.5, p3 = 0.25)
-  d2 <- survey::svydesign(~psu + id, probs = ~p1 + p2, data = s)
-  v2 <- varcomp(d2, ~y)
-  ref2 <- varcomp(s$y, stage_id = list(s$psu), weights = 1 / s$p2)
-  expect_equal(v2$stages, 2L)
-  expect_equal(v2$varb, ref2$varb)
-  expect_equal(v2$varb, 0.03310787, tolerance = 1e-6)
-  d3 <- survey::svydesign(~psu + id, probs = ~p1 + p2 + p3, data = s)
-  v3 <- suppressWarnings(varcomp(d3, ~y))
-  expect_equal(v3$stages, 3L)
-  ## Each SSU is one element drawn at rate 0.5, so the SSU-stage noise
-  ## is the element-stage noise of the two-stage reading: 3 (1 - 1/2)
-  ## times the spread of the SSU totals, which leaves 661.33 * 9 / 424^2.
-  expect_equal(v3$varb, v2$varb)
-  expect_equal(v3$varb, (2389 + 1 / 3 - 1728) * 9 / 424^2, tolerance = 1e-12)
-  collapsed <- varcomp(s$y, stage_id = list(s$psu),
-                       weights = 1 / (s$p2 * s$p3))
-  expect_false(isTRUE(all.equal(v3$varb, collapsed$varb)))
-  dw <- survey::svydesign(~psu + id, weights = ~I(rep(1, 9)), data = s)
-  seen <- character()
-  withCallingHandlers(varcomp(dw, ~y), warning = function(w) {
-    seen <<- c(seen, conditionMessage(w))
-    invokeRestart("muffleWarning")
+test_that(
+  "a last ID column with one row per value is the element only without a draw below it",
+  quiet_unidentified({
+    skip_if_not_installed("survey")
+    s <- data.frame(
+      psu = rep(1:3, each = 3),
+      id = 1:9,
+      y = c(1, 3, 7, 2, 8, 9, 4, 5, 14),
+      p1 = 0.5,
+      p2 = 0.5,
+      p3 = 0.25
+    )
+    d2 <- survey::svydesign(~ psu + id, probs = ~ p1 + p2, data = s)
+    v2 <- varcomp(d2, ~y)
+    ref2 <- varcomp(s$y, stage_id = list(s$psu), weights = 1 / s$p2)
+    expect_equal(v2$stages, 2L)
+    expect_equal(v2$varb, ref2$varb)
+    expect_equal(v2$varb, 0.03310787, tolerance = 1e-6)
+    d3 <- survey::svydesign(~ psu + id, probs = ~ p1 + p2 + p3, data = s)
+    v3 <- suppressWarnings(varcomp(d3, ~y))
+    expect_equal(v3$stages, 3L)
+    ## Each SSU is one element drawn at rate 0.5, so the SSU-stage noise
+    ## is the element-stage noise of the two-stage reading: 3 (1 - 1/2)
+    ## times the spread of the SSU totals, which leaves 661.33 * 9 / 424^2.
+    expect_equal(v3$varb, v2$varb)
+    expect_equal(v3$varb, (2389 + 1 / 3 - 1728) * 9 / 424^2, tolerance = 1e-12)
+    collapsed <- varcomp(
+      s$y,
+      stage_id = list(s$psu),
+      weights = 1 / (s$p2 * s$p3)
+    )
+    expect_false(isTRUE(all.equal(v3$varb, collapsed$varb)))
+    dw <- survey::svydesign(~ psu + id, weights = ~ I(rep(1, 9)), data = s)
+    seen <- character()
+    withCallingHandlers(varcomp(dw, ~y), warning = function(w) {
+      seen <<- c(seen, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    })
+    expect_true(any(grepl("does not say whether that ID is the element", seen)))
+    set.seed(3)
+    b <- data.frame(
+      psu = rep(1:6, each = 8),
+      ssu = rep(1:24, each = 2),
+      hh = 1:48
+    )
+    b$y <- rnorm(6)[b$psu] + rnorm(24)[b$ssu] + rnorm(48)
+    b$p1 <- 0.5
+    b$p2 <- 0.5
+    b$p3 <- 0.5
+    many <- varcomp(
+      survey::svydesign(~ psu + ssu, probs = ~ p1 + p2 + p3, data = b),
+      ~y
+    )
+    expect_equal(many$stages, 3L)
+    element <- varcomp(
+      survey::svydesign(~ psu + ssu + hh, probs = ~ p1 + p2 + p3, data = b),
+      ~y
+    )
+    expect_equal(element$stages, 3L)
+    expect_equal(element$varb, many$varb)
   })
-  expect_true(any(grepl("does not say whether that ID is the element", seen)))
-  set.seed(3)
-  b <- data.frame(psu = rep(1:6, each = 8), ssu = rep(1:24, each = 2),
-                  hh = 1:48)
-  b$y <- rnorm(6)[b$psu] + rnorm(24)[b$ssu] + rnorm(48)
-  b$p1 <- 0.5
-  b$p2 <- 0.5
-  b$p3 <- 0.5
-  many <- varcomp(survey::svydesign(~psu + ssu, probs = ~p1 + p2 + p3,
-                                    data = b), ~y)
-  expect_equal(many$stages, 3L)
-  element <- varcomp(survey::svydesign(~psu + ssu + hh,
-                                       probs = ~p1 + p2 + p3, data = b), ~y)
-  expect_equal(element$stages, 3L)
-  expect_equal(element$varb, many$varb)
-})
+)
 
 ## A PPS sample of PSUs is read with the Hansen-Hurwitz estimator
 
@@ -1705,20 +1981,30 @@ test_that("PPS sample components have the frame components as expectation", {
     ys <- list(y_frame[[i]][a], y_frame[[j]][b])
     pp <- c(p[i], p[j])
     n <- lengths(ys)
-    d <- data.frame(draw = rep(1:2, n), y = unlist(ys), w = rep(3 / n, n),
-                    q = rep(pp / sum(pp), n))
-    v <- suppressWarnings(varcomp(d$y, stage_id = list(d$draw), prob = d$q,
-                                  weights = if (w) d$w))
+    d <- data.frame(
+      draw = rep(1:2, n),
+      y = unlist(ys),
+      w = rep(3 / n, n),
+      q = rep(pp / sum(pp), n)
+    )
+    v <- suppressWarnings(varcomp(
+      d$y,
+      stage_id = list(d$draw),
+      prob = d$q,
+      weights = if (w) d$w
+    ))
     t_hat <- vapply(ys, function(x) 3 * mean(x), 1)
     list(v = v, z = t_hat / pp, ys = ys, pp = pp)
   }
   ## Every unit of a drawn PSU taken: both components exact.
   e_b <- 0
   e_w <- 0
-  for (i in 1:4) for (j in 1:4) {
-    s <- draw(i, j, 1:3, 1:3, w = TRUE)
-    e_b <- e_b + p[i] * p[j] * s$v$varb * mean(s$z)^2
-    e_w <- e_w + p[i] * p[j] * s$v$varw * mean(s$z)^2
+  for (i in 1:4) {
+    for (j in 1:4) {
+      s <- draw(i, j, 1:3, 1:3, w = TRUE)
+      e_b <- e_b + p[i] * p[j] * s$v$varb * mean(s$z)^2
+      e_w <- e_w + p[i] * p[j] * s$v$varw * mean(s$z)^2
+    }
   }
   expect_equal(e_b, vf$varb * big_t^2, tolerance = 1e-12)
   expect_equal(e_w, vf$varw * big_t^2, tolerance = 1e-12)
@@ -1727,44 +2013,70 @@ test_that("PPS sample components have the frame components as expectation", {
   subs <- utils::combn(3, 2, simplify = FALSE)
   e_x <- 0
   e_w <- 0
-  for (i in 1:4) for (j in 1:4) for (a in subs) for (b in subs) {
-    s <- draw(i, j, a, b, w = TRUE)
-    noise <- vapply(s$ys, function(x) 9 * (1 - 2 / 3) * var(x) / 2, 1)
-    x <- var(s$z) - mean(noise / s$pp^2)
-    expect_equal(s$v$varb * mean(s$z)^2, max(x, 0), tolerance = 1e-12)
-    e_x <- e_x + p[i] * p[j] / 9 * x
-    e_w <- e_w + p[i] * p[j] / 9 * s$v$varw * mean(s$z)^2
+  for (i in 1:4) {
+    for (j in 1:4) {
+      for (a in subs) {
+        for (b in subs) {
+          s <- draw(i, j, a, b, w = TRUE)
+          noise <- vapply(s$ys, function(x) 9 * (1 - 2 / 3) * var(x) / 2, 1)
+          x <- var(s$z) - mean(noise / s$pp^2)
+          expect_equal(s$v$varb * mean(s$z)^2, max(x, 0), tolerance = 1e-12)
+          e_x <- e_x + p[i] * p[j] / 9 * x
+          e_w <- e_w + p[i] * p[j] / 9 * s$v$varw * mean(s$z)^2
+        }
+      }
+    }
   }
   expect_equal(e_x, vf$varb * big_t^2, tolerance = 1e-12)
   expect_equal(e_w, vf$varw * big_t^2, tolerance = 1e-12)
 })
 
 test_that("a three-stage PPS sample keeps the frame components as expectation", {
-  frame <- data.frame(psu = rep(1:3, each = 4), ssu = rep(1:6, each = 2),
-                      y = c(1, 3, 2, 8, 5, 5, 9, 14, 4, 6, 11, 2))
+  frame <- data.frame(
+    psu = rep(1:3, each = 4),
+    ssu = rep(1:6, each = 2),
+    y = c(1, 3, 2, 8, 5, 5, 9, 14, 4, 6, 11, 2)
+  )
   p <- c(0.2, 0.3, 0.5)
   vf <- varcomp(frame$y, stage_id = list(frame$psu, frame$ssu), prob = p)
   big_t <- sum(frame$y)
   e <- c(0, 0, 0)
-  for (i in 1:3) for (j in 1:3) {
-    d <- rbind(transform(frame[frame$psu == i, ], draw = 1, q = p[i]),
-               transform(frame[frame$psu == j, ], draw = 2, q = p[j]))
-    d$q <- d$q / (p[i] + p[j])
-    d$ssu <- paste(d$draw, d$ssu)
-    v <- suppressWarnings(varcomp(d$y, stage_id = list(d$draw, d$ssu),
-                                  prob = d$q, weights = rep(1, nrow(d))))
-    z <- c(sum(frame$y[frame$psu == i]) / p[i],
-           sum(frame$y[frame$psu == j]) / p[j])
-    e <- e + p[i] * p[j] * c(v$varb, v$varw) * mean(z)^2
+  for (i in 1:3) {
+    for (j in 1:3) {
+      d <- rbind(
+        transform(frame[frame$psu == i, ], draw = 1, q = p[i]),
+        transform(frame[frame$psu == j, ], draw = 2, q = p[j])
+      )
+      d$q <- d$q / (p[i] + p[j])
+      d$ssu <- paste(d$draw, d$ssu)
+      v <- suppressWarnings(varcomp(
+        d$y,
+        stage_id = list(d$draw, d$ssu),
+        prob = d$q,
+        weights = rep(1, nrow(d))
+      ))
+      z <- c(
+        sum(frame$y[frame$psu == i]) / p[i],
+        sum(frame$y[frame$psu == j]) / p[j]
+      )
+      e <- e + p[i] * p[j] * c(v$varb, v$varw) * mean(z)^2
+    }
   }
-  expect_equal(e, c(vf$varb, vf$varw) * big_t^2, tolerance = 1e-12,
-               ignore_attr = TRUE)
+  expect_equal(
+    e,
+    c(vf$varb, vf$varw) * big_t^2,
+    tolerance = 1e-12,
+    ignore_attr = TRUE
+  )
 })
 
 test_that("a PPS sample reading follows its formula and keeps SRS and frames", {
   set.seed(11)
-  d <- data.frame(draw = rep(1:6, each = 4), y = rnorm(24, 10) + rep(1:6, each = 4),
-                  w = 5 / 4)
+  d <- data.frame(
+    draw = rep(1:6, each = 4),
+    y = rnorm(24, 10) + rep(1:6, each = 4),
+    w = 5 / 4
+  )
   q <- rep(c(0.05, 0.1, 0.15, 0.2, 0.2, 0.3), each = 4)
   a <- varcomp(d$y, stage_id = list(d$draw), prob = q, weights = d$w)
   t_hat <- tapply(d$w * d$y, d$draw, sum)
@@ -1774,8 +2086,7 @@ test_that("a PPS sample reading follows its formula and keeps SRS and frames", {
   noise <- 5^2 * (1 - 4 / 5) * s2 / 4
   expect_equal(a$varb, max(var(z) - mean(noise / q_psu^2), 0) / mean(z)^2)
   expect_equal(a$varw, mean(5^2 * s2 / q_psu^2) / mean(z)^2)
-  unit <- varcomp(d$y, stage_id = list(d$draw), prob = q,
-                  weights = rep(1, 24))
+  unit <- varcomp(d$y, stage_id = list(d$draw), prob = q, weights = rep(1, 24))
   frame <- varcomp(d$y, stage_id = list(d$draw), prob = q)
   expect_identical(unit$input, "weighted")
   expect_identical(frame$input, "frame")
@@ -1785,40 +2096,108 @@ test_that("a PPS sample reading follows its formula and keeps SRS and frames", {
   expect_equal(srs_w$varb, srs_f$varb)
 })
 
-test_that("two explicit conditional weight columns keep the SSU a stage", {
-  skip_if_not_installed("survey")
-  s <- data.frame(psu = rep(1:3, each = 3), id = 1:9,
-                  y = c(1, 3, 7, 2, 8, 9, 4, 5, 14),
-                  p1 = 0.5, p2 = 0.5, p3 = 0.25)
-  wd <- transform(s, w2 = 1 / p2, w3 = 1 / p3, u2 = 1, u3 = 1, el = 1:9,
-                  comb = 1 / (p1 * p2 * p3))
-  fields <- function(v) list(v$stages, v$varb, v$varw, v$icc)
-  ref_three <- suppressWarnings(
-    varcomp(wd$y, stage_id = list(wd$psu, wd$id), weights = wd[, c("w2", "w3")])
-  )
-  ref_two <- varcomp(wd$y, stage_id = list(wd$psu), weights = wd$w2)
-  d <- survey::svydesign(~psu + id, probs = ~p1 + p2, data = wd)
-  for (w in list(~w2 + w3, as.matrix(wd[, c("w2", "w3")]),
-                 wd[, c("w2", "w3")])) {
-    expect_warning(v <- varcomp(d, ~y, weights = w), "singletons")
+test_that(
+  "two explicit conditional weight columns keep the SSU a stage",
+  quiet_unidentified({
+    skip_if_not_installed("survey")
+    s <- data.frame(
+      psu = rep(1:3, each = 3),
+      id = 1:9,
+      y = c(1, 3, 7, 2, 8, 9, 4, 5, 14),
+      p1 = 0.5,
+      p2 = 0.5,
+      p3 = 0.25
+    )
+    wd <- transform(
+      s,
+      w2 = 1 / p2,
+      w3 = 1 / p3,
+      u2 = 1,
+      u3 = 1,
+      el = 1:9,
+      comb = 1 / (p1 * p2 * p3)
+    )
+    fields <- function(v) list(v$stages, v$varb, v$varw, v$icc)
+    ref_three <- suppressWarnings(
+      varcomp(
+        wd$y,
+        stage_id = list(wd$psu, wd$id),
+        weights = wd[, c("w2", "w3")]
+      )
+    )
+    ref_two <- varcomp(wd$y, stage_id = list(wd$psu), weights = wd$w2)
+    d <- survey::svydesign(~ psu + id, probs = ~ p1 + p2, data = wd)
+    for (w in list(
+      ~ w2 + w3,
+      as.matrix(wd[, c("w2", "w3")]),
+      wd[, c("w2", "w3")]
+    )) {
+      expect_warning(v <- varcomp(d, ~y, weights = w), "singletons")
+      expect_equal(fields(v), fields(ref_three))
+    }
+    expect_equal(fields(varcomp(d, ~y)), fields(ref_two))
+    expect_equal(fields(varcomp(d, ~y, weights = ~w2)), fields(ref_two))
+    expect_warning(unit <- varcomp(d, ~y, weights = ~ u2 + u3), "singletons")
+    expect_equal(unit$stages, 3L)
+    dc <- survey::svydesign(~ psu + id, weights = ~comb, data = wd)
+    expect_warning(v <- varcomp(dc, ~y, weights = ~ w2 + w3), "singletons")
     expect_equal(fields(v), fields(ref_three))
-  }
-  expect_equal(fields(varcomp(d, ~y)), fields(ref_two))
-  expect_equal(fields(varcomp(d, ~y, weights = ~w2)), fields(ref_two))
-  expect_warning(unit <- varcomp(d, ~y, weights = ~u2 + u3), "singletons")
-  expect_equal(unit$stages, 3L)
-  dc <- survey::svydesign(~psu + id, weights = ~comb, data = wd)
-  expect_warning(v <- varcomp(dc, ~y, weights = ~w2 + w3), "singletons")
-  expect_equal(fields(v), fields(ref_three))
-  expect_warning(expect_error(varcomp(dc, ~y), "one combined weight"),
-                 "does not say whether that ID is the element")
-  d3 <- survey::svydesign(~psu + id + el, probs = ~p1 + p2 + p3, data = wd)
-  expect_warning(v <- varcomp(d3, ~y, weights = ~w2 + w3), "singletons")
-  expect_equal(fields(v), fields(ref_three))
-  dp <- survey::svydesign(~psu, probs = ~p1, data = wd)
-  expect_error(varcomp(dp, ~y, weights = ~w2 + w3),
-               "this design has two stages")
-  bad <- transform(wd, w3 = c(0, w3[-1]))
-  expect_error(varcomp(d, ~y, weights = bad[, c("w2", "w3")]),
-               "must be positive and finite")
+    expect_warning(
+      expect_error(varcomp(dc, ~y), "one combined weight"),
+      "does not say whether that ID is the element"
+    )
+    d3 <- survey::svydesign(~ psu + id + el, probs = ~ p1 + p2 + p3, data = wd)
+    expect_warning(v <- varcomp(d3, ~y, weights = ~ w2 + w3), "singletons")
+    expect_equal(fields(v), fields(ref_three))
+    dp <- survey::svydesign(~psu, probs = ~p1, data = wd)
+    expect_error(
+      varcomp(dp, ~y, weights = ~ w2 + w3),
+      "this design has two stages"
+    )
+    bad <- transform(wd, w3 = c(0, w3[-1]))
+    expect_error(
+      varcomp(d, ~y, weights = bad[, c("w2", "w3")]),
+      "must be positive and finite"
+    )
+  })
+)
+
+test_that("a standard error of a proportion identifies unit_relvar", {
+  vc <- varcomp(se = 0.02, p = 0.3, n = 1000, take = 20)
+  expect_equal(vc$unit_relvar, 0.7 / 0.3)
+  out <- capture.output(print(vc))
+  expect_match(out, "unit_relvar = 2.3333, from p", all = FALSE)
+  expect_match(out, "^varb and varw are not identified", all = FALSE)
+  # A mean comes without its own mean, so nothing identifies it there.
+  expect_warning(
+    mean_vc <- varcomp(se = 2, var = 100, n = 1000, take = 20),
+    "'icc' is above 1"
+  )
+  expect_true(is.na(mean_vc$unit_relvar))
+  expect_true(is.na(varcomp(deff = 1.8, take = 20)$unit_relvar))
+})
+
+## Singleton groups on a complete frame
+
+# Rung 2. A one-unit PSU has no within spread, so the definition gives it 0.
+test_that("a frame's singleton PSU adds no within variance", {
+  set.seed(4)
+  fr <- data.frame(
+    psu = c(rep(1:5, each = 6), 6),
+    y = c(rnorm(30, rep(c(10, 14, 9, 12, 15), each = 6), 2), 11)
+  )
+  t_i <- tapply(fr$y, fr$psu, sum)
+  n_i <- tapply(fr$y, fr$psu, length)
+  s2_i <- tapply(fr$y, fr$psu, function(v) if (length(v) < 2) 0 else var(v))
+  b <- 36 * var(t_i)
+  w <- 6 * sum(n_i^2 * s2_i)
+  expect_equal(varcomp(y ~ psu, data = fr)$icc, b / (b + w), tolerance = 1e-12)
+  # Three stages, one PSU holding a single SSU and that SSU a single unit.
+  fr3 <- rbind(
+    transform(fr[1:30, ], ssu = rep(1:3, 10)),
+    data.frame(psu = 6, y = 11, ssu = 1)
+  )
+  vc3 <- suppressWarnings(varcomp(y ~ psu / ssu, data = fr3))
+  e_psu <- 6 * sum(n_i^2 * s2_i)
+  expect_equal(unname(vc3$icc[1]), b / (b + e_psu), tolerance = 1e-12)
 })

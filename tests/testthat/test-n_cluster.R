@@ -1,5 +1,10 @@
 test_that("n_cluster 2-stage budget mode", {
-  result <- n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000)
+  result <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    budget = 100000,
+    unit_relvar = 1
+  )
   expect_s3_class(result, "svyplan_cluster")
 
   n2_opt <- sqrt(500 / 50 * (1 - 0.05) / 0.05)
@@ -14,7 +19,12 @@ test_that("n_cluster 2-stage budget mode", {
 })
 
 test_that("n_cluster 2-stage CV mode", {
-  result <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05)
+  result <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    cv = 0.05,
+    unit_relvar = 1
+  )
 
   n2_opt <- sqrt(500 / 50 * (1 - 0.05) / 0.05)
   n1_opt <- 1 * 1 * (1 + 0.05 * (n2_opt - 1)) / (n2_opt * 0.05^2)
@@ -30,7 +40,8 @@ test_that("n_cluster 2-stage fixed m budget mode", {
     stage_cost = c(500, 50),
     icc = 0.05,
     budget = 100000,
-    stage_n = c(40, NA)
+    stage_n = c(40, NA),
+    unit_relvar = 1
   )
 
   n2_expected <- (100000 - 500 * 40) / (50 * 40)
@@ -45,7 +56,11 @@ test_that("n_cluster 2-stage fixed m budget mode", {
 
 test_that("n_cluster 2-stage fixed m CV mode", {
   result <- n_cluster(
-    stage_cost = c(500, 50), icc = 0.05, cv = 0.05, stage_n = c(40, NA)
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    cv = 0.05,
+    stage_n = c(40, NA),
+    unit_relvar = 1
   )
 
   n2_expected <- (1 - 0.05) / (0.05^2 * 40 / (1 * 1) - 0.05)
@@ -60,7 +75,8 @@ test_that("n_cluster 3-stage budget mode", {
   result <- n_cluster(
     stage_cost = c(500, 100, 50),
     icc = c(0.01, 0.05),
-    budget = 500000
+    budget = 500000,
+    unit_relvar = 1
   )
 
   k2 <- 1 - 0.01
@@ -75,7 +91,12 @@ test_that("n_cluster 3-stage budget mode", {
 })
 
 test_that("n_cluster 3-stage CV mode", {
-  result <- n_cluster(stage_cost = c(500, 100, 50), icc = c(0.01, 0.05), cv = 0.05)
+  result <- n_cluster(
+    stage_cost = c(500, 100, 50),
+    icc = c(0.01, 0.05),
+    cv = 0.05,
+    unit_relvar = 1
+  )
 
   k2 <- 1 - 0.01
   n3_opt <- sqrt((1 - 0.05) / 0.05 * 100 / 50)
@@ -104,29 +125,44 @@ test_that("n_cluster accepts svyplan_varcomp", {
 })
 
 test_that("n_cluster round-trips with prec_cluster", {
-  plan <- n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000)
-  cv_check <- prec_cluster(n = unname(plan$n), icc = 0.05)$cv
+  plan <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    budget = 100000,
+    unit_relvar = 1
+  )
+  cv_check <- prec_cluster(n = unname(plan$n), icc = 0.05, unit_relvar = 1)$cv
   expect_equal(cv_check, plan$cv, tolerance = 1e-6)
 })
 
 test_that("n_cluster rejects boundary icc values", {
   expect_error(
-    n_cluster(stage_cost = c(500, 50), icc = 0, budget = 1e5),
+    n_cluster(stage_cost = c(500, 50), icc = 0, budget = 1e5, unit_relvar = 1),
     "stay away from 0 and 1"
   )
   expect_error(
-    n_cluster(stage_cost = c(500, 50), icc = 1, cv = 0.05),
+    n_cluster(stage_cost = c(500, 50), icc = 1, cv = 0.05, unit_relvar = 1),
     "stay away from 0 and 1"
   )
 })
 
 test_that("n_cluster rejects near-boundary icc values", {
   expect_error(
-    n_cluster(stage_cost = c(500, 50), icc = 1e-12, budget = 1e5),
+    n_cluster(
+      stage_cost = c(500, 50),
+      icc = 1e-12,
+      budget = 1e5,
+      unit_relvar = 1
+    ),
     "stay away from 0 and 1"
   )
   expect_error(
-    n_cluster(stage_cost = c(500, 50), icc = 1 - 1e-12, cv = 0.05),
+    n_cluster(
+      stage_cost = c(500, 50),
+      icc = 1 - 1e-12,
+      cv = 0.05,
+      unit_relvar = 1
+    ),
     "stay away from 0 and 1"
   )
 })
@@ -148,7 +184,7 @@ test_that("n_cluster rejects svyplan_varcomp with near-zero icc", {
 
 test_that("n_cluster validates inputs", {
   expect_error(
-    n_cluster(stage_cost = 500, icc = 0.05, budget = 100000),
+    n_cluster(stage_cost = 500, icc = 0.05, budget = 100000, unit_relvar = 1),
     "length >= 2"
   )
   expect_error(
@@ -156,13 +192,20 @@ test_that("n_cluster validates inputs", {
     "specify exactly one"
   )
   expect_error(
-    n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05, budget = 100000),
+    n_cluster(
+      stage_cost = c(500, 50),
+      icc = 0.05,
+      cv = 0.05,
+      budget = 100000,
+      unit_relvar = 1
+    ),
     "specify exactly one"
   )
   res4 <- n_cluster(
     stage_cost = c(500, 50, 20, 10),
     icc = c(0.01, 0.02, 0.03),
-    budget = 100000
+    budget = 100000,
+    unit_relvar = 1
   )
   expect_s3_class(res4, "svyplan_cluster")
   expect_equal(res4$stages, 4L)
@@ -172,12 +215,22 @@ test_that("n_cluster validates inputs", {
 test_that("n_cluster is an S3 generic", {
   expect_true(is.function(n_cluster))
   # Verify dispatch works on numeric (default method)
-  res <- n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000)
+  res <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    budget = 100000,
+    unit_relvar = 1
+  )
   expect_s3_class(res, "svyplan_cluster")
 })
 
 test_that("n_cluster params store cv in CV mode", {
-  res <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05)
+  res <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    cv = 0.05,
+    unit_relvar = 1
+  )
   expect_equal(res$params$cv, 0.05)
   expect_null(res$params$budget)
   expect_null(res$params$stage_n)
@@ -185,7 +238,11 @@ test_that("n_cluster params store cv in CV mode", {
 
 test_that("n_cluster params store budget and stage_n", {
   res <- n_cluster(
-    stage_cost = c(500, 50), icc = 0.05, budget = 100000, stage_n = c(40, NA)
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    budget = 100000,
+    stage_n = c(40, NA),
+    unit_relvar = 1
   )
   expect_equal(res$params$budget, 100000)
   expect_equal(unname(res$params$stage_n), c(40, NA))
@@ -193,13 +250,23 @@ test_that("n_cluster params store budget and stage_n", {
 })
 
 test_that("n_cluster params store budget without stage_n", {
-  res <- n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000)
+  res <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    budget = 100000,
+    unit_relvar = 1
+  )
   expect_equal(res$params$budget, 100000)
   expect_null(res$params$stage_n)
 })
 
 test_that("n_cluster 3-stage params store cv", {
-  res <- n_cluster(stage_cost = c(500, 100, 50), icc = c(0.01, 0.05), cv = 0.05)
+  res <- n_cluster(
+    stage_cost = c(500, 100, 50),
+    icc = c(0.01, 0.05),
+    cv = 0.05,
+    unit_relvar = 1
+  )
   expect_equal(res$params$cv, 0.05)
   expect_null(res$params$budget)
 })
@@ -209,14 +276,20 @@ test_that("n_cluster 3-stage params store budget and stage_n", {
     stage_cost = c(500, 100, 50),
     icc = c(0.01, 0.05),
     budget = 500000,
-    stage_n = c(50, NA, NA)
+    stage_n = c(50, NA, NA),
+    unit_relvar = 1
   )
   expect_equal(res$params$budget, 500000)
   expect_equal(unname(res$params$stage_n), c(50, NA, NA))
 })
 
 test_that("svyplan_cluster has se/moe/cv fields", {
-  res <- n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000)
+  res <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    budget = 100000,
+    unit_relvar = 1
+  )
   expect_true("se" %in% names(res))
   expect_true("moe" %in% names(res))
   expect_true("cv" %in% names(res))
@@ -235,22 +308,45 @@ test_that("n_cluster rejects invalid unit_relvar", {
     "must be positive"
   )
   expect_error(
-    n_cluster(stage_cost = c(500, 50), icc = 0.05, unit_relvar = NA_real_, cv = 0.05),
+    n_cluster(
+      stage_cost = c(500, 50),
+      icc = 0.05,
+      unit_relvar = NA_real_,
+      cv = 0.05
+    ),
     "must not be NA"
   )
 })
 
 test_that("n_cluster rejects invalid var_ratio", {
   expect_error(
-    n_cluster(stage_cost = c(500, 50), icc = 0.05, var_ratio = -1, cv = 0.05),
+    n_cluster(
+      stage_cost = c(500, 50),
+      icc = 0.05,
+      var_ratio = -1,
+      cv = 0.05,
+      unit_relvar = 1
+    ),
     "positive"
   )
   expect_error(
-    n_cluster(stage_cost = c(500, 50), icc = 0.05, var_ratio = 0, cv = 0.05),
+    n_cluster(
+      stage_cost = c(500, 50),
+      icc = 0.05,
+      var_ratio = 0,
+      cv = 0.05,
+      unit_relvar = 1
+    ),
     "positive"
   )
   expect_error(
-    n_cluster(stage_cost = c(500, 50), icc = 0.05, var_ratio = NA, cv = 0.05),
+    n_cluster(
+      stage_cost = c(500, 50),
+      icc = 0.05,
+      var_ratio = NA,
+      cv = 0.05,
+      unit_relvar = 1
+    ),
     "positive"
   )
   expect_error(
@@ -258,7 +354,8 @@ test_that("n_cluster rejects invalid var_ratio", {
       stage_cost = c(500, 100, 50),
       icc = c(0.01, 0.05),
       var_ratio = c(1, -1),
-      cv = 0.05
+      cv = 0.05,
+      unit_relvar = 1
     ),
     "positive"
   )
@@ -266,13 +363,23 @@ test_that("n_cluster rejects invalid var_ratio", {
 
 test_that("n_cluster fixed-m CV error reports actionable floor diagnostic", {
   expect_error(
-    n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.001,
-              stage_n = c(5, NA)),
+    n_cluster(
+      stage_cost = c(500, 50),
+      icc = 0.05,
+      cv = 0.001,
+      stage_n = c(5, NA),
+      unit_relvar = 1
+    ),
     "below the achievable floor"
   )
   expect_error(
-    n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.001,
-              stage_n = c(5, NA)),
+    n_cluster(
+      stage_cost = c(500, 50),
+      icc = 0.05,
+      cv = 0.001,
+      stage_n = c(5, NA),
+      unit_relvar = 1
+    ),
     "achievable floor"
   )
   expect_error(
@@ -280,19 +387,26 @@ test_that("n_cluster fixed-m CV error reports actionable floor diagnostic", {
       stage_cost = c(500, 100, 50),
       icc = c(0.01, 0.05),
       cv = 0.001,
-      stage_n = c(5, NA, NA)
+      stage_n = c(5, NA, NA),
+      unit_relvar = 1
     ),
     "below the achievable floor"
   )
 })
 
 test_that("fixed_cost = 0 is backward compatible", {
-  r1 <- n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000)
+  r1 <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    budget = 100000,
+    unit_relvar = 1
+  )
   r2 <- n_cluster(
     stage_cost = c(500, 50),
     icc = 0.05,
     budget = 100000,
-    fixed_cost = 0
+    fixed_cost = 0,
+    unit_relvar = 1
   )
   expect_equal(r1$n, r2$n)
   expect_equal(r1$cost, r2$cost)
@@ -300,12 +414,18 @@ test_that("fixed_cost = 0 is backward compatible", {
 })
 
 test_that("fixed_cost 2-stage budget mode reduces n1, n2 unchanged", {
-  base <- n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000)
+  base <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    budget = 100000,
+    unit_relvar = 1
+  )
   fc <- n_cluster(
     stage_cost = c(500, 50),
     icc = 0.05,
     budget = 100000,
-    fixed_cost = 5000
+    fixed_cost = 5000,
+    unit_relvar = 1
   )
   expect_equal(fc$n[["stage_2"]], base$n[["stage_2"]], tolerance = 1e-10)
   expect_true(fc$n[["stage_1"]] < base$n[["stage_1"]])
@@ -314,8 +434,19 @@ test_that("fixed_cost 2-stage budget mode reduces n1, n2 unchanged", {
 })
 
 test_that("fixed_cost 2-stage CV mode leaves n unchanged, adds to cost", {
-  base <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05)
-  fc <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05, fixed_cost = 5000)
+  base <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    cv = 0.05,
+    unit_relvar = 1
+  )
+  fc <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    cv = 0.05,
+    fixed_cost = 5000,
+    unit_relvar = 1
+  )
   expect_equal(fc$n, base$n, tolerance = 1e-10)
   expect_equal(fc$cost, base$cost + 5000, tolerance = 1e-6)
 })
@@ -324,13 +455,15 @@ test_that("fixed_cost 3-stage budget mode reduces n1", {
   base <- n_cluster(
     stage_cost = c(500, 100, 50),
     icc = c(0.01, 0.05),
-    budget = 500000
+    budget = 500000,
+    unit_relvar = 1
   )
   fc <- n_cluster(
     stage_cost = c(500, 100, 50),
     icc = c(0.01, 0.05),
     budget = 500000,
-    fixed_cost = 10000
+    fixed_cost = 10000,
+    unit_relvar = 1
   )
   expect_equal(fc$n[["stage_2"]], base$n[["stage_2"]], tolerance = 1e-10)
   expect_equal(fc$n[["stage_3"]], base$n[["stage_3"]], tolerance = 1e-10)
@@ -339,12 +472,18 @@ test_that("fixed_cost 3-stage budget mode reduces n1", {
 })
 
 test_that("fixed_cost 3-stage CV mode adds to cost", {
-  base <- n_cluster(stage_cost = c(500, 100, 50), icc = c(0.01, 0.05), cv = 0.05)
+  base <- n_cluster(
+    stage_cost = c(500, 100, 50),
+    icc = c(0.01, 0.05),
+    cv = 0.05,
+    unit_relvar = 1
+  )
   fc <- n_cluster(
     stage_cost = c(500, 100, 50),
     icc = c(0.01, 0.05),
     cv = 0.05,
-    fixed_cost = 10000
+    fixed_cost = 10000,
+    unit_relvar = 1
   )
   expect_equal(fc$n, base$n, tolerance = 1e-10)
   expect_equal(fc$cost, base$cost + 10000, tolerance = 1e-6)
@@ -352,15 +491,33 @@ test_that("fixed_cost 3-stage CV mode adds to cost", {
 
 test_that("fixed_cost validation rejects bad inputs", {
   expect_error(
-    n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05, fixed_cost = -1),
+    n_cluster(
+      stage_cost = c(500, 50),
+      icc = 0.05,
+      cv = 0.05,
+      fixed_cost = -1,
+      unit_relvar = 1
+    ),
     "non-negative"
   )
   expect_error(
-    n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05, fixed_cost = NA),
+    n_cluster(
+      stage_cost = c(500, 50),
+      icc = 0.05,
+      cv = 0.05,
+      fixed_cost = NA,
+      unit_relvar = 1
+    ),
     "non-negative"
   )
   expect_error(
-    n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05, fixed_cost = c(1, 2)),
+    n_cluster(
+      stage_cost = c(500, 50),
+      icc = 0.05,
+      cv = 0.05,
+      fixed_cost = c(1, 2),
+      unit_relvar = 1
+    ),
     "non-negative"
   )
   expect_error(
@@ -368,7 +525,8 @@ test_that("fixed_cost validation rejects bad inputs", {
       stage_cost = c(500, 50),
       icc = 0.05,
       budget = 100000,
-      fixed_cost = 100000
+      fixed_cost = 100000,
+      unit_relvar = 1
     ),
     "less than"
   )
@@ -377,16 +535,24 @@ test_that("fixed_cost validation rejects bad inputs", {
       stage_cost = c(500, 50),
       icc = 0.05,
       budget = 100000,
-      fixed_cost = 200000
+      fixed_cost = 200000,
+      unit_relvar = 1
     ),
     "less than"
   )
 })
 
 test_that("as.integer returns the operational stage vector", {
-  res <- n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000)
-  expect_identical(as.integer(res),
-                   setNames(as.integer(res$operational$n), names(res$operational$n)))
+  res <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    budget = 100000,
+    unit_relvar = 1
+  )
+  expect_identical(
+    as.integer(res),
+    setNames(as.integer(res$operational$n), names(res$operational$n))
+  )
   expect_named(res$operational$n, c("stage_1", "stage_2"))
 })
 
@@ -395,7 +561,8 @@ test_that("fixed_cost round-trip n_cluster -> prec_cluster -> n_cluster", {
     stage_cost = c(500, 50),
     icc = 0.05,
     cv = 0.05,
-    fixed_cost = 5000
+    fixed_cost = 5000,
+    unit_relvar = 1
   )
   prec <- prec_cluster(orig)
   expect_equal(prec$params$fixed_cost, 5000)
@@ -405,7 +572,12 @@ test_that("fixed_cost round-trip n_cluster -> prec_cluster -> n_cluster", {
 })
 
 test_that("cluster display totals come from the operational design", {
-  x <- n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000)
+  x <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    budget = 100000,
+    unit_relvar = 1
+  )
   op <- x$operational
   expect_equal(op$total_n, prod(op$n))
   expect_match(format(x), as.character(op$total_n))
@@ -414,22 +586,34 @@ test_that("cluster display totals come from the operational design", {
 })
 
 test_that("n_cluster accepts named icc vector in correct order", {
-  ref <- n_cluster(stage_cost = c(500, 100, 50), icc = c(0.01, 0.05), cv = 0.05)
+  ref <- n_cluster(
+    stage_cost = c(500, 100, 50),
+    icc = c(0.01, 0.05),
+    cv = 0.05,
+    unit_relvar = 1
+  )
   named <- n_cluster(
     stage_cost = c(500, 100, 50),
     icc = c(icc_1 = 0.01, icc_2 = 0.05),
-    cv = 0.05
+    cv = 0.05,
+    unit_relvar = 1
   )
   expect_equal(named$n, ref$n)
   expect_equal(named$cv, ref$cv)
 })
 
 test_that("n_cluster reorders named icc vector", {
-  ref <- n_cluster(stage_cost = c(500, 100, 50), icc = c(0.01, 0.05), cv = 0.05)
+  ref <- n_cluster(
+    stage_cost = c(500, 100, 50),
+    icc = c(0.01, 0.05),
+    cv = 0.05,
+    unit_relvar = 1
+  )
   swapped <- n_cluster(
     stage_cost = c(500, 100, 50),
     icc = c(icc_2 = 0.05, icc_1 = 0.01),
-    cv = 0.05
+    cv = 0.05,
+    unit_relvar = 1
   )
   expect_equal(swapped$n, ref$n)
   expect_equal(swapped$cv, ref$cv)
@@ -437,7 +621,12 @@ test_that("n_cluster reorders named icc vector", {
 
 test_that("n_cluster rejects bad names in icc", {
   expect_error(
-    n_cluster(stage_cost = c(500, 50), icc = c(foo = 0.05), cv = 0.05),
+    n_cluster(
+      stage_cost = c(500, 50),
+      icc = c(foo = 0.05),
+      cv = 0.05,
+      unit_relvar = 1
+    ),
     "unrecognized names"
   )
 })
@@ -447,63 +636,96 @@ test_that("n_cluster accepts named var_ratio vector", {
     stage_cost = c(500, 100, 50),
     icc = c(0.01, 0.05),
     var_ratio = c(1.2, 1.2 * 0.99),
-    cv = 0.05
+    cv = 0.05,
+    unit_relvar = 1
   )
   swapped <- n_cluster(
     stage_cost = c(500, 100, 50),
     icc = c(0.01, 0.05),
     var_ratio = c(var_ratio_2 = 1.2 * 0.99, var_ratio_1 = 1.2),
-    cv = 0.05
+    cv = 0.05,
+    unit_relvar = 1
   )
   expect_equal(swapped$n, ref$n)
 })
 
 test_that("n_cluster accepts named cost vectors and reorders", {
-  ref2 <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05)
+  ref2 <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    cv = 0.05,
+    unit_relvar = 1
+  )
   named2 <- n_cluster(
     stage_cost = c(cost_2 = 50, cost_1 = 500),
     icc = 0.05,
-    cv = 0.05
+    cv = 0.05,
+    unit_relvar = 1
   )
   custom2 <- n_cluster(
     stage_cost = c(ea = 500, hh = 50),
     icc = 0.05,
-    cv = 0.05
+    cv = 0.05,
+    unit_relvar = 1
   )
   expect_equal(named2$n, ref2$n)
   expect_equal(unname(custom2$n), unname(ref2$n))
   expect_named(custom2$n, c("ea", "hh"))
 
-  ref3 <- n_cluster(stage_cost = c(500, 100, 50), icc = c(0.01, 0.05), cv = 0.05)
+  ref3 <- n_cluster(
+    stage_cost = c(500, 100, 50),
+    icc = c(0.01, 0.05),
+    cv = 0.05,
+    unit_relvar = 1
+  )
   named3 <- n_cluster(
     stage_cost = c(cost_3 = 50, cost_1 = 500, cost_2 = 100),
     icc = c(0.01, 0.05),
-    cv = 0.05
+    cv = 0.05,
+    unit_relvar = 1
   )
   expect_equal(named3$n, ref3$n)
 })
 
 test_that("n_cluster rejects bad names in cost", {
   expect_error(
-    n_cluster(stage_cost = c(a = 500, a = 50), icc = 0.05, cv = 0.05),
+    n_cluster(
+      stage_cost = c(a = 500, a = 50),
+      icc = 0.05,
+      cv = 0.05,
+      unit_relvar = 1
+    ),
     "duplicate names"
   )
   expect_error(
-    n_cluster(stage_cost = c(a = 500, 50), icc = 0.05, cv = 0.05),
+    n_cluster(
+      stage_cost = c(a = 500, 50),
+      icc = 0.05,
+      cv = 0.05,
+      unit_relvar = 1
+    ),
     "non-empty"
   )
 })
 
 test_that("n_cluster stores stage-named cost in params (2-stage)", {
-  x <- n_cluster(stage_cost = c(750, 100), icc = 0.05, budget = 1e5)
+  x <- n_cluster(
+    stage_cost = c(750, 100),
+    icc = 0.05,
+    budget = 1e5,
+    unit_relvar = 1
+  )
   expect_equal(names(x$params$stage_cost), c("stage_1", "stage_2"))
   expect_equal(unname(x$params$stage_cost), c(750, 100))
 })
 
 test_that("n_cluster stores stage-named cost/icc/var_ratio in params (3-stage)", {
   x <- n_cluster(
-    stage_cost = c(500, 100, 50), icc = c(0.01, 0.05),
-    var_ratio = c(1.2, 1.2 * 0.99), cv = 0.05
+    stage_cost = c(500, 100, 50),
+    icc = c(0.01, 0.05),
+    var_ratio = c(1.2, 1.2 * 0.99),
+    cv = 0.05,
+    unit_relvar = 1
   )
   expect_equal(names(x$params$stage_cost), c("stage_1", "stage_2", "stage_3"))
   expect_equal(names(x$params$icc), c("icc_1", "icc_2"))
@@ -511,7 +733,12 @@ test_that("n_cluster stores stage-named cost/icc/var_ratio in params (3-stage)",
 })
 
 test_that("cost names survive prec_cluster round-trip", {
-  x <- n_cluster(stage_cost = c(750, 100), icc = 0.05, budget = 1e5)
+  x <- n_cluster(
+    stage_cost = c(750, 100),
+    icc = 0.05,
+    budget = 1e5,
+    unit_relvar = 1
+  )
   pr <- prec_cluster(x)
   x2 <- n_cluster(pr, budget = 1e5)
   expect_equal(names(x2$params$stage_cost), c("stage_1", "stage_2"))
@@ -523,7 +750,8 @@ test_that("n_cluster 2-stage fixed stage_2 budget mode", {
     stage_cost = c(500, 50),
     icc = 0.05,
     budget = 100000,
-    stage_n = c(NA, 20)
+    stage_n = c(NA, 20),
+    unit_relvar = 1
   )
 
   n1_expected <- 100000 / (500 + 50 * 20)
@@ -541,7 +769,8 @@ test_that("n_cluster 2-stage fixed stage_2 CV mode", {
     stage_cost = c(500, 50),
     icc = 0.05,
     cv = 0.05,
-    stage_n = c(NA, 20)
+    stage_n = c(NA, 20),
+    unit_relvar = 1
   )
 
   n1_expected <- 1 * 1 * (1 + 0.05 * (20 - 1)) / (20 * 0.05^2)
@@ -553,17 +782,13 @@ test_that("n_cluster 2-stage fixed stage_2 CV mode", {
   expect_equal(result$cost, cost_expected, tolerance = 1e-4)
 })
 
-# Conditional on a fixed middle take, the final-stage optimum is not the
-# unrestricted sqrt((1 - icc_2) / icc_2 * C2 / C3): that take ignores both
-# the fixed stage_2 and the per-PSU cost C1. These two tests previously
-# asserted the unrestricted formula, which is the defect rather than the
-# contract.
+# Given a fixed stage_2, the final-stage optimum is not the unrestricted
+# sqrt((1 - icc_2) / icc_2 * C2 / C3), which ignores stage_2 and C1.
 n3_conditional <- function(n2, icc_1, icc_2, stage_cost) {
   k2 <- 1 - icc_1
   a <- icc_1 + k2 * icc_2 / n2
   g <- k2 * (1 - icc_2) / n2
-  sqrt(g * (stage_cost[1L] + stage_cost[2L] * n2) /
-         (a * stage_cost[3L] * n2))
+  sqrt(g * (stage_cost[1L] + stage_cost[2L] * n2) / (a * stage_cost[3L] * n2))
 }
 
 test_that("n_cluster 3-stage fixed stage_2 budget mode", {
@@ -571,7 +796,8 @@ test_that("n_cluster 3-stage fixed stage_2 budget mode", {
     stage_cost = c(500, 100, 50),
     icc = c(0.01, 0.05),
     budget = 500000,
-    stage_n = c(NA, 10, NA)
+    stage_n = c(NA, 10, NA),
+    unit_relvar = 1
   )
 
   n3_opt <- n3_conditional(10, 0.01, 0.05, c(500, 100, 50))
@@ -586,11 +812,13 @@ test_that("n_cluster 3-stage fixed stage_2 budget mode", {
   # precision from the same budget.
   cv_at <- function(q) {
     n1 <- 500000 / (500 + 100 * 10 + 50 * 10 * q)
-    prec_cluster(n = c(n1, 10, q), icc = c(0.01, 0.05))$cv
+    prec_cluster(n = c(n1, 10, q), icc = c(0.01, 0.05), unit_relvar = 1)$cv
   }
-  expect_equal(result$n[["stage_3"]],
-               stats::optimize(cv_at, c(1.0001, 200), tol = 1e-10)$minimum,
-               tolerance = 1e-5)
+  expect_equal(
+    result$n[["stage_3"]],
+    stats::optimize(cv_at, c(1.0001, 200), tol = 1e-10)$minimum,
+    tolerance = 1e-5
+  )
 })
 
 test_that("n_cluster 3-stage fixed stage_2 CV mode", {
@@ -598,7 +826,8 @@ test_that("n_cluster 3-stage fixed stage_2 CV mode", {
     stage_cost = c(500, 100, 50),
     icc = c(0.01, 0.05),
     cv = 0.05,
-    stage_n = c(NA, 10, NA)
+    stage_n = c(NA, 10, NA),
+    unit_relvar = 1
   )
 
   k2 <- 1 - 0.01
@@ -614,24 +843,31 @@ test_that("n_cluster 3-stage fixed stage_2 CV mode", {
 
   # And no other final take reaches that CV more cheaply.
   cost_at <- function(q) {
-    p <- prec_cluster(n = c(1, 10, q), icc = c(0.01, 0.05))
+    p <- prec_cluster(n = c(1, 10, q), icc = c(0.01, 0.05), unit_relvar = 1)
     (p$cv / 0.05)^2 * (500 + 100 * 10 + 50 * 10 * q)
   }
-  expect_equal(result$n[["stage_3"]],
-               stats::optimize(cost_at, c(1.0001, 200), tol = 1e-10)$minimum,
-               tolerance = 1e-5)
-  expect_lt(result$cost,
-            local({
-              q <- sqrt((1 - 0.05) / 0.05 * 100 / 50)
-              cost_at(q)
-            }))
+  expect_equal(
+    result$n[["stage_3"]],
+    stats::optimize(cost_at, c(1.0001, 200), tol = 1e-10)$minimum,
+    tolerance = 1e-5
+  )
+  expect_lt(
+    result$cost,
+    local({
+      q <- sqrt((1 - 0.05) / 0.05 * 100 / 50)
+      cost_at(q)
+    })
+  )
 })
 
 test_that("n_cluster rejects all stages fixed (2-stage)", {
   expect_error(
     n_cluster(
-      stage_cost = c(500, 50), icc = 0.05, budget = 100000,
-      stage_n = c(40, 20)
+      stage_cost = c(500, 50),
+      icc = 0.05,
+      budget = 100000,
+      stage_n = c(40, 20),
+      unit_relvar = 1
     ),
     "cannot fix all stages|at least one stage"
   )
@@ -640,8 +876,11 @@ test_that("n_cluster rejects all stages fixed (2-stage)", {
 test_that("n_cluster rejects wrong-length stage_n for 2-stage", {
   expect_error(
     n_cluster(
-      stage_cost = c(500, 50), icc = 0.05, budget = 100000,
-      stage_n = c(NA, NA, 8)
+      stage_cost = c(500, 50),
+      icc = 0.05,
+      budget = 100000,
+      stage_n = c(NA, NA, 8),
+      unit_relvar = 1
     ),
     "stage_n"
   )
@@ -650,8 +889,11 @@ test_that("n_cluster rejects wrong-length stage_n for 2-stage", {
 test_that("n_cluster rejects all stages fixed (3-stage)", {
   expect_error(
     n_cluster(
-      stage_cost = c(500, 100, 50), icc = c(0.01, 0.05), budget = 500000,
-      stage_n = c(50, 10, 8)
+      stage_cost = c(500, 100, 50),
+      icc = c(0.01, 0.05),
+      budget = 500000,
+      stage_n = c(50, 10, 8),
+      unit_relvar = 1
     ),
     "cannot fix all stages|at least one stage"
   )
@@ -659,7 +901,11 @@ test_that("n_cluster rejects all stages fixed (3-stage)", {
 
 test_that("n_cluster params store stage_n (2-stage)", {
   res <- n_cluster(
-    stage_cost = c(500, 50), icc = 0.05, budget = 100000, stage_n = c(NA, 20)
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    budget = 100000,
+    stage_n = c(NA, 20),
+    unit_relvar = 1
   )
   expect_equal(unname(res$params$stage_n), c(NA, 20))
 })
@@ -669,7 +915,8 @@ test_that("stage_n round-trip n_cluster -> prec_cluster -> n_cluster", {
     stage_cost = c(500, 50),
     icc = 0.05,
     cv = 0.05,
-    stage_n = c(NA, 20)
+    stage_n = c(NA, 20),
+    unit_relvar = 1
   )
   prec <- prec_cluster(orig)
   expect_equal(unname(prec$params$stage_n), c(NA, 20))
@@ -680,11 +927,19 @@ test_that("stage_n round-trip n_cluster -> prec_cluster -> n_cluster", {
 
 test_that("fixed_cost with stage_n 2-stage budget mode reduces n1", {
   base <- n_cluster(
-    stage_cost = c(500, 50), icc = 0.05, budget = 100000, stage_n = c(NA, 20)
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    budget = 100000,
+    stage_n = c(NA, 20),
+    unit_relvar = 1
   )
   fc <- n_cluster(
-    stage_cost = c(500, 50), icc = 0.05, budget = 100000,
-    stage_n = c(NA, 20), fixed_cost = 5000
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    budget = 100000,
+    stage_n = c(NA, 20),
+    fixed_cost = 5000,
+    unit_relvar = 1
   )
   expect_equal(fc$n[["stage_2"]], 20, tolerance = 1e-10)
   expect_true(fc$n[["stage_1"]] < base$n[["stage_1"]])
@@ -693,14 +948,16 @@ test_that("fixed_cost with stage_n 2-stage budget mode reduces n1", {
 
 test_that("n_cluster 3-stage stage_3 only budget mode", {
   result <- n_cluster(
-    stage_cost = c(500, 100, 50), icc = c(0.01, 0.05),
-    budget = 500000, stage_n = c(NA, NA, 8)
+    stage_cost = c(500, 100, 50),
+    icc = c(0.01, 0.05),
+    budget = 500000,
+    stage_n = c(NA, NA, 8),
+    unit_relvar = 1
   )
   k2 <- 1 - 0.01
   n3 <- 8
   n2_expected <- sqrt(
-    k2 * (1 + 0.05 * (n3 - 1)) * 500 /
-      (n3 * 1 * 0.01 * (100 + 50 * n3))
+    k2 * (1 + 0.05 * (n3 - 1)) * 500 / (n3 * 1 * 0.01 * (100 + 50 * n3))
   )
   n1_expected <- 500000 / (500 + 100 * n2_expected + 50 * n2_expected * n3)
 
@@ -712,16 +969,19 @@ test_that("n_cluster 3-stage stage_3 only budget mode", {
 
 test_that("n_cluster 3-stage stage_3 only CV mode", {
   result <- n_cluster(
-    stage_cost = c(500, 100, 50), icc = c(0.01, 0.05),
-    cv = 0.05, stage_n = c(NA, NA, 8)
+    stage_cost = c(500, 100, 50),
+    icc = c(0.01, 0.05),
+    cv = 0.05,
+    stage_n = c(NA, NA, 8),
+    unit_relvar = 1
   )
   k2 <- 1 - 0.01
   n3 <- 8
   n2 <- sqrt(
-    k2 * (1 + 0.05 * (n3 - 1)) * 500 /
-      (n3 * 1 * 0.01 * (100 + 50 * n3))
+    k2 * (1 + 0.05 * (n3 - 1)) * 500 / (n3 * 1 * 0.01 * (100 + 50 * n3))
   )
-  n1_expected <- 1 / (0.05^2 * n2 * n3) *
+  n1_expected <- 1 /
+    (0.05^2 * n2 * n3) *
     (1 * 0.01 * n2 * n3 + k2 * (1 + 0.05 * (n3 - 1)))
 
   expect_equal(result$n[["stage_3"]], 8, tolerance = 1e-6)
@@ -732,8 +992,11 @@ test_that("n_cluster 3-stage stage_3 only CV mode", {
 
 test_that("n_cluster 3-stage stage_1 + stage_3 budget mode", {
   result <- n_cluster(
-    stage_cost = c(500, 100, 50), icc = c(0.01, 0.05),
-    budget = 500000, stage_n = c(50, NA, 8)
+    stage_cost = c(500, 100, 50),
+    icc = c(0.01, 0.05),
+    budget = 500000,
+    stage_n = c(50, NA, 8),
+    unit_relvar = 1
   )
   n3 <- 8
   n2_expected <- (500000 / 50 - 500) / (100 + 50 * n3)
@@ -746,13 +1009,17 @@ test_that("n_cluster 3-stage stage_1 + stage_3 budget mode", {
 
 test_that("n_cluster 3-stage stage_1 + stage_3 CV mode", {
   result <- n_cluster(
-    stage_cost = c(500, 100, 50), icc = c(0.01, 0.05),
-    cv = 0.05, stage_n = c(50, NA, 8)
+    stage_cost = c(500, 100, 50),
+    icc = c(0.01, 0.05),
+    cv = 0.05,
+    stage_n = c(50, NA, 8),
+    unit_relvar = 1
   )
   k2 <- 1 - 0.01
   n3 <- 8
   n1_eff <- 50
-  n2_expected <- k2 * (1 + 0.05 * (n3 - 1)) /
+  n2_expected <- k2 *
+    (1 + 0.05 * (n3 - 1)) /
     (n3 * (0.05^2 * n1_eff / 1 - 1 * 0.01))
 
   expect_equal(result$n[["stage_1"]], 50, tolerance = 1e-6)
@@ -763,8 +1030,11 @@ test_that("n_cluster 3-stage stage_1 + stage_3 CV mode", {
 
 test_that("n_cluster 3-stage stage_2 + stage_3 budget mode", {
   result <- n_cluster(
-    stage_cost = c(500, 100, 50), icc = c(0.01, 0.05),
-    budget = 500000, stage_n = c(NA, 10, 8)
+    stage_cost = c(500, 100, 50),
+    icc = c(0.01, 0.05),
+    budget = 500000,
+    stage_n = c(NA, 10, 8),
+    unit_relvar = 1
   )
   n1_expected <- 500000 / (500 + 100 * 10 + 50 * 10 * 8)
 
@@ -776,11 +1046,15 @@ test_that("n_cluster 3-stage stage_2 + stage_3 budget mode", {
 
 test_that("n_cluster 3-stage stage_2 + stage_3 CV mode", {
   result <- n_cluster(
-    stage_cost = c(500, 100, 50), icc = c(0.01, 0.05),
-    cv = 0.05, stage_n = c(NA, 10, 8)
+    stage_cost = c(500, 100, 50),
+    icc = c(0.01, 0.05),
+    cv = 0.05,
+    stage_n = c(NA, 10, 8),
+    unit_relvar = 1
   )
   k2 <- 1 - 0.01
-  n1_eff_expected <- 1 / (0.05^2 * 10 * 8) *
+  n1_eff_expected <- 1 /
+    (0.05^2 * 10 * 8) *
     (1 * 0.01 * 10 * 8 + k2 * (1 + 0.05 * (8 - 1)))
 
   expect_equal(result$n[["stage_2"]], 10, tolerance = 1e-6)
@@ -791,8 +1065,11 @@ test_that("n_cluster 3-stage stage_2 + stage_3 CV mode", {
 
 test_that("n_cluster 3-stage stage_1 + stage_2 budget mode", {
   result <- n_cluster(
-    stage_cost = c(500, 100, 50), icc = c(0.01, 0.05),
-    budget = 500000, stage_n = c(50, 10, NA)
+    stage_cost = c(500, 100, 50),
+    icc = c(0.01, 0.05),
+    budget = 500000,
+    stage_n = c(50, 10, NA),
+    unit_relvar = 1
   )
   n3_expected <- (500000 - 500 * 50 - 100 * 50 * 10) / (50 * 50 * 10)
 
@@ -804,8 +1081,11 @@ test_that("n_cluster 3-stage stage_1 + stage_2 budget mode", {
 
 test_that("n_cluster 3-stage stage_1 + stage_2 CV mode", {
   result <- n_cluster(
-    stage_cost = c(500, 100, 50), icc = c(0.01, 0.05),
-    cv = 0.0465, stage_n = c(50, 10, NA)
+    stage_cost = c(500, 100, 50),
+    icc = c(0.01, 0.05),
+    cv = 0.0465,
+    stage_n = c(50, 10, NA),
+    unit_relvar = 1
   )
   k2 <- 1 - 0.01
   n1_eff <- 50
@@ -821,8 +1101,11 @@ test_that("n_cluster 3-stage stage_1 + stage_2 CV mode", {
 
 test_that("n_cluster clamps sub-unit stage sizes to 1 and reports achieved cv", {
   result <- n_cluster(
-    stage_cost = c(500, 100, 50), icc = c(0.01, 0.05),
-    cv = 0.05, stage_n = c(50, 10, NA)
+    stage_cost = c(500, 100, 50),
+    icc = c(0.01, 0.05),
+    cv = 0.05,
+    stage_n = c(50, 10, NA),
+    unit_relvar = 1
   )
   expect_equal(result$n[["stage_3"]], 1)
   cv_expected <- sqrt(1 / (50 * 10) * (0.01 * 10 + (1 - 0.01)))
@@ -832,16 +1115,22 @@ test_that("n_cluster clamps sub-unit stage sizes to 1 and reports achieved cv", 
 
 test_that("n_cluster params store stage_n (3-stage)", {
   res <- n_cluster(
-    stage_cost = c(500, 100, 50), icc = c(0.01, 0.05),
-    budget = 500000, stage_n = c(NA, NA, 8)
+    stage_cost = c(500, 100, 50),
+    icc = c(0.01, 0.05),
+    budget = 500000,
+    stage_n = c(NA, NA, 8),
+    unit_relvar = 1
   )
   expect_equal(unname(res$params$stage_n), c(NA, NA, 8))
 })
 
 test_that("stage_n 3-stage round-trip n_cluster -> prec_cluster -> n_cluster", {
   orig <- n_cluster(
-    stage_cost = c(500, 100, 50), icc = c(0.01, 0.05),
-    cv = 0.05, stage_n = c(50, NA, 8)
+    stage_cost = c(500, 100, 50),
+    icc = c(0.01, 0.05),
+    cv = 0.05,
+    stage_n = c(50, NA, 8),
+    unit_relvar = 1
   )
   prec <- prec_cluster(orig)
   expect_equal(unname(prec$params$stage_n), c(50, NA, 8))
@@ -851,61 +1140,112 @@ test_that("stage_n 3-stage round-trip n_cluster -> prec_cluster -> n_cluster", {
 
 test_that("n_cluster 3-stage all combos verify against prec_cluster", {
   verify <- function(...) {
-    res <- n_cluster(...)
-    cv_check <- prec_cluster(n = unname(res$n), icc = c(0.01, 0.05))$cv
+    res <- n_cluster(..., unit_relvar = 1)
+    cv_check <- prec_cluster(
+      n = unname(res$n),
+      icc = c(0.01, 0.05),
+      unit_relvar = 1
+    )$cv
     expect_equal(cv_check, res$cv, tolerance = 1e-6)
   }
-  verify(stage_cost = c(500, 100, 50), icc = c(0.01, 0.05),
-    budget = 500000, stage_n = c(NA, NA, 8))
-  verify(stage_cost = c(500, 100, 50), icc = c(0.01, 0.05),
-    budget = 500000, stage_n = c(50, NA, 8))
-  verify(stage_cost = c(500, 100, 50), icc = c(0.01, 0.05),
-    budget = 500000, stage_n = c(NA, 10, 8))
-  verify(stage_cost = c(500, 100, 50), icc = c(0.01, 0.05),
-    budget = 500000, stage_n = c(50, 10, NA))
+  verify(
+    stage_cost = c(500, 100, 50),
+    icc = c(0.01, 0.05),
+    budget = 500000,
+    stage_n = c(NA, NA, 8)
+  )
+  verify(
+    stage_cost = c(500, 100, 50),
+    icc = c(0.01, 0.05),
+    budget = 500000,
+    stage_n = c(50, NA, 8)
+  )
+  verify(
+    stage_cost = c(500, 100, 50),
+    icc = c(0.01, 0.05),
+    budget = 500000,
+    stage_n = c(NA, 10, 8)
+  )
+  verify(
+    stage_cost = c(500, 100, 50),
+    icc = c(0.01, 0.05),
+    budget = 500000,
+    stage_n = c(50, 10, NA)
+  )
 })
 
 test_that("prec_cluster accepts named icc and reorders", {
-  ref <- prec_cluster(n = c(50, 12, 8), icc = c(0.01, 0.05))
+  ref <- prec_cluster(n = c(50, 12, 8), icc = c(0.01, 0.05), unit_relvar = 1)
   swapped <- prec_cluster(
     n = c(50, 12, 8),
-    icc = c(icc_2 = 0.05, icc_1 = 0.01)
+    icc = c(icc_2 = 0.05, icc_1 = 0.01),
+    unit_relvar = 1
   )
   expect_equal(swapped$cv, ref$cv)
 })
 
 test_that("budget mode rejects budgets below one realizable PSU", {
   expect_error(
-    suppressWarnings(n_cluster(stage_cost = c(1, 1000), icc = 0.9, budget = 100)),
+    suppressWarnings(n_cluster(
+      stage_cost = c(1, 1000),
+      icc = 0.9,
+      budget = 100,
+      unit_relvar = 1
+    )),
     "too small for any realizable design"
   )
   expect_error(
-    n_cluster(stage_cost = c(500, 100, 50), icc = c(0.01, 0.05), budget = 600),
+    n_cluster(
+      stage_cost = c(500, 100, 50),
+      icc = c(0.01, 0.05),
+      budget = 600,
+      unit_relvar = 1
+    ),
     "too small for any realizable design"
   )
 })
 
 test_that("the cheapest budget design takes enough units for one respondent", {
   expect_error(
-    n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 560,
-              resp_rate = 0.5),
+    n_cluster(
+      stage_cost = c(500, 50),
+      icc = 0.05,
+      budget = 560,
+      resp_rate = 0.5,
+      unit_relvar = 1
+    ),
     "cheapest design costs 600"
   )
   fit <- suppressWarnings(
-    n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 620,
-              resp_rate = 0.5)
+    n_cluster(
+      stage_cost = c(500, 50),
+      icc = 0.05,
+      budget = 620,
+      resp_rate = 0.5,
+      unit_relvar = 1
+    )
   )
   expect_equal(unname(fit$n), c(1, 2.4))
   expect_error(
-    n_cluster(stage_cost = c(500, 100, 50), icc = c(0.05, 0.1), budget = 640,
-              resp_rate = 0.5),
+    n_cluster(
+      stage_cost = c(500, 100, 50),
+      icc = c(0.05, 0.1),
+      budget = 640,
+      resp_rate = 0.5,
+      unit_relvar = 1
+    ),
     "cheapest design costs 700"
   )
 })
 
 test_that("cost-optimal stage_2 below 1 is clamped with a warning", {
   expect_warning(
-    res <- n_cluster(stage_cost = c(1, 1000), icc = 0.9, budget = 5000),
+    res <- n_cluster(
+      stage_cost = c(1, 1000),
+      icc = 0.9,
+      budget = 5000,
+      unit_relvar = 1
+    ),
     "clamped to 1"
   )
   expect_equal(res$n[["stage_2"]], 1)
@@ -913,37 +1253,67 @@ test_that("cost-optimal stage_2 below 1 is clamped with a warning", {
 })
 
 test_that("fixed stage sizes below 1 are rejected", {
-  expect_error(n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05,
-                         stage_n = c(NA, 0.5)),
-               ">= 1")
+  expect_error(
+    n_cluster(
+      stage_cost = c(500, 50),
+      icc = 0.05,
+      cv = 0.05,
+      stage_n = c(NA, 0.5),
+      unit_relvar = 1
+    ),
+    ">= 1"
+  )
 })
 
 test_that("operational budget designs never exceed the budget", {
-  grid <- expand.grid(C1 = c(50, 500, 2000), C2 = c(10, 50),
-                      icc = c(0.02, 0.3), budget = c(1500, 25000))
+  grid <- expand.grid(
+    C1 = c(50, 500, 2000),
+    C2 = c(10, 50),
+    icc = c(0.02, 0.3),
+    budget = c(1500, 25000)
+  )
   for (i in seq_len(nrow(grid))) {
     g <- grid[i, ]
     x <- suppressWarnings(try(
-      n_cluster(stage_cost = c(g$C1, g$C2), icc = g$icc, budget = g$budget),
+      n_cluster(
+        stage_cost = c(g$C1, g$C2),
+        icc = g$icc,
+        budget = g$budget,
+        unit_relvar = 1
+      ),
       silent = TRUE
     ))
-    if (inherits(x, "try-error")) next
+    if (inherits(x, "try-error")) {
+      next
+    }
     op <- x$operational
     expect_lte(op$cost, g$budget + 1e-8)
     expect_true(all(op$n >= 1))
-    expect_equal(op$cv, prec_cluster(n = op$n, icc = g$icc)$cv,
-                 tolerance = 1e-10)
+    expect_equal(
+      op$cv,
+      prec_cluster(n = op$n, icc = g$icc, unit_relvar = 1)$cv,
+      tolerance = 1e-10
+    )
   }
 })
 
 test_that("operational cv designs meet the target at whole units", {
   for (target in c(0.03, 0.05, 0.1)) {
-    x <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = target)
+    x <- n_cluster(
+      stage_cost = c(500, 50),
+      icc = 0.05,
+      cv = target,
+      unit_relvar = 1
+    )
     op <- x$operational
     expect_lte(op$cv, target + 1e-10)
     expect_true(all(op$n == round(op$n)))
-    x3 <- n_cluster(stage_cost = c(500, 100, 50), icc = c(0.01, 0.05),
-                    cv = target)
+    x3 <- n_cluster(
+      stage_cost = c(500, 100, 50),
+      icc = c(0.01, 0.05),
+      cv = target,
+      unit_relvar = 1
+    )
     op3 <- x3$operational
     expect_lte(op3$cv, target + 1e-10)
     expect_gte(x3$cost, 0.99 * op3$cost - 2 * (500 + 100 + 50))
@@ -951,13 +1321,18 @@ test_that("operational cv designs meet the target at whole units", {
 })
 
 test_that("3-stage operational budget design fits and beats naive ceiling", {
-  x <- n_cluster(stage_cost = c(500, 100, 50), icc = c(0.01, 0.05),
-                 budget = 20000)
+  x <- n_cluster(
+    stage_cost = c(500, 100, 50),
+    icc = c(0.01, 0.05),
+    budget = 20000,
+    unit_relvar = 1
+  )
   op <- x$operational
   expect_lte(op$cost, 20000)
   expect_equal(op$total_n, prod(op$n))
   naive <- ceiling(x$n)
-  naive_cost <- naive[[1]] * (500 + 100 * naive[[2]] + 50 * naive[[2]] * naive[[3]])
+  naive_cost <- naive[[1]] *
+    (500 + 100 * naive[[2]] + 50 * naive[[2]] * naive[[3]])
   expect_true(naive_cost > 20000 || op$cv <= x$cv * 1.5)
 })
 
@@ -967,41 +1342,67 @@ test_that("3-stage operational budget design fits and beats naive ceiling", {
 # shares no algebra with the search it checks. Enumerates every whole design in
 # the box and returns the cheapest that meets the target, or the most precise
 # that fits the budget.
-op3_reference <- function(stage_cost, icc, var_ratio, unit_relvar = 1,
-                          cv = NULL, budget = NULL, n_psu = NULL,
-                          n_per_psu = NULL, n_per_ssu = NULL,
-                          resp_rate_psu = 1, resp_rate_ssu = 1, resp_rate = 1,
-                          m_max = 60L, q_max = 20000L) {
+op3_reference <- function(
+  stage_cost,
+  icc,
+  var_ratio,
+  unit_relvar = 1,
+  cv = NULL,
+  budget = NULL,
+  n_psu = NULL,
+  n_per_psu = NULL,
+  n_per_ssu = NULL,
+  resp_rate_psu = 1,
+  resp_rate_ssu = 1,
+  resp_rate = 1,
+  m_max = 60L,
+  q_max = 20000L
+) {
   ms <- if (is.null(n_per_psu)) seq_len(m_max) else as.integer(n_per_psu)
   qs <- if (is.null(n_per_ssu)) seq_len(q_max) else as.integer(n_per_ssu)
   m <- rep(ms, times = length(qs))
   q <- rep(qs, each = length(ms))
   mr <- m * resp_rate_ssu
   qr <- q * resp_rate
-  numer <- unit_relvar / (resp_rate_psu * mr * qr) *
-    (var_ratio[1L] * icc[1L] * mr * qr +
-       var_ratio[2L] * (1 + icc[2L] * (qr - 1)))
+  numer <- unit_relvar /
+    (resp_rate_psu * mr * qr) *
+    (var_ratio[1L] *
+      icc[1L] *
+      mr *
+      qr +
+      var_ratio[2L] * (1 + icc[2L] * (qr - 1)))
   per_psu <- stage_cost[1L] + stage_cost[2L] * m + stage_cost[3L] * m * q
   if (is.null(budget)) {
-    a <- if (is.null(n_psu)) pmax(1, ceiling(numer / cv^2 - 1e-9)) else
+    a <- if (is.null(n_psu)) {
+      pmax(1, ceiling(numer / cv^2 - 1e-9))
+    } else {
       rep(as.integer(n_psu), length(m))
+    }
     key <- a * per_psu
     key[numer / a > cv^2 + 1e-12] <- Inf
   } else {
-    a <- if (is.null(n_psu)) floor(budget / per_psu) else
+    a <- if (is.null(n_psu)) {
+      floor(budget / per_psu)
+    } else {
       rep(as.integer(n_psu), length(m))
+    }
     key <- numer / a
     key[a < 1 | a * per_psu > budget + 1e-8] <- Inf
   }
   i <- which.min(key)
-  list(n = c(a[i], m[i], q[i]), cost = a[i] * per_psu[i],
-       cv = sqrt(numer[i] / a[i]))
+  list(
+    n = c(a[i], m[i], q[i]),
+    cost = a[i] * per_psu[i],
+    cv = sqrt(numer[i] / a[i])
+  )
 }
 
 test_that("the three-stage search finds the whole-unit optimum a q window misses", {
   x <- suppressWarnings(n_cluster(
-    cv = 0.05, stage_cost = c(1000, 200, 0.02),
-    icc = c(0.02, 0.0005), unit_relvar = 1.5
+    cv = 0.05,
+    stage_cost = c(1000, 200, 0.02),
+    icc = c(0.02, 0.0005),
+    unit_relvar = 1.5
   ))
   op <- x$operational
   expect_identical(as.integer(op$n), c(13L, 1L, 833L))
@@ -1020,7 +1421,9 @@ test_that("the three-stage search finds the whole-unit optimum a q window misses
 
 test_that("three-stage cv designs match an exhaustive whole-unit search", {
   grid <- expand.grid(
-    C3 = c(0.02, 5, 60), icc2 = c(0.0005, 0.05), cv = c(0.05, 0.1),
+    C3 = c(0.02, 5, 60),
+    icc2 = c(0.0005, 0.05),
+    cv = c(0.05, 0.1),
     V = c(1, 1.5)
   )
   for (i in seq_len(nrow(grid))) {
@@ -1028,7 +1431,9 @@ test_that("three-stage cv designs match an exhaustive whole-unit search", {
     icc <- c(0.02, g$icc2)
     vr <- c(1, 1 - 0.02)
     x <- suppressWarnings(n_cluster(
-      cv = g$cv, stage_cost = c(1000, 200, g$C3), icc = icc,
+      cv = g$cv,
+      stage_cost = c(1000, 200, g$C3),
+      icc = icc,
       unit_relvar = g$V
     ))
     ref <- op3_reference(c(1000, 200, g$C3), icc, vr, g$V, cv = g$cv)
@@ -1038,14 +1443,20 @@ test_that("three-stage cv designs match an exhaustive whole-unit search", {
 })
 
 test_that("three-stage budget designs match an exhaustive whole-unit search", {
-  grid <- expand.grid(C3 = c(1, 20, 50), icc2 = c(0.005, 0.05),
-                      budget = c(20000, 250000))
+  grid <- expand.grid(
+    C3 = c(1, 20, 50),
+    icc2 = c(0.005, 0.05),
+    budget = c(20000, 250000)
+  )
   for (i in seq_len(nrow(grid))) {
     g <- grid[i, ]
     icc <- c(0.01, g$icc2)
     vr <- c(1, 1 - 0.01)
     x <- suppressWarnings(n_cluster(
-      budget = g$budget, stage_cost = c(500, 100, g$C3), icc = icc
+      budget = g$budget,
+      stage_cost = c(500, 100, g$C3),
+      icc = icc,
+      unit_relvar = 1
     ))
     ref <- op3_reference(c(500, 100, g$C3), icc, vr, budget = g$budget)
     expect_lte(x$operational$cost, g$budget + 1e-8)
@@ -1057,13 +1468,22 @@ test_that("a cheap final stage buys a take past any window on the continuous one
   # The most precise affordable design spends the residual budget on ultimate
   # units, so the take runs well past where a window around the continuous
   # optimum would stop.
-  x <- suppressWarnings(n_cluster(budget = 5e4, stage_cost = c(1000, 200, 0.02),
-                                  icc = c(0.02, 0.0005)))
+  x <- suppressWarnings(n_cluster(
+    budget = 5e4,
+    stage_cost = c(1000, 200, 0.02),
+    icc = c(0.02, 0.0005),
+    unit_relvar = 1
+  ))
   op <- x$operational
   expect_gt(op$n[["stage_3"]], 400)
   expect_lte(op$cost, 5e4 + 1e-8)
-  ref <- op3_reference(c(1000, 200, 0.02), c(0.02, 0.0005), c(1, 1 - 0.02),
-                       budget = 5e4, q_max = 6000L)
+  ref <- op3_reference(
+    c(1000, 200, 0.02),
+    c(0.02, 0.0005),
+    c(1, 1 - 0.02),
+    budget = 5e4,
+    q_max = 6000L
+  )
   expect_lte(op$cv, ref$cv * (1 + 1e-9))
 })
 
@@ -1081,11 +1501,25 @@ test_that("the three-stage search is exact with stages fixed", {
   )
   for (fix in combos) {
     for (mode in list(list(cv = 0.05), list(budget = 3e5))) {
-      args <- c(list(stage_cost = cost, icc = icc, stage_n = fix$stage_n), mode)
+      args <- c(
+        list(
+          stage_cost = cost,
+          icc = icc,
+          stage_n = fix$stage_n,
+          unit_relvar = 1
+        ),
+        mode
+      )
       x <- suppressWarnings(do.call(n_cluster, args))
-      ref <- do.call(op3_reference, c(
-        list(cost, icc, vr), fix$ref, mode, list(q_max = 5000L)
-      ))
+      ref <- do.call(
+        op3_reference,
+        c(
+          list(cost, icc, vr),
+          fix$ref,
+          mode,
+          list(q_max = 5000L)
+        )
+      )
       if (is.null(mode$budget)) {
         expect_lte(x$operational$cv, 0.05 + 1e-12)
         expect_equal(x$operational$cost, ref$cost, tolerance = 1e-9)
@@ -1102,78 +1536,130 @@ test_that("stage response rates keep the three-stage search exact", {
   icc <- c(0.02, 0.01)
   vr <- c(1, 1 - 0.02)
   x <- suppressWarnings(n_cluster(
-    cv = 0.06, stage_cost = cost, icc = icc, resp_rate = c(0.9, 0.85, 0.8)
+    cv = 0.06,
+    stage_cost = cost,
+    icc = icc,
+    resp_rate = c(0.9, 0.85, 0.8),
+    unit_relvar = 1
   ))
-  ref <- op3_reference(cost, icc, vr, cv = 0.06, resp_rate_psu = 0.9,
-                       resp_rate_ssu = 0.85, resp_rate = 0.8)
+  ref <- op3_reference(
+    cost,
+    icc,
+    vr,
+    cv = 0.06,
+    resp_rate_psu = 0.9,
+    resp_rate_ssu = 0.85,
+    resp_rate = 0.8
+  )
   expect_lte(x$operational$cv, 0.06 + 1e-12)
   expect_equal(x$operational$cost, ref$cost, tolerance = 1e-9)
 })
 
 test_that("a loose target settles on a single PSU rather than below one", {
-  x <- suppressWarnings(n_cluster(cv = 0.4, stage_cost = c(500, 100, 20),
-                                  icc = c(0.005, 0.02)))
+  x <- suppressWarnings(n_cluster(
+    cv = 0.4,
+    stage_cost = c(500, 100, 20),
+    icc = c(0.005, 0.02),
+    unit_relvar = 1
+  ))
   op <- x$operational
   expect_identical(op$n[["stage_1"]], 1L)
   expect_lte(op$cv, 0.4 + 1e-12)
-  ref <- op3_reference(c(500, 100, 20), c(0.005, 0.02), c(1, 1 - 0.005),
-                       cv = 0.4)
+  ref <- op3_reference(
+    c(500, 100, 20),
+    c(0.005, 0.02),
+    c(1, 1 - 0.005),
+    cv = 0.4
+  )
   expect_equal(op$cost, ref$cost, tolerance = 1e-9)
 })
 
 test_that("one indicator row reaches the same three-stage design", {
-  ind <- data.frame(name = "x", var = 1.5, mean = 1, cv = 0.05,
-                    icc_1 = 0.02, icc_2 = 0.0005)
-  nc <- suppressWarnings(n_cluster(cv = 0.05, icc = c(0.02, 0.0005),
-                                   unit_relvar = 1.5,
-                                   stage_cost = c(1000, 200, 0.02)))
+  ind <- data.frame(
+    name = "x",
+    var = 1.5,
+    mean = 1,
+    cv = 0.05,
+    icc_1 = 0.02,
+    icc_2 = 0.0005
+  )
+  nc <- suppressWarnings(n_cluster(
+    cv = 0.05,
+    icc = c(0.02, 0.0005),
+    unit_relvar = 1.5,
+    stage_cost = c(1000, 200, 0.02)
+  ))
   nm <- suppressWarnings(n_cluster(ind, stage_cost = c(1000, 200, 0.02)))
   expect_identical(as.integer(nm$operational$n), as.integer(nc$operational$n))
   expect_equal(nm$operational$cost, nc$operational$cost)
 
-  ncb <- suppressWarnings(n_cluster(budget = 2e5, icc = c(0.02, 0.005),
-                                    stage_cost = c(500, 100, 20)))
+  ncb <- suppressWarnings(n_cluster(
+    budget = 2e5,
+    icc = c(0.02, 0.005),
+    stage_cost = c(500, 100, 20),
+    unit_relvar = 1
+  ))
   nmb <- suppressWarnings(n_cluster(
-    data.frame(name = "x", var = 1, mean = 1, cv = 0.05,
-               icc_1 = 0.02, icc_2 = 0.005),
-    stage_cost = c(500, 100, 20), budget = 2e5
+    data.frame(
+      name = "x",
+      var = 1,
+      mean = 1,
+      cv = 0.05,
+      icc_1 = 0.02,
+      icc_2 = 0.005
+    ),
+    stage_cost = c(500, 100, 20),
+    budget = 2e5
   ))
   expect_identical(as.integer(nmb$operational$n), as.integer(ncb$operational$n))
 })
 
 test_that("the binding indicator drives the multi-indicator three-stage search", {
   ind <- data.frame(
-    name = c("loose", "tight"), var = c(1, 1.5), mean = c(1, 1),
-    cv = c(0.2, 0.05), icc_1 = c(0.01, 0.02), icc_2 = c(0.02, 0.0005)
+    name = c("loose", "tight"),
+    var = c(1, 1.5),
+    mean = c(1, 1),
+    cv = c(0.2, 0.05),
+    icc_1 = c(0.01, 0.02),
+    icc_2 = c(0.02, 0.0005)
   )
   nm <- suppressWarnings(n_cluster(ind, stage_cost = c(1000, 200, 0.02)))
-  tight <- suppressWarnings(n_cluster(ind[2, ],
-                                            stage_cost = c(1000, 200, 0.02)))
-  expect_identical(as.integer(nm$operational$n),
-                   as.integer(tight$operational$n))
+  tight <- suppressWarnings(n_cluster(
+    ind[2, ],
+    stage_cost = c(1000, 200, 0.02)
+  ))
+  expect_identical(
+    as.integer(nm$operational$n),
+    as.integer(tight$operational$n)
+  )
   expect_true(all(nm$operational$cv_by_target <= ind$cv + 1e-12))
 })
 
 ## The two entry modes refuse each other's arguments
-##
-## A scalar handed to the several-indicators mode is a value the frame already
-## carries per row, and a domain argument handed to the scalar mode names a
-## structure a single indicator does not have. Either one silently ignored
-## would plan a design nobody asked for.
 
 test_that("the several-indicators mode refuses the scalar design inputs", {
   ind <- data.frame(name = "y", p = 0.3, cv = 0.05, icc_1 = 0.05)
   base <- list(x = ind, stage_cost = c(500, 50))
   refused <- list(
-    icc = 0.05, unit_relvar = 2, var_ratio = 1.2, cv = 0.05
+    icc = 0.05,
+    unit_relvar = 2,
+    var_ratio = 1.2,
+    cv = 0.05
   )
-  columns <- c(icc = "icc_1", unit_relvar = "unit_relvar",
-               var_ratio = "var_ratio_1", cv = "cv")
+  columns <- c(
+    icc = "icc_1",
+    unit_relvar = "unit_relvar",
+    var_ratio = "var_ratio_1",
+    cv = "cv"
+  )
   for (nm in names(refused)) {
     expect_error(
       do.call(n_cluster, c(base, refused[nm])),
-      sprintf("'%s' is carried by the 'indicators' column '%s'",
-              nm, columns[[nm]]),
+      sprintf(
+        "'%s' is carried by the 'indicators' column '%s'",
+        nm,
+        columns[[nm]]
+      ),
       info = nm
     )
   }
@@ -1184,15 +1670,20 @@ test_that("the several-indicators mode refuses the scalar design inputs", {
 })
 
 test_that("the scalar mode refuses the several-indicators arguments", {
-  base <- list(stage_cost = c(500, 50), icc = 0.05, cv = 0.05)
+  base <- list(stage_cost = c(500, 50), icc = 0.05, cv = 0.05, unit_relvar = 1)
   refused <- list(
-    domains = "region", allocation = "joint",
-    domain_sampling = "separate", min_n_domain = 100
+    domains = "region",
+    allocation = "joint",
+    domain_sampling = "separate",
+    min_n_domain = 100
   )
   for (nm in names(refused)) {
     expect_error(
       do.call(n_cluster, c(base, refused[nm])),
-      sprintf("'%s' applies only when the first argument to n_cluster\\(\\) is an indicator data frame", nm),
+      sprintf(
+        "'%s' applies only when the first argument to n_cluster\\(\\) is an indicator data frame",
+        nm
+      ),
       info = nm
     )
   }
@@ -1211,7 +1702,7 @@ test_that("a profile supplies only the defaults the entry mode accepts", {
 
   scalar_plan <- svyplan(stage_cost = c(500, 50), min_n_domain = 100)
   expect_s3_class(
-    n_cluster(icc = 0.05, cv = 0.05, plan = scalar_plan),
+    n_cluster(icc = 0.05, cv = 0.05, plan = scalar_plan, unit_relvar = 1),
     "svyplan_cluster"
   )
 })
@@ -1219,7 +1710,7 @@ test_that("a profile supplies only the defaults the entry mode accepts", {
 test_that("n_cluster.data.frame() rejects scalar icc/cv and indicators= directs to first argument", {
   ind <- data.frame(name = "y", p = 0.3, cv = 0.05, icc_1 = 0.05)
   expect_error(
-    n_cluster(ind, icc = 0.05, cv = 0.05),
+    n_cluster(ind, icc = 0.05, cv = 0.05, unit_relvar = 1),
     "carried by the 'indicators' columns"
   )
   expect_error(
@@ -1234,16 +1725,24 @@ test_that("n_cluster.data.frame() rejects scalar icc/cv and indicators= directs 
 
 test_that("a budget below one PSU at the optimal take gets a one-PSU design", {
   expect_warning(
-    two <- n_cluster(stage_cost = c(2000, 2), icc = 0.002, unit_relvar = 1,
-                     budget = 2500),
+    two <- n_cluster(
+      stage_cost = c(2000, 2),
+      icc = 0.002,
+      unit_relvar = 1,
+      budget = 2500
+    ),
     "single PSU"
   )
   expect_identical(two$operational$n[[1]], 1L)
   expect_lte(two$operational$cost, 2500)
 
   expect_warning(
-    three <- n_cluster(stage_cost = c(1610, 3, 5), icc = c(0.00152324, 0.288999),
-                       unit_relvar = 0.527333, budget = 2493),
+    three <- n_cluster(
+      stage_cost = c(1610, 3, 5),
+      icc = c(0.00152324, 0.288999),
+      unit_relvar = 0.527333,
+      budget = 2493
+    ),
     "single PSU"
   )
   expect_identical(three$operational$n[[1]], 1L)
@@ -1252,13 +1751,21 @@ test_that("a budget below one PSU at the optimal take gets a one-PSU design", {
 
 test_that("a budget below the cheapest PSU is refused with that cost", {
   expect_error(
-    n_cluster(stage_cost = c(2000, 2), icc = 0.002, unit_relvar = 1,
-              budget = 1500),
+    n_cluster(
+      stage_cost = c(2000, 2),
+      icc = 0.002,
+      unit_relvar = 1,
+      budget = 1500
+    ),
     "cheapest design costs 2002"
   )
   expect_error(
-    n_cluster(stage_cost = c(1610, 3, 5), icc = c(0.0015, 0.29),
-              unit_relvar = 0.5, budget = 1600),
+    n_cluster(
+      stage_cost = c(1610, 3, 5),
+      icc = c(0.0015, 0.29),
+      unit_relvar = 0.5,
+      budget = 1600
+    ),
     "cheapest design costs 1618"
   )
 })
@@ -1277,98 +1784,191 @@ three_stage_takes <- function(a, cv, icc, k, cost, m = seq_len(30000)) {
 
 test_that("a fixed PSU count finds the cheapest take, however large", {
   # Two PSUs reach the target only above 500 SSUs each.
-  args <- list(stage_cost = c(500, 1, 1), icc = c(0.0049, 0.05), cv = 0.05,
-               stage_n = c(2, NA, NA))
+  args <- list(
+    stage_cost = c(500, 1, 1),
+    icc = c(0.0049, 0.05),
+    cv = 0.05,
+    stage_n = c(2, NA, NA),
+    unit_relvar = 1
+  )
   fit <- do.call(n_cluster, args)
-  all <- three_stage_takes(2, 0.05, args$icc, fit$params$var_ratio,
-                           args$stage_cost)
+  all <- three_stage_takes(
+    2,
+    0.05,
+    args$icc,
+    fit$params$var_ratio,
+    args$stage_cost
+  )
   expect_equal(fit$operational$cost, min(all$cost))
   expect_lte(fit$operational$cv, 0.05 + 1e-12)
   expect_gt(fit$operational$n[["stage_2"]], 500)
   multi <- n_cluster(
-    data.frame(name = "y", var = 1, mean = 1, cv = 0.05,
-                            icc_1 = 0.0049, icc_2 = 0.05),
-    stage_cost = args$stage_cost, stage_n = c(2, NA, NA)
+    data.frame(
+      name = "y",
+      var = 1,
+      mean = 1,
+      cv = 0.05,
+      icc_1 = 0.0049,
+      icc_2 = 0.05
+    ),
+    stage_cost = args$stage_cost,
+    stage_n = c(2, NA, NA)
   )
-  expect_identical(as.integer(multi$operational$n),
-                   as.integer(fit$operational$n))
+  expect_identical(
+    as.integer(multi$operational$n),
+    as.integer(fit$operational$n)
+  )
   expect_error(
-    n_cluster(stage_cost = c(500, 1, 1), icc = c(0.03, 0.05), cv = 0.05,
-              stage_n = c(2, NA, NA)),
+    n_cluster(
+      stage_cost = c(500, 1, 1),
+      icc = c(0.03, 0.05),
+      cv = 0.05,
+      stage_n = c(2, NA, NA),
+      unit_relvar = 1
+    ),
     "below the achievable floor"
   )
 })
 
 test_that("a fixed PSU count under a budget searches every affordable take", {
-  fit <- n_cluster(stage_cost = c(500, 1, 1), icc = c(0.0049, 0.05),
-                   budget = 50000, stage_n = c(2, NA, NA))
+  fit <- n_cluster(
+    stage_cost = c(500, 1, 1),
+    icc = c(0.0049, 0.05),
+    budget = 50000,
+    stage_n = c(2, NA, NA),
+    unit_relvar = 1
+  )
   k <- fit$params$var_ratio
   m <- seq_len(floor((50000 / 2 - 500) / 2))
   q <- floor((50000 / 2 - 500 - m) / m)
-  cv <- sqrt(1 / (2 * m * q) *
-               (k[1] * 0.0049 * m * q + k[2] * (1 + 0.05 * (q - 1))))
+  cv <- sqrt(
+    1 / (2 * m * q) * (k[1] * 0.0049 * m * q + k[2] * (1 + 0.05 * (q - 1)))
+  )
   expect_equal(fit$operational$cv, min(cv[q >= 1]), tolerance = 1e-12)
   expect_gt(fit$operational$n[["stage_2"]], 400)
 })
 
 test_that("a fixed PSU count and ultimate take leave the SSU take free", {
   icc <- c(0.0049, 0.05)
-  fit <- n_cluster(stage_cost = c(500, 1, 1), icc = icc, cv = 0.05,
-                   stage_n = c(2, NA, 19))
+  fit <- n_cluster(
+    stage_cost = c(500, 1, 1),
+    icc = icc,
+    cv = 0.05,
+    stage_n = c(2, NA, 19),
+    unit_relvar = 1
+  )
   k <- fit$params$var_ratio
   m <- seq_len(30000)
-  cv <- sqrt(1 / (2 * m * 19) * (k[1] * icc[1] * m * 19 +
-                                   k[2] * (1 + icc[2] * 18)))
-  expect_identical(fit$operational$n[["stage_2"]],
-                   as.integer(min(m[cv <= 0.05 + 1e-12])))
-  bud <- n_cluster(stage_cost = c(500, 1, 1), icc = icc, budget = 41000,
-                   stage_n = c(2, NA, 19))
+  cv <- sqrt(
+    1 / (2 * m * 19) * (k[1] * icc[1] * m * 19 + k[2] * (1 + icc[2] * 18))
+  )
+  expect_identical(
+    fit$operational$n[["stage_2"]],
+    as.integer(min(m[cv <= 0.05 + 1e-12]))
+  )
+  bud <- n_cluster(
+    stage_cost = c(500, 1, 1),
+    icc = icc,
+    budget = 41000,
+    stage_n = c(2, NA, 19),
+    unit_relvar = 1
+  )
   expect_identical(bud$operational$n[["stage_2"]], 1000L)
   expect_equal(bud$operational$cost, 41000)
   for (args in list(list(cv = 0.05), list(budget = 41000))) {
-    multi <- do.call(n_cluster, c(list(
-      x = data.frame(name = "y", var = 1, mean = 1, cv = 0.05,
-                              icc_1 = icc[1], icc_2 = icc[2]),
-      stage_cost = c(500, 1, 1), stage_n = c(2, NA, 19)
-    ), if (!is.null(args$budget)) list(budget = args$budget)))
+    multi <- do.call(
+      n_cluster,
+      c(
+        list(
+          x = data.frame(
+            name = "y",
+            var = 1,
+            mean = 1,
+            cv = 0.05,
+            icc_1 = icc[1],
+            icc_2 = icc[2]
+          ),
+          stage_cost = c(500, 1, 1),
+          stage_n = c(2, NA, 19)
+        ),
+        if (!is.null(args$budget)) list(budget = args$budget)
+      )
+    )
     scalar <- if (is.null(args$budget)) fit else bud
-    expect_identical(as.integer(multi$operational$n),
-                     as.integer(scalar$operational$n))
+    expect_identical(
+      as.integer(multi$operational$n),
+      as.integer(scalar$operational$n)
+    )
   }
 })
 
 test_that("a clamped three-stage take leaves the other at its restricted optimum", {
-  free_psu <- suppressWarnings(n_cluster(stage_cost = c(500, 50, 5),
-    icc = c(0.8, 0.1), cv = 0.05, unit_relvar = 7 / 3))
-  fixed_psu <- n_cluster(stage_cost = c(500, 50, 5), icc = c(0.8, 0.1),
-    cv = 0.05, unit_relvar = 7 / 3, stage_n = c(NA, 1, NA))
+  free_psu <- suppressWarnings(n_cluster(
+    stage_cost = c(500, 50, 5),
+    icc = c(0.8, 0.1),
+    cv = 0.05,
+    unit_relvar = 7 / 3
+  ))
+  fixed_psu <- n_cluster(
+    stage_cost = c(500, 50, 5),
+    icc = c(0.8, 0.1),
+    cv = 0.05,
+    unit_relvar = 7 / 3,
+    stage_n = c(NA, 1, NA)
+  )
   expect_equal(free_psu$n, fixed_psu$n)
   expect_equal(free_psu$cost, fixed_psu$cost)
 
-  free_ssu <- suppressWarnings(n_cluster(stage_cost = c(500, 50, 500),
-    icc = c(0.05, 0.8), cv = 0.05))
-  fixed_ssu <- n_cluster(stage_cost = c(500, 50, 500), icc = c(0.05, 0.8),
-    cv = 0.05, stage_n = c(NA, NA, 1))
+  free_ssu <- suppressWarnings(n_cluster(
+    stage_cost = c(500, 50, 500),
+    icc = c(0.05, 0.8),
+    cv = 0.05,
+    unit_relvar = 1
+  ))
+  fixed_ssu <- n_cluster(
+    stage_cost = c(500, 50, 500),
+    icc = c(0.05, 0.8),
+    cv = 0.05,
+    stage_n = c(NA, NA, 1),
+    unit_relvar = 1
+  )
   expect_equal(free_ssu$n, fixed_ssu$n)
   expect_equal(free_ssu$cost, fixed_ssu$cost)
   expect_lt(free_ssu$cost, 337910)
 
-  table <- n_cluster(data.frame(var = 1, mean = 1, cv = 0.05,
-    icc_1 = 0.05, icc_2 = 0.8), stage_cost = c(500, 50, 500))
+  table <- n_cluster(
+    data.frame(var = 1, mean = 1, cv = 0.05, icc_1 = 0.05, icc_2 = 0.8),
+    stage_cost = c(500, 50, 500)
+  )
   expect_equal(unname(table$n), unname(free_ssu$n), tolerance = 1e-6)
 })
 
 ## A name on a scalar argument stays out of the stage names
 
 test_that("named scalar arguments give the unnamed design", {
-  i3 <- data.frame(name = "p", p = 0.5, cv = 0.12, icc_1 = 0.2,
-                   icc_2 = 0.7, resp_rate = 0.42, resp_rate_2 = 0.42,
-                   resp_rate_1 = 0.8)
+  i3 <- data.frame(
+    name = "p",
+    p = 0.5,
+    cv = 0.12,
+    icc_1 = 0.2,
+    icc_2 = 0.7,
+    resp_rate = 0.42,
+    resp_rate_2 = 0.42,
+    resp_rate_1 = 0.8
+  )
   i2 <- i3[c("name", "p", "cv", "icc_1", "resp_rate")]
-  scalar3 <- list(stage_cost = c(50, 5, 20), icc = c(0.2, 0.7),
-                  unit_relvar = 1, resp_rate = c(0.8, 0.42, 0.42))
-  scalar2 <- list(stage_cost = c(50, 5), icc = 0.2, unit_relvar = 1,
-                  resp_rate = 0.42)
+  scalar3 <- list(
+    stage_cost = c(50, 5, 20),
+    icc = c(0.2, 0.7),
+    unit_relvar = 1,
+    resp_rate = c(0.8, 0.42, 0.42)
+  )
+  scalar2 <- list(
+    stage_cost = c(50, 5),
+    icc = 0.2,
+    unit_relvar = 1,
+    resp_rate = 0.42
+  )
   calls <- list(
     table3 = list(x = i3, stage_cost = c(50, 5, 20)),
     scalar3 = scalar3,
@@ -1376,7 +1976,9 @@ test_that("named scalar arguments give the unnamed design", {
     scalar2 = scalar2
   )
   fixed3 <- list(
-    s1 = c(60, NA, NA), s2 = c(NA, 2.6, NA), s3 = c(NA, NA, 3)
+    s1 = c(60, NA, NA),
+    s2 = c(NA, 2.6, NA),
+    s3 = c(NA, NA, 3)
   )
   fixed2 <- list(s1 = c(60, NA), s2 = c(NA, 2.6))
   for (call in names(calls)) {
@@ -1384,36 +1986,56 @@ test_that("named scalar arguments give the unnamed design", {
     for (arg in names(fixed)) {
       for (mode in c("cv", "budget")) {
         base <- calls[[call]]
-        if (mode == "budget") base$budget <- 2e4
-        if (mode == "cv" && grepl("^scalar", call)) base$cv <- 0.12
+        if (mode == "budget") {
+          base$budget <- 2e4
+        }
+        if (mode == "cv" && grepl("^scalar", call)) {
+          base$cv <- 0.12
+        }
         info <- paste(call, arg, mode)
         sn_bare <- fixed[[arg]]
-        sn_named <- rev(setNames(sn_bare,
-                                 paste0("stage_", seq_along(sn_bare))))
-        bare <- tryCatch(suppressWarnings(do.call(
-          n_cluster, c(base, list(stage_n = sn_bare))
-        )), error = function(e) conditionMessage(e))
-        named <- tryCatch(suppressWarnings(do.call(
-          n_cluster, c(base, list(stage_n = sn_named))
-        )), error = function(e) conditionMessage(e))
+        sn_named <- rev(setNames(sn_bare, paste0("stage_", seq_along(sn_bare))))
+        bare <- tryCatch(
+          suppressWarnings(do.call(
+            n_cluster,
+            c(base, list(stage_n = sn_bare))
+          )),
+          error = function(e) conditionMessage(e)
+        )
+        named <- tryCatch(
+          suppressWarnings(do.call(
+            n_cluster,
+            c(base, list(stage_n = sn_named))
+          )),
+          error = function(e) conditionMessage(e)
+        )
         if (is.character(bare)) {
           expect_identical(named, bare, info = info)
           next
         }
         expect_identical(named$n, bare$n, info = info)
-        expect_identical(named$operational$n, bare$operational$n,
-                         info = info)
+        expect_identical(named$operational$n, bare$operational$n, info = info)
       }
     }
   }
 })
 
 test_that("a named target or budget keeps the stage names", {
-  x <- n_cluster(stage_cost = c(50, 5), icc = 0.2, cv = c(target = 0.05))
+  x <- n_cluster(
+    stage_cost = c(50, 5),
+    icc = 0.2,
+    cv = c(target = 0.05),
+    unit_relvar = 1
+  )
   expect_named(x$n, c("stage_1", "stage_2"))
   expect_no_error(prec_cluster(x))
-  y <- n_cluster(stage_cost = c(50, 5), icc = 0.2, budget = c(b = 2e4),
-                 stage_n = c(stage_1 = 90, stage_2 = NA))
+  y <- n_cluster(
+    stage_cost = c(50, 5),
+    icc = 0.2,
+    budget = c(b = 2e4),
+    stage_n = c(stage_1 = 90, stage_2 = NA),
+    unit_relvar = 1
+  )
   expect_named(y$n, c("stage_1", "stage_2"))
   expect_no_error(prec_cluster(y))
 })
@@ -1423,33 +2045,61 @@ test_that("a named target or budget keeps the stage names", {
 test_that("an exact integer take comes back as the least feasible take", {
   takes <- c(10000:10050, 100000:100050)
   for (m in takes) {
-    p <- prec_cluster(c(10, m), icc = 0.5)
-    got <- unname(n_cluster(c(500, 50), icc = 0.5, cv = p$cv,
-                            stage_n = c(10, NA))$operational$n[2])
-    meets <- function(k) prec_cluster(c(10, k), icc = 0.5)$cv^2 <=
-      p$cv^2 * (1 + 1e-9)
+    p <- prec_cluster(c(10, m), icc = 0.5, unit_relvar = 1)
+    got <- unname(n_cluster(
+      c(500, 50),
+      icc = 0.5,
+      cv = p$cv,
+      stage_n = c(10, NA),
+      unit_relvar = 1
+    )$operational$n[2])
+    meets <- function(k) {
+      prec_cluster(c(10, k), icc = 0.5, unit_relvar = 1)$cv^2 <=
+        p$cv^2 * (1 + 1e-9)
+    }
     expect_lte(got, m)
     expect_true(meets(got))
     expect_false(meets(got - 1))
   }
   for (icc in c(0.05, 0.9)) {
-    p <- prec_cluster(c(10, 501), icc = icc)
-    expect_equal(unname(n_cluster(c(500, 50), icc = icc, cv = p$cv,
-                                  stage_n = c(10, NA))$operational$n[2]), 501)
+    p <- prec_cluster(c(10, 501), icc = icc, unit_relvar = 1)
+    expect_equal(
+      unname(n_cluster(
+        c(500, 50),
+        icc = icc,
+        cv = p$cv,
+        stage_n = c(10, NA),
+        unit_relvar = 1
+      )$operational$n[2]),
+      501
+    )
   }
 })
 
 test_that("a joint minimax search stops at a census it can reach", {
-  tab <- data.frame(name = "y", p = 0.3, cv = 0.1, icc_1 = 0.05,
-                    region = c("a", "b"), N = 50, N_1 = 5)
+  tab <- data.frame(
+    name = "y",
+    p = 0.3,
+    cv = 0.1,
+    icc_1 = 0.05,
+    region = c("a", "b"),
+    N = 50,
+    N_1 = 5
+  )
   args <- NULL
   real <- .joint_whole_minimax
   local_mocked_bindings(.joint_whole_minimax = function(...) {
     args <<- list(...)
     real(...)
   })
-  n_cluster(tab, stage_cost = c(100, 10), domains = "region", budget = 2000,
-            allocation = "joint", fpc = "stage")
+  n_cluster(
+    tab,
+    stage_cost = c(100, 10),
+    domains = "region",
+    budget = 2000,
+    allocation = "joint",
+    fpc = "stage"
+  )
   args[[5]] <- list(c(4, 10), c(4, 10))
   r <- do.call(real, args)
   expect_equal(r$ratio, 0)

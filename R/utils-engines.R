@@ -63,18 +63,8 @@
 
 #' Two-sided interval quantile, normal or t
 #'
-#' Every confidence interval in the package is a half-width `q * se`, and
-#' `q` is the normal quantile when the variance is treated as known and the
-#' t quantile on `df` when it is estimated from a design with that many
-#' degrees of freedom. Routing every interval site through one function is
-#' what keeps a target and the sensitivity of that target to it reading the
-#' same quantile: they are the same expression differentiated, and a
-#' mismatch between them misreports without failing.
-#'
-#' `.z_alpha()` below is deliberately separate and stays normal-only. It
-#' serves the power functions, where the quantile is a normal deviate for
-#' an alternative rather than an interval half-width, and a t-based power
-#' calculation is a different procedure than a quantile substitution.
+#' `.z_alpha()` below is deliberately separate and stays normal-only, as power
+#' functions need a normal deviate.
 #' @keywords internal
 #' @noRd
 .q_alpha <- function(alpha, df = NULL) {
@@ -91,11 +81,8 @@
 
 #' Check degrees of freedom for an interval quantile
 #'
-#' Student's t exists for every positive df. The package asks for at least
-#' one because a design-based variance estimator with less than one degree
-#' of freedom is not a design a planner can field. `Inf` is admitted and
-#' gives the normal quantile. Entry points take one value, `scalar = FALSE`
-#' serves the per-row columns of a targets table.
+#' At least one df is required, though t exists for every positive df, as less
+#' than one is not a fieldable design.
 #' @keywords internal
 #' @noRd
 check_df <- function(df, name = "df", scalar = TRUE) {
@@ -111,11 +98,8 @@ check_df <- function(df, name = "df", scalar = TRUE) {
 
 #' Refuse degrees of freedom where the quantile is not an interval
 #'
-#' A power calculation's quantile is a normal deviate for an alternative,
-#' not the half-width of a confidence interval, so substituting a t
-#' quantile for it does not produce a t-based power calculation. That is a
-#' different procedure. The argument is refused with the reason rather
-#' than reported as an unknown name.
+#' Substituting a t quantile for a power calculation's normal deviate does not
+#' produce a t-based power calculation.
 #' @keywords internal
 #' @noRd
 .stop_power_df <- function(...) {
@@ -169,8 +153,14 @@ check_df <- function(df, name = "df", scalar = TRUE) {
 #' of scope, so the gross bound is the frame, `N_frame`.
 #' @keywords internal
 #' @noRd
-.n2_upper_bound <- function(N_pair, ratio, resp_rate, overlap = 0,
-                            within_arm = FALSE, N_frame = N_pair) {
+.n2_upper_bound <- function(
+  N_pair,
+  ratio,
+  resp_rate,
+  overlap = 0,
+  within_arm = FALSE,
+  N_frame = N_pair
+) {
   ratio_cap <- function(N) {
     min(if (is.infinite(N[1])) Inf else N[1] / ratio, N[2])
   }
@@ -201,11 +191,19 @@ check_df <- function(df, name = "df", scalar = TRUE) {
   N_frame = N_pair
 ) {
   lo <- max(2, 2 / ratio)
-  hi_cap <- .n2_upper_bound(N_pair, ratio, resp_rate, overlap, within_arm,
-                            N_frame)
+  hi_cap <- .n2_upper_bound(
+    N_pair,
+    ratio,
+    resp_rate,
+    overlap,
+    within_arm,
+    N_frame
+  )
   if (hi_cap < lo) {
-    stop("target power is unattainable under finite population and overlap constraints",
-         call. = FALSE)
+    stop(
+      "target power is unattainable under finite population and overlap constraints",
+      call. = FALSE
+    )
   }
   p_lo <- suppressWarnings(power_fn(lo))
   if (!is.finite(p_lo)) {
@@ -250,13 +248,20 @@ check_df <- function(df, name = "df", scalar = TRUE) {
     interval = c(lo, hi),
     tol = tol
   )$root
-  # The root is found to within tol, either side, so a target that a whole
-  # size reaches exactly comes back a fraction above or below it. The whole
-  # size is returned when it reaches the target to within rounding.
+  # The root is only within tol of a whole size that meets the target exactly,
+  # so that size is returned when it reaches the target, on either occasion.
+  meets <- function(n2) {
+    n2 >= lo &&
+      n2 <= hi &&
+      power_fn(n2) >= target_power - 32 * .Machine$double.eps
+  }
   k <- round(root)
-  if (k >= lo && k <= hi && abs(root - k) <= 2 * tol &&
-        power_fn(k) >= target_power - 32 * .Machine$double.eps) {
+  if (abs(root - k) <= 2 * tol && meets(k)) {
     return(k)
+  }
+  k1 <- round(ratio * root)
+  if (abs(ratio * root - k1) <= 2 * tol * ratio && meets(k1 / ratio)) {
+    return(k1 / ratio)
   }
   root
 }
@@ -301,9 +306,17 @@ check_df <- function(df, name = "df", scalar = TRUE) {
 #' reporting zero alongside it would state a power the design never achieves.
 #' @keywords internal
 #' @noRd
-.stop_census_mde <- function() {
+.stop_census_mde <- function(census = TRUE) {
+  why <- if (census) {
+    "the design enumerates its population, so the sampling variance is zero"
+  } else {
+    "overlap and overlap_cor leave the difference no sampling variance at any size"
+  }
   stop(
-    "no minimum detectable effect exists: the design enumerates its population, so the sampling variance is zero and power is 'alpha' at zero effect and 1 at any nonzero effect",
+    sprintf(
+      "no minimum detectable effect exists: %s, and power is 'alpha' at zero effect and 1 at any nonzero effect",
+      why
+    ),
     call. = FALSE
   )
 }
@@ -311,9 +324,16 @@ check_df <- function(df, name = "df", scalar = TRUE) {
 #' Invert normal-approximation power for an absolute effect
 #' @keywords internal
 #' @noRd
-.solve_normal_mde <- function(power, se, alpha, alternative, tol = 1e-10) {
+.solve_normal_mde <- function(
+  power,
+  se,
+  alpha,
+  alternative,
+  tol = 1e-10,
+  census = TRUE
+) {
   if (se == 0) {
-    .stop_census_mde()
+    .stop_census_mde(census)
   }
   if (alternative == "one.sided") {
     return((.z_alpha(alpha, alternative) + qnorm(power)) * se)
@@ -342,14 +362,8 @@ check_df <- function(df, name = "df", scalar = TRUE) {
 
 #' Finite population correction on N - 1 degrees of freedom
 #'
-#' The transformed proportion scales carry their dispersion through
-#' \eqn{Var(\hat p) = S^2(1/n - 1/N)} with the Bernoulli population variance
-#' \eqn{S^2 = Np(1-p)/(N-1)}, so the factor that multiplies the per-unit term
-#' is \eqn{(N-n)/(N-1)}, not \eqn{1 - n/N}. The delta-method variances on the
-#' arcsine and log-odds scales inherit it unchanged, because both divide
-#' \eqn{Var(\hat p)} by a function of \eqn{p} alone. Matches
-#' `.bernoulli_var()` and `.prec_engine_prop()`, and reduces to
-#' `.fpc_factor()` as \eqn{N} grows.
+#' The Bernoulli population variance \eqn{S^2 = Np(1-p)/(N-1)} makes the factor
+#' \eqn{(N-n)/(N-1)}, not \eqn{1 - n/N}.
 #' @keywords internal
 #' @noRd
 .fpc_factor_prop <- function(n, N) {
@@ -361,13 +375,8 @@ check_df <- function(df, name = "df", scalar = TRUE) {
 
 #' Smallest proportion a design measures to a given CV
 #'
-#' The relative standard error se(p)/p decreases in p, so the CV target has
-#' one root over the range that matters and the equality solution is also the
-#' threshold: every larger p meets the target. `se` is the sampling standard
-#' error under every interval method, so the root is the same under all four
-#' and inverts in closed form from se^2 = p q / n_eff. The interval method
-#' governs `moe` rather than `se`, so it does not enter here and the
-#' signature does not carry it.
+#' The interval method governs `moe` rather than `se`, so it does not enter here
+#' and the signature does not carry it.
 #' @keywords internal
 #' @noRd
 .prec_solve_prop <- function(cv, n, N, deff, resp_rate) {
@@ -379,39 +388,101 @@ check_df <- function(df, name = "df", scalar = TRUE) {
     )
   }
 
-  # Every positive cv has a root in (0, 1) here, so there is no unattainable
-  # case to report: p -> 1 as cv -> 0 and p -> 0 as cv grows.
-  1 / (1 + .effective_from_n(n_net, N, deff) * cv^2)
+  # Every positive cv has a root in (0, 1), p -> 1 as cv -> 0 and p -> 0 as
+  # cv grows, but double precision resolves neither end.
+  n_eff <- .effective_from_n(n_net, N, deff)
+  p <- .p_from_odds_ratio(n_eff * cv^2)
+  .check_solved_p(
+    p,
+    cv,
+    "cv",
+    n,
+    achieved = sqrt((1 - p) / (p * n_eff)),
+    tolerance = 1e-5
+  )
+}
+
+#' The proportion `1 / (1 + x)`, read as `1 - x / (1 + x)` near 1
+#' @keywords internal
+#' @noRd
+.p_from_odds_ratio <- function(x) {
+  if (x < 1) 1 - x / (1 + x) else 1 / (1 + x)
+}
+
+#' Refuse a solved proportion that double precision cannot represent
+#'
+#' `achieved` is the target read back at `p`, so a stray root is refused.
+#' @keywords internal
+#' @noRd
+.check_solved_p <- function(
+  p,
+  target,
+  name,
+  n,
+  achieved = NULL,
+  tolerance = 1e-8
+) {
+  if (
+    p > 0 &&
+      p < 1 &&
+      (is.null(achieved) || abs(achieved / target - 1) <= tolerance)
+  ) {
+    return(p)
+  }
+  why <- if (!(p < 1)) {
+    "the proportion that meets it lies closer to 1 than double precision resolves"
+  } else if (!(p > 0)) {
+    "the proportion that meets it lies closer to 0 than double precision resolves"
+  } else {
+    sprintf("the closest proportion found, %.4g, gives %.4g", p, achieved)
+  }
+  stop(
+    sprintf(
+      "'%s' = %.4g is out of range at n = %.4g: %s",
+      name,
+      target,
+      n,
+      why
+    ),
+    call. = FALSE
+  )
 }
 
 #' Smallest proportion a design measures to a given relative margin of error
 #'
-#' The counterpart of `.prec_solve_prop()` on the interval row of the
-#' package's precision 2x2. `moe(p) / p` reads the interval the chosen
-#' method builds rather than the sampling variance, so unlike the `cv`
-#' solve this one is genuinely method-specific and has no closed form.
-#'
-#' Two properties the `cv` solve does not share govern the search:
-#'
-#' - Wilson and Korn-Graubard half-widths do not vanish as `p` approaches
-#'   1, so their relative margin of error has a positive floor and a target
-#'   below it is unattainable rather than merely extreme.
-#' - The back-transformed log-odds half-width turns upward once the logit
-#'   spread outgrows `logit(p)`, near `p = 0.999` at `n = 1500` but as low
-#'   as `p = 0.97` at `n = 30`. `moe(p) / p` is therefore decreasing then
-#'   increasing, and the bracket ends at that turn: the root below it is
-#'   the smallest proportion meeting the target, which is what this solve
-#'   reports.
+#' Wilson and Korn-Graubard have a positive floor in `moe(p) / p`, and the
+#' log-odds ratio turns upward, so the bracket ends at that turn.
 #' @keywords internal
 #' @noRd
-.prec_solve_prop_rmoe <- function(rmoe, n, alpha, N, deff, resp_rate, method,
-                                  df = NULL) {
+.prec_solve_prop_rmoe <- function(
+  rmoe,
+  n,
+  alpha,
+  N,
+  deff,
+  resp_rate,
+  method,
+  df = NULL
+) {
   n_net <- n * resp_rate
   if (!is.infinite(N) && n_net >= N) {
     stop(
       "a census carries no sampling variance, so every proportion meets any 'rmoe'; supply 'p' instead",
       call. = FALSE
     )
+  }
+  if (method == "wald") {
+    z <- .q_alpha(alpha, df)
+    n_eff <- .effective_from_n(n_net, N, deff)
+    p <- .p_from_odds_ratio(n_eff * (rmoe / z)^2)
+    return(.check_solved_p(
+      p,
+      rmoe,
+      "rmoe",
+      n,
+      achieved = z * sqrt((1 - p) / (p * n_eff)),
+      tolerance = 1e-5
+    ))
   }
   relative <- function(p) {
     .prec_engine_prop(p, n, alpha, N, deff, resp_rate, method, df)$moe / p
@@ -421,10 +492,13 @@ check_df <- function(df, name = "df", scalar = TRUE) {
   ## The turn sits near p = 1 - O(1 / n), so it is searched on the logit,
   ## which resolves 1 - p there.
   upper <- if (method == "logodds") {
-    stats::plogis(stats::optimize(
-      function(u) relative(stats::plogis(u)), stats::qlogis(c(lower, cap)),
-      tol = 1e-10
-    )$minimum)
+    stats::plogis(
+      stats::optimize(
+        function(u) relative(stats::plogis(u)),
+        stats::qlogis(c(lower, cap)),
+        tol = 1e-10
+      )$minimum
+    )
   } else {
     cap
   }
@@ -433,41 +507,54 @@ check_df <- function(df, name = "df", scalar = TRUE) {
     stop(
       sprintf(
         "'rmoe' = %.4g is unattainable: at n = %.4g the '%s' interval's relative margin of error never falls below %.4g",
-        rmoe, n, method, attainable
+        rmoe,
+        n,
+        method,
+        attainable
       ),
       call. = FALSE
     )
   }
   if (relative(lower) <= rmoe) {
-    return(lower)
+    stop(
+      sprintf(
+        "'rmoe' = %.4g is out of range at n = %.4g: every proportion down to %.4g meets it under the '%s' interval",
+        rmoe,
+        n,
+        lower,
+        method
+      ),
+      call. = FALSE
+    )
   }
-  uniroot(
-    function(p) relative(p) - rmoe, c(lower, upper),
-    tol = .Machine$double.eps^0.75
-  )$root
+  ## On the log scale the tolerance is relative to p, which a root near
+  ## 1e-11 needs.
+  p <- exp(
+    uniroot(
+      function(u) relative(exp(u)) - rmoe,
+      log(c(lower, upper)),
+      tol = .Machine$double.eps^0.75
+    )$root
+  )
+  .check_solved_p(p, rmoe, "rmoe", n, achieved = relative(p))
 }
 
 #' Shared precision engine for proportions
 #'
-#' One documented variance equation: n_net = n * resp_rate responding
-#' units drive both the leading term and the FPC's sampling fraction, and
-#' deff multiplies the SRSWOR variance at n_net, so
-#' se^2 = deff * p * q * fpc(n_net) / n_net with fpc(n) = (N - n)/(N - 1).
-#' All four methods read that variance through one quantity, the effective
-#' size n_eff = n_net / (deff * fpc) at which an infinite-population SRS
-#' would reproduce it. A census drives fpc to 0, n_eff to infinity, and
-#' every method's margin of error to 0.
-#'
-#' `se` is that sampling standard error and `cv` is se/p, so both are the
-#' same under all four methods: they describe the estimator, not the
-#' interval drawn around it. The methods differ only in `moe`, the half-width
-#' of the interval they construct at that variance. Deriving `se` as moe/q
-#' instead would make the reported standard error move when only the interval
-#' construction changed.
+#' Deriving `se` as moe/q instead would make the reported standard error move
+#' when only the interval construction changed.
 #' @keywords internal
 #' @noRd
-.prec_engine_prop <- function(p, n, alpha, N, deff, resp_rate, method,
-                              df = NULL) {
+.prec_engine_prop <- function(
+  p,
+  n,
+  alpha,
+  N,
+  deff,
+  resp_rate,
+  method,
+  df = NULL
+) {
   q <- .q_alpha(alpha, df)
   q_complement <- 1 - p
   n_net <- n * resp_rate
@@ -528,12 +615,6 @@ check_df <- function(df, name = "df", scalar = TRUE) {
 }
 
 #' Half-width of the Wilson score interval
-#'
-#' Centered at `(n p + z^2/2) / (n + z^2)` with half-width
-#' `z sqrt(n p q + z^2/4) / (n + z^2)`, evaluated at the effective sample
-#' size `n_eff` so that the design effect and the finite population
-#' correction enter through the same variance the other methods use. The
-#' half-width tends to 1/2 as `n_eff` tends to 0 and to 0 as it grows.
 #' @keywords internal
 #' @noRd
 .wilson_moe <- function(p, n_eff, z) {
@@ -541,13 +622,6 @@ check_df <- function(df, name = "df", scalar = TRUE) {
 }
 
 #' Degrees-of-freedom adjusted effective sample size (Korn-Graubard 2.2)
-#'
-#' A variance estimated from `df` degrees of freedom is less stable than one
-#' from a simple random sample of `n_net` units, and the Korn-Graubard
-#' interval widens for it by scaling the effective size by
-#' `(t_{n_net-1}(1 - alpha/2) / t_df(1 - alpha/2))^2`. Leaving `df` `NULL`
-#' means "as stable as a simple random sample of the same size" and applies
-#' no adjustment.
 #' @keywords internal
 #' @noRd
 .kg_effective <- function(n_eff, n_net, alpha, df = NULL) {
@@ -555,9 +629,10 @@ check_df <- function(df, name = "df", scalar = TRUE) {
     return(n_eff)
   }
   check_df(df)
-  reference <- max(n_net - 1, 1)
-  n_eff * (stats::qt(1 - alpha / 2, reference) /
-             stats::qt(1 - alpha / 2, df))^2
+  reference <- max(n_net - 1, df)
+  n_eff *
+    (stats::qt(1 - alpha / 2, reference) /
+      stats::qt(1 - alpha / 2, df))^2
 }
 
 #' Korn-Graubard (1998) confidence limits for a proportion
@@ -593,12 +668,8 @@ check_df <- function(df, name = "df", scalar = TRUE) {
 
 #' Half-width of the back-transformed log-odds interval
 #'
-#' Builds a symmetric interval on the logit scale from the delta-method
-#' standard error of `logit(p_hat)`, then maps both endpoints back to the
-#' probability scale and halves their distance. The variance of `p_hat`
-#' follows the package convention shared with the Wald method,
-#' `deff * N / (N - 1) * p q (1/n_net - 1/N)`, so the two agree as the
-#' margin of error shrinks.
+#' The variance of `p_hat` is the Wald method's, so the two agree as the margin
+#' of error shrinks.
 #' @keywords internal
 #' @noRd
 .logodds_moe <- function(p, n_net, alpha, N, deff = 1, df = NULL) {
@@ -614,32 +685,51 @@ check_df <- function(df, name = "df", scalar = TRUE) {
   (plogis(center + spread) - plogis(center - spread)) / 2
 }
 
-#' Shared precision engine for means
-#'
-#' Same convention as .prec_engine_prop(), with fpc(n) = 1 - n / N.
 #' Smallest mean a design measures to a given CV
 #'
-#' The standard error of a mean does not involve the mean, so the CV target
-#' inverts directly. Only the magnitude is recoverable, `cv` being defined
-#' against `abs(mu)`, and the positive root is returned.
+#' Only the magnitude is recoverable, `cv` being defined against `abs(mu)`, and
+#' the positive root is returned.
 #' @keywords internal
 #' @noRd
-.prec_solve_mean <- function(cv, var, n, alpha, N, deff, resp_rate,
-                             df = NULL) {
-  se <- .prec_engine_mean(var, NULL, n, alpha, N, deff, resp_rate, df)$se
-  if (se == 0) {
+.prec_solve_mean <- function(
+  target,
+  var,
+  n,
+  alpha,
+  N,
+  deff,
+  resp_rate,
+  df = NULL,
+  metric = "cv"
+) {
+  prec <- .prec_engine_mean(var, NULL, n, alpha, N, deff, resp_rate, df)
+  if (prec$se == 0) {
     stop(
-      "a census carries no sampling variance, so every mean meets any 'cv'; supply 'mu' instead",
+      sprintf(
+        "a census carries no sampling variance, so every mean meets any '%s'; supply 'mu' instead",
+        metric
+      ),
       call. = FALSE
     )
   }
-  se / cv
+  (if (identical(metric, "rmoe")) prec$moe else prec$se) / target
 }
 
+#' Shared precision engine for means
+#'
+#' Same convention as .prec_engine_prop(), with fpc(n) = 1 - n / N.
 #' @keywords internal
 #' @noRd
-.prec_engine_mean <- function(var, mu, n, alpha, N, deff, resp_rate,
-                              df = NULL) {
+.prec_engine_mean <- function(
+  var,
+  mu,
+  n,
+  alpha,
+  N,
+  deff,
+  resp_rate,
+  df = NULL
+) {
   q <- .q_alpha(alpha, df)
   n_net <- n * resp_rate
   n_eff <- n_net / deff
@@ -673,14 +763,15 @@ check_df <- function(df, name = "df", scalar = TRUE) {
 
 #' Error when a supplied gross sample exceeds a finite frame
 #'
-#' Vectorized over groups and indicators. `label` names the offender.
+#' Vectorized over groups and indicators. `label` names the offender, and
+#' `whole` holds whole sizes to the whole count the frame holds.
 #' @keywords internal
 #' @noRd
-.check_gross_n <- function(n, N, label = NULL) {
+.check_gross_n <- function(n, N, label = NULL, whole = FALSE) {
   len <- max(length(n), length(N))
   n <- rep_len(n, len)
   N <- rep_len(N, len)
-  bad <- is.finite(N) & n > N * (1 + 1e-9)
+  bad <- is.finite(N) & if (whole) n > .whole_floor(N) else n > N * (1 + 1e-9)
   if (any(bad)) {
     i <- which(bad)[1L]
     where <- if (!is.null(label)) {
@@ -691,7 +782,9 @@ check_df <- function(df, name = "df", scalar = TRUE) {
     stop(
       sprintf(
         "'n' exceeds the population%s: cannot draw %s units without replacement from N = %s",
-        where, round(n[i], 1), N[i]
+        where,
+        round(n[i], 1),
+        N[i]
       ),
       call. = FALSE
     )
@@ -701,34 +794,47 @@ check_df <- function(df, name = "df", scalar = TRUE) {
 
 #' A gross size within rounding of a finite frame is its census
 #'
-#' A closed-form size reaches `N` only as the target tends to zero, so a
-#' tiny target leaves `n` a few rounding steps below `N`. The precision
-#' functions then read `N - n` from two nearly equal numbers, lose its
-#' digits, and the size misses its own target by up to 13 percent. Within a
-#' relative 1e-7 of `N` the gap is a small fraction of a unit, and the
-#' census, which meets any target, is the size.
+#' Within a relative 1e-7 of `N` the size is the census, since `N - n` from two
+#' nearly equal numbers loses its digits. A size that fits the whole count of a
+#' fractional frame stays, since the census would round up past the frame.
 #' @keywords internal
 #' @noRd
 .census_size <- function(n, N) {
-  near <- is.finite(N) & n >= N * (1 - 1e-7) & n <= N * (1 + 1e-9)
+  near <- is.finite(N) &
+    n >= N * (1 - 1e-7) &
+    n <= N * (1 + 1e-9) &
+    !(.whole_count(n) <= .whole_floor(N) & .whole_floor(N) < N)
   ifelse(near, N, n)
 }
 
 #' Error when a gross sample cannot be drawn from a finite frame
 #' @keywords internal
 #' @noRd
-.check_attainable <- function(n, N, resp_rate, eligibility_rate = 1,
-                              eligible_per_unit = 1) {
+.check_attainable <- function(
+  n,
+  N,
+  resp_rate,
+  eligibility_rate = 1,
+  eligible_per_unit = 1
+) {
   if (!is.infinite(N) && n > N * (1 + 1e-9)) {
     stop(
       sprintf(
         "required sample (%s units drawn) exceeds the population (N = %s): even a census yields about %s respondents at resp_rate = %s%s%s; the target is unattainable",
-        round(n, 1), N,
-        round(N * resp_rate * eligibility_rate * eligible_per_unit), resp_rate,
-        if (eligibility_rate == 1) "" else
-          sprintf(" and eligibility_rate = %s", eligibility_rate),
-        if (eligible_per_unit == 1) "" else
+        round(n, 1),
+        N,
+        round(N * resp_rate * eligibility_rate * eligible_per_unit),
+        resp_rate,
+        if (eligibility_rate == 1) {
+          ""
+        } else {
+          sprintf(" and eligibility_rate = %s", eligibility_rate)
+        },
+        if (eligible_per_unit == 1) {
+          ""
+        } else {
           sprintf(" with eligible_per_unit = %s", eligible_per_unit)
+        }
       ),
       call. = FALSE
     )
@@ -758,7 +864,10 @@ check_df <- function(df, name = "df", scalar = TRUE) {
   stop(
     sprintf(
       "required sample (%s units drawn%s) exceeds the population of indicator %s (N = %s). A census cannot meet it, so lower the floor or the target",
-      round(n, 1), where, label, N[i]
+      round(n, 1),
+      where,
+      label,
+      N[i]
     ),
     call. = FALSE
   )
@@ -766,11 +875,8 @@ check_df <- function(df, name = "df", scalar = TRUE) {
 
 #' Expected number of positive cases a proportion design will yield
 #'
-#' A count, not a variance: `deff` has no part in it, since a design effect
-#' says how precisely the proportion is estimated and nothing about how
-#' many cases turn up. The sample is gross, so the response rate nets it
-#' down first. `NULL` for anything but a proportion, which is what makes
-#' the field conditional on the constructors.
+#' `deff` has no part in it, since a design effect says nothing about how many
+#' cases turn up.
 #' @keywords internal
 #' @noRd
 .expected_cases <- function(n, params, type) {
@@ -792,57 +898,45 @@ check_df <- function(df, name = "df", scalar = TRUE) {
   min_cases / (p * resp_rate)
 }
 
-#' Smallest issued size whose respondent count clears a target with
-#' probability at least `level`
+#' Smallest issued size whose respondent count clears a target at `level`
 #'
-#' Planning at the expected respondent count leaves about half the designs
-#' short, so an assurance level converts a required number of respondents
-#' into an issued number. Shared by `n_twophase()` and `n_panel()`, whose
-#' assurance vocabulary is one thing.
-#'
-#' The tail is non-decreasing in the issued size, so the answer is bracketed
-#' and bisected rather than walked. **Walking up from the expected count
-#' returns a size that is not the smallest**, in two directions: below a level
-#' of a half the answer lies under the expected count, and at a high response
-#' rate the expected count itself overshoots, `need = 2` at a rate of 0.99
-#' clearing 0.8 assurance with 2 issued where `ceiling(2 / 0.99)` is 3. The
-#' bracket is anchored at `need - 1`, which clears no level at all, fewer
-#' issued than needed carrying no chance of reaching it. The expected count is
-#' the upper end of the first bracket, which is a starting point rather than a
-#' contract: correctness rests on that anchor and on the monotonicity, so any
-#' other start converges on the same answer and only the count of
-#' `pbinom()` calls changes.
+#' Walking up from the expected count does not return the smallest size, so the
+#' bracket is anchored at `need - 1`.
 #' @keywords internal
 #' @noRd
 .assure_size <- function(m, r, level) {
   r <- rep_len(r, length(m))
-  vapply(seq_along(m), function(i) {
-    need <- .whole_count(m[i])
-    if (need <= 0) {
-      return(0)
-    }
-    clears <- function(g) {
-      stats::pbinom(need - 1L, g, r[i], lower.tail = FALSE) >= level
-    }
-    lo <- need - 1L
-    # A rate is at most 1, so this is at least `need` and no separate floor is
-    # needed.
-    hi <- ceiling(need / r[i])
-    step <- max(1, hi - lo)
-    while (!clears(hi)) {
-      lo <- hi
-      hi <- hi + step
-      step <- step * 2
-      if (hi > 1e9) {
-        stop("the assurance search did not converge", call. = FALSE)
+  vapply(
+    seq_along(m),
+    function(i) {
+      need <- .whole_count(m[i])
+      if (need <= 0) {
+        return(0)
       }
-    }
-    while (hi - lo > 1) {
-      mid <- lo + (hi - lo) %/% 2
-      if (clears(mid)) hi <- mid else lo <- mid
-    }
-    as.double(hi)
-  }, numeric(1))
+      clears <- function(g) {
+        stats::pbinom(need - 1L, g, r[i], lower.tail = FALSE) >= level
+      }
+      lo <- need - 1L
+      # A rate is at most 1, so this is at least `need` and no separate floor is
+      # needed.
+      hi <- ceiling(need / r[i])
+      step <- max(1, hi - lo)
+      while (!clears(hi)) {
+        lo <- hi
+        hi <- hi + step
+        step <- step * 2
+        if (hi > 1e9) {
+          stop("the assurance search did not converge", call. = FALSE)
+        }
+      }
+      while (hi - lo > 1) {
+        mid <- lo + (hi - lo) %/% 2
+        if (clears(mid)) hi <- mid else lo <- mid
+      }
+      as.double(hi)
+    },
+    numeric(1)
+  )
 }
 
 #' Validate computed variance term before sqrt
@@ -858,7 +952,10 @@ check_df <- function(df, name = "df", scalar = TRUE) {
   tol <- sqrt(.Machine$double.eps)
   if (V < -tol) {
     stop(
-      sprintf("%s is negative; reduce overlap or overlap_cor, or adjust inputs", what),
+      sprintf(
+        "%s is negative; reduce overlap or overlap_cor, or adjust inputs",
+        what
+      ),
       call. = FALSE
     )
   }
@@ -873,7 +970,9 @@ check_df <- function(df, name = "df", scalar = TRUE) {
   vals <- list(...)
   enc <- lapply(vals, function(x) {
     x <- as.character(x)
-    if (anyNA(x)) stop("join keys must not contain missing values", call. = FALSE)
+    if (anyNA(x)) {
+      stop("join keys must not contain missing values", call. = FALSE)
+    }
     paste0(nchar(x), "_", x)
   })
   do.call(paste, c(enc, list(sep = ":")))

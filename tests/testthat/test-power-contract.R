@@ -2,36 +2,59 @@ test_that("power inversion targets must exceed alpha", {
   for (alternative in c("one.sided", "two.sided")) {
     for (target in c(0.05, 0.025)) {
       expect_error(
-        power_mean(var = 100, effect = 5, power = target,
-                   alternative = alternative),
+        power_mean(
+          var = 100,
+          effect = 5,
+          power = target,
+          alternative = alternative
+        ),
         "greater than 'alpha'"
       )
       expect_error(
-        power_mean(var = 100, n = 100, effect = NULL, power = target,
-                   alternative = alternative),
+        power_mean(
+          var = 100,
+          n = 100,
+          effect = NULL,
+          power = target,
+          alternative = alternative
+        ),
         "greater than 'alpha'"
       )
       expect_error(
-        power_prop(0.3, p2 = 0.4, power = target,
-                   alternative = alternative),
+        power_prop(0.3, p2 = 0.4, power = target, alternative = alternative),
         "greater than 'alpha'"
       )
       expect_error(
-        power_prop(0.3, n = 100, p2 = NULL, power = target,
-                   alternative = alternative),
-        "greater than 'alpha'"
-      )
-      expect_error(
-        power_did(
-          c(50, 55), control = c(50, 50), outcome = "mean", var = 100,
-          effect = 5, power = target, alternative = alternative
+        power_prop(
+          0.3,
+          n = 100,
+          p2 = NULL,
+          power = target,
+          alternative = alternative
         ),
         "greater than 'alpha'"
       )
       expect_error(
         power_did(
-          c(50, 55), control = c(50, 50), outcome = "mean", var = 100,
-          effect = NULL, n = 100, power = target,
+          c(50, 55),
+          control = c(50, 50),
+          outcome = "mean",
+          var = 100,
+          effect = 5,
+          power = target,
+          alternative = alternative
+        ),
+        "greater than 'alpha'"
+      )
+      expect_error(
+        power_did(
+          c(50, 55),
+          control = c(50, 50),
+          outcome = "mean",
+          var = 100,
+          effect = NULL,
+          n = 100,
+          power = target,
           alternative = alternative
         ),
         "greater than 'alpha'"
@@ -50,8 +73,13 @@ test_that("solved power sizes respect two units in both groups", {
   expect_gt(prop_fit$power, 0.8)
 
   did_fit <- power_did(
-    c(0, 10), control = c(0, 0), outcome = "mean", var = 1,
-    effect = 10, power = 0.8, ratio = 0.1
+    c(0, 10),
+    control = c(0, 0),
+    outcome = "mean",
+    var = 1,
+    effect = 10,
+    power = 0.8,
+    ratio = 0.1
   )
   expect_equal(unname(did_fit$n), c(2, 20))
   expect_gt(did_fit$power, 0.8)
@@ -62,25 +90,44 @@ test_that("two-sided sizing stores power achieved by its returned n", {
     for (target in c(0.06, 0.999)) {
       mean_fit <- power_mean(var = 1, effect = 0.2, power = target, N = N)
       mean_back <- power_mean(
-        var = 1, effect = 0.2, n = mean_fit$n, power = NULL, N = N
+        var = 1,
+        effect = 0.2,
+        n = mean_fit$n,
+        power = NULL,
+        N = N
       )
       expect_equal(mean_fit$power, mean_back$power, tolerance = 1e-8)
       expect_equal(mean_fit$power, target, tolerance = 1e-8)
 
       prop_fit <- power_prop(0.3, p2 = 0.4, power = target, N = N)
       prop_back <- power_prop(
-        0.3, p2 = 0.4, n = prop_fit$n, power = NULL, N = N
+        0.3,
+        p2 = 0.4,
+        n = prop_fit$n,
+        power = NULL,
+        N = N
       )
       expect_equal(prop_fit$power, prop_back$power, tolerance = 1e-8)
       expect_equal(prop_fit$power, target, tolerance = 1e-8)
 
       did_fit <- power_did(
-        c(0, 0.2), control = c(0, 0), outcome = "mean", var = 1,
-        effect = 0.2, power = target, N = N
+        c(0, 0.2),
+        control = c(0, 0),
+        outcome = "mean",
+        var = 1,
+        effect = 0.2,
+        power = target,
+        N = N
       )
       did_back <- power_did(
-        c(0, 0.2), control = c(0, 0), outcome = "mean", var = 1,
-        effect = 0.2, n = did_fit$n, power = NULL, N = N
+        c(0, 0.2),
+        control = c(0, 0),
+        outcome = "mean",
+        var = 1,
+        effect = 0.2,
+        n = did_fit$n,
+        power = NULL,
+        N = N
       )
       expect_equal(did_fit$power, did_back$power, tolerance = 1e-8)
       expect_equal(did_fit$power, target, tolerance = 1e-8)
@@ -118,8 +165,14 @@ test_that("finite-population proportion power matches a hand oracle on every sca
 
   phi <- asin(sqrt(p1)) - asin(sqrt(p2))
   expect_equal(
-    power_prop(p1, p2 = p2, n = n, power = NULL, N = N,
-               method = "arcsine")$power,
+    power_prop(
+      p1,
+      p2 = p2,
+      n = n,
+      power = NULL,
+      N = N,
+      method = "arcsine"
+    )$power,
     two_tail(phi, sqrt(2 * fpc / (4 * n))),
     tolerance = 1e-10
   )
@@ -132,8 +185,14 @@ test_that("finite-population proportion power matches a hand oracle on every sca
   V0 <- 2 * fpc / (n * p_bar * q_bar)
   VA <- fpc / (n * p1 * q1) + fpc / (n * p2 * q2)
   expect_equal(
-    power_prop(p1, p2 = p2, n = n, power = NULL, N = N,
-               method = "logodds")$power,
+    power_prop(
+      p1,
+      p2 = p2,
+      n = n,
+      power = NULL,
+      N = N,
+      method = "logodds"
+    )$power,
     pnorm((abs(lambda) - z_a * sqrt(V0)) / sqrt(VA)) +
       pnorm((-abs(lambda) - z_a * sqrt(V0)) / sqrt(VA)),
     tolerance = 1e-10
@@ -143,8 +202,14 @@ test_that("finite-population proportion power matches a hand oracle on every sca
 test_that("a large finite population reproduces the infinite-population power", {
   for (method in c("wald", "arcsine", "logodds")) {
     expect_equal(
-      power_prop(0.2, p2 = 0.6, n = 50, power = NULL, N = 1e9,
-                 method = method)$power,
+      power_prop(
+        0.2,
+        p2 = 0.6,
+        n = 50,
+        power = NULL,
+        N = 1e9,
+        method = method
+      )$power,
       power_prop(0.2, p2 = 0.6, n = 50, power = NULL, method = method)$power,
       tolerance = 1e-6,
       info = method
@@ -161,16 +226,27 @@ test_that("a census refuses to report a minimum detectable effect", {
   )
   for (method in c("wald", "arcsine", "logodds")) {
     expect_error(
-      power_prop(0.3, n = 100, N = 100, power = 0.8, p2 = NULL,
-                 method = method),
+      power_prop(
+        0.3,
+        n = 100,
+        N = 100,
+        power = 0.8,
+        p2 = NULL,
+        method = method
+      ),
       "no minimum detectable effect exists",
       info = method
     )
   }
   expect_error(
     power_did(
-      treat = c(0.3, 0.4), control = c(0.3, 0.3), outcome = "prop",
-      n = 100, N = 100, power = 0.8, effect = NULL
+      treat = c(0.3, 0.4),
+      control = c(0.3, 0.3),
+      outcome = "prop",
+      n = 100,
+      N = 100,
+      power = 0.8,
+      effect = NULL
     ),
     "no minimum detectable effect exists"
   )
@@ -189,7 +265,12 @@ test_that("the documented DiD variance decomposition is the implemented one", {
   n_eff <- c(300, 300)
   N_pair <- c(1000, 1000)
   terms <- .did_var_terms_prop(
-    c(0.3, 0.4), c(0.3, 0.32), 0.5, 0.6, "fixed", N_pair
+    c(0.3, 0.4),
+    c(0.3, 0.32),
+    0.5,
+    0.6,
+    "fixed",
+    N_pair
   )
 
   expect_equal(
@@ -201,7 +282,12 @@ test_that("the documented DiD variance decomposition is the implemented one", {
   # The factor form is correct only at the two extremes.
   for (overlap in c(0, 1)) {
     ends <- .did_var_terms_prop(
-      c(0.3, 0.4), c(0.3, 0.32), overlap, 0.6, "fixed", N_pair
+      c(0.3, 0.4),
+      c(0.3, 0.32),
+      overlap,
+      0.6,
+      "fixed",
+      N_pair
     )
     expect_equal(
       .did_var_d(n_eff, ends, N_pair, 1),
@@ -221,18 +307,29 @@ test_that("the documented DiD variance decomposition is the implemented one", {
 test_that("every caller of the power population check refuses -Inf", {
   for (N in list(-Inf, c(-Inf, 1000), c(1000, -Inf))) {
     msg <- "'N' values must be greater than 1 \\(or Inf\\)"
-    expect_error(power_mean(var = 100, effect = 5, n = 100, power = NULL,
-                            N = N), msg)
-    expect_error(power_prop(p1 = 0.3, p2 = 0.4, n = 100, power = NULL,
-                            N = N), msg)
+    expect_error(
+      power_mean(var = 100, effect = 5, n = 100, power = NULL, N = N),
+      msg
+    )
+    expect_error(
+      power_prop(p1 = 0.3, p2 = 0.4, n = 100, power = NULL, N = N),
+      msg
+    )
     expect_error(prec_change(p = c(0.3, 0.35), n = 100, N = N), msg)
     expect_error(n_change(p = c(0.3, 0.35), moe = 0.05, N = N), msg)
   }
   expect_error(
-    power_did(treat = c(0.50, 0.55), control = c(0.50, 0.48),
-              outcome = "prop", n = 200, power = NULL, N = -Inf),
+    power_did(
+      treat = c(0.50, 0.55),
+      control = c(0.50, 0.48),
+      outcome = "prop",
+      n = 200,
+      power = NULL,
+      N = -Inf
+    ),
     "'N' values must be greater than 1"
   )
-  expect_true(is.finite(power_mean(var = 100, effect = 5, n = 100,
-                                   power = NULL, N = Inf)$power))
+  expect_true(is.finite(
+    power_mean(var = 100, effect = 5, n = 100, power = NULL, N = Inf)$power
+  ))
 })

@@ -15,17 +15,28 @@ menu_brute <- function(p) {
 # each column skips some groups, as a domain target does. With `shaped =
 # FALSE` loads are drawn apart from cost, so many states are dominated.
 # `cols` fixes the number of columns without changing the other draws.
-menu_random <- function(seed, H = sample(2:5, 1), size = 7L,
-                        integer = TRUE, shaped = TRUE, cols = NULL) {
+menu_random <- function(
+  seed,
+  H = sample(2:5, 1),
+  size = 7L,
+  integer = TRUE,
+  shaped = TRUE,
+  cols = NULL
+) {
   set.seed(seed)
   K <- sample(1:3, 1)
-  if (!is.null(cols)) K <- cols
+  if (!is.null(cols)) {
+    K <- cols
+  }
   owner <- rep(seq_len(H), sample(seq_len(size), H, replace = TRUE))
   x <- stats::runif(length(owner), 0.2, 3)
   cost <- if (integer) round(10 * x) else 10 * x
-  if (!shaped) x <- stats::runif(length(owner), 0.2, 3)
+  if (!shaped) {
+    x <- stats::runif(length(owner), 0.2, 3)
+  }
   C <- matrix(stats::runif(length(owner) * K, 0.5, 1.5), ncol = K) /
-    (x * H) * stats::runif(1, 0.3, 1.6)
+    (x * H) *
+    stats::runif(1, 0.3, 1.6)
   for (k in seq_len(K)) {
     if (stats::runif(1) < 0.4) C[owner == sample(H, 1), k] <- 0
   }
@@ -80,8 +91,11 @@ test_that("the search proves the optimum where it has to branch", {
     want <- menu_brute(p)
     sg <- .menu_subgradient(p)
     r <- .menu_search(p, sg$lambda, sg$pick, grain = if (integer) 1 else 0)
-    if (is.finite(want)) check_plan(p, r, want) else
+    if (is.finite(want)) {
+      check_plan(p, r, want)
+    } else {
       expect_equal(r$status, "infeasible")
+    }
     deep <- deep + (r$nodes > 5)
   }
   expect_gt(deep, 5)
@@ -91,25 +105,31 @@ test_that("the search finds the optimum with no plan to start from", {
   # Without an incumbent, a node or state cut too early loses the optimum.
   for (seed in 1:80) {
     integer <- seed %% 2 == 0
-    p <- menu_random(seed, H = if (seed > 40) 8L else sample(2:5, 1),
-                     size = if (seed > 40) 4L else 7L, integer = integer)
+    p <- menu_random(
+      seed,
+      H = if (seed > 40) 8L else sample(2:5, 1),
+      size = if (seed > 40) 4L else 7L,
+      integer = integer
+    )
     want <- menu_brute(p)
-    if (!is.finite(want)) next
+    if (!is.finite(want)) {
+      next
+    }
     grain <- if (integer) 1 else 0
     lambda <- .menu_subgradient(p)$lambda
     check_plan(p, .menu_search(p, lambda, NULL, grain = grain), want)
-    check_plan(p, .menu_search(p, rep(0, ncol(p$C)), NULL, grain = grain),
-               want)
+    check_plan(p, .menu_search(p, rep(0, ncol(p$C)), NULL, grain = grain), want)
   }
 })
 
 test_that("the search proves the optimum where many states are dominated", {
   for (seed in 1:80) {
     integer <- seed %% 2 == 0
-    p <- menu_random(seed, H = 8L, size = 5L, integer = integer,
-                     shaped = FALSE)
+    p <- menu_random(seed, H = 8L, size = 5L, integer = integer, shaped = FALSE)
     want <- menu_brute(p)
-    if (!is.finite(want)) next
+    if (!is.finite(want)) {
+      next
+    }
     grain <- if (integer) 1 else 0
     lambda <- .menu_subgradient(p)$lambda
     check_plan(p, .menu_search(p, lambda, NULL, grain = grain), want)
@@ -120,11 +140,16 @@ test_that("the multipliers never return a plan dearer than their start", {
   for (seed in 1:40) {
     p <- menu_random(seed, H = 8L, size = 4L)
     want <- menu_brute(p)
-    if (!is.finite(want)) next
+    if (!is.finite(want)) {
+      next
+    }
     best <- .menu_search(p, .menu_subgradient(p)$lambda, NULL, grain = 1)
     for (warm in c(FALSE, TRUE)) {
-      sg <- .menu_subgradient(p, lambda = if (warm) rep(1, ncol(p$C)),
-                              start = best$pick)
+      sg <- .menu_subgradient(
+        p,
+        lambda = if (warm) rep(1, ncol(p$C)),
+        start = best$pick
+      )
       expect_equal(sg$ub, want)
       expect_equal(sum(p$cost[sg$pick]), sg$ub)
       expect_lte(sg$L, want + 1e-9 * want)
@@ -136,9 +161,14 @@ test_that("a one-column dual is maximized exactly", {
   for (seed in 1:60) {
     p <- menu_random(seed, integer = seed %% 2 == 0, cols = 1L)
     lowest <- sum(vapply(p$groups, function(j) min(p$C[j, 1]), 0))
-    if (lowest > 1) next
-    expect_equal(.menu_subgradient(p, exact = TRUE)$L, dual_brute(p),
-                 tolerance = 1e-9)
+    if (lowest > 1) {
+      next
+    }
+    expect_equal(
+      .menu_subgradient(p, exact = TRUE)$L,
+      dual_brute(p),
+      tolerance = 1e-9
+    )
   }
 })
 
@@ -167,13 +197,17 @@ test_that("a one-column search proves the optimum from zero multipliers", {
     integer <- seed %% 2 == 0
     p <- menu_random(seed, H = 8L, size = 4L, integer = integer, cols = 1L)
     want <- menu_brute(p)
-    if (!is.finite(want)) next
+    if (!is.finite(want)) {
+      next
+    }
     grain <- if (integer) 1 else 0
-    check_plan(p, .menu_search(p, 0, NULL, grain = grain, exact = TRUE),
-               want)
+    check_plan(p, .menu_search(p, 0, NULL, grain = grain, exact = TRUE), want)
     sg <- .menu_subgradient(p, exact = TRUE)
-    check_plan(p, .menu_search(p, sg$lambda, sg$pick, grain = grain,
-                               exact = TRUE), want)
+    check_plan(
+      p,
+      .menu_search(p, sg$lambda, sg$pick, grain = grain, exact = TRUE),
+      want
+    )
   }
 })
 
@@ -182,7 +216,9 @@ test_that("a one-column node bound is the exact dual", {
   # one column is exact and so at least the dual of the whole menu.
   for (seed in 1:60) {
     p <- menu_random(seed, H = 8L, size = 4L, integer = FALSE, cols = 1L)
-    if (!is.finite(menu_brute(p))) next
+    if (!is.finite(menu_brute(p))) {
+      next
+    }
     want <- dual_brute(p)
     r <- .menu_search(p, 0, NULL, max_nodes = 1, exact = TRUE)
     expect_gte(r$bound, want - 1e-9 * abs(want))
@@ -193,10 +229,15 @@ test_that("past the open-list cap the search goes on depth-first", {
   for (seed in 1:40) {
     p <- menu_random(seed, H = 6L, size = 6L)
     want <- menu_brute(p)
-    if (!is.finite(want)) next
+    if (!is.finite(want)) {
+      next
+    }
     sg <- .menu_subgradient(p)
-    check_plan(p, .menu_search(p, sg$lambda, sg$pick, grain = 1,
-                               max_open = 1), want)
+    check_plan(
+      p,
+      .menu_search(p, sg$lambda, sg$pick, grain = 1, max_open = 1),
+      want
+    )
   }
 })
 
@@ -205,10 +246,14 @@ test_that("a node limit returns a plan with a bound below the optimum", {
   for (seed in 1:40) {
     p <- menu_random(seed, H = 6L, size = 6L, integer = FALSE)
     want <- menu_brute(p)
-    if (!is.finite(want)) next
+    if (!is.finite(want)) {
+      next
+    }
     sg <- .menu_subgradient(p)
     r <- .menu_search(p, sg$lambda, sg$pick, max_nodes = 3)
-    if (r$status == "limit") hit <- hit + 1
+    if (r$status == "limit") {
+      hit <- hit + 1
+    }
     expect_true(r$status %in% c("optimal", "limit"))
     expect_true(.menu_feasible(p, r$pick))
     expect_equal(sum(p$cost[r$pick]), r$value, tolerance = 1e-12)
@@ -223,8 +268,10 @@ test_that("groups that share no column are solved apart", {
   for (seed in 1:30) {
     a <- menu_random(seed, H = 3L)
     b <- menu_random(seed + 1000, H = 3L)
-    C <- rbind(cbind(a$C, matrix(0, nrow(a$C), ncol(b$C))),
-               cbind(matrix(0, nrow(b$C), ncol(a$C)), b$C))
+    C <- rbind(
+      cbind(a$C, matrix(0, nrow(a$C), ncol(b$C))),
+      cbind(matrix(0, nrow(b$C), ncol(a$C)), b$C)
+    )
     p <- .menu_problem(c(a$cost, b$cost), C, c(a$owner, b$owner + 3L))
     want <- menu_brute(a) + menu_brute(b)
     sg <- .menu_subgradient(p)
@@ -240,8 +287,11 @@ test_that("groups that share no column are solved apart", {
 test_that("the tolerance follows the plan, not the dearest states", {
   # A budget-mode objective near 1e-4 beside states costing 1e3. A tolerance
   # read off those would hide an improvement of 1e-8.
-  p <- .menu_problem(c(1e-4, 1e-4 - 1e-8, 1e3, 1e-4, 1e3),
-                     matrix(c(0.5, 0.4, 0, 0.5, 0)), c(1, 1, 1, 2, 2))
+  p <- .menu_problem(
+    c(1e-4, 1e-4 - 1e-8, 1e3, 1e-4, 1e3),
+    matrix(c(0.5, 0.4, 0, 0.5, 0)),
+    c(1, 1, 1, 2, 2)
+  )
   r <- .menu_search(p, 0, pick = c(1L, 4L))
   expect_identical(r$pick, c(2L, 4L))
   expect_equal(r$value, 2e-4 - 1e-8, tolerance = 1e-12)
@@ -306,7 +356,9 @@ test_that("states in any order give the same optimum", {
   for (seed in 1:30) {
     p <- menu_random(seed, H = 6L, size = 5L)
     want <- menu_brute(p)
-    if (!is.finite(want)) next
+    if (!is.finite(want)) {
+      next
+    }
     o <- sample(length(p$cost))
     q <- .menu_problem(p$cost[o], p$C[o, , drop = FALSE], p$owner[o])
     expect_null(q$ends)
@@ -339,13 +391,24 @@ test_that("group minima match a loop over the runs", {
 test_that("the dominance pass matches a loop over the states", {
   loop <- function(C, ord) {
     kept <- integer(0)
-    vapply(ord, function(i) {
-      dominated <- length(kept) &&
-        any(rowSums(C[kept, , drop = FALSE] <=
-                      rep(C[i, ], each = length(kept)) + 1e-15) == ncol(C))
-      if (!dominated) kept <<- c(kept, i)
-      !dominated
-    }, logical(1))
+    vapply(
+      ord,
+      function(i) {
+        dominated <- length(kept) &&
+          any(
+            rowSums(
+              C[kept, , drop = FALSE] <=
+                rep(C[i, ], each = length(kept)) + 1e-15
+            ) ==
+              ncol(C)
+          )
+        if (!dominated) {
+          kept <<- c(kept, i)
+        }
+        !dominated
+      },
+      logical(1)
+    )
   }
   for (seed in 1:40) {
     set.seed(seed)
@@ -354,7 +417,9 @@ test_that("the dominance pass matches a loop over the states", {
     # Coarse values give ties and repeated rows, and a load 1e-16 above
     # another sits inside the tolerance.
     C <- matrix(round(stats::runif(n * K), 1), n, K) * sample(c(1, 100), 1)
-    if (n > 2) C[2, ] <- C[1, ] + 1e-16
+    if (n > 2) {
+      C[2, ] <- C[1, ] + 1e-16
+    }
     ord <- sample(n, sample(n, 1))
     expect_identical(.menu_dominated(C, ord), loop(C, ord))
   }
@@ -372,10 +437,6 @@ test_that("the dominance pass matches a loop over the states", {
 })
 
 ## A dive before best-first search
-##
-## Where many plans cost within a grain or two, best-first can spread over
-## them without finding the cheapest, which a depth-first dive reaches and
-## which then proves itself against the bound.
 
 .dive_menu <- function(seed, H = 24, S = 60, K = 6) {
   set.seed(seed)
@@ -420,12 +481,24 @@ test_that("the dive and the search agree with enumeration on small menus", {
     plans <- as.matrix(expand.grid(lapply(p$groups, identity)))
     load_ok <- apply(plans, 1, function(j) all(colSums(C[j, ]) <= 1 + 1e-9))
     sg <- .menu_subgradient(p)
-    if (!any(load_ok)) next
-    best <- min(apply(plans[load_ok, , drop = FALSE], 1, function(j) sum(cost[j])))
+    if (!any(load_ok)) {
+      next
+    }
+    best <- min(apply(plans[load_ok, , drop = FALSE], 1, function(j) {
+      sum(cost[j])
+    }))
     for (max_nodes in c(5, 50, 5000)) {
-      r <- .menu_component(p, sg$lambda, sg$pick, .menu_grain(cost), max_nodes,
-                           1e4)
-      if (is.null(r$pick)) next
+      r <- .menu_component(
+        p,
+        sg$lambda,
+        sg$pick,
+        .menu_grain(cost),
+        max_nodes,
+        1e4
+      )
+      if (is.null(r$pick)) {
+        next
+      }
       expect_lte(r$bound, best + 1e-9)
       if (r$status == "optimal") {
         expect_equal(r$value, best)
@@ -454,16 +527,26 @@ test_that("the C step-down matches the R scan and its tie rules", {
 test_that("the C step-down sums its starting load as the R scan does", {
   # The load of states 1 to 3 differs in its last bit between a double and
   # a long double sum, and state 4 fits under 1 + 1e-9 by one bit.
-  C <- matrix(c(0.25742717332905157, 0.077862288348842415,
-                0.2259220897220075, 0.66471053932210622), ncol = 1)
+  C <- matrix(
+    c(
+      0.25742717332905157,
+      0.077862288348842415,
+      0.2259220897220075,
+      0.66471053932210622
+    ),
+    ncol = 1
+  )
   p <- .menu_problem(c(1, 1, 2, 1), C, c(1L, 2L, 3L, 3L))
   expect_identical(.menu_step_down(p, 1:3), .menu_step_down_r(p, 1:3))
 })
 
 test_that("a cheap optimum beside a ceiling of 3e8 is found with no start", {
   # The optimum 0.00032 is about 1e-12 of the ceiling cost.
-  p <- .menu_problem(c(0.0002, 1e8, 0.00012, 0.00015, 2e8),
-                     matrix(c(0.4, 0, 0.6, 0.5, 0)), c(1, 1, 2, 2, 2))
+  p <- .menu_problem(
+    c(0.0002, 1e8, 0.00012, 0.00015, 2e8),
+    matrix(c(0.4, 0, 0.6, 0.5, 0)),
+    c(1, 1, 2, 2, 2)
+  )
   want <- menu_brute(p)
   expect_equal(want, 0.00032)
   q <- p
@@ -482,7 +565,9 @@ test_that("the search with groups out of order matches the compiled one and enum
   for (seed in 201:260) {
     p <- menu_random(seed, H = 3L, size = 5L)
     want <- menu_brute(p)
-    if (!is.finite(want)) next
+    if (!is.finite(want)) {
+      next
+    }
     perm <- order(-p$owner, seq_along(p$owner))
     q <- .menu_problem(p$cost[perm], p$C[perm, , drop = FALSE], p$owner[perm])
     expect_true(is.unsorted(q$owner))
@@ -494,8 +579,11 @@ test_that("the search with groups out of order matches the compiled one and enum
     expect_true(.menu_feasible(q, r$pick))
     expect_setequal(q$owner[r$pick], seq_len(q$H))
     sg_c <- .menu_subgradient(p)
-    expect_equal(.menu_search(p, sg_c$lambda, sg_c$pick, grain = 1)$value,
-                 r$value, tolerance = 1e-9)
+    expect_equal(
+      .menu_search(p, sg_c$lambda, sg_c$pick, grain = 1)$value,
+      r$value,
+      tolerance = 1e-9
+    )
     checked <- checked + 1L
   }
   expect_gt(checked, 30L)
@@ -507,8 +595,12 @@ test_that("the native menu entries refuse indices outside their groups", {
   cost <- c(1, 2, 3, 4)
   C <- matrix(c(4, 3, 2, 1), ncol = 1)
   ends <- c(2L, 4L)
-  expect_error(.Call(C_menu_step_down, cost, C, ends, c(3L, 4L), FALSE),
-               "own group")
-  expect_error(.Call(C_menu_step_down, cost, C, c(2L, 5L), c(1L, 3L), FALSE),
-               "'ends' must increase")
+  expect_error(
+    .Call(C_menu_step_down, cost, C, ends, c(3L, 4L), FALSE),
+    "own group"
+  )
+  expect_error(
+    .Call(C_menu_step_down, cost, C, c(2L, 5L), c(1L, 3L), FALSE),
+    "'ends' must increase"
+  )
 })

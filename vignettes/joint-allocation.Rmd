@@ -247,7 +247,9 @@ are included automatically when the design calls for them or when the
 input register flags them. On a remainder row, `take_2` is the take
 if the PSU is drawn. The field plan's draw counts and zones tell the
 sampling team how many PSUs to select. The plan's `stages` is 2, and
-`prec_alloc_joint(zoned)` assesses the stored field design directly.
-For a raw register assessment, supply the stratum totals to assess as
+`prec_alloc_joint(zoned)` assesses the stored field design directly, as
+does `prec_alloc_joint(zoned, n = zoned$detail$n_int)`. Any other `n`
+rebuilds the design. For a raw register assessment, supply the stratum
+totals to assess as
 `n` and put the fixed `take_2` in `frame`. See `?merge_psus` when
 the frame needs to combine small neighboring PSUs before planning.

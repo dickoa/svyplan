@@ -56,6 +56,13 @@
 #'   Default 1. It applies to both occasions, and with a finite `N` the
 #'   population in scope is `N * eligibility_rate`. See the nonresponse
 #'   section of [svyplan-package].
+#' @param eligible_per_unit Eligible units per sampled unit, a positive
+#'   number, default 1, such as women aged 15 to 49 per household, and it can
+#'   exceed 1. It applies to both occasions. `n` and `N` stay in sampled
+#'   units, while the precision is computed on the eligible respondents out
+#'   of `N * eligibility_rate * eligible_per_unit` eligible units. Above 1,
+#'   `deff` must carry the correlation among the eligible units of one
+#'   sampled unit. See the section on eligible units in [n_prop()].
 #' @param overlap Fraction of the first occasion's **responding** sample
 #'   carried into the second, in \eqn{[0, 1]}, measured against the first
 #'   occasion as `n12 / n1`, so it cannot exceed `n[2] / n[1]`. `0` (default)
@@ -77,7 +84,7 @@
 #'   as a rotating panel does. `"independent"` draws a retained panel once
 #'   and, on each occasion, a fresh sample from the whole frame
 #'   independently of it. The two differ only in the finite population
-#'   terms. See Details.
+#'   terms. See [overlap_model].
 #' @param df Degrees of freedom of the variance estimator the planned design
 #'   will have, typically sampled PSUs minus strata, and available from
 #'   [design_df()]. It switches the interval quantile from normal to t.
@@ -102,7 +109,9 @@
 #'     well when the proportion scale was used, and it is what the
 #'     [n_change()] round trip reads the scale back from. A ratio keeps
 #'     `r`, its three moments and the `unit_relvar` of each occasion, `var`
-#'     then being the variance of its linearized variable.}
+#'     then being the variance of its linearized variable. `overlap_share`
+#'     is the variance as a share of the variance of two independent
+#'     samples of the same sizes, finite-population terms included.}
 #' }
 #'
 #' Nothing here is rounded, so passing a continuous `n` back from
@@ -187,58 +196,15 @@
 #'
 #' ## What the overlap covariance assumes
 #'
-#' Positive overlap on a finite frame must also fit the population:
-#' \eqn{n_1 + n_2 - \mathrm{overlap}\,n_1 \le N}{n1 + n2 - overlap * n1 <= N},
-#' where the sizes count respondents after `resp_rate`. An inconsistent
-#' design is rejected even when `overlap_cor = 0`. In particular, two
-#' censuses require full overlap. The special `overlap = 0` convention
-#' continues to denote independent samples.
-#'
-#' The covariance is a model form, a correlation `overlap_cor` between
-#' occasions among the units the two occasions share, and simple random
-#' sampling otherwise. It is not the design-based covariance of two waves of
-#' a complex design, which carries the pairwise inclusion probabilities of
-#' the master sample the waves were coordinated from. Under a clustered or
-#' unequal-probability master the two can differ materially, and this
-#' function plans from the schedule rather than measuring a realization.
-#' `overlap` and `overlap_cor` are asserted here rather than derived, and nothing checks
-#' them against a rotation pattern.
-#'
-#' The sizes enter the covariance after `resp_rate` has netted them down, so
-#' `overlap` is the overlap between the two **responding** samples, not
-#' between the issued ones. The two coincide at `resp_rate = 1`. Below it,
-#' converting an issued-sample overlap into this one needs an assumption
-#' about how response at the second occasion depends on response at the
-#' first, which this function does not make. Under independent response the
-#' responding overlap is the lower quantity, about `resp_rate` times the
-#' issued one. Supply the figure you expect among respondents.
-#' [design_overlap()] computes the issued figure a rotation schedule gives
-#' and states the conversion.
-#'
-#' ## How the shared units are drawn
-#'
-#' Under `overlap_draw = "fixed"` the shared units are a fixed count,
-#' `overlap * n1`, drawn with the rest of the sample, as in a rotating
-#' panel. Under `"independent"` a retained panel of that size is drawn once,
-#' and each occasion adds a fresh sample drawn from the whole frame
-#' independently of it. A unit can then enter twice on one occasion, and
-#' the frame check above does not apply, since each part fits the frame on
-#' its own. Each occasion's mean pools all its units with equal weight, a
-#' unit drawn twice counting twice. Writing \eqn{w_1 = \mathrm{overlap}}{w_1 = overlap}
-#' and \eqn{w_2 = k/n_2} for the retained shares, the per-unit part of
-#' \eqn{V} is unchanged and the population part becomes
-#'
-#' \deqn{-\frac{m_1v_1 + m_2v_2 - 2w_1w_2\rho\sqrt{v_1v_2}}{N}, \qquad
-#'       m_t = w_t^2 + (1 - w_t)^2.}{-(m_1 v_1 + m_2 v_2 - 2 w_1 w_2 rho sqrt(v_1v_2))/N,   m_t = w_t^2 + (1 - w_t)^2.}
-#'
-#' At `overlap = 0` this is the independent-samples result, so under
-#' `"independent"` the zero-overlap rule is a limit and not a special case.
-#' At `overlap = 1` with equal sizes both draws are the same full panel. In
-#' between, the gap is of order \eqn{1/N} and grows with the sampling
-#' fraction. At equal sizes and variances, half the units retained and
-#' `overlap_cor = 0.8`, the change variance under `"independent"` is 0.8%
-#' lower than under `"fixed"` at a sampling fraction of 5% and 1.7% lower
-#' at 10%. [prec_pooled()] shows the larger gap of an average.
+#' `overlap` is the overlap between the responding samples, the covariance
+#' is a model form rather than the design-based covariance of a complex
+#' master sample, and a positive overlap must fit a finite frame. Under
+#' `overlap_draw = "independent"` the population part of the variance takes
+#' the form [overlap_model] gives. At equal sizes and variances, half the
+#' units retained and `overlap_cor = 0.8`, the change variance under
+#' `"independent"` is 0.8% lower than under `"fixed"` at a sampling
+#' fraction of 5% and 1.7% lower at 10%. [prec_pooled()] shows the larger
+#' gap of an average.
 #'
 #' ## Round-trip with n_change
 #'
@@ -312,6 +278,7 @@ prec_change.default <- function(
   deff = 1,
   resp_rate = 1,
   eligibility_rate = 1,
+  eligible_per_unit = 1,
   overlap = 0,
   overlap_cor = 0,
   overlap_draw = c("fixed", "independent"),
@@ -319,22 +286,38 @@ prec_change.default <- function(
   plan = NULL
 ) {
   .refuse_alloc_object(var, "prec_change", "change")
-  .plan <- .merge_plan_args(plan, prec_change.default, match.call(), environment())
-  if (!is.null(.plan)) return(do.call(prec_change.default, c(.plan, list(...))))
+  .plan <- .merge_plan_args(
+    plan,
+    prec_change.default,
+    match.call(),
+    environment()
+  )
+  if (!is.null(.plan)) {
+    return(do.call(prec_change.default, c(.plan, list(...))))
+  }
   .check_unused_dots(...)
   check_resp_rate(eligibility_rate, "eligibility_rate")
   N_frame <- .check_power_N(N)
-  check_eligible_population(N_frame, 1, eligibility_rate,
-                            label = "N * eligibility_rate")
-  N_pair <- N_frame * eligibility_rate
-  inputs <- .change_inputs(var, sd, p, change, N_pair, r, cv_num, cv_den,
-                           component_cor)
+  check_eligible_per_unit(eligible_per_unit)
+  check_eligible_population(N_frame, eligible_per_unit, eligibility_rate)
+  N_pair <- N_frame * eligibility_rate * eligible_per_unit
+  inputs <- .change_inputs(
+    var,
+    sd,
+    p,
+    change,
+    N_pair,
+    r,
+    cv_num,
+    cv_den,
+    component_cor
+  )
   s <- inputs$scale
   n <- .check_change_n(n)
   check_alpha(alpha)
   check_deff(deff)
   check_resp_rate(resp_rate)
-  rate <- resp_rate * eligibility_rate
+  rate <- resp_rate * eligibility_rate * eligible_per_unit
   check_overlap(overlap)
   check_overlap_cor(overlap_cor)
   overlap_draw <- match.arg(overlap_draw)
@@ -346,11 +329,22 @@ prec_change.default <- function(
     N_frame,
     label = c("occasion 1", "occasion 2")
   )
-  if (!is.null(df)) check_df(df)
+  if (!is.null(df)) {
+    check_df(df)
+  }
 
   prec <- .prec_engine_change(
-    n, inputs$var_pair, inputs$change, N_pair, deff, rate,
-    overlap, overlap_cor, overlap_draw, alpha, df
+    n,
+    inputs$var_pair,
+    inputs$change,
+    N_pair,
+    deff,
+    rate,
+    overlap,
+    overlap_cor,
+    overlap_draw,
+    alpha,
+    df
   )
 
   params <- list(
@@ -365,10 +359,30 @@ prec_change.default <- function(
     overlap_draw = overlap_draw,
     df = df
   )
-  if (eligibility_rate != 1) params$eligibility_rate <- eligibility_rate
-  if (!is.null(inputs$p)) params$p <- inputs$p
+  if (eligibility_rate != 1) {
+    params$eligibility_rate <- eligibility_rate
+  }
+  if (eligible_per_unit != 1) {
+    params$eligible_per_unit <- eligible_per_unit
+  }
+  if (!is.null(inputs$p)) {
+    params$p <- inputs$p
+  }
   params <- .add_ratio_params(params, inputs$ratio)
-  if (!is.null(inputs$change)) params$change <- inputs$change_stored
+  if (!is.null(inputs$change)) {
+    params$change <- inputs$change_stored
+  }
+  params$overlap_share <- .change_overlap_share(
+    prec,
+    n,
+    inputs,
+    N_pair,
+    deff,
+    rate,
+    overlap_draw,
+    alpha,
+    df
+  )
 
   .new_svyplan_prec(
     se = prec$se * s,
@@ -387,18 +401,25 @@ prec_change.svyplan_n <- function(var, ...) {
     stop("prec_change requires a svyplan_n of type 'change'", call. = FALSE)
   }
   par <- x$params
-  args <- c(.repeated_scale_args(par, "change"), list(
-    n = x$n,
-    alpha = par$alpha,
-    N = par$N,
-    deff = par$deff,
-    resp_rate = par$resp_rate %||% 1,
-    eligibility_rate = par[["eligibility_rate"]] %||% 1,
-    overlap = par$overlap,
-    overlap_cor = par$overlap_cor,
-    overlap_draw = par$overlap_draw,
-    df = par$df
-  ))
-  out <- do.call(prec_change.default, .roundtrip_args(args, list(...), prec_change.default))
+  args <- c(
+    .repeated_scale_args(par, "change"),
+    list(
+      n = x$n,
+      alpha = par$alpha,
+      N = par$N,
+      deff = par$deff,
+      resp_rate = par$resp_rate %||% 1,
+      eligibility_rate = par[["eligibility_rate"]] %||% 1,
+      eligible_per_unit = par[["eligible_per_unit"]] %||% 1,
+      overlap = par$overlap,
+      overlap_cor = par$overlap_cor,
+      overlap_draw = par$overlap_draw,
+      df = par$df
+    )
+  )
+  out <- do.call(
+    prec_change.default,
+    .roundtrip_args(args, list(...), prec_change.default)
+  )
   .mark_continuous_optimum(out, list(...))
 }

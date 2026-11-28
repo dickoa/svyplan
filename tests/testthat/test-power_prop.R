@@ -90,8 +90,7 @@ test_that("power_prop validates inputs", {
   expect_error(power_prop(p1 = 0.3, p2 = 0.4, n = 100), "exactly one")
   expect_error(power_prop(p1 = 0.3, p2 = 0.3), "must differ")
   expect_error(
-    power_prop(p1 = 0.3, p2 = 0.4, n = 100, power = NULL,
-               alternative = "bad"),
+    power_prop(p1 = 0.3, p2 = 0.4, n = 100, power = NULL, alternative = "bad"),
     "should be one of"
   )
   expect_error(
@@ -121,16 +120,28 @@ test_that("finite-population Wald power uses the Bernoulli population variance",
 
 test_that("Wald overlap refuses unattainable Bernoulli correlations", {
   expect_error(
-    power_prop(0.01, p2 = 0.9, n = 100, power = NULL,
-               overlap = 1, overlap_cor = 0.9),
+    power_prop(
+      0.01,
+      p2 = 0.9,
+      n = 100,
+      power = NULL,
+      overlap = 1,
+      overlap_cor = 0.9
+    ),
     "0.0335"
   )
 
   bound <- (min(0.3, 0.4) - 0.3 * 0.4) /
     sqrt(0.3 * 0.7 * 0.4 * 0.6)
   expect_silent(
-    power_prop(0.3, p2 = 0.4, n = 100, power = NULL,
-               overlap = 1, overlap_cor = bound * (1 - 1e-10))
+    power_prop(
+      0.3,
+      p2 = 0.4,
+      n = 100,
+      power = NULL,
+      overlap = 1,
+      overlap_cor = bound * (1 - 1e-10)
+    )
   )
 })
 
@@ -182,15 +193,23 @@ test_that("power_prop unequal n power computation", {
 test_that("power_prop handles partial and full censuses for every method", {
   for (method in c("wald", "arcsine", "logodds")) {
     partial <- power_prop(
-      p1 = 0.4, p2 = 0.5, n = c(100, 10), power = NULL,
-      N = c(100, 100), method = method
+      p1 = 0.4,
+      p2 = 0.5,
+      n = c(100, 10),
+      power = NULL,
+      N = c(100, 100),
+      method = method
     )
     expect_gt(partial$power, 0)
     expect_lt(partial$power, 1)
 
     full <- power_prop(
-      p1 = 0.4, p2 = 0.5, n = 100, power = NULL,
-      N = 100, method = method
+      p1 = 0.4,
+      p2 = 0.5,
+      n = 100,
+      power = NULL,
+      N = 100,
+      method = method
     )
     expect_equal(full$power, 1)
 
@@ -206,71 +225,126 @@ test_that("power_prop handles partial and full censuses for every method", {
 
 test_that("power_prop overlap + ratio reduces n", {
   res0 <- power_prop(p1 = 0.3, p2 = 0.35, ratio = 2)
-  res_ov <- power_prop(p1 = 0.3, p2 = 0.35, ratio = 2,
-                        overlap = 0.3, overlap_cor = 0.5)
+  res_ov <- power_prop(
+    p1 = 0.3,
+    p2 = 0.35,
+    ratio = 2,
+    overlap = 0.3,
+    overlap_cor = 0.5
+  )
   expect_true(res_ov$n[2] < res0$n[2])
 })
 
 test_that("power_prop overlap exceeds 1/ratio errors", {
   expect_error(
-    power_prop(p1 = 0.3, p2 = 0.35, ratio = 2, overlap = 0.6, overlap_cor = 0.5),
+    power_prop(
+      p1 = 0.3,
+      p2 = 0.35,
+      ratio = 2,
+      overlap = 0.6,
+      overlap_cor = 0.5
+    ),
     "overlap.*must be.*1/ratio"
   )
 })
 
 test_that("power_prop overlap not supported with arcsine", {
   expect_error(
-    power_prop(p1 = 0.3, p2 = 0.35, overlap = 0.5, overlap_cor = 0.5,
-               method = "arcsine"),
+    power_prop(
+      p1 = 0.3,
+      p2 = 0.35,
+      overlap = 0.5,
+      overlap_cor = 0.5,
+      method = "arcsine"
+    ),
     "overlap is only supported with method = 'wald'"
   )
 })
 
 test_that("power_prop overlap not supported with logodds", {
   expect_error(
-    power_prop(p1 = 0.3, p2 = 0.35, overlap = 0.5, overlap_cor = 0.5,
-               method = "logodds"),
+    power_prop(
+      p1 = 0.3,
+      p2 = 0.35,
+      overlap = 0.5,
+      overlap_cor = 0.5,
+      method = "logodds"
+    ),
     "overlap is only supported with method = 'wald'"
   )
 })
 
 test_that("Valliant Example 4.8 (Wald, one-sided)", {
-  res <- power_prop(p1 = 0.15, p2 = 0.18, power = 0.80,
-                     alternative = "one.sided")
+  res <- power_prop(
+    p1 = 0.15,
+    p2 = 0.18,
+    power = 0.80,
+    alternative = "one.sided"
+  )
   expect_equal(ceiling(res$n), 1890L, tolerance = 2)
 })
 
 test_that("arcsine method matches Valliant Example 4.11", {
-  res <- power_prop(p1 = 0.15, p2 = 0.18, power = 0.80,
-                     alternative = "one.sided", method = "arcsine")
+  res <- power_prop(
+    p1 = 0.15,
+    p2 = 0.18,
+    power = 0.80,
+    alternative = "one.sided",
+    method = "arcsine"
+  )
   expect_equal(ceiling(res$n), 1889L, tolerance = 2)
 })
 
 test_that("logodds method matches Valliant Example 4.11", {
-  res <- power_prop(p1 = 0.15, p2 = 0.18, power = 0.80,
-                     alternative = "one.sided", method = "logodds")
+  res <- power_prop(
+    p1 = 0.15,
+    p2 = 0.18,
+    power = 0.80,
+    alternative = "one.sided",
+    method = "logodds"
+  )
   expect_equal(ceiling(res$n), 1889L, tolerance = 2)
 })
 
 test_that("arcsine and logodds near-equivalence", {
-  arc <- power_prop(p1 = 0.15, p2 = 0.18, power = 0.80,
-                     alternative = "one.sided", method = "arcsine")
-  lo <- power_prop(p1 = 0.15, p2 = 0.18, power = 0.80,
-                    alternative = "one.sided", method = "logodds")
+  arc <- power_prop(
+    p1 = 0.15,
+    p2 = 0.18,
+    power = 0.80,
+    alternative = "one.sided",
+    method = "arcsine"
+  )
+  lo <- power_prop(
+    p1 = 0.15,
+    p2 = 0.18,
+    power = 0.80,
+    alternative = "one.sided",
+    method = "logodds"
+  )
   expect_equal(ceiling(arc$n), ceiling(lo$n), tolerance = 5)
 })
 
 test_that("arcsine solve-power works", {
-  res <- power_prop(p1 = 0.15, p2 = 0.18, n = 1889,
-                     power = NULL, alternative = "one.sided",
-                     method = "arcsine")
+  res <- power_prop(
+    p1 = 0.15,
+    p2 = 0.18,
+    n = 1889,
+    power = NULL,
+    alternative = "one.sided",
+    method = "arcsine"
+  )
   expect_equal(res$power, 0.80, tolerance = 0.01)
 })
 
 test_that("logodds solve-power works", {
-  res <- power_prop(p1 = 0.15, p2 = 0.18, n = 1889,
-                     power = NULL, alternative = "one.sided",
-                     method = "logodds")
+  res <- power_prop(
+    p1 = 0.15,
+    p2 = 0.18,
+    n = 1889,
+    power = NULL,
+    alternative = "one.sided",
+    method = "logodds"
+  )
   expect_equal(res$power, 0.80, tolerance = 0.01)
 })
 
@@ -289,18 +363,26 @@ test_that("logodds MDE returns valid p2", {
 })
 
 test_that("arcsine round-trip n -> power", {
-  res_n <- power_prop(p1 = 0.20, p2 = 0.25, power = 0.80,
-                       method = "arcsine")
-  res_pw <- power_prop(p1 = 0.20, p2 = 0.25, n = res_n$n,
-                        power = NULL, method = "arcsine")
+  res_n <- power_prop(p1 = 0.20, p2 = 0.25, power = 0.80, method = "arcsine")
+  res_pw <- power_prop(
+    p1 = 0.20,
+    p2 = 0.25,
+    n = res_n$n,
+    power = NULL,
+    method = "arcsine"
+  )
   expect_equal(res_pw$power, 0.80, tolerance = 1e-3)
 })
 
 test_that("logodds round-trip n -> power", {
-  res_n <- power_prop(p1 = 0.20, p2 = 0.25, power = 0.80,
-                       method = "logodds")
-  res_pw <- power_prop(p1 = 0.20, p2 = 0.25, n = res_n$n,
-                        power = NULL, method = "logodds")
+  res_n <- power_prop(p1 = 0.20, p2 = 0.25, power = 0.80, method = "logodds")
+  res_pw <- power_prop(
+    p1 = 0.20,
+    p2 = 0.25,
+    n = res_n$n,
+    power = NULL,
+    method = "logodds"
+  )
   expect_equal(res_pw$power, 0.80, tolerance = 1e-3)
 })
 
@@ -350,8 +432,14 @@ test_that("power_prop ratio solve-n respects finite scalar N bounds", {
 test_that("power_prop ratio solve-n respects length-2 N bounds across methods", {
   methods <- c("wald", "arcsine", "logodds")
   for (m in methods) {
-    res <- power_prop(p1 = 0.3, p2 = 0.5, power = 0.80,
-                      ratio = 2, N = c(80, 120), method = m)
+    res <- power_prop(
+      p1 = 0.3,
+      p2 = 0.5,
+      power = 0.80,
+      ratio = 2,
+      N = c(80, 120),
+      method = m
+    )
     expect_equal(length(res$n), 2L)
     expect_lte(res$n[1], 80)
     expect_lte(res$n[2], 120)
@@ -366,20 +454,44 @@ test_that("power_prop errors when target is unattainable under finite N", {
 })
 
 test_that("power_prop finite N ratio solve-n round-trips (wald)", {
-  res_n <- power_prop(p1 = 0.30, p2 = 0.35, power = 0.80,
-                      ratio = 2, N = 2000, method = "wald")
-  res_pw <- power_prop(p1 = 0.30, p2 = 0.35, n = res_n$n,
-                       power = NULL, N = 2000, method = "wald")
+  res_n <- power_prop(
+    p1 = 0.30,
+    p2 = 0.35,
+    power = 0.80,
+    ratio = 2,
+    N = 2000,
+    method = "wald"
+  )
+  res_pw <- power_prop(
+    p1 = 0.30,
+    p2 = 0.35,
+    n = res_n$n,
+    power = NULL,
+    N = 2000,
+    method = "wald"
+  )
   expect_equal(res_pw$power, 0.80, tolerance = 1e-4)
 })
 
 test_that("power_prop finite vector N ratio solve-n round-trips across methods", {
   methods <- c("wald", "arcsine", "logodds")
   for (m in methods) {
-    res_n <- power_prop(p1 = 0.30, p2 = 0.35, power = 0.80,
-                        ratio = 1.5, N = c(2500, 1800), method = m)
-    res_pw <- power_prop(p1 = 0.30, p2 = 0.35, n = res_n$n,
-                         power = NULL, N = c(2500, 1800), method = m)
+    res_n <- power_prop(
+      p1 = 0.30,
+      p2 = 0.35,
+      power = 0.80,
+      ratio = 1.5,
+      N = c(2500, 1800),
+      method = m
+    )
+    res_pw <- power_prop(
+      p1 = 0.30,
+      p2 = 0.35,
+      n = res_n$n,
+      power = NULL,
+      N = c(2500, 1800),
+      method = m
+    )
     expect_equal(res_pw$power, 0.80, tolerance = 1e-4)
   }
 })
@@ -410,8 +522,13 @@ test_that("format handles vector n", {
 test_that("arcsine MDE round-trips to the requested power", {
   res <- power_prop(p1 = 0.5, n = 400, power = 0.80, method = "arcsine")
   for (p2 in c(0.5 - res$effect, 0.5 + res$effect)) {
-    chk <- power_prop(p1 = 0.5, p2 = p2, n = 400, power = NULL,
-                      method = "arcsine")
+    chk <- power_prop(
+      p1 = 0.5,
+      p2 = p2,
+      n = 400,
+      power = NULL,
+      method = "arcsine"
+    )
     expect_equal(chk$power, 0.80, tolerance = 1e-4)
   }
 })
@@ -419,15 +536,26 @@ test_that("arcsine MDE round-trips to the requested power", {
 test_that("arcsine MDE rejects reflected roots", {
   res <- power_prop(p1 = 0.05, n = 20, power = 0.80, method = "arcsine")
   expect_gt(res$effect, 0.05)
-  chk <- power_prop(p1 = 0.05, p2 = 0.05 + res$effect, n = 20,
-                    power = NULL, method = "arcsine")
+  chk <- power_prop(
+    p1 = 0.05,
+    p2 = 0.05 + res$effect,
+    n = 20,
+    power = NULL,
+    method = "arcsine"
+  )
   expect_equal(chk$power, 0.80, tolerance = 1e-4)
 })
 
 test_that("supplied-n power and mde modes reject gross draws above N", {
   expect_error(
-    power_prop(p1 = 0.3, p2 = 0.4, n = 120, power = NULL, N = 100,
-               resp_rate = 0.8),
+    power_prop(
+      p1 = 0.3,
+      p2 = 0.4,
+      n = 120,
+      power = NULL,
+      N = 100,
+      resp_rate = 0.8
+    ),
     "cannot draw"
   )
   expect_error(
@@ -435,40 +563,78 @@ test_that("supplied-n power and mde modes reject gross draws above N", {
     "cannot draw"
   )
   expect_error(
-    power_mean(effect = 0.1, var = 1, n = 120, power = NULL, N = 100,
-               resp_rate = 0.8),
+    power_mean(
+      effect = 0.1,
+      var = 1,
+      n = 120,
+      power = NULL,
+      N = 100,
+      resp_rate = 0.8
+    ),
     "cannot draw"
   )
   expect_error(
-    power_mean(effect = 0.1, var = 1, n = c(50, 120), power = NULL,
-               N = c(200, 100)),
+    power_mean(
+      effect = 0.1,
+      var = 1,
+      n = c(50, 120),
+      power = NULL,
+      N = c(200, 100)
+    ),
     "for group 2"
   )
   expect_error(
-    power_did(treat = c(0.3, 0.4), control = c(0.3, 0.3), outcome = "prop",
-              effect = 0.1, n = 120, power = NULL, N = 100),
+    power_did(
+      treat = c(0.3, 0.4),
+      control = c(0.3, 0.3),
+      outcome = "prop",
+      effect = 0.1,
+      n = 120,
+      power = NULL,
+      N = 100
+    ),
     "treatment group"
   )
 })
 
 test_that("power_prop applies the overlap correction like power_mean", {
   za <- qnorm(0.975)
-  p1 <- 0.30; p2 <- 0.40; nn <- c(60, 60); NN <- 400
+  p1 <- 0.30
+  p2 <- 0.40
+  nn <- c(60, 60)
+  NN <- 400
   v <- NN / (NN - 1) * c(p1 * (1 - p1), p2 * (1 - p2))
   for (rho in c(0.4, 0.8)) {
     for (ov in c(0.3, 0.8)) {
-      exact <- v[1] * (1 / nn[1] - 1 / NN) + v[2] * (1 / nn[2] - 1 / NN) -
+      exact <- v[1] *
+        (1 / nn[1] - 1 / NN) +
+        v[2] * (1 / nn[2] - 1 / NN) -
         2 * rho * sqrt(v[1] * v[2]) * (ov / nn[2] - 1 / NN)
-      got <- power_prop(p1 = p1, p2 = p2, n = nn, power = NULL, N = NN,
-                        overlap = ov, overlap_cor = rho)
-      se <- 1 / (qnorm(got$power - pnorm(-abs(p1 - p2) / sqrt(exact) - za)) + za) *
+      got <- power_prop(
+        p1 = p1,
+        p2 = p2,
+        n = nn,
+        power = NULL,
+        N = NN,
+        overlap = ov,
+        overlap_cor = rho
+      )
+      se <- 1 /
+        (qnorm(got$power - pnorm(-abs(p1 - p2) / sqrt(exact) - za)) + za) *
         abs(p1 - p2)
       expect_equal(se^2, exact, tolerance = 1e-7)
     }
   }
   expect_error(
-    power_prop(p1 = 0.3, p2 = 0.4, n = 60, power = NULL, N = c(400, 900),
-               overlap = 0.5, overlap_cor = 1),
+    power_prop(
+      p1 = 0.3,
+      p2 = 0.4,
+      n = 60,
+      power = NULL,
+      N = c(400, 900),
+      overlap = 0.5,
+      overlap_cor = 1
+    ),
     "one population"
   )
 })
@@ -477,8 +643,15 @@ test_that("power_prop applies the overlap correction like power_mean", {
 
 # The statistic power_prop(method = "logodds") powers, written out from the
 # formulas in ?power_prop so these tests do not lean on the implementation.
-logodds_power_ref <- function(p1, p2, n, alpha = 0.05, N = c(Inf, Inf),
-                              deff = 1, alternative = "two.sided") {
+logodds_power_ref <- function(
+  p1,
+  p2,
+  n,
+  alpha = 0.05,
+  N = c(Inf, Inf),
+  deff = 1,
+  alternative = "two.sided"
+) {
   n <- if (length(n) == 1L) c(n, n) else n
   N <- if (length(N) == 1L) c(N, N) else N
   z_a <- if (alternative == "two.sided") {
@@ -491,12 +664,15 @@ logodds_power_ref <- function(p1, p2, n, alpha = 0.05, N = c(Inf, Inf),
   q_bar <- 1 - p_bar
   # A finite Bernoulli population has S^2 = N p (1 - p)/(N - 1), so the factor
   # on the per-unit term is (N - n)/(N - 1) rather than 1 - n/N.
-  f <- vapply(1:2, function(i) {
-    if (is.infinite(N[i])) 1 else max(0, (N[i] - n[i]) / (N[i] - 1))
-  }, numeric(1L))
+  f <- vapply(
+    1:2,
+    function(i) {
+      if (is.infinite(N[i])) 1 else max(0, (N[i] - n[i]) / (N[i] - 1))
+    },
+    numeric(1L)
+  )
   V0 <- deff * (f[1] / (n[1] * p_bar * q_bar) + f[2] / (n[2] * p_bar * q_bar))
-  VA <- deff * (f[1] / (n[1] * p1 * (1 - p1)) +
-                  f[2] / (n[2] * p2 * (1 - p2)))
+  VA <- deff * (f[1] / (n[1] * p1 * (1 - p1)) + f[2] / (n[2] * p2 * (1 - p2)))
   pw <- pnorm((abs(d) - z_a * sqrt(V0)) / sqrt(VA))
   if (alternative == "two.sided") {
     pw <- pw + pnorm((-abs(d) - z_a * sqrt(V0)) / sqrt(VA))
@@ -509,7 +685,9 @@ test_that("the log-odds pooled null is weighted by the allocation", {
   # then closes the tiny far-tail difference numerically.
   z_a <- qnorm(0.975)
   z_b <- qnorm(0.80)
-  p1 <- 0.1; p2 <- 0.2; r <- 4
+  p1 <- 0.1
+  p2 <- 0.2
+  r <- 4
   d <- log(p1 / 0.9) - log(p2 / 0.8)
   p_bar <- (r * p1 + p2) / (r + 1)
   V0 <- (1 / r + 1) / (p_bar * (1 - p_bar))
@@ -524,14 +702,15 @@ test_that("the log-odds pooled null is weighted by the allocation", {
   # The unweighted null the allocation-weighted one replaces.
   pb0 <- (p1 + p2) / 2
   n2_flat <- ((z_a * sqrt((1 / r + 1) / (pb0 * (1 - pb0))) + z_b * sqrt(VA)) /
-                abs(d))^2
+    abs(d))^2
   expect_gt(n2, n2_flat * 1.1)
 })
 
 test_that("equal allocation leaves the log-odds pooled null at the midpoint", {
   z_a <- qnorm(0.975)
   z_b <- qnorm(0.80)
-  p1 <- 0.1; p2 <- 0.2
+  p1 <- 0.1
+  p2 <- 0.2
   d <- log(p1 / 0.9) - log(p2 / 0.8)
   p_bar <- (p1 + p2) / 2
   V0 <- 2 / (p_bar * (1 - p_bar))
@@ -541,26 +720,44 @@ test_that("equal allocation leaves the log-odds pooled null at the midpoint", {
   res <- power_prop(p1 = p1, p2 = p2, method = "logodds")
   expect_equal(unname(res$n), n_ref, tolerance = 1e-4)
   expect_equal(res$power, 0.8, tolerance = 1e-8)
-  expect_equal(res$n, power_prop(p1 = p1, p2 = p2, ratio = 1,
-                                 method = "logodds")$n)
+  expect_equal(
+    res$n,
+    power_prop(p1 = p1, p2 = p2, ratio = 1, method = "logodds")$n
+  )
 })
 
 test_that("the log-odds power path weights the null by the realized sizes", {
   for (n in list(c(400, 100), c(150, 600), 250, c(523, 131))) {
     for (alt in c("two.sided", "one.sided")) {
-      res <- power_prop(p1 = 0.1, p2 = 0.2, n = n, power = NULL,
-                        alternative = alt, method = "logodds")
-      expect_equal(res$power,
-                   logodds_power_ref(0.1, 0.2, n, alternative = alt),
-                   tolerance = 1e-12)
+      res <- power_prop(
+        p1 = 0.1,
+        p2 = 0.2,
+        n = n,
+        power = NULL,
+        alternative = alt,
+        method = "logodds"
+      )
+      expect_equal(
+        res$power,
+        logodds_power_ref(0.1, 0.2, n, alternative = alt),
+        tolerance = 1e-12
+      )
     }
   }
-  res <- power_prop(p1 = 0.12, p2 = 0.2, n = c(800, 200), power = NULL,
-                    deff = 1.6, alpha = 0.10, method = "logodds")
-  expect_equal(res$power,
-               logodds_power_ref(0.12, 0.2, c(800, 200), alpha = 0.10,
-                                 deff = 1.6),
-               tolerance = 1e-12)
+  res <- power_prop(
+    p1 = 0.12,
+    p2 = 0.2,
+    n = c(800, 200),
+    power = NULL,
+    deff = 1.6,
+    alpha = 0.10,
+    method = "logodds"
+  )
+  expect_equal(
+    res$power,
+    logodds_power_ref(0.12, 0.2, c(800, 200), alpha = 0.10, deff = 1.6),
+    tolerance = 1e-12
+  )
 })
 
 test_that("log-odds sizing inverts to its target power at any allocation", {
@@ -568,74 +765,151 @@ test_that("log-odds sizing inverts to its target power at any allocation", {
     for (target in c(0.8, 0.9)) {
       # One-sided, where the closed form and the power formula are the same
       # equation and the inversion is exact.
-      res <- power_prop(p1 = 0.1, p2 = 0.2, ratio = r, power = target,
-                        alternative = "one.sided", method = "logodds")
-      back <- power_prop(p1 = 0.1, p2 = 0.2, n = res$n, power = NULL,
-                         alternative = "one.sided", method = "logodds")
+      res <- power_prop(
+        p1 = 0.1,
+        p2 = 0.2,
+        ratio = r,
+        power = target,
+        alternative = "one.sided",
+        method = "logodds"
+      )
+      back <- power_prop(
+        p1 = 0.1,
+        p2 = 0.2,
+        n = res$n,
+        power = NULL,
+        alternative = "one.sided",
+        method = "logodds"
+      )
       expect_equal(back$power, target, tolerance = 1e-10)
-      expect_equal(logodds_power_ref(0.1, 0.2, res$n,
-                                     alternative = "one.sided"),
-                   target, tolerance = 1e-10)
+      expect_equal(
+        logodds_power_ref(0.1, 0.2, res$n, alternative = "one.sided"),
+        target,
+        tolerance = 1e-10
+      )
 
       # Two-sided sizing numerically includes the far tail.
-      res2 <- power_prop(p1 = 0.1, p2 = 0.2, ratio = r, power = target,
-                         method = "logodds")
-      back2 <- power_prop(p1 = 0.1, p2 = 0.2, n = res2$n, power = NULL,
-                          method = "logodds")
+      res2 <- power_prop(
+        p1 = 0.1,
+        p2 = 0.2,
+        ratio = r,
+        power = target,
+        method = "logodds"
+      )
+      back2 <- power_prop(
+        p1 = 0.1,
+        p2 = 0.2,
+        n = res2$n,
+        power = NULL,
+        method = "logodds"
+      )
       expect_equal(back2$power, target, tolerance = 1e-8)
-      expect_equal(logodds_power_ref(0.1, 0.2, res2$n), back2$power,
-                   tolerance = 1e-12)
+      expect_equal(
+        logodds_power_ref(0.1, 0.2, res2$n),
+        back2$power,
+        tolerance = 1e-12
+      )
     }
   }
 })
 
 test_that("the log-odds pooled null carries the finite population correction", {
   for (N in list(c(5000, 5000), c(4000, 1500))) {
-    res <- power_prop(p1 = 0.1, p2 = 0.2, ratio = 4, N = N,
-                      method = "logodds")
-    back <- power_prop(p1 = 0.1, p2 = 0.2, n = res$n, N = N, power = NULL,
-                       method = "logodds")
+    res <- power_prop(p1 = 0.1, p2 = 0.2, ratio = 4, N = N, method = "logodds")
+    back <- power_prop(
+      p1 = 0.1,
+      p2 = 0.2,
+      n = res$n,
+      N = N,
+      power = NULL,
+      method = "logodds"
+    )
     expect_equal(back$power, 0.80, tolerance = 1e-6)
-    expect_equal(logodds_power_ref(0.1, 0.2, res$n, N = N), 0.80,
-                 tolerance = 1e-6)
+    expect_equal(
+      logodds_power_ref(0.1, 0.2, res$n, N = N),
+      0.80,
+      tolerance = 1e-6
+    )
     # a finite population is easier than an infinite one
     inf_n <- power_prop(p1 = 0.1, p2 = 0.2, ratio = 4, method = "logodds")$n
     expect_lt(res$n[[2]], inf_n[[2]])
   }
-  res <- power_prop(p1 = 0.1, p2 = 0.2, n = c(1200, 300), N = c(3000, 900),
-                    power = NULL, method = "logodds")
-  expect_equal(res$power,
-               logodds_power_ref(0.1, 0.2, c(1200, 300), N = c(3000, 900)),
-               tolerance = 1e-12)
+  res <- power_prop(
+    p1 = 0.1,
+    p2 = 0.2,
+    n = c(1200, 300),
+    N = c(3000, 900),
+    power = NULL,
+    method = "logodds"
+  )
+  expect_equal(
+    res$power,
+    logodds_power_ref(0.1, 0.2, c(1200, 300), N = c(3000, 900)),
+    tolerance = 1e-12
+  )
 })
 
 test_that("the log-odds pooled null is invariant to relabelling the groups", {
-  a <- power_prop(p1 = 0.1, p2 = 0.2, n = c(500, 125), power = NULL,
-                  method = "logodds")
-  b <- power_prop(p1 = 0.2, p2 = 0.1, n = c(125, 500), power = NULL,
-                  method = "logodds")
+  a <- power_prop(
+    p1 = 0.1,
+    p2 = 0.2,
+    n = c(500, 125),
+    power = NULL,
+    method = "logodds"
+  )
+  b <- power_prop(
+    p1 = 0.2,
+    p2 = 0.1,
+    n = c(125, 500),
+    power = NULL,
+    method = "logodds"
+  )
   expect_equal(a$power, b$power, tolerance = 1e-12)
 })
 
 ## Log-odds detectable effect past the power peak
 
 test_that("the log-odds detectable effect is found on the rise to the peak", {
-  fit <- power_prop(p1 = 0.3, n = 500, power = 0.8, method = "logodds",
-                    alternative = "one.sided")
+  fit <- power_prop(
+    p1 = 0.3,
+    n = 500,
+    power = 0.8,
+    method = "logodds",
+    alternative = "one.sided"
+  )
   expect_equal(
-    power_prop(p1 = 0.3, p2 = fit$params$p2, n = 500, power = NULL,
-               method = "logodds", alternative = "one.sided")$power,
-    0.8, tolerance = 1e-6
+    power_prop(
+      p1 = 0.3,
+      p2 = fit$params$p2,
+      n = 500,
+      power = NULL,
+      method = "logodds",
+      alternative = "one.sided"
+    )$power,
+    0.8,
+    tolerance = 1e-6
   )
   for (alternative in c("one.sided", "two.sided")) {
     for (n in c(50, 200, 1000, 5000)) {
       for (p1 in c(0.05, 0.3, 0.7)) {
-        p2 <- power_prop(p1 = p1, n = n, power = 0.8, method = "logodds",
-                         alternative = alternative)$params$p2
+        p2 <- power_prop(
+          p1 = p1,
+          n = n,
+          power = 0.8,
+          method = "logodds",
+          alternative = alternative
+        )$params$p2
         expect_equal(
-          power_prop(p1 = p1, p2 = p2, n = n, power = NULL,
-                     method = "logodds", alternative = alternative)$power,
-          0.8, tolerance = 1e-6,
+          power_prop(
+            p1 = p1,
+            p2 = p2,
+            n = n,
+            power = NULL,
+            method = "logodds",
+            alternative = alternative
+          )$power,
+          0.8,
+          tolerance = 1e-6,
           info = sprintf("%s, n %g, p1 %g", alternative, n, p1)
         )
       }
@@ -643,7 +917,8 @@ test_that("the log-odds detectable effect is found on the rise to the peak", {
   }
   expect_equal(
     power_prop(p1 = 0.3, n = 500, power = 0.8, method = "logodds")$params$p2,
-    0.2224067, tolerance = 1e-6
+    0.2224067,
+    tolerance = 1e-6
   )
 })
 
@@ -654,9 +929,17 @@ test_that("the MDE is found however close a large sample puts it", {
     for (n in c(1e17, 1e18)) {
       x <- power_prop(p1 = 0.3, n = n, power = 0.8, method = m)
       expect_lt(x$effect, 1e-8)
-      expect_equal(power_prop(p1 = 0.3, p2 = 0.3 + x$effect, n = n,
-                              power = NULL, method = m)$power, 0.8,
-                   tolerance = 1e-6)
+      expect_equal(
+        power_prop(
+          p1 = 0.3,
+          p2 = 0.3 + x$effect,
+          n = n,
+          power = NULL,
+          method = m
+        )$power,
+        0.8,
+        tolerance = 1e-6
+      )
     }
   }
 })

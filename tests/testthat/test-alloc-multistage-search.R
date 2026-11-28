@@ -2,28 +2,50 @@
 
 without_singleton_psu_warning <- function(expr) {
   withCallingHandlers(expr, warning = function(w) {
-    if (grepl("a single PSU, so no within-stratum variance", conditionMessage(w),
-              fixed = TRUE)) {
+    if (
+      grepl(
+        "a single PSU, so no within-stratum variance",
+        conditionMessage(w),
+        fixed = TRUE
+      )
+    ) {
       invokeRestart("muffleWarning")
     }
   })
 }
 
-three_stage_points <- function(fr, h, W, r, fpc, a_max = 60, t2_max = 20,
-                               t3_max = 25, lower = 1) {
-  g <- expand.grid(a = seq_len(a_max), t2 = seq_len(t2_max),
-                   t3 = seq.int(ceiling(1 / r - 1e-9), t3_max))
+three_stage_points <- function(
+  fr,
+  h,
+  W,
+  r,
+  fpc,
+  a_max = 60,
+  t2_max = 20,
+  t3_max = 25,
+  lower = 1
+) {
+  g <- expand.grid(
+    a = seq_len(a_max),
+    t2 = seq_len(t2_max),
+    t3 = seq.int(ceiling(1 / r - 1e-9), t3_max)
+  )
   n <- g$a * g$t2 * g$t3
   g <- g[n <= fr$N[h] & n >= lower, ]
   R1 <- fr$icc_1[h]
   R2 <- (1 - fr$icc_1[h]) * fr$icc_2[h]
   R3 <- (1 - fr$icc_1[h]) * (1 - fr$icc_2[h])
-  core <- W[h]^2 * fr$sd[h]^2 *
+  core <- W[h]^2 *
+    fr$sd[h]^2 *
     (R1 / g$a + R2 / (g$a * g$t2) + R3 / (g$a * g$t2 * g$t3 * r))
   infl <- R1 * g$t2 * g$t3 * r + R2 * g$t3 * r + R3
-  g$var <- if (fpc == "unit") core - W[h]^2 * fr$sd[h]^2 * infl / fr$N[h] else core
-  g$cost <- g$a * (fr$cost_1[h] + fr$cost_2[h] * g$t2 +
-                     fr$cost_3[h] * g$t2 * g$t3)
+  g$var <- if (fpc == "unit") {
+    core - W[h]^2 * fr$sd[h]^2 * infl / fr$N[h]
+  } else {
+    core
+  }
+  g$cost <- g$a *
+    (fr$cost_1[h] + fr$cost_2[h] * g$t2 + fr$cost_3[h] * g$t2 * g$t3)
   g <- g[order(g$cost, g$var), ]
   g[g$var < c(Inf, cummin(g$var)[-nrow(g)]), ]
 }
@@ -34,13 +56,17 @@ three_stage_best <- function(p1, p2, v_max = NULL, budget = NULL) {
     if (!is.null(v_max)) {
       room <- v_max - p1$var[i]
       j <- which(p2$var <= room * (1 + 1e-12))
-      if (!length(j)) next
+      if (!length(j)) {
+        next
+      }
       j <- j[1L]
       value <- p1$cost[i] + p2$cost[j]
     } else {
       room <- budget - p1$cost[i]
       j <- which(p2$cost <= room + 1e-9)
-      if (!length(j)) next
+      if (!length(j)) {
+        next
+      }
       j <- j[length(j)]
       value <- p1$var[i] + p2$var[j]
     }
@@ -50,22 +76,40 @@ three_stage_best <- function(p1, p2, v_max = NULL, budget = NULL) {
 }
 
 test_that("one stratum at three stages takes the design n_cluster() finds", {
-  frame <- data.frame(stratum = "A", N = 1e6, N_1 = 1e4, N_2 = 1e5, mean = 50,
-                      sd = 10, icc_1 = 0.05, icc_2 = 0.10, cost_1 = 500,
-                      cost_2 = 100, cost_3 = 20)
+  frame <- data.frame(
+    stratum = "A",
+    N = 1e6,
+    N_1 = 1e4,
+    N_2 = 1e5,
+    mean = 50,
+    sd = 10,
+    icc_1 = 0.05,
+    icc_2 = 0.10,
+    cost_1 = 500,
+    cost_2 = 100,
+    cost_3 = 20
+  )
   fit <- n_alloc(frame, cv = 0.03, alloc = "optimal", fpc = "none")
-  expect_equal(unname(unlist(fit$detail[c("n_1_int", "take_2_int",
-                                          "take_3_int")])), c(5, 4, 6))
+  expect_equal(
+    unname(unlist(fit$detail[c("n_1_int", "take_2_int", "take_3_int")])),
+    c(5, 4, 6)
+  )
   expect_equal(fit$operational$cost, 6900)
   expect_identical(fit$operational$status, "optimal")
 })
 
 test_that("three strata at three stages meet the cv at the searched cost", {
-  frame <- data.frame(stratum = c("A", "B", "C"), N = c(20000, 30000, 12000),
-                      sd = c(10, 14, 8), mean = c(40, 50, 45),
-                      icc_1 = c(0.05, 0.1, 0.08), icc_2 = c(0.15, 0.2, 0.1),
-                      cost_1 = c(400, 600, 300), cost_2 = c(50, 40, 60),
-                      cost_3 = c(10, 12, 8))
+  frame <- data.frame(
+    stratum = c("A", "B", "C"),
+    N = c(20000, 30000, 12000),
+    sd = c(10, 14, 8),
+    mean = c(40, 50, 45),
+    icc_1 = c(0.05, 0.1, 0.08),
+    icc_2 = c(0.15, 0.2, 0.1),
+    cost_1 = c(400, 600, 300),
+    cost_2 = c(50, 40, 60),
+    cost_3 = c(10, 12, 8)
+  )
   fit <- n_alloc(frame, cv = 0.02, alloc = "optimal")
   expect_lte(fit$operational$cv, 0.02 + 1e-8)
   expect_lte(fit$operational$cost, 22700)
@@ -80,10 +124,14 @@ test_that("the three-stage whole design matches enumeration over two strata", {
     fpc <- if (i %% 2) "unit" else "none"
     r <- if (i %% 3 == 0) 0.8 else 1
     fr <- data.frame(
-      stratum = c("A", "B"), N = round(runif(2, 5000, 50000)),
-      sd = runif(2, 5, 20), mean = runif(2, 30, 60),
-      icc_1 = runif(2, 0.02, 0.15), icc_2 = runif(2, 0.05, 0.3),
-      cost_1 = runif(2, 100, 800), cost_2 = runif(2, 10, 80),
+      stratum = c("A", "B"),
+      N = round(runif(2, 5000, 50000)),
+      sd = runif(2, 5, 20),
+      mean = runif(2, 30, 60),
+      icc_1 = runif(2, 0.02, 0.15),
+      icc_2 = runif(2, 0.05, 0.3),
+      cost_1 = runif(2, 100, 800),
+      cost_2 = runif(2, 10, 80),
       cost_3 = runif(2, 2, 20)
     )
     W <- fr$N / sum(fr$N)
@@ -96,8 +144,12 @@ test_that("the three-stage whole design matches enumeration over two strata", {
     p1 <- three_stage_points(fr, 1, W, r, fpc, lower = fit$detail$.lower[1])
     p2 <- three_stage_points(fr, 2, W, r, fpc, lower = fit$detail$.lower[2])
     best <- three_stage_best(p1, p2, v_max = (cv * ybar)^2)
-    expect_equal(fit$operational$cost, best$value, tolerance = 1e-9,
-                 info = info)
+    expect_equal(
+      fit$operational$cost,
+      best$value,
+      tolerance = 1e-9,
+      info = info
+    )
     expect_identical(fit$operational$status, "optimal", info = info)
 
     budget <- fit$operational$cost * runif(1, 0.7, 1.1)
@@ -105,8 +157,12 @@ test_that("the three-stage whole design matches enumeration over two strata", {
       n_alloc(fr, budget = budget, alloc = "optimal", fpc = fpc, resp_rate = r)
     )
     best_b <- three_stage_best(p1, p2, budget = budget)
-    expect_equal((fb$operational$cv * ybar)^2, best_b$value,
-                 tolerance = 1e-9, info = info)
+    expect_equal(
+      (fb$operational$cv * ybar)^2,
+      best_b$value,
+      tolerance = 1e-9,
+      info = info
+    )
     expect_lte(fb$operational$cost, budget + 1e-8)
     checked <- checked + 1L
   }
@@ -114,13 +170,23 @@ test_that("the three-stage whole design matches enumeration over two strata", {
 })
 
 test_that("a node limit at three stages is reported", {
-  frame <- data.frame(stratum = c("A", "B", "C"), N = c(20000, 30000, 12000),
-                      sd = c(10, 14, 8), mean = c(40, 50, 45),
-                      icc_1 = c(0.05, 0.1, 0.08), icc_2 = c(0.15, 0.2, 0.1),
-                      cost_1 = c(400, 600, 300), cost_2 = c(50, 40, 60),
-                      cost_3 = c(10, 12, 8))
-  fit <- n_alloc(frame, cv = 0.01, alloc = "optimal",
-                 control = list(max_nodes = 1))
+  frame <- data.frame(
+    stratum = c("A", "B", "C"),
+    N = c(20000, 30000, 12000),
+    sd = c(10, 14, 8),
+    mean = c(40, 50, 45),
+    icc_1 = c(0.05, 0.1, 0.08),
+    icc_2 = c(0.15, 0.2, 0.1),
+    cost_1 = c(400, 600, 300),
+    cost_2 = c(50, 40, 60),
+    cost_3 = c(10, 12, 8)
+  )
+  fit <- n_alloc(
+    frame,
+    cv = 0.01,
+    alloc = "optimal",
+    control = list(max_nodes = 1)
+  )
   expect_identical(fit$operational$status, "limit")
   expect_lte(fit$operational$cv, 0.01 + 1e-8)
 })
@@ -131,16 +197,33 @@ four_stage_points <- function(fr, h, W, r, fpc, lower) {
   n <- g$a * t2 * g$t3 * g$t4
   g <- g[n <= fr$N[h] & n >= lower, ]
   icc <- c(fr$icc_1[h], fr$icc_2[h], fr$icc_3[h])
-  R <- c(icc[1], (1 - icc[1]) * icc[2], (1 - icc[1]) * (1 - icc[2]) * icc[3],
-         prod(1 - icc))
-  core <- R[1] / g$a + R[2] / (g$a * t2) + R[3] / (g$a * t2 * g$t3) +
+  R <- c(
+    icc[1],
+    (1 - icc[1]) * icc[2],
+    (1 - icc[1]) * (1 - icc[2]) * icc[3],
+    prod(1 - icc)
+  )
+  core <- R[1] /
+    g$a +
+    R[2] / (g$a * t2) +
+    R[3] / (g$a * t2 * g$t3) +
     R[4] / (g$a * t2 * g$t3 * g$t4 * r)
-  infl <- R[1] * t2 * g$t3 * g$t4 * r + R[2] * g$t3 * g$t4 * r +
-    R[3] * g$t4 * r + R[4]
-  g$var <- W[h]^2 * fr$sd[h]^2 *
+  infl <- R[1] *
+    t2 *
+    g$t3 *
+    g$t4 *
+    r +
+    R[2] * g$t3 * g$t4 * r +
+    R[3] * g$t4 * r +
+    R[4]
+  g$var <- W[h]^2 *
+    fr$sd[h]^2 *
     (core - if (fpc == "unit") infl / fr$N[h] else 0)
-  g$cost <- g$a * (fr$cost_1[h] + fr$cost_2[h] * t2 +
-                     fr$cost_3[h] * t2 * g$t3 + fr$cost_4[h] * t2 * g$t3 * g$t4)
+  g$cost <- g$a *
+    (fr$cost_1[h] +
+      fr$cost_2[h] * t2 +
+      fr$cost_3[h] * t2 * g$t3 +
+      fr$cost_4[h] * t2 * g$t3 * g$t4)
   g <- g[order(g$cost, g$var), ]
   g[g$var < c(Inf, cummin(g$var)[-nrow(g)]), ]
 }
@@ -151,12 +234,19 @@ test_that("four-stage whole designs with a fixed take match enumeration", {
     fpc <- if (i %% 2) "unit" else "none"
     r <- if (i <= 3) 0.75 else 1
     fr <- data.frame(
-      stratum = c("A", "B"), region = c("N", "S"),
-      N = round(runif(2, 20000, 60000)), sd = runif(2, 5, 20),
-      mean = runif(2, 30, 60), icc_1 = runif(2, 0.02, 0.1),
-      icc_2 = runif(2, 0.05, 0.2), icc_3 = runif(2, 0.05, 0.2), take_2 = 3,
-      cost_1 = runif(2, 300, 900), cost_2 = runif(2, 40, 120),
-      cost_3 = runif(2, 10, 40), cost_4 = runif(2, 2, 10)
+      stratum = c("A", "B"),
+      region = c("N", "S"),
+      N = round(runif(2, 20000, 60000)),
+      sd = runif(2, 5, 20),
+      mean = runif(2, 30, 60),
+      icc_1 = runif(2, 0.02, 0.1),
+      icc_2 = runif(2, 0.05, 0.2),
+      icc_3 = runif(2, 0.05, 0.2),
+      take_2 = 3,
+      cost_1 = runif(2, 300, 900),
+      cost_2 = runif(2, 40, 120),
+      cost_3 = runif(2, 10, 40),
+      cost_4 = runif(2, 2, 10)
     )
     W <- fr$N / sum(fr$N)
     ybar <- sum(W * fr$mean)
@@ -168,13 +258,23 @@ test_that("four-stage whole designs with a fixed take match enumeration", {
     p1 <- four_stage_points(fr, 1, W, r, fpc, fit$detail$.lower[1])
     p2 <- four_stage_points(fr, 2, W, r, fpc, fit$detail$.lower[2])
     best <- three_stage_best(p1, p2, v_max = (cv * ybar)^2)
-    expect_equal(fit$operational$cost, best$value, tolerance = 1e-9,
-                 info = info)
+    expect_equal(
+      fit$operational$cost,
+      best$value,
+      tolerance = 1e-9,
+      info = info
+    )
     expect_true(all(fit$detail$take_2_int == 3))
 
     dom <- without_singleton_psu_warning(
-      n_alloc(fr, cv = cv, alloc = "optimal", fpc = fpc, resp_rate = r,
-              domains = "region")
+      n_alloc(
+        fr,
+        cv = cv,
+        alloc = "optimal",
+        fpc = fpc,
+        resp_rate = r,
+        domains = "region"
+      )
     )
     expect_identical(dom$operational$status, "optimal", info = info)
     for (h in 1:2) {
@@ -182,34 +282,55 @@ test_that("four-stage whole designs with a fixed take match enumeration", {
       Wd[h] <- 1
       ph <- four_stage_points(fr, h, Wd, r, fpc, dom$detail$.lower[h])
       ok <- ph$var <= (cv * fr$mean[h])^2 * (1 + 1e-12)
-      expect_equal(dom$detail$n_1_int[h] *
-                     (fr$cost_1[h] + fr$cost_2[h] * 3 +
-                        fr$cost_3[h] * 3 * dom$detail$take_3_int[h] +
-                        fr$cost_4[h] * 3 * dom$detail$take_3_int[h] *
-                          dom$detail$take_4_int[h]),
-                   min(ph$cost[ok]), tolerance = 1e-9, info = info)
+      expect_equal(
+        dom$detail$n_1_int[h] *
+          (fr$cost_1[h] +
+            fr$cost_2[h] * 3 +
+            fr$cost_3[h] * 3 * dom$detail$take_3_int[h] +
+            fr$cost_4[h] *
+              3 *
+              dom$detail$take_3_int[h] *
+              dom$detail$take_4_int[h]),
+        min(ph$cost[ok]),
+        tolerance = 1e-9,
+        info = info
+      )
     }
   }
 })
 
 test_that("fixed n under proportional allocation keeps its total at three stages", {
-  frame <- data.frame(stratum = c("A", "B", "C"), N = c(20000, 30000, 12000),
-                      sd = c(10, 14, 8), mean = c(40, 50, 45),
-                      icc_1 = c(0.05, 0.1, 0.08), icc_2 = c(0.15, 0.2, 0.1),
-                      cost_1 = c(400, 600, 300), cost_2 = c(50, 40, 60),
-                      cost_3 = c(10, 12, 8))
+  frame <- data.frame(
+    stratum = c("A", "B", "C"),
+    N = c(20000, 30000, 12000),
+    sd = c(10, 14, 8),
+    mean = c(40, 50, 45),
+    icc_1 = c(0.05, 0.1, 0.08),
+    icc_2 = c(0.15, 0.2, 0.1),
+    cost_1 = c(400, 600, 300),
+    cost_2 = c(50, 40, 60),
+    cost_3 = c(10, 12, 8)
+  )
   fit <- n_alloc(frame, n = 600, alloc = "proportional")
-  expect_lte(abs(sum(fit$detail$n_int) - 600),
-             max(fit$detail$take_2_int * fit$detail$take_3_int) / 2)
+  expect_lte(
+    abs(sum(fit$detail$n_int) - 600),
+    max(fit$detail$take_2_int * fit$detail$take_3_int) / 2
+  )
   expect_null(fit$operational$status)
 })
 
 test_that("a three-stage design with too many states keeps the greedy one, labelled", {
-  frame <- data.frame(stratum = c("A", "B", "C"), N = c(20000, 30000, 12000),
-                      sd = c(10, 14, 8), mean = c(40, 50, 45),
-                      icc_1 = c(0.05, 0.1, 0.08), icc_2 = c(0.15, 0.2, 0.1),
-                      cost_1 = c(400, 600, 300), cost_2 = c(50, 40, 60),
-                      cost_3 = c(10, 12, 8))
+  frame <- data.frame(
+    stratum = c("A", "B", "C"),
+    N = c(20000, 30000, 12000),
+    sd = c(10, 14, 8),
+    mean = c(40, 50, 45),
+    icc_1 = c(0.05, 0.1, 0.08),
+    icc_2 = c(0.15, 0.2, 0.1),
+    cost_1 = c(400, 600, 300),
+    cost_2 = c(50, 40, 60),
+    cost_3 = c(10, 12, 8)
+  )
   local_mocked_bindings(
     .alloc_whole_cluster_multistage = function(...) {
       list(status = "heuristic", reason = "listing")
@@ -221,7 +342,10 @@ test_that("a three-stage design with too many states keeps the greedy one, label
   )
   expect_identical(fit$operational$status, "heuristic")
   expect_lte(fit$operational$cv, 0.02 + 1e-8)
-  expect_output(print(fit), "search: not run \\(too many take vectors to list\\)")
+  expect_output(
+    print(fit),
+    "search: not run \\(too many take vectors to list\\)"
+  )
 })
 
 ## Whole designs under binding size floors and stage caps
@@ -229,22 +353,31 @@ test_that("a three-stage design with too many states keeps the greedy one, label
 ## Oracle (rung 2): every PSU count and take within the stage caps, priced
 ## from the definition of the multistage variance and cost.
 floor_points <- function(fr, h, S, r, fpc, lower, W) {
-  Ns <- c(vapply(seq_len(S - 1L), function(s) fr[[paste0("N_", s)]][h], 1),
-          fr$N[h])
+  Ns <- c(
+    vapply(seq_len(S - 1L), function(s) fr[[paste0("N_", s)]][h], 1),
+    fr$N[h]
+  )
   caps <- c(Ns[1L], Ns[-1L] / Ns[-S])
   ranges <- lapply(seq_len(S), function(s) {
     fixed <- if (s > 1L) fr[[paste0("take_", s)]] else NULL
-    if (!is.null(fixed) && !is.na(fixed[h])) return(fixed[h])
+    if (!is.null(fixed) && !is.na(fixed[h])) {
+      return(fixed[h])
+    }
     from <- if (s == S) ceiling(1 / r - 1e-9) else 1
-    if (from > floor(caps[s] + 1e-9)) integer(0) else
+    if (from > floor(caps[s] + 1e-9)) {
+      integer(0)
+    } else {
       seq.int(from, floor(caps[s] + 1e-9))
+    }
   })
   z <- as.matrix(expand.grid(ranges))
   p <- matrix(t(apply(z, 1L, cumprod)), ncol = S)
   ok <- p[, S] >= lower & p[, S] <= fr$N[h]
   z <- z[ok, , drop = FALSE]
   p <- p[ok, , drop = FALSE]
-  if (!nrow(z)) return(data.frame(cost = numeric(0), var = numeric(0)))
+  if (!nrow(z)) {
+    return(data.frame(cost = numeric(0), var = numeric(0)))
+  }
   icc <- vapply(seq_len(S - 1L), function(s) fr[[paste0("icc_", s)]][h], 1)
   R <- c(icc, 1) * cumprod(c(1, 1 - icc))
   eff <- p
@@ -255,9 +388,19 @@ floor_points <- function(fr, h, S, r, fpc, lower, W) {
     term <- term * (1 - sweep(z * rr, 2L, caps, "/"))
   }
   v <- rowSums(term) * W[h]^2 * fr$sd[h]^2
-  if (fpc == "unit") v <- v * (1 - eff[, S] / fr$N[h])
-  cost <- drop(p %*% vapply(seq_len(S), function(s)
-    fr[[paste0("cost_", s)]][h], 1))
+  if (fpc == "unit") {
+    v <- v * (1 - eff[, S] / fr$N[h])
+  }
+  cost <- drop(
+    p %*%
+      vapply(
+        seq_len(S),
+        function(s) {
+          fr[[paste0("cost_", s)]][h]
+        },
+        1
+      )
+  )
   data.frame(cost = cost, var = v)
 }
 
@@ -276,18 +419,37 @@ floor_best <- function(pts, budget = NULL, v_max = NULL) {
 }
 
 test_that("a size floor does not refuse a budget that other takes fund", {
-  f <- data.frame(stratum = "A", N = 120, N_1 = 6, N_2 = 24, mean = 10,
-                  sd = 2, icc_1 = .1, icc_2 = .1, cost_1 = 100, cost_2 = 1,
-                  cost_3 = 1)
+  f <- data.frame(
+    stratum = "A",
+    N = 120,
+    N_1 = 6,
+    N_2 = 24,
+    mean = 10,
+    sd = 2,
+    icc_1 = .1,
+    icc_2 = .1,
+    cost_1 = 100,
+    cost_2 = 1,
+    cost_3 = 1
+  )
   for (budget in c(120, 115)) {
     expect_warning(
-      fit <- n_alloc(f, budget = budget, min_n_stratum = 10,
-                     alloc = "optimal", fpc = "none"),
+      fit <- n_alloc(
+        f,
+        budget = budget,
+        min_n_stratum = 10,
+        alloc = "optimal",
+        fpc = "none"
+      ),
       "holds a single PSU"
     )
     pts <- list(floor_points(f, 1, 3, 1, "none", 10, 1))
-    expect_equal((fit$operational$cv * 10)^2, floor_best(pts, budget),
-                 tolerance = 1e-9, info = budget)
+    expect_equal(
+      (fit$operational$cv * 10)^2,
+      floor_best(pts, budget),
+      tolerance = 1e-9,
+      info = budget
+    )
     expect_identical(fit$operational$status, "optimal")
     expect_lte(fit$operational$cost, budget)
     expect_gte(fit$operational$n, 10)
@@ -296,22 +458,35 @@ test_that("a size floor does not refuse a budget that other takes fund", {
 
 test_that("a floored four-stage optimum is not certified below the enumeration", {
   f4 <- data.frame(
-    stratum = c("A", "B"), N = c(180, 96), N_1 = c(5, 6),
-    N_2 = c(15, 12), N_3 = c(60, 24), mean = c(17, 15), sd = c(4, 9),
+    stratum = c("A", "B"),
+    N = c(180, 96),
+    N_1 = c(5, 6),
+    N_2 = c(15, 12),
+    N_3 = c(60, 24),
+    mean = c(17, 15),
+    sd = c(4, 9),
     icc_1 = c(.243364150484558, .302603007026482),
     icc_2 = c(.289602816966362, .110131041507702),
     icc_3 = c(.269387253315654, .091465327376500),
-    cost_1 = c(51, 54), cost_2 = c(17, 1), cost_3 = c(13, 8),
+    cost_1 = c(51, 54),
+    cost_2 = c(17, 1),
+    cost_3 = c(13, 8),
     cost_4 = c(8, 8)
   )
   W <- f4$N / sum(f4$N)
-  pts <- lapply(1:2, function(h)
-    floor_points(f4, h, 4, .8, "none", c(10, 15)[h], W))
+  pts <- lapply(1:2, function(h) {
+    floor_points(f4, h, 4, .8, "none", c(10, 15)[h], W)
+  })
   best <- floor_best(pts, budget = 1186)
   expect_equal(best, 1.886599, tolerance = 1e-6)
-  z <- suppressWarnings(n_alloc(f4, budget = 1186, min_n_stratum = c(10, 15),
-                                alloc = "optimal", fpc = "none",
-                                resp_rate = .8))
+  z <- suppressWarnings(n_alloc(
+    f4,
+    budget = 1186,
+    min_n_stratum = c(10, 15),
+    alloc = "optimal",
+    fpc = "none",
+    resp_rate = .8
+  ))
   expect_equal(z$operational$se^2, best, tolerance = 1e-9)
   expect_identical(z$optimization$search$status, "optimal")
   expect_lte(z$operational$cost, 1186)
@@ -319,9 +494,19 @@ test_that("a floored four-stage optimum is not certified below the enumeration",
 
 test_that("a target at the variance floor is met, not refused", {
   frame <- data.frame(
-    stratum = "A", N = 16, N_1 = 4, N_2 = 8, mean = 1, sd = 1,
-    icc_1 = .25, icc_2 = 2 / 3, take_2 = 2, take_3 = 2,
-    cost_1 = 5, cost_2 = 2, cost_3 = 1
+    stratum = "A",
+    N = 16,
+    N_1 = 4,
+    N_2 = 8,
+    mean = 1,
+    sd = 1,
+    icc_1 = .25,
+    icc_2 = 2 / 3,
+    take_2 = 2,
+    take_3 = 2,
+    cost_1 = 5,
+    cost_2 = 2,
+    cost_3 = 1
   )
   expect_no_warning(
     fit <- n_alloc(frame, cv = .375, alloc = "optimal", fpc = "none")
@@ -341,12 +526,18 @@ floor_fixture <- function(i) {
   H <- if (i %% 4 < 2) 1 else 2
   fpc <- c("none", "unit", "stage")[(i - 1) %% 3 + 1]
   r <- sample(c(.6, .8, 1), 1)
-  cap <- cbind(sample(3:6, H, TRUE),
-               matrix(sample(2:4, H * (S - 2), TRUE), H),
-               sample(2:5, H, TRUE))
+  cap <- cbind(
+    sample(3:6, H, TRUE),
+    matrix(sample(2:4, H * (S - 2), TRUE), H),
+    sample(2:5, H, TRUE)
+  )
   pop <- t(apply(cap, 1, cumprod))
-  fr <- data.frame(stratum = LETTERS[1:H], N = pop[, S],
-                   mean = sample(10:25, H, TRUE), sd = sample(2:10, H, TRUE))
+  fr <- data.frame(
+    stratum = LETTERS[1:H],
+    N = pop[, S],
+    mean = sample(10:25, H, TRUE),
+    sd = sample(2:10, H, TRUE)
+  )
   costs <- c(sample(20:100, H, TRUE), sample(1:18, H * (S - 1), TRUE))
   for (j in 1:S) {
     fr[[paste0("cost_", j)]] <- costs[(j - 1) * H + 1:H]
@@ -355,9 +546,10 @@ floor_fixture <- function(i) {
       fr[[paste0("icc_", j)]] <- runif(H, .05, .5)
     }
   }
-  if (i %% 5 == 0) fr$take_2 <- 2
-  list(fr = fr, S = S, H = H, fpc = fpc, r = r,
-       floor = sample(8:15, H, TRUE))
+  if (i %% 5 == 0) {
+    fr$take_2 <- 2
+  }
+  list(fr = fr, S = S, H = H, fpc = fpc, r = r, floor = sample(8:15, H, TRUE))
 }
 
 test_that("floored whole designs match enumeration at three and four stages", {
@@ -368,9 +560,12 @@ test_that("floored whole designs match enumeration at three and four stages", {
     fr <- x$fr
     W <- fr$N / sum(fr$N)
     mu <- sum(W * fr$mean)
-    pts <- lapply(seq_len(x$H), function(h)
-      floor_points(fr, h, x$S, x$r, x$fpc, x$floor[h], W))
-    if (any(vapply(pts, nrow, 1L) == 0L)) next
+    pts <- lapply(seq_len(x$H), function(h) {
+      floor_points(fr, h, x$S, x$r, x$fpc, x$floor[h], W)
+    })
+    if (any(vapply(pts, nrow, 1L) == 0L)) {
+      next
+    }
     cst <- pts[[1]]$cost
     var <- pts[[1]]$var
     if (x$H == 2) {
@@ -381,23 +576,44 @@ test_that("floored whole designs match enumeration at three and four stages", {
     v_t <- min(var) + .33 * (max(var) - min(var))
     for (mode in c("budget", "cv")) {
       id <- paste(i, mode)
-      args <- c(list(frame = fr, alloc = "optimal", fpc = x$fpc,
-                     resp_rate = x$r, min_n_stratum = x$floor),
-                if (mode == "budget") list(budget = budget) else
-                  list(cv = sqrt(v_t) / mu))
-      fit <- tryCatch(suppressWarnings(do.call(n_alloc, args)),
-                      error = function(e) e)
+      args <- c(
+        list(
+          frame = fr,
+          alloc = "optimal",
+          fpc = x$fpc,
+          resp_rate = x$r,
+          min_n_stratum = x$floor
+        ),
+        if (mode == "budget") {
+          list(budget = budget)
+        } else {
+          list(cv = sqrt(v_t) / mu)
+        }
+      )
+      fit <- tryCatch(
+        suppressWarnings(do.call(n_alloc, args)),
+        error = function(e) e
+      )
       expect_false(inherits(fit, "error"), info = id)
-      if (inherits(fit, "error")) next
+      if (inherits(fit, "error")) {
+        next
+      }
       if (mode == "budget") {
-        expect_equal((fit$operational$cv * mu)^2,
-                     floor_best(pts, budget = budget), tolerance = 1e-9,
-                     info = id)
+        expect_equal(
+          (fit$operational$cv * mu)^2,
+          floor_best(pts, budget = budget),
+          tolerance = 1e-9,
+          info = id
+        )
         expect_lte(fit$operational$cost, budget)
         expect_lte(fit$params$achieved$cost, budget * (1 + 1e-8))
       } else {
-        expect_equal(fit$operational$cost, floor_best(pts, v_max = v_t),
-                     tolerance = 1e-9, info = id)
+        expect_equal(
+          fit$operational$cost,
+          floor_best(pts, v_max = v_t),
+          tolerance = 1e-9,
+          info = id
+        )
       }
       expect_identical(fit$operational$status, "optimal", info = id)
       expect_true(all(fit$detail$n_int >= x$floor), info = id)
@@ -408,20 +624,34 @@ test_that("floored whole designs match enumeration at three and four stages", {
 })
 
 test_that("a budget below the cheapest whole design names its cost", {
-  f <- data.frame(stratum = "A", N = 120, N_1 = 6, N_2 = 24, mean = 10,
-                  sd = 2, icc_1 = .1, icc_2 = .1, cost_1 = 100, cost_2 = 1,
-                  cost_3 = 1)
+  f <- data.frame(
+    stratum = "A",
+    N = 120,
+    N_1 = 6,
+    N_2 = 24,
+    mean = 10,
+    sd = 2,
+    icc_1 = .1,
+    icc_2 = .1,
+    cost_1 = 100,
+    cost_2 = 1,
+    cost_3 = 1
+  )
   run <- function(budget) {
-    suppressWarnings(n_alloc(f, budget = budget, min_n_stratum = 10,
-                             alloc = "optimal", fpc = "none"))
+    suppressWarnings(n_alloc(
+      f,
+      budget = budget,
+      min_n_stratum = 10,
+      alloc = "optimal",
+      fpc = "none"
+    ))
   }
   # Enumeration gives 1 x 2 x 5 at 100 + 2 + 10 = 112 as the cheapest
   # design with 10 units.
   pts <- list(floor_points(f, 1, 3, 1, "none", 10, 1))
   expect_identical(min(pts[[1]]$cost), 112)
   for (budget in c(101, 111)) {
-    expect_error(run(budget), "(minimum whole-design cost = 112)",
-                 fixed = TRUE)
+    expect_error(run(budget), "(minimum whole-design cost = 112)", fixed = TRUE)
   }
   expect_identical(run(112)$operational$cost, 112)
 })
@@ -434,16 +664,26 @@ test_that("every refused budget is one that enumeration cannot fund", {
     fr <- x$fr
     W <- fr$N / sum(fr$N)
     mu <- sum(W * fr$mean)
-    pts <- lapply(seq_len(x$H), function(h)
-      floor_points(fr, h, x$S, x$r, x$fpc, x$floor[h], W))
-    if (any(vapply(pts, nrow, 1L) == 0L)) next
+    pts <- lapply(seq_len(x$H), function(h) {
+      floor_points(fr, h, x$S, x$r, x$fpc, x$floor[h], W)
+    })
+    if (any(vapply(pts, nrow, 1L) == 0L)) {
+      next
+    }
     cst <- pts[[1]]$cost
-    if (x$H == 2) cst <- outer(cst, pts[[2]]$cost, "+")
+    if (x$H == 2) {
+      cst <- outer(cst, pts[[2]]$cost, "+")
+    }
     cheapest <- min(cst)
     run <- function(budget) {
-      suppressWarnings(n_alloc(fr, budget = budget, alloc = "optimal",
-                               fpc = x$fpc, resp_rate = x$r,
-                               min_n_stratum = x$floor))
+      suppressWarnings(n_alloc(
+        fr,
+        budget = budget,
+        alloc = "optimal",
+        fpc = x$fpc,
+        resp_rate = x$r,
+        min_n_stratum = x$floor
+      ))
     }
     id <- paste("fixture", i)
     err <- tryCatch(run(cheapest * (1 - 1e-7)), error = function(e) e)
@@ -452,31 +692,50 @@ test_that("every refused budget is one that enumeration cannot fund", {
     # The integer pre-check refuses first when its weaker bound already
     # exceeds the budget. Otherwise the search states the cheapest design.
     if (grepl("whole-design cost", msg, fixed = TRUE)) {
-      stated <- as.numeric(sub(".*minimum whole-design cost = ([0-9.]+)\\).*",
-                               "\\1", msg))
+      stated <- as.numeric(sub(
+        ".*minimum whole-design cost = ([0-9.]+)\\).*",
+        "\\1",
+        msg
+      ))
       expect_equal(stated, cheapest, tolerance = 1e-7, info = id)
       checked <- c(checked, i)
     } else {
-      expect_match(msg, "cannot fund the integer lower bounds", fixed = TRUE,
-                   info = id)
+      expect_match(
+        msg,
+        "cannot fund the integer lower bounds",
+        fixed = TRUE,
+        info = id
+      )
     }
     # A budget at the cheapest design, or inside the comparison margin,
     # funds it.
     for (budget in c(cheapest * (1 - 5e-10), cheapest)) {
       fit <- run(budget)
-      expect_equal((fit$operational$cv * mu)^2,
-                   floor_best(pts, budget = budget), tolerance = 1e-9,
-                   info = id)
+      expect_equal(
+        (fit$operational$cv * mu)^2,
+        floor_best(pts, budget = budget),
+        tolerance = 1e-9,
+        info = id
+      )
     }
   }
   expect_identical(checked, c(1L, 11L, 13L, 14L, 15L, 16L, 19L, 21L, 23L, 33L))
 })
 
 test_that("target pruning keeps a feasible design at the decimal cost cap", {
-  frame <- data.frame(stratum = c("A", "B"), N = 48, N_1 = 3, N_2 = 12,
-                      mean = 10, sd = 2, icc_1 = c(.1, .2), icc_2 = c(.15, .2),
-                      cost_1 = c(999, .1), cost_2 = c(.15, .02),
-                      cost_3 = c(.01, .004))
+  frame <- data.frame(
+    stratum = c("A", "B"),
+    N = 48,
+    N_1 = 3,
+    N_2 = 12,
+    mean = 10,
+    sd = 2,
+    icc_1 = c(.1, .2),
+    icc_2 = c(.15, .2),
+    cost_1 = c(999, .1),
+    cost_2 = c(.15, .02),
+    cost_3 = c(.01, .004)
+  )
   cv <- 0.03925
   points <- lapply(1:2, function(h) {
     floor_points(frame, h, 3, 1, "none", 1, c(0.5, 0.5))
@@ -494,10 +753,18 @@ test_that("target pruning keeps a feasible design at the decimal cost cap", {
 })
 
 test_that("a Neyman search counts final-stage units regardless of stage costs", {
-  frame <- data.frame(stratum = c("A", "B"), N = c(120, 180),
-                      N_1 = c(3, 5), N_2 = c(12, 15),
-                      mean = c(10, 12), sd = c(2, 4), icc_1 = c(.1, .2),
-                      icc_2 = c(.15, .2), take_2 = c(2, 3), take_3 = c(3, 4))
+  frame <- data.frame(
+    stratum = c("A", "B"),
+    N = c(120, 180),
+    N_1 = c(3, 5),
+    N_2 = c(12, 15),
+    mean = c(10, 12),
+    sd = c(2, 4),
+    icc_1 = c(.1, .2),
+    icc_2 = c(.15, .2),
+    take_2 = c(2, 3),
+    take_3 = c(3, 4)
+  )
   for (scale in c(0, 1e-5, 1)) {
     priced <- frame
     if (scale > 0) {
@@ -515,10 +782,19 @@ test_that("a Neyman search counts final-stage units regardless of stage costs", 
 })
 
 test_that("a Neyman incumbent holds the rounded takes used in its search", {
-  frame <- data.frame(stratum = c("A", "B"), N = 48, N_1 = 3, N_2 = 12,
-                      mean = 10, sd = 2, icc_1 = c(.204, .034), icc_2 = .035,
-                      cost_1 = c(1.95, 1.38), cost_2 = c(3.93, 1.27),
-                      cost_3 = c(1.69, .28))
+  frame <- data.frame(
+    stratum = c("A", "B"),
+    N = 48,
+    N_1 = 3,
+    N_2 = 12,
+    mean = 10,
+    sd = 2,
+    icc_1 = c(.204, .034),
+    icc_2 = .035,
+    cost_1 = c(1.95, 1.38),
+    cost_2 = c(3.93, 1.27),
+    cost_3 = c(1.69, .28)
+  )
   expect_warning(
     fit <- n_alloc(frame, cv = 0.0566, alloc = "neyman", fpc = "none"),
     "cost-optimal take_2 is below 1 expected response"
@@ -532,9 +808,18 @@ test_that("a Neyman incumbent holds the rounded takes used in its search", {
 
 test_that("an empty frontier preserves a validated design with an incomplete search", {
   expect_identical(.ms_frontier(list(P = 1), 2, 1), integer(0))
-  frame <- data.frame(stratum = c("A", "B"), N = 48, N_1 = 3, N_2 = 12,
-                      mean = 10, sd = 2, icc_1 = c(.1, .2), icc_2 = c(.15, .2),
-                      take_2 = 4, take_3 = 4)
+  frame <- data.frame(
+    stratum = c("A", "B"),
+    N = 48,
+    N_1 = 3,
+    N_2 = 12,
+    mean = 10,
+    sd = 2,
+    icc_1 = c(.1, .2),
+    icc_2 = c(.15, .2),
+    take_2 = 4,
+    take_3 = 4
+  )
   local_mocked_bindings(.ms_frontier = function(...) integer(0))
   expect_warning(
     fit <- n_alloc(frame, cv = 0.03925, alloc = "neyman", fpc = "none"),
@@ -545,17 +830,29 @@ test_that("an empty frontier preserves a validated design with an incomplete sea
   expect_output(print(fit), "search: incomplete")
 
   local_mocked_bindings(.ms_incumbent = function(...) NULL)
-  expect_error(n_alloc(frame, cv = 0.03925, alloc = "neyman", fpc = "none"),
-               "no whole-cluster design found")
+  expect_error(
+    n_alloc(frame, cv = 0.03925, alloc = "neyman", fpc = "none"),
+    "no whole-cluster design found"
+  )
 })
 
 ## The fallback fields the best validated starting design, which can
 ## differ from the greedy rounding when the takes vary. Mocking the listing
 ## away gives the greedy rounding by an independent route.
 fallback_frame <- function() {
-  data.frame(stratum = c("A", "B"), N = 48, N_1 = 3, N_2 = 12, mean = 10,
-             sd = 2, icc_1 = c(.15, .21), icc_2 = c(.18, .15),
-             cost_1 = c(46, 49), cost_2 = c(4, 10), cost_3 = 1)
+  data.frame(
+    stratum = c("A", "B"),
+    N = 48,
+    N_1 = 3,
+    N_2 = 12,
+    mean = 10,
+    sd = 2,
+    icc_1 = c(.15, .21),
+    icc_2 = c(.18, .15),
+    cost_1 = c(46, 49),
+    cost_2 = c(4, 10),
+    cost_3 = 1
+  )
 }
 
 fallback_design <- function(fit) {
@@ -592,7 +889,9 @@ test_that("a pruned search fields the cheapest validated design, not the roundin
 
 test_that("a pruned budget search fields the most precise validated design", {
   frame <- fallback_frame()
-  run <- function() n_alloc(frame, budget = 357, alloc = "optimal", fpc = "none")
+  run <- function() {
+    n_alloc(frame, budget = 357, alloc = "optimal", fpc = "none")
+  }
   full <- run()
   greedy <- suppressWarnings(
     with_mocked_bindings(run(), .ms_enumerate = function(...) NULL)
@@ -620,7 +919,8 @@ test_that("every lost search state falls back to the validated design", {
         with_mocked_bindings(run(), .ms_enumerate = no_takes)
       } else {
         with_mocked_bindings(
-          run(), .ms_search = function(...) list(status = lost, a = NULL)
+          run(),
+          .ms_search = function(...) list(status = lost, a = NULL)
         )
       },
       "numerical comparisons could not preserve the feasible starting design",
@@ -636,15 +936,21 @@ test_that("a lost design is never refused as unaffordable", {
   # proof that the budget funds nothing. The cheapest design is found apart
   # from the pruning, so the fit falls back to the rounding instead.
   frame <- fallback_frame()
-  run <- function() n_alloc(frame, budget = 357, alloc = "optimal", fpc = "none")
+  run <- function() {
+    n_alloc(frame, budget = 357, alloc = "optimal", fpc = "none")
+  }
   lost <- list(
     frontier = function() {
-      with_mocked_bindings(run(), .ms_frontier = function(...) integer(0),
-                           .ms_incumbent = function(...) NULL)
+      with_mocked_bindings(
+        run(),
+        .ms_frontier = function(...) integer(0),
+        .ms_incumbent = function(...) NULL
+      )
     },
     search = function() {
       with_mocked_bindings(
-        run(), .ms_search = function(...) list(status = "infeasible", a = NULL),
+        run(),
+        .ms_search = function(...) list(status = "infeasible", a = NULL),
         .ms_incumbent = function(...) NULL
       )
     }
@@ -661,9 +967,18 @@ test_that("a lost design is never refused as unaffordable", {
 })
 
 test_that("a starting design outside the PSU bounds is never fielded", {
-  frame <- data.frame(stratum = c("A", "B"), N = 48, N_1 = 3, N_2 = 12,
-                      mean = 10, sd = 2, icc_1 = c(.1, .2), icc_2 = c(.15, .2),
-                      take_2 = 4, take_3 = 4)
+  frame <- data.frame(
+    stratum = c("A", "B"),
+    N = 48,
+    N_1 = 3,
+    N_2 = 12,
+    mean = 10,
+    sd = 2,
+    icc_1 = c(.1, .2),
+    icc_2 = c(.15, .2),
+    take_2 = 4,
+    take_3 = 4
+  )
   start <- .ms_incumbent
   local_mocked_bindings(
     .ms_frontier = function(...) integer(0),
@@ -671,16 +986,24 @@ test_that("a starting design outside the PSU bounds is never fielded", {
       start(prep, alloc, b_mat, a_h + 100, ...)
     }
   )
-  expect_error(n_alloc(frame, cv = 0.03925, alloc = "neyman", fpc = "none"),
-               "no whole-cluster design found")
+  expect_error(
+    n_alloc(frame, cv = 0.03925, alloc = "neyman", fpc = "none"),
+    "no whole-cluster design found"
+  )
 })
 
 test_that("a fallback warning names why the design was not searched", {
-  frame <- data.frame(stratum = c("A", "B", "C"), N = c(20000, 30000, 12000),
-                      sd = c(10, 14, 8), mean = c(40, 50, 45),
-                      icc_1 = c(0.05, 0.1, 0.08), icc_2 = c(0.15, 0.2, 0.1),
-                      cost_1 = c(400, 600, 300), cost_2 = c(50, 40, 60),
-                      cost_3 = c(10, 12, 8))
+  frame <- data.frame(
+    stratum = c("A", "B", "C"),
+    N = c(20000, 30000, 12000),
+    sd = c(10, 14, 8),
+    mean = c(40, 50, 45),
+    icc_1 = c(0.05, 0.1, 0.08),
+    icc_2 = c(0.15, 0.2, 0.1),
+    cost_1 = c(400, 600, 300),
+    cost_2 = c(50, 40, 60),
+    cost_3 = c(10, 12, 8)
+  )
   local_mocked_bindings(.ms_frontier = function(...) NULL)
   expect_warning(
     fit <- n_alloc(frame, cv = 0.02, alloc = "optimal"),
@@ -691,11 +1014,17 @@ test_that("a fallback warning names why the design was not searched", {
 })
 
 test_that("a numerical fallback at the variance floor is named", {
-  frame <- data.frame(stratum = c("A", "B", "C"), N = c(20000, 30000, 12000),
-                      sd = c(10, 14, 8), mean = c(40, 50, 45),
-                      icc_1 = c(0.05, 0.1, 0.08), icc_2 = c(0.15, 0.2, 0.1),
-                      cost_1 = c(400, 600, 300), cost_2 = c(50, 40, 60),
-                      cost_3 = c(10, 12, 8))
+  frame <- data.frame(
+    stratum = c("A", "B", "C"),
+    N = c(20000, 30000, 12000),
+    sd = c(10, 14, 8),
+    mean = c(40, 50, 45),
+    icc_1 = c(0.05, 0.1, 0.08),
+    icc_2 = c(0.15, 0.2, 0.1),
+    cost_1 = c(400, 600, 300),
+    cost_2 = c(50, 40, 60),
+    cost_3 = c(10, 12, 8)
+  )
   local_mocked_bindings(.alloc_whole_cluster_multistage = function(...) {
     list(status = "heuristic", reason = "numerical")
   })
@@ -714,10 +1043,24 @@ test_that("the floor design meets the target as one sum, not stratum by stratum"
   ## Stratum 1's cheap branch sits .5e-12 above its least variance, inside
   ## the target's 1e-12 allowance once stratum 2 sits at its least.
   states <- list(
-    list(P = c(2, 3), pc = c(10, 1), C = c(.5 - .9e-12, .5 + .5e-12),
-         D = c(0, 0), lo = c(1, 1), hi = c(1, 1), B = B2),
-    list(P = 2, pc = 1, C = .5, D = 0, lo = 1, hi = 1,
-         B = matrix(c(1, 2), nrow = 1))
+    list(
+      P = c(2, 3),
+      pc = c(10, 1),
+      C = c(.5 - .9e-12, .5 + .5e-12),
+      D = c(0, 0),
+      lo = c(1, 1),
+      hi = c(1, 1),
+      B = B2
+    ),
+    list(
+      P = 2,
+      pc = 1,
+      C = .5,
+      D = 0,
+      lo = 1,
+      hi = 1,
+      B = matrix(c(1, 2), nrow = 1)
+    )
   )
   z <- .ms_search(states, "cv", 1, NULL, prep, TRUE, 100, 0, NULL)
   expect_identical(z$status, "optimal")
@@ -725,36 +1068,74 @@ test_that("the floor design meets the target as one sum, not stratum by stratum"
   expect_equal(z$b, rbind(c(1, 3), c(1, 2)))
   ## Two cheap branches .8e-12 above their least each fit one by one but
   ## not together, so one stratum takes its dear branch.
-  twin <- list(P = c(2, 3), pc = c(10, 1), C = c(.5, .5 + .8e-12),
-               D = c(0, 0), lo = c(1, 1), hi = c(1, 1), B = B2)
+  twin <- list(
+    P = c(2, 3),
+    pc = c(10, 1),
+    C = c(.5, .5 + .8e-12),
+    D = c(0, 0),
+    lo = c(1, 1),
+    hi = c(1, 1),
+    B = B2
+  )
   z <- .ms_search(list(twin, twin), "cv", 1, NULL, prep, TRUE, 100, 0, NULL)
   expect_equal(z$search$bound, 11)
   expect_lte(sum(z$b[, 2] == 3), 1)
-  z <- .ms_search(list(twin, twin), "cv", sqrt(1 - 1e-11), NULL, prep, TRUE,
-                  100, 0, NULL)
+  z <- .ms_search(
+    list(twin, twin),
+    "cv",
+    sqrt(1 - 1e-11),
+    NULL,
+    prep,
+    TRUE,
+    100,
+    0,
+    NULL
+  )
   expect_identical(z$status, "infeasible")
 })
 
 ## A continuous precheck at the cost-optimal takes
 
 test_that("a floored census design is found in every target mode", {
-  a5 <- data.frame(stratum = "A", N = 18, N_1 = 3, N_2 = 9, mean = 10, sd = 2,
-                   icc_1 = .087580317875836, icc_2 = .337548924167640,
-                   cost_1 = 83, cost_2 = 3, cost_3 = 9)
+  a5 <- data.frame(
+    stratum = "A",
+    N = 18,
+    N_1 = 3,
+    N_2 = 9,
+    mean = 10,
+    sd = 2,
+    icc_1 = .087580317875836,
+    icc_2 = .337548924167640,
+    cost_1 = 83,
+    cost_2 = 3,
+    cost_3 = 9
+  )
   fit <- function(...) {
-    suppressWarnings(n_alloc(a5, alloc = "optimal", fpc = "none",
-                             resp_rate = .6, min_n_stratum = 13, ...))
+    suppressWarnings(n_alloc(
+      a5,
+      alloc = "optimal",
+      fpc = "none",
+      resp_rate = .6,
+      min_n_stratum = 13,
+      ...
+    ))
   }
   ## Takes are capped at 3 and 2, so 13 units need the census of 3 PSUs of
   ## 3 SSUs of 2, at 3 * 83 + 9 * 3 + 18 * 9 = 438.
   cv_census <- fit(budget = 438)$cv
-  for (target in list(list(budget = 438), list(cv = cv_census),
-                      list(moe = cv_census * 10 * qnorm(.975)),
-                      list(rmoe = cv_census * qnorm(.975)))) {
+  for (target in list(
+    list(budget = 438),
+    list(cv = cv_census),
+    list(moe = cv_census * 10 * qnorm(.975)),
+    list(rmoe = cv_census * qnorm(.975))
+  )) {
     z <- do.call(fit, target)
     info <- names(target)
-    expect_equal(c(z$detail$n_1_int, z$detail$take_2_int,
-                   z$detail$take_3_int), c(3, 3, 2), info = info)
+    expect_equal(
+      c(z$detail$n_1_int, z$detail$take_2_int, z$detail$take_3_int),
+      c(3, 3, 2),
+      info = info
+    )
     expect_equal(z$operational$cost, 438, info = info)
     expect_equal(z$params$achieved$cost, 438, info = info)
     expect_identical(z$operational$status, "optimal", info = info)
@@ -769,30 +1150,57 @@ test_that("a floored census design is found in every target mode", {
 })
 
 test_that("a takes-first search that stops with no design says so", {
-  f <- data.frame(stratum = c("A", "B"), N = c(48, 60), N_1 = 3, N_2 = 12,
-                  mean = c(12, 14), sd = c(2, 9),
-                  icc_1 = c(.317279242968652, .0821973482845351),
-                  icc_2 = c(.174681426165625, .395742602960672),
-                  cost_1 = c(100, 37), cost_2 = c(6, 5), cost_3 = c(6, 10))
+  f <- data.frame(
+    stratum = c("A", "B"),
+    N = c(48, 60),
+    N_1 = 3,
+    N_2 = 12,
+    mean = c(12, 14),
+    sd = c(2, 9),
+    icc_1 = c(.317279242968652, .0821973482845351),
+    icc_2 = c(.174681426165625, .395742602960672),
+    cost_1 = c(100, 37),
+    cost_2 = c(6, 5),
+    cost_3 = c(6, 10)
+  )
   local_mocked_bindings(.alloc_whole_cluster_multistage = function(...) {
     list(status = "limit", a = NULL)
   })
   expect_error(
-    suppressWarnings(n_alloc(f, budget = 610, alloc = "optimal", fpc = "none",
-                             min_n_stratum = c(12, 14))),
-    "at the continuous takes", class = "svyplan_plan_unknown"
+    suppressWarnings(n_alloc(
+      f,
+      budget = 610,
+      alloc = "optimal",
+      fpc = "none",
+      min_n_stratum = c(12, 14)
+    )),
+    "at the continuous takes",
+    class = "svyplan_plan_unknown"
   )
 })
 
 test_that("a takes-first fit resizes over free takes and fields its first search", {
-  f <- data.frame(stratum = c("A", "B"), N = c(48, 60), N_1 = 3, N_2 = 12,
-                  mean = c(12, 14), sd = c(2, 9),
-                  icc_1 = c(.317279242968652, .0821973482845351),
-                  icc_2 = c(.174681426165625, .395742602960672),
-                  cost_1 = c(100, 37), cost_2 = c(6, 5), cost_3 = c(6, 10))
+  f <- data.frame(
+    stratum = c("A", "B"),
+    N = c(48, 60),
+    N_1 = 3,
+    N_2 = 12,
+    mean = c(12, 14),
+    sd = c(2, 9),
+    icc_1 = c(.317279242968652, .0821973482845351),
+    icc_2 = c(.174681426165625, .395742602960672),
+    cost_1 = c(100, 37),
+    cost_2 = c(6, 5),
+    cost_3 = c(6, 10)
+  )
   fit <- function(...) {
-    suppressWarnings(n_alloc(f, alloc = "optimal", fpc = "none",
-                             min_n_stratum = c(12, 14), ...))
+    suppressWarnings(n_alloc(
+      f,
+      alloc = "optimal",
+      fpc = "none",
+      min_n_stratum = c(12, 14),
+      ...
+    ))
   }
   z <- fit(budget = 610)
   expect_false(is.null(z$params$searched_takes))
@@ -808,15 +1216,21 @@ test_that("a takes-first fit resizes over free takes and fields its first search
   expect_equal(scenario$cv[2], reduced$cv)
   expect_equal(scenario$cost[2], reduced$params$achieved$cost)
   ## A changed target sizes the original request, not the chosen takes.
-  expect_equal(suppressWarnings(n_alloc(pr, cv = .13))$operational$cost,
-               fit(cv = .13)$operational$cost)
-  expect_equal(suppressWarnings(n_alloc(pr, budget = 600))$operational$cv,
-               fit(budget = 600)$operational$cv)
+  expect_equal(
+    suppressWarnings(n_alloc(pr, cv = .13))$operational$cost,
+    fit(cv = .13)$operational$cost
+  )
+  expect_equal(
+    suppressWarnings(n_alloc(pr, budget = 600))$operational$cv,
+    fit(budget = 600)$operational$cv
+  )
   same <- suppressWarnings(n_alloc(pr))
   expect_equal(same$operational$cost, z$operational$cost)
   expect_equal(same$cv, z$cv)
-  expect_error(suppressWarnings(prec_alloc(z, take_2 = 2)),
-               "needs more PSUs than 'N_1' holds at its takes for stratum: B")
+  expect_error(
+    suppressWarnings(prec_alloc(z, take_2 = 2)),
+    "needs more PSUs than 'N_1' holds at its takes for stratum: B"
+  )
   over <- suppressWarnings(prec_alloc(z, take_2 = c(2, 4)))
   expect_equal(over$detail$take_2, c(2, 4))
   expect_equal(over$params$frame$take_2, c(2, 4))

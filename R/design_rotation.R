@@ -159,8 +159,10 @@ design_rotation <- function(x) {
 .rebuild_rotation <- function(x) {
   w <- as.double(x)
   spec <- attr(x, "spec", exact = TRUE)
-  if (is.null(spec) ||
-      !identical(as.double(unclass(.resolve_rotation(spec))), w)) {
+  if (
+    is.null(spec) ||
+      !identical(as.double(unclass(.resolve_rotation(spec))), w)
+  ) {
     stop(
       "this rotation's takes are not the pattern it was built from; build the one you mean with design_rotation()",
       call. = FALSE
@@ -180,17 +182,19 @@ design_rotation <- function(x) {
 #' @keywords internal
 #' @noRd
 .resolve_rotation <- function(rotation) {
-  # The compact spec is expanded first and then validated with everything
-  # else, so a spec cannot reach the arithmetic through a shorter path than a
-  # vector does.
+  # Expand the spec before validation, so it gets the checks a vector gets.
   if (is.character(rotation)) {
     rotation <- .expand_rotation_spec(rotation)
   }
   if (is.logical(rotation)) {
     rotation <- as.numeric(rotation)
   }
-  if (!is.numeric(rotation) || length(rotation) == 0L || anyNA(rotation) ||
-      !all(is.finite(rotation))) {
+  if (
+    !is.numeric(rotation) ||
+      length(rotation) == 0L ||
+      anyNA(rotation) ||
+      !all(is.finite(rotation))
+  ) {
     stop(
       "'x' must be a compact string like \"4-8-4\" or a finite numeric vector, one entry per period of a unit's life",
       call. = FALSE
@@ -225,19 +229,8 @@ design_rotation <- function(x) {
 
 #' Expand a compact rotation spec such as "4-8-4" or "1-1-0-0-1-1"
 #'
-#' Two notations are in published use and they look alike. Spell lengths
-#' ("4-8-4", the CPS convention) count periods per spell, alternating from
-#' in sample. A per-period pattern ("1-1-0-0-1-1", Lynn 2012) carries one
-#' flag per period. A `0` can only be a pattern, since a spell of no
-#' periods is not a spell, so that case is read as one. A string of all 1s
-#' is the one form both notations claim, and it is refused rather than
-#' resolved by precedence: "1-1-1" is three periods in sample under one
-#' reading and in-out-in under the other, and each has an unambiguous
-#' spelling in the other notation.
-#'
-#' Under spell lengths an even count would end on an out-of-sample spell and
-#' could only mean a repeating cycle, which is refused for the reason the
-#' Details of [design_rotation()] give.
+#' A string of all 1s is refused rather than resolved by precedence, because the
+#' two notations read it differently.
 #' @keywords internal
 #' @noRd
 .expand_rotation_spec <- function(spec) {
@@ -248,8 +241,13 @@ design_rotation <- function(x) {
   n <- suppressWarnings(as.numeric(parts))
   ## strsplit() drops a trailing empty field, so a hyphen at either end or
   ## a doubled one is caught on the string itself.
-  if (grepl("^-|-$|--", spec) || anyNA(n) || any(n < 0) ||
-        any(n != trunc(n))) {
+  if (
+    grepl("^-|-$|--", spec) ||
+      anyNA(n) ||
+      any(!is.finite(n)) ||
+      any(n < 0) ||
+      any(n != trunc(n))
+  ) {
     stop(
       sprintf(
         "'%s' is not a rotation spec. Use whole spell lengths separated by '-', as in \"4-8-4\", or one 0/1 flag per period, as in \"1-1-0-0-1-1\"",
@@ -279,7 +277,9 @@ design_rotation <- function(x) {
     stop(
       sprintf(
         "'%s' ends on an out-of-sample spell, which can only mean a repeating cycle. A rotation is a finite life, so give the closing in-sample spell, as in \"%s-%g\"",
-        spec, spec, n[1L]
+        spec,
+        spec,
+        n[1L]
       ),
       call. = FALSE
     )
@@ -298,17 +298,20 @@ design_rotation <- function(x) {
 .spec_ambiguous_message <- function(spec, k) {
   as_pattern <- sprintf(
     "as one flag per period it is %d consecutive periods in sample, which is \"%d\"",
-    k, k
+    k,
+    k
   )
   if (k %% 2L == 0L) {
     return(sprintf(
       "'%s' is ambiguous: %s; as spell lengths it ends on an out-of-sample spell, which can only mean a repeating cycle",
-      spec, as_pattern
+      spec,
+      as_pattern
     ))
   }
   sprintf(
     "'%s' is ambiguous: %s; as spell lengths it is one period in, one out, and so on, which is \"%s\"",
-    spec, as_pattern,
+    spec,
+    as_pattern,
     paste(rep(c("1", "0"), length.out = k), collapse = "-")
   )
 }

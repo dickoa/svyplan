@@ -1,14 +1,10 @@
 ## R CMD check results
 
-On Arch Linux (x86_64) with R 4.6.2 Patched, the source tarball returned
-`Status: OK` from `R CMD check --no-tests --no-manual`. The full suite
-ran separately with 33,820 passing expectations and zero failures,
-warnings or skips. The PDF reference manual also built locally.
-The network-enabled URL check passed for the package sources.
-
-`R CMD check --as-cran --no-tests --no-manual` reported 0 errors,
-0 warnings and 2 notes with remote incoming checks enabled. The local
-run with remote incoming checks disabled reported the same notes.
+On Arch Linux (x86_64) with R 4.6.2 Patched, `R CMD check --as-cran` on
+the source tarball, with the tests and the PDF manual, reported 0 errors,
+0 warnings and 2 notes with remote incoming checks enabled. The test
+suite ran 38,577 passing expectations with zero failures, warnings or
+skips. The network-enabled URL check passed for the package sources.
 
 - The CRAN incoming check identifies a new submission and suggests
   appending `/issues` to `BugReports`. The configured GitLab work-item

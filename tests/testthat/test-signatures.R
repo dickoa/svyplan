@@ -39,7 +39,8 @@ test_that("generic signatures expose required and optional inputs", {
   expect_identical(names(formals(prec_panel))[1L], "n_recruit")
   expect_identical(names(formals(prec_panel.default))[2L], "target")
   expect_identical(
-    formals(n_panel)$design, quote(c("fixed", "rotating"))
+    formals(n_panel)$design,
+    quote(c("fixed", "rotating"))
   )
   expect_true(identical(formals(strata_bound)$n_strata, quote(expr = )))
 })

@@ -24,17 +24,6 @@
 }
 
 #' Finite population factors of a change under each overlap draw
-#'
-#' The population terms of a change variance are
-#' \eqn{-(m_1v_1 + m_2v_2 - 2cS_{12})/N}{-(m_1 v_1 + m_2 v_2 - 2 c S_12)/N}.
-#' A fixed shared count gives \eqn{m_t = c = 1}. A retained part and fresh
-#' parts drawn independently of it from the whole frame, each occasion
-#' pooling its units with equal weight, give
-#' \eqn{m_t = w_t^2 + (1 - w_t)^2}{m_t = w_t^2 + (1 - w_t)^2} and
-#' \eqn{c = w_1w_2}{c = w_1 w_2}, where \eqn{w_t} is the retained share of
-#' occasion \eqn{t}: `overlap` on the first and `overlap * size_ratio` on
-#' the second, `size_ratio` being \eqn{n_1/n_2}. At zero overlap both reduce
-#' to two independent samples.
 #' @keywords internal
 #' @noRd
 .overlap_pop_factors <- function(overlap, size_ratio, overlap_draw) {
@@ -62,64 +51,173 @@
 #' lags), not the union of an entire rotation schedule.
 #' @keywords internal
 #' @noRd
-.check_overlap_frame <- function(n1_net, n2_net, N, overlap,
-                                 coupled = FALSE) {
+.check_overlap_frame <- function(n1_net, n2_net, N, overlap, coupled = FALSE) {
   distinct <- n2_net + (1 - overlap) * n1_net
-  bad <- which((overlap > 0 | coupled) & is.finite(N) &
-                 distinct > N + 32 * .Machine$double.eps * pmax(1, N))
+  bad <- which(
+    (overlap > 0 | coupled) &
+      is.finite(N) &
+      distinct > N + 32 * .Machine$double.eps * pmax(1, N)
+  )
   if (length(bad)) {
     j <- bad[1L]
     # Recycle scalar arguments explicitly for an informative vector diagnostic.
     counts <- distinct[j]
     population <- rep_len(N, length(distinct))[j]
-    stop(sprintf(
-      "finite population overlap is infeasible: the two responding samples require %.10g distinct units but the population in scope ('N', times 'eligibility_rate' when given) is %.10g; increase 'overlap', reduce 'n', or relax the sizing target",
-      counts, population
-    ), call. = FALSE)
+    stop(
+      sprintf(
+        "finite population overlap is infeasible: the two responding samples require %.10g distinct units but the population in scope ('N', times 'eligibility_rate' when given) is %.10g; increase 'overlap', reduce 'n', or relax the sizing target",
+        counts,
+        population
+      ),
+      call. = FALSE
+    )
   }
   invisible(NULL)
 }
 
 #' The whole count a continuous size rounds up to
 #'
-#' A size solved by inverting a precision lands within rounding of a whole
-#' number whenever that number is the size the precision came from, often a
-#' step above it, so a raw `ceiling()` reports one unit more than the
-#' design that meets the target. A value within a relative 1e-12, at most
-#' 1e-6, of a positive whole number is taken as that number before rounding
-#' up. Round trips stray by a few rounding steps, under 1e-15 relative, so
-#' a real fraction still rounds up, a whole number keeps its value, and a
-#' positive size below 1 still takes a unit.
+#' A raw `ceiling()` would report one unit more than the design that meets the
+#' target, as round trips land within rounding of a whole number.
 #' @keywords internal
 #' @noRd
 .whole_count <- function(x) {
   k <- round(x)
-  snap <- !is.na(x) & is.finite(x) & k >= 1 &
+  snap <- !is.na(x) &
+    is.finite(x) &
+    k >= 1 &
     abs(x - k) <= pmin(1e-12 * pmax(1, abs(x)), 1e-6)
   x[snap] <- k[snap]
   ceiling(x)
 }
 
-#' A solved size must fit the frame once rounded up
+#' The whole count a frame holds
 #'
-#' The frame and covariance checks run on the continuous size, while
-#' `print()` and `as.integer()` report `ceiling(n)`, which can need more
-#' distinct units than the frame holds. `check` runs on the whole sizes the
-#' checks a supplied size meets, and a failure means no whole size reaches
-#' the target, since a smaller one misses it.
+#' The snap of `.whole_count()`, then `floor()`, so a frame within rounding
+#' of a whole number holds it and no relative tolerance adds a unit.
 #' @keywords internal
 #' @noRd
-.check_whole_size <- function(n, check, unit = "") {
+.whole_floor <- function(x) {
+  k <- round(x)
+  snap <- !is.na(x) &
+    is.finite(x) &
+    abs(x - k) <= pmin(1e-12 * pmax(1, abs(x)), 1e-6)
+  x[snap] <- k[snap]
+  floor(x)
+}
+
+#' Whole sizes of an unequal two-occasion pair
+#'
+#' The smallest small size, then the smallest partner, that meets the target
+#' within the frame. `fits` stops on a pair the frame refuses, and `N` caps
+#' each occasion, which can hold the small size below its ceiling.
+#' @keywords internal
+#' @noRd
+.whole_pair <- function(n, overlap, meets, fits, unit = "", N = c(Inf, Inf)) {
   whole <- .whole_count(n)
+  if (length(n) != 2L || n[1L] == n[2L]) {
+    return(whole)
+  }
+  s <- which.min(n)
+  l <- 3L - s
+  pair_at <- function(small, big) {
+    out <- numeric(2L)
+    out[s] <- small
+    out[l] <- big
+    out
+  }
+  refusal <- NULL
+  fits_at <- function(small, big) {
+    tryCatch(
+      {
+        fits(pair_at(small, big))
+        TRUE
+      },
+      error = function(e) {
+        refusal <<- conditionMessage(e)
+        FALSE
+      }
+    )
+  }
+  cap <- .whole_floor(rep_len(N, 2L))
+  first <- min(whole[s], cap[s])
+  for (small in seq.int(first, max(first, whole[l]))) {
+    if (!fits_at(small, small)) {
+      break
+    }
+    lo <- small
+    hi <- if (small < whole[s]) cap[l] else max(whole[l], small)
+    if (!is.finite(hi)) {
+      hi <- max(whole[l], small)
+      while (
+        hi < 2^50 && fits_at(small, 2 * hi) && !meets(pair_at(small, hi))
+      ) {
+        hi <- 2 * hi
+      }
+    }
+    if (!fits_at(small, hi)) {
+      while (hi - lo > 1) {
+        mid <- (lo + hi) %/% 2
+        if (fits_at(small, mid)) lo <- mid else hi <- mid
+      }
+      hi <- lo
+    }
+    if (meets(pair_at(small, small))) {
+      return(pair_at(small, small))
+    }
+    if (hi == small || !meets(pair_at(small, hi))) {
+      next
+    }
+    lo <- small
+    while (hi - lo > 1) {
+      mid <- (lo + hi) %/% 2
+      if (meets(pair_at(small, mid))) hi <- mid else lo <- mid
+    }
+    return(pair_at(small, hi))
+  }
+  stop(
+    sprintf(
+      "no whole pair of sizes within the frame reaches the target, which needs n = %s%s before rounding%s",
+      paste(format(signif(n, 7)), collapse = " and "),
+      unit,
+      if (is.null(refusal)) {
+        ""
+      } else {
+        paste0(". The frame refuses the larger pairs: ", refusal)
+      }
+    ),
+    call. = FALSE
+  )
+}
+
+#' The whole sizes a fit fields, its stored pair or its size rounded up
+#' @keywords internal
+#' @noRd
+.field_n <- function(x) {
+  x[["n_int"]] %||% .whole_count(x$n)
+}
+
+#' A solved size must fit the frame once rounded up
+#'
+#' A failure means no whole size reaches the target, since a smaller one misses
+#' it.
+#' @keywords internal
+#' @noRd
+.check_whole_size <- function(n, check, unit = "", whole = .whole_count(n)) {
   if (all(whole == n)) {
     return(invisible(NULL))
   }
   tryCatch(check(whole), error = function(e) {
-    stop(sprintf(
-      "the target needs n = %s%s, which the frame holds only before rounding up. At the whole size %s, %s",
-      paste(format(signif(n, 7)), collapse = " and "), unit,
-      paste(whole, collapse = " and "), conditionMessage(e)
-    ), call. = FALSE)
+    stop(
+      sprintf(
+        "the target needs n = %s%s, which the frame holds only before rounding up. At the whole size %s, %s",
+        paste(format(signif(n, 7)), collapse = " and "),
+        unit,
+        paste(whole, collapse = " and "),
+        conditionMessage(e)
+      ),
+      call. = FALSE
+    )
   })
   invisible(NULL)
 }
@@ -158,8 +256,10 @@
 .check_overlap_N <- function(overlap, N_pair) {
   if (overlap > 0 && !isTRUE(all.equal(N_pair[1], N_pair[2]))) {
     stop(
-      paste("overlapping samples are drawn from one population, so 'N' must",
-            "be a single size or two equal ones"),
+      paste(
+        "overlapping samples are drawn from one population, so 'N' must",
+        "be a single size or two equal ones"
+      ),
       call. = FALSE
     )
   }
@@ -168,27 +268,22 @@
 
 #' Design variance of a difference between two overlapping occasion means
 #'
-#' The marginal terms carry their own finite population correction, whereas
-#' the overlap covariance does not. For two SRSWOR samples drawn from one
-#' population of size \eqn{N} and sharing \eqn{k = overlap \cdot n_1}{k = overlap * n_1} units,
-#' \deqn{Cov(\bar y_1, \bar y_2) = \rho S_1S_2\{k/(n_1n_2) - 1/N\},}{Cov(ybar_1, ybar_2) = rho S_1S_2\{k/(n_1n_2) - 1/N\},}
-#' so the population term enters once as \eqn{1/N} rather than through
-#' sample 2's marginal factor. Collecting terms,
-#' \deqn{V = \frac{v_1}{n_1} + \frac{v_2}{n_2}
-#'       - \frac{2\rho\,overlap\sqrt{v_1v_2}}{n_2}
-#'       - \frac{v_1 + v_2 - 2\rho\sqrt{v_1v_2}}{N},}{V = v_1/n_1 + v_2/n_2 - (2 rho overlap sqrt(v_1v_2))/n_2 - (v_1 + v_2 - 2 rho sqrt(v_1v_2))/N,}
-#' a per-unit part less a census part. At \eqn{\rho = 1} with equal sizes
-#' and variances the census part is zero, the population terms cancel
-#' exactly, and the whole reduces to \eqn{2S^2(1 - overlap)/n}.
-#'
-#' Under `overlap_draw = "independent"` the per-unit part is the same and
-#' the census part carries the factors of `.overlap_pop_factors()`. That
-#' path is kept apart so the fixed-count result does not move by a bit.
+#' The overlap covariance carries no FPC of its own. The independent-draw path
+#' is kept apart so the fixed-count result does not move by a bit.
 #' @keywords internal
 #' @noRd
-.diff_var_fpc <- function(n_eff, var_pair, N_pair, deff, overlap, overlap_cor,
-                          overlap_draw) {
-  if (length(n_eff) == 1L) n_eff <- c(n_eff, n_eff)
+.diff_var_fpc <- function(
+  n_eff,
+  var_pair,
+  N_pair,
+  deff,
+  overlap,
+  overlap_cor,
+  overlap_draw
+) {
+  if (length(n_eff) == 1L) {
+    n_eff <- c(n_eff, n_eff)
+  }
   if (overlap_draw == "independent" && overlap > 0) {
     f <- .overlap_pop_factors(overlap, n_eff[1L] / n_eff[2L], overlap_draw)
     pop <- if (is.infinite(N_pair[1L])) 0 else 1 / N_pair[1L]
@@ -203,7 +298,8 @@
   V <- var_pair[1] * fpc1 / n_eff[1] + var_pair[2] * fpc2 / n_eff[2]
   if (overlap > 0) {
     cross <- overlap_cor * sqrt(var_pair[1] * var_pair[2])
-    V <- V - 2 * overlap * cross / n_eff[2] +
+    V <- V -
+      2 * overlap * cross / n_eff[2] +
       if (is.infinite(N_pair[1])) 0 else 2 * cross / N_pair[1]
   }
   deff * V
@@ -224,31 +320,21 @@
 
 #' Resolve the two occasions' variances and the change they bound
 #'
-#' A change is planned on one of two scales. On the mean scale the
-#' dispersion is supplied directly and the expected change is optional,
-#' needed only by the relative measures. On the proportion scale the two
-#' occasion proportions supply both: the variances are \eqn{p(1-p)} and the
-#' change is \eqn{p_2 - p_1}, so supplying `change` as well would let the
-#' two disagree and is refused rather than silently preferred.
-#'
-#' The proportion scale carries the same \eqn{N/(N-1)} adjustment
-#' `.prec_engine_prop()` applies, because the variance the change formula
-#' wants is the population variance \eqn{S^2} on \eqn{N-1} degrees of
-#' freedom and a Bernoulli population's is \eqn{Np(1-p)/(N-1)}, not
-#' \eqn{p(1-p)}. Without it a finite `N` would make one occasion of
-#' `prec_change(p = )` disagree with `prec_prop()` on the same design. The
-#' mean scale needs no adjustment: `var` is already defined on \eqn{N-1}.
-#'
-#' A ratio of totals is the third scale, through `.ratio_occasions()`. Its
-#' variances and change come back divided by the ratio's scale, which is
-#' returned as `scale` (1 on the other two) for the caller to multiply the
-#' standard error and margin back. `var_stored` and `change_stored` are the
-#' unscaled values a result records.
+#' The proportion scale carries the \eqn{N/(N-1)} adjustment of
+#' `.prec_engine_prop()`, so one occasion agrees with `prec_prop()`.
 #' @keywords internal
 #' @noRd
-.change_inputs <- function(var, sd, p, change, N_pair, r = NULL,
-                           cv_num = NULL, cv_den = NULL,
-                           component_cor = NULL) {
+.change_inputs <- function(
+  var,
+  sd,
+  p,
+  change,
+  N_pair,
+  r = NULL,
+  cv_num = NULL,
+  cv_den = NULL,
+  component_cor = NULL
+) {
   has_var <- !is.null(var) || !is.null(sd)
   has_p <- !is.null(p)
   has_r <- !is.null(r)
@@ -263,8 +349,14 @@
         call. = FALSE
       )
     }
-    rat <- .ratio_occasions(r, cv_num, cv_den, component_cor, 2L,
-                            sizing = FALSE)
+    rat <- .ratio_occasions(
+      r,
+      cv_num,
+      cv_den,
+      component_cor,
+      2L,
+      sizing = FALSE
+    )
     return(list(
       var_pair = rat$var,
       change = r[2L] / rat$scale - r[1L] / rat$scale,
@@ -298,30 +390,24 @@
     ))
   }
   var <- .resolve_var(var, sd)
-  if (!is.null(change)) check_scalar(change, "change", positive = FALSE)
+  if (!is.null(change)) {
+    check_scalar(change, "change", positive = FALSE)
+  }
   var_pair <- .as_pair(var, "var")
-  list(var_pair = var_pair, change = change, p = NULL, scale = 1,
-       var_stored = var_pair, change_stored = change)
+  list(
+    var_pair = var_pair,
+    change = change,
+    p = NULL,
+    scale = 1,
+    var_stored = var_pair,
+    change_stored = change
+  )
 }
 
 #' The moments of a ratio of totals on each occasion of a repeated survey
 #'
-#' A ratio enters the change and pooled engines through its linearized
-#' variable \eqn{z = (y - Rx)/\bar X}{z = (y - R x) / Xbar}, whose unit
-#' variance is \eqn{R^2 L} with \eqn{L} the unit relative variance of the
-#' scalar pair. The engines run on \eqn{z} divided by
-#' \eqn{s = \max_t |r_t|}{s = max |r_t|}, so the variance handed over is
-#' \eqn{(r_t/s)^2 L_t}{(r_t / s)^2 L_t}, and the caller multiplies the
-#' standard error and margin back by \eqn{s}. Forming \eqn{r^2 L} itself
-#' overflows for a large finite ratio and underflows for a small one, the
-#' trap `.prec_engine_ratio()` avoids for one occasion.
-#'
-#' `k` is the number of occasions the ratio is stated for: two for a change,
-#' whose ratios may differ, and one for a pooled average, whose level is
-#' taken as the same on every occasion. The moments take one value or one
-#' per occasion. Each occasion's unit relative variance may be zero for a
-#' change, since the other can carry the variance, and `sizing` is passed
-#' through for a pooled average, where one occasion is all of them.
+#' The engines run on \eqn{z / s}, since forming \eqn{r^2 L} overflows for a
+#' large ratio and underflows for a small one.
 #' @keywords internal
 #' @noRd
 .ratio_occasions <- function(r, cv_num, cv_den, component_cor, k, sizing) {
@@ -344,11 +430,15 @@
   spread <- function(x, name) {
     if (!is.numeric(x) || !length(x) %in% unique(c(1L, k))) {
       stop(
-        sprintf("'%s' takes %s", name, if (k == 2L) {
-          "one value, or one per occasion"
-        } else {
-          "one value"
-        }),
+        sprintf(
+          "'%s' takes %s",
+          name,
+          if (k == 2L) {
+            "one value, or one per occasion"
+          } else {
+            "one value"
+          }
+        ),
         call. = FALSE
       )
     }
@@ -363,10 +453,14 @@
     relvar[t] <- .ratio_unit_relvar(r[t], num[t], den[t], rho[t])
     # Once per distinct set of moments, so moments shared by both occasions
     # warn once rather than twice.
-    if (t == 1L || !identical(c(num[t], den[t], rho[t], sign(r[t])),
-                              c(num[1L], den[1L], rho[1L], sign(r[1L])))) {
-      .check_ratio_relvar(relvar[t], num[t], den[t], rho[t],
-                          sizing = sizing)
+    if (
+      t == 1L ||
+        !identical(
+          c(num[t], den[t], rho[t], sign(r[t])),
+          c(num[1L], den[1L], rho[1L], sign(r[1L]))
+        )
+    ) {
+      .check_ratio_relvar(relvar[t], num[t], den[t], rho[t], sizing = sizing)
     }
   }
   s <- max(abs(r))
@@ -409,8 +503,10 @@
 #' @keywords internal
 #' @noRd
 .check_ratio_trio_needs_r <- function(has_r, cv_num, cv_den, component_cor) {
-  if (!has_r &&
-        !(is.null(cv_num) && is.null(cv_den) && is.null(component_cor))) {
+  if (
+    !has_r &&
+      !(is.null(cv_num) && is.null(cv_den) && is.null(component_cor))
+  ) {
     stop(
       "'cv_num', 'cv_den' and 'component_cor' describe a ratio and need 'r'",
       call. = FALSE
@@ -453,12 +549,8 @@
 
 #' Refuse a between-occasion correlation two proportions cannot have
 #'
-#' Two Bernoulli variables with means \eqn{p_1} and \eqn{p_2} admit
-#' correlations only up to the Frechet-Hoeffding bound
-#' \eqn{(\min(p_1,p_2) - p_1p_2)/\sqrt{p_1q_1p_2q_2}}{(min(p_1,p_2) - p_1p_2)/sqrt(p_1q_1p_2q_2)}. Above it no joint
-#' distribution exists, so the covariance the change formula subtracts
-#' describes nothing. Checked only where the marginals are known, which is
-#' the proportion scale, and only where the correlation is used at all.
+#' The check runs only on the proportion scale, where the marginals are known,
+#' and only where the correlation is used.
 #' @keywords internal
 #' @noRd
 .check_bernoulli_cor <- function(p, overlap_cor, overlap) {
@@ -471,7 +563,10 @@
     stop(
       sprintf(
         "'overlap_cor' (%.4g) exceeds the largest correlation two proportions of %.4g and %.4g can have (%.4g)",
-        overlap_cor, p[1L], p[2L], bound
+        overlap_cor,
+        p[1L],
+        p[2L],
+        bound
       ),
       call. = FALSE
     )
@@ -524,11 +619,24 @@
 #' point in the package states: units drawn, not interviews completed.
 #' @keywords internal
 #' @noRd
-.change_var <- function(n, var_pair, N_pair, deff, resp_rate, overlap,
-                        overlap_cor, overlap_draw) {
+.change_var <- function(
+  n,
+  var_pair,
+  N_pair,
+  deff,
+  resp_rate,
+  overlap,
+  overlap_cor,
+  overlap_draw
+) {
   n_vec <- if (length(n) == 1L) c(n, n) else n
   V <- .diff_var_fpc(
-    n_vec * resp_rate, var_pair, N_pair, deff, overlap, overlap_cor,
+    n_vec * resp_rate,
+    var_pair,
+    N_pair,
+    deff,
+    overlap,
+    overlap_cor,
     overlap_draw
   )
   .safe_variance(V, "change variance")
@@ -537,12 +645,30 @@
 #' Precision of a change at a given size
 #' @keywords internal
 #' @noRd
-.prec_engine_change <- function(n, var_pair, change, N_pair, deff, resp_rate,
-                                overlap, overlap_cor, overlap_draw, alpha,
-                                df = NULL) {
+.prec_engine_change <- function(
+  n,
+  var_pair,
+  change,
+  N_pair,
+  deff,
+  resp_rate,
+  overlap,
+  overlap_cor,
+  overlap_draw,
+  alpha,
+  df = NULL
+) {
   se <- sqrt(
-    .change_var(n, var_pair, N_pair, deff, resp_rate, overlap, overlap_cor,
-                overlap_draw)
+    .change_var(
+      n,
+      var_pair,
+      N_pair,
+      deff,
+      resp_rate,
+      overlap,
+      overlap_cor,
+      overlap_draw
+    )
   )
   list(
     se = se,
@@ -571,29 +697,27 @@
 
 #' Second-occasion size that reaches a target standard error on the change
 #'
-#' The change variance is \eqn{A/n_2 + B} in the net second-occasion size,
-#' with the finite population terms collected into a constant \eqn{B} that
-#' no sample size can move. Both coefficients are exact on \eqn{n \le N},
-#' where the correction factor is still \eqn{1 - n/N}, so the inversion is a
-#' division rather than a search. \eqn{B \le 0} always, since the population
-#' term it carries is \eqn{-(v_1 + v_2 - 2\rho\sqrt{v_1v_2})/N}{-(v_1 + v_2 - 2 rho sqrt(v_1v_2))/N} at the common
-#' \eqn{N} that a positive overlap requires, so the divisor cannot vanish.
-#' Independent draws keep it so, since \eqn{m_t \ge w_t^2} in the factors
-#' of `.overlap_pop_factors()`, which are constant in \eqn{n} at a fixed
-#' `ratio`.
-#'
-#' \eqn{A} can vanish. At equal sizes, equal variances, full overlap and unit
-#' correlation the two occasions share every unit and the change is measured
-#' without sampling error at any size, so no size is identified and the
-#' caller is told which input to relax rather than handed a zero.
+#' \eqn{B \le 0} always, so the divisor cannot vanish, but \eqn{A} can, and then
+#' no size is identified.
 #' @keywords internal
 #' @noRd
-.n_change_from_se <- function(target_se, var_pair, N_pair, deff, resp_rate,
-                              ratio, overlap, overlap_cor, overlap_draw) {
+.n_change_from_se <- function(
+  target_se,
+  var_pair,
+  N_pair,
+  deff,
+  resp_rate,
+  ratio,
+  overlap,
+  overlap_cor,
+  overlap_draw
+) {
   cross <- if (overlap > 0) overlap_cor * sqrt(var_pair[1] * var_pair[2]) else 0
   f <- .overlap_pop_factors(overlap, ratio, overlap_draw)
   A <- var_pair[1] / ratio + var_pair[2] - 2 * overlap * cross
-  B <- -f$marginal[1] * var_pair[1] / N_pair[1] -
+  B <- -f$marginal[1] *
+    var_pair[1] /
+    N_pair[1] -
     f$marginal[2] * var_pair[2] / N_pair[2] +
     if (is.infinite(N_pair[1])) 0 else 2 * f$cross * cross / N_pair[1]
   .check_change_variance(A, sum(var_pair))
@@ -609,8 +733,11 @@
 
 .check_occasions <- function(occasions) {
   if (
-    !is.numeric(occasions) || length(occasions) != 1L || anyNA(occasions) ||
-      !is.finite(occasions) || occasions < 2 ||
+    !is.numeric(occasions) ||
+      length(occasions) != 1L ||
+      anyNA(occasions) ||
+      !is.finite(occasions) ||
+      occasions < 2 ||
       occasions != round(occasions)
   ) {
     stop("'occasions' must be a whole number of at least 2", call. = FALSE)
@@ -630,14 +757,8 @@
 
 #' Resolve the overlap at every lag a pooled estimate spans
 #'
-#' A bare number is respondent overlap, the reading every other entry point
-#' in the package uses. A `svyplan_overlap` from a rotation is issued
-#' overlap, which is a different quantity below full response, so it is
-#' accepted only where the two coincide and refused with the conversion named
-#' otherwise. One from a panel plan is already respondent overlap. The
-#' profile is recomputed from the rotation it carries at every lag the
-#' horizon spans, since `max_lag` may have cut it short of the life, and
-#' beyond the life nothing is shared.
+#' A bare number is respondent overlap and a rotation's `svyplan_overlap` is
+#' issued overlap, accepted only where the two coincide.
 #' @keywords internal
 #' @noRd
 .resolve_lag_overlap <- function(overlap, occasions, resp_rate) {
@@ -650,11 +771,16 @@
       seq_len(max_lag),
       attr(overlap, "response", exact = TRUE)
     )
-    return(list(overlap = prof$shared / prof$in_sample, basis = ov_basis,
-                rotation = overlap))
+    return(list(
+      overlap = prof$shared / prof$in_sample,
+      basis = ov_basis,
+      rotation = overlap
+    ))
   }
   if (
-    !is.numeric(overlap) || anyNA(overlap) || any(overlap < 0) ||
+    !is.numeric(overlap) ||
+      anyNA(overlap) ||
+      any(overlap < 0) ||
       any(overlap > 1)
   ) {
     stop("'overlap' must be numbers in [0, 1]", call. = FALSE)
@@ -663,14 +789,18 @@
   # and grids pass back whole, so a bare number is respondent overlap.
   basis <- "respondent"
   if (length(overlap) == 1L) {
-    return(list(overlap = rep(overlap, max_lag), basis = basis,
-                rotation = NULL))
+    return(list(
+      overlap = rep(overlap, max_lag),
+      basis = basis,
+      rotation = NULL
+    ))
   }
   if (length(overlap) != max_lag) {
     stop(
       sprintf(
         "'overlap' must be one number or one per lag (%d for %d occasions)",
-        max_lag, occasions
+        max_lag,
+        occasions
       ),
       call. = FALSE
     )
@@ -710,8 +840,11 @@
       stop("supply exactly one of 'overlap_cor' or 'cor_decay'", call. = FALSE)
     }
     if (
-      !is.numeric(cor_decay) || length(cor_decay) != 1L || anyNA(cor_decay) ||
-        cor_decay < 0 || cor_decay > 1
+      !is.numeric(cor_decay) ||
+        length(cor_decay) != 1L ||
+        anyNA(cor_decay) ||
+        cor_decay < 0 ||
+        cor_decay > 1
     ) {
       stop("'cor_decay' must be a number in [0, 1]", call. = FALSE)
     }
@@ -728,7 +861,8 @@
     stop(
       sprintf(
         "'overlap_cor' must be one number or one per lag (%d for %d occasions)",
-        max_lag, max_lag + 1L
+        max_lag,
+        max_lag + 1L
       ),
       call. = FALSE
     )
@@ -737,12 +871,6 @@
 }
 
 #' Finite population factors of a pooled estimate under each overlap draw
-#'
-#' The factors of `.overlap_pop_factors()` read lag by lag: `marginal`
-#' multiplies \eqn{1/N} in an occasion's variance and `shared[m]` in the
-#' covariance at lag `m`. Independent draws are defined at two occasions
-#' only, where the lag-1 overlap is the retained share of both, and
-#' `.check_pooled_draw()` refuses them beyond.
 #' @keywords internal
 #' @noRd
 .pooled_pop_factors <- function(ov, overlap_draw) {
@@ -772,13 +900,6 @@
 }
 
 #' The overlap a stored pooled result passes back
-#'
-#' The rotation object when the result was built from one, so its zero lags
-#' stay disjoint cohorts and a new horizon re-derives every lag from the
-#' rotation. A caller who replaces `overlap` decides by the replacement's
-#' type, and a bare number then clears the rotation. The object carries
-#' its own basis, so a round trip that lowers the response rate meets the
-#' refusal the first call met.
 #' @keywords internal
 #' @noRd
 .stored_overlap_args <- function(par, replaced = FALSE) {
@@ -810,14 +931,8 @@
 
 #' Whether the occasions are cohorts of one rotation
 #'
-#' Decided by the input's type, never by its values. A [design_overlap()]
-#' object describes a rotation, whose cohorts are drawn without replacement
-#' from each other, so under a fixed draw a lag that shares no unit still
-#' carries the population term of two disjoint samples, whatever the
-#' horizon. A bare number describes overlap only, and zero means independent
-#' draws, which keeps `V_level / occasions` exact for fresh samples.
-#' Reading the relationship from positive lags instead made a pair's
-#' covariance depend on how many occasions were requested.
+#' It is decided by the input's type, never by its values, since reading
+#' positive lags made a pair's covariance depend on the occasion count.
 #' @keywords internal
 #' @noRd
 .pooled_coupled <- function(rotation, overlap_draw) {
@@ -832,20 +947,37 @@
 #' (`.pooled_coupled()`), where it keeps \eqn{-\rho_m S^2/N}.
 #' @keywords internal
 #' @noRd
-.pooled_lag_cov <- function(var, n_net, N, ov, rho, overlap_draw,
-                            rotation = NULL) {
+.pooled_lag_cov <- function(
+  var,
+  n_net,
+  N,
+  ov,
+  rho,
+  overlap_draw,
+  rotation = NULL
+) {
   pop <- if (is.infinite(N)) 0 else 1 / N
   shared <- .pooled_pop_factors(ov, overlap_draw)$shared
   out <- rho * var * (ov / n_net - shared * pop)
-  if (!.pooled_coupled(rotation, overlap_draw)) out[ov <= 0] <- 0
+  if (!.pooled_coupled(rotation, overlap_draw)) {
+    out[ov <= 0] <- 0
+  }
   out
 }
 
 #' The occasion-by-occasion covariance a rotation implies
 #' @keywords internal
 #' @noRd
-.pooled_kernel <- function(var, n_net, N, occasions, ov, rho, overlap_draw,
-                           rotation = NULL) {
+.pooled_kernel <- function(
+  var,
+  n_net,
+  N,
+  occasions,
+  ov,
+  rho,
+  overlap_draw,
+  rotation = NULL
+) {
   c0 <- if (overlap_draw == "fixed") {
     var * .fpc_factor(n_net, N) / n_net
   } else {
@@ -854,27 +986,32 @@
   }
   lag <- abs(outer(seq_len(occasions), seq_len(occasions), "-"))
   matrix(
-    c(c0, .pooled_lag_cov(var, n_net, N, ov, rho, overlap_draw,
-                          rotation))[lag + 1L],
-    occasions, occasions
+    c(c0, .pooled_lag_cov(var, n_net, N, ov, rho, overlap_draw, rotation))[
+      lag + 1L
+    ],
+    occasions,
+    occasions
   )
 }
 
 #' The assembled covariance must be a covariance
 #'
-#' Checked on the matrix and not on the quantity reported from it. A kernel
-#' that is not positive semidefinite can still give a positive pooled
-#' variance, so `.safe_variance()` on the result passes cases this rejects.
-#' The failure is ordinary rather than exotic: a lag's covariance changes
-#' sign once its overlap falls below the sampling fraction, and a Toeplitz
-#' kernel whose signs vary across lags need not be positive semidefinite.
-#' An AR(1) correlation does not escape it, since the assembled matrix is a
-#' difference of two positive semidefinite parts and not the Schur product
-#' of the overlap and correlation kernels alone.
+#' The check is on the matrix, since a kernel that is not positive semidefinite
+#' can still give a positive pooled variance.
 #' @keywords internal
 #' @noRd
-.check_lag_psd <- function(K, n_gross, n_net, N, ov, rho, occasions,
-                           overlap_draw, rotation = NULL) {
+.check_lag_psd <- function(
+  K,
+  n_gross,
+  n_net,
+  N,
+  ov,
+  rho,
+  occasions,
+  overlap_draw,
+  rotation = NULL,
+  eligibility_rate = 1
+) {
   ev <- eigen(K, symmetric = TRUE, only.values = TRUE)$values
   diag_term <- K[1L, 1L]
   # Relative to the spectrum: an absolute floor would tie the verdict to the
@@ -887,14 +1024,16 @@
   neg <- which(cov_m < 0)
   msg <- sprintf(
     "the assembled between-occasion covariance is not a valid covariance (minimum eigenvalue %.3g against a diagonal of %.3g)",
-    min(ev), diag_term
+    min(ev),
+    diag_term
   )
   if (length(neg) && !is.infinite(N)) {
     msg <- paste0(
       msg,
       sprintf(
         "; at a sampling fraction of %.3g the covariance at lag %d is negative, which happens once a lag's overlap falls below n/N",
-        n_net / N, neg[1L]
+        n_net / N,
+        neg[1L]
       )
     )
   }
@@ -908,13 +1047,16 @@
     complete <- length(ov) > 0L && ov[length(ov)] == 0
     interviews <- 1 + 2 * sum(ov)
   }
-  if (complete && !is.infinite(N) && interviews > 0 &&
-        occasions * n_gross / interviews > N) {
+  # The units drawn in scope, against the population in scope.
+  drawn <- occasions * n_gross * eligibility_rate / interviews
+  if (complete && !is.infinite(N) && interviews > 0 && drawn > N) {
     msg <- paste0(
       msg,
       sprintf(
         ". Over %d occasions a rotation interviewing each cohort %.3g times at this size draws %.2f times the population, so the schedule could not be fielded either",
-        occasions, interviews, occasions * n_gross / (interviews * N)
+        occasions,
+        interviews,
+        drawn / N
       )
     )
   }
@@ -930,25 +1072,75 @@
 #' Variance of the equal-weight mean of the occasion estimates
 #' @keywords internal
 #' @noRd
-.pooled_var <- function(n, var, N, deff, resp_rate, occasions, ov, rho,
-                        overlap_draw, rotation = NULL) {
+.pooled_var <- function(
+  n,
+  var,
+  N,
+  deff,
+  resp_rate,
+  occasions,
+  ov,
+  rho,
+  overlap_draw,
+  rotation = NULL,
+  eligibility_rate = 1
+) {
   n_net <- n * resp_rate
-  K <- .pooled_kernel(var, n_net, N, occasions, ov, rho, overlap_draw,
-                      rotation)
-  .check_lag_psd(K, n, n_net, N, ov, rho, occasions, overlap_draw, rotation)
-  .check_overlap_frame(n_net, n_net, N, .frame_overlap(ov, overlap_draw),
-                       coupled = .pooled_coupled(rotation, overlap_draw))
+  K <- .pooled_kernel(var, n_net, N, occasions, ov, rho, overlap_draw, rotation)
+  .check_lag_psd(
+    K,
+    n,
+    n_net,
+    N,
+    ov,
+    rho,
+    occasions,
+    overlap_draw,
+    rotation,
+    eligibility_rate
+  )
+  .check_overlap_frame(
+    n_net,
+    n_net,
+    N,
+    .frame_overlap(ov, overlap_draw),
+    coupled = .pooled_coupled(rotation, overlap_draw)
+  )
   .safe_variance(deff * sum(K) / occasions^2, "pooled variance")
 }
 
 #' Precision of a pooled estimate at a given size
 #' @keywords internal
 #' @noRd
-.prec_engine_pooled <- function(n, var, mu, N, deff, resp_rate, occasions,
-                                ov, rho, overlap_draw, alpha, df = NULL,
-                                rotation = NULL) {
-  se <- sqrt(.pooled_var(n, var, N, deff, resp_rate, occasions, ov, rho,
-                         overlap_draw, rotation))
+.prec_engine_pooled <- function(
+  n,
+  var,
+  mu,
+  N,
+  deff,
+  resp_rate,
+  occasions,
+  ov,
+  rho,
+  overlap_draw,
+  alpha,
+  df = NULL,
+  rotation = NULL,
+  eligibility_rate = 1
+) {
+  se <- sqrt(.pooled_var(
+    n,
+    var,
+    N,
+    deff,
+    resp_rate,
+    occasions,
+    ov,
+    rho,
+    overlap_draw,
+    rotation,
+    eligibility_rate
+  ))
   list(
     se = se,
     moe = .q_alpha(alpha, df) * se,
@@ -958,18 +1150,22 @@
 
 #' Gross size per occasion that reaches a target standard error
 #'
-#' The pooled variance is \eqn{deff\{A/(n r) + B\}} in the gross size, with
-#' \eqn{r} the response rate and the finite population terms collected into
-#' \eqn{B}. \eqn{B \le 0} always, since its bracket is at least
-#' `occasions` under the nonnegative correlation contract, and at least
-#' half that under independent draws, so the divisor
-#' cannot vanish and no target is unattainable for want of precision. The
-#' size can still exceed \eqn{N}, which is the ordinary boundary and is
-#' checked where every other size is.
+#' \eqn{B \le 0} always, so the divisor cannot vanish. The size can still exceed
+#' \eqn{N}, which is checked where every other size is.
 #' @keywords internal
 #' @noRd
-.n_pooled_from_se <- function(target_se, var, N, deff, resp_rate, occasions,
-                              ov, rho, overlap_draw, rotation = NULL) {
+.n_pooled_from_se <- function(
+  target_se,
+  var,
+  N,
+  deff,
+  resp_rate,
+  occasions,
+  ov,
+  rho,
+  overlap_draw,
+  rotation = NULL
+) {
   m <- seq_len(occasions - 1L)
   w <- 2 * (occasions - m)
   pos <- ov > 0 | .pooled_coupled(rotation, overlap_draw)
@@ -978,7 +1174,8 @@
   B <- if (is.infinite(N)) {
     0
   } else {
-    -var * (occasions * f$marginal + sum(w[pos] * rho[pos] * f$shared[pos])) /
+    -var *
+      (occasions * f$marginal + sum(w[pos] * rho[pos] * f$shared[pos])) /
       (N * occasions^2)
   }
   deff * A / (resp_rate * (target_se^2 - deff * B))
@@ -986,17 +1183,22 @@
 
 #' Resolve the dispersion and level a pooled estimate is planned on
 #'
-#' The proportion scale carries the same \eqn{N/(N-1)} adjustment
-#' `.change_inputs()` applies and for the same reason: the variance the
-#' engine wants is \eqn{S^2} on \eqn{N-1} degrees of freedom.
-#'
-#' A ratio of totals is the third scale, at one level for every occasion as
-#' the other two assume. As in `.change_inputs()`, its variance and level
-#' come back divided by the ratio's scale, returned as `scale`.
+#' The proportion scale carries the \eqn{N/(N-1)} adjustment of
+#' `.change_inputs()`.
 #' @keywords internal
 #' @noRd
-.pooled_inputs <- function(var, sd, p, mu, N, r = NULL, cv_num = NULL,
-                           cv_den = NULL, component_cor = NULL, sizing = TRUE) {
+.pooled_inputs <- function(
+  var,
+  sd,
+  p,
+  mu,
+  N,
+  r = NULL,
+  cv_num = NULL,
+  cv_den = NULL,
+  component_cor = NULL,
+  sizing = TRUE
+) {
   has_var <- !is.null(var) || !is.null(sd)
   has_p <- !is.null(p)
   has_r <- !is.null(r)
@@ -1008,8 +1210,14 @@
     if (!is.null(mu)) {
       stop("'mu' is 'r' for a ratio; do not supply it", call. = FALSE)
     }
-    rat <- .ratio_occasions(r, cv_num, cv_den, component_cor, 1L,
-                            sizing = sizing)
+    rat <- .ratio_occasions(
+      r,
+      cv_num,
+      cv_den,
+      component_cor,
+      1L,
+      sizing = sizing
+    )
     return(list(
       var = rat$var,
       mu = r / rat$scale,
@@ -1030,14 +1238,28 @@
     check_proportion(p, "p")
     adj <- if (is.infinite(N)) 1 else N / (N - 1)
     v <- p * (1 - p) * adj
-    return(list(var = v, mu = p, p = p, scale = 1, var_stored = v,
-                mu_stored = p))
+    return(list(
+      var = v,
+      mu = p,
+      p = p,
+      scale = 1,
+      var_stored = v,
+      mu_stored = p
+    ))
   }
   var <- .resolve_var(var, sd)
   check_scalar(var, "var")
-  if (!is.null(mu)) check_scalar(mu, "mu", positive = FALSE)
-  list(var = var, mu = mu, p = NULL, scale = 1, var_stored = var,
-       mu_stored = mu)
+  if (!is.null(mu)) {
+    check_scalar(mu, "mu", positive = FALSE)
+  }
+  list(
+    var = var,
+    mu = mu,
+    p = NULL,
+    scale = 1,
+    var_stored = var,
+    mu_stored = mu
+  )
 }
 
 #' Null-coalescing operator
@@ -1047,4 +1269,3 @@
 `%||%` <- function(x, y) {
   if (is.null(x)) y else x
 }
-

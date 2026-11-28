@@ -54,9 +54,11 @@ test_that("shared counts the cohorts in sample at both stages", {
 
 test_that("the lag profile is symmetric about the gap for two equal spells", {
   cps <- design_overlap("4-8-4")
-  expect_equal(as.double(cps),
-               c(6, 4, 2, 0, 0, 0, 0, 0, 1, 2, 3, 4, 3, 2, 1) / 8,
-               tolerance = 1e-12)
+  expect_equal(
+    as.double(cps),
+    c(6, 4, 2, 0, 0, 0, 0, 0, 1, 2, 3, 4, 3, 2, 1) / 8,
+    tolerance = 1e-12
+  )
 })
 
 test_that("overlap is zero past the reach of the rotation", {
@@ -78,8 +80,10 @@ test_that("logical and numeric take vectors agree", {
 })
 
 test_that("the compact string expands to the explicit vector", {
-  expect_equal(as.double(design_overlap("4-8-4")$rotation),
-               c(rep(1, 4), rep(0, 8), rep(1, 4)))
+  expect_equal(
+    as.double(design_overlap("4-8-4")$rotation),
+    c(rep(1, 4), rep(0, 8), rep(1, 4))
+  )
   expect_equal(as.double(design_overlap("3")$rotation), rep(1, 3))
 })
 
@@ -93,8 +97,11 @@ test_that("max_lag defaults to one less than the life", {
 
 test_that("max_lag can be set explicitly", {
   expect_length(design_overlap("4-8-4", max_lag = 12), 12L)
-  expect_equal(design_overlap("4-8-4", max_lag = 12)[12], 0.5,
-               tolerance = 1e-12)
+  expect_equal(
+    design_overlap("4-8-4", max_lag = 12)[12],
+    0.5,
+    tolerance = 1e-12
+  )
   expect_error(design_overlap("5", max_lag = 0), "whole number >= 1")
   expect_error(design_overlap("5", max_lag = 2.5), "whole number >= 1")
 })
@@ -112,25 +119,47 @@ test_that("subsetting gives a plain number the overlap arguments take", {
 
 test_that("a lag drives n_change and prec_change", {
   cps <- design_overlap("4-8-4")
-  a <- n_change(p = c(0.30, 0.36), moe = 0.02, overlap = cps[1],
-                overlap_cor = 0.5)
-  b <- n_change(p = c(0.30, 0.36), moe = 0.02, overlap = 0.75,
-                overlap_cor = 0.5)
+  a <- n_change(
+    p = c(0.30, 0.36),
+    moe = 0.02,
+    overlap = cps[1],
+    overlap_cor = 0.5
+  )
+  b <- n_change(
+    p = c(0.30, 0.36),
+    moe = 0.02,
+    overlap = 0.75,
+    overlap_cor = 0.5
+  )
   expect_equal(a$n, b$n, tolerance = 1e-12)
   expect_equal(a$params$overlap, 0.75, tolerance = 1e-12)
 
   # The annual lag is a different design question and a different size.
-  annual <- n_change(p = c(0.30, 0.36), moe = 0.02, overlap = cps[12],
-                     overlap_cor = 0.5)
+  annual <- n_change(
+    p = c(0.30, 0.36),
+    moe = 0.02,
+    overlap = cps[12],
+    overlap_cor = 0.5
+  )
   expect_gt(annual$n, a$n)
 })
 
 test_that("a lag drives the power family unchanged", {
   cps <- design_overlap("4-8-4")
-  a <- power_mean(var = 100, n = 900, power = 0.5, overlap = cps[1],
-                  overlap_cor = 0.6)
-  b <- power_mean(var = 100, n = 900, power = 0.5, overlap = 0.75,
-                  overlap_cor = 0.6)
+  a <- power_mean(
+    var = 100,
+    n = 900,
+    power = 0.5,
+    overlap = cps[1],
+    overlap_cor = 0.6
+  )
+  b <- power_mean(
+    var = 100,
+    n = 900,
+    power = 0.5,
+    overlap = 0.75,
+    overlap_cor = 0.6
+  )
   expect_equal(a$effect, b$effect, tolerance = 1e-12)
 })
 
@@ -223,12 +252,37 @@ test_that("an empty subscript strips the structure it no longer describes", {
 
 test_that("replacement is an error rather than a silent contradiction", {
   x <- design_overlap("4-8-4")
-  expect_error({x[1] <- 0.2}, "cannot be modified in place")
-  expect_error({x[[1]] <- 0.2}, "cannot be modified in place")
-  expect_error({x[1:2] <- 0.2}, "cannot be modified in place")
-  expect_error({x[["12"]] <- 0.2}, "cannot be modified in place")
+  expect_error(
+    {
+      x[1] <- 0.2
+    },
+    "cannot be modified in place"
+  )
+  expect_error(
+    {
+      x[[1]] <- 0.2
+    },
+    "cannot be modified in place"
+  )
+  expect_error(
+    {
+      x[1:2] <- 0.2
+    },
+    "cannot be modified in place"
+  )
+  expect_error(
+    {
+      x[["12"]] <- 0.2
+    },
+    "cannot be modified in place"
+  )
   # The message names the way back to the numbers.
-  expect_error({x[1] <- 0.2}, "as.double")
+  expect_error(
+    {
+      x[1] <- 0.2
+    },
+    "as.double"
+  )
   # x itself is untouched.
   expect_equal(x[1], 0.75, tolerance = 1e-12)
   expect_equal(attr(x, "shared")[1L], 6)
@@ -247,7 +301,14 @@ test_that("pmax and pmin cannot mislabel a transformed overlap", {
 
 test_that("the other reshaping routes already return bare numerics", {
   x <- design_overlap("4-8-4")
-  for (v in list(rev(x), c(x, 1), max(x), sum(x), range(x), sort(as.double(x)))) {
+  for (v in list(
+    rev(x),
+    c(x, 1),
+    max(x),
+    sum(x),
+    range(x),
+    sort(as.double(x))
+  )) {
     expect_false(inherits(v, "svyplan_overlap"))
   }
 })
@@ -261,8 +322,16 @@ test_that("passing the whole profile as overlap names the fix", {
     function() prec_change(var = 100, n = 500, overlap = cps),
     function() power_mean(var = 100, n = 900, power = 0.5, overlap = cps),
     function() power_prop(p1 = 0.3, p2 = 0.36, power = 0.8, overlap = cps),
-    function() power_did(c(1, 2), c(1, 1), outcome = "mean", var = 1,
-                         effect = 0.1, overlap = cps)
+    function() {
+      power_did(
+        c(1, 2),
+        c(1, 1),
+        outcome = "mean",
+        var = 1,
+        effect = 0.1,
+        overlap = cps
+      )
+    }
   )) {
     expect_error(call(), "'overlap' is one lag")
     expect_error(call(), "design_overlap")
@@ -285,7 +354,10 @@ test_that("a spec containing a 0 is one flag per period", {
   lynn <- design_overlap("1-1-0-0-1-1")
   expect_equal(as.double(attr(lynn, "rotation")), c(1, 1, 0, 0, 1, 1))
   expect_identical(as.double(lynn), as.double(design_overlap("2-2-2")))
-  expect_identical(as.double(lynn), as.double(design_overlap(c(1, 1, 0, 0, 1, 1))))
+  expect_identical(
+    as.double(lynn),
+    as.double(design_overlap(c(1, 1, 0, 0, 1, 1)))
+  )
 })
 
 test_that("the Lynn 1-1-0-0-1-1 lag profile matches the paper's own reading", {
@@ -294,9 +366,9 @@ test_that("the Lynn 1-1-0-0-1-1 lag profile matches the paper's own reading", {
   # 3 and 5 or 3 and 9, and half the units of period 3 are in period 7.
   x <- design_overlap("1-1-0-0-1-1")
   expect_equal(as.double(x), c(0.5, 0, 0.25, 0.5, 0.25), tolerance = 1e-12)
-  expect_equal(x[4], 0.5, tolerance = 1e-12)   # periods 3 and 7
-  expect_equal(x[2], 0, tolerance = 1e-12)     # periods 3 and 5
-  expect_true(is.na(x[6]))                     # periods 3 and 9, past the life
+  expect_equal(x[4], 0.5, tolerance = 1e-12) # periods 3 and 7
+  expect_equal(x[2], 0, tolerance = 1e-12) # periods 3 and 5
+  expect_true(is.na(x[6])) # periods 3 and 9, past the life
 })
 
 test_that("Lynn Figure 2, three consecutive waves, is the spell spec 3", {
@@ -308,8 +380,11 @@ test_that("Lynn Figure 2, three consecutive waves, is the spell spec 3", {
 test_that("spell notation is untouched by the pattern reading", {
   expect_equal(design_overlap("4-8-4")[1], 0.75, tolerance = 1e-12)
   expect_error(design_overlap("4-8"), "repeating cycle")
-  expect_equal(as.double(design_overlap("5")), c(0.8, 0.6, 0.4, 0.2),
-               tolerance = 1e-12)
+  expect_equal(
+    as.double(design_overlap("5")),
+    c(0.8, 0.6, 0.4, 0.2),
+    tolerance = 1e-12
+  )
 })
 
 ## O13. A start-up does not move the overlap, and this is why start lives on
@@ -320,10 +395,14 @@ test_that("spell notation is untouched by the pattern reading", {
 # between two periods is counted from the cohorts alive at each.
 .cohort_overlap <- function(cohorts, t, m) {
   at <- function(p) {
-    vapply(cohorts, function(co) {
-      s <- p - co$entry + 1L
-      if (s >= 1L && s <= length(co$w)) co$w[s] else 0
-    }, numeric(1L))
+    vapply(
+      cohorts,
+      function(co) {
+        s <- p - co$entry + 1L
+        if (s >= 1L && s <= length(co$w)) co$w[s] else 0
+      },
+      numeric(1L)
+    )
   }
   a <- at(t)
   b <- at(t + m)
@@ -339,9 +418,13 @@ test_that("spell notation is untouched by the pattern reading", {
     gradual = list(list(entry = 1L, w = w)),
     # one start-up cohort for every remaining life length; for a gapped life,
     # some components are selected before their first in-sample interview
-    immediate = lapply(seq_len(life), function(k) list(entry = 1L, w = w[k:life])),
+    immediate = lapply(seq_len(life), function(k) {
+      list(entry = 1L, w = w[k:life])
+    }),
     # the naive reading of an immediate start: split by remaining length
-    truncated = lapply(seq_len(life), function(k) list(entry = 1L, w = w[seq_len(k)]))
+    truncated = lapply(seq_len(life), function(k) {
+      list(entry = 1L, w = w[seq_len(k)])
+    })
   )
   c(first, entering)
 }
@@ -353,7 +436,11 @@ test_that("an immediate start reproduces the full-sample overlap from period 1",
     imm <- .startup(w, "immediate", horizon = 3L * length(w))
     for (t in 1:4) {
       expect_equal(
-        vapply(seq_along(x), function(m) .cohort_overlap(imm, t, m), numeric(1L)),
+        vapply(
+          seq_along(x),
+          function(m) .cohort_overlap(imm, t, m),
+          numeric(1L)
+        ),
         as.double(x),
         tolerance = 1e-12,
         info = sprintf("%s at t = %d", spec, t)
@@ -366,13 +453,19 @@ test_that("a gradual start reaches the full-sample overlap at the life", {
   x <- design_overlap("6")
   grad <- .startup(as.double(x$rotation), "gradual")
   # nothing has rotated out yet, so early overlaps are higher than the design's
-  expect_equal(vapply(1:5, function(m) .cohort_overlap(grad, 1L, m), numeric(1L)),
-               rep(1, 5L), tolerance = 1e-12)
+  expect_equal(
+    vapply(1:5, function(m) .cohort_overlap(grad, 1L, m), numeric(1L)),
+    rep(1, 5L),
+    tolerance = 1e-12
+  )
   expect_gt(.cohort_overlap(grad, 3L, 1L), x[1])
   # and from the period that spans the life they are the design's
   for (t in 6:9) {
-    expect_equal(vapply(1:5, function(m) .cohort_overlap(grad, t, m), numeric(1L)),
-                 as.double(x), tolerance = 1e-12)
+    expect_equal(
+      vapply(1:5, function(m) .cohort_overlap(grad, t, m), numeric(1L)),
+      as.double(x),
+      tolerance = 1e-12
+    )
   }
 })
 
@@ -384,10 +477,14 @@ test_that("splitting the first period by remaining length is not an immediate st
   w <- as.double(x$rotation)
   naive <- .startup(w, "truncated")
   in_sample <- function(co, t) {
-    sum(vapply(co, function(c1) {
-      s <- t - c1$entry + 1L
-      if (s >= 1L && s <= length(c1$w)) c1$w[s] else 0
-    }, numeric(1L)))
+    sum(vapply(
+      co,
+      function(c1) {
+        s <- t - c1$entry + 1L
+        if (s >= 1L && s <= length(c1$w)) c1$w[s] else 0
+      },
+      numeric(1L)
+    ))
   }
   expect_equal(in_sample(naive, 1L), 6)
   expect_equal(in_sample(.startup(w, "immediate"), 1L), x$in_sample)
@@ -422,9 +519,11 @@ test_that("visits match a hand-built schedule for equal-take lives", {
   expect_equal(design_overlap("2-2-2", window = 4)$visits, 16 / 9)
   for (pattern in c("2-2-2", "4-8-4", "1-1-0-0-1-1", "5", "2-10-2")) {
     for (window in c(1, 2, 4, 12)) {
-      expect_equal(design_overlap(pattern, window = window)$visits,
-                   .brute_visits(pattern, window),
-                   info = paste(pattern, window))
+      expect_equal(
+        design_overlap(pattern, window = window)$visits,
+        .brute_visits(pattern, window),
+        info = paste(pattern, window)
+      )
     }
   }
 })
@@ -440,15 +539,19 @@ test_that("visits are absent without a window and printed with one", {
   expect_true(is.na(plain$visits))
   expect_true(is.na(plain$window))
   expect_false(any(grepl("window", capture.output(print(plain)))))
-  expect_output(print(design_overlap("2-2-2", window = 4)),
-                "1.78 visits per unit over a window of 4 periods")
+  expect_output(
+    print(design_overlap("2-2-2", window = 4)),
+    "1.78 visits per unit over a window of 4 periods"
+  )
   expect_identical(design_overlap("2-2-2", window = 4)$window, 4L)
 })
 
 test_that("window must be a whole number of periods", {
   for (bad in list(0, 2.5, NA, c(2, 4), "4", Inf)) {
-    expect_error(design_overlap("2-2-2", window = bad),
-                 "'window' must be a whole number >= 1")
+    expect_error(
+      design_overlap("2-2-2", window = bad),
+      "'window' must be a whole number >= 1"
+    )
   }
 })
 
@@ -457,23 +560,35 @@ test_that("window must be a whole number of periods", {
 resp_overlap_oracle <- function(w, q, lags) {
   visit <- cumsum(w > 0)
   stage_q <- ifelse(w > 0, q[pmax(visit, 1L)], 0)
-  vapply(lags, function(m) {
-    if (m >= length(w)) return(0)
-    s <- seq_len(length(w) - m)
-    s <- s[w[s] > 0 & w[s + m] > 0]
-    sum(stage_q[s + m]) / sum(stage_q)
-  }, numeric(1))
+  vapply(
+    lags,
+    function(m) {
+      if (m >= length(w)) {
+        return(0)
+      }
+      s <- seq_len(length(w) - m)
+      s <- s[w[s] > 0 & w[s + m] > 0]
+      sum(stage_q[s + m]) / sum(stage_q)
+    },
+    numeric(1)
+  )
 }
 
 test_that("a panel plan gives the overlap among respondents", {
   retention <- c(0.97, 0.97, 0.97, 0.85, 0.97, 0.97, 0.97)
-  plan <- n_panel(n_mean(var = 0.3, mu = 0.15, cv = 0.1),
-                  retention = retention, resp_rate = 0.8,
-                  design = "rotating", rotation = "4-8-4")
+  plan <- n_panel(
+    n_mean(var = 0.3, mu = 0.15, cv = 0.1),
+    retention = retention,
+    resp_rate = 0.8,
+    design = "rotating",
+    rotation = "4-8-4"
+  )
   ov <- design_overlap(plan, max_lag = 15)
   q <- 0.8 * cumprod(c(1, retention))
-  expect_equal(as.double(ov),
-               resp_overlap_oracle(as.double(plan$rotation), q, 1:15))
+  expect_equal(
+    as.double(ov),
+    resp_overlap_oracle(as.double(plan$rotation), q, 1:15)
+  )
   # the panel-program benchmark's figures
   expect_equal(ov[1], 0.7384645, tolerance = 1e-6)
   expect_equal(ov[12], 0.4368647, tolerance = 1e-6)
@@ -487,43 +602,89 @@ test_that("a panel plan gives the overlap among respondents", {
 test_that("recruitment response and eligibility cancel from the overlap", {
   for (pattern in c("5", "4-8-4", "2-2-2")) {
     k <- sum(as.double(design_rotation(pattern)) > 0)
-    plan <- n_panel(n_mean(var = 1, moe = 0.1), retention = rep(1, k - 1),
-                    resp_rate = 0.6, eligibility_rate = 0.9,
-                    design = "rotating", rotation = pattern)
-    expect_equal(as.double(design_overlap(plan)),
-                 as.double(design_overlap(pattern)))
+    plan <- n_panel(
+      n_mean(var = 1, moe = 0.1),
+      retention = rep(1, k - 1),
+      resp_rate = 0.6,
+      eligibility_rate = 0.9,
+      design = "rotating",
+      rotation = pattern
+    )
+    expect_equal(
+      as.double(design_overlap(plan)),
+      as.double(design_overlap(pattern))
+    )
   }
 })
 
 test_that("a respondent overlap feeds pooling below full response", {
-  plan <- n_panel(n_mean(var = 1, moe = 0.1), retention = rep(0.9, 4),
-                  resp_rate = 0.8, design = "rotating", rotation = "5")
+  plan <- n_panel(
+    n_mean(var = 1, moe = 0.1),
+    retention = rep(0.9, 4),
+    resp_rate = 0.8,
+    design = "rotating",
+    rotation = "5"
+  )
   ov <- design_overlap(plan)
   expect_equal(
-    n_pooled(var = 1, moe = 0.1, occasions = 4, overlap = ov,
-             overlap_cor = 0.5, resp_rate = 0.8)$n,
-    n_pooled(var = 1, moe = 0.1, occasions = 4, overlap = as.double(ov)[1:3],
-             overlap_cor = 0.5, resp_rate = 0.8)$n
+    n_pooled(
+      var = 1,
+      moe = 0.1,
+      occasions = 4,
+      overlap = ov,
+      overlap_cor = 0.5,
+      resp_rate = 0.8
+    )$n,
+    n_pooled(
+      var = 1,
+      moe = 0.1,
+      occasions = 4,
+      overlap = as.double(ov)[1:3],
+      overlap_cor = 0.5,
+      resp_rate = 0.8
+    )$n
   )
   # the issued overlap is still refused there, naming both readings
   expect_error(
-    n_pooled(var = 1, moe = 0.1, occasions = 4, overlap = design_overlap("5"),
-             overlap_cor = 0.5, resp_rate = 0.8),
+    n_pooled(
+      var = 1,
+      moe = 0.1,
+      occasions = 4,
+      overlap = design_overlap("5"),
+      overlap_cor = 0.5,
+      resp_rate = 0.8
+    ),
     "permanent.*independent"
   )
   # a shortened respondent profile resolves at every lag as well
   short <- design_overlap(plan, max_lag = 1)
   expect_equal(
-    prec_pooled(var = 1, n = 200, occasions = 4, overlap = short,
-                overlap_cor = 0.5, resp_rate = 0.8)$se,
-    prec_pooled(var = 1, n = 200, occasions = 4, overlap = ov,
-                overlap_cor = 0.5, resp_rate = 0.8)$se
+    prec_pooled(
+      var = 1,
+      n = 200,
+      occasions = 4,
+      overlap = short,
+      overlap_cor = 0.5,
+      resp_rate = 0.8
+    )$se,
+    prec_pooled(
+      var = 1,
+      n = 200,
+      occasions = 4,
+      overlap = ov,
+      overlap_cor = 0.5,
+      resp_rate = 0.8
+    )$se
   )
 })
 
 test_that("a fixed panel and a window are refused for a panel plan", {
-  rot <- n_panel(n_mean(var = 1, moe = 0.1), retention = rep(0.9, 4),
-                 design = "rotating", rotation = "5")
+  rot <- n_panel(
+    n_mean(var = 1, moe = 0.1),
+    retention = rep(0.9, 4),
+    design = "rotating",
+    rotation = "5"
+  )
   expect_error(design_overlap(rot, window = 4), "property of the rotation")
   fixed <- n_panel(n_mean(var = 1, moe = 0.1), retention = c(0.9, 0.9))
   expect_error(design_overlap(fixed), "takes a rotating panel")
@@ -538,8 +699,10 @@ test_that("read-only result classes refuse assignment by $", {
   expect_error(rot$pattern <- 1, "rotation pattern")
   d <- design_effect(icc = 0.1, take = 10)
   expect_error(d$deff <- 99, "planning design effect")
-  a <- n_alloc(data.frame(stratum = c("A", "B"), N = c(1000, 2000), sd = 1),
-               n = 300)
+  a <- n_alloc(
+    data.frame(stratum = c("A", "B"), N = c(1000, 2000), sd = 1),
+    n = 300
+  )
   df <- design_df(a)
   expect_error(df$df <- 3, "design degrees of freedom")
 })

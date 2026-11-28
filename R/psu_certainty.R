@@ -12,13 +12,19 @@
   missing_cols <- setdiff(c("stratum", "N"), names(psu))
   if (length(missing_cols) > 0L) {
     stop(
-      sprintf("'psu' must contain: %s",
-              paste(sQuote(missing_cols), collapse = ", ")),
+      sprintf(
+        "'psu' must contain: %s",
+        paste(sQuote(missing_cols), collapse = ", ")
+      ),
       call. = FALSE
     )
   }
-  if (!is.numeric(psu$N) || anyNA(psu$N) || any(!is.finite(psu$N)) ||
-        any(psu$N <= 0)) {
+  if (
+    !is.numeric(psu$N) ||
+      anyNA(psu$N) ||
+      any(!is.finite(psu$N)) ||
+      any(psu$N <= 0)
+  ) {
     stop("'psu$N' must be positive and finite for every PSU", call. = FALSE)
   }
   if ("N_1" %in% names(frame)) {
@@ -28,8 +34,10 @@
     )
   }
   if (!allow_free_take && !"take_2" %in% names(frame)) {
-    stop("'psu' requires the frame column 'take_2', the within-PSU take",
-         call. = FALSE)
+    stop(
+      "'psu' requires the frame column 'take_2', the within-PSU take",
+      call. = FALSE
+    )
   }
   if (!"icc_1" %in% names(measures)) {
     stop(
@@ -39,8 +47,10 @@
   }
   has_cost <- c("cost_1", "cost_2") %in% names(frame)
   if (any(has_cost) && !all(has_cost)) {
-    stop("stage costs come as a pair: supply both 'cost_1' and 'cost_2'",
-         call. = FALSE)
+    stop(
+      "stage costs come as a pair: supply both 'cost_1' and 'cost_2'",
+      call. = FALSE
+    )
   }
   if (all(has_cost) && "unit_cost" %in% names(frame)) {
     stop(
@@ -55,12 +65,18 @@
   )
   if (length(deeper) > 0L) {
     stop(
-      sprintf("certainty-aware allocation is two-stage; remove: %s",
-              paste(sQuote(unique(deeper)), collapse = ", ")),
+      sprintf(
+        "certainty-aware allocation is two-stage; remove: %s",
+        paste(sQuote(unique(deeper)), collapse = ", ")
+      ),
       call. = FALSE
     )
   }
-  if ("take_all" %in% names(frame) && any(.check_take_all(frame$take_all, nrow(frame)))) {
+  if (
+    "take_all" %in%
+      names(frame) &&
+      any(.check_take_all(frame$take_all, nrow(frame)))
+  ) {
     stop(
       "'take_all' is not supported with 'psu' because taking every PSU does not imply an ultimate-unit census: the within-PSU take still applies",
       call. = FALSE
@@ -75,7 +91,8 @@
     stop(
       sprintf(
         "'psu$psu_id' must name each PSU once, and %s %s more than once. A merge_psus() call that crossed strata gives one id to PSUs of two strata",
-        shown, if (length(dup) == 1L) "appears" else "appear"
+        shown,
+        if (length(dup) == 1L) "appears" else "appear"
       ),
       call. = FALSE
     )
@@ -85,21 +102,28 @@
   unknown <- setdiff(unique(psu_stratum), stratum)
   if (length(unknown) > 0L) {
     stop(
-      sprintf("'psu' stratum not in 'frame': %s",
-              paste(sQuote(unknown), collapse = ", ")),
+      sprintf(
+        "'psu' stratum not in 'frame': %s",
+        paste(sQuote(unknown), collapse = ", ")
+      ),
       call. = FALSE
     )
   }
   empty <- setdiff(stratum, unique(psu_stratum))
   if (length(empty) > 0L) {
     stop(
-      sprintf("'frame' stratum with no PSU in 'psu': %s",
-              paste(sQuote(empty), collapse = ", ")),
+      sprintf(
+        "'frame' stratum with no PSU in 'psu': %s",
+        paste(sQuote(empty), collapse = ", ")
+      ),
       call. = FALSE
     )
   }
-  psu_total <- vapply(stratum, function(h) sum(psu$N[psu_stratum == h]),
-                      numeric(1))
+  psu_total <- vapply(
+    stratum,
+    function(h) sum(psu$N[psu_stratum == h]),
+    numeric(1)
+  )
   frame_total <- as.numeric(frame$N)
   # Relative, never floored: a derived sum and a supplied total agree only to
   # the scale of the terms, and that scale is platform-dependent.
@@ -123,11 +147,7 @@
 
 #' Certainty classification of one stratum's PSUs
 #'
-#' A PSU is certainty when a proportional-to-size selection would give it an
-#' inclusion probability of at least one, which reduces to a size at or above
-#' the take over the sampling fraction. A supplied flag adds to that and never
-#' removes from it: a PSU above the threshold cannot be sampled less often
-#' than certainly, whatever the caller asks for.
+#' A supplied flag adds to the size rule and never removes from it.
 #' @keywords internal
 #' @noRd
 .psu_classify <- function(sizes, threshold, forced = NULL) {
@@ -143,18 +163,8 @@
 
 #' Anticipated design effect of a stratum split into certainty and remainder
 #'
-#' The variance of a design treating the two parts as strata, over the
-#' variance of a simple random sample of the same size. The certainty part has
-#' no first-stage sampling. The form is deliberately with-replacement: the
-#' finite population correction is applied in the solver's own `B` term, so a
-#' design effect carrying one would count it twice.
-#'
-#' The certainty part gets its proportional share of the allocation, which
-#' reduces the design effect to
-#' `(size_certain + size_rest * (1 + icc * (take - 1))) / N_h`, free of the
-#' allocation. The closed form is computed directly, not through the
-#' allocation, so the continuous solve sees one value per classification and
-#' not one that moves in its last bits with the allocation.
+#' The form is with-replacement because the solver's `B` term applies the FPC.
+#' The closed form never reads the allocation, so it does not move with it.
 #' @keywords internal
 #' @noRd
 .psu_deff <- function(N_h, size_certain, size_rest, icc, take) {
@@ -163,11 +173,8 @@
 
 #' Whole-unit counts of one stratum's field design
 #'
-#' Shared by the classification closure and the operational design, so the
-#' draw a PSU is classified against is the draw that is fielded. A remainder
-#' always draws at least one PSU: the certainty takes are rounded up one by
-#' one and can use up the whole allocation, and a remainder left undrawn
-#' would be a part of the stratum no sample can reach.
+#' The closure and the operational design share it. A remainder always draws at
+#' least one PSU, or part of the stratum would be unreachable.
 #' @keywords internal
 #' @noRd
 .psu_stratum_counts <- function(n_h, N_h, take, sizes, certain, m = 0L) {
@@ -188,26 +195,32 @@
 
 #' Design effect of a stratum's field design, from its own takes
 #'
-#' The field design rounds each certainty take up and gives the remainder
-#' what is left, so its two parts are not at the stratum rate that
-#' `.psu_deff()` assumes. Each part is a stratum of its own, the certainty
-#' PSUs sampled within at their takes and the remainder at its draw, and the
-#' result is the design effect that puts their variance on the solver's
-#' `deff * (1 / (r n) - 1 / N)` scale. At the stratum rate it is
-#' `.psu_deff()`.
+#' The field design's two parts are not at the stratum rate `.psu_deff()`
+#' assumes, so that function cannot stand in.
 #' @keywords internal
 #' @noRd
-.psu_field_deff <- function(sizes, certain, per_psu, n_psu_draw, take, icc,
-                            resp, scope = 1) {
+.psu_field_deff <- function(
+  sizes,
+  certain,
+  per_psu,
+  n_psu_draw,
+  take,
+  icc,
+  resp,
+  scope = 1
+) {
   N_h <- sum(sizes)
   held <- sizes[certain]
   n_h <- sum(per_psu) + n_psu_draw * take
   scale <- N_h^2 * (1 / (resp * n_h) - 1 / N_h)
-  if (scale <= 0) return(1)
+  if (scale <= 0) {
+    return(1)
+  }
   v_certain <- sum(held^2 * (1 / (resp * per_psu) - 1 / held))
   size_rest <- N_h - sum(held)
   v_rest <- if (n_psu_draw > 0) {
-    size_rest^2 * (1 + icc * (take * resp * scope - 1)) *
+    size_rest^2 *
+      (1 + icc * (take * resp * scope - 1)) *
       (1 / (resp * n_psu_draw * take) - 1 / size_rest)
   } else {
     0
@@ -241,8 +254,11 @@
       call. = FALSE
     )
   }
-  bad_rr <- grep("^resp_rate_[0-9]+$", c(names(frame), names(measures)),
-                 value = TRUE)
+  bad_rr <- grep(
+    "^resp_rate_[0-9]+$",
+    c(names(frame), names(measures)),
+    value = TRUE
+  )
   if (length(bad_rr) > 0L) {
     stop(
       "stage response rate columns ('resp_rate_1', ...) are not available with a PSU register: losing a whole certainty PSU is not part of its variance model. Give the ultimate-unit response in 'resp_rate'",
@@ -271,7 +287,9 @@
   zone <- rep(NA_integer_, length(sizes))
   rest <- which(!certain)
   n_zone <- n_psu_draw %/% m
-  if (!length(rest) || n_zone < 1L) return(zone)
+  if (!length(rest) || n_zone < 1L) {
+    return(zone)
+  }
   ord <- if (is.null(key)) order(-sizes[rest], rest) else order(key[rest], rest)
   idx <- rest[ord]
   cum <- cumsum(sizes[idx])
@@ -286,44 +304,61 @@
 #' field without refusing it.
 #' @keywords internal
 #' @noRd
-.psu_crossing <- function(n_psu_draw, sizes, certain, cutoff = 1, m = 0L,
-                          key = NULL) {
+.psu_crossing <- function(
+  n_psu_draw,
+  sizes,
+  certain,
+  cutoff = 1,
+  m = 0L,
+  key = NULL
+) {
   out <- logical(length(sizes))
   rest <- !certain
-  if (n_psu_draw <= 0 || !any(rest)) return(out)
+  if (n_psu_draw <= 0 || !any(rest)) {
+    return(out)
+  }
   level <- cutoff - 100 * .Machine$double.eps
   out[rest] <- n_psu_draw * sizes[rest] / sum(sizes[rest]) >= level
-  if (m < 1L || any(out)) return(out)
-  # Zones are cut only once the stratum-wide test passes. That test has then
-  # removed every PSU of 1/m of a zone or more, so no PSU spans a zone
-  # boundary and every zone is populated. It also covers a draw that would take the
-  # whole remainder: probabilities summing to at least the number of PSUs
-  # put one of them at one, so the closure works through such a remainder
-  # as a census.
+  if (m < 1L || any(out)) {
+    return(out)
+  }
+  # Zones are cut only after the stratum-wide test passes, so no PSU spans a
+  # zone boundary and a draw of the whole remainder closes as a census.
   zone <- .psu_zones(n_psu_draw, sizes, certain, m, key)
   for (z in unique(zone[rest])) {
     j <- which(zone == z)
-    out[j] <- if (length(j) <= m) TRUE else m * sizes[j] / sum(sizes[j]) >= level
+    out[j] <- if (length(j) <= m) {
+      TRUE
+    } else {
+      m * sizes[j] / sum(sizes[j]) >= level
+    }
   }
   out
 }
 
 #' Close one stratum's classification under its whole-PSU remainder draw
 #'
-#' Rounding the remainder up to whole PSUs raises every remainder PSU's
-#' inclusion probability, so a PSU below the size threshold can reach one in
-#' the design that is fielded. It is certainty, and the draw is recomputed
-#' without it until no PSU reaches one, the iterative rule for selection with
-#' probability proportional to size.
+#' Rounding the remainder up to whole PSUs can push a PSU below the threshold to
+#' probability one.
 #' @keywords internal
 #' @noRd
-.psu_draw_closure <- function(n_h, N_h, take, sizes, certain, cutoff = 1,
-                              m = 0L, key = NULL) {
+.psu_draw_closure <- function(
+  n_h,
+  N_h,
+  take,
+  sizes,
+  certain,
+  cutoff = 1,
+  m = 0L,
+  key = NULL
+) {
   operational <- logical(length(sizes))
   repeat {
     k <- .psu_stratum_counts(n_h, N_h, take, sizes, certain, m)$n_psu_draw
     hit <- .psu_crossing(k, sizes, certain, cutoff, m, key)
-    if (!any(hit)) break
+    if (!any(hit)) {
+      break
+    }
     certain <- certain | hit
     operational <- operational | hit
   }
@@ -336,11 +371,14 @@
 #' settings anywhere else would be ignored without a word.
 #' @keywords internal
 #' @noRd
-.check_register_args <- function(certainty_cutoff, n_psu_per_zone, frame,
-                                 psu) {
-  if (!is.null(psu)) return(invisible(NULL))
-  if (!is.null(certainty_cutoff) ||
-        (is.data.frame(frame) && "certainty_cutoff" %in% names(frame))) {
+.check_register_args <- function(certainty_cutoff, n_psu_per_zone, frame, psu) {
+  if (!is.null(psu)) {
+    return(invisible(NULL))
+  }
+  if (
+    !is.null(certainty_cutoff) ||
+      (is.data.frame(frame) && "certainty_cutoff" %in% names(frame))
+  ) {
     stop(
       "'certainty_cutoff' applies to a PSU register: supply 'psu', or drop it",
       call. = FALSE
@@ -359,9 +397,15 @@
 #' @keywords internal
 #' @noRd
 .psu_zone_m <- function(n_psu_per_zone) {
-  if (is.null(n_psu_per_zone)) return(0L)
-  if (!is.numeric(n_psu_per_zone) || length(n_psu_per_zone) != 1L ||
-        is.na(n_psu_per_zone) || !n_psu_per_zone %in% c(1, 2)) {
+  if (is.null(n_psu_per_zone)) {
+    return(0L)
+  }
+  if (
+    !is.numeric(n_psu_per_zone) ||
+      length(n_psu_per_zone) != 1L ||
+      is.na(n_psu_per_zone) ||
+      !n_psu_per_zone %in% c(1, 2)
+  ) {
     stop("'n_psu_per_zone' must be NULL, 1 or 2", call. = FALSE)
   }
   as.integer(n_psu_per_zone)
@@ -374,7 +418,9 @@
 #' @noRd
 .psu_zone_key <- function(psu, m) {
   key <- psu[["zone_order"]]
-  if (is.null(key)) return(NULL)
+  if (is.null(key)) {
+    return(NULL)
+  }
   if (m < 1L) {
     stop(
       "'psu$zone_order' orders zones: supply 'n_psu_per_zone', or drop it",
@@ -410,9 +456,13 @@
     column <- frame[["certainty_cutoff"]]
     cutoff <- if (is.null(column)) 1 else ifelse(is.na(column), 1, column)
   }
-  if (!is.numeric(cutoff) || !length(cutoff) %in% c(1L, H) ||
-        anyNA(cutoff) || any(!is.finite(cutoff)) ||
-        any(cutoff <= 0 | cutoff > 1)) {
+  if (
+    !is.numeric(cutoff) ||
+      !length(cutoff) %in% c(1L, H) ||
+      anyNA(cutoff) ||
+      any(!is.finite(cutoff)) ||
+      any(cutoff <= 0 | cutoff > 1)
+  ) {
     stop(
       "'certainty_cutoff' must be one value or one per stratum, each in (0, 1]",
       call. = FALSE
@@ -430,7 +480,9 @@
 #' @noRd
 .psu_icc <- function(measures, stratum, idx_of) {
   icc <- measures$icc_1
-  if (is.logical(icc) && all(is.na(icc))) icc <- as.numeric(icc)
+  if (is.logical(icc) && all(is.na(icc))) {
+    icc <- as.numeric(icc)
+  }
   if (!is.numeric(icc)) {
     stop("'measures$icc_1' must contain values in [0, 1]", call. = FALSE)
   }
@@ -442,8 +494,10 @@
     stop(
       sprintf(
         "'measures$icc_1' is missing in stratum %s. Only a stratum with a single PSU may leave it missing",
-        paste(sQuote(unique(as.character(measures$stratum[missing]))),
-              collapse = ", ")
+        paste(
+          sQuote(unique(as.character(measures$stratum[missing]))),
+          collapse = ", "
+        )
       ),
       call. = FALSE
     )
@@ -464,13 +518,19 @@
 #' @noRd
 .psu_take <- function(frame, psu, stratum) {
   take <- frame$take_2
-  if (!is.numeric(take) || anyNA(take) || any(take < 1) ||
-        any(abs(take - round(take)) > 1e-8)) {
+  if (
+    !is.numeric(take) ||
+      anyNA(take) ||
+      any(take < 1) ||
+      any(abs(take - round(take)) > 1e-8)
+  ) {
     stop("'take_2' must contain positive whole numbers", call. = FALSE)
   }
   take <- rep_len(as.numeric(round(take)), length(stratum))
   small <- psu$N < take[match(psu$stratum, stratum)]
-  if ("certainty" %in% names(psu)) small <- small & !psu$certainty
+  if ("certainty" %in% names(psu)) {
+    small <- small & !psu$certainty
+  }
   if (any(small)) {
     label <- if (is.null(psu[["psu_id"]])) {
       sprintf("row %d", which(small))
@@ -484,9 +544,11 @@
     stop(
       sprintf(
         "%d PSU%s in 'psu' hold%s fewer units than the take 'take_2' of %s stratum (%s). Merge each with a neighboring PSU, as merge_psus() does, or flag it in 'psu$certainty'",
-        length(label), if (length(label) == 1L) "" else "s",
+        length(label),
+        if (length(label) == 1L) "" else "s",
         if (length(label) == 1L) "s" else "",
-        if (length(label) == 1L) "its" else "their", shown
+        if (length(label) == 1L) "its" else "their",
+        shown
       ),
       call. = FALSE
     )
@@ -496,21 +558,19 @@
 
 #' Variance groups of a one-PSU-per-zone design, fixed before selection
 #'
-#' Each zone yields one sampled PSU, so its variance is estimated by
-#' collapsing zones in groups of two, or three where the count is odd. Zones
-#' are grouped in zone order within a stratum. A stratum whose remainder is a
-#' single zone has no partner inside it, so such strata are grouped with each
-#' other in frame order, and a lone one joins the nearest stratum with zones.
-#' The groups depend on the design only, never on sample values (Valliant,
-#' Dever and Kreuter 2018, sec. 15.5.3). Certainty PSUs and PSUs outside any
-#' zone get `NA`.
+#' The groups depend on the design only, never on sample values (Valliant, Dever
+#' and Kreuter 2018, sec. 15.5.3).
 #' @keywords internal
 #' @noRd
 .psu_variance_groups <- function(zone, idx_of) {
-  n_zone <- vapply(idx_of, function(i) {
-    z <- zone[i]
-    if (all(is.na(z))) 0L else as.integer(max(z, na.rm = TRUE))
-  }, integer(1))
+  n_zone <- vapply(
+    idx_of,
+    function(i) {
+      z <- zone[i]
+      if (all(is.na(z))) 0L else as.integer(max(z, na.rm = TRUE))
+    },
+    integer(1)
+  )
   group_of <- function(z, n) pmin(ceiling(z / 2), max(n %/% 2, 1))
   lone <- which(n_zone == 1L)
   zoned <- which(n_zone >= 2L)
@@ -520,7 +580,9 @@
   }
   if (length(lone) >= 2L) {
     g <- group_of(seq_along(lone), length(lone))
-    for (s in seq_along(lone)) label[[lone[s]]] <- sprintf("lone.%d", g[s])
+    for (s in seq_along(lone)) {
+      label[[lone[s]]] <- sprintf("lone.%d", g[s])
+    }
   } else if (length(lone) == 1L) {
     # The lone zone is the partner's first or last zone, and the partner's
     # zones are grouped again, so no group exceeds three.
@@ -553,14 +615,6 @@
 }
 
 #' Certainty-aware joint allocation from a PSU register
-#'
-#' The field design is chosen whole. Each stratum's menu lists the designs
-#' the closure gives with its `t` largest PSUs held in certainty, and the
-#' search picks one design per stratum, the cheapest meeting every target
-#' (`.psu_plan()`). A continuous solve with every PSU in the remainder
-#' anchors the listing's first pass. The continuous solve under the planned
-#' classification is kept as the relaxation `$detail$n` and
-#' `$optimization` describe.
 #' @keywords internal
 #' @noRd
 .n_alloc_psu <- function(
@@ -590,10 +644,20 @@
   psu <- .check_psu_table(psu, frame, measures, allow_free_take = free_take)
   .check_register_scope(frame, measures)
   ev <- .psu_setup(
-    frame, psu, measures, targets, unit_cost = unit_cost, alpha = alpha,
-    deff = deff, resp_rate = resp_rate, min_n_stratum = min_n_stratum,
-    objective = objective, df = df, certainty_cutoff = certainty_cutoff,
-    n_psu_per_zone = n_psu_per_zone, eligibility_rate = eligibility_rate,
+    frame,
+    psu,
+    measures,
+    targets,
+    unit_cost = unit_cost,
+    alpha = alpha,
+    deff = deff,
+    resp_rate = resp_rate,
+    min_n_stratum = min_n_stratum,
+    objective = objective,
+    df = df,
+    certainty_cutoff = certainty_cutoff,
+    n_psu_per_zone = n_psu_per_zone,
+    eligibility_rate = eligibility_rate,
     ft_spec = ft_spec
   )
   max_nodes <- .search_control(control)$max_nodes
@@ -605,75 +669,116 @@
   idx_of <- ev$idx_of
   icc_row <- .psu_icc(measures, stratum, idx_of)
   resp_row <- .joint_row_value("resp_rate", measures, frame, resp_rate)
-  scope_row <- .joint_row_value("eligibility_rate", measures, frame,
-                                eligibility_rate)
+  scope_row <- .joint_row_value(
+    "eligibility_rate",
+    measures,
+    frame,
+    eligibility_rate
+  )
   user_deff <- .joint_row_value("deff", measures, frame, deff)
   row_h <- match(as.character(measures$stratum), stratum)
   if (anyNA(row_h)) {
     stop("'measures$stratum' must match 'frame$stratum'", call. = FALSE)
   }
-  base_frame <- frame[
-    , setdiff(names(frame),
-              c("take_2", "take_2_min", "take_2_max", "take_2_step",
-                "cost_1", "cost_2", "certainty_cutoff")),
+  base_frame <- frame[,
+    setdiff(
+      names(frame),
+      c(
+        "take_2",
+        "take_2_min",
+        "take_2_max",
+        "take_2_step",
+        "cost_1",
+        "cost_2",
+        "certainty_cutoff"
+      )
+    ),
     drop = FALSE
   ]
-  base_measures <- measures[
-    , setdiff(names(measures), c("icc_1", "var_ratio_1")), drop = FALSE
+  base_measures <- measures[,
+    setdiff(names(measures), c("icc_1", "var_ratio_1")),
+    drop = FALSE
   ]
   cost_psu <- ev$cost_psu
   cost_ssu <- ev$cost_ssu
 
-  # Under stage costs a certainty PSU's visit is paid whatever its take, so
-  # an interview there costs cost_ssu alone. Only the remainder's share of a
-  # stratum's interviews brings visits with it, and the certainty visits
-  # come out of a budget first.
+  # A certainty PSU's visit is paid whatever its take. Only the remainder's
+  # interviews bring visits, and certainty visits come out of a budget first.
   visits_of <- function(certain) {
-    if (is.null(cost_psu)) return(0)
+    if (is.null(cost_psu)) {
+      return(0)
+    }
     sum(certain * cost_psu[match(psu$stratum, stratum)])
   }
-  solve_at <- function(certain, budget, objective, whole = FALSE,
-                       take_use = take) {
+  solve_at <- function(
+    certain,
+    budget,
+    objective,
+    whole = FALSE,
+    take_use = take
+  ) {
     m <- base_measures
-    m$deff <- user_deff * vapply(seq_len(nrow(m)), function(r) {
-      h <- row_h[r]
-      i <- idx_of[[h]]
-      .psu_deff(
-        N_h[h], sum(psu$N[i][certain[i]]), sum(psu$N[i][!certain[i]]),
-        icc_row[r], take_use[h] * resp_row[r] * scope_row[r]
+    m$deff <- user_deff *
+      vapply(
+        seq_len(nrow(m)),
+        function(r) {
+          h <- row_h[r]
+          i <- idx_of[[h]]
+          .psu_deff(
+            N_h[h],
+            sum(psu$N[i][certain[i]]),
+            sum(psu$N[i][!certain[i]]),
+            icc_row[r],
+            take_use[h] * resp_row[r] * scope_row[r]
+          )
+        },
+        numeric(1)
       )
-    }, numeric(1))
     unit <- if (is.null(cost_psu)) {
       unit_cost
     } else {
-      rest <- vapply(seq_len(H), function(h) {
-        i <- idx_of[[h]]
-        sum(psu$N[i][!certain[i]])
-      }, numeric(1))
+      rest <- vapply(
+        seq_len(H),
+        function(h) {
+          i <- idx_of[[h]]
+          sum(psu$N[i][!certain[i]])
+        },
+        numeric(1)
+      )
       cost_ssu + rest / N_h * cost_psu / take_use
     }
-    if (!is.null(budget)) budget <- budget - visits_of(certain)
+    if (!is.null(budget)) {
+      budget <- budget - visits_of(certain)
+    }
     # Although the inner solver receives an element-shaped frame, this is
     # a multistage model. Retain its p(1-p) working variance on every call.
     .n_alloc_bethel(
-      frame = base_frame, measures = m, targets = targets,
-      unit_cost = unit, alpha = alpha, deff = deff,
-      resp_rate = resp_rate, min_n_stratum = min_n_stratum,
-      objective = objective, budget = budget, df = df,
-      .finite_prop_var = FALSE, .whole = whole,
+      frame = base_frame,
+      measures = m,
+      targets = targets,
+      unit_cost = unit,
+      alpha = alpha,
+      deff = deff,
+      resp_rate = resp_rate,
+      min_n_stratum = min_n_stratum,
+      objective = objective,
+      budget = budget,
+      df = df,
+      .finite_prop_var = FALSE,
+      .whole = whole,
       eligibility_rate = eligibility_rate
     )
   }
 
-  # In budget mode the continuous solve with no certainty can miss targets
-  # that certainty makes affordable, so it falls back to target mode, and
-  # without targets to the stratum floors.
+  # Without certainty the continuous solve can miss targets that certainty
+  # makes affordable, so budget mode falls back to target mode or the floors.
   flat_certain <- rep(FALSE, nrow(psu))
   flat <- if (is.null(budget)) {
     solve_at(flat_certain, NULL, objective)
   } else {
-    tryCatch(solve_at(flat_certain, budget, objective),
-             error = function(e) NULL)
+    tryCatch(solve_at(flat_certain, budget, objective), error = function(e) {
+      NULL
+    })
   }
   f_anchor <- if (!is.null(flat)) {
     flat$detail$n / N_h
@@ -691,24 +796,34 @@
     certain[idx_of[[h]]] <- design[[h]]$certain
     source[idx_of[[h]]] <- design[[h]]$source
   }
-  fit <- tryCatch(solve_at(certain, budget, objective, take_use = take_opt),
-                  error = function(e) NULL)
+  fit <- tryCatch(
+    solve_at(certain, budget, objective, take_use = take_opt),
+    error = function(e) NULL
+  )
   if (is.null(fit) && !is.null(budget) && !is.null(targets)) {
-    # The field design prices its visits exactly, so the continuous model
-    # under the same certainty can need more than the budget. It is then
-    # solved at the cost of its cheapest whole-unit design meeting the
-    # targets, which its own rounding needs.
-    fit <- tryCatch({
-      least <- solve_at(certain, NULL, NULL, whole = TRUE,
-                        take_use = take_opt)$operational$cost +
-        visits_of(certain)
-      solve_at(certain, least * (1 + 1e-9), objective, take_use = take_opt)
-    }, error = function(e) NULL)
+    # The continuous model can need more than the budget the field design fits.
+    # It is then solved at the cost of its cheapest whole design.
+    fit <- tryCatch(
+      {
+        least <- solve_at(
+          certain,
+          NULL,
+          NULL,
+          whole = TRUE,
+          take_use = take_opt
+        )$operational$cost +
+          visits_of(certain)
+        solve_at(certain, least * (1 + 1e-9), objective, take_use = take_opt)
+      },
+      error = function(e) NULL
+    )
   }
   fit <- fit %||% flat
   if (is.null(fit)) {
-    stop("internal error: the continuous relaxation has no solution under the budget",
-         call. = FALSE)
+    stop(
+      "internal error: the continuous relaxation has no solution under the budget",
+      call. = FALSE
+    )
   }
 
   per_psu <- lapply(design, `[[`, "per_psu")
@@ -716,19 +831,39 @@
   n_certain_int <- vapply(design, `[[`, numeric(1), "n_certain_int")
   n_int <- n_certain_int + n_psu_draw * take_opt
   assessed <- .psu_field_assess(
-    frame, psu, measures, targets, unit_cost, alpha, deff, resp_rate,
-    min_n_stratum, objective, budget, df, certain, per_psu, n_psu_draw,
-    eligibility_rate = eligibility_rate, take_override = take_opt
+    frame,
+    psu,
+    measures,
+    targets,
+    unit_cost,
+    alpha,
+    deff,
+    resp_rate,
+    min_n_stratum,
+    objective,
+    budget,
+    df,
+    certain,
+    per_psu,
+    n_psu_draw,
+    eligibility_rate = eligibility_rate,
+    take_override = take_opt
   )
   if (!all(assessed$detail$.pass)) {
-    stop("internal error: the planned field design misses a target",
-         call. = FALSE)
+    stop(
+      "internal error: the planned field design misses a target",
+      call. = FALSE
+    )
   }
-  if (!is.null(budget) &&
-        abs(assessed$objective_value - plan$value) >
-          1e-12 + 1e-9 * max(abs(assessed$objective_value), abs(plan$value))) {
-    stop("internal error: the planned field design's objective does not reassess",
-         call. = FALSE)
+  if (
+    !is.null(budget) &&
+      abs(assessed$objective_value - plan$value) >
+        1e-12 + 1e-9 * max(abs(assessed$objective_value), abs(plan$value))
+  ) {
+    stop(
+      "internal error: the planned field design's objective does not reassess",
+      call. = FALSE
+    )
   }
 
   list(
@@ -797,21 +932,20 @@
 
 #' Fold a planned field design into the allocation object it refines
 #'
-#' The class does not change, so `predict()`, `summary()` and `design_df()`
-#' keep working. samplyr refuses these fits as stage sizes, because no
-#' per-stratum total carries a design of whole certainty takes plus a PPS
-#' remainder. It fields the plan from `$psu` instead, which is why that table
-#' carries the exact per-PSU takes. `$detail` gains the per-stratum counts and
-#' the threshold, `$psu` is the per-PSU classification, and the search joins
-#' `$optimization`, which already reports how the continuous solve went.
+#' The class does not change, so `predict()`, `summary()` and `design_df()` keep
+#' working.
 #' @keywords internal
 #' @noRd
 .psu_result <- function(x) {
   fit <- x$fit
   H <- nrow(fit$detail)
-  n_certain <- vapply(seq_len(H), function(h) {
-    sum(x$certainty[x$idx_of[[h]]])
-  }, numeric(1))
+  n_certain <- vapply(
+    seq_len(H),
+    function(h) {
+      sum(x$certainty[x$idx_of[[h]]])
+    },
+    numeric(1)
+  )
   n_all <- vapply(x$idx_of, length, numeric(1))
   fit$detail$n_psu_certain <- n_certain
   fit$detail$n_psu_rest <- n_all - n_certain
@@ -824,7 +958,9 @@
   fit$detail$take_2 <- as.numeric(x$take)
   fit$detail$n_1_int <- n_certain + op$n_psu_draw
   fit$detail$take_2_int <- as.numeric(x$take)
-  if (x$zone_m >= 1L) fit$detail$n_zone <- op$n_psu_draw %/% x$zone_m
+  if (x$zone_m >= 1L) {
+    fit$detail$n_zone <- op$n_psu_draw %/% x$zone_m
+  }
   fit$operational$n <- sum(op$n_int)
   fit$operational$n_certain <- sum(op$n_certain_int)
   fit$operational$n_psu_draw <- sum(op$n_psu_draw)
@@ -841,10 +977,8 @@
     fit$operational$cost <- sum(
       (n_certain + op$n_psu_draw) * x$cost_psu + op$n_int * x$cost_ssu
     )
-    # The continuous optimum is priced on the cost the solver minimized, the
-    # certainty visits fixed and every interview at its stratum's marginal
-    # cost, so the two readings on a printed block differ by integerization
-    # and not by basis.
+    # Priced on the solver's own cost basis, so the two printed costs differ
+    # by integerization only.
     fit$params$achieved$cost <- sum(
       n_certain * x$cost_psu + fit$params$cost_h * fit$detail$n
     )
@@ -858,8 +992,10 @@
     fit$operational$objective_value <- op$objective_value
     fit$operational$budget_residual <- x$budget - fit$operational$cost
     if (fit$operational$budget_residual < -1e-9 * x$budget) {
-      stop("internal error: the planned field design exceeds the budget",
-           call. = FALSE)
+      stop(
+        "internal error: the planned field design exceeds the budget",
+        call. = FALSE
+      )
     }
     # The continuous solve saw the budget less the certainty visits, or a
     # larger one when the targets needed it.
@@ -896,7 +1032,8 @@
   )
   if (!is.null(x$psu[["psu_id"]])) {
     fit$psu <- cbind(
-      data.frame(psu_id = x$psu$psu_id, stringsAsFactors = FALSE), fit$psu
+      data.frame(psu_id = x$psu$psu_id, stringsAsFactors = FALSE),
+      fit$psu
     )
   }
   fit$psu$.distance <- fit$psu$N / fit$psu$.threshold - 1
@@ -906,11 +1043,17 @@
     for (h in seq_along(x$idx_of)) {
       i <- x$idx_of[[h]]
       zone[i] <- .psu_zones(
-        op$n_psu_draw[h], x$psu$N[i], x$certainty[i], x$zone_m, x$zone_key[i]
+        op$n_psu_draw[h],
+        x$psu$N[i],
+        x$certainty[i],
+        x$zone_m,
+        x$zone_key[i]
       )
     }
     fit$psu$.zone <- zone
-    if (x$zone_m == 1L) fit$psu$.variance_group <- .psu_variance_groups(zone, x$idx_of)
+    if (x$zone_m == 1L) {
+      fit$psu$.variance_group <- .psu_variance_groups(zone, x$idx_of)
+    }
   }
 
   plan <- x$plan
@@ -954,57 +1097,100 @@
 #' sizes and the one `prec_alloc()` of a register fit reports.
 #' @keywords internal
 #' @noRd
-.psu_field_assess <- function(frame, psu, measures, targets, unit_cost,
-                              alpha, deff, resp_rate, min_n_stratum,
-                              objective, budget, df, certain, per_psu,
-                              n_psu_draw, eligibility_rate = 1,
-                              take_override = NULL) {
+.psu_field_assess <- function(
+  frame,
+  psu,
+  measures,
+  targets,
+  unit_cost,
+  alpha,
+  deff,
+  resp_rate,
+  min_n_stratum,
+  objective,
+  budget,
+  df,
+  certain,
+  per_psu,
+  n_psu_draw,
+  eligibility_rate = 1,
+  take_override = NULL
+) {
   stratum <- as.character(frame[["stratum"]] %||% seq_len(nrow(frame)))
   idx_of <- split(seq_len(nrow(psu)), factor(psu$stratum, levels = stratum))
-  take <- if (!is.null(take_override)) as.numeric(take_override) else
+  take <- if (!is.null(take_override)) {
+    as.numeric(take_override)
+  } else {
     .psu_take(frame, psu, stratum)
+  }
   icc_row <- .psu_icc(measures, stratum, idx_of)
   resp_row <- .joint_row_value("resp_rate", measures, frame, resp_rate)
-  scope_row <- .joint_row_value("eligibility_rate", measures, frame,
-                                eligibility_rate)
+  scope_row <- .joint_row_value(
+    "eligibility_rate",
+    measures,
+    frame,
+    eligibility_rate
+  )
   user_deff <- .joint_row_value("deff", measures, frame, deff)
   row_h <- match(as.character(measures$stratum), stratum)
-  m <- measures[
-    , setdiff(names(measures), c("icc_1", "var_ratio_1")), drop = FALSE
+  m <- measures[,
+    setdiff(names(measures), c("icc_1", "var_ratio_1")),
+    drop = FALSE
   ]
-  m$deff <- user_deff * vapply(seq_len(nrow(m)), function(r) {
-    h <- row_h[r]
-    i <- idx_of[[h]]
-    .psu_field_deff(
-      psu$N[i], certain[i], per_psu[[h]], n_psu_draw[h], take[h],
-      icc_row[r], resp_row[r], scope_row[r]
+  m$deff <- user_deff *
+    vapply(
+      seq_len(nrow(m)),
+      function(r) {
+        h <- row_h[r]
+        i <- idx_of[[h]]
+        .psu_field_deff(
+          psu$N[i],
+          certain[i],
+          per_psu[[h]],
+          n_psu_draw[h],
+          take[h],
+          icc_row[r],
+          resp_row[r],
+          scope_row[r]
+        )
+      },
+      numeric(1)
     )
-  }, numeric(1))
   n_int <- vapply(per_psu, sum, numeric(1)) + n_psu_draw * take
   .prec_alloc_bethel(
-    frame = frame[
-      , setdiff(names(frame),
-                c("take_2", "take_2_min", "take_2_max", "take_2_step",
-                  "cost_1", "cost_2", "certainty_cutoff")),
+    frame = frame[,
+      setdiff(
+        names(frame),
+        c(
+          "take_2",
+          "take_2_min",
+          "take_2_max",
+          "take_2_step",
+          "cost_1",
+          "cost_2",
+          "certainty_cutoff"
+        )
+      ),
       drop = FALSE
     ],
-    n = n_int, measures = m, targets = targets, unit_cost = unit_cost,
-    alpha = alpha, deff = deff, resp_rate = resp_rate,
-    min_n_stratum = min_n_stratum, objective = objective, budget = budget,
-    df = df, .allow_fractional_stages = TRUE, .finite_prop_var = FALSE,
+    n = n_int,
+    measures = m,
+    targets = targets,
+    unit_cost = unit_cost,
+    alpha = alpha,
+    deff = deff,
+    resp_rate = resp_rate,
+    min_n_stratum = min_n_stratum,
+    objective = objective,
+    budget = budget,
+    df = df,
+    .allow_fractional_stages = TRUE,
+    .finite_prop_var = FALSE,
     eligibility_rate = eligibility_rate
   )
 }
 
 #' The precision of a register fit's own field design
-#'
-#' `prec_alloc()` of a register fit with nothing that changes the design
-#' overridden. The design is the one in `$psu` and `$detail`, so with no
-#' override the result reports what `$operational$constraints` reports,
-#' with the fit's `$psu` table. `overrides` replace the fit's own
-#' assessment inputs, such as `alpha`, `df`, `deff` or `targets`. Under a
-#' unit cost the design's takes are priced at the assessed `unit_cost`,
-#' and under stage costs at the fit's field cost.
 #' @keywords internal
 #' @noRd
 .prec_alloc_psu_design <- function(fit, overrides = list()) {
@@ -1013,24 +1199,43 @@
   # An override passes the checks the construction from totals applies.
   .check_measures_keys(p$measures)
   .check_register_scope(p$frame, p$measures)
-  if (all(c("cost_1", "cost_2") %in% names(p$frame)) &&
-        !is.null(p$unit_cost)) {
+  if (
+    all(c("cost_1", "cost_2") %in% names(p$frame)) &&
+      !is.null(p$unit_cost)
+  ) {
     stop(
       "certainty-aware allocation uses stage costs; do not supply 'unit_cost'",
       call. = FALSE
     )
   }
   free_take <- isTRUE(p$free_take)
-  psu <- .check_psu_table(p$psu, p$frame, p$measures, allow_free_take = free_take)
+  psu <- .check_psu_table(
+    p$psu,
+    p$frame,
+    p$measures,
+    allow_free_take = free_take
+  )
   stratum <- as.character(p$frame[["stratum"]] %||% seq_len(nrow(p$frame)))
   idx_of <- split(seq_len(nrow(psu)), factor(psu$stratum, levels = stratum))
   certain <- fit$psu$certainty
   per_psu <- lapply(idx_of, function(i) fit$psu[["take_2"]][i][certain[i]])
   take_override <- if (free_take) fit$detail$take_2_int else NULL
   out <- .psu_field_assess(
-    p$frame, psu, p$measures, p$targets, p$unit_cost, p$alpha, p$deff,
-    p$resp_rate, p$min_n_stratum, p$objective, p$budget, p$df, certain,
-    per_psu, fit$detail$n_psu_draw,
+    p$frame,
+    psu,
+    p$measures,
+    p$targets,
+    p$unit_cost,
+    p$alpha,
+    p$deff,
+    p$resp_rate,
+    p$min_n_stratum,
+    p$objective,
+    p$budget,
+    p$df,
+    certain,
+    per_psu,
+    fit$detail$n_psu_draw,
     eligibility_rate = p[["eligibility_rate"]] %||% 1,
     take_override = take_override
   )
@@ -1067,16 +1272,8 @@
 
 #' Certainty-aware assessment of a supplied allocation
 #'
-#' No loop. The allocation is given, so the threshold it implies is given with
-#' it, and the classification is a function of the answer being assessed
-#' rather than something the answer has to agree with. Reading the
-#' classification off the very allocation under assessment is what makes this
-#' self-consistent by construction.
-#'
-#' A `certainty` column reproduces a held classification exactly, which is how
-#' the round trip from [n_alloc()] closes: a fitted plan holds a classification
-#' that contains every PSU above its threshold, so forcing that set and
-#' re-deriving the rest returns the same split.
+#' No fixed-point loop is needed, since the classification is read off the
+#' allocation under assessment.
 #' @keywords internal
 #' @noRd
 .prec_alloc_psu <- function(
@@ -1098,7 +1295,9 @@
   .allow_fractional_stages = FALSE,
   eligibility_rate = 1
 ) {
-  if (is.null(n)) stop("'n' is required", call. = FALSE)
+  if (is.null(n)) {
+    stop("'n' is required", call. = FALSE)
+  }
   .check_measures_keys(measures)
   psu <- .check_psu_table(psu, frame, measures)
   .check_register_scope(frame, measures)
@@ -1107,10 +1306,17 @@
   H <- nrow(frame)
   N_h <- frame$N
   take <- .psu_take(frame, psu, stratum)
-  if (!is.numeric(n) || length(n) != H || anyNA(n) ||
-      any(!is.finite(n)) || any(n <= 0)) {
-    stop("'n' must be a positive finite numeric vector with length nrow(frame)",
-         call. = FALSE)
+  if (
+    !is.numeric(n) ||
+      length(n) != H ||
+      anyNA(n) ||
+      any(!is.finite(n)) ||
+      any(n <= 0)
+  ) {
+    stop(
+      "'n' must be a positive finite numeric vector with length nrow(frame)",
+      call. = FALSE
+    )
   }
   n_h <- as.numeric(n)
   cutoff <- .psu_cutoff(certainty_cutoff, frame)
@@ -1121,8 +1327,12 @@
 
   icc_row <- .psu_icc(measures, stratum, idx_of)
   resp_row <- .joint_row_value("resp_rate", measures, frame, resp_rate)
-  scope_row <- .joint_row_value("eligibility_rate", measures, frame,
-                                eligibility_rate)
+  scope_row <- .joint_row_value(
+    "eligibility_rate",
+    measures,
+    frame,
+    eligibility_rate
+  )
   # Kept as supplied, so the object records the caller's input.
   unit_cost_in <- unit_cost
   stage_cost <- c("cost_1", "cost_2") %in% names(frame)
@@ -1135,22 +1345,25 @@
   if (all(stage_cost)) {
     cost_psu <- rep_len(as.numeric(frame$cost_1), H)
     cost_ssu <- rep_len(as.numeric(frame$cost_2), H)
-    if (any(!is.finite(cost_psu)) || any(cost_psu <= 0) ||
-          any(!is.finite(cost_ssu)) || any(cost_ssu <= 0)) {
-      stop("'cost_1' and 'cost_2' must be positive and finite",
-           call. = FALSE)
+    if (
+      any(!is.finite(cost_psu)) ||
+        any(cost_psu <= 0) ||
+        any(!is.finite(cost_ssu)) ||
+        any(cost_ssu <= 0)
+    ) {
+      stop("'cost_1' and 'cost_2' must be positive and finite", call. = FALSE)
     }
   } else {
     cost_psu <- NULL
     cost_ssu <- NULL
   }
-  base_frame <- frame[
-    , setdiff(names(frame),
-              c("take_2", "cost_1", "cost_2", "certainty_cutoff")),
+  base_frame <- frame[,
+    setdiff(names(frame), c("take_2", "cost_1", "cost_2", "certainty_cutoff")),
     drop = FALSE
   ]
-  base_measures <- measures[
-    , setdiff(names(measures), c("icc_1", "var_ratio_1")), drop = FALSE
+  base_measures <- measures[,
+    setdiff(names(measures), c("icc_1", "var_ratio_1")),
+    drop = FALSE
   ]
   user_deff <- .joint_row_value("deff", measures, frame, deff)
   row_h <- match(as.character(measures$stratum), stratum)
@@ -1162,14 +1375,21 @@
   above <- psu$N >= threshold[match(psu$stratum, stratum)]
   certain <- if (is.null(forced)) above else above | forced
   source <- ifelse(
-    above, "threshold",
+    above,
+    "threshold",
     ifelse(if (is.null(forced)) FALSE else forced, "supplied", NA_character_)
   )
   for (h in seq_len(H)) {
     i <- idx_of[[h]]
     closed <- .psu_draw_closure(
-      n_h[h], N_h[h], take[h], psu$N[i], certain[i], cutoff[h],
-      zone_m, zone_key[i]
+      n_h[h],
+      N_h[h],
+      take[h],
+      psu$N[i],
+      certain[i],
+      cutoff[h],
+      zone_m,
+      zone_key[i]
     )
     source[i[closed$operational]] <- "operational"
     certain[i] <- closed$certain
@@ -1177,31 +1397,55 @@
   source[!certain] <- NA_character_
 
   m <- base_measures
-  m$deff <- user_deff * vapply(seq_len(nrow(m)), function(r) {
-    h <- row_h[r]
-    i <- idx_of[[h]]
-    .psu_deff(
-      N_h[h], sum(psu$N[i][certain[i]]), sum(psu$N[i][!certain[i]]),
-      icc_row[r], take[h] * resp_row[r] * scope_row[r]
+  m$deff <- user_deff *
+    vapply(
+      seq_len(nrow(m)),
+      function(r) {
+        h <- row_h[r]
+        i <- idx_of[[h]]
+        .psu_deff(
+          N_h[h],
+          sum(psu$N[i][certain[i]]),
+          sum(psu$N[i][!certain[i]]),
+          icc_row[r],
+          take[h] * resp_row[r] * scope_row[r]
+        )
+      },
+      numeric(1)
     )
-  }, numeric(1))
 
-  n_certain <- vapply(seq_len(H), function(h) sum(certain[idx_of[[h]]]),
-                      numeric(1))
+  n_certain <- vapply(
+    seq_len(H),
+    function(h) sum(certain[idx_of[[h]]]),
+    numeric(1)
+  )
   # A certainty PSU's visit is paid whatever its take, as in n_alloc().
   if (!is.null(cost_psu)) {
-    rest <- vapply(seq_len(H), function(h) {
-      i <- idx_of[[h]]
-      sum(psu$N[i][!certain[i]])
-    }, numeric(1))
+    rest <- vapply(
+      seq_len(H),
+      function(h) {
+        i <- idx_of[[h]]
+        sum(psu$N[i][!certain[i]])
+      },
+      numeric(1)
+    )
     unit_cost <- cost_ssu + rest / N_h * cost_psu / take
   }
 
   out <- .prec_alloc_bethel(
-    frame = base_frame, n = n_h, measures = m, targets = targets,
-    unit_cost = unit_cost, alpha = alpha, deff = deff, resp_rate = resp_rate,
-    min_n_stratum = min_n_stratum, objective = objective, budget = budget,
-    df = df, .allow_fractional_stages = .allow_fractional_stages,
+    frame = base_frame,
+    n = n_h,
+    measures = m,
+    targets = targets,
+    unit_cost = unit_cost,
+    alpha = alpha,
+    deff = deff,
+    resp_rate = resp_rate,
+    min_n_stratum = min_n_stratum,
+    objective = objective,
+    budget = budget,
+    df = df,
+    .allow_fractional_stages = .allow_fractional_stages,
     .finite_prop_var = FALSE,
     eligibility_rate = eligibility_rate
   )
@@ -1214,9 +1458,7 @@
     }
   }
   n_all <- vapply(idx_of, length, numeric(1))
-  # The take the assessed design fields in each PSU, by the same rule the
-  # solver's operational design uses: a certainty PSU carries its own whole
-  # take at the stratum rate, the remainder carries the stated take_2.
+  # Same take rule as the solver's operational design.
   f_of <- (n_h / N_h)[match(psu$stratum, stratum)]
   take_psu <- ifelse(
     certain,
@@ -1235,7 +1477,8 @@
   )
   if (!is.null(psu[["psu_id"]])) {
     out$psu <- cbind(
-      data.frame(psu_id = psu$psu_id, stringsAsFactors = FALSE), out$psu
+      data.frame(psu_id = psu$psu_id, stringsAsFactors = FALSE),
+      out$psu
     )
   }
   out$psu$.distance <- out$psu$N / out$psu$.threshold - 1
@@ -1244,19 +1487,25 @@
     for (h in seq_len(H)) {
       i <- idx_of[[h]]
       k <- .psu_stratum_counts(
-        n_h[h], N_h[h], take[h], psu$N[i], certain[i], zone_m
+        n_h[h],
+        N_h[h],
+        take[h],
+        psu$N[i],
+        certain[i],
+        zone_m
       )$n_psu_draw
       zone[i] <- .psu_zones(k, psu$N[i], certain[i], zone_m, zone_key[i])
     }
     out$psu$.zone <- zone
-    if (zone_m == 1L) out$psu$.variance_group <- .psu_variance_groups(zone, idx_of)
+    if (zone_m == 1L) {
+      out$psu$.variance_group <- .psu_variance_groups(zone, idx_of)
+    }
   }
   out$params$psu <- psu
   out$params$certainty_cutoff <- certainty_cutoff
   out$params$n_psu_per_zone <- n_psu_per_zone
-  # The caller's tables, not the solver's stripped copies, which drop the take
-  # and the ICC and bake the design effect in, so n_alloc() can rebuild a
-  # register plan from the result.
+  # The caller's tables, since the solver's copies drop the take and the ICC
+  # and n_alloc() rebuilds a register plan from these.
   out$params$frame <- frame
   out$params$measures <- measures
   out$params$unit_cost <- unit_cost_in

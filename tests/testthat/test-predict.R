@@ -5,7 +5,9 @@ test_that("predict.svyplan_n returns correct shape for proportions", {
 
   expect_s3_class(res, "data.frame")
   expect_equal(nrow(res), 6L)
-  expect_true(all(c("deff", "resp_rate", "n", "se", "moe", "cv") %in% names(res)))
+  expect_true(all(
+    c("deff", "resp_rate", "n", "se", "moe", "cv") %in% names(res)
+  ))
 })
 
 test_that("higher deff produces larger n for proportions", {
@@ -64,7 +66,12 @@ test_that("no duplicate columns when newdata overlaps result names", {
   res2 <- predict(x, nd2)
   expect_equal(sum(names(res2) == "cv"), 1L)
 
-  cl <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05)
+  cl <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    cv = 0.05,
+    unit_relvar = 1
+  )
   nd3 <- data.frame(cv = c(0.03, 0.05))
   res3 <- predict(cl, nd3)
   expect_equal(sum(names(res3) == "cv"), 1L)
@@ -84,8 +91,8 @@ test_that("predict.svyplan_n errors on more than one precision target in newdata
 test_that("predict.svyplan_multi supports scenario grids", {
   targets <- data.frame(
     name = c("a", "b"),
-    p    = c(0.3, 0.5),
-    moe  = c(0.05, 0.05)
+    p = c(0.3, 0.5),
+    moe = c(0.05, 0.05)
   )
   x <- n_multi(targets)
   res <- predict(x, data.frame(deff = c(1, 1.5), target_mult = c(1, 0.8)))
@@ -96,17 +103,29 @@ test_that("predict.svyplan_multi supports scenario grids", {
 })
 
 test_that("predict.svyplan_cluster varies budget", {
-  x <- n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000)
+  x <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    budget = 100000,
+    unit_relvar = 1
+  )
   nd <- data.frame(budget = c(50000, 100000, 200000))
   res <- predict(x, nd)
 
   expect_equal(nrow(res), 3L)
-  expect_true(all(c("stage_1", "stage_2", "total_n", "cv", "cost") %in% names(res)))
+  expect_true(all(
+    c("stage_1", "stage_2", "total_n", "cv", "cost") %in% names(res)
+  ))
   expect_true(all(diff(res$cv) < 0))
 })
 
 test_that("predict.svyplan_cluster varies cv", {
-  x <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05)
+  x <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    cv = 0.05,
+    unit_relvar = 1
+  )
   nd <- data.frame(cv = c(0.03, 0.05, 0.10))
   res <- predict(x, nd)
 
@@ -114,33 +133,59 @@ test_that("predict.svyplan_cluster varies cv", {
 })
 
 test_that("predict.svyplan_cluster supports varying icc only", {
-  cl <- n_cluster(stage_cost = c(750, 100), icc = 0.05, unit_relvar = 1, var_ratio = 1,
-                  budget = 1e5)
+  cl <- n_cluster(
+    stage_cost = c(750, 100),
+    icc = 0.05,
+    unit_relvar = 1,
+    var_ratio = 1,
+    budget = 1e5
+  )
   nd <- data.frame(icc = c(0.01, 0.05, 0.10, 0.20))
   res <- predict(cl, nd)
 
   expect_equal(nrow(res), 4L)
   expect_equal(res$icc, nd$icc)
 
-  ref_cv <- vapply(nd$icc, function(d) {
-    n_cluster(
-      stage_cost = c(750, 100), icc = d, unit_relvar = 1, var_ratio = 1, budget = 1e5
-    )$cv
-  }, numeric(1))
+  ref_cv <- vapply(
+    nd$icc,
+    function(d) {
+      n_cluster(
+        stage_cost = c(750, 100),
+        icc = d,
+        unit_relvar = 1,
+        var_ratio = 1,
+        budget = 1e5
+      )$cv
+    },
+    numeric(1)
+  )
   expect_equal(res$cv, ref_cv, tolerance = 1e-8)
 })
 
 test_that("predict.svyplan_cluster supports varying var_ratio in 2-stage", {
-  cl <- n_cluster(stage_cost = c(750, 100), icc = 0.05, unit_relvar = 1, var_ratio = 1,
-                  budget = 1e5)
+  cl <- n_cluster(
+    stage_cost = c(750, 100),
+    icc = 0.05,
+    unit_relvar = 1,
+    var_ratio = 1,
+    budget = 1e5
+  )
   nd <- data.frame(var_ratio_1 = c(0.8, 1.0, 1.2))
   res <- predict(cl, nd)
 
-  ref_cv <- vapply(nd$var_ratio_1, function(kval) {
-    n_cluster(
-      stage_cost = c(750, 100), icc = 0.05, unit_relvar = 1, var_ratio = kval, budget = 1e5
-    )$cv
-  }, numeric(1))
+  ref_cv <- vapply(
+    nd$var_ratio_1,
+    function(kval) {
+      n_cluster(
+        stage_cost = c(750, 100),
+        icc = 0.05,
+        unit_relvar = 1,
+        var_ratio = kval,
+        budget = 1e5
+      )$cv
+    },
+    numeric(1)
+  )
   expect_equal(res$cv, ref_cv, tolerance = 1e-8)
 
   nd_alias <- data.frame(var_ratio = c(0.8, 1.0, 1.2))
@@ -149,7 +194,12 @@ test_that("predict.svyplan_cluster supports varying var_ratio in 2-stage", {
 })
 
 test_that("predict.svyplan_cluster varies unit_relvar", {
-  x <- n_cluster(stage_cost = c(500, 50), icc = 0.05, unit_relvar = 1, cv = 0.05)
+  x <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    unit_relvar = 1,
+    cv = 0.05
+  )
   nd <- data.frame(unit_relvar = c(0.5, 1, 2))
   res <- predict(x, nd)
 
@@ -158,7 +208,12 @@ test_that("predict.svyplan_cluster varies unit_relvar", {
 })
 
 test_that("predict.svyplan_cluster uses original mode when no cv/budget in newdata", {
-  x <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05)
+  x <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    cv = 0.05,
+    unit_relvar = 1
+  )
   nd <- data.frame(resp_rate_1 = c(0.8, 0.9, 1.0))
   res <- predict(x, nd)
 
@@ -167,28 +222,52 @@ test_that("predict.svyplan_cluster uses original mode when no cv/budget in newda
 })
 
 test_that("predict.svyplan_cluster supports varying stage costs", {
-  x <- n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000)
+  x <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    budget = 100000,
+    unit_relvar = 1
+  )
   nd <- data.frame(cost_1 = c(500, 800), cost_2 = c(50, 120))
   res <- predict(x, nd)
-  ref <- vapply(seq_len(nrow(nd)), function(i) {
-    n_cluster(
-      stage_cost = c(nd$cost_1[i], nd$cost_2[i]),
-      icc = 0.05,
-      budget = 100000
-    )$cv
-  }, numeric(1))
+  ref <- vapply(
+    seq_len(nrow(nd)),
+    function(i) {
+      n_cluster(
+        stage_cost = c(nd$cost_1[i], nd$cost_2[i]),
+        icc = 0.05,
+        budget = 100000,
+        unit_relvar = 1
+      )$cv
+    },
+    numeric(1)
+  )
   expect_equal(res$cv, ref, tolerance = 1e-8)
 
-  x3 <- n_cluster(stage_cost = c(500, 100, 50), icc = c(0.01, 0.05), budget = 200000)
-  nd3 <- data.frame(cost_1 = c(500, 800), cost_2 = c(100, 150), cost_3 = c(50, 80))
+  x3 <- n_cluster(
+    stage_cost = c(500, 100, 50),
+    icc = c(0.01, 0.05),
+    budget = 200000,
+    unit_relvar = 1
+  )
+  nd3 <- data.frame(
+    cost_1 = c(500, 800),
+    cost_2 = c(100, 150),
+    cost_3 = c(50, 80)
+  )
   res3 <- predict(x3, nd3)
-  ref3 <- vapply(seq_len(nrow(nd3)), function(i) {
-    n_cluster(
-      stage_cost = c(nd3$cost_1[i], nd3$cost_2[i], nd3$cost_3[i]),
-      icc = c(0.01, 0.05),
-      budget = 200000
-    )$cv
-  }, numeric(1))
+  ref3 <- vapply(
+    seq_len(nrow(nd3)),
+    function(i) {
+      n_cluster(
+        stage_cost = c(nd3$cost_1[i], nd3$cost_2[i], nd3$cost_3[i]),
+        icc = c(0.01, 0.05),
+        budget = 200000,
+        unit_relvar = 1
+      )$cv
+    },
+    numeric(1)
+  )
   expect_equal(res3$cv, ref3, tolerance = 1e-8)
 })
 
@@ -197,7 +276,8 @@ test_that("predict.svyplan_cluster supports stage-wise icc and var_ratio in 3-st
     stage_cost = c(500, 100, 50),
     icc = c(0.01, 0.05),
     var_ratio = c(1.0, 1.0),
-    budget = 200000
+    budget = 200000,
+    unit_relvar = 1
   )
   nd <- data.frame(
     icc_1 = c(0.01, 0.02),
@@ -207,25 +287,41 @@ test_that("predict.svyplan_cluster supports stage-wise icc and var_ratio in 3-st
   )
   res <- predict(x, nd)
 
-  ref <- vapply(seq_len(nrow(nd)), function(i) {
-    n_cluster(
-      stage_cost = c(500, 100, 50),
-      icc = c(nd$icc_1[i], nd$icc_2[i]),
-      var_ratio = c(nd$var_ratio_1[i], nd$var_ratio_2[i]),
-      budget = 200000
-    )$cv
-  }, numeric(1))
+  ref <- vapply(
+    seq_len(nrow(nd)),
+    function(i) {
+      n_cluster(
+        stage_cost = c(500, 100, 50),
+        icc = c(nd$icc_1[i], nd$icc_2[i]),
+        var_ratio = c(nd$var_ratio_1[i], nd$var_ratio_2[i]),
+        budget = 200000,
+        unit_relvar = 1
+      )$cv
+    },
+    numeric(1)
+  )
   expect_equal(res$cv, ref, tolerance = 1e-8)
 })
 
 test_that("predict.svyplan_cluster rejects out-of-range cost columns", {
-  x <- n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000)
+  x <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    budget = 100000,
+    unit_relvar = 1
+  )
   nd <- data.frame(cost_2 = 50, cost_3 = 50)
   expect_error(predict(x, nd), "unknown parameter")
 })
 
 test_that("predict.svyplan_cluster rejects overlapping icc/var_ratio aliases", {
-  x <- n_cluster(stage_cost = c(500, 50), icc = 0.05, var_ratio = 1, budget = 100000)
+  x <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    var_ratio = 1,
+    budget = 100000,
+    unit_relvar = 1
+  )
   expect_error(
     predict(x, data.frame(icc = 0.05, icc_1 = 0.05)),
     "multiple columns"
@@ -241,7 +337,8 @@ test_that("predict.svyplan_cluster rejects scalar icc/var_ratio for 3-stage", {
     stage_cost = c(500, 100, 50),
     icc = c(0.01, 0.05),
     var_ratio = c(1, 1),
-    budget = 200000
+    budget = 200000,
+    unit_relvar = 1
   )
   expect_error(
     predict(x, data.frame(icc = 0.02)),
@@ -254,24 +351,32 @@ test_that("predict.svyplan_cluster rejects scalar icc/var_ratio for 3-stage", {
 })
 
 test_that("predict.svyplan_cluster errors on both cv and budget", {
-  x <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05)
+  x <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    cv = 0.05,
+    unit_relvar = 1
+  )
   nd <- data.frame(cv = 0.05, budget = 100000)
   expect_error(predict(x, nd), "cannot contain both")
 })
 
 test_that("predict.svyplan_cluster re-solves a several-indicators result", {
   targets <- data.frame(
-    name   = c("a", "b"),
-    p      = c(0.3, 0.1),
-    cv     = c(0.10, 0.15),
+    name = c("a", "b"),
+    p = c(0.3, 0.1),
+    cv = c(0.10, 0.15),
     icc_1 = c(0.02, 0.05)
   )
   x <- n_cluster(targets, stage_cost = c(500, 50))
   g <- predict(x, data.frame(target_mult = c(1, 1.5)))
   expect_equal(g$total_n[1], x$total_n, tolerance = 1e-10)
   looser <- transform(targets, cv = cv * 1.5)
-  expect_equal(g$total_n[2], n_cluster(looser, stage_cost = c(500, 50))$total_n,
-               tolerance = 1e-10)
+  expect_equal(
+    g$total_n[2],
+    n_cluster(looser, stage_cost = c(500, 50))$total_n,
+    tolerance = 1e-10
+  )
   expect_error(predict(x, data.frame(cv = 0.05)), "unknown parameter")
 })
 
@@ -334,7 +439,7 @@ test_that("single-row identity for prec_prop", {
 })
 
 test_that("predict.svyplan_prec errors for cluster type", {
-  x <- prec_cluster(n = c(50, 12), icc = 0.05)
+  x <- prec_cluster(n = c(50, 12), icc = 0.05, unit_relvar = 1)
   expect_error(predict(x, data.frame(n = 100)), "not supported")
 })
 
@@ -374,8 +479,13 @@ test_that("predict produces NA + warning on row failure", {
 })
 
 test_that("predict.svyplan_cluster supports fixed_cost in newdata", {
-  x <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05,
-                  fixed_cost = 5000)
+  x <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    cv = 0.05,
+    fixed_cost = 5000,
+    unit_relvar = 1
+  )
   nd <- data.frame(fixed_cost = c(0, 5000, 10000))
   res <- predict(x, nd)
   expect_equal(nrow(res), 3L)
@@ -393,8 +503,14 @@ test_that("predict.svyplan_power errors for vector n object", {
 })
 
 test_that("predict.svyplan_power passes method through for power_prop", {
-  pw <- power_prop(p1 = 0.15, p2 = 0.18, n = 2000, power = NULL,
-                    alternative = "one.sided", method = "arcsine")
+  pw <- power_prop(
+    p1 = 0.15,
+    p2 = 0.18,
+    n = 2000,
+    power = NULL,
+    alternative = "one.sided",
+    method = "arcsine"
+  )
   nd <- data.frame(n = c(1000, 2000, 3000))
   res <- predict(pw, nd)
   expect_equal(nrow(res), 3L)
@@ -413,9 +529,14 @@ test_that("predict.svyplan_power supports varying alternative", {
 })
 
 test_that("predict works for cluster-mode n_alloc objects", {
-  fr <- data.frame(stratum = c("A", "B"), N = c(50000, 150000),
-                   sd = c(0.45, 0.48), mean = c(0.35, 0.25),
-                   icc_1 = c(0.03, 0.08), take_2 = c(12, 12))
+  fr <- data.frame(
+    stratum = c("A", "B"),
+    N = c(50000, 150000),
+    sd = c(0.45, 0.48),
+    mean = c(0.35, 0.25),
+    icc_1 = c(0.03, 0.08),
+    take_2 = c(12, 12)
+  )
   x <- n_alloc(fr, n = 1000)
   p <- predict(x, data.frame(n = c(1000, 1100)))
   expect_equal(nrow(p), 2L)
@@ -423,10 +544,13 @@ test_that("predict works for cluster-mode n_alloc objects", {
 })
 
 test_that("predict on a classic allocation keeps its domains", {
-  fr <- data.frame(region = rep(c("N", "S"), each = 2),
-                   area = rep(c("u", "r"), 2),
-                   N = c(5000, 3000, 4000, 2000), sd = c(2, 3, 2.5, 4),
-                   mean = 10)
+  fr <- data.frame(
+    region = rep(c("N", "S"), each = 2),
+    area = rep(c("u", "r"), 2),
+    N = c(5000, 3000, 4000, 2000),
+    sd = c(2, 3, 2.5, 4),
+    mean = 10
+  )
   x <- n_alloc(fr, cv = 0.02, domains = "region")
   p <- predict(x, data.frame(cv = c(0.02, 0.03)))
   expect_equal(p$n[1], x$n, tolerance = 1e-10)
@@ -456,41 +580,66 @@ test_that("documented sizing parameters are accepted in compatible grids", {
     proportion = list(
       object = n_prop(p = 0.3, moe = 0.05),
       grids = list(
-        p = data.frame(p = 0.35), moe = data.frame(moe = 0.04),
-        rmoe = data.frame(rmoe = 0.15), cv = data.frame(cv = 0.1),
-        alpha = data.frame(alpha = 0.1), N = data.frame(N = 5000),
-        deff = data.frame(deff = 1.2), resp_rate = data.frame(resp_rate = 0.9),
-        df = data.frame(df = 30), min_cases = data.frame(min_cases = 20)
+        p = data.frame(p = 0.35),
+        moe = data.frame(moe = 0.04),
+        rmoe = data.frame(rmoe = 0.15),
+        cv = data.frame(cv = 0.1),
+        alpha = data.frame(alpha = 0.1),
+        N = data.frame(N = 5000),
+        deff = data.frame(deff = 1.2),
+        resp_rate = data.frame(resp_rate = 0.9),
+        df = data.frame(df = 30),
+        min_cases = data.frame(min_cases = 20)
       )
     ),
     mean = list(
       object = n_mean(var = 100, mu = 50, moe = 2),
       grids = list(
-        var = data.frame(var = 120), mu = data.frame(mu = 45),
-        moe = data.frame(moe = 1.8), rmoe = data.frame(rmoe = 0.04),
-        cv = data.frame(cv = 0.04), alpha = data.frame(alpha = 0.1),
-        N = data.frame(N = 5000), deff = data.frame(deff = 1.2),
-        resp_rate = data.frame(resp_rate = 0.9), df = data.frame(df = 30)
+        var = data.frame(var = 120),
+        mu = data.frame(mu = 45),
+        moe = data.frame(moe = 1.8),
+        rmoe = data.frame(rmoe = 0.04),
+        cv = data.frame(cv = 0.04),
+        alpha = data.frame(alpha = 0.1),
+        N = data.frame(N = 5000),
+        deff = data.frame(deff = 1.2),
+        resp_rate = data.frame(resp_rate = 0.9),
+        df = data.frame(df = 30)
       )
     ),
     ratio = list(
-      object = n_ratio(r = 2, cv_num = 0.5, cv_den = 0.3,
-                       component_cor = 0.4, cv = 0.1),
+      object = n_ratio(
+        r = 2,
+        cv_num = 0.5,
+        cv_den = 0.3,
+        component_cor = 0.4,
+        cv = 0.1
+      ),
       grids = list(
-        r = data.frame(r = 2.2), cv_num = data.frame(cv_num = 0.55),
+        r = data.frame(r = 2.2),
+        cv_num = data.frame(cv_num = 0.55),
         cv_den = data.frame(cv_den = 0.32),
         component_cor = data.frame(component_cor = 0.3),
-        moe = data.frame(moe = 0.2), rmoe = data.frame(rmoe = 0.1),
-        cv = data.frame(cv = 0.08), alpha = data.frame(alpha = 0.1),
-        N = data.frame(N = 5000), deff = data.frame(deff = 1.2),
-        resp_rate = data.frame(resp_rate = 0.9), df = data.frame(df = 30)
+        moe = data.frame(moe = 0.2),
+        rmoe = data.frame(rmoe = 0.1),
+        cv = data.frame(cv = 0.08),
+        alpha = data.frame(alpha = 0.1),
+        N = data.frame(N = 5000),
+        deff = data.frame(deff = 1.2),
+        resp_rate = data.frame(resp_rate = 0.9),
+        df = data.frame(df = 30)
       )
     )
   )
 
   for (case in cases) {
-    for (grid in case$grids) expect_s3_class(predict(case$object, grid), "data.frame")
-    expect_error(predict(case$object, data.frame(undocumented = 1)), "unknown parameter")
+    for (grid in case$grids) {
+      expect_s3_class(predict(case$object, grid), "data.frame")
+    }
+    expect_error(
+      predict(case$object, data.frame(undocumented = 1)),
+      "unknown parameter"
+    )
   }
 })
 
@@ -499,38 +648,59 @@ test_that("documented precision parameters are accepted in compatible grids", {
     proportion = list(
       object = prec_prop(p = 0.3, n = 400),
       grids = list(
-        p = data.frame(p = 0.35), n = data.frame(n = 500),
-        alpha = data.frame(alpha = 0.1), N = data.frame(N = 5000),
-        deff = data.frame(deff = 1.2), resp_rate = data.frame(resp_rate = 0.9),
+        p = data.frame(p = 0.35),
+        n = data.frame(n = 500),
+        alpha = data.frame(alpha = 0.1),
+        N = data.frame(N = 5000),
+        deff = data.frame(deff = 1.2),
+        resp_rate = data.frame(resp_rate = 0.9),
         df = data.frame(df = 30)
       )
     ),
     mean = list(
       object = prec_mean(var = 100, n = 400, mu = 50),
       grids = list(
-        var = data.frame(var = 120), n = data.frame(n = 500),
-        mu = data.frame(mu = 45), alpha = data.frame(alpha = 0.1),
-        N = data.frame(N = 5000), deff = data.frame(deff = 1.2),
-        resp_rate = data.frame(resp_rate = 0.9), df = data.frame(df = 30)
+        var = data.frame(var = 120),
+        n = data.frame(n = 500),
+        mu = data.frame(mu = 45),
+        alpha = data.frame(alpha = 0.1),
+        N = data.frame(N = 5000),
+        deff = data.frame(deff = 1.2),
+        resp_rate = data.frame(resp_rate = 0.9),
+        df = data.frame(df = 30)
       )
     ),
     ratio = list(
-      object = prec_ratio(r = 2, n = 400, cv_num = 0.5, cv_den = 0.3,
-                          component_cor = 0.4),
+      object = prec_ratio(
+        r = 2,
+        n = 400,
+        cv_num = 0.5,
+        cv_den = 0.3,
+        component_cor = 0.4
+      ),
       grids = list(
-        r = data.frame(r = 2.2), n = data.frame(n = 500),
-        cv_num = data.frame(cv_num = 0.55), cv_den = data.frame(cv_den = 0.32),
+        r = data.frame(r = 2.2),
+        n = data.frame(n = 500),
+        cv_num = data.frame(cv_num = 0.55),
+        cv_den = data.frame(cv_den = 0.32),
         component_cor = data.frame(component_cor = 0.3),
-        alpha = data.frame(alpha = 0.1), N = data.frame(N = 5000),
-        deff = data.frame(deff = 1.2), resp_rate = data.frame(resp_rate = 0.9),
+        alpha = data.frame(alpha = 0.1),
+        N = data.frame(N = 5000),
+        deff = data.frame(deff = 1.2),
+        resp_rate = data.frame(resp_rate = 0.9),
         df = data.frame(df = 30)
       )
     )
   )
 
   for (case in cases) {
-    for (grid in case$grids) expect_s3_class(predict(case$object, grid), "data.frame")
-    expect_error(predict(case$object, data.frame(undocumented = 1)), "unknown parameter")
+    for (grid in case$grids) {
+      expect_s3_class(predict(case$object, grid), "data.frame")
+    }
+    expect_error(
+      predict(case$object, data.frame(undocumented = 1)),
+      "unknown parameter"
+    )
   }
 
   solved_p <- prec_prop(p = NULL, n = 400, cv = 0.1)
@@ -550,8 +720,12 @@ test_that("a failed last row reads NA and keeps the other rows", {
 })
 
 test_that("failed first and last rows of a classic allocation grid read NA", {
-  fr <- data.frame(stratum = 1:3, N = c(100, 200, 50), sd = c(1, 2, 3),
-                   unit_cost = c(1, 2, 3))
+  fr <- data.frame(
+    stratum = 1:3,
+    N = c(100, 200, 50),
+    sd = c(1, 2, 3),
+    unit_cost = c(1, 2, 3)
+  )
   x <- n_alloc(fr, n = 60, min_n_stratum = 20)
   res <- suppressWarnings(predict(x, data.frame(n = c(30, 60, 400))))
   expect_equal(nrow(res), 3L)
@@ -571,12 +745,19 @@ test_that("a swept target keeps the achieved value beside it", {
   res <- predict(x, data.frame(cv = c(0.03, 0.05, 0.08)))
   expect_equal(res$cv, c(0.03, 0.05, 0.08))
   expect_equal(res$.cv_achieved[1], 0.03, tolerance = 1e-10)
-  expect_equal(res$.cv_achieved[2:3], rep(res$se[3] / 0.3, 2),
-               tolerance = 1e-10)
+  expect_equal(
+    res$.cv_achieved[2:3],
+    rep(res$se[3] / 0.3, 2),
+    tolerance = 1e-10
+  )
   expect_lt(res$.cv_achieved[3], 0.045)
 
-  fr <- data.frame(stratum = 1:3, N = c(100, 200, 50), sd = c(1, 2, 3),
-                   mean = 5)
+  fr <- data.frame(
+    stratum = 1:3,
+    N = c(100, 200, 50),
+    sd = c(1, 2, 3),
+    mean = 5
+  )
   a <- n_alloc(fr, cv = 0.05, min_n_stratum = 20)
   res <- predict(a, data.frame(cv = c(0.05, 0.5)))
   expect_equal(res$cv, c(0.05, 0.5))
@@ -584,8 +765,10 @@ test_that("a swept target keeps the achieved value beside it", {
 
   m <- predict(n_prop(p = 0.3, moe = 0.05), data.frame(moe = 0.04))
   expect_equal(m$.moe_achieved, 0.04, tolerance = 1e-10)
-  pw <- predict(power_prop(p1 = 0.3, p2 = 0.4, power = 0.8),
-                data.frame(power = 0.9))
+  pw <- predict(
+    power_prop(p1 = 0.3, p2 = 0.4, power = 0.8),
+    data.frame(power = 0.9)
+  )
   expect_equal(pw$.power_achieved, 0.9, tolerance = 1e-6)
 })
 
@@ -593,8 +776,13 @@ test_that("a swept input is not repeated as a result column", {
   pw <- power_prop(p1 = 0.30, p2 = 0.35, n = 500, power = NULL)
   res <- predict(pw, data.frame(n = c(100, 200)))
   expect_named(res, c("n", "power", "effect"))
-  cl <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05,
-                  stage_n = c(NA, 10))
+  cl <- n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    cv = 0.05,
+    stage_n = c(NA, 10),
+    unit_relvar = 1
+  )
   res <- predict(cl, data.frame(take_2 = c(5, 10)))
   expect_equal(sum(names(res) == "take_2"), 1L)
   expect_false(any(grepl("_achieved$", names(res))))
@@ -604,45 +792,127 @@ test_that("a swept input is not repeated as a result column", {
 
 test_that("predict() at a fit's own values returns the fit, rates included", {
   e <- list(resp_rate = 0.9, eligibility_rate = 0.7)
-  strata <- data.frame(stratum = c("a", "b"), N = c(1000, 2000),
-                       p = c(0.2, 0.4))
+  strata <- data.frame(
+    stratum = c("a", "b"),
+    N = c(1000, 2000),
+    p = c(0.2, 0.4)
+  )
   fits <- list(
     do.call(n_prop, c(list(p = 0.3, moe = 0.03, N = 5000), e)),
-    do.call(n_prop, c(list(p = 0.3, moe = 0.03, N = 5000,
-                           eligible_per_unit = 1.5), e)),
+    do.call(
+      n_prop,
+      c(list(p = 0.3, moe = 0.03, N = 5000, eligible_per_unit = 1.5), e)
+    ),
     do.call(n_mean, c(list(var = 100, moe = 1, N = 5000), e)),
-    do.call(n_ratio, c(list(r = 0.5, cv_num = 0.3, cv_den = 0.2,
-                            component_cor = 0.5, cv = 0.05, N = 5000), e)),
+    do.call(
+      n_ratio,
+      c(
+        list(
+          r = 0.5,
+          cv_num = 0.3,
+          cv_den = 0.2,
+          component_cor = 0.5,
+          cv = 0.05,
+          N = 5000
+        ),
+        e
+      )
+    ),
     do.call(n_change, c(list(p = c(0.3, 0.35), moe = 0.03, N = 5000), e)),
-    do.call(n_pooled, c(list(p = 0.3, moe = 0.02, occasions = 3,
-                             N = 5000), e)),
+    do.call(n_pooled, c(list(p = 0.3, moe = 0.02, occasions = 3, N = 5000), e)),
     do.call(n_alloc, c(list(strata, cv = 0.05), e)),
     do.call(n_alloc, c(list(strata, n = 500), e)),
     do.call(power_prop, c(list(p1 = 0.3, p2 = 0.35, N = 5000), e)),
     do.call(power_mean, c(list(var = 100, effect = 2, N = 5000), e)),
-    do.call(power_did, c(list(treat = c(0.3, 0.4), control = c(0.3, 0.32),
-                              outcome = "prop", N = 6000, overlap = 0.5,
-                              overlap_cor = 0.4), e)),
+    do.call(
+      power_did,
+      c(
+        list(
+          treat = c(0.3, 0.4),
+          control = c(0.3, 0.32),
+          outcome = "prop",
+          N = 6000,
+          overlap = 0.5,
+          overlap_cor = 0.4
+        ),
+        e
+      )
+    ),
     do.call(prec_prop, c(list(p = 0.3, n = 800, N = 5000), e)),
     do.call(prec_mean, c(list(var = 100, n = 800, N = 5000), e)),
-    do.call(prec_ratio, c(list(r = 0.5, cv_num = 0.3, cv_den = 0.2,
-                               component_cor = 0.5, n = 800, N = 5000), e)),
-    do.call(prec_change, c(list(p = c(0.3, 0.35), n = 800, N = 5000,
-                                overlap = 0.5, overlap_cor = 0.6), e)),
-    do.call(prec_pooled, c(list(var = 100, mu = 20, n = 500, occasions = 4,
-                                overlap = 0.75, cor_decay = 0.8), e)),
+    do.call(
+      prec_ratio,
+      c(
+        list(
+          r = 0.5,
+          cv_num = 0.3,
+          cv_den = 0.2,
+          component_cor = 0.5,
+          n = 800,
+          N = 5000
+        ),
+        e
+      )
+    ),
+    do.call(
+      prec_change,
+      c(
+        list(
+          p = c(0.3, 0.35),
+          n = 800,
+          N = 5000,
+          overlap = 0.5,
+          overlap_cor = 0.6
+        ),
+        e
+      )
+    ),
+    do.call(
+      prec_pooled,
+      c(
+        list(
+          var = 100,
+          mu = 20,
+          n = 500,
+          occasions = 4,
+          overlap = 0.75,
+          cor_decay = 0.8
+        ),
+        e
+      )
+    ),
     do.call(prec_alloc, c(list(strata, n = c(300, 500)), e)),
-    do.call(n_mean, c(list(var = 100, moe = 1, N = 5000,
-                           eligible_per_unit = 2.6), e)),
-    do.call(prec_mean, c(list(var = 100, n = 800, N = 5000,
-                              eligible_per_unit = 2.6), e)),
-    do.call(power_prop, c(list(p1 = 0.3, p2 = 0.35, N = 5000,
-                               eligible_per_unit = 2.6), e)),
-    do.call(power_mean, c(list(var = 100, effect = 2, N = 5000,
-                               eligible_per_unit = 2.6), e)),
-    do.call(power_did, c(list(treat = c(0.3, 0.4), control = c(0.3, 0.32),
-                              outcome = "prop", N = 6000, overlap = 0.5,
-                              overlap_cor = 0.4, eligible_per_unit = 2.6), e))
+    do.call(
+      n_mean,
+      c(list(var = 100, moe = 1, N = 5000, eligible_per_unit = 2.6), e)
+    ),
+    do.call(
+      prec_mean,
+      c(list(var = 100, n = 800, N = 5000, eligible_per_unit = 2.6), e)
+    ),
+    do.call(
+      power_prop,
+      c(list(p1 = 0.3, p2 = 0.35, N = 5000, eligible_per_unit = 2.6), e)
+    ),
+    do.call(
+      power_mean,
+      c(list(var = 100, effect = 2, N = 5000, eligible_per_unit = 2.6), e)
+    ),
+    do.call(
+      power_did,
+      c(
+        list(
+          treat = c(0.3, 0.4),
+          control = c(0.3, 0.32),
+          outcome = "prop",
+          N = 6000,
+          overlap = 0.5,
+          overlap_cor = 0.4,
+          eligible_per_unit = 2.6
+        ),
+        e
+      )
+    )
   )
   for (x in fits) {
     res <- predict(x, data.frame(alpha = 0.05))
@@ -658,8 +928,19 @@ test_that("predict() at a fit's own values returns the fit, rates included", {
   }
 
   for (epu in c(1, 1.5)) {
-    cl <- do.call(n_cluster, c(list(stage_cost = c(500, 50), icc = 0.05,
-                                    cv = 0.05, eligible_per_unit = epu), e))
+    cl <- do.call(
+      n_cluster,
+      c(
+        list(
+          stage_cost = c(500, 50),
+          icc = 0.05,
+          cv = 0.05,
+          eligible_per_unit = epu,
+          unit_relvar = 1
+        ),
+        e
+      )
+    )
     res <- predict(cl, data.frame(icc = 0.05))
     expect_equal(c(res$stage_1, res$stage_2), unname(cl$n))
     expect_equal(res$total_n, cl$total_n)
@@ -667,9 +948,11 @@ test_that("predict() at a fit's own values returns the fit, rates included", {
 })
 
 test_that("predict() on a budget allocation keeps its eligibility rate", {
-  frame <- data.frame(stratum = c("North urban", "North rural", "South urban"),
-                      region = c("North", "North", "South"),
-                      N = c(1000, 1800, 1200))
+  frame <- data.frame(
+    stratum = c("North urban", "North rural", "South urban"),
+    region = c("North", "North", "South"),
+    N = c(1000, 1800, 1200)
+  )
   measures <- data.frame(
     stratum = rep(frame$stratum, 2),
     name = rep(c("coverage", "income"), each = 3),
@@ -677,60 +960,138 @@ test_that("predict() on a budget allocation keeps its eligibility rate", {
     mean = c(NA, NA, NA, 50, 55, 60),
     sd = c(NA, NA, NA, 10, 12, 15)
   )
-  targets <- data.frame(name = c("coverage", "income"),
-                        domain = c(".overall", "region"),
-                        level = c(NA, "North"), cv = c(0.06, NA),
-                        moe = c(NA, 3))
-  fit <- n_alloc_joint(frame, measures = measures, targets = targets,
-                 objective = "income", budget = 1000,
-                 eligibility_rate = 0.7)
+  targets <- data.frame(
+    name = c("coverage", "income"),
+    domain = c(".overall", "region"),
+    level = c(NA, "North"),
+    cv = c(0.06, NA),
+    moe = c(NA, 3)
+  )
+  fit <- n_alloc_joint(
+    frame,
+    measures = measures,
+    targets = targets,
+    objective = "income",
+    budget = 1000,
+    eligibility_rate = 0.7
+  )
   res <- predict(fit, data.frame(budget = 1000))
-  expect_equal(res$objective_value,
-               as.numeric(fit$operational$objective_value), tolerance = 1e-5)
+  expect_equal(
+    res$objective_value,
+    as.numeric(fit$operational$objective_value),
+    tolerance = 1e-5
+  )
   expect_equal(res$cv, fit$objective$.cv)
 })
 
 ## Precision of a change, a pooled estimate and an allocation
 
 test_that("predict() varies the sizes of a change by occasion", {
-  ch <- prec_change(var = 100, change = 5, n = c(1200, 800), overlap = 0.5,
-                    overlap_cor = 0.6)
+  ch <- prec_change(
+    var = 100,
+    change = 5,
+    n = c(1200, 800),
+    overlap = 0.5,
+    overlap_cor = 0.6
+  )
   res <- predict(ch, data.frame(n2 = c(700, 900)))
-  expect_equal(res$se, vapply(c(700, 900), function(n2) {
-    prec_change(var = 100, change = 5, n = c(1200, n2), overlap = 0.5,
-                overlap_cor = 0.6)$se
-  }, numeric(1)))
+  expect_equal(
+    res$se,
+    vapply(
+      c(700, 900),
+      function(n2) {
+        prec_change(
+          var = 100,
+          change = 5,
+          n = c(1200, n2),
+          overlap = 0.5,
+          overlap_cor = 0.6
+        )$se
+      },
+      numeric(1)
+    )
+  )
   res <- predict(ch, data.frame(n1 = 1000))
-  expect_equal(res$se, prec_change(var = 100, change = 5, n = c(1000, 800),
-                                   overlap = 0.5, overlap_cor = 0.6)$se)
+  expect_equal(
+    res$se,
+    prec_change(
+      var = 100,
+      change = 5,
+      n = c(1000, 800),
+      overlap = 0.5,
+      overlap_cor = 0.6
+    )$se
+  )
   res <- predict(ch, data.frame(n = c(900, 1100)))
-  expect_equal(res$se[2L], prec_change(var = 100, change = 5, n = 1100,
-                                       overlap = 0.5, overlap_cor = 0.6)$se)
-  expect_error(predict(ch, data.frame(n = 900, n1 = 900)),
-               "'n' together with 'n1' or 'n2'")
+  expect_equal(
+    res$se[2L],
+    prec_change(
+      var = 100,
+      change = 5,
+      n = 1100,
+      overlap = 0.5,
+      overlap_cor = 0.6
+    )$se
+  )
+  expect_error(
+    predict(ch, data.frame(n = 900, n1 = 900)),
+    "'n' together with 'n1' or 'n2'"
+  )
 })
 
 test_that("predict() varies a pooled precision within its lag profile", {
-  flat <- prec_pooled(p = 0.3, n = 500, occasions = 4, overlap = 0.5,
-                      overlap_cor = 0.6)
+  flat <- prec_pooled(
+    p = 0.3,
+    n = 500,
+    occasions = 4,
+    overlap = 0.5,
+    overlap_cor = 0.6
+  )
   res <- predict(flat, data.frame(occasions = c(3, 5), overlap = c(0.5, 0.8)))
-  expect_equal(res$se[2L], prec_pooled(p = 0.3, n = 500, occasions = 5,
-                                       overlap = 0.8, overlap_cor = 0.6)$se)
-  decay <- prec_pooled(var = 100, mu = 20, n = 500, occasions = 4,
-                       overlap = 0.75, cor_decay = 0.8)
+  expect_equal(
+    res$se[2L],
+    prec_pooled(
+      p = 0.3,
+      n = 500,
+      occasions = 5,
+      overlap = 0.8,
+      overlap_cor = 0.6
+    )$se
+  )
+  decay <- prec_pooled(
+    var = 100,
+    mu = 20,
+    n = 500,
+    occasions = 4,
+    overlap = 0.75,
+    cor_decay = 0.8
+  )
   res <- predict(decay, data.frame(cor_decay = 0.6))
-  expect_equal(res$se, prec_pooled(var = 100, mu = 20, n = 500,
-                                   occasions = 4, overlap = 0.75,
-                                   cor_decay = 0.6)$se)
-  expect_error(predict(decay, data.frame(occasions = 3)),
-               "unknown parameter")
-  expect_error(predict(flat, data.frame(overlap_cor = 0.5, cor_decay = 0.8)),
-               "both 'overlap_cor' and 'cor_decay'")
+  expect_equal(
+    res$se,
+    prec_pooled(
+      var = 100,
+      mu = 20,
+      n = 500,
+      occasions = 4,
+      overlap = 0.75,
+      cor_decay = 0.6
+    )$se
+  )
+  expect_error(predict(decay, data.frame(occasions = 3)), "unknown parameter")
+  expect_error(
+    predict(flat, data.frame(overlap_cor = 0.5, cor_decay = 0.8)),
+    "both 'overlap_cor' and 'cor_decay'"
+  )
 })
 
 test_that("predict() rescales an allocation or compares candidate ones", {
-  frame <- data.frame(stratum = c("a", "b", "c"), N = c(3000, 5000, 2000),
-                      p = c(0.2, 0.4, 0.3), region = c("N", "N", "S"))
+  frame <- data.frame(
+    stratum = c("a", "b", "c"),
+    N = c(3000, 5000, 2000),
+    p = c(0.2, 0.4, 0.3),
+    region = c("N", "N", "S")
+  )
   fixed <- prec_alloc(frame, n = c(300, 500, 200), domains = "region")
   res <- predict(fixed, data.frame(n = c(750, 1000)))
   scaled <- prec_alloc(frame, n = c(300, 500, 200) * 0.75, domains = "region")
@@ -740,22 +1101,30 @@ test_that("predict() rescales an allocation or compares candidate ones", {
   cand <- data.frame(n = I(list(c(300, 500, 200), c(250, 250, 250))))
   res <- predict(fixed, cand)
   expect_equal(res$total_n, c(1000, 750))
-  expect_equal(res$cv[2L], prec_alloc(frame, n = c(250, 250, 250),
-                                      domains = "region")$cv)
+  expect_equal(
+    res$cv[2L],
+    prec_alloc(frame, n = c(250, 250, 250), domains = "region")$cv
+  )
   bad <- data.frame(alpha = 0.05)
   bad$n <- list(c(1, 2))
   expect_error(predict(fixed, bad), "must give 3 stratum sizes")
   expect_equal(
     predict(fixed, data.frame(eligible_per_unit = 2))$se,
-    prec_alloc(frame, n = c(300, 500, 200), domains = "region",
-               eligible_per_unit = 2)$se
+    prec_alloc(
+      frame,
+      n = c(300, 500, 200),
+      domains = "region",
+      eligible_per_unit = 2
+    )$se
   )
 })
 
 test_that("predict() on a joint allocation precision reports its constraints", {
-  frame <- data.frame(stratum = c("North urban", "North rural", "South urban"),
-                      region = c("North", "North", "South"),
-                      N = c(1000, 1800, 1200))
+  frame <- data.frame(
+    stratum = c("North urban", "North rural", "South urban"),
+    region = c("North", "North", "South"),
+    N = c(1000, 1800, 1200)
+  )
   measures <- data.frame(
     stratum = rep(frame$stratum, 2),
     name = rep(c("coverage", "income"), each = 3),
@@ -763,46 +1132,140 @@ test_that("predict() on a joint allocation precision reports its constraints", {
     mean = c(NA, NA, NA, 50, 55, 60),
     sd = c(NA, NA, NA, 10, 12, 15)
   )
-  targets <- data.frame(name = c("coverage", "income"),
-                        domain = c(".overall", "region"),
-                        level = c(NA, "North"), cv = c(0.06, NA),
-                        moe = c(NA, 3))
-  fit <- n_alloc_joint(frame, measures = measures, targets = targets,
-                 eligible_per_unit = 1.5)
+  targets <- data.frame(
+    name = c("coverage", "income"),
+    domain = c(".overall", "region"),
+    level = c(NA, "North"),
+    cv = c(0.06, NA),
+    moe = c(NA, 3)
+  )
+  fit <- n_alloc_joint(
+    frame,
+    measures = measures,
+    targets = targets,
+    eligible_per_unit = 1.5
+  )
   fixed <- prec_alloc_joint(fit, n = fit$detail$n_int)
   res <- predict(fixed, data.frame(deff = c(1, 1.5)))
   expect_equal(res$.max_ratio[1L], max(fixed$detail$.ratio))
   again <- prec_alloc_joint(fit, n = fit$detail$n_int, deff = 1.5)
   expect_equal(res$.max_ratio[2L], max(again$detail$.ratio))
-  expect_identical(res$.feasible, c(all(fixed$detail$.pass),
-                                    all(again$detail$.pass)))
+  expect_identical(
+    res$.feasible,
+    c(all(fixed$detail$.pass), all(again$detail$.pass))
+  )
   expect_equal(res$.n_fail[2L], sum(!again$detail$.pass))
   expect_null(res$objective_value)
   res <- predict(fixed, data.frame(eligible_per_unit = 1))
-  expect_equal(res$.max_ratio, max(prec_alloc_joint(
-    frame, n = fit$detail$n_int, measures = measures, targets = targets
-  )$detail$.ratio))
+  expect_equal(
+    res$.max_ratio,
+    max(
+      prec_alloc_joint(
+        frame,
+        n = fit$detail$n_int,
+        measures = measures,
+        targets = targets
+      )$detail$.ratio
+    )
+  )
 })
 
 ## cor_decay varies over a shaped overlap profile
 
 test_that("predict() varies cor_decay on a rotation profile", {
   ov <- design_overlap("4-8-4")
-  x <- n_pooled(var = 1, moe = 0.1, occasions = 13, overlap = ov,
-                cor_decay = 0.8)
+  x <- n_pooled(
+    var = 1,
+    moe = 0.1,
+    occasions = 13,
+    overlap = ov,
+    cor_decay = 0.8
+  )
   res <- predict(x, data.frame(cor_decay = c(0.6, 0.8)))
-  expect_equal(res$n[1L], n_pooled(var = 1, moe = 0.1, occasions = 13,
-                                   overlap = ov, cor_decay = 0.6)$n)
+  expect_equal(
+    res$n[1L],
+    n_pooled(
+      var = 1,
+      moe = 0.1,
+      occasions = 13,
+      overlap = ov,
+      cor_decay = 0.6
+    )$n
+  )
   expect_equal(res$n[2L], x$n)
-  y <- prec_pooled(var = 1, n = 100, occasions = 13, overlap = ov,
-                   cor_decay = 0.8)
-  expect_equal(predict(y, data.frame(cor_decay = 0.6))$se,
-               prec_pooled(var = 1, n = 100, occasions = 13, overlap = ov,
-                           cor_decay = 0.6)$se)
+  y <- prec_pooled(
+    var = 1,
+    n = 100,
+    occasions = 13,
+    overlap = ov,
+    cor_decay = 0.8
+  )
+  expect_equal(
+    predict(y, data.frame(cor_decay = 0.6))$se,
+    prec_pooled(
+      var = 1,
+      n = 100,
+      occasions = 13,
+      overlap = ov,
+      cor_decay = 0.6
+    )$se
+  )
   # a constant correlation can be replaced by a decay
-  z <- n_pooled(var = 1, moe = 0.1, occasions = 13, overlap = ov,
-                overlap_cor = 0.5)
+  z <- n_pooled(
+    var = 1,
+    moe = 0.1,
+    occasions = 13,
+    overlap = ov,
+    overlap_cor = 0.5
+  )
   expect_equal(predict(z, data.frame(cor_decay = 0.6))$n, res$n[1L])
   # the shaped overlap itself stays fixed
   expect_error(predict(y, data.frame(overlap = 0.5)), "overlap")
+})
+
+test_that("a joint assessment grid is feasible only within its budget", {
+  frame <- data.frame(
+    stratum = c("a", "b", "c"),
+    N = c(30, 40, 50),
+    unit_cost = c(1, 1, 2)
+  )
+  measures <- data.frame(
+    stratum = rep(frame$stratum, 2),
+    name = rep(c("a", "b"), each = 3),
+    mean = 1,
+    sd = c(1, 2, 4, 4, 2, 1)
+  )
+  fit <- n_alloc_joint(frame, measures, objective = "a", budget = 50)
+  out <- predict(
+    prec_alloc_joint(fit),
+    data.frame(
+      n = I(list(c(10, 10, 10), c(20, 20, 20), c(10, 10, 15)))
+    )
+  )
+  expect_identical(out$cost, c(40, 80, 50))
+  expect_identical(out$.within_budget, c(TRUE, FALSE, TRUE))
+  expect_identical(out$.feasible, c(TRUE, FALSE, TRUE))
+  expect_output(
+    print(prec_alloc_joint(fit, n = c(20, 20, 20))),
+    "residual -30, the design costs more than the budget"
+  )
+  goal <- n_alloc_joint(
+    frame,
+    measures,
+    targets = data.frame(name = "a", cv = 0.3)
+  )
+  none <- predict(prec_alloc_joint(goal), data.frame(alpha = c(0.05, 0.1)))
+  expect_identical(none$.within_budget, c(NA, NA))
+  expect_identical(none$.feasible, c(TRUE, TRUE))
+})
+
+test_that("a negative sd fails its row in the mean grids", {
+  for (fit in list(n_mean(sd = 4, moe = 1), prec_mean(sd = 4, n = 100))) {
+    expect_warning(
+      out <- predict(fit, data.frame(sd = c(-4, 4))),
+      "'sd' must contain positive finite values"
+    )
+    expect_true(all(is.na(out[1, setdiff(names(out), "sd")])))
+    expect_false(anyNA(out$se[2]))
+  }
 })

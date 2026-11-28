@@ -1,40 +1,63 @@
 #' The worst-rule caps of a free-take problem, one per component
 #'
-#' Component `j`'s columns are scaled by `priority_j / total_j^2`, so the cap
-#' `priority_j * relvar_j <= t` is the column at the bound `t` for every
-#' component. `floor` is the largest of the per-component minima over the
-#' stratum boxes, a lower bound on the worst level even though the minima
-#' come from different takes. Each stratum's minimum is read from the exact
-#' terms at the points where it can lie, as the level of a design is read.
+#' `floor` is a lower bound on the worst level even though its per-component
+#' minima come from different takes.
 #' @keywords internal
 #' @noRd
 .freetake_worst_caps <- function(prob) {
   obj <- prob$objective
-  w <- obj$priority / obj$total^2
-  a <- sweep(obj$a_mat, 2L, w, "*")
-  b <- sweep(obj$b_mat, 2L, w, "*")
-  d <- sweep(obj$d_mat, 2L, w, "*")
-  e <- sweep(obj$e_mat, 2L, w, "*")
-  ft <- prob$ft_spec
-  floors <- vapply(seq_len(ncol(a)), function(j) {
-    pts <- lapply(seq_len(prob$H), function(h) {
-      .freetake_stratum_obj_points(
-        b[h, j], d[h, j], prob$N_1[h], prob$N[h], prob$L_ult[h],
-        ft$take_2_min[h], ft$take_2_max_cont[h]
-      )
-    })
-    at <- vapply(1:3, function(k) {
-      x <- vapply(pts, function(p) p$x[min(k, length(p$x))], numeric(1))
-      y <- vapply(pts, function(p) p$y[min(k, length(p$y))], numeric(1))
-      .freetake_terms(obj$exact, x, y)[, j]
-    }, numeric(prob$H))
-    w[j] * sum(apply(matrix(at, prob$H), 1L, min))
-  }, numeric(1))
-  level <- function(x, y) {
-    max(colSums(.freetake_terms(obj$exact, x, y)) * w)
+  weighted <- function(v) {
+    sweep(.relative_to(as.matrix(v), obj$total), 2L, obj$priority, "*")
   }
-  list(a = a, b = b, d = d, e = e, J = ncol(a), floor = max(0, floors),
-       level = level, ids = paste0(".worst:", obj$component))
+  a <- weighted(obj$a_mat)
+  b <- weighted(obj$b_mat)
+  d <- weighted(obj$d_mat)
+  e <- weighted(obj$e_mat)
+  ft <- prob$ft_spec
+  floors <- vapply(
+    seq_len(ncol(a)),
+    function(j) {
+      pts <- lapply(seq_len(prob$H), function(h) {
+        .freetake_stratum_obj_points(
+          b[h, j],
+          d[h, j],
+          prob$N_1[h],
+          prob$N[h],
+          prob$L_ult[h],
+          ft$take_2_min[h],
+          ft$take_2_max_cont[h]
+        )
+      })
+      at <- vapply(
+        1:3,
+        function(k) {
+          x <- vapply(pts, function(p) p$x[min(k, length(p$x))], numeric(1))
+          y <- vapply(pts, function(p) p$y[min(k, length(p$y))], numeric(1))
+          .freetake_terms(obj$exact, x, y)[, j]
+        },
+        numeric(prob$H)
+      )
+      obj$priority[j] *
+        .relative_to(sum(apply(matrix(at, prob$H), 1L, min)), obj$total[j])
+    },
+    numeric(1)
+  )
+  level <- function(x, y) {
+    max(
+      obj$priority *
+        .relative_to(colSums(.freetake_terms(obj$exact, x, y)), obj$total)
+    )
+  }
+  list(
+    a = a,
+    b = b,
+    d = d,
+    e = e,
+    J = ncol(a),
+    floor = max(0, floors),
+    level = level,
+    ids = paste0(".worst:", obj$component)
+  )
 }
 
 #' A free-take problem with every component capped at `vmax`
@@ -53,15 +76,6 @@
 }
 
 #' The least worst weighted relative variance within a budget, free takes
-#'
-#' The first stage root-searches the level `t` whose minimum cost, every
-#' component capped at `t`, equals the budget. A trial proves its sign by a
-#' certified cost, an affordable design or an infeasibility proof. A trial
-#' with none of these near the floor raises the lower end. The dual bound of the solve at `t*` gives the lower bound
-#' `t* + (dual - max(budget, cost) - slack) / M`, with `M` the sum of the cap
-#' multipliers, and the fit is `"optimal"` when the level lies within a
-#' relative `kkt_tolerance` of it. The second stage minimizes the weighted
-#' sum with every cap at `t*`.
 #' @keywords internal
 #' @noRd
 .freetake_worst_solve <- function(prob, budget, control = .bethel_control()) {
@@ -72,7 +86,9 @@
   caps <- .freetake_worst_caps(prob)
   J <- caps$J
   opening <- .freetake_budget_open(prob, budget, control)
-  if (!is.null(opening$early)) return(opening$early)
+  if (!is.null(opening$early)) {
+    return(opening$early)
+  }
   base_x <- opening$x
   base_y <- opening$y
   cost_min <- opening$cost_min
@@ -88,9 +104,21 @@
     }
     capped <- .freetake_with_caps(prob, caps, t)
     .freetake_solve_core(
-      capped$a, capped$b, capped$d, capped$e, capped$Vmax,
-      prob$c1, prob$c2, prob$N_1, prob$N, prob$L_ult, m_min, m_max,
-      capped$constraint_ids, control = control, accept = accept
+      capped$a,
+      capped$b,
+      capped$d,
+      capped$e,
+      capped$Vmax,
+      prob$c1,
+      prob$c2,
+      prob$N_1,
+      prob$N,
+      prob$L_ult,
+      m_min,
+      m_max,
+      capped$constraint_ids,
+      control = control,
+      accept = accept
     )
   }
   best <- NULL
@@ -99,12 +127,18 @@
     if (identical(s$classification, "infeasible")) {
       return(max(1, everything - budget))
     }
-    if (!s$classification %in% c("optimal", "feasible")) return(NA_real_)
+    if (!s$classification %in% c("optimal", "feasible")) {
+      return(NA_real_)
+    }
     if (s$cost <= b_eff) {
-      if (is.null(best) || t < best$t) best <<- list(t = t, s = s)
+      if (is.null(best) || t < best$t) {
+        best <<- list(t = t, s = s)
+      }
       return(s$cost - budget)
     }
-    if (identical(s$classification, "optimal")) return(s$cost - budget)
+    if (identical(s$classification, "optimal")) {
+      return(s$cost - budget)
+    }
     NA_real_
   }
   finish <- function(s, t0, binding, at_minimum, iterations = 0L) {
@@ -112,32 +146,39 @@
     x <- s$x
     y <- s$y
     first_value <- caps$level(x, y)
-    if (!is.null(second$x) && sum(prob$c1 * second$x + prob$c2 * second$y) <=
-          b_eff && caps$level(second$x, second$y) <= first_value * (1 + 1e-9)) {
+    if (
+      !is.null(second$x) &&
+        sum(prob$c1 * second$x + prob$c2 * second$y) <= b_eff &&
+        caps$level(second$x, second$y) <= first_value * (1 + 1e-9)
+    ) {
       x <- second$x
       y <- second$y
     }
     value <- caps$level(x, y)
-    dl <- s$dual_lambda
-    M <- if (length(dl) == K + J && all(is.finite(dl))) {
-      sum(dl[K + seq_len(J)])
+    ## Duals per unit of each row's ceiling, `t0` for every cap. The bound
+    ## stays in those units, so a tiny `t0` never divides the dual.
+    du <- s$dual_lambda_unit
+    cap_dual <- if (length(du) == K + J && all(is.finite(du))) {
+      sum(du[K + seq_len(J)])
     } else {
       NA_real_
     }
     lower <- caps$floor
-    if (isTRUE(M > 0) && is.finite(s$dual_value %||% NA_real_)) {
-      slack <- sum(dl[seq_len(K)] * prob$Vmax * acc)
-      lower <- max(lower,
-                   t0 + (s$dual_value - max(budget, s$cost) - slack) / M)
+    if (isTRUE(cap_dual > 0) && is.finite(s$dual_value %||% NA_real_)) {
+      slack <- sum(du[seq_len(K)] * acc)
+      residual <- s$dual_value - max(budget, s$cost) - slack
+      lower <- max(lower, t0 * (1 + residual / cap_dual))
     }
     lower <- min(lower, value)
     gap <- if (value > 0) (value - lower) / value else 0
     lam <- s$lambda %||% rep(NA_real_, K + J)
     m <- lam[K + seq_len(J)]
     multiplier <- sum(m)
-    weights <- m * prob$objective$priority
-    weights <- if (length(weights) == J && !anyNA(weights) &&
-                     sum(weights) > 0) {
+    ## The caps share the ceiling `t0`, which cancels in the shares.
+    weights <- s$lambda_unit[K + seq_len(J)] * prob$objective$priority
+    weights <- if (
+      length(weights) == J && all(is.finite(weights)) && sum(weights) > 0
+    ) {
       weights / sum(weights)
     } else {
       rep(NA_real_, J)
@@ -149,10 +190,16 @@
       first = list(x = s$x, y = s$y),
       solved = s,
       lambda = lam[seq_len(K)],
-      objective_multiplier = if (is.finite(multiplier)) multiplier else NA_real_,
+      objective_multiplier = if (is.finite(multiplier)) {
+        multiplier
+      } else {
+        NA_real_
+      },
       budget_sensitivity = if (is.finite(multiplier) && multiplier > 0) {
         -1 / multiplier
-      } else NA_real_,
+      } else {
+        NA_real_
+      },
       objective_weights = weights,
       objective_bound = t0,
       objective_lower_bound = lower,
@@ -174,8 +221,12 @@
   if (budget <= cost_min || !(span > 0)) {
     s <- solve_at(t_hi)
     if (!s$classification %in% c("optimal", "feasible")) {
-      s <- list(x = base_x, y = base_y, cost = cost_min,
-                lambda = rep(NA_real_, K + J))
+      s <- list(
+        x = base_x,
+        y = base_y,
+        cost = cost_min,
+        lambda = rep(NA_real_, K + J)
+      )
     }
     return(finish(s, t_hi, binding = near_min, at_minimum = near_min))
   }
@@ -188,36 +239,57 @@
     f_lo <- residual(bracket_lo)
   }
   if (is.na(f_lo)) {
-    return(list(status = "failed",
-                message = "the worst-level bracket has no proven lower end"))
+    return(list(
+      status = "failed",
+      message = "the worst-level bracket has no proven lower end"
+    ))
   }
   if (f_lo <= 0) {
     return(finish(best$s, best$t, binding = FALSE, at_minimum = FALSE))
   }
   guarded <- function(t) {
     f <- residual(t)
-    if (is.na(f)) stop("a trial with no sign", call. = FALSE)
+    if (is.na(f)) {
+      stop("a trial with no sign", call. = FALSE)
+    }
     f
   }
   root <- tryCatch(
-    stats::uniroot(guarded, interval = c(bracket_lo, t_hi), f.lower = f_lo,
-                   f.upper = cost_min - budget, tol = span * 1e-12,
-                   maxiter = 1000L),
+    stats::uniroot(
+      guarded,
+      interval = c(bracket_lo, t_hi),
+      f.lower = f_lo,
+      f.upper = cost_min - budget,
+      tol = span * 1e-12,
+      maxiter = 1000L
+    ),
     error = function(e) NULL
   )
   if (!is.null(root)) {
     s <- solve_at(root$root)
     if (s$classification %in% c("optimal", "feasible") && s$cost <= b_eff) {
-      return(finish(s, root$root, binding = TRUE, at_minimum = near_min,
-                    iterations = root$iter))
+      return(finish(
+        s,
+        root$root,
+        binding = TRUE,
+        at_minimum = near_min,
+        iterations = root$iter
+      ))
     }
   }
   if (is.null(best)) {
-    return(list(status = "failed",
-                message = "no worst-level trial found an affordable design"))
+    return(list(
+      status = "failed",
+      message = "no worst-level trial found an affordable design"
+    ))
   }
-  finish(best$s, best$t, binding = TRUE, at_minimum = near_min,
-         iterations = root$iter %||% 0L)
+  finish(
+    best$s,
+    best$t,
+    binding = TRUE,
+    at_minimum = near_min,
+    iterations = root$iter %||% 0L
+  )
 }
 
 #' The free-take second stage, the weighted sum with every cap at `t_star`
@@ -227,33 +299,38 @@
 #' @keywords internal
 #' @noRd
 .freetake_worst_second <- function(prob, caps, t_star, budget, control) {
-  if (!(t_star > 0)) return(list(x = NULL, status = "unchanged"))
-  held <- .freetake_with_caps(prob, caps,
-                              t_star / (1 + control$tolerance)^2)
-  fit <- tryCatch(.freetake_budget_solve_continuous(held, budget, control),
-                  error = function(e) NULL)
+  if (!(t_star > 0)) {
+    return(list(x = NULL, status = "unchanged"))
+  }
+  held <- .freetake_with_caps(prob, caps, t_star / (1 + control$tolerance)^2)
+  fit <- tryCatch(
+    .freetake_budget_solve_continuous(held, budget, control),
+    error = function(e) NULL
+  )
   if (is.null(fit) || !fit$status %in% c("optimal", "feasible")) {
-    status <- if (!is.null(fit) && fit$status %in% c("unaffordable", "unknown")) {
+    status <- if (
+      !is.null(fit) && fit$status %in% c("unaffordable", "unknown")
+    ) {
       "unchanged"
-    } else "failed"
+    } else {
+      "failed"
+    }
     return(list(x = NULL, status = status))
   }
   list(x = fit$x, y = fit$y, status = fit$status)
 }
 
 #' The least worst weighted relative variance over whole free-take designs
-#'
-#' Bisects on the level as the fixed-take search does. A trial is the exact
-#' minimum-cost search over the `(stratum, take_2)` branches with every
-#' component capped at the trial level. The lower end is the continuous
-#' lower bound at the budget and targets the whole search accepts. The
-#' search starts from the cheapest whole design and from the continuous
-#' design rounded within the budget, and a second stage takes the least
-#' weighted sum at the level found.
 #' @keywords internal
 #' @noRd
-.freetake_whole_worst <- function(prob, budget, control, max_nodes,
-                                  continuous = NULL, max_trials = 200L) {
+.freetake_whole_worst <- function(
+  prob,
+  budget,
+  control,
+  max_nodes,
+  continuous = NULL,
+  max_trials = 200L
+) {
   tolerance <- control$tolerance
   caps <- .freetake_worst_caps(prob)
   bt0 <- .freetake_branch_table(prob, tolerance)
@@ -261,28 +338,43 @@
   limit <- .budget_room(budget, opening$cost)
   used <- opening$nodes
   evaluate <- function(x, take) {
-    list(x = as.numeric(x), take = as.numeric(take),
-         cost = sum((prob$c1 + prob$c2 * take) * x),
-         level = caps$level(x, x * take))
+    list(
+      x = as.numeric(x),
+      take = as.numeric(take),
+      cost = sum((prob$c1 + prob$c2 * take) * x),
+      level = caps$level(x, x * take)
+    )
   }
   best <- evaluate(opening$x, bt0$m[opening$branch])
   grain <- .menu_grain(c(prob$c1, prob$c2))
-  ## A cap at `t / (1 + tol)^2` accepts a component at most at `t`. A trial
-  ## may use half the nodes left, so one hard trial near the level leaves
-  ## room for easier ones above it.
+  ## A cap at `t / (1 + tol)^2` accepts a component at most at `t`.
   trial <- function(t) {
     left <- max_nodes - used
-    if (left < 1 || !(t > 0)) return(list(out = "unknown"))
+    if (left < 1 || !(t > 0)) {
+      return(list(out = "unknown"))
+    }
     capped <- .freetake_with_caps(prob, caps, t / (1 + tolerance)^2)
     bt <- .freetake_branch_table(capped, tolerance)
-    if (any(bt$denom <= 0)) return(list(out = "infeasible"))
+    if (any(bt$denom <= 0)) {
+      return(list(out = "infeasible"))
+    }
     B <- length(bt$owner)
-    q <- .whole_problem(o1 = bt$cost, o2 = 0, g1 = matrix(0, B, capped$K),
-                        g2 = bt$g2, lo = bt$lo, hi = bt$hi,
-                        owner = bt$owner, o0 = 0, g0 = bt$g0)
+    q <- .whole_problem(
+      o1 = bt$cost,
+      o2 = 0,
+      g1 = matrix(0, B, capped$K),
+      g2 = bt$g2,
+      lo = bt$lo,
+      hi = bt$hi,
+      owner = bt$owner,
+      o0 = 0,
+      g0 = bt$g0
+    )
     r <- .whole_search(q, grain = grain, max_nodes = max(1, ceiling(left / 2)))
     used <<- used + r$nodes
-    if (identical(r$status, "infeasible")) return(list(out = "infeasible"))
+    if (identical(r$status, "infeasible")) {
+      return(list(out = "infeasible"))
+    }
     if (!is.null(r$x)) {
       tr <- evaluate(r$x, bt$m[r$branch])
       if (tr$cost <= limit) return(c(list(out = "feasible"), tr))
@@ -295,17 +387,24 @@
 
   relaxed <- prob
   relaxed$Vmax <- prob$Vmax * (1 + tolerance)^2 * (1 + 1e-12)
-  cont <- tryCatch(.freetake_worst_solve(relaxed, .budget_proof(limit),
-                                         control),
-                   error = function(e) NULL)
+  cont <- tryCatch(
+    .freetake_worst_solve(relaxed, .budget_proof(limit), control),
+    error = function(e) NULL
+  )
   lo <- if (!is.null(cont) && cont$status %in% c("optimal", "feasible")) {
     max(caps$floor, cont$objective_lower_bound)
   } else {
     caps$floor
   }
   if (!is.null(continuous)) {
-    rounded <- .freetake_worst_round(prob, caps, bt0, continuous, limit,
-                                     tolerance)
+    rounded <- .freetake_worst_round(
+      prob,
+      caps,
+      bt0,
+      continuous,
+      limit,
+      tolerance
+    )
     if (!is.null(rounded) && rounded$level < best$level) best <- rounded
   }
   ## An unresolved trial proves nothing. The bracket keeps its lower end,
@@ -313,9 +412,14 @@
   status <- "optimal"
   trials <- 0L
   floor_try <- lo
-  while (best$level > 0 && best$level > floor_try * (1 + 1e-9) &&
-           max_nodes - used >= 1) {
-    if (trials >= max_trials) break
+  while (
+    best$level > 0 &&
+      best$level > floor_try * (1 + 1e-9) &&
+      max_nodes - used >= 1
+  ) {
+    if (trials >= max_trials) {
+      break
+    }
     m <- if (floor_try > 0) sqrt(floor_try * best$level) else best$level / 2
     trials <- trials + 1L
     tr <- trial(m)
@@ -328,7 +432,9 @@
       floor_try <- m
     }
   }
-  if (best$level > lo * (1 + 1e-9)) status <- "limit"
+  if (best$level > lo * (1 + 1e-9)) {
+    status <- "limit"
+  }
   bound <- min(lo, best$level)
   final <- best
   second_status <- "skipped"
@@ -339,19 +445,35 @@
     bt <- .freetake_branch_table(held, tolerance)
     B <- length(bt$owner)
     q <- .whole_problem(
-      o1 = 0, o2 = bt$obj_o2,
+      o1 = 0,
+      o2 = bt$obj_o2,
       g1 = cbind(.whole_budget_load(bt$cost, limit), matrix(0, B, held$K)),
-      g2 = cbind(0, bt$g2), lo = bt$lo, hi = bt$hi, owner = bt$owner,
-      o0 = bt$obj_o0, g0 = cbind(0, bt$g0)
+      g2 = cbind(0, bt$g2),
+      lo = bt$lo,
+      hi = bt$hi,
+      owner = bt$owner,
+      o0 = bt$obj_o0,
+      g0 = cbind(0, bt$g0)
     )
-    branch <- vapply(seq_len(prob$H), function(h) {
-      which(bt$owner == h & abs(bt$m - best$take[h]) < 1e-9)[1L]
-    }, integer(1))
-    r <- if (anyNA(branch)) NULL else tryCatch(
-      .whole_search(q, start = .whole_plan(q, best$x, branch = branch),
-                    max_nodes = max_nodes - used),
-      error = function(e) NULL
+    branch <- vapply(
+      seq_len(prob$H),
+      function(h) {
+        which(bt$owner == h & abs(bt$m - best$take[h]) < 1e-9)[1L]
+      },
+      integer(1)
     )
+    r <- if (anyNA(branch)) {
+      NULL
+    } else {
+      tryCatch(
+        .whole_search(
+          q,
+          start = .whole_plan(q, best$x, branch = branch),
+          max_nodes = max_nodes - used
+        ),
+        error = function(e) NULL
+      )
+    }
     second_status <- if (is.null(r)) "failed" else r$status
     if (!is.null(r) && !is.null(r$x)) {
       used <- used + r$nodes
@@ -367,7 +489,11 @@
       family = "whole units (free take)",
       status = status,
       bound = bound,
-      gap = if (final$level > 0) max(0, (final$level - bound) / final$level) else 0,
+      gap = if (final$level > 0) {
+        max(0, (final$level - bound) / final$level)
+      } else {
+        0
+      },
       nodes = used,
       max_nodes = max_nodes,
       states = NA_real_,
@@ -386,8 +512,14 @@
 #' most. Returns `NULL` when the design misses a target or the budget.
 #' @keywords internal
 #' @noRd
-.freetake_worst_round <- function(prob, caps, bt, continuous, limit,
-                                  tolerance) {
+.freetake_worst_round <- function(
+  prob,
+  caps,
+  bt,
+  continuous,
+  limit,
+  tolerance
+) {
   H <- prob$H
   pick <- integer(H)
   for (h in seq_len(H)) {
@@ -398,16 +530,24 @@
   take <- bt$m[pick]
   x <- pmin(pmax(floor(continuous$x + 1e-9), bt$lo[pick]), bt$hi[pick])
   unit <- prob$c1 + prob$c2 * take
-  if (sum(unit * x) > limit) return(NULL)
+  if (sum(unit * x) > limit) {
+    return(NULL)
+  }
   repeat {
     room <- limit - sum(unit * x)
     open <- which(x < bt$hi[pick] & unit <= room)
-    if (length(open) == 0L) break
-    score <- vapply(open, function(h) {
-      z <- x
-      z[h] <- z[h] + 1
-      caps$level(z, z * take)
-    }, numeric(1))
+    if (length(open) == 0L) {
+      break
+    }
+    score <- vapply(
+      open,
+      function(h) {
+        z <- x
+        z[h] <- z[h] + 1
+        caps$level(z, z * take)
+      },
+      numeric(1)
+    )
     h <- open[which.min(score)]
     x[h] <- x[h] + 1
   }
@@ -415,22 +555,18 @@
     v <- .freetake_var(prob$a, prob$b, prob$d, prob$e, x, x * take)
     if (any(v > prob$Vmax * (1 + tolerance)^2)) return(NULL)
   }
-  list(x = x, take = take, cost = sum(unit * x),
-       level = caps$level(x, x * take))
+  list(
+    x = x,
+    take = take,
+    cost = sum(unit * x),
+    level = caps$level(x, x * take)
+  )
 }
 
 #' Slopes of a free-take fit, from verified multipliers
 #'
-#' A slope is reported only for a fit classified `"optimal"` whose
-#' multipliers are verified against the full free-take problem. A candidate
-#' vector, the solve's own or the dual's, must be nonnegative, vanish on
-#' slack rows, and give a free-take dual value equal to the primal cost, so
-#' that the design minimizes the full Lagrangian and not only a fixed-take
-#' restriction of it. `.sensitivity` is recomputed from the verified vector.
-#' A row has no slope of its own when its gradient is in a dependency on
-#' the face the active bounds leave, take bounds included, or when two
-#' verified vectors disagree on it. `cols` holds the objective columns of a
-#' budget fit and is `NULL` for a minimum-cost fit.
+#' A slope is reported only for a fit classified `"optimal"` whose multipliers
+#' are verified against the full free-take problem.
 #' @keywords internal
 #' @noRd
 .freetake_slopes <- function(prob, fit, constraints, cols, control) {
@@ -451,9 +587,13 @@
   if (budget_mode && isTRUE(fit$at_minimum) && isTRUE(fit$budget_binding)) {
     return(withheld("budget_at_minimum"))
   }
-  if (!identical(fit$status, "optimal")) return(withheld("not_optimal"))
+  if (!identical(fit$status, "optimal")) {
+    return(withheld("not_optimal"))
+  }
   s <- fit$solved
-  if (is.null(s$x)) return(withheld("multipliers_not_verified"))
+  if (is.null(s$x)) {
+    return(withheld("multipliers_not_verified"))
+  }
   x <- s$x
   y <- s$y
   J <- if (budget_mode) ncol(cols$a) else 0L
@@ -462,82 +602,130 @@
   d <- cbind(prob$d, if (budget_mode) cols$d)
   e <- cbind(prob$e, if (budget_mode) cols$e)
   vmax <- c(prob$Vmax, if (budget_mode) cols$vmax)
-  if (K + J == 0L) return(list(sensitivity = numeric(0), status = "available"))
+  if (K + J == 0L) {
+    return(list(sensitivity = numeric(0), status = "available"))
+  }
+  ## Rows per unit of their ceiling, so the multipliers are cost per unit of
+  ## relative load and stay in the double range at any measure unit.
+  a <- sweep(a, 2L, vmax, "/")
+  b <- sweep(b, 2L, vmax, "/")
+  d <- sweep(d, 2L, vmax, "/")
+  e <- sweep(e, 2L, vmax, "/")
   ft <- prob$ft_spec
   cost <- sum(prob$c1 * x + prob$c2 * y)
-  resid <- .freetake_var(a, b, d, e, x, y) / vmax - 1
+  resid <- .freetake_var(a, b, d, e, x, y) - 1
   dual_at <- function(v) {
     A <- drop(a %*% v)
     B <- drop(b %*% v)
     D <- drop(d %*% v)
     value <- 0
     for (h in seq_len(prob$H)) {
-      value <- value + .freetake_stratum_min(
-        prob$c1[h], prob$c2[h], A[h], B[h], D[h], prob$N_1[h], prob$N[h],
-        prob$L_ult[h], ft$take_2_min[h], ft$take_2_max_cont[h]
-      )$val
+      value <- value +
+        .freetake_stratum_min(
+          prob$c1[h],
+          prob$c2[h],
+          A[h],
+          B[h],
+          D[h],
+          prob$N_1[h],
+          prob$N[h],
+          prob$L_ult[h],
+          ft$take_2_min[h],
+          ft$take_2_max_cont[h]
+        )$val
     }
-    value - sum(v * (vmax + colSums(e)))
+    value - sum(v * (1 + colSums(e)))
   }
   verified <- function(v) {
-    if (length(v) != K + J || anyNA(v) || any(!is.finite(v)) ||
-          any(v < -1e-12 * max(1, abs(v)))) {
+    if (
+      length(v) != K + J ||
+        anyNA(v) ||
+        any(!is.finite(v)) ||
+        any(v < -1e-12 * max(1, abs(v)))
+    ) {
       return(FALSE)
     }
     v <- pmax(v, 0)
-    if (any(v * vmax * abs(resid) > control$kkt_tolerance * cost &
-              resid < -1e-6)) {
+    if (
+      any(
+        v * abs(resid) > control$kkt_tolerance * cost &
+          resid < -1e-6
+      )
+    ) {
       return(FALSE)
     }
     abs(cost - dual_at(v)) <= control$kkt_tolerance * cost
   }
-  candidates <- Filter(verified, list(s$lambda, s$dual_lambda))
-  if (length(candidates) == 0L) return(withheld("multipliers_not_verified"))
+  candidates <- Filter(verified, list(s$lambda_unit, s$dual_lambda_unit))
+  if (length(candidates) == 0L) {
+    return(withheld("multipliers_not_verified"))
+  }
   v <- pmax(candidates[[1L]], 0)
   disagree <- logical(K + J)
   if (length(candidates) == 2L) {
     w <- pmax(candidates[[2L]], 0)
-    disagree <- abs(v - w) * vmax > 1e-6 * cost
+    disagree <- abs(v - w) > 1e-6 * cost
   }
-  rows <- c(which(active),
-            if (budget_mode) K + which(resid[K + seq_len(J)] >= -1e-6))
-  G <- .freetake_face_gradients(prob, a[, rows, drop = FALSE],
-                                b[, rows, drop = FALSE],
-                                d[, rows, drop = FALSE], x, y)
+  rows <- c(
+    which(active),
+    if (budget_mode) K + which(resid[K + seq_len(J)] >= -1e-6)
+  )
+  G <- .freetake_face_gradients(
+    prob,
+    a[, rows, drop = FALSE],
+    b[, rows, drop = FALSE],
+    d[, rows, drop = FALSE],
+    x,
+    y
+  )
   shared <- .ambiguous_columns(G) | disagree[rows]
   n_obj <- length(rows) - sum(active)
   target_shared <- shared[seq_len(sum(active))]
   lambda <- v[seq_len(K)][active]
   meta <- constraints[active, , drop = FALSE]
   q <- prob$q_target[active]
+  root <- sqrt(vmax[seq_len(K)][active])
   sens <- ifelse(
     meta$.metric == "moe",
-    -2 * lambda * prob$domain_N[active]^2 * meta$.target / q^2,
-    -2 * lambda * meta$.target * prob$total[active]^2 *
+    -2 * lambda * (prob$domain_N[active] / root)^2 * meta$.target / q^2,
+    -2 *
+      lambda *
+      meta$.target *
+      (prob$total[active] / root)^2 *
       ifelse(meta$.metric == "rmoe", 1 / q^2, 1)
   )
   sens[target_shared] <- NA_real_
   sensitivity <- numeric(n_rows)
   sensitivity[active] <- sens
-  if (!budget_mode) return(list(sensitivity = sensitivity, status = "available"))
-  out <- list(sensitivity = sensitivity, objective = numeric(n_rows),
-              budget = NA_real_)
+  if (!budget_mode) {
+    return(list(sensitivity = sensitivity, status = "available"))
+  }
+  out <- list(
+    sensitivity = sensitivity,
+    objective = numeric(n_rows),
+    budget = NA_real_
+  )
   if (!isTRUE(fit$budget_binding)) {
     out$status <- "budget_not_binding"
     return(out)
   }
+  ## The caps share one ceiling, the objective level, so the price per unit
+  ## of that level is the sum of their multipliers over it.
+  level <- cols$vmax[1L]
   mu <- sum(v[K + seq_len(J)])
   out$status <- if (!(mu > 0)) {
     "objective_multiplier_not_positive"
-  } else if (any(disagree[K + seq_len(J)]) ||
-             .price_undetermined(G, c(rep(0, sum(active)), rep(1, n_obj)))) {
+  } else if (
+    any(disagree[K + seq_len(J)]) ||
+      .price_undetermined(G, c(rep(0, sum(active)), rep(1, n_obj)))
+  ) {
     "not_identifiable"
   } else {
     "available"
   }
   if (identical(out$status, "available")) {
-    out$objective[active] <- sens / mu
-    out$budget <- -1 / mu
+    out$objective[active] <- sens * (level / mu)
+    out$budget <- -level / mu
   } else {
     out$objective[active] <- NA_real_
   }
@@ -555,7 +743,9 @@
 .freetake_face_gradients <- function(prob, a, b, d, x, y) {
   H <- prob$H
   r <- ncol(a)
-  if (r == 0L) return(matrix(0, 2L * H, 0L))
+  if (r == 0L) {
+    return(matrix(0, 2L * H, 0L))
+  }
   ft <- prob$ft_spec
   near <- function(u, v) abs(u - v) <= 1e-7 * max(1, abs(v))
   bound_rows <- list()
@@ -585,9 +775,14 @@
   if (length(bound_rows)) {
     C <- do.call(rbind, bound_rows)
     qc <- qr(t(C))
-    if (qc$rank >= 2L * H) return(matrix(0, 0L, r))
+    if (qc$rank >= 2L * H) {
+      return(matrix(0, 0L, r))
+    }
     Q <- qr.Q(qc, complete = TRUE)
+    size <- apply(abs(G), 1L, max, 0)
     G <- G %*% Q[, (qc$rank + 1L):(2L * H), drop = FALSE]
+    ## A row the bounds leave no direction is zero, not roundoff.
+    G[apply(abs(G), 1L, max, 0) <= 1e-10 * size, ] <- 0
   }
   t(G)
 }

@@ -94,7 +94,7 @@ Defined as the fraction of group 1 that also appears in group 2
 for a fixed count drawn with the rest of each occasion's sample, or
 \code{"independent"} for a retained panel topped up on each occasion by a
 fresh sample drawn independently of it from the whole frame. It changes
-only the finite population terms. See \code{\link[=prec_change]{prec_change()}}.}
+only the finite population terms. See \link{overlap_model}.}
 
 \item{method}{Variance method: \code{"wald"} (default), \code{"arcsine"}, or
 \code{"logodds"}. The arcsine square-root transform is variance-stabilizing.
@@ -109,6 +109,8 @@ A \code{svyplan_power} object with components:
 \describe{
 \item{\code{n}}{Per-group sample size (scalar or length-2 for unequal groups).}
 \item{\code{power}}{Achieved power.}
+\item{\code{power_int}}{When the size was solved, the power at the whole
+per-group size that \code{print()} shows.}
 \item{\code{effect}}{Difference in proportions (\code{abs(p2 - p1)}).}
 \item{\code{type}}{\code{"proportion"}.}
 \item{\code{solved}}{Which quantity was solved for
@@ -122,12 +124,6 @@ two-sample test of proportions. Leave exactly one of \code{n}, \code{power}, or
 \code{p2} as \code{NULL} to solve for that quantity.
 }
 \details{
-At positive overlap on a finite frame, the responding samples must obey
-\code{n1_net + n2_net - overlap * n1_net <= N}. This bound applies to supplied
-sizes and to the sample-size search, independently of \code{overlap_cor}, and
-a solved size is refused when its whole size \code{ceiling(n)} breaks it.
-A target requiring a larger union is unattainable at that overlap.
-Zero overlap retains the independent-samples convention.
 \subsection{Choosing a method}{
 
 \describe{
@@ -225,6 +221,18 @@ and a t quantile substitutes for a normal one directly. Here it is a
 normal deviate for an alternative, and a t-based power calculation is a
 different procedure. Passing \code{df} is an error that says so.
 }
+
+\subsection{Overlap on a finite frame}{
+
+At positive overlap on a finite frame, the responding samples must obey
+\code{n1_net + n2_net - overlap * n1_net <= N}. This bound applies to supplied
+sizes and to the sample-size search, independently of \code{overlap_cor}.
+The whole sizes are the smallest whole pair that reaches the target and
+fits the frame, which can sit below the rounded-up sizes, and a target
+no such pair reaches is refused. A target requiring a larger union is
+unattainable at that overlap.
+Zero overlap retains the independent-samples convention.
+}
 }
 \examples{
 # Sample size to detect a 5pp change from 30\%
@@ -266,6 +274,8 @@ With \code{overlap} set, this is the two-occasion change of one population:
 \code{\link[=n_change]{n_change()}} and \code{\link[=prec_change]{prec_change()}} size and evaluate the same quantity as
 an estimate with a margin of error rather than as a test, and
 \code{\link[=design_overlap]{design_overlap()}} derives the overlap from a rotation schedule.
+\link{overlap_model} states the overlap model the repeated-survey functions
+share.
 
 Other power analysis functions:
 \code{\link[=power_did]{power_did()}},

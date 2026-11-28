@@ -116,7 +116,8 @@ inflation, so it counts the units to release, not the completed
 interviews. \verb{$n} and \code{as.double()} keep the unrounded value, which is
 what makes the round trip through \code{\link[=prec_prop]{prec_prop()}} exact, whereas \code{print()}
 and \code{as.integer()} round it up to the whole units you would field. Take
-the field figure from \code{as.integer()} rather than from \verb{$n}.}
+the field figure from \code{as.integer()} rather than from \verb{$n}. A target
+whose rounded-up size exceeds a finite \code{N} is refused.}
 \item{\code{se}, \code{moe}, \code{cv}, \code{rmoe}}{Precision the design achieves at that \code{n},
 the same values \code{\link[=prec_prop]{prec_prop()}} reports for the same inputs. \code{se} is
 the sampling standard error and \code{cv} is \code{se / p}, so both are the
@@ -346,14 +347,15 @@ The two routes differ in what an \emph{unset} \code{df} means, because they diff
 in what they measure it against. For the three substituting methods
 \code{NULL} and \code{Inf} are the same statement, the normal quantile. For
 \code{"beta"} the reference is the value a simple random sample of the same
-size would have, so \code{NULL} is equivalent to \code{df = n - 1}, and \code{df = Inf}
-claims more degrees of freedom than an SRS has and narrows the interval
-accordingly.
+size would have, \code{n - 1}, so \code{NULL} is equivalent to \code{df = n - 1}. A \code{df}
+above \code{n - 1}, \code{Inf} included, leaves the interval as it is without one,
+since the reference is never taken below \code{df}.
 
 With \code{df} set, \code{"beta"} sizes a sample of at least \code{df + 1} respondents,
 the fewest a design with \code{df} degrees of freedom can have, and never
 fewer than about 5 (7 at \code{alpha = 0.01}). Below that size the adjusted
-interval narrows as the sample shrinks, so no smaller size is a solution.
+interval can narrow as the sample shrinks, so no smaller size is a
+solution.
 A margin wide enough to be met at that floor returns the floor, and
 \code{\link[=prec_prop]{prec_prop()}} at that size reports the narrower margin it achieves.
 

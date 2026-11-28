@@ -109,6 +109,7 @@
 #' summary(n_multi(indicators, resp_rate = 0.9))
 #'
 #' summary(n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05,
+#'                   unit_relvar = (1 - 0.3) / 0.3,
 #'                   eligibility_rate = 0.95, resp_rate = 0.9))
 #'
 #' # Several indicators under one budget, one of them short of its target
@@ -230,8 +231,11 @@ summary.svyplan_cluster <- function(object, ...) {
     interval <- as.numeric(stats::confint(fp, level = level))
   }
 
-  assumptions <- list(alpha = p[["alpha"]], deff = p[["deff"]],
-                      resp_rate = p[["resp_rate"]] %||% 1)
+  assumptions <- list(
+    alpha = p[["alpha"]],
+    deff = p[["deff"]],
+    resp_rate = p[["resp_rate"]] %||% 1
+  )
   if (identical(object$type, "ratio")) {
     for (nm in c("cv_num", "cv_den", "component_cor", "unit_relvar")) {
       assumptions[[nm]] <- p[[nm]]
@@ -254,8 +258,12 @@ summary.svyplan_cluster <- function(object, ...) {
       binding = object$binding,
       min_cases = p[["min_cases"]],
       sizes = sizes,
-      precision = c(se = fp$se, moe = fp$moe, rmoe = fp$rmoe %||% NA_real_,
-                    cv = fp$cv),
+      precision = c(
+        se = fp$se,
+        moe = fp$moe,
+        rmoe = fp$rmoe %||% NA_real_,
+        cv = fp$cv
+      ),
       expected_cases = fp$expected_cases,
       interval = interval,
       level = level,
@@ -270,7 +278,7 @@ summary.svyplan_cluster <- function(object, ...) {
 #' @noRd
 .summary_change_n <- function(object) {
   p <- object$params
-  field <- .whole_count(object$n)
+  field <- .field_n(object)
   fp <- prec_change(object, n = field)
   resp <- (p[["resp_rate"]] %||% 1) * (p[["eligibility_rate"]] %||% 1)
   deff <- p[["deff"]] %||% 1
@@ -280,9 +288,11 @@ summary.svyplan_cluster <- function(object, ...) {
     deff = deff,
     resp_rate = p[["resp_rate"]] %||% 1,
     eligibility_rate = p[["eligibility_rate"]],
+    eligible_per_unit = p[["eligible_per_unit"]],
     overlap = p[["overlap"]],
     overlap_cor = p[["overlap_cor"]],
-    N = if (is.finite(p[["N"]] %||% Inf)) p[["N"]],
+    overlap_draw = p[["overlap_draw"]],
+    N = if (any(is.finite(p[["N"]] %||% Inf))) p[["N"]],
     df = p[["df"]]
   )
 
@@ -298,8 +308,12 @@ summary.svyplan_cluster <- function(object, ...) {
         respondents = if (any(resp < 1)) field * resp else NULL,
         effective = field * resp / deff
       ),
-      precision = c(se = fp$se, moe = fp$moe, rmoe = fp$rmoe %||% NA_real_,
-                    cv = fp$cv),
+      precision = c(
+        se = fp$se,
+        moe = fp$moe,
+        rmoe = fp$rmoe %||% NA_real_,
+        cv = fp$cv
+      ),
       assumptions = assumptions
     ),
     class = c("summary.svyplan_n", "list")
@@ -329,10 +343,12 @@ summary.svyplan_cluster <- function(object, ...) {
     deff = deff,
     resp_rate = p[["resp_rate"]] %||% 1,
     eligibility_rate = p[["eligibility_rate"]],
+    eligible_per_unit = p[["eligible_per_unit"]],
     overlap = p[["overlap"]],
     overlap_cor = p[["overlap_cor"]],
+    overlap_draw = p[["overlap_draw"]],
     cor_decay = p[["cor_decay"]],
-    N = if (is.finite(p[["N"]] %||% Inf)) p[["N"]],
+    N = if (any(is.finite(p[["N"]] %||% Inf))) p[["N"]],
     df = p[["df"]]
   )
 
@@ -345,8 +361,12 @@ summary.svyplan_cluster <- function(object, ...) {
       target = .summary_target(p),
       sizes = sizes,
       overlap_line = .fmt_lag_overlap(p),
-      precision = c(se = fp$se, moe = fp$moe, rmoe = fp$rmoe %||% NA_real_,
-                    cv = fp$cv),
+      precision = c(
+        se = fp$se,
+        moe = fp$moe,
+        rmoe = fp$rmoe %||% NA_real_,
+        cv = fp$cv
+      ),
       assumptions = assumptions
     ),
     class = c("summary.svyplan_n", "list")
@@ -398,10 +418,14 @@ summary.svyplan_cluster <- function(object, ...) {
   key <- .summary_row_key(detail, domain_cols)
   prec_key <- .summary_row_key(prec_detail, domain_cols)
   idx <- match(key, prec_key)
-  if (any(is.na(idx) & !is.na(detail$.target_scale)) ||
-      anyDuplicated(prec_key) > 0L) {
-    stop("internal error: the field precision rows do not match the fit's rows one to one",
-         call. = FALSE)
+  if (
+    any(is.na(idx) & !is.na(detail$.target_scale)) ||
+      anyDuplicated(prec_key) > 0L
+  ) {
+    stop(
+      "internal error: the field precision rows do not match the fit's rows one to one",
+      call. = FALSE
+    )
   }
   prec_detail[idx, , drop = FALSE]
 }
@@ -423,8 +447,7 @@ summary.svyplan_cluster <- function(object, ...) {
 #' @keywords internal
 #' @noRd
 .summary_row_key <- function(df, domain_cols) {
-  paste(.summary_domain_key(df, domain_cols), as.character(df$name),
-        sep = "\r")
+  paste(.summary_domain_key(df, domain_cols), as.character(df$name), sep = "\r")
 }
 
 #' Achieved precision on the scale each row's target was stated
@@ -481,20 +504,29 @@ summary.svyplan_cluster <- function(object, ...) {
       .whole_count(dom$.n)
     }
     dom_label <- .summary_domain_label(dom, dom_cols)
-    row_field <- dom_field[match(.summary_domain_key(detail, dom_cols),
-                                 .summary_domain_key(dom, dom_cols))]
-    domains <- data.frame(domain = dom_label, field = dom_field,
-                          binding = dom$.binding)
+    row_field <- dom_field[match(
+      .summary_domain_key(detail, dom_cols),
+      .summary_domain_key(dom, dom_cols)
+    )]
+    domains <- data.frame(
+      domain = dom_label,
+      field = dom_field,
+      binding = dom$.binding
+    )
     domain_values <- .summary_domain_values(dom, dom_cols)
   }
 
-  ind_row <- match(.summary_row_key(detail, dom_cols),
-                   .summary_row_key(ind, dom_cols))
+  ind_row <- match(
+    .summary_row_key(detail, dom_cols),
+    .summary_row_key(ind, dom_cols)
+  )
   rate <- function(col) {
     v <- if (col %in% names(ind)) ind[[col]][ind_row] else NULL
     if (is.null(v)) rep(1, nrow(detail)) else ifelse(is.na(v), 1, v)
   }
-  respondents <- row_field * rate("resp_rate") * rate("eligibility_rate") *
+  respondents <- row_field *
+    rate("resp_rate") *
+    rate("eligibility_rate") *
     rate("eligible_per_unit")
   deff <- rate("deff")
 
@@ -514,9 +546,14 @@ summary.svyplan_cluster <- function(object, ...) {
   )
 
   sizes <- c(continuous = object$n, field = field_total)
-  if (length(unique(signif(respondents, 10))) == 1L &&
-      !isTRUE(all.equal(respondents[1L], field_total))) {
-    sizes[["respondents"]] <- respondents[1L]
+  # Survey-wide respondents are the field size at the common rate. A row
+  # reads its own domain's field, so a row's respondents are not the total.
+  net <- respondents / row_field
+  if (
+    length(unique(signif(net, 10))) == 1L &&
+      !isTRUE(all.equal(net[1L], 1))
+  ) {
+    sizes[["respondents"]] <- field_total * net[1L]
   }
 
   alpha <- unique(ind$alpha)
@@ -572,22 +609,29 @@ summary.svyplan_cluster <- function(object, ...) {
 .summary_cluster_question <- function(p, several = FALSE) {
   target <- .summary_target(p)
   base <- if (!is.null(p$budget)) {
-    sprintf("the most precise design for a budget of %s",
-            format(p$budget, big.mark = "", scientific = FALSE))
+    sprintf(
+      "the most precise design for a budget of %s",
+      format(p$budget, big.mark = "", scientific = FALSE)
+    )
   } else if (several) {
     "the cheapest design that meets every indicator's target"
   } else {
-    sprintf("the cheapest design that gives %s = %s", target$scale,
-            format(target$value))
+    sprintf(
+      "the cheapest design that gives %s = %s",
+      target$scale,
+      format(target$value)
+    )
   }
   sn <- p[["stage_n"]]
   if (!is.null(sn)) {
     fixed <- sn[!is.na(sn)]
     if (length(fixed) > 0L) {
       fnms <- names(fixed) %||% paste0("stage_", which(!is.na(sn)))
-      base <- paste0(base, ", with ", paste(sprintf("%s fixed at %s",
-                                                    fnms, fixed),
-                                            collapse = " and "))
+      base <- paste0(
+        base,
+        ", with ",
+        paste(sprintf("%s fixed at %s", fnms, fixed), collapse = " and ")
+      )
     }
   }
   base
@@ -617,21 +661,30 @@ summary.svyplan_cluster <- function(object, ...) {
   resp_all <- prod(rr) * (p[["eligibility_rate"]] %||% 1)
   epu <- p[["eligible_per_unit"]]
   respondents <- op$total_n * resp_all * (epu %||% 1)
-  df <- tryCatch(as.double(suppressWarnings(design_df(object))),
-                 error = function(e) NULL)
+  df <- tryCatch(
+    as.double(suppressWarnings(design_df(object))),
+    error = function(e) NULL
+  )
 
-  field <- c(respondents = respondents,
-             net_take = respondents / (op$n[[1L]] * resp_1),
-             deff = as.double(design_effect(fp)),
-             effective = as.double(effective_n(fp)))
+  field <- c(
+    respondents = respondents,
+    net_take = respondents / (op$n[[1L]] * resp_1),
+    deff = as.double(design_effect(fp)),
+    effective = as.double(effective_n(fp))
+  )
   if (!is.null(df)) {
     field[["df"]] <- df
   }
 
-  assumptions <- c(as.list(p$icc), list(unit_relvar = p$unit_relvar),
-                   as.list(p$var_ratio))
-  assumptions$resp_rate <- if (length(rr) == object$stages &&
-                               all(rr[-object$stages] == 1)) {
+  assumptions <- c(
+    as.list(p$icc),
+    list(unit_relvar = p$unit_relvar),
+    as.list(p$var_ratio)
+  )
+  assumptions$resp_rate <- if (
+    length(rr) == object$stages &&
+      all(rr[-object$stages] == 1)
+  ) {
     rr[object$stages]
   } else {
     rr
@@ -695,8 +748,10 @@ summary.svyplan_cluster <- function(object, ...) {
     }
   )
 
-  indicators <- cbind(indicators,
-                      .summary_cluster_row_assumptions(object, detail, dom_cols))
+  indicators <- cbind(
+    indicators,
+    .summary_cluster_row_assumptions(object, detail, dom_cols)
+  )
 
   domains <- NULL
   domain_values <- NULL
@@ -725,8 +780,11 @@ summary.svyplan_cluster <- function(object, ...) {
   if (length(dom_cols) > 0L) {
     field_worst <- which.max(op$domains$.cv)
     binding <- op$domains$.binding[field_worst]
-    floored <- .cluster_domain_floored(object$domains$.total_n,
-                                       p[["min_n_domain"]], p[["joint"]])
+    floored <- .cluster_domain_floored(
+      object$domains$.total_n,
+      p[["min_n_domain"]],
+      p[["joint"]]
+    )
     binding_cause <- if (floored[field_worst]) "min_n_domain" else "precision"
   }
 
@@ -739,9 +797,11 @@ summary.svyplan_cluster <- function(object, ...) {
       domains = domains,
       domain_values = domain_values,
       total = c(total_n = op$total_n, cost = op$cost),
-      worst = list(name = indicators$name[worst],
-                   domain = indicators$domain[worst],
-                   cv = indicators$cv[worst]),
+      worst = list(
+        name = indicators$name[worst],
+        domain = indicators$domain[worst],
+        cv = indicators$cv[worst]
+      ),
       binding = binding,
       binding_cause = binding_cause,
       indicators = indicators,
@@ -751,8 +811,11 @@ summary.svyplan_cluster <- function(object, ...) {
         list(
           eligibility_rate = p[["eligibility_rate"]],
           eligible_per_unit = p[["eligible_per_unit"]],
-          prop_method = if ("p" %in% names(object$indicators) &&
-                            any(!is.na(object$indicators$p))) {
+          prop_method = if (
+            "p" %in%
+              names(object$indicators) &&
+              any(!is.na(object$indicators$p))
+          ) {
             p[["prop_method"]]
           },
           stage_cost = p$stage_cost,
@@ -800,8 +863,10 @@ summary.svyplan_cluster <- function(object, ...) {
   if ("df" %in% names(ind) && any(!is.na(ind$df))) {
     cols <- c(cols, "df")
   }
-  row <- match(.summary_row_key(detail, dom_cols),
-               .summary_row_key(ind, dom_cols))
+  row <- match(
+    .summary_row_key(detail, dom_cols),
+    .summary_row_key(ind, dom_cols)
+  )
   out <- lapply(cols, function(col) {
     if (col %in% c(rr_cols, vr_cols) && !col %in% names(ind)) {
       return(rep(1, nrow(detail)))
@@ -860,8 +925,12 @@ summary.svyplan_cluster <- function(object, ...) {
   }
   width <- max(nchar(names(rows), type = "width"))
   for (nm in names(rows)) {
-    cat(sprintf("  %s%s  %s\n", nm,
-                strrep(" ", width - nchar(nm, type = "width")), rows[[nm]]))
+    cat(sprintf(
+      "  %s%s  %s\n",
+      nm,
+      strrep(" ", width - nchar(nm, type = "width")),
+      rows[[nm]]
+    ))
   }
   invisible(NULL)
 }
@@ -875,7 +944,11 @@ summary.svyplan_cluster <- function(object, ...) {
     v <- c(nm, as.character(df[[j]]))
     v[is.na(v)] <- ""
     pad <- max(nchar(v, type = "width")) - nchar(v, type = "width")
-    if (nm %in% left) paste0(v, strrep(" ", pad)) else paste0(strrep(" ", pad), v)
+    if (nm %in% left) {
+      paste0(v, strrep(" ", pad))
+    } else {
+      paste0(strrep(" ", pad), v)
+    }
   })
   lines <- do.call(paste, c(cols, sep = "  "))
   cat(paste0(" ", sub(" +$", "", lines)), sep = "\n")
@@ -887,15 +960,25 @@ summary.svyplan_cluster <- function(object, ...) {
 #' @noRd
 .print_summary_assumptions <- function(a) {
   labels <- c(
-    alpha = "alpha", deff = "design effect", resp_rate = "response rate",
+    alpha = "alpha",
+    deff = "design effect",
+    resp_rate = "response rate",
     eligibility_rate = "eligibility rate",
-    eligible_per_unit = "eligible per unit", N = "population size",
-    df = "design df", prop_method = "proportion method",
-    domain_sampling = "domain sampling", min_n_domain = "min_n_domain",
-    stage_cost = "stage cost", fixed_cost = "fixed cost",
-    allocation = "allocation", fpc = "finite population correction",
-    occasions = "occasions", overlap = "overlap",
-    overlap_cor = "overlap correlation", cor_decay = "correlation decay"
+    eligible_per_unit = "eligible per unit",
+    N = "population size",
+    df = "design df",
+    prop_method = "proportion method",
+    domain_sampling = "domain sampling",
+    min_n_domain = "min_n_domain",
+    stage_cost = "stage cost",
+    fixed_cost = "fixed cost",
+    allocation = "allocation",
+    fpc = "finite population correction",
+    occasions = "occasions",
+    overlap = "overlap",
+    overlap_cor = "overlap correlation",
+    overlap_draw = "overlap draw",
+    cor_decay = "correlation decay"
   )
   a <- a[!vapply(a, is.null, logical(1L))]
   if (length(a) == 0L) {
@@ -906,8 +989,9 @@ summary.svyplan_cluster <- function(object, ...) {
     v <- a[[nm]]
     shown <- if (is.character(v)) {
       paste(v, collapse = ", ")
-    } else if (nm %in% c("N", "stage_cost", "fixed_cost") ||
-               grepl("^N_[0-9]+$", nm)) {
+    } else if (
+      nm %in% c("N", "stage_cost", "fixed_cost") || grepl("^N_[0-9]+$", nm)
+    ) {
       shown_v <- format(v, big.mark = "", scientific = FALSE, trim = TRUE)
       if (identical(nm, "N") && !is.null(names(v))) {
         shown_v <- paste(names(v), "=", shown_v)
@@ -950,8 +1034,13 @@ summary.svyplan_cluster <- function(object, ...) {
 #' @keywords internal
 #' @noRd
 .summary_label <- function(x, width = 20L) {
-  vapply(as.character(x), .abbrev_bethel_id, character(1L), width = width,
-         USE.NAMES = FALSE)
+  vapply(
+    as.character(x),
+    .abbrev_bethel_id,
+    character(1L),
+    width = width,
+    USE.NAMES = FALSE
+  )
 }
 
 #' @rdname summary.svyplan_n
@@ -975,8 +1064,11 @@ print.summary.svyplan_n <- function(x, ...) {
 .print_summary_change_n <- function(x) {
   cat("Sample size for change between two occasions\n\n")
   if (!is.null(x$target)) {
-    cat(sprintf("Question: per-occasion n for %s = %.4g\n",
-                x$target$scale, x$target$value))
+    cat(sprintf(
+      "Question: per-occasion n for %s = %.4g\n",
+      x$target$scale,
+      x$target$value
+    ))
   }
   fmt_pair <- function(v) {
     if (length(v) == 2L) {
@@ -990,11 +1082,15 @@ print.summary.svyplan_n <- function(x, ...) {
     Field = fmt_pair(x$n$field)
   )
   if (!is.null(x$n$respondents)) {
-    rows[["Expected respondents"]] <- paste(sprintf("%.1f", x$n$respondents),
-                                            collapse = " then ")
+    rows[["Expected respondents"]] <- paste(
+      sprintf("%.1f", x$n$respondents),
+      collapse = " then "
+    )
   }
-  rows[["Effective (n / deff)"]] <- paste(sprintf("%.1f", x$n$effective),
-                                          collapse = " then ")
+  rows[["Effective (n / deff)"]] <- paste(
+    sprintf("%.1f", x$n$effective),
+    collapse = " then "
+  )
   cat("\n")
   .print_summary_block(rows, "Sizes")
 
@@ -1014,10 +1110,16 @@ print.summary.svyplan_n <- function(x, ...) {
 #' @keywords internal
 #' @noRd
 .print_summary_pooled_n <- function(x) {
-  cat(sprintf("Sample size for pooled estimate (%d occasions)\n\n", x$occasions))
+  cat(sprintf(
+    "Sample size for pooled estimate (%d occasions)\n\n",
+    x$occasions
+  ))
   if (!is.null(x$target)) {
-    cat(sprintf("Question: per-occasion n for %s = %.4g\n",
-                x$target$scale, x$target$value))
+    cat(sprintf(
+      "Question: per-occasion n for %s = %.4g\n",
+      x$target$scale,
+      x$target$value
+    ))
   }
   s <- x$sizes
   rows <- c(
@@ -1026,9 +1128,15 @@ print.summary.svyplan_n <- function(x, ...) {
     "Total field (all occasions)" = .fmt_summary_size(s[["total_field"]])
   )
   if (!is.na(s["respondents"])) {
-    rows[["Expected respondents"]] <- sprintf("%.1f per occasion", s[["respondents"]])
+    rows[["Expected respondents"]] <- sprintf(
+      "%.1f per occasion",
+      s[["respondents"]]
+    )
   }
-  rows[["Effective (n / deff)"]] <- sprintf("%.1f per occasion", s[["effective"]])
+  rows[["Effective (n / deff)"]] <- sprintf(
+    "%.1f per occasion",
+    s[["effective"]]
+  )
   cat("\n")
   .print_summary_block(rows, "Sizes")
   if (!is.null(x$overlap_line) && nzchar(x$overlap_line)) {
@@ -1055,16 +1163,22 @@ print.summary.svyplan_n <- function(x, ...) {
   method_label <- if (!is.null(x$method)) paste0(" (", x$method, ")") else ""
   cat(sprintf("Sample size for %s%s\n\n", type_label, method_label))
   if (!is.null(x$target)) {
-    cat(sprintf("Question: the n that gives %s = %.4g for %s\n",
-                x$target$scale, x$target$value, x$estimand))
+    cat(sprintf(
+      "Question: the n that gives %s = %.4g for %s\n",
+      x$target$scale,
+      x$target$value,
+      x$estimand
+    ))
   }
   if (identical(x$binding, "min_cases")) {
     cat(sprintf("binding: min_cases (min_cases = %.4g)\n", x$min_cases))
   }
 
   s <- x$sizes
-  rows <- c(Continuous = .fmt_summary_size(s[["continuous"]]),
-            Field = .fmt_summary_size(s[["field"]]))
+  rows <- c(
+    Continuous = .fmt_summary_size(s[["continuous"]]),
+    Field = .fmt_summary_size(s[["field"]])
+  )
   if (!is.na(s["respondents"])) {
     rows[["Expected respondents"]] <- sprintf("%.1f", s[["respondents"]])
   }
@@ -1087,8 +1201,12 @@ print.summary.svyplan_n <- function(x, ...) {
     rows[["Expected cases"]] <- sprintf("%.1f", x$expected_cases)
   }
   if (!is.null(x$interval)) {
-    rows[["Interval"]] <- sprintf("%.4g to %.4g (%s%%)", x$interval[1L],
-                                  x$interval[2L], format(100 * x$level))
+    rows[["Interval"]] <- sprintf(
+      "%.4g to %.4g (%s%%)",
+      x$interval[1L],
+      x$interval[2L],
+      format(100 * x$level)
+    )
   }
   cat("\n")
   .print_summary_block(rows, "Precision at the field size")
@@ -1101,13 +1219,18 @@ print.summary.svyplan_n <- function(x, ...) {
   cat("Multi-indicator sample size\n\n")
   cat("Question: the n that meets every indicator's target\n\n")
   s <- x$sizes
-  rows <- c(Continuous = .fmt_summary_size(s[["continuous"]]),
-            Field = .fmt_summary_size(s[["field"]]))
+  rows <- c(
+    Continuous = .fmt_summary_size(s[["continuous"]]),
+    Field = .fmt_summary_size(s[["field"]])
+  )
   if (!is.na(s["respondents"])) {
     rows[["Expected respondents"]] <- sprintf("%.1f", s[["respondents"]])
   }
-  rows[["Binding"]] <- sprintf("%s (%s)", .summary_label(x$binding),
-                               x$binding_cause %||% "precision")
+  rows[["Binding"]] <- sprintf(
+    "%s (%s)",
+    .summary_label(x$binding),
+    x$binding_cause %||% "precision"
+  )
   .print_summary_block(rows, "Sizes")
 
   ind <- x$indicators
@@ -1120,15 +1243,20 @@ print.summary.svyplan_n <- function(x, ...) {
   if (is.null(x$assumptions$deff)) {
     tab$Deff <- sprintf("%.2f", ind$deff)
   }
-  if (is.na(s["respondents"]) &&
-      !isTRUE(all.equal(ind$respondents, ind$field))) {
+  if (
+    is.na(s["respondents"]) &&
+      !isTRUE(all.equal(ind$respondents, ind$field))
+  ) {
     tab$Resp. <- sprintf("%.1f", ind$respondents)
   }
   tab$Needs <- .whole_count(ind$needs)
   tab$Binding <- ifelse(ind$binding, "*", "")
   if (any(ind$constraint != "precision")) {
-    tab$`Set by` <- c(precision = "", min_cases = "cases",
-                      min_respondents = "floor")[ind$constraint]
+    tab$`Set by` <- c(
+      precision = "",
+      min_cases = "cases",
+      min_respondents = "floor"
+    )[ind$constraint]
   }
 
   if (is.null(x$domains)) {
@@ -1138,13 +1266,21 @@ print.summary.svyplan_n <- function(x, ...) {
     d <- x$domains
     cat("\nDomains at the field size\n\n")
     .print_summary_table(
-      cbind(.summary_domain_table(x$domain_values),
-            data.frame(Field = vapply(d$field, .fmt_summary_size, ""),
-                       Binding = .summary_label(d$binding))),
+      cbind(
+        .summary_domain_table(x$domain_values),
+        data.frame(
+          Field = vapply(d$field, .fmt_summary_size, ""),
+          Binding = .summary_label(d$binding)
+        )
+      ),
       left = c(names(x$domain_values), "Binding")
     )
-    .print_summary_by_domain(tab, ind$domain, d$domain,
-                             left = c("Indicator", "Binding", "Set by"))
+    .print_summary_by_domain(
+      tab,
+      ind$domain,
+      d$domain,
+      left = c("Indicator", "Binding", "Set by")
+    )
   }
   .print_summary_assumptions(x$assumptions)
 }
@@ -1153,30 +1289,55 @@ print.summary.svyplan_n <- function(x, ...) {
 #' @export
 print.summary.svyplan_cluster <- function(x, ...) {
   .check_unused_dots(...)
-  heading <- sub(" ?[Aa]llocation$", "",
-                 .cluster_heading(x$search, multi = identical(x$kind, "multi")))
-  cat(trimws(sprintf("%s %d-stage allocation", heading, x$stages)), "\n\n",
-      sep = "")
-  cat(paste(strwrap(sprintf("Question: %s", x$question), width = 80L,
-                    exdent = 2L), collapse = "\n"), "\n", sep = "")
+  heading <- sub(
+    " ?[Aa]llocation$",
+    "",
+    .cluster_heading(x$search, multi = identical(x$kind, "multi"))
+  )
+  cat(
+    trimws(sprintf("%s %d-stage allocation", heading, x$stages)),
+    "\n\n",
+    sep = ""
+  )
+  cat(
+    paste(
+      strwrap(sprintf("Question: %s", x$question), width = 80L, exdent = 2L),
+      collapse = "\n"
+    ),
+    "\n",
+    sep = ""
+  )
   .print_stage_search(x$search, mode = x$mode)
 
   if (!is.null(x$design)) {
     d <- x$design
     fmt <- function(v, row) {
-      ifelse(row == "cv", sprintf("%.4f", v),
-             ifelse(row == "cost", sprintf("%.0f", v),
-                    vapply(v, .fmt_summary_size, "")))
+      ifelse(
+        row == "cv",
+        sprintf("%.4f", v),
+        ifelse(
+          row == "cost",
+          sprintf("%.0f", v),
+          vapply(v, .fmt_summary_size, "")
+        )
+      )
     }
     labels <- d$row
     labels[labels == "total_n"] <- "Total n"
-    labels[labels == "cv"] <- if (identical(x$kind, "multi")) "Worst CV" else
+    labels[labels == "cv"] <- if (identical(x$kind, "multi")) {
+      "Worst CV"
+    } else {
       "CV"
+    }
     labels[labels == "cost"] <- "Cost"
     cat("\n")
     .print_summary_table(
-      data.frame(` ` = labels, Field = fmt(d$field, d$row),
-                 Continuous = fmt(d$continuous, d$row), check.names = FALSE),
+      data.frame(
+        ` ` = labels,
+        Field = fmt(d$field, d$row),
+        Continuous = fmt(d$continuous, d$row),
+        check.names = FALSE
+      ),
       left = " "
     )
   }
@@ -1190,9 +1351,14 @@ print.summary.svyplan_cluster <- function(x, ...) {
       sprintf("%.1f", f[["effective"]])
     )
     names(rows) <- c(
-      if (isTRUE(x$eligible)) "Eligible respondents" else
-        "Expected respondents",
-      "Net take per PSU", "Design effect (no FPC)", "Effective n (no FPC)"
+      if (isTRUE(x$eligible)) {
+        "Eligible respondents"
+      } else {
+        "Expected respondents"
+      },
+      "Net take per PSU",
+      "Design effect (no FPC)",
+      "Effective n (no FPC)"
     )
     if (!is.na(f["df"])) {
       rows[["Design df"]] <- format(f[["df"]])
@@ -1223,12 +1389,18 @@ print.summary.svyplan_cluster <- function(x, ...) {
   ind <- x$indicators
   worst_label <- .summary_label(x$worst$name)
   if (!is.na(x$worst$domain)) {
-    worst_label <- sprintf("%s in %s", worst_label,
-                           .summary_label(x$worst$domain))
+    worst_label <- sprintf(
+      "%s in %s",
+      worst_label,
+      .summary_label(x$worst$domain)
+    )
   }
   cat(sprintf("\nworst cv: %.4f (%s)\n", x$worst$cv, worst_label))
-  cat(sprintf("binding: %s (%s)\n", .summary_label(x$binding),
-              x$binding_cause %||% "precision"))
+  cat(sprintf(
+    "binding: %s (%s)\n",
+    .summary_label(x$binding),
+    x$binding_cause %||% "precision"
+  ))
   short <- !is.na(ind$cv) & ind$cv > ind$cv_target * (1 + 1e-9)
   if (any(short)) {
     who <- .summary_label(ind$name[short])
@@ -1240,18 +1412,25 @@ print.summary.svyplan_cluster <- function(x, ...) {
 
   if (!is.null(x$domains)) {
     d <- x$domains
-    stage_cols <- setdiff(names(d), c("domain", "total_n", "cv", "cost",
-                                      "binding"))
+    stage_cols <- setdiff(
+      names(d),
+      c("domain", "total_n", "cv", "cost", "binding")
+    )
     tab <- d[stage_cols]
     tab$`Total n` <- d$total_n
     tab$CV <- sprintf("%.4f", d$cv)
     tab$Cost <- sprintf("%.0f", d$cost)
     tab$Binding <- .summary_label(d$binding)
     cat("\nDomains at the field design\n\n")
-    .print_summary_table(cbind(.summary_domain_table(x$domain_values), tab),
-                         left = c(names(x$domain_values), "Binding"))
-    cat(sprintf("\n  Total n  %s\n  Cost     %.0f\n",
-                format(x$total[["total_n"]]), x$total[["cost"]]))
+    .print_summary_table(
+      cbind(.summary_domain_table(x$domain_values), tab),
+      left = c(names(x$domain_values), "Binding")
+    )
+    cat(sprintf(
+      "\n  Total n  %s\n  Cost     %.0f\n",
+      format(x$total[["total_n"]]),
+      x$total[["cost"]]
+    ))
   }
 
   tab <- data.frame(
@@ -1270,8 +1449,12 @@ print.summary.svyplan_cluster <- function(x, ...) {
     cat("\nIndicators at the field design\n\n")
     .print_summary_table(tab, left = c("Indicator", "Binding"))
   } else {
-    .print_summary_by_domain(tab, ind$domain, x$domains$domain,
-                             left = c("Indicator", "Binding"))
+    .print_summary_by_domain(
+      tab,
+      ind$domain,
+      x$domains$domain,
+      left = c("Indicator", "Binding")
+    )
   }
 }
 
@@ -1289,9 +1472,12 @@ print.summary.svyplan_cluster <- function(x, ...) {
   if (!is.null(x$domains)) {
     key <- cbind(data.frame(Domain = .summary_label(ind$domain)), key)
   }
-  vals <- as.data.frame(lapply(ind[cols], function(v) {
-    ifelse(is.na(v), "", sprintf("%.4g", v))
-  }), check.names = FALSE)
+  vals <- as.data.frame(
+    lapply(ind[cols], function(v) {
+      ifelse(is.na(v), "", sprintf("%.4g", v))
+    }),
+    check.names = FALSE
+  )
   cat("\nAssumptions by indicator\n")
   .print_summary_table_wrapped(key, vals, left = names(key))
 }
@@ -1301,14 +1487,22 @@ print.summary.svyplan_cluster <- function(x, ...) {
 #' Every block repeats the key columns.
 #' @keywords internal
 #' @noRd
-.print_summary_table_wrapped <- function(key, vals, left = character(0),
-                                         width = 80L) {
+.print_summary_table_wrapped <- function(
+  key,
+  vals,
+  left = character(0),
+  width = 80L
+) {
   col_width <- function(df) {
-    vapply(seq_along(df), function(j) {
-      v <- c(names(df)[j], as.character(df[[j]]))
-      v[is.na(v)] <- ""
-      max(nchar(v, type = "width"))
-    }, numeric(1L))
+    vapply(
+      seq_along(df),
+      function(j) {
+        v <- c(names(df)[j], as.character(df[[j]]))
+        v[is.na(v)] <- ""
+        max(nchar(v, type = "width"))
+      },
+      numeric(1L)
+    )
   }
   used <- 1 + sum(col_width(key)) + 2 * (ncol(key) - 1L)
   w <- col_width(vals) + 2

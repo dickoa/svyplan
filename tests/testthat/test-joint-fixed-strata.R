@@ -6,8 +6,12 @@
 takeall_fixture <- function(sd_a) {
   list(
     frame = data.frame(stratum = c("A", "B", "C"), N = c(50, 1000, 1000)),
-    measures = data.frame(stratum = c("A", "B", "C"), name = "y", mean = 1,
-                          sd = c(sd_a, 1, 2))
+    measures = data.frame(
+      stratum = c("A", "B", "C"),
+      name = "y",
+      mean = 1,
+      sd = c(sd_a, 1, 2)
+    )
   )
 }
 
@@ -19,14 +23,17 @@ test_that("a take-all stratum leaves the budget allocation of the others exact",
   for (sd_a in c(1e6, 1e7)) {
     z <- takeall_fixture(sd_a)
     for (rule in c("sum", "worst")) {
-      fit <- n_alloc_joint(z$frame, z$measures, objective = "y",
-                           budget = 250, min_n_stratum = c(50, 1, 1),
-                           objective_rule = rule)
+      fit <- n_alloc_joint(
+        z$frame,
+        z$measures,
+        objective = "y",
+        budget = 250,
+        min_n_stratum = c(50, 1, 1),
+        objective_rule = rule
+      )
       label <- paste(rule, sd_a)
-      expect_equal(fit$detail$n, c(50, n_free), tolerance = 1e-6,
-                   label = label)
-      expect_equal(fit$objective_value, relvar, tolerance = 1e-6,
-                   label = label)
+      expect_equal(fit$detail$n, c(50, n_free), tolerance = 1e-6, label = label)
+      expect_equal(fit$objective_value, relvar, tolerance = 1e-6, label = label)
       expect_identical(fit$optimization$slopes, "available", label = label)
     }
   }
@@ -40,11 +47,18 @@ test_that("a take-all stratum leaves the cost-minimum allocation of the others e
   n_free <- NS * sum(NS) / ((0.05 * 2050)^2 + sum(1000 * c(1, 4)))
   for (sd_a in c(1e6, 1e7)) {
     z <- takeall_fixture(sd_a)
-    fit <- n_alloc_joint(z$frame, z$measures,
-                         targets = data.frame(name = "y", cv = 0.05),
-                         min_n_stratum = c(50, 1, 1))
-    expect_equal(fit$detail$n, c(50, n_free), tolerance = 1e-6,
-                 label = format(sd_a))
+    fit <- n_alloc_joint(
+      z$frame,
+      z$measures,
+      targets = data.frame(name = "y", cv = 0.05),
+      min_n_stratum = c(50, 1, 1)
+    )
+    expect_equal(
+      fit$detail$n,
+      c(50, n_free),
+      tolerance = 1e-6,
+      label = format(sd_a)
+    )
     expect_true(all(fit$operational$constraints$.pass), label = format(sd_a))
   }
 })
@@ -54,19 +68,35 @@ test_that("a take-all stratum leaves the cost-minimum allocation of the others e
 ## units at a largest take of 4 needs all 10 PSUs, so a smallest take of 1
 ## leaves the same single design as a take fixed at 4.
 freetake_takeall <- function(sd_c, mode, c_min = 4) {
-  frame <- data.frame(stratum = c("A", "B", "C"), N = c(180, 240, 40),
-                      N_1 = c(60, 60, 10), cost_1 = c(12, 8, 5),
-                      cost_2 = c(2, 3, 1))
-  measures <- data.frame(stratum = c("A", "B", "C"), name = "inc",
-                         mean = 100, sd = c(25, 30, sd_c),
-                         icc_1 = c(0.04, 0.42, 0.1))
-  args <- list(frame, measures, fpc = "unit", take_2_min = c(1, 1, c_min),
-               take_2_max = c(3, 4, 4), min_n_stratum = c(1, 1, 40))
+  frame <- data.frame(
+    stratum = c("A", "B", "C"),
+    N = c(180, 240, 40),
+    N_1 = c(60, 60, 10),
+    cost_1 = c(12, 8, 5),
+    cost_2 = c(2, 3, 1)
+  )
+  measures <- data.frame(
+    stratum = c("A", "B", "C"),
+    name = "inc",
+    mean = 100,
+    sd = c(25, 30, sd_c),
+    icc_1 = c(0.04, 0.42, 0.1)
+  )
+  args <- list(
+    frame,
+    measures,
+    fpc = "unit",
+    take_2_min = c(1, 1, c_min),
+    take_2_max = c(3, 4, 4),
+    min_n_stratum = c(1, 1, 40)
+  )
   if (identical(mode, "budget")) {
     do.call(n_alloc_joint, c(args, list(objective = "inc", budget = 1000)))
   } else {
-    do.call(n_alloc_joint,
-            c(args, list(targets = data.frame(name = "inc", cv = 0.004))))
+    do.call(
+      n_alloc_joint,
+      c(args, list(targets = data.frame(name = "inc", cv = 0.004)))
+    )
   }
 }
 
@@ -80,16 +110,29 @@ test_that("a free-take census stratum does not move the design of the others", {
       sd_c <- case[1]
       label <- paste(mode, sd_c, "smallest take", case[2])
       fit <- expect_no_warning(freetake_takeall(sd_c, mode, c_min = case[2]))
-      expect_identical(fit$optimization$classification, "optimal",
-                       label = label)
-      expect_equal(fit$detail$n_1, base$detail$n_1, tolerance = 1e-6,
-                   label = label)
-      expect_equal(fit$detail$take_2, base$detail$take_2, tolerance = 1e-6,
-                   label = label)
-      expect_identical(fit$detail$n_1_int, base$detail$n_1_int,
-                       label = label)
-      expect_identical(fit$detail$take_2_int, base$detail$take_2_int,
-                       label = label)
+      expect_identical(
+        fit$optimization$classification,
+        "optimal",
+        label = label
+      )
+      expect_equal(
+        fit$detail$n_1,
+        base$detail$n_1,
+        tolerance = 1e-6,
+        label = label
+      )
+      expect_equal(
+        fit$detail$take_2,
+        base$detail$take_2,
+        tolerance = 1e-6,
+        label = label
+      )
+      expect_identical(fit$detail$n_1_int, base$detail$n_1_int, label = label)
+      expect_identical(
+        fit$detail$take_2_int,
+        base$detail$take_2_int,
+        label = label
+      )
     }
   }
 })
@@ -100,22 +143,52 @@ test_that("a PSU census keeps the within-PSU variance however small", {
   ## variance is 10 * 20^2 (1 - 5 / 20) delta / 5 = 600 delta, so the
   ## relvar is 600 delta / 200^2 = 3 delta / 200.
   delta <- 2^-48
-  measures <- data.frame(stratum = "A", name = "y", mean = 1, sd = 1,
-                         icc_1 = 1 - delta)
-  frame <- data.frame(stratum = "A", N = 200, N_1 = 10, cost_1 = 5,
-                      cost_2 = 1, take_2 = 5)
+  measures <- data.frame(
+    stratum = "A",
+    name = "y",
+    mean = 1,
+    sd = 1,
+    icc_1 = 1 - delta
+  )
+  frame <- data.frame(
+    stratum = "A",
+    N = 200,
+    N_1 = 10,
+    cost_1 = 5,
+    cost_2 = 1,
+    take_2 = 5
+  )
   for (rule in c("sum", "worst")) {
-    assessed <- prec_alloc_joint(frame, n = 50, measures = measures,
-                                 objective = "y", fpc = "stage",
-                                 objective_rule = rule)
-    expect_equal(assessed$objective_value / (3 * delta / 200), 1,
-                 tolerance = 1e-10, label = paste("assessed", rule))
-    fit <- n_alloc_joint(frame[setdiff(names(frame), "take_2")], measures,
-                         objective = "y", budget = 100, fpc = "stage",
-                         take_2_min = 5, take_2_max = 5,
-                         objective_rule = rule)
-    expect_equal(fit$objective_value / (3 * delta / 200), 1,
-                 tolerance = 1e-10, label = paste("fitted", rule))
+    assessed <- prec_alloc_joint(
+      frame,
+      n = 50,
+      measures = measures,
+      objective = "y",
+      fpc = "stage",
+      objective_rule = rule
+    )
+    expect_equal(
+      assessed$objective_value / (3 * delta / 200),
+      1,
+      tolerance = 1e-10,
+      label = paste("assessed", rule)
+    )
+    fit <- n_alloc_joint(
+      frame[setdiff(names(frame), "take_2")],
+      measures,
+      objective = "y",
+      budget = 100,
+      fpc = "stage",
+      take_2_min = 5,
+      take_2_max = 5,
+      objective_rule = rule
+    )
+    expect_equal(
+      fit$objective_value / (3 * delta / 200),
+      1,
+      tolerance = 1e-10,
+      label = paste("fitted", rule)
+    )
   }
 })
 
@@ -125,11 +198,19 @@ test_that("a census beside a low-variance stratum keeps the target's small varia
   ## sqrt(2.25e-17). The census stratum contributes nothing.
   sd_b <- sqrt(2.25e-17 / ((100 / 110)^2 * (1 / 10 - 1 / 100)))
   frame <- data.frame(stratum = c("A", "B"), N = c(10, 100))
-  measures <- data.frame(stratum = c("A", "B"), name = "y", mean = 1,
-                         sd = c(1000, sd_b))
-  assessed <- prec_alloc_joint(frame, n = c(10, 10), measures = measures,
-                               targets = data.frame(name = "y", cv = 0.1),
-                               fpc = "unit")
+  measures <- data.frame(
+    stratum = c("A", "B"),
+    name = "y",
+    mean = 1,
+    sd = c(1000, sd_b)
+  )
+  assessed <- prec_alloc_joint(
+    frame,
+    n = c(10, 10),
+    measures = measures,
+    targets = data.frame(name = "y", cv = 0.1),
+    fpc = "unit"
+  )
   expect_equal(unname(assessed$cv) / sqrt(2.25e-17), 1, tolerance = 1e-9)
 })
 
@@ -137,11 +218,21 @@ test_that("a census beside a low-variance stratum still spends the budget", {
   ## Stratum A is fixed at its census, stratum B's relvar falls as n_B
   ## grows, and the budget of 110 buys n_B = 10 at unit cost.
   frame <- data.frame(stratum = c("A", "B"), N = 100)
-  measures <- data.frame(stratum = c("A", "B"), name = "a", mean = 1,
-                         sd = c(1, sqrt(1e-15)))
+  measures <- data.frame(
+    stratum = c("A", "B"),
+    name = "a",
+    mean = 1,
+    sd = c(1, sqrt(1e-15))
+  )
   for (rule in c("sum", "worst")) {
-    fit <- n_alloc_joint(frame, measures, objective = "a", budget = 110,
-                         min_n_stratum = c(100, 1), objective_rule = rule)
+    fit <- n_alloc_joint(
+      frame,
+      measures,
+      objective = "a",
+      budget = 110,
+      min_n_stratum = c(100, 1),
+      objective_rule = rule
+    )
     expect_equal(fit$detail$n, c(100, 10), tolerance = 1e-6, label = rule)
     expect_identical(fit$optimization$slopes, "available", label = rule)
   }
@@ -165,18 +256,33 @@ test_that("an assessment below a stratum's floor reads the design given", {
   frame <- data.frame(stratum = c("A", "B"), N = 100)
   measures <- data.frame(stratum = c("A", "B"), name = "y", mean = 1, sd = 1)
   relvar <- 2 * 0.25 * (1 / 50 - 1 / 100)
-  assessed <- prec_alloc_joint(frame, n = c(50, 50), measures = measures,
-                               targets = data.frame(name = "y", cv = 0.06),
-                               min_n_stratum = c(100, 1), fpc = "unit")
+  assessed <- prec_alloc_joint(
+    frame,
+    n = c(50, 50),
+    measures = measures,
+    targets = data.frame(name = "y", cv = 0.06),
+    min_n_stratum = c(100, 1),
+    fpc = "unit"
+  )
   expect_equal(unname(assessed$cv), sqrt(relvar), tolerance = 1e-12)
   expect_false(assessed$detail$.pass)
   expect_identical(assessed$bounds$.lower_violation, c(TRUE, FALSE))
   for (rule in c("sum", "worst")) {
-    assessed <- prec_alloc_joint(frame, n = c(50, 50), measures = measures,
-                                 objective = "y", min_n_stratum = c(100, 1),
-                                 fpc = "unit", objective_rule = rule)
-    expect_equal(assessed$objective_value, relvar, tolerance = 1e-12,
-                 label = rule)
+    assessed <- prec_alloc_joint(
+      frame,
+      n = c(50, 50),
+      measures = measures,
+      objective = "y",
+      min_n_stratum = c(100, 1),
+      fpc = "unit",
+      objective_rule = rule
+    )
+    expect_equal(
+      assessed$objective_value,
+      relvar,
+      tolerance = 1e-12,
+      label = rule
+    )
   }
 })
 
@@ -185,16 +291,39 @@ test_that("a free-take assessment below a stratum's floor reads the design given
   ## solvers, but the design assessed takes 10. Oracle under fpc = "none":
   ## sum_h W_h^2 S^2 (1 + (m - 1) icc) / n_h with W_h = 1/2, m = 5,
   ## icc = 0.1 and n_h = 50, which is 0.014.
-  frame <- data.frame(stratum = c("A", "B"), N = 100, N_1 = 20, cost_1 = 5,
-                      cost_2 = 1)
-  measures <- data.frame(stratum = c("A", "B"), name = "y", mean = 1,
-                         sd = 1, icc_1 = 0.1)
-  assessed <- .freetake_assess(
-    frame, measures, targets = NULL, objective = "y", n_1 = c(10, 10),
-    take_2 = c(5, 5), alpha = 0.05, deff = 1, resp_rate = 1,
-    eligible_per_unit = 1, eligibility_rate = 1, df = NULL,
-    min_n_stratum = c(100, 1), fpc = "none"
+  frame <- data.frame(
+    stratum = c("A", "B"),
+    N = 100,
+    N_1 = 20,
+    cost_1 = 5,
+    cost_2 = 1
   )
-  expect_equal(assessed$objective$components$.relvar,
-               2 * 0.25 * (1 + 4 * 0.1) / 50, tolerance = 1e-12)
+  measures <- data.frame(
+    stratum = c("A", "B"),
+    name = "y",
+    mean = 1,
+    sd = 1,
+    icc_1 = 0.1
+  )
+  assessed <- .freetake_assess(
+    frame,
+    measures,
+    targets = NULL,
+    objective = "y",
+    n_1 = c(10, 10),
+    take_2 = c(5, 5),
+    alpha = 0.05,
+    deff = 1,
+    resp_rate = 1,
+    eligible_per_unit = 1,
+    eligibility_rate = 1,
+    df = NULL,
+    min_n_stratum = c(100, 1),
+    fpc = "none"
+  )
+  expect_equal(
+    assessed$objective$components$.relvar,
+    2 * 0.25 * (1 + 4 * 0.1) / 50,
+    tolerance = 1e-12
+  )
 })

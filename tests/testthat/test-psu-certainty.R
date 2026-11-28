@@ -2,8 +2,12 @@
 
 test_that("a PSU register refines the allocation without changing its class", {
   z <- .psu_fixture()
-  fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                 psu = z$psu)
+  fit <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
 
   expect_s3_class(fit, "svyplan_alloc_joint")
   expect_identical(fit$type, "alloc_joint")
@@ -14,8 +18,12 @@ test_that("a PSU register refines the allocation without changing its class", {
 
 test_that("the register in params is the stable mark of a certainty fit", {
   z <- .psu_fixture()
-  fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                 psu = z$psu)
+  fit <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
 
   # Consumers key on the register's presence, never on detail column names.
   expect_false(is.null(fit$params$psu))
@@ -31,11 +39,17 @@ test_that("the register in params is the stable mark of a certainty fit", {
 
 test_that("the classification is reported per stratum and per PSU", {
   z <- .psu_fixture()
-  fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                 psu = z$psu)
+  fit <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
 
-  expect_true(all(c("n_psu_certain", "n_psu_rest", "threshold") %in%
-                    names(fit$detail)))
+  expect_true(all(
+    c("n_psu_certain", "n_psu_rest", "threshold") %in%
+      names(fit$detail)
+  ))
   # Counts are PSUs available in each part, so together they are the register.
   expect_equal(
     fit$detail$n_psu_certain + fit$detail$n_psu_rest,
@@ -44,9 +58,18 @@ test_that("the classification is reported per stratum and per PSU", {
   )
 
   expect_equal(nrow(fit$psu), nrow(z$psu))
-  expect_true(all(c("psu_id", "stratum", "N", "certainty",
-                    ".certainty_source", ".threshold", ".distance") %in%
-                    names(fit$psu)))
+  expect_true(all(
+    c(
+      "psu_id",
+      "stratum",
+      "N",
+      "certainty",
+      ".certainty_source",
+      ".threshold",
+      ".distance"
+    ) %in%
+      names(fit$psu)
+  ))
   expect_type(fit$psu$certainty, "logical")
   expect_true(all(is.na(fit$psu$.certainty_source[!fit$psu$certainty])))
   expect_true(all(!is.na(fit$psu$.certainty_source[fit$psu$certainty])))
@@ -54,8 +77,12 @@ test_that("the classification is reported per stratum and per PSU", {
 
 test_that("the threshold is read at the planned design's own fraction", {
   z <- .psu_fixture()
-  fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                 psu = z$psu)
+  fit <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
 
   # threshold = take / f, where f is the fraction the planned design is the
   # closure at. Under unit cost that design is the closure of the threshold
@@ -65,18 +92,26 @@ test_that("the threshold is read at the planned design's own fraction", {
   for (h in seq_len(nrow(z$frame))) {
     i <- which(z$psu$stratum == z$frame$stratum[h])
     held <- z$psu$N[i] >= fit$detail$threshold[h]
-    closed <- .psu_draw_closure(f[h] * fit$detail$N[h], fit$detail$N[h],
-                                z$frame$take_2[h], z$psu$N[i], held)
+    closed <- .psu_draw_closure(
+      f[h] * fit$detail$N[h],
+      fit$detail$N[h],
+      z$frame$take_2[h],
+      z$psu$N[i],
+      held
+    )
     expect_identical(closed$certain, fit$psu$certainty[i])
   }
-  expect_equal(fit$psu$.distance,
-               fit$psu$N / fit$psu$.threshold - 1)
+  expect_equal(fit$psu$.distance, fit$psu$N / fit$psu$.threshold - 1)
 })
 
 test_that("every PSU above the threshold is certainty", {
   z <- .psu_fixture()
-  fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                 psu = z$psu)
+  fit <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
 
   # A PSU at or above the threshold has inclusion probability at least one
   # and cannot be sampled less often, so leaving one out is unexecutable.
@@ -87,8 +122,12 @@ test_that("every PSU above the threshold is certainty", {
 
 test_that("take_2 is the take the operational design fields in each PSU", {
   z <- .psu_fixture()
-  fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                 psu = z$psu)
+  fit <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
 
   expect_true("take_2" %in% names(fit$psu))
   cert <- fit$psu$certainty
@@ -109,8 +148,11 @@ test_that("take_2 is the take the operational design fields in each PSU", {
   # The takes are the operational design's own numbers, not a re-derivation:
   # they sum to n_certain_int exactly, and the whole-unit identity holds.
   agg <- tapply(fit$psu$take_2 * cert, fit$psu$stratum, sum)
-  expect_equal(as.numeric(agg[fit$detail$stratum]), fit$detail$n_certain_int,
-               ignore_attr = TRUE)
+  expect_equal(
+    as.numeric(agg[fit$detail$stratum]),
+    fit$detail$n_certain_int,
+    ignore_attr = TRUE
+  )
   expect_equal(
     fit$detail$n_int,
     fit$detail$n_certain_int + fit$detail$n_psu_draw * z$frame$take_2
@@ -124,8 +166,12 @@ test_that("the search is reported with its bound and never silent", {
       z$frame$cost_1 <- 100
       z$frame$cost_2 <- 10
     }
-    fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                   psu = z$psu)
+    fit <- n_alloc_joint(
+      z$frame,
+      measures = z$measures,
+      targets = z$targets,
+      psu = z$psu
+    )
     sr <- fit$optimization$search
 
     expect_null(fit$optimization$certainty)
@@ -145,20 +191,31 @@ test_that("'control' is checked and kept by every rebuild of a register plan", {
   z$frame$cost_1 <- 400
   z$frame$cost_2 <- 20
   fit_with <- function(control) {
-    n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-            psu = z$psu, control = control)
+    n_alloc_joint(
+      z$frame,
+      measures = z$measures,
+      targets = z$targets,
+      psu = z$psu,
+      control = control
+    )
   }
   frame <- data.frame(stratum = c("A", "B"), N = c(100, 200), sd = 1)
-  expect_error(n_alloc(frame, n = 50, control = list(max_nodes = 10)),
-               "'control' applies where n_alloc\\(\\) searches")
+  expect_error(
+    n_alloc(frame, n = 50, control = list(max_nodes = 10)),
+    "'control' applies where n_alloc\\(\\) searches"
+  )
   expect_error(fit_with("x"), "'control' must be a named list")
   expect_error(fit_with(list(10)), "'control' must be a named list")
-  expect_error(fit_with(list(max_nodes = 10, nodes = 1)),
-               "unknown 'control' setting 'nodes'")
+  expect_error(
+    fit_with(list(max_nodes = 10, nodes = 1)),
+    "unknown 'control' setting 'nodes'"
+  )
   for (bad in list(0, 1.5, NA_real_, Inf, c(1, 2), "10")) {
-    expect_error(fit_with(list(max_nodes = bad)),
-                 "'control$max_nodes' must be one positive whole number",
-                 fixed = TRUE)
+    expect_error(
+      fit_with(list(max_nodes = bad)),
+      "'control$max_nodes' must be one positive whole number",
+      fixed = TRUE
+    )
   }
 
   # One node leaves this register at the limit and the default proves it,
@@ -180,8 +237,13 @@ test_that("a search stopped at its node limit reports the gap", {
   z <- .psu_fixture()
   z$frame$cost_1 <- 100
   z$frame$cost_2 <- 10
-  fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                 psu = z$psu, control = list(max_nodes = 1))
+  fit <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu,
+    control = list(max_nodes = 1)
+  )
   sr <- fit$optimization$search
   expect_identical(sr$max_nodes, 1)
   expect_identical(sr$status, "limit")
@@ -195,15 +257,23 @@ test_that("a search stopped at its node limit reports the gap", {
   out <- capture.output(print(fit))
   expect_true(any(grepl("^search: stopped at the node limit, gap ", out)))
   expect_lte(max(nchar(out)), 80L)
-  optimal <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                     psu = z$psu)
+  optimal <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
   expect_false(any(grepl("^search:", capture.output(print(optimal)))))
 })
 
 test_that("the certainty flag adds units and never removes them", {
   z <- .psu_fixture()
-  bare <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                  psu = z$psu)
+  bare <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
 
   # Flag PSUs that sit below the threshold, so the flag has work to do. The
   # largest PSUs are certainty on their own and would test nothing.
@@ -212,8 +282,12 @@ test_that("the certainty flag adds units and never removes them", {
   flagged$certainty <- ratio > 0.5 & ratio < 0.9
   expect_gt(sum(flagged$certainty), 0)
 
-  fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                 psu = flagged)
+  fit <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = flagged
+  )
 
   expect_gte(sum(fit$psu$certainty), sum(bare$psu$certainty))
   expect_true(all(flagged$certainty <= fit$psu$certainty))
@@ -223,19 +297,31 @@ test_that("the certainty flag adds units and never removes them", {
   # its inclusion probability is one whatever the caller asks.
   denied <- z$psu
   denied$certainty <- FALSE
-  kept <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                  psu = denied)
+  kept <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = denied
+  )
   expect_true(any(kept$psu$certainty))
 })
 
 test_that("more certainty means less clustering and a smaller sample", {
   z <- .psu_fixture()
-  bare <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                  psu = z$psu)
+  bare <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
   flagged <- z$psu
   flagged$certainty <- flagged$N >= stats::quantile(flagged$N, 0.90)
-  more <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                  psu = flagged)
+  more <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = flagged
+  )
 
   expect_gt(sum(more$psu$certainty), sum(bare$psu$certainty))
   expect_lt(more$n, bare$n)
@@ -246,8 +332,12 @@ test_that("a register and a bare PSU count are alternatives", {
   with_count <- z$frame
   with_count$N_1 <- c(300, 200, 140, 90)
   expect_error(
-    n_alloc_joint(with_count, measures = z$measures, targets = z$targets,
-            psu = z$psu),
+    n_alloc_joint(
+      with_count,
+      measures = z$measures,
+      targets = z$targets,
+      psu = z$psu
+    ),
     "alternatives"
   )
 })
@@ -256,31 +346,54 @@ test_that("the register is refused when it cannot describe the frame", {
   z <- .psu_fixture()
 
   expect_error(
-    n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-            psu = z$psu[, c("psu_id", "stratum")]),
+    n_alloc_joint(
+      z$frame,
+      measures = z$measures,
+      targets = z$targets,
+      psu = z$psu[, c("psu_id", "stratum")]
+    ),
     "must contain"
   )
   bad <- z$psu
   bad$N[1] <- 0
   expect_error(
-    n_alloc_joint(z$frame, measures = z$measures, targets = z$targets, psu = bad),
+    n_alloc_joint(
+      z$frame,
+      measures = z$measures,
+      targets = z$targets,
+      psu = bad
+    ),
     "positive and finite"
   )
   stray <- z$psu
   stray$stratum[1] <- "Z"
   expect_error(
-    n_alloc_joint(z$frame, measures = z$measures, targets = z$targets, psu = stray),
+    n_alloc_joint(
+      z$frame,
+      measures = z$measures,
+      targets = z$targets,
+      psu = stray
+    ),
     "not in 'frame'"
   )
   expect_error(
-    n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-            psu = z$psu[z$psu$stratum != "D", ]),
+    n_alloc_joint(
+      z$frame,
+      measures = z$measures,
+      targets = z$targets,
+      psu = z$psu[z$psu$stratum != "D", ]
+    ),
     "no PSU"
   )
   no_take <- z$frame
   no_take$take_2 <- NULL
   expect_error(
-    n_alloc_joint(no_take, measures = z$measures, targets = z$targets, psu = z$psu),
+    n_alloc_joint(
+      no_take,
+      measures = z$measures,
+      targets = z$targets,
+      psu = z$psu
+    ),
     "take_2"
   )
   no_icc <- z$measures
@@ -293,8 +406,12 @@ test_that("the register is refused when it cannot describe the frame", {
   wrong_total$N[wrong_total$stratum == "A"] <-
     wrong_total$N[wrong_total$stratum == "A"] * 2
   expect_error(
-    n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-            psu = wrong_total),
+    n_alloc_joint(
+      z$frame,
+      measures = z$measures,
+      targets = z$targets,
+      psu = wrong_total
+    ),
     "sum of 'psu\\$N'"
   )
 })
@@ -310,8 +427,12 @@ test_that("a PSU smaller than its take is refused unless flagged certainty", {
     N = as.numeric(tapply(psu$N, psu$stratum, sum)),
     take_2 = 25
   )
-  measures <- data.frame(stratum = c("A", "B"), name = "y", p = 0.3,
-                         icc_1 = 0.05)
+  measures <- data.frame(
+    stratum = c("A", "B"),
+    name = "y",
+    p = 0.3,
+    icc_1 = 0.05
+  )
   targets <- data.frame(name = "y", cv = 0.05)
 
   expect_error(
@@ -319,8 +440,13 @@ test_that("a PSU smaller than its take is refused unless flagged certainty", {
     "8 PSUs in 'psu' hold fewer units than the take 'take_2' of their stratum \\(.A01., .A02., .A03., .A04., .A05. and 3 more\\)"
   )
   expect_error(
-    prec_alloc_joint(frame, n = c(300, 200), measures = measures,
-               targets = targets, psu = psu),
+    prec_alloc_joint(
+      frame,
+      n = c(300, 200),
+      measures = measures,
+      targets = targets,
+      psu = psu
+    ),
     "8 PSUs in 'psu' hold fewer units"
   )
   one <- psu[-(2:8), ]
@@ -336,13 +462,23 @@ test_that("a PSU smaller than its take is refused unless flagged certainty", {
   per_stratum <- frame
   per_stratum$take_2 <- c(10, 25)
   expect_s3_class(
-    n_alloc_joint(per_stratum, measures = measures, targets = targets, psu = psu),
+    n_alloc_joint(
+      per_stratum,
+      measures = measures,
+      targets = targets,
+      psu = psu
+    ),
     "svyplan_alloc_joint"
   )
 
   flagged <- psu
   flagged$certainty <- flagged$N < 25
-  fit <- n_alloc_joint(frame, measures = measures, targets = targets, psu = flagged)
+  fit <- n_alloc_joint(
+    frame,
+    measures = measures,
+    targets = targets,
+    psu = flagged
+  )
   small <- fit$psu$N < 25
   expect_true(all(fit$psu$certainty[small]))
   expect_true(all(fit$psu$take_2[small] <= fit$psu$N[small]))
@@ -355,13 +491,23 @@ test_that("the register refuses designs this model does not describe", {
   three <- z$frame
   three$take_3 <- 4
   expect_error(
-    n_alloc_joint(three, measures = z$measures, targets = z$targets, psu = z$psu),
+    n_alloc_joint(
+      three,
+      measures = z$measures,
+      targets = z$targets,
+      psu = z$psu
+    ),
     "two-stage"
   )
   census <- z$frame
   census$take_all <- c(TRUE, FALSE, FALSE, FALSE)
   expect_error(
-    n_alloc_joint(census, measures = z$measures, targets = z$targets, psu = z$psu),
+    n_alloc_joint(
+      census,
+      measures = z$measures,
+      targets = z$targets,
+      psu = z$psu
+    ),
     "ultimate-unit census"
   )
   # Outside a joint allocation there are no targets for the loop to solve.
@@ -373,12 +519,20 @@ test_that("the register refuses designs this model does not describe", {
 
 test_that("a supplied design effect multiplies the clustering it does not model", {
   z <- .psu_fixture()
-  bare <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                  psu = z$psu)
+  bare <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
   doubled <- z$measures
   doubled$deff <- 2
-  more <- n_alloc_joint(z$frame, measures = doubled, targets = z$targets,
-                  psu = z$psu)
+  more <- n_alloc_joint(
+    z$frame,
+    measures = doubled,
+    targets = z$targets,
+    psu = z$psu
+  )
 
   # It compounds with the certainty design effect rather than replacing it,
   # so the sample rises.
@@ -390,8 +544,13 @@ test_that("a supplied design effect multiplies the clustering it does not model"
 test_that("a supplied allocation is assessed against its own classification", {
   z <- .psu_fixture()
   n_h <- c(300, 200, 130, 80)
-  ev <- prec_alloc_joint(z$frame, n = n_h, measures = z$measures,
-                   targets = z$targets, psu = z$psu)
+  ev <- prec_alloc_joint(
+    z$frame,
+    n = n_h,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
 
   expect_s3_class(ev, "svyplan_prec")
   expect_identical(ev$type, "alloc_joint")
@@ -399,8 +558,10 @@ test_that("a supplied allocation is assessed against its own classification", {
 
   # No loop is needed here: the allocation is given, so the threshold it
   # implies is given with it and the split is self-consistent by construction.
-  expect_equal(ev$params$certainty$threshold,
-               z$frame$take_2 / (n_h / z$frame$N))
+  expect_equal(
+    ev$params$certainty$threshold,
+    z$frame$take_2 / (n_h / z$frame$N)
+  )
   above <- ev$psu$N >= ev$psu$.threshold
   expect_identical(ev$psu$certainty, above)
 })
@@ -412,14 +573,21 @@ test_that("the round trip from n_alloc closes exactly", {
       z$frame$cost_1 <- 100
       z$frame$cost_2 <- 10
     }
-    fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                   psu = z$psu)
+    fit <- n_alloc_joint(
+      z$frame,
+      measures = z$measures,
+      targets = z$targets,
+      psu = z$psu
+    )
     ev <- prec_alloc_joint(fit)
 
     # prec_alloc_joint(fit) evaluates the stored field design, planned certainty
     # and takes included, so it reports what the fit's own assessment does.
-    expect_equal(ev$detail$.achieved, fit$operational$constraints$.achieved,
-                 tolerance = 1e-12)
+    expect_equal(
+      ev$detail$.achieved,
+      fit$operational$constraints$.achieved,
+      tolerance = 1e-12
+    )
     expect_identical(ev$psu, fit$psu)
     expect_equal(ev$params$achieved$cost, fit$operational$cost)
   }
@@ -428,8 +596,13 @@ test_that("the round trip from n_alloc closes exactly", {
 test_that("the assessed allocation reports its own takes", {
   z <- .psu_fixture()
   n_h <- c(300, 200, 130, 80)
-  ev <- prec_alloc_joint(z$frame, n = n_h, measures = z$measures,
-                   targets = z$targets, psu = z$psu)
+  ev <- prec_alloc_joint(
+    z$frame,
+    n = n_h,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
 
   expect_true("take_2" %in% names(ev$psu))
   cert <- ev$psu$certainty
@@ -448,13 +621,24 @@ test_that("the assessed allocation reports its own takes", {
 
 test_that("a larger allocation lowers the threshold and buys certainty", {
   z <- .psu_fixture()
-  small <- prec_alloc_joint(z$frame, n = c(200, 140, 90, 55), measures = z$measures,
-                      targets = z$targets, psu = z$psu)
-  large <- prec_alloc_joint(z$frame, n = c(800, 560, 360, 220), measures = z$measures,
-                      targets = z$targets, psu = z$psu)
+  small <- prec_alloc_joint(
+    z$frame,
+    n = c(200, 140, 90, 55),
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
+  large <- prec_alloc_joint(
+    z$frame,
+    n = c(800, 560, 360, 220),
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
 
-  expect_true(all(large$params$certainty$threshold <
-                    small$params$certainty$threshold))
+  expect_true(all(
+    large$params$certainty$threshold < small$params$certainty$threshold
+  ))
   expect_gt(sum(large$psu$certainty), sum(small$psu$certainty))
 })
 
@@ -465,13 +649,23 @@ test_that("prec_alloc refuses the register outside a joint allocation", {
     "belongs to prec_alloc_joint\\(\\)"
   )
   expect_error(
-    prec_alloc_joint(z$frame, n = c(300, 200, 130, 80), measures = z$measures,
-               targets = z$targets, psu = z$psu[, c("psu_id", "stratum")]),
+    prec_alloc_joint(
+      z$frame,
+      n = c(300, 200, 130, 80),
+      measures = z$measures,
+      targets = z$targets,
+      psu = z$psu[, c("psu_id", "stratum")]
+    ),
     "must contain"
   )
   expect_error(
-    prec_alloc_joint(z$frame, n = 300, measures = z$measures,
-               targets = z$targets, psu = z$psu),
+    prec_alloc_joint(
+      z$frame,
+      n = 300,
+      measures = z$measures,
+      targets = z$targets,
+      psu = z$psu
+    ),
     "length nrow\\(frame\\)"
   )
 })
@@ -480,16 +674,23 @@ test_that("prec_alloc refuses the register outside a joint allocation", {
 
 test_that("print reports the certainty split and stays terse", {
   z <- .psu_fixture()
-  fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                 psu = z$psu)
+  fit <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
   old <- options(width = 80)
   on.exit(options(old), add = TRUE)
   out <- capture.output(print(fit))
 
-  expect_true(any(grepl("^Joint constrained allocation \\(Bethel, PSU register\\)$",
-                        out)))
   expect_true(any(grepl(
-    "^PSUs: \\d+ certainty, \\d+ to draw from \\d+ in the remainder$", out
+    "^Joint constrained allocation \\(Bethel, PSU register\\)$",
+    out
+  )))
+  expect_true(any(grepl(
+    "^PSUs: \\d+ certainty, \\d+ to draw from \\d+ in the remainder$",
+    out
   )))
   expect_true(any(grepl("^# summary\\(\\) for the certainty split", out)))
   expect_lte(max(nchar(out)), 80L)
@@ -499,35 +700,53 @@ test_that("print reports the certainty split and stays terse", {
   # register: the split is the design decision, not a derived figure.
   n_certain <- sum(fit$psu$certainty)
   expect_true(any(grepl(
-    sprintf("^PSUs: %d certainty, %d to draw from %d in the remainder$",
-            n_certain, fit$operational$n_psu_draw, nrow(z$psu) - n_certain),
+    sprintf(
+      "^PSUs: %d certainty, %d to draw from %d in the remainder$",
+      n_certain,
+      fit$operational$n_psu_draw,
+      nrow(z$psu) - n_certain
+    ),
     out
   )))
 })
 
 test_that("supplied certainty is reported as supplied, never as planned", {
   z <- .psu_fixture()
-  bare <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                  psu = z$psu)
+  bare <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
 
   flagged <- z$psu
   ratio <- bare$psu$N / bare$psu$.threshold
   flagged$certainty <- ratio > 0.5 & ratio < 0.9
-  fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                 psu = flagged)
+  fit <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = flagged
+  )
   n_supplied <- sum(fit$psu$.certainty_source %in% "supplied")
   expect_gt(n_supplied, 0)
-  expect_identical(fit$psu$.certainty_source[flagged$certainty &
-                                               fit$psu$N < fit$psu$.threshold],
-                   rep("supplied", n_supplied))
+  expect_identical(
+    fit$psu$.certainty_source[
+      flagged$certainty &
+        fit$psu$N < fit$psu$.threshold
+    ],
+    rep("supplied", n_supplied)
+  )
   # Under unit cost the planner chooses no certainty of its own.
   expect_false("planned" %in% fit$psu$.certainty_source)
 
   old <- options(width = 80)
   on.exit(options(old), add = TRUE)
   out <- capture.output(print(fit))
-  expect_true(any(grepl(sprintf("certainty \\(%d supplied\\),", n_supplied),
-                        out)))
+  expect_true(any(grepl(
+    sprintf("certainty \\(%d supplied\\),", n_supplied),
+    out
+  )))
   expect_false(any(grepl("supplied", capture.output(print(bare)))))
 })
 
@@ -542,26 +761,36 @@ test_that("an allocation with no register prints exactly as before", {
 
 test_that("summary carries the split by stratum and how the search ended", {
   z <- .psu_fixture(seed = 2L)
-  fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                 psu = z$psu)
+  fit <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
   s <- summary(fit)
 
   expect_equal(nrow(s$certainty), nrow(z$frame))
-  expect_identical(names(s$certainty),
-                   c("stratum", "certainty", "remainder", "threshold"))
+  expect_identical(
+    names(s$certainty),
+    c("stratum", "certainty", "remainder", "threshold")
+  )
   expect_equal(s$certainty$certainty, fit$detail$n_psu_certain)
-  expect_equal(s$certainty$certainty + s$certainty$remainder,
-               as.numeric(table(factor(z$psu$stratum,
-                                       levels = z$frame$stratum))),
-               ignore_attr = TRUE)
+  expect_equal(
+    s$certainty$certainty + s$certainty$remainder,
+    as.numeric(table(factor(z$psu$stratum, levels = z$frame$stratum))),
+    ignore_attr = TRUE
+  )
 
   out <- capture.output(print(s))
   expect_true(any(grepl("^Certainty split by stratum$", out)))
   expect_true(any(grepl(
-    "^  field design search: optimal after \\d+ nodes? of 5,000, bound ", out
+    "^  field design search: optimal after \\d+ nodes? of 5,000, bound ",
+    out
   )))
-  expect_true(any(grepl("^  states: [0-9,]+ listed, [0-9,]+ kept by the bound$",
-                        out)))
+  expect_true(any(grepl(
+    "^  states: [0-9,]+ listed, [0-9,]+ kept by the bound$",
+    out
+  )))
 
   # The solver saw a one-stage problem, but the plan is not one.
   expect_true(any(grepl("variance model: two_part_certainty_wald", out)))
@@ -570,8 +799,12 @@ test_that("summary carries the split by stratum and how the search ended", {
 
 test_that("summary reports the two stages of the plan, not the solve", {
   z <- .psu_fixture()
-  fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                 psu = z$psu)
+  fit <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
   expect_identical(fit$stages, 2L)
   expect_identical(fit$params$stages, 1L)
   expect_identical(summary(fit)$stages, 2L)
@@ -590,19 +823,37 @@ test_that("summary reports the two stages of the plan, not the solve", {
 })
 
 test_that("free and zoned register designs retain two field stages on refit", {
-  frame <- data.frame(stratum = c("A", "B"), N = c(2000, 1600),
-                      cost_1 = 200, cost_2 = 5)
-  psu <- data.frame(stratum = rep(frame$stratum, each = 8),
-                    N = c(600, rep(200, 7), 450, 220, 165, rep(153, 5)))
-  measures <- data.frame(stratum = frame$stratum, name = "y",
-                         p = c(0.5, 0.4), icc_1 = 0.05)
+  frame <- data.frame(
+    stratum = c("A", "B"),
+    N = c(2000, 1600),
+    cost_1 = 200,
+    cost_2 = 5
+  )
+  psu <- data.frame(
+    stratum = rep(frame$stratum, each = 8),
+    N = c(600, rep(200, 7), 450, 220, 165, rep(153, 5))
+  )
+  measures <- data.frame(
+    stratum = frame$stratum,
+    name = "y",
+    p = c(0.5, 0.4),
+    icc_1 = 0.05
+  )
   targets <- data.frame(name = "y", cv = 0.1)
-  free <- n_alloc_joint(frame, measures, targets = targets, psu = psu,
-                        take_2_min = 2, take_2_max = 20)
+  free <- n_alloc_joint(
+    frame,
+    measures,
+    targets = targets,
+    psu = psu,
+    take_2_min = 2,
+    take_2_max = 20
+  )
   zoned <- n_alloc_joint(
     data.frame(stratum = "A", N = 100000, take_2 = 10),
-    measures = measures[1, ], targets = data.frame(name = "y", cv = 0.08),
-    psu = data.frame(stratum = "A", N = rep(1000, 100)), n_psu_per_zone = 2
+    measures = measures[1, ],
+    targets = data.frame(name = "y", cv = 0.08),
+    psu = data.frame(stratum = "A", N = rep(1000, 100)),
+    n_psu_per_zone = 2
   )
   for (fit in list(free, zoned)) {
     expect_true(any(fit$detail$n_psu_draw > 0))
@@ -618,7 +869,8 @@ test_that("free and zoned register designs retain two field stages on refit", {
 
   cluster <- n_alloc_joint(
     transform(frame, N = c(20000, 8000), N_1 = c(400, 160), take_2 = c(12, 8)),
-    measures, targets = targets
+    measures,
+    targets = targets
   )
   expect_identical(cluster$stages, 2L)
   expect_identical(cluster$params$stages, 2L)
@@ -629,8 +881,12 @@ test_that("free and zoned register designs retain two field stages on refit", {
 
 test_that("the whole-unit design is one a field team can draw", {
   z <- .psu_fixture()
-  fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                 psu = z$psu)
+  fit <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
   d <- fit$detail
 
   # An element-level rounding of this allocation is not a design: the
@@ -646,21 +902,30 @@ test_that("the whole-unit design is one a field team can draw", {
 
 test_that("every figure on the operational block comes from one design", {
   z <- .psu_fixture()
-  fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                 psu = z$psu)
+  fit <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
 
   # Cost, count and constraints all describe the whole-PSU design. The
   # solver's element-level integerization describes a total this plan does
   # not field, and mixing the two is what makes a printed block fail to add up.
-  expect_equal(fit$operational$cost,
-               sum(fit$detail$n_int * (fit$params$cost_h %||% 1)))
+  expect_equal(
+    fit$operational$cost,
+    sum(fit$detail$n_int * (fit$params$cost_h %||% 1))
+  )
   expect_equal(fit$operational$n_certain, sum(fit$detail$n_certain_int))
   expect_equal(fit$operational$n_psu_draw, sum(fit$detail$n_psu_draw))
 
   out <- capture.output(print(fit))
   expect_true(any(grepl(
-    sprintf("field design: n = %d, cost = %d", fit$operational$n,
-            round(fit$operational$cost)),
+    sprintf(
+      "field design: n = %d, cost = %d",
+      fit$operational$n,
+      round(fit$operational$cost)
+    ),
     out
   )))
 })
@@ -672,7 +937,12 @@ test_that("stage costs price the design and move the allocation", {
   fr <- z$frame
   fr$cost_1 <- 400
   fr$cost_2 <- 20
-  fit <- n_alloc_joint(fr, measures = z$measures, targets = z$targets, psu = z$psu)
+  fit <- n_alloc_joint(
+    fr,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
   d <- fit$detail
 
   # A certainty visit is paid whatever its take, so only the remainder's
@@ -698,8 +968,12 @@ test_that("stage costs price the design and move the allocation", {
   # A stratum that is dear to enter draws less of the sample.
   dear <- fr
   dear$cost_1 <- c(400, 400, 400, 4000)
-  moved <- n_alloc_joint(dear, measures = z$measures, targets = z$targets,
-                   psu = z$psu)
+  moved <- n_alloc_joint(
+    dear,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
   expect_lt(moved$detail$n[4], fit$detail$n[4])
 })
 
@@ -708,15 +982,25 @@ test_that("stage costs are refused when they are not a usable pair", {
   half <- z$frame
   half$cost_1 <- 400
   expect_error(
-    n_alloc_joint(half, measures = z$measures, targets = z$targets, psu = z$psu),
+    n_alloc_joint(
+      half,
+      measures = z$measures,
+      targets = z$targets,
+      psu = z$psu
+    ),
     "come as a pair"
   )
   both <- z$frame
   both$cost_1 <- 400
   both$cost_2 <- 20
   expect_error(
-    n_alloc_joint(both, measures = z$measures, targets = z$targets, psu = z$psu,
-            unit_cost = rep(1, 4)),
+    n_alloc_joint(
+      both,
+      measures = z$measures,
+      targets = z$targets,
+      psu = z$psu,
+      unit_cost = rep(1, 4)
+    ),
     "do not supply 'unit_cost'"
   )
   bad <- both
@@ -732,7 +1016,12 @@ test_that("predict() sweeps the take on a certainty fit", {
   fr <- z$frame
   fr$cost_1 <- 400
   fr$cost_2 <- 20
-  fit <- n_alloc_joint(fr, measures = z$measures, targets = z$targets, psu = z$psu)
+  fit <- n_alloc_joint(
+    fr,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
 
   # The solver saw a one-stage problem, so the sweep cannot find the take
   # through `stages`; it is reachable because the fit carries a register.
@@ -746,8 +1035,10 @@ test_that("predict() sweeps the take on a certainty fit", {
   expect_equal(nrow(g), 4L)
   expect_identical(g$.feasible, c(TRUE, TRUE, TRUE, FALSE))
   g <- g[g$.feasible, ]
-  expect_true(all(c("n_psu_certain", "n_psu_draw", "n_int", "cost_int") %in%
-                    names(g)))
+  expect_true(all(
+    c("n_psu_certain", "n_psu_draw", "n_int", "cost_int") %in%
+      names(g)
+  ))
 
   # A larger take raises the threshold, so fewer PSUs are certainty and the
   # clustering loss costs more sample.
@@ -776,12 +1067,22 @@ test_that("the register total must equal the frame's in every stratum", {
   over <- z$psu
   over$N[1] <- over$N[1] + 1
   expect_error(
-    n_alloc_joint(z$frame, measures = z$measures, targets = z$targets, psu = over),
+    n_alloc_joint(
+      z$frame,
+      measures = z$measures,
+      targets = z$targets,
+      psu = over
+    ),
     "must equal 'frame\\$N' in stratum"
   )
   short <- z$psu[-1, ]
   expect_error(
-    n_alloc_joint(z$frame, measures = z$measures, targets = z$targets, psu = short),
+    n_alloc_joint(
+      z$frame,
+      measures = z$measures,
+      targets = z$targets,
+      psu = short
+    ),
     "must equal 'frame\\$N'"
   )
 })
@@ -811,51 +1112,82 @@ test_that("prec_alloc requires one allocation per stratum", {
   # Recycling a scalar would silently read "this many in every stratum" as
   # though it were a total, so the length is required rather than repaired.
   expect_error(
-    prec_alloc_joint(z$frame, n = 300, measures = z$measures, targets = z$targets,
-               psu = z$psu),
+    prec_alloc_joint(
+      z$frame,
+      n = 300,
+      measures = z$measures,
+      targets = z$targets,
+      psu = z$psu
+    ),
     "length nrow\\(frame\\)"
   )
   expect_error(
-    prec_alloc_joint(z$frame, n = c(300, 200), measures = z$measures,
-               targets = z$targets, psu = z$psu),
+    prec_alloc_joint(
+      z$frame,
+      n = c(300, 200),
+      measures = z$measures,
+      targets = z$targets,
+      psu = z$psu
+    ),
     "length nrow\\(frame\\)"
   )
   expect_s3_class(
-    prec_alloc_joint(z$frame, n = c(300, 200, 130, 80), measures = z$measures,
-               targets = z$targets, psu = z$psu),
+    prec_alloc_joint(
+      z$frame,
+      n = c(300, 200, 130, 80),
+      measures = z$measures,
+      targets = z$targets,
+      psu = z$psu
+    ),
     "svyplan_prec"
   )
 })
 
-test_that("the precision a register fit claims is the one it achieves", .quiet_single_draw({
-  # Registers on which an earlier planner reported precision computed at
-  # another allocation's design effect.
-  for (k in c(4, 25, 53, 60, 74, 89, 99, 115, 119)) {
-    z <- .psu_random_register(k)
-    fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                   psu = z$psu)
-    expect_equal(prec_alloc_joint(fit)$detail$.achieved,
-                 fit$operational$constraints$.achieved,
-                 tolerance = 1e-12, label = sprintf("register %d", k))
-    expect_true(all(prec_alloc_joint(fit)$detail$.pass),
-                label = sprintf("register %d passes", k))
-  }
-}))
+test_that(
+  "the precision a register fit claims is the one it achieves",
+  .quiet_single_draw({
+    # Registers on which an earlier planner reported precision computed at
+    # another allocation's design effect.
+    for (k in c(4, 25, 53, 60, 74, 89, 99, 115, 119)) {
+      z <- .psu_random_register(k)
+      fit <- n_alloc_joint(
+        z$frame,
+        measures = z$measures,
+        targets = z$targets,
+        psu = z$psu
+      )
+      expect_equal(
+        prec_alloc_joint(fit)$detail$.achieved,
+        fit$operational$constraints$.achieved,
+        tolerance = 1e-12,
+        label = sprintf("register %d", k)
+      )
+      expect_true(
+        all(prec_alloc_joint(fit)$detail$.pass),
+        label = sprintf("register %d passes", k)
+      )
+    }
+  })
+)
 
 ## The ICC the register model expects
 
 .psu_population <- function(seed = 11L) {
   set.seed(seed)
-  do.call(rbind, lapply(c("A", "B"), function(h) {
-    size <- pmax(round(rlnorm(30, log(60), 1)), 2)
-    psu <- rep(sprintf("%s%02d", h, seq_along(size)), size)
-    effect <- rep(rnorm(length(size), 0, 4), size)
-    data.frame(
-      stratum = h, psu = psu,
-      share = rep(size / sum(size), size),
-      y = 100 + effect + rnorm(sum(size), 0, 20)
-    )
-  }))
+  do.call(
+    rbind,
+    lapply(c("A", "B"), function(h) {
+      size <- pmax(round(rlnorm(30, log(60), 1)), 2)
+      psu <- rep(sprintf("%s%02d", h, seq_along(size)), size)
+      effect <- rep(rnorm(length(size), 0, 4), size)
+      data.frame(
+        stratum = h,
+        psu = psu,
+        share = rep(size / sum(size), size),
+        y = 100 + effect + rnorm(sum(size), 0, 20)
+      )
+    })
+  )
 }
 
 .between_share <- function(y, psu) {
@@ -878,9 +1210,13 @@ test_that("a PPS varcomp() returns the size-weighted between-PSU share", {
   )
 
   by_stratum <- varcomp(y ~ psu, strata = ~stratum, data = pop, prob = ~share)
-  expected <- vapply(split(pop, pop$stratum), function(d) {
-    .between_share(d$y, d$psu)
-  }, numeric(1))
+  expected <- vapply(
+    split(pop, pop$stratum),
+    function(d) {
+      .between_share(d$y, d$psu)
+    },
+    numeric(1)
+  )
   expect_equal(
     by_stratum$strata$icc_1,
     unname(expected[by_stratum$strata$stratum]),
@@ -891,21 +1227,28 @@ test_that("a PPS varcomp() returns the size-weighted between-PSU share", {
 test_that("an SRS varcomp() overstates it when PSU sizes are unequal", {
   pop <- .psu_population()
   srs <- varcomp(y ~ psu, strata = ~stratum, data = pop)$strata$icc_1
-  pps <- varcomp(y ~ psu, strata = ~stratum, data = pop,
-                 prob = ~share)$strata$icc_1
+  pps <- varcomp(
+    y ~ psu,
+    strata = ~stratum,
+    data = pop,
+    prob = ~share
+  )$strata$icc_1
   expect_true(all(srs > 2 * pps))
 })
 
 .single_psu_case <- function(icc_single) {
   list(
-    frame = data.frame(stratum = c("A", "B"), N = c(50000, 2000),
-                       take_2 = 25),
+    frame = data.frame(stratum = c("A", "B"), N = c(50000, 2000), take_2 = 25),
     psu = rbind(
       data.frame(stratum = "A", N = rep(250, 200)),
       data.frame(stratum = "B", N = 2000)
     ),
-    measures = data.frame(stratum = c("A", "B"), name = "y", p = 0.3,
-                          icc_1 = c(0.05, icc_single)),
+    measures = data.frame(
+      stratum = c("A", "B"),
+      name = "y",
+      p = 0.3,
+      icc_1 = c(0.05, icc_single)
+    ),
     targets = data.frame(name = "y", cv = 0.12)
   )
 }
@@ -916,7 +1259,12 @@ test_that("a single-PSU stratum carries no between-PSU variance", {
   # makes it certainty by the field design. Its ICC is never charged.
   fits <- lapply(c(NA, 0, 0.2, 0.8), function(icc) {
     z <- .single_psu_case(icc)
-    n_alloc_joint(z$frame, measures = z$measures, targets = z$targets, psu = z$psu)
+    n_alloc_joint(
+      z$frame,
+      measures = z$measures,
+      targets = z$targets,
+      psu = z$psu
+    )
   })
   b <- fits[[2]]$psu$stratum == "B"
   expect_true(fits[[2]]$psu$certainty[b])
@@ -926,11 +1274,20 @@ test_that("a single-PSU stratum carries no between-PSU variance", {
     expect_identical(fit$detail$n_int, fits[[1]]$detail$n_int)
   }
 
-  cvs <- vapply(c(NA, 0, 0.8), function(icc) {
-    z <- .single_psu_case(icc)
-    prec_alloc_joint(z$frame, n = c(330, 15), measures = z$measures,
-               targets = z$targets, psu = z$psu)$detail$.achieved
-  }, numeric(1))
+  cvs <- vapply(
+    c(NA, 0, 0.8),
+    function(icc) {
+      z <- .single_psu_case(icc)
+      prec_alloc_joint(
+        z$frame,
+        n = c(330, 15),
+        measures = z$measures,
+        targets = z$targets,
+        psu = z$psu
+      )$detail$.achieved
+    },
+    numeric(1)
+  )
   expect_equal(cvs, rep(cvs[1], 3), tolerance = 1e-12)
 })
 
@@ -938,23 +1295,40 @@ test_that("a missing ICC is refused where it would be read", {
   z <- .single_psu_case(0.1)
   z$measures$icc_1[1] <- NA
   expect_error(
-    n_alloc_joint(z$frame, measures = z$measures, targets = z$targets, psu = z$psu),
+    n_alloc_joint(
+      z$frame,
+      measures = z$measures,
+      targets = z$targets,
+      psu = z$psu
+    ),
     "missing in stratum .A."
   )
   expect_error(
-    prec_alloc_joint(z$frame, n = c(330, 15), measures = z$measures,
-               targets = z$targets, psu = z$psu),
+    prec_alloc_joint(
+      z$frame,
+      n = c(330, 15),
+      measures = z$measures,
+      targets = z$targets,
+      psu = z$psu
+    ),
     "missing in stratum .A."
   )
 })
 
 test_that("a fit with a missing single-PSU ICC re-solves and re-assesses", {
   z <- .single_psu_case(NA)
-  fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                 psu = z$psu)
+  fit <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
   expect_true(is.na(fit$params$measures$icc_1[2]))
-  expect_equal(prec_alloc_joint(fit)$detail$.achieved,
-               fit$operational$constraints$.achieved, tolerance = 1e-12)
+  expect_equal(
+    prec_alloc_joint(fit)$detail$.achieved,
+    fit$operational$constraints$.achieved,
+    tolerance = 1e-12
+  )
   swept <- predict(fit, data.frame(take_2 = c(15, 25)))
   expect_equal(nrow(swept), 2L)
 })
@@ -983,79 +1357,116 @@ test_that("closing one PSU under the draw can uncover the next", {
   expect_false(any(calm$certain))
 })
 
-test_that("no fitted plan leaves a remainder PSU at probability one", .quiet_single_draw({
-  # samplyr refuses such a plan, so this is the contract that lets a fit go
-  # straight to draw().
-  cases <- c(
-    lapply(1:40, .psu_random_register),
-    lapply(c(1, 4, 9, 17), function(s) .psu_fixture(seed = s))
-  )
-  for (z in cases) {
-    fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                   psu = z$psu)
-    expect_false(any(.psu_remainder_crossing(fit)))
-    above <- fit$psu$N >= fit$psu$.threshold
-    expect_true(all(fit$psu$certainty[above]))
-    op <- fit$psu$.certainty_source %in% "operational"
-    expect_true(all(!above[op]))
-    expect_true(fit$operational$all_pass)
-  }
-}))
+test_that(
+  "no fitted plan leaves a remainder PSU at probability one",
+  .quiet_single_draw({
+    # samplyr refuses such a plan, so this is the contract that lets a fit go
+    # straight to draw().
+    cases <- c(
+      lapply(1:40, .psu_random_register),
+      lapply(c(1, 4, 9, 17), function(s) .psu_fixture(seed = s))
+    )
+    for (z in cases) {
+      fit <- n_alloc_joint(
+        z$frame,
+        measures = z$measures,
+        targets = z$targets,
+        psu = z$psu
+      )
+      expect_false(any(.psu_remainder_crossing(fit)))
+      above <- fit$psu$N >= fit$psu$.threshold
+      expect_true(all(fit$psu$certainty[above]))
+      op <- fit$psu$.certainty_source %in% "operational"
+      expect_true(all(!above[op]))
+      expect_true(fit$operational$all_pass)
+    }
+  })
+)
 
 test_that("the classification closes under the planned draw", {
   z <- .psu_fixture()
-  fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                 psu = z$psu)
+  fit <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
   expect_gt(sum(fit$psu$.certainty_source %in% "operational"), 0L)
   expect_false(any(.psu_remainder_crossing(fit)))
 })
 
-test_that("wide registers plan no remainder PSU at probability one", .quiet_single_draw({
-  # Registers where an earlier planner's repair added a remainder PSU after
-  # the classification was closed and the larger draw reached one.
-  for (seed in c(95, 106)) {
-    z <- .psu_wide_register(seed)
-    for (stage in c(FALSE, TRUE)) {
-      if (stage) {
-        z$frame$cost_1 <- 150
-        z$frame$cost_2 <- 10
+test_that(
+  "wide registers plan no remainder PSU at probability one",
+  .quiet_single_draw({
+    # Registers where an earlier planner's repair added a remainder PSU after
+    # the classification was closed and the larger draw reached one.
+    for (seed in c(95, 106)) {
+      z <- .psu_wide_register(seed)
+      for (stage in c(FALSE, TRUE)) {
+        if (stage) {
+          z$frame$cost_1 <- 150
+          z$frame$cost_2 <- 10
+        }
+        fit <- n_alloc_joint(
+          z$frame,
+          measures = z$measures,
+          targets = z$targets,
+          psu = z$psu
+        )
+        expect_false(any(.psu_remainder_crossing(fit)))
+        expect_true(all(fit$operational$constraints$.pass))
       }
-      fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                     psu = z$psu)
-      expect_false(any(.psu_remainder_crossing(fit)))
-      expect_true(all(fit$operational$constraints$.pass))
     }
-  }
-}))
+  })
+)
 
 test_that("prec_alloc classifies a supplied allocation under its draw", {
-  frame <- data.frame(stratum = c("C", "D"), N = c(3055, 8000),
-                      take_2 = 30)
+  frame <- data.frame(stratum = c("C", "D"), N = c(3055, 8000), take_2 = 30)
   psu <- data.frame(
     psu_id = 1:25,
     stratum = c(rep("C", 5), rep("D", 20)),
     N = c(1352, 911, 444, 294, 54, rep(400, 20))
   )
-  measures <- data.frame(stratum = c("C", "D"), name = "y", p = 0.4,
-                         icc_1 = 0.1)
-  ev <- prec_alloc_joint(frame, n = c(67.27, 120), measures = measures,
-                   targets = data.frame(name = "y", cv = 0.1), psu = psu)
+  measures <- data.frame(
+    stratum = c("C", "D"),
+    name = "y",
+    p = 0.4,
+    icc_1 = 0.1
+  )
+  ev <- prec_alloc_joint(
+    frame,
+    n = c(67.27, 120),
+    measures = measures,
+    targets = data.frame(name = "y", cv = 0.1),
+    psu = psu
+  )
   expect_identical(ev$psu$certainty[1:5], c(TRUE, TRUE, FALSE, FALSE, FALSE))
-  expect_identical(ev$psu$.certainty_source[1:2],
-                   c("operational", "operational"))
+  expect_identical(
+    ev$psu$.certainty_source[1:2],
+    c("operational", "operational")
+  )
 })
 
 test_that("summary counts the certainty PSUs by source", {
   z <- .psu_fixture()
-  fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                 psu = z$psu)
+  fit <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
   s <- summary(fit)
-  expect_named(s$certainty_sources,
-               c("threshold", "operational", "supplied", "planned"))
+  expect_named(
+    s$certainty_sources,
+    c("threshold", "operational", "supplied", "planned")
+  )
   expect_equal(sum(s$certainty_sources), sum(fit$psu$certainty))
   expect_gt(s$certainty_sources[["operational"]], 0L)
   out <- capture.output(print(s))
-  expect_true(any(grepl("^certainty PSUs by source: threshold \\d+, operational \\d+$", out)))
+  expect_true(any(grepl(
+    "^certainty PSUs by source: threshold \\d+, operational \\d+$",
+    out
+  )))
   # The print line stays as it was: the breakdown is summary detail.
   expect_false(any(grepl("operational", capture.output(print(fit)))))
 })
@@ -1063,38 +1474,50 @@ test_that("summary counts the certainty PSUs by source", {
 ## A certainty cutoff below one
 
 .fit_psu <- function(z, ...) {
-  n_alloc_joint(z$frame, measures = z$measures, targets = z$targets, psu = z$psu,
-          ...)
+  n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu,
+    ...
+  )
 }
 
-test_that("a cutoff of one is the rule without a cutoff", .quiet_single_draw({
-  for (z in c(list(.psu_fixture()), lapply(1:8, .psu_random_register))) {
-    plain <- .fit_psu(z)
-    one <- .fit_psu(z, certainty_cutoff = 1)
-    expect_identical(one$detail, plain$detail)
-    expect_identical(one$psu, plain$psu)
-  }
-}))
-
-test_that("a cutoff relaxes both the threshold and the draw", .quiet_single_draw({
-  cases <- c(list(.psu_fixture()), lapply(1:15, .psu_random_register))
-  for (cutoff in c(0.9, 0.8, 0.7)) {
-    for (z in cases) {
-      fit <- .fit_psu(z, certainty_cutoff = cutoff)
-      expect_false(any(.psu_remainder_crossing(fit, cutoff)))
-      above <- fit$psu$N >= fit$psu$.threshold
-      expect_true(all(fit$psu$certainty[above]))
-      # The threshold is the cutoff's, at the planned design's fraction,
-      # and the design fields at least that fraction.
-      f <- cutoff * rep_len(z$frame$take_2, nrow(z$frame)) /
-        fit$detail$threshold
-      expect_true(all(fit$detail$n_int >= f * fit$detail$N * (1 - 1e-9)))
-      expect_true(fit$operational$all_pass)
+test_that(
+  "a cutoff of one is the rule without a cutoff",
+  .quiet_single_draw({
+    for (z in c(list(.psu_fixture()), lapply(1:8, .psu_random_register))) {
+      plain <- .fit_psu(z)
+      one <- .fit_psu(z, certainty_cutoff = 1)
+      expect_identical(one$detail, plain$detail)
+      expect_identical(one$psu, plain$psu)
     }
-  }
-  fit <- .fit_psu(.psu_fixture(seed = 5L), certainty_cutoff = 0.8)
-  expect_gt(sum(fit$psu$.certainty_source %in% "operational"), 0L)
-}))
+  })
+)
+
+test_that(
+  "a cutoff relaxes both the threshold and the draw",
+  .quiet_single_draw({
+    cases <- c(list(.psu_fixture()), lapply(1:15, .psu_random_register))
+    for (cutoff in c(0.9, 0.8, 0.7)) {
+      for (z in cases) {
+        fit <- .fit_psu(z, certainty_cutoff = cutoff)
+        expect_false(any(.psu_remainder_crossing(fit, cutoff)))
+        above <- fit$psu$N >= fit$psu$.threshold
+        expect_true(all(fit$psu$certainty[above]))
+        # The threshold is the cutoff's, at the planned design's fraction,
+        # and the design fields at least that fraction.
+        f <- cutoff *
+          rep_len(z$frame$take_2, nrow(z$frame)) /
+          fit$detail$threshold
+        expect_true(all(fit$detail$n_int >= f * fit$detail$N * (1 - 1e-9)))
+        expect_true(fit$operational$all_pass)
+      }
+    }
+    fit <- .fit_psu(.psu_fixture(seed = 5L), certainty_cutoff = 0.8)
+    expect_gt(sum(fit$psu$.certainty_source %in% "operational"), 0L)
+  })
+)
 
 test_that("at a held allocation a lower cutoff makes a superset certain", {
   # n_alloc_joint() re-solves under each cutoff and can land on another cycle
@@ -1102,8 +1525,14 @@ test_that("at a held allocation a lower cutoff makes a superset certain", {
   z <- .psu_fixture()
   n <- .fit_psu(z)$detail$n
   certain <- lapply(c(1, 0.9, 0.8, 0.7), function(cutoff) {
-    prec_alloc_joint(z$frame, n = n, measures = z$measures, targets = z$targets,
-               psu = z$psu, certainty_cutoff = cutoff)$psu$certainty
+    prec_alloc_joint(
+      z$frame,
+      n = n,
+      measures = z$measures,
+      targets = z$targets,
+      psu = z$psu,
+      certainty_cutoff = cutoff
+    )$psu$certainty
   })
   for (j in 2:4) {
     expect_true(all(certain[[j - 1]] <= certain[[j]]))
@@ -1112,17 +1541,34 @@ test_that("at a held allocation a lower cutoff makes a superset certain", {
 
   # Each rule applies the cutoff on its own: the threshold is scaled, and no
   # remainder PSU reaches the cutoff under the draw the design implies.
-  ev <- prec_alloc_joint(z$frame, n = n, measures = z$measures, targets = z$targets,
-                   psu = z$psu, certainty_cutoff = 0.7)
+  ev <- prec_alloc_joint(
+    z$frame,
+    n = n,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu,
+    certainty_cutoff = 0.7
+  )
   f <- n / z$frame$N
-  expect_equal(unique(ev$psu$.threshold[ev$psu$stratum == "A"]),
-               0.7 * z$frame$take_2[1] / f[1])
+  expect_equal(
+    unique(ev$psu$.threshold[ev$psu$stratum == "A"]),
+    0.7 * z$frame$take_2[1] / f[1]
+  )
   for (h in seq_len(nrow(z$frame))) {
     i <- ev$psu$stratum == z$frame$stratum[h]
-    counts <- .psu_stratum_counts(n[h], z$frame$N[h], z$frame$take_2[h],
-                                  ev$psu$N[i], ev$psu$certainty[i])
-    expect_false(any(.psu_crossing(counts$n_psu_draw, ev$psu$N[i],
-                                   ev$psu$certainty[i], 0.7)))
+    counts <- .psu_stratum_counts(
+      n[h],
+      z$frame$N[h],
+      z$frame$take_2[h],
+      ev$psu$N[i],
+      ev$psu$certainty[i]
+    )
+    expect_false(any(.psu_crossing(
+      counts$n_psu_draw,
+      ev$psu$N[i],
+      ev$psu$certainty[i],
+      0.7
+    )))
   }
 })
 
@@ -1130,8 +1576,11 @@ test_that("the cutoff travels with the fit", {
   z <- .psu_fixture()
   fit <- .fit_psu(z, certainty_cutoff = 0.8)
   ev <- prec_alloc_joint(fit)
-  expect_equal(ev$detail$.achieved, fit$operational$constraints$.achieved,
-               tolerance = 1e-12)
+  expect_equal(
+    ev$detail$.achieved,
+    fit$operational$constraints$.achieved,
+    tolerance = 1e-12
+  )
   expect_equal(ev$psu$.threshold, fit$psu$.threshold)
   expect_identical(ev$params$certainty_cutoff, 0.8)
   take <- z$frame$take_2[1]
@@ -1164,8 +1613,12 @@ test_that("a cutoff is refused outside (0, 1] and without a register", {
   }
   plain <- z$measures[, setdiff(names(z$measures), "icc_1")]
   expect_error(
-    n_alloc_joint(z$frame[, c("stratum", "N")], measures = plain,
-            targets = z$targets, certainty_cutoff = 0.8),
+    n_alloc_joint(
+      z$frame[, c("stratum", "N")],
+      measures = plain,
+      targets = z$targets,
+      certainty_cutoff = 0.8
+    ),
     "applies to a PSU register"
   )
   in_frame <- z$frame[, c("stratum", "N")]
@@ -1175,8 +1628,13 @@ test_that("a cutoff is refused outside (0, 1] and without a register", {
     "applies to a PSU register"
   )
   expect_error(
-    prec_alloc_joint(z$frame[, c("stratum", "N")], n = c(300, 200, 130, 80),
-               measures = plain, targets = z$targets, certainty_cutoff = 0.8),
+    prec_alloc_joint(
+      z$frame[, c("stratum", "N")],
+      n = c(300, 200, 130, 80),
+      measures = plain,
+      targets = z$targets,
+      certainty_cutoff = 0.8
+    ),
     "applies to a PSU register"
   )
   expect_error(
@@ -1187,23 +1645,28 @@ test_that("a cutoff is refused outside (0, 1] and without a register", {
 
 ## A register precision result plans its way back
 
-test_that("n_alloc_joint() of a register fit's precision re-plans the register", .quiet_single_draw({
-  cases <- c(lapply(1:15, .psu_random_register),
-             lapply(c(1, 4, 9, 17, 23), function(s) .psu_fixture(seed = s)))
-  for (z in cases) {
-    fit <- .fit_psu(z)
-    back <- n_alloc_joint(prec_alloc_joint(fit))
-    expect_false(is.null(back$params$psu))
-    expect_true(all(c("n_psu_certain", "n_psu_draw") %in% names(back$detail)))
-    # The re-plan solves the same problem, so it proves the same optimum,
-    # though it may pick another plan of that cost.
-    expect_identical(back$operational$status, "optimal")
-    expect_equal(back$operational$cost, fit$operational$cost)
-    # It derives its own classification from the register, so it does not
-    # report the fit's certainty PSUs as supplied.
-    expect_false("supplied" %in% back$psu$.certainty_source)
-  }
-}))
+test_that(
+  "n_alloc_joint() of a register fit's precision re-plans the register",
+  .quiet_single_draw({
+    cases <- c(
+      lapply(1:15, .psu_random_register),
+      lapply(c(1, 4, 9, 17, 23), function(s) .psu_fixture(seed = s))
+    )
+    for (z in cases) {
+      fit <- .fit_psu(z)
+      back <- n_alloc_joint(prec_alloc_joint(fit))
+      expect_false(is.null(back$params$psu))
+      expect_true(all(c("n_psu_certain", "n_psu_draw") %in% names(back$detail)))
+      # The re-plan solves the same problem, so it proves the same optimum,
+      # though it may pick another plan of that cost.
+      expect_identical(back$operational$status, "optimal")
+      expect_equal(back$operational$cost, fit$operational$cost)
+      # It derives its own classification from the register, so it does not
+      # report the fit's certainty PSUs as supplied.
+      expect_false("supplied" %in% back$psu$.certainty_source)
+    }
+  })
+)
 
 test_that("the way back keeps the cutoff", {
   fit <- .fit_psu(.psu_fixture(), certainty_cutoff = 0.8)
@@ -1214,8 +1677,13 @@ test_that("the way back keeps the cutoff", {
 
 test_that("a supplied allocation's precision re-plans as a register design", {
   z <- .psu_fixture()
-  ev <- prec_alloc_joint(z$frame, n = c(300, 200, 130, 80), measures = z$measures,
-                   targets = z$targets, psu = z$psu)
+  ev <- prec_alloc_joint(
+    z$frame,
+    n = c(300, 200, 130, 80),
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
   back <- n_alloc_joint(ev)
   expect_false(is.null(back$params$psu))
   expect_true(all(back$constraints$.pass))
@@ -1236,33 +1704,44 @@ test_that("pinned targets re-plan to a plan of the same cost", {
 test_that("zones are cut on cumulative size in the key's order", {
   sizes <- c(50, 40, 30, 20, 10)
   # Largest first: cumulative 50, 90, 120, 140, 150 against a width of 75.
-  expect_identical(.psu_zones(4, sizes, rep(FALSE, 5), 2L),
-                   c(1L, 2L, 2L, 2L, 2L))
+  expect_identical(
+    .psu_zones(4, sizes, rep(FALSE, 5), 2L),
+    c(1L, 2L, 2L, 2L, 2L)
+  )
   # A key reverses the order: cumulative 10, 30, 60, 100, 150.
-  expect_identical(.psu_zones(4, sizes, rep(FALSE, 5), 2L, key = 5:1),
-                   c(2L, 2L, 1L, 1L, 1L))
+  expect_identical(
+    .psu_zones(4, sizes, rep(FALSE, 5), 2L, key = 5:1),
+    c(2L, 2L, 1L, 1L, 1L)
+  )
   # Certainty PSUs have no zone, and no draw means no zones.
-  expect_identical(.psu_zones(2, sizes, c(TRUE, rep(FALSE, 4)), 2L),
-                   c(NA, 1L, 1L, 1L, 1L))
+  expect_identical(
+    .psu_zones(2, sizes, c(TRUE, rep(FALSE, 4)), 2L),
+    c(NA, 1L, 1L, 1L, 1L)
+  )
   expect_true(all(is.na(.psu_zones(0, sizes, rep(FALSE, 5), 2L))))
 })
 
 test_that("certainty within zones follows the census and probability rules", {
   # The stratum-wide draw already takes the 50 and the 40, at 4 * 50 / 150
   # and 4 * 40 / 150, and the zones wait until they are certain.
-  expect_identical(.psu_crossing(4, c(50, 40, 30, 20, 10), rep(FALSE, 5),
-                                 m = 2L),
-                   c(TRUE, TRUE, FALSE, FALSE, FALSE))
+  expect_identical(
+    .psu_crossing(4, c(50, 40, 30, 20, 10), rep(FALSE, 5), m = 2L),
+    c(TRUE, TRUE, FALSE, FALSE, FALSE)
+  )
   # A draw that reaches the whole remainder is a census.
   expect_true(all(.psu_crossing(4, c(100, 90, 80), rep(FALSE, 3), m = 2L)))
   # A zone holding no more PSUs than it draws is a census. Zone 1 holds 49
   # and 48, 97 of its width of 100, though neither reaches one stratum-wide
   # (4 * 49 / 200 = 0.98).
   sizes <- c(49, 48, 45, 30, 28)
-  expect_identical(.psu_zones(4, sizes, rep(FALSE, 5), 2L),
-                   c(1L, 1L, 2L, 2L, 2L))
-  expect_identical(.psu_crossing(4, sizes, rep(FALSE, 5), m = 2L),
-                   c(TRUE, TRUE, FALSE, FALSE, FALSE))
+  expect_identical(
+    .psu_zones(4, sizes, rep(FALSE, 5), 2L),
+    c(1L, 1L, 2L, 2L, 2L)
+  )
+  expect_identical(
+    .psu_crossing(4, sizes, rep(FALSE, 5), m = 2L),
+    c(TRUE, TRUE, FALSE, FALSE, FALSE)
+  )
   # Without zones the same draw takes neither.
   expect_false(any(.psu_crossing(4, sizes, rep(FALSE, 5))))
 })
@@ -1273,14 +1752,18 @@ test_that("no zones is the design without the argument", {
     none <- .fit_psu(z, n_psu_per_zone = NULL)
     expect_identical(none$detail, plain$detail)
     expect_identical(none$psu, plain$psu)
-    expect_false(any(c("n_zone", ".zone") %in%
-                       c(names(plain$detail), names(plain$psu))))
+    expect_false(any(
+      c("n_zone", ".zone") %in%
+        c(names(plain$detail), names(plain$psu))
+    ))
   }
 })
 
 test_that("a zoned plan draws two PSUs from every zone", {
-  cases <- c(lapply(1:30, .psu_random_register),
-             lapply(c(1, 4, 9, 17, 23), function(s) .psu_fixture(seed = s)))
+  cases <- c(
+    lapply(1:30, .psu_random_register),
+    lapply(c(1, 4, 9, 17, 23), function(s) .psu_fixture(seed = s))
+  )
   for (z in cases) {
     fit <- .fit_psu(z, n_psu_per_zone = 2)
     d <- fit$detail
@@ -1296,8 +1779,7 @@ test_that("a zoned plan draws two PSUs from every zone", {
     # samplyr checks when it fields them.
     for (h in d$stratum[d$n_psu_draw > 0]) {
       zone <- fit$psu$.zone[fit$psu$stratum == h & rest]
-      expect_identical(sort(unique(zone)),
-                       seq_len(d$n_zone[d$stratum == h]))
+      expect_identical(sort(unique(zone)), seq_len(d$n_zone[d$stratum == h]))
     }
     expect_true(all(2 * size / ave(size, cell, FUN = sum) < 1))
     expect_true(fit$operational$all_pass)
@@ -1308,16 +1790,21 @@ test_that("the zones add certainty of their own", {
   z <- .psu_random_register(1)
   zoned <- .fit_psu(z, n_psu_per_zone = 2)
   plain <- .fit_psu(z)
-  expect_gt(sum(zoned$psu$.certainty_source %in% "operational"),
-            sum(plain$psu$.certainty_source %in% "operational"))
+  expect_gt(
+    sum(zoned$psu$.certainty_source %in% "operational"),
+    sum(plain$psu$.certainty_source %in% "operational")
+  )
 })
 
 test_that("zones carry through every route back to a plan", {
   z <- .psu_fixture()
   fit <- .fit_psu(z, n_psu_per_zone = 2)
   expect_identical(prec_alloc_joint(fit)$params$n_psu_per_zone, 2)
-  expect_equal(prec_alloc_joint(fit)$detail$.achieved,
-               fit$operational$constraints$.achieved, tolerance = 1e-12)
+  expect_equal(
+    prec_alloc_joint(fit)$detail$.achieved,
+    fit$operational$constraints$.achieved,
+    tolerance = 1e-12
+  )
   take <- z$frame$take_2[1]
   expect_equal(predict(fit, data.frame(take_2 = take))$n, fit$n)
   back <- n_alloc_joint(prec_alloc_joint(fit))
@@ -1327,8 +1814,10 @@ test_that("zones carry through every route back to a plan", {
 })
 
 test_that("one PSU per zone draws one PSU from every zone", {
-  cases <- c(lapply(1:30, .psu_random_register),
-             lapply(c(1, 4, 9, 17, 23), function(s) .psu_fixture(seed = s)))
+  cases <- c(
+    lapply(1:30, .psu_random_register),
+    lapply(c(1, 4, 9, 17, 23), function(s) .psu_fixture(seed = s))
+  )
   for (z in cases) {
     fit <- .fit_psu(z, n_psu_per_zone = 1)
     d <- fit$detail
@@ -1338,8 +1827,7 @@ test_that("one PSU per zone draws one PSU from every zone", {
     expect_identical(is.na(fit$psu$.zone), !(rest & drawn))
     for (h in d$stratum[d$n_psu_draw > 0]) {
       zone <- fit$psu$.zone[fit$psu$stratum == h & rest]
-      expect_identical(sort(unique(zone)),
-                       seq_len(d$n_zone[d$stratum == h]))
+      expect_identical(sort(unique(zone)), seq_len(d$n_zone[d$stratum == h]))
     }
     # A zone of one PSU is a census, so every zone left holds two or more
     # and none of them reaches one within its zone.
@@ -1355,10 +1843,11 @@ test_that("a zone of one PSU is a census at one PSU per zone", {
   # A width of 100 / 3: zones 1 and 2 hold one PSU each, though neither PSU
   # reaches one stratum-wide (3 * 30 / 100 = 0.9).
   sizes <- c(30, 30, 20, 20)
-  expect_identical(.psu_zones(3, sizes, rep(FALSE, 4), 1L),
-                   c(1L, 2L, 3L, 3L))
-  expect_identical(.psu_crossing(3, sizes, rep(FALSE, 4), m = 1L),
-                   c(TRUE, TRUE, FALSE, FALSE))
+  expect_identical(.psu_zones(3, sizes, rep(FALSE, 4), 1L), c(1L, 2L, 3L, 3L))
+  expect_identical(
+    .psu_crossing(3, sizes, rep(FALSE, 4), m = 1L),
+    c(TRUE, TRUE, FALSE, FALSE)
+  )
   expect_false(any(.psu_crossing(3, sizes, rep(FALSE, 4))))
   # One PSU per zone does not round the draw.
   expect_identical(.psu_round_draw(3, 1L), 3)
@@ -1370,14 +1859,27 @@ test_that("each stratum meets its own target on its field takes", {
   # allocation, so its field design differs from that allocation.
   set.seed(36)
   size <- round(rlnorm(120, log(120), 1.1)) + 15
-  frame <- data.frame(stratum = c("B", "C"), N = c(40000, sum(size)),
-                      take_2 = 10)
-  psu <- data.frame(stratum = c(rep("B", 2000), rep("C", length(size))),
-                    N = c(rep(20, 2000), size))
-  measures <- data.frame(stratum = c("B", "C"), name = "y", p = c(0.5, 0.3),
-                         icc_1 = c(0, 0.1))
-  targets <- data.frame(name = "y", domain = "stratum", level = c("B", "C"),
-                        cv = c(sqrt(1 / 12000 - 1 / 40000), 0.02))
+  frame <- data.frame(
+    stratum = c("B", "C"),
+    N = c(40000, sum(size)),
+    take_2 = 10
+  )
+  psu <- data.frame(
+    stratum = c(rep("B", 2000), rep("C", length(size))),
+    N = c(rep(20, 2000), size)
+  )
+  measures <- data.frame(
+    stratum = c("B", "C"),
+    name = "y",
+    p = c(0.5, 0.3),
+    icc_1 = c(0, 0.1)
+  )
+  targets <- data.frame(
+    name = "y",
+    domain = "stratum",
+    level = c("B", "C"),
+    cv = c(sqrt(1 / 12000 - 1 / 40000), 0.02)
+  )
   fit <- expect_no_warning(
     n_alloc_joint(frame, measures = measures, targets = targets, psu = psu)
   )
@@ -1387,8 +1889,11 @@ test_that("each stratum meets its own target on its field takes", {
 })
 
 test_that("a grid row reads feasibility from the field design", {
-  fit <- list(operational = list(all_pass = FALSE, n = 10, cost = 10),
-              detail = data.frame(n_psu_draw = 1), params = list())
+  fit <- list(
+    operational = list(all_pass = FALSE, n = 10, cost = 10),
+    detail = data.frame(n_psu_draw = 1),
+    params = list()
+  )
   expect_false(.bethel_predict_row(fit, c("n_int", ".feasible"))$.feasible)
   fit$operational$all_pass <- TRUE
   expect_true(.bethel_predict_row(fit, c("n_int", ".feasible"))$.feasible)
@@ -1399,29 +1904,44 @@ test_that("zones are grouped in twos and threes for the variance", {
   idx <- list(1:5, 6L, 7:8, 9L, 10L, 11L)
   # Zones pair in order and an odd count ends in a triple. Strata with a
   # single zone are grouped together in frame order.
-  expect_identical(.psu_variance_groups(zone, idx),
-                   c(1L, 1L, 2L, 2L, 2L, 3L, 4L, 4L, 3L, 3L, NA))
+  expect_identical(
+    .psu_variance_groups(zone, idx),
+    c(1L, 1L, 2L, 2L, 2L, 3L, 4L, 4L, 3L, 3L, NA)
+  )
   # A lone single-zone stratum joins the next stratum with zones, or the
   # previous one when it comes last, and no group exceeds three.
-  expect_identical(.psu_variance_groups(c(1L, 1:4), list(1L, 2:5)),
-                   c(1L, 1L, 2L, 2L, 2L))
-  expect_identical(.psu_variance_groups(c(1:3, 1L, NA), list(1:3, 4L, 5L)),
-                   c(1L, 1L, 2L, 2L, NA))
+  expect_identical(
+    .psu_variance_groups(c(1L, 1:4), list(1L, 2:5)),
+    c(1L, 1L, 2L, 2L, 2L)
+  )
+  expect_identical(
+    .psu_variance_groups(c(1:3, 1L, NA), list(1:3, 4L, 5L)),
+    c(1L, 1L, 2L, 2L, NA)
+  )
   # A design with a single zone has no partner for it.
   expect_identical(.psu_variance_groups(c(1L, NA), list(1L, 2L)), c(1L, NA))
 })
 
 test_that("every zone of a one-per-zone plan has a variance partner", {
-  cases <- c(lapply(1:30, .psu_random_register),
-             lapply(c(1, 4, 9, 17, 23), function(s) .psu_fixture(seed = s)))
+  cases <- c(
+    lapply(1:30, .psu_random_register),
+    lapply(c(1, 4, 9, 17, 23), function(s) .psu_fixture(seed = s))
+  )
   for (z in cases) {
     fit <- .fit_psu(z, n_psu_per_zone = 1)
     p <- fit$psu
     expect_identical(is.na(p$.variance_group), is.na(p$.zone))
-    zones <- unique(p[!is.na(p$.zone), c("stratum", ".zone", ".variance_group")])
-    if (nrow(zones) == 0L) next
-    expect_identical(sort(unique(zones$.variance_group)),
-                     seq_len(max(zones$.variance_group)))
+    zones <- unique(p[
+      !is.na(p$.zone),
+      c("stratum", ".zone", ".variance_group")
+    ])
+    if (nrow(zones) == 0L) {
+      next
+    }
+    expect_identical(
+      sort(unique(zones$.variance_group)),
+      seq_len(max(zones$.variance_group))
+    )
     size <- table(zones$.variance_group)
     if (nrow(zones) == 1L) {
       expect_identical(as.integer(size), 1L)
@@ -1440,8 +1960,11 @@ test_that("one PSU per zone carries through every route back to a plan", {
   expect_identical(assessed$params$n_psu_per_zone, 1)
   expect_identical(assessed$psu$.zone, fit$psu$.zone)
   expect_identical(assessed$psu$.variance_group, fit$psu$.variance_group)
-  expect_equal(assessed$detail$.achieved,
-               fit$operational$constraints$.achieved, tolerance = 1e-12)
+  expect_equal(
+    assessed$detail$.achieved,
+    fit$operational$constraints$.achieved,
+    tolerance = 1e-12
+  )
   back <- n_alloc_joint(assessed)
   expect_identical(back$params$n_psu_per_zone, 1)
   expect_equal(back$operational$cost, fit$operational$cost)
@@ -1467,8 +1990,10 @@ test_that("predict() sweeps the zone setting, NA meaning no zones", {
   expect_equal(kept$n_zone, sum(zoned$detail$n_zone))
   expect_null(predict(fit, data.frame(take_2 = 12))$n_zone)
   for (bad in list(0, 3, 1.5)) {
-    expect_error(predict(fit, data.frame(n_psu_per_zone = bad)),
-                 "must contain NA, 1 or 2")
+    expect_error(
+      predict(fit, data.frame(n_psu_per_zone = bad)),
+      "must contain NA, 1 or 2"
+    )
   }
 })
 
@@ -1492,8 +2017,12 @@ test_that("zone_order sets the cut and is refused when it cannot", {
   }
   plain <- z$measures[, setdiff(names(z$measures), "icc_1")]
   expect_error(
-    n_alloc_joint(z$frame[, c("stratum", "N")], measures = plain,
-            targets = z$targets, n_psu_per_zone = 2),
+    n_alloc_joint(
+      z$frame[, c("stratum", "N")],
+      measures = plain,
+      targets = z$targets,
+      n_psu_per_zone = 2
+    ),
     "applies to a PSU register"
   )
 })
@@ -1503,8 +2032,11 @@ test_that("zone_order sets the cut and is refused when it cannot", {
 test_that("a register fit sized to targets has no budget to vary", {
   z <- .psu_fixture()
   fit <- .fit_psu(z)
-  expect_error(predict(fit, data.frame(budget = 1e5)),
-               "unknown parameter(s) in newdata", fixed = TRUE)
+  expect_error(
+    predict(fit, data.frame(budget = 1e5)),
+    "unknown parameter(s) in newdata",
+    fixed = TRUE
+  )
 })
 
 test_that("a variance ratio other than one is refused with a register", {
@@ -1528,12 +2060,22 @@ test_that("a variance ratio other than one is refused with a register", {
     fr <- z$frame
     fr$var_ratio_1 <- bad
     expect_error(
-      n_alloc_joint(fr, measures = z$measures, targets = z$targets, psu = z$psu),
+      n_alloc_joint(
+        fr,
+        measures = z$measures,
+        targets = z$targets,
+        psu = z$psu
+      ),
       "'var_ratio_1' is not available with a PSU register"
     )
     expect_error(
-      prec_alloc_joint(z$frame, n = base$detail$n, measures = m,
-                 targets = z$targets, psu = z$psu),
+      prec_alloc_joint(
+        z$frame,
+        n = base$detail$n,
+        measures = m,
+        targets = z$targets,
+        psu = z$psu
+      ),
       "'var_ratio_1' is not available with a PSU register"
     )
   }
@@ -1555,12 +2097,24 @@ test_that("the continuous optimum prices certainty visits as fixed", {
   # Stratum A is all certainty, so its interviews cost cost_2 alone, and
   # B's bring a tenth of a visit each. The optimum of sum(a_h / n_h) under
   # those costs is derived here independently of the solver.
-  frame <- data.frame(stratum = c("A", "B"), N = 10000, take_2 = 10,
-                      cost_1 = 100, cost_2 = 1)
-  psu <- data.frame(stratum = rep(c("A", "B"), each = 100), N = 100,
-                    certainty = rep(c(TRUE, FALSE), each = 100))
-  measures <- data.frame(stratum = c("A", "B"), name = "y", p = 0.5,
-                         icc_1 = 0.05)
+  frame <- data.frame(
+    stratum = c("A", "B"),
+    N = 10000,
+    take_2 = 10,
+    cost_1 = 100,
+    cost_2 = 1
+  )
+  psu <- data.frame(
+    stratum = rep(c("A", "B"), each = 100),
+    N = 100,
+    certainty = rep(c(TRUE, FALSE), each = 100)
+  )
+  measures <- data.frame(
+    stratum = c("A", "B"),
+    name = "y",
+    p = 0.5,
+    icc_1 = 0.05
+  )
   targets <- data.frame(name = "y", cv = 0.1)
   fit <- n_alloc_joint(frame, measures = measures, targets = targets, psu = psu)
 
@@ -1570,8 +2124,11 @@ test_that("the continuous optimum prices certainty visits as fixed", {
   optimum <- sqrt(a / cost) * sum(sqrt(a * cost)) / limit
   expect_equal(fit$detail$n, optimum, tolerance = 1e-6)
   expect_equal(fit$params$cost_h, cost)
-  expect_equal(fit$params$achieved$cost, 10000 + sum(cost * optimum),
-               tolerance = 1e-8)
+  expect_equal(
+    fit$params$achieved$cost,
+    10000 + sum(cost * optimum),
+    tolerance = 1e-8
+  )
   # prec_alloc_joint(fit) prices the field design, as the fit's own cost does.
   expect_equal(prec_alloc_joint(fit)$params$achieved$cost, fit$operational$cost)
 })
@@ -1579,25 +2136,50 @@ test_that("the continuous optimum prices certainty visits as fixed", {
 test_that("the register clusters on the responding take", {
   # At 300 units no PSU reaches the threshold, so the register design is
   # the ordinary two-stage one and both cluster on take times response.
-  frame <- data.frame(stratum = "A", N = 100000, take_2 = 10,
-                      cost_1 = 100, cost_2 = 10)
+  frame <- data.frame(
+    stratum = "A",
+    N = 100000,
+    take_2 = 10,
+    cost_1 = 100,
+    cost_2 = 10
+  )
   psu <- data.frame(stratum = "A", N = rep(1000, 100))
   measures <- data.frame(stratum = "A", name = "y", p = 0.5, icc_1 = 0.05)
   targets <- data.frame(name = "y", cv = 0.08)
   for (rate in c(1, 0.5)) {
-    register <- prec_alloc_joint(frame, n = 300, measures = measures,
-                           targets = targets, psu = psu, resp_rate = rate)
-    ordinary <- prec_alloc_joint(transform(frame, N_1 = 100), n = 300,
-                           measures = measures, targets = targets,
-                           resp_rate = rate)
+    register <- prec_alloc_joint(
+      frame,
+      n = 300,
+      measures = measures,
+      targets = targets,
+      psu = psu,
+      resp_rate = rate
+    )
+    ordinary <- prec_alloc_joint(
+      transform(frame, N_1 = 100),
+      n = 300,
+      measures = measures,
+      targets = targets,
+      resp_rate = rate
+    )
     expect_false(any(register$psu$certainty))
-    expect_equal(register$detail$.achieved, ordinary$detail$.achieved,
-                 tolerance = 1e-12)
-    by_row <- prec_alloc_joint(frame, n = 300,
-                         measures = transform(measures, resp_rate = rate),
-                         targets = targets, psu = psu)
-    expect_equal(by_row$detail$.achieved, register$detail$.achieved,
-                 tolerance = 1e-12)
+    expect_equal(
+      register$detail$.achieved,
+      ordinary$detail$.achieved,
+      tolerance = 1e-12
+    )
+    by_row <- prec_alloc_joint(
+      frame,
+      n = 300,
+      measures = transform(measures, resp_rate = rate),
+      targets = targets,
+      psu = psu
+    )
+    expect_equal(
+      by_row$detail$.achieved,
+      register$detail$.achieved,
+      tolerance = 1e-12
+    )
   }
 })
 
@@ -1606,8 +2188,15 @@ test_that("the field design effect is the stratum one at the stratum rate", {
   certain <- c(TRUE, TRUE, rep(FALSE, 5))
   f <- 0.1
   for (resp in c(1, 0.6)) {
-    field <- .psu_field_deff(sizes, certain, f * sizes[certain],
-                             f * sum(sizes[!certain]) / 5, 5, 0.1, resp)
+    field <- .psu_field_deff(
+      sizes,
+      certain,
+      f * sizes[certain],
+      f * sum(sizes[!certain]) / 5,
+      5,
+      0.1,
+      resp
+    )
     expect_equal(
       field,
       .psu_deff(sum(sizes), 700, 300, 0.1, 5 * resp)
@@ -1620,74 +2209,129 @@ test_that("the field design effect is the stratum one at the stratum rate", {
   expect_equal(census, max(rest / (1000^2 * (1 / 730 - 1 / 1000)), 1))
 })
 
-test_that("the field design is assessed on its own takes", .quiet_single_draw({
-  # The certainty takes are rounded up one by one and the remainder gets
-  # what is left, far below the stratum rate on this register.
-  set.seed(36)
-  size <- round(rlnorm(120, log(120), 1.1)) + 15
-  psu <- data.frame(stratum = "A", N = size)
-  frame <- data.frame(stratum = "A", N = sum(size), take_2 = 10,
-                      cost_1 = 200, cost_2 = 20)
-  measures <- data.frame(stratum = "A", name = "y", p = 0.3, icc_1 = 0.1)
-  fit <- n_alloc_joint(frame, measures = measures,
-                 targets = data.frame(name = "y", cv = 0.02), psu = psu)
+test_that(
+  "the field design is assessed on its own takes",
+  .quiet_single_draw({
+    # The certainty takes are rounded up one by one and the remainder gets
+    # what is left, far below the stratum rate on this register.
+    set.seed(36)
+    size <- round(rlnorm(120, log(120), 1.1)) + 15
+    psu <- data.frame(stratum = "A", N = size)
+    frame <- data.frame(
+      stratum = "A",
+      N = sum(size),
+      take_2 = 10,
+      cost_1 = 200,
+      cost_2 = 20
+    )
+    measures <- data.frame(stratum = "A", name = "y", p = 0.3, icc_1 = 0.1)
+    fit <- n_alloc_joint(
+      frame,
+      measures = measures,
+      targets = data.frame(name = "y", cv = 0.02),
+      psu = psu
+    )
 
-  held <- fit$psu$certainty
-  size_c <- fit$psu$N[held]
-  size_r <- sum(fit$psu$N[!held])
-  draws <- fit$detail$n_psu_draw
-  v <- sum(size_c^2 * (1 / fit$psu$take_2[held] - 1 / size_c)) +
-    size_r^2 * (1 + 0.1 * 9) * (1 / (10 * draws) - 1 / size_r)
-  cv <- sqrt(0.3 * 0.7 * v) / (0.3 * sum(size))
-  expect_equal(fit$operational$constraints$.cv, cv, tolerance = 1e-10)
-  expect_lte(cv, 0.02)
-  expect_true(fit$operational$all_pass)
-}))
+    held <- fit$psu$certainty
+    size_c <- fit$psu$N[held]
+    size_r <- sum(fit$psu$N[!held])
+    draws <- fit$detail$n_psu_draw
+    v <- sum(size_c^2 * (1 / fit$psu$take_2[held] - 1 / size_c)) +
+      size_r^2 * (1 + 0.1 * 9) * (1 / (10 * draws) - 1 / size_r)
+    cv <- sqrt(0.3 * 0.7 * v) / (0.3 * sum(size))
+    expect_equal(fit$operational$constraints$.cv, cv, tolerance = 1e-10)
+    expect_lte(cv, 0.02)
+    expect_true(fit$operational$all_pass)
+  })
+)
 
-test_that("no remainder is left without a draw", .quiet_single_draw({
-  # On this register the rounded-up certainty takes exceed the allocation
-  # in two strata, each with a remainder of one PSU.
-  for (seed in c(10, 52, 58)) {
-    z <- .psu_wide_register(seed)
-    fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                   psu = z$psu)
-    d <- fit$detail
-    expect_true(all(d$n_psu_draw >= 1 | d$n_psu_rest == 0),
-                label = sprintf("register %d", seed))
-  }
-  counts <- .psu_stratum_counts(100, 1000, 10, c(600, 300, 100),
-                                c(TRUE, TRUE, FALSE))
-  expect_identical(counts$n_rest, 10)
-  expect_identical(counts$n_psu_draw, 1)
-  over <- .psu_stratum_counts(99, 1000, 10, c(rep(95, 10), 50),
-                              c(rep(TRUE, 10), FALSE))
-  expect_identical(over$n_certain_int, 100)
-  expect_identical(over$n_rest, 0)
-  expect_identical(over$n_psu_draw, 1)
-}))
+test_that(
+  "no remainder is left without a draw",
+  .quiet_single_draw({
+    # On this register the rounded-up certainty takes exceed the allocation
+    # in two strata, each with a remainder of one PSU.
+    for (seed in c(10, 52, 58)) {
+      z <- .psu_wide_register(seed)
+      fit <- n_alloc_joint(
+        z$frame,
+        measures = z$measures,
+        targets = z$targets,
+        psu = z$psu
+      )
+      d <- fit$detail
+      expect_true(
+        all(d$n_psu_draw >= 1 | d$n_psu_rest == 0),
+        label = sprintf("register %d", seed)
+      )
+    }
+    counts <- .psu_stratum_counts(
+      100,
+      1000,
+      10,
+      c(600, 300, 100),
+      c(TRUE, TRUE, FALSE)
+    )
+    expect_identical(counts$n_rest, 10)
+    expect_identical(counts$n_psu_draw, 1)
+    over <- .psu_stratum_counts(
+      99,
+      1000,
+      10,
+      c(rep(95, 10), 50),
+      c(rep(TRUE, 10), FALSE)
+    )
+    expect_identical(over$n_certain_int, 100)
+    expect_identical(over$n_rest, 0)
+    expect_identical(over$n_psu_draw, 1)
+  })
+)
 
 test_that("summary stratum costs add up to the plan's cost", {
-  frame <- data.frame(stratum = c("A", "B"), N = 10000, take_2 = 10,
-                      cost_1 = 100, cost_2 = 1)
-  psu <- data.frame(stratum = rep(c("A", "B"), each = 100), N = 100,
-                    certainty = rep(c(TRUE, FALSE), each = 100))
-  measures <- data.frame(stratum = c("A", "B"), name = "y", p = 0.5,
-                         icc_1 = 0.05)
-  two <- n_alloc_joint(frame, measures = measures,
-                 targets = data.frame(name = "y", cv = 0.1), psu = psu)
+  frame <- data.frame(
+    stratum = c("A", "B"),
+    N = 10000,
+    take_2 = 10,
+    cost_1 = 100,
+    cost_2 = 1
+  )
+  psu <- data.frame(
+    stratum = rep(c("A", "B"), each = 100),
+    N = 100,
+    certainty = rep(c(TRUE, FALSE), each = 100)
+  )
+  measures <- data.frame(
+    stratum = c("A", "B"),
+    name = "y",
+    p = 0.5,
+    icc_1 = 0.05
+  )
+  two <- n_alloc_joint(
+    frame,
+    measures = measures,
+    targets = data.frame(name = "y", cv = 0.1),
+    psu = psu
+  )
   d <- two$detail
-  expect_equal(summary(two)$allocation$cost,
-               c(100 * 100 + d$n_int[1], d$n_psu_draw[2] * 100 + d$n_int[2]))
+  expect_equal(
+    summary(two)$allocation$cost,
+    c(100 * 100 + d$n_int[1], d$n_psu_draw[2] * 100 + d$n_int[2])
+  )
 
   # Strata mixing certainty and remainder PSUs, the takes rounded apart.
   z <- .psu_fixture()
   fr <- z$frame
   fr$cost_1 <- 400
   fr$cost_2 <- 20
-  mixed <- n_alloc_joint(fr, measures = z$measures, targets = z$targets,
-                   psu = z$psu)
-  expect_true(any(mixed$detail$n_psu_certain > 0 &
-                    mixed$detail$n_psu_draw > 0))
+  mixed <- n_alloc_joint(
+    fr,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
+  expect_true(any(
+    mixed$detail$n_psu_certain > 0 &
+      mixed$detail$n_psu_draw > 0
+  ))
   for (fit in list(two, mixed)) {
     s <- summary(fit)
     expect_equal(sum(s$allocation$cost), fit$operational$cost)
@@ -1711,12 +2355,21 @@ test_that("a stratum drawing one PSU from its remainder warns by name", {
     N = c(sum(register$N[1:16]), sum(register$N[17:24])),
     take_2 = 10
   )
-  measures <- data.frame(stratum = c("Large", "Small"), name = "y",
-                         p = c(0.3, 0.32), icc_1 = 0.05)
+  measures <- data.frame(
+    stratum = c("Large", "Small"),
+    name = "y",
+    p = c(0.3, 0.32),
+    icc_1 = 0.05
+  )
   targets <- data.frame(name = "y", cv = 0.12)
   plan <- function(...) {
-    n_alloc_joint(frame, measures = measures, targets = targets, psu = register,
-            ...)
+    n_alloc_joint(
+      frame,
+      measures = measures,
+      targets = targets,
+      psu = register,
+      ...
+    )
   }
 
   expect_warning(fit <- plan(), class = "svyplan_single_draw")

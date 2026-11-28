@@ -193,7 +193,8 @@
 #' n_prop(p = 0.3, moe = 0.05, deff = deff)
 #'
 #' # Read the design features off an existing plan
-#' plan <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05)
+#' plan <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05,
+#'                   unit_relvar = (1 - 0.3) / 0.3)
 #' design_effect(plan)
 #'
 #' @name design_effect
@@ -240,6 +241,9 @@ design_effect <- function(x = NULL, ...) {
 #'   \eqn{[0, 1)} between the survey variable and auxiliary calibration
 #'   variables. Multiplies the design effect by \eqn{1 - R^2}. Avoid supplying
 #'   this when variance or ICC inputs are already computed on residuals.
+#' @param continuous For an [n_cluster()] result, `TRUE` reads the continuous
+#'   optimum. The default `FALSE` reads the field design that `print()` and
+#'   [design_df()] describe.
 #'
 #' @export
 design_effect.default <- function(
@@ -280,25 +284,39 @@ design_effect.numeric <- function(x, ...) {
 }
 
 #' @describeIn design_effect Read `icc`, `var_ratio`, and the stage takes from a
-#'   [n_cluster()] or [prec_cluster()] allocation. The takes are those that
+#'   [n_cluster()] or [prec_cluster()] allocation, the field design of an
+#'   [n_cluster()] result unless `continuous = TRUE`. The takes are those that
 #'   respond (including `eligibility_rate` and `eligible_per_unit` at the final
 #'   stage), so the design effect and the `cv` describe one design. A plan
 #'   sized from an `indicators` table has no single design effect and is
 #'   refused.
 #' @export
-design_effect.svyplan_cluster <- function(x, ..., weights = NULL,
-                                          strata = NULL, aux_r2 = NULL) {
+design_effect.svyplan_cluster <- function(
+  x,
+  ...,
+  weights = NULL,
+  strata = NULL,
+  aux_r2 = NULL,
+  continuous = FALSE
+) {
   .check_unused_dots(...)
   if (!is.null(x$indicators)) {
     stop(
-      paste("this plan sizes an 'indicators' table, where each row carries",
-            "its own icc and each domain its own takes, so it has no",
-            "single design effect; build one row's with design_effect(icc =",
-            "..., take = ...) from its icc and the takes in $operational"),
+      paste(
+        "this plan sizes an 'indicators' table, where each row carries",
+        "its own icc and each domain its own takes, so it has no",
+        "single design effect; build one row's with design_effect(icc =",
+        "..., take = ...) from its icc and the takes in $operational"
+      ),
       call. = FALSE
     )
   }
-  take <- .deff_cluster_takes(x$n, x$stages, x$params)
+  .check_continuous_flag(continuous)
+  take <- .deff_cluster_takes(
+    .cluster_design_n(x, continuous),
+    x$stages,
+    x$params
+  )
   .deff_compose(
     icc = x$params$icc,
     take = take,
@@ -315,8 +333,13 @@ design_effect.svyplan_cluster <- function(x, ..., weights = NULL,
 #'   [n_alloc()]. Other `svyplan_prec` types carry the `deff` you supplied
 #'   rather than one to be derived, and are rejected.
 #' @export
-design_effect.svyplan_prec <- function(x, ..., weights = NULL,
-                                       strata = NULL, aux_r2 = NULL) {
+design_effect.svyplan_prec <- function(
+  x,
+  ...,
+  weights = NULL,
+  strata = NULL,
+  aux_r2 = NULL
+) {
   .check_unused_dots(...)
   if (x$type %in% c("alloc", "alloc_joint")) {
     .deff_no_strata(strata)
@@ -352,8 +375,14 @@ design_effect.svyplan_prec <- function(x, ..., weights = NULL,
 #'   estimate. The stage takes are your design choice, so `take` (length
 #'   `stages - 1`) must be supplied.
 #' @export
-design_effect.svyplan_varcomp <- function(x, ..., take = NULL, weights = NULL,
-                                          strata = NULL, aux_r2 = NULL) {
+design_effect.svyplan_varcomp <- function(
+  x,
+  ...,
+  take = NULL,
+  weights = NULL,
+  strata = NULL,
+  aux_r2 = NULL
+) {
   .check_unused_dots(...)
   if (!is.null(x$strata)) {
     stop(
@@ -362,9 +391,7 @@ design_effect.svyplan_varcomp <- function(x, ..., take = NULL, weights = NULL,
     )
   }
   if (identical(x$source, "deff") && is.null(take)) {
-    # The source take is provenance, not a default: re-planning at a
-    # different take is the reason to back an icc out at all, so falling
-    # back to it would quietly return the previous design's number.
+    # Never default to the source take. It returns the previous design's number.
     stop(
       sprintf(
         "'take' is required. This 'icc' was backed out of a design effect at take = %.4g; supply the take you are planning for",
@@ -384,7 +411,9 @@ design_effect.svyplan_varcomp <- function(x, ..., take = NULL, weights = NULL,
 }
 
 #' @describeIn design_effect Read the planned allocation from an
-#'   [n_alloc()] result. This returns the allocation's own variance ratio,
+#'   [n_alloc()] result, at its whole counts and whole takes unless
+#'   `continuous = TRUE`, as `print()` and [design_df()] do. This returns the allocation's own
+#'   variance ratio,
 #'   computed from the stratum sizes, takes, standard deviations, means and
 #'   any per-stratum cluster factors, rather than a product of separate
 #'   weighting and stratification approximations. An allocation from stratum
@@ -394,9 +423,42 @@ design_effect.svyplan_varcomp <- function(x, ..., take = NULL, weights = NULL,
 #'   the ratio when every stratum has the same variance. Supply `weights` only for
 #'   an *additional* anticipated adjustment. See the `weights` argument.
 #' @export
-design_effect.svyplan_alloc <- function(x, ..., weights = NULL, aux_r2 = NULL) {
+design_effect.svyplan_alloc <- function(
+  x,
+  ...,
+  weights = NULL,
+  aux_r2 = NULL,
+  continuous = FALSE
+) {
   .check_unused_dots(...)
-  .deff_alloc(x, weights, aux_r2 = aux_r2)
+  .check_continuous_flag(continuous)
+  .deff_alloc(.alloc_design(x, continuous), weights, aux_r2 = aux_r2)
+}
+
+#' An allocation at its whole counts, unless the continuous one is asked for
+#' @keywords internal
+#' @noRd
+.alloc_design <- function(x, continuous = FALSE) {
+  if (
+    continuous ||
+      !identical(x$type, "alloc") ||
+      is.null(x$detail[["n_int"]]) ||
+      all(is.na(x$detail[["sd"]]))
+  ) {
+    return(x)
+  }
+  do.call(prec_alloc, c(list(x, n = x$detail$n_int), .field_takes(x)))
+}
+
+#' The whole takes of a fit's field design, as `prec_alloc()` arguments
+#' @keywords internal
+#' @noRd
+.field_takes <- function(x) {
+  cols <- grep("^take_[0-9]+_int$", names(x$detail), value = TRUE)
+  stats::setNames(
+    lapply(cols, function(k) x$detail[[k]]),
+    sub("_int$", "", cols)
+  )
 }
 
 #' @describeIn design_effect Single-indicator sizing results carry the `deff`
@@ -428,9 +490,11 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
   }
   if (identical(x$type, "alloc_joint") || !is.null(x$params$measures)) {
     stop(
-      paste("a joint allocation optimizes several measures at once, and",
-            "they do not share one variance ratio; take the measure-specific",
-            "precision from prec_alloc_joint() instead"),
+      paste(
+        "a joint allocation optimizes several measures at once, and",
+        "they do not share one variance ratio; take the measure-specific",
+        "precision from prec_alloc_joint() instead"
+      ),
       call. = FALSE
     )
   }
@@ -443,9 +507,12 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
       (x$detail[["n_int"]] %||% x$detail$n) * rates$combined
     )
     components <- c(weighting = loss$value)
-    notes <- c(weighting = paste0(
-      loss$note, ", whole takes, equal stratum variances assumed (Kish)"
-    ))
+    notes <- c(
+      weighting = paste0(
+        loss$note,
+        ", whole takes, equal stratum variances assumed (Kish)"
+      )
+    )
   } else {
     ratio <- .deff_alloc_ratio(x)
     components <- c(allocation = ratio$value)
@@ -478,21 +545,8 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
 
 #' Variance ratio of a one-measure stratified allocation
 #'
-#' The design variance of the mean under this allocation, over the SRS
-#' variance at the same total size. Both sizes count the units that respond
-#' and are in scope, `n_h` times the stratum's combined rate, as the plan's
-#' variance does.
-#' Everything it needs is already in the result, so there is no reason to
-#' approximate it by multiplying a Kish weighting factor by a
-#' proportional-allocation stratification factor: that product is exact only
-#' when the stratum standard deviations agree, and it is not even an upper
-#' bound when a constraint forces the allocation to oversample a
-#' low-variance stratum.
-#'
-#' Computed without finite population corrections, on the same scale as the
-#' component API. `prec_alloc()` applies each stratum's FPC, so a ratio
-#' derived from its variance need not agree when sampling fractions are
-#' material.
+#' Computed without FPCs. A Kish factor times a stratification factor is not a
+#' substitute, as it is exact only when the stratum SDs agree.
 #' @keywords internal
 #' @noRd
 .deff_alloc_ratio <- function(x) {
@@ -501,9 +555,11 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
   if (length(missing_cols) > 0L) {
     stop(
       sprintf(
-        paste("this allocation has no %s column, so the population variance",
-              "the design effect divides by is not identified; add %s to the",
-              "n_alloc() frame, or use prec_alloc() for the variance itself"),
+        paste(
+          "this allocation has no %s column, so the population variance",
+          "the design effect divides by is not identified; add %s to the",
+          "n_alloc() frame, or use prec_alloc() for the variance itself"
+        ),
         paste(sQuote(missing_cols), collapse = " or "),
         paste(sQuote(missing_cols), collapse = " and ")
       ),
@@ -516,22 +572,28 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
   factor_h <- .deff_alloc_factor(x$params$frame, detail, rates$stage_mat)
   parts <- .deff_variance_parts(W, detail$sd, detail$mean)
   if (parts$within <= 0) {
-    stop(paste("the allocation has no within-stratum variability to summarize:",
-               "every 'sd' is zero, so the ratio is 0 or undefined"),
-         call. = FALSE)
+    stop(
+      paste(
+        "the allocation has no within-stratum variability to summarize:",
+        "every 'sd' is zero, so the ratio is 0 or undefined"
+      ),
+      call. = FALSE
+    )
   }
-  # the deff the allocation was built under is part of its variance model, so
-  # it belongs in the ratio exactly once. Per-stratum values weight their own
-  # stratum's contribution; a scalar factors straight back out.
+  # The allocation's deff enters the ratio exactly once.
   deff_h <- x$params$deff %||% 1
   if (length(deff_h) > 1L && length(deff_h) != nrow(detail)) {
     stop("'deff' length does not match the allocation's strata", call. = FALSE)
   }
-  deff_h <- .alloc_resolve_h(deff_h, x$params$frame, "deff", nrow(detail),
-                             .check_deff_h)
+  deff_h <- .alloc_resolve_h(
+    deff_h,
+    x$params$frame,
+    "deff",
+    nrow(detail),
+    .check_deff_h
+  )
   m <- n * rates$combined
-  value <- sum(m) * sum(W^2 * detail$sd^2 * deff_h * factor_h / m) /
-    parts$total
+  value <- sum(m) * sum(W^2 * detail$sd^2 * deff_h * factor_h / m) / parts$total
   clustered <- is.data.frame(x$params$frame) &&
     .alloc_is_cluster(x$params$frame) &&
     !is.null(detail[["take_2"]])
@@ -545,7 +607,8 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
     value = value,
     note = sprintf(
       "%d strata, n = %.4g%s (direct variance ratio)",
-      nrow(detail), sum(n),
+      nrow(detail),
+      sum(n),
       if (length(qualifications) > 0L) {
         paste0(", ", paste(qualifications, collapse = ", "))
       } else {
@@ -557,22 +620,18 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
 
 #' Per-stratum clustering factor of an allocation, or one where there is none
 #'
-#' The factors enter the variance ratio stratum by stratum, so unlike the
-#' component API there is nothing to average here.
-#'
-#' `unit_resp_rate` is the ultimate-unit response rate, and the bracket reads
-#' the take that responds, `take_2 * unit_resp_rate`. This is the same
-#' quantity the allocation itself was built on, so the ratio reported here
-#' describes the variance model the design actually used. Reading the gross
-#' take instead would report a clustering penalty the design never pays. PSU
-#' response is deliberately absent: it removes whole clusters rather than
-#' shrinking the ones that are worked, so it does not enter the bracket.
+#' The bracket reads the responding take, `take_2 * unit_resp_rate`, as the
+#' allocation does. PSU response is absent by design, as it removes clusters.
 #' @keywords internal
 #' @noRd
 .deff_alloc_factor <- function(frame, detail, stage_resp_mat = NULL) {
   H <- nrow(detail)
-  if (!is.data.frame(frame) || !.alloc_is_cluster(frame) ||
-      is.null(detail[["take_2"]]) || nrow(frame) != H) {
+  if (
+    !is.data.frame(frame) ||
+      !.alloc_is_cluster(frame) ||
+      is.null(detail[["take_2"]]) ||
+      nrow(frame) != H
+  ) {
     return(rep(1, H))
   }
   S <- .alloc_detect_stages(frame)
@@ -581,9 +640,13 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
   }
   out <- numeric(H)
   for (h in seq_len(H)) {
-    icc_h <- vapply(seq_len(S - 1L), function(s) {
-      as.numeric(frame[[paste0("icc_", s)]][h])
-    }, numeric(1L))
+    icc_h <- vapply(
+      seq_len(S - 1L),
+      function(s) {
+        as.numeric(frame[[paste0("icc_", s)]][h])
+      },
+      numeric(1L)
+    )
     vr_h <- numeric(S - 1L)
     for (s in seq_len(S - 1L)) {
       col <- paste0("var_ratio_", s)
@@ -595,9 +658,13 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
         vr_h[s] <- vr_h[s - 1L] * (1 - icc_h[s - 1L])
       }
     }
-    take_h <- vapply(2L:S, function(s) {
-      as.numeric(detail[[paste0("take_", s)]][h]) * stage_resp_mat[h, s]
-    }, numeric(1L))
+    take_h <- vapply(
+      2L:S,
+      function(s) {
+        as.numeric(detail[[paste0("take_", s)]][h]) * stage_resp_mat[h, s]
+      },
+      numeric(1L)
+    )
     out[h] <- .stage_deff_cluster(icc_h, take_h, vr_h)
   }
   out
@@ -606,7 +673,14 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
 #' Combine the requested planning components into a svyplan_deff
 #' @keywords internal
 #' @noRd
-.deff_compose <- function(icc, take, var_ratio, weights, strata, aux_r2 = NULL) {
+.deff_compose <- function(
+  icc,
+  take,
+  var_ratio,
+  weights,
+  strata,
+  aux_r2 = NULL
+) {
   parts <- numeric(0)
   notes <- character(0)
 
@@ -660,14 +734,24 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
 #' @keywords internal
 #' @noRd
 .deff_from_calibration <- function(aux_r2) {
-  if (!is.numeric(aux_r2) || length(aux_r2) != 1L || is.na(aux_r2) ||
-      !is.finite(aux_r2) || aux_r2 < 0 || aux_r2 >= 1) {
+  if (
+    !is.numeric(aux_r2) ||
+      length(aux_r2) != 1L ||
+      is.na(aux_r2) ||
+      !is.finite(aux_r2) ||
+      aux_r2 < 0 ||
+      aux_r2 >= 1
+  ) {
     stop("'aux_r2' must be a single finite number in [0, 1)", call. = FALSE)
   }
   val <- 1 - as.numeric(aux_r2)
   list(
     value = val,
-    note = sprintf("aux_r2 = %.4g (factor 1 - R^2 = %.4g)", as.numeric(aux_r2), val)
+    note = sprintf(
+      "aux_r2 = %.4g (factor 1 - R^2 = %.4g)",
+      as.numeric(aux_r2),
+      val
+    )
   )
 }
 
@@ -685,10 +769,16 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
   var_ratio <- .reorder_stage_vec(var_ratio, "var_ratio")
   check_icc(icc)
   k_len <- length(icc)
-  if (!is.numeric(take) || length(take) != k_len || anyNA(take) ||
-      any(!is.finite(take)) || any(take < 1)) {
-    if (!is.numeric(take) || anyNA(take) || any(!is.finite(take)) ||
-        any(take < 1)) {
+  if (
+    !is.numeric(take) ||
+      length(take) != k_len ||
+      anyNA(take) ||
+      any(!is.finite(take)) ||
+      any(take < 1)
+  ) {
+    if (
+      !is.numeric(take) || anyNA(take) || any(!is.finite(take)) || any(take < 1)
+    ) {
       stop("'take' must contain finite numbers >= 1", call. = FALSE)
     }
     stop(
@@ -696,11 +786,17 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
       call. = FALSE
     )
   }
-  if (!is.numeric(var_ratio) || !length(var_ratio) %in% c(1L, k_len) ||
-      anyNA(var_ratio) || any(!is.finite(var_ratio)) || any(var_ratio <= 0)) {
+  if (
+    !is.numeric(var_ratio) ||
+      !length(var_ratio) %in% c(1L, k_len) ||
+      anyNA(var_ratio) ||
+      any(!is.finite(var_ratio)) ||
+      any(var_ratio <= 0)
+  ) {
     stop(
       sprintf(
-        "'var_ratio' must contain 1 or %d positive finite value(s)", k_len
+        "'var_ratio' must contain 1 or %d positive finite value(s)",
+        k_len
       ),
       call. = FALSE
     )
@@ -732,8 +828,11 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
   value <- n * sum(w^2) / sum(w)^2
   list(
     value = value,
-    note = sprintf("%d planned weights, cv(w) = %.4g", n,
-                   sqrt(max(value - 1, 0)))
+    note = sprintf(
+      "%d planned weights, cv(w) = %.4g",
+      n,
+      sqrt(max(value - 1, 0))
+    )
   )
 }
 
@@ -754,13 +853,8 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
 
 #' Split a stratified population variance into its two parts
 #'
-#' The within term is a sum of squares, so it is zero only when every `sd`
-#' is. The between term subtracts the overall mean from each stratum mean,
-#' and equal means cancel to rounding noise rather than to zero, so the
-#' term is compared against the size of that noise instead of against an
-#' absolute threshold. A variance expressed in small units is still a
-#' variance: nothing here may depend on the unit `sd` and `mean` are
-#' measured in.
+#' Equal means cancel to rounding noise, so the between term is compared with
+#' that noise, never with an absolute threshold.
 #' @keywords internal
 #' @noRd
 .deff_variance_parts <- function(share, sd, mean) {
@@ -788,15 +882,20 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
   parts <- .deff_variance_parts(share, sd, mean)
   if (parts$within <= 0) {
     stop(
-      paste("'strata' has no within-stratum variability: every 'sd' is zero,",
-            "so the stratification component is 0 or undefined"),
+      paste(
+        "'strata' has no within-stratum variability: every 'sd' is zero,",
+        "so the stratification component is 0 or undefined"
+      ),
       call. = FALSE
     )
   }
   list(
     value = parts$within / parts$total,
-    note = sprintf("%d strata, between-stratum share %.4g", length(N),
-                   parts$between / parts$total)
+    note = sprintf(
+      "%d strata, between-stratum share %.4g",
+      length(N),
+      parts$between / parts$total
+    )
   )
 }
 
@@ -822,8 +921,10 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
     stop("'strata' must be a non-empty data frame", call. = FALSE)
   }
   if (is.null(strata[["N"]])) {
-    stop("'strata' must have an 'N' column of stratum population sizes",
-         call. = FALSE)
+    stop(
+      "'strata' must have an 'N' column of stratum population sizes",
+      call. = FALSE
+    )
   }
   out <- list(N = .deff_check_column(strata$N, "N", positive = TRUE))
   if (!is.null(strata[["n"]])) {
@@ -833,10 +934,16 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
     }
   }
   if (!is.null(strata[["sd"]]) && !is.null(strata[["var"]])) {
-    stop("'strata' gives both 'sd' and 'var'. Supply one of them", call. = FALSE)
+    stop(
+      "'strata' gives both 'sd' and 'var'. Supply one of them",
+      call. = FALSE
+    )
   }
   if (!is.null(strata[["mean"]]) && !is.null(strata[["p"]])) {
-    stop("'strata' gives both 'mean' and 'p'. Supply one of them", call. = FALSE)
+    stop(
+      "'strata' gives both 'mean' and 'p'. Supply one of them",
+      call. = FALSE
+    )
   }
   if (!is.null(strata[["p"]])) {
     p <- .deff_check_column(strata$p, "p", positive = FALSE)
@@ -888,6 +995,25 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
     stop(sprintf("'strata$%s' must be positive", name), call. = FALSE)
   }
   as.numeric(value)
+}
+
+#' Stage sizes of a cluster fit, its field design unless asked otherwise
+#' @keywords internal
+#' @noRd
+.cluster_design_n <- function(x, continuous = FALSE) {
+  op <- x$operational$n
+  if (continuous || is.null(op) || anyNA(op)) x$n else op
+}
+
+#' @keywords internal
+#' @noRd
+.check_continuous_flag <- function(continuous) {
+  if (
+    !is.logical(continuous) || length(continuous) != 1L || is.na(continuous)
+  ) {
+    stop("'continuous' must be TRUE or FALSE", call. = FALSE)
+  }
+  invisible(NULL)
 }
 
 #' The responding takes a cluster result's precision reads

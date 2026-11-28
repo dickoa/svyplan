@@ -101,7 +101,11 @@ are out of reach.}
 \item{domain_sampling}{How per-domain requirements combine. Only
 \code{"separate"} (default) is supported for multistage cluster designs.}
 
-\item{min_n_domain}{Optional positive minimum total sample size per domain.}
+\item{min_n_domain}{Optional positive minimum total sample size per
+domain, with \code{domains}. Under \code{allocation = "joint"} in budget mode it
+is a floor the split must meet. Otherwise, including the default
+\code{allocation = "separate"}, it is only checked against each domain's
+continuous total, and a warning gives the number of domains below it.}
 
 \item{fixed_cost}{Fixed overhead cost (C0). Default 0. Total cost is
 \verb{C0 + sum_\{s=1\}^S c_s * prod_\{j=1\}^s n_j}. With \code{domains}, the separate
@@ -153,11 +157,11 @@ measured gap is reported in \verb{$operational$search$gap}.}
 object. Typical values in household surveys range from 0.01 to 0.10.}
 
 \item{unit_relvar}{Unit relvariance, the unit variance of the analysis
-variable over its squared mean, default 1. A proportion \code{p} has
-\code{(1 - p) / p}, so the default plans a proportion as if \code{p = 0.5}. A
-\code{\link[=varcomp]{varcomp()}} result estimated from data sets it, and an explicit value is
-then refused. One backed out of a design effect sets none, so
-\code{unit_relvar} must be supplied beside it.}
+variable over its squared mean: \code{(1 - p) / p} for a proportion \code{p},
+\code{sd^2 / mean^2} for a mean. A \code{cv} target needs it, from this argument
+or from a \code{\link[=varcomp]{varcomp()}} result estimated from data, beside which an
+explicit value is refused. A budget runs without it, since the most
+precise design does not depend on it, and its \code{cv} is then \code{NA}.}
 
 \item{var_ratio}{Ratio of stage component unit variance to the analysis
 variable's unit variance, default 1. A scalar supplies stage 1 and
@@ -178,7 +182,8 @@ A \code{svyplan_cluster} object with components:
 returns the best design it found.}
 \item{\code{stages}}{Integer number of stages (S >= 2).}
 \item{\code{total_n}}{Continuous total sample size (\code{prod(n)}).}
-\item{\code{cv}}{Coefficient of variation of the continuous optimum.}
+\item{\code{cv}}{Coefficient of variation of the continuous optimum, \code{NA}
+in budget mode without \code{unit_relvar}.}
 \item{\code{cost}}{Cost of the continuous optimum.}
 \item{\code{operational}}{Whole-unit field design: \code{n} (named integer stage
 sizes), \code{total_n}, \code{cost}, and \code{cv}, all recomputed from the integer
@@ -263,14 +268,17 @@ does not depend on that starting point.
 }
 }
 \examples{
-# 2-stage, budget mode
-n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000)
+# 2-stage, budget mode, for a proportion near 0.3
+n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000,
+          unit_relvar = (1 - 0.3) / 0.3)
 
 # 2-stage, CV mode with named stages
-n_cluster(c(ea = 500, hh = 50), icc = 0.05, cv = 0.05)
+n_cluster(c(ea = 500, hh = 50), icc = 0.05, cv = 0.05,
+          unit_relvar = (1 - 0.3) / 0.3)
 
 # 2-stage, fixed cluster take (MICS/DHS style: 20 households per EA)
-n_cluster(c(500, 50), icc = 0.05, budget = 100000, stage_n = c(NA, 20))
+n_cluster(c(500, 50), icc = 0.05, budget = 100000, stage_n = c(NA, 20),
+          unit_relvar = (1 - 0.3) / 0.3)
 
 # 3-stage with finite population correction (fpc = "auto" enables stage FPC)
 n_cluster(c(300, 50, 10), icc = c(0.04, 0.10), unit_relvar = 0.7 / 0.3,
@@ -280,6 +288,7 @@ n_cluster(c(300, 50, 10), icc = c(0.04, 0.10), unit_relvar = 0.7 / 0.3,
 n_cluster(
   c(district = 1000, ea = 200, segment = 60, hh = 15),
   icc = c(0.01, 0.03, 0.06),
+  unit_relvar = (1 - 0.3) / 0.3,
   cv = 0.05
 )
 

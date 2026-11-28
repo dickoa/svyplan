@@ -1,18 +1,5 @@
-/* One part of a stratum's menu of field designs, listed by an event sweep.
- *
- * A part fixes the PSUs forced into certainty. Over a range of sampling
- * fractions f it lists every distinct state the closure gives: the
- * threshold test of .psu_classify(), the whole-PSU draw of
- * .psu_stratum_counts() and the crossing test of .psu_crossing(), zone by
- * zone when zones are drawn. Each is evaluated with the float expressions
- * of the R code, in its order, and with its sums accumulated as R's sum()
- * and cumsum() accumulate them, so a listed state is the state the R code
- * computes at that f.
- *
- * The state is constant between consecutive events. The sweep lists the
- * state at f_lo, then for each event f the open interval to the next
- * event, at its midpoint, and the next event itself. The next event is
- * read from the closure just right of f. */
+/* Each test uses the R code's float expressions in its order, and sums as
+ * sum() and cumsum() do, so a listed state is the one R computes at f. */
 #define R_NO_REMAP
 #include <R.h>
 #include <Rinternals.h>
@@ -52,10 +39,8 @@ struct part {
   double *zsum;
   int *zcount;
   int *cur;            /* scratch for the final set */
-  /* The copies below for the accumulator R's sum() and cumsum() would
-   * give the same result with: double when every size is whole and their
-   * total below 2^53, where both sum exactly, long double otherwise where
-   * R is built with it. */
+  /* Double when every size is whole and the total is below 2^53, long double
+   * otherwise where R is built with it, so the copies below sum as R does. */
   double (*draw_of)(const part_t *, int, double, double *, int *);
   int (*crossing)(part_t *, int, double);
 };
@@ -97,10 +82,7 @@ static void closure(part_t *p, double f) {
   }
 }
 
-/* The next event above f of the closure read at fr, just right of f: a take
- * j = ceil(fr M_i) changes just after j / M_i, a draw k = ceil((fr N - Q)
- * / b) just after (k b + Q) / N, and C_0 at a threshold cutoff b / M_i.
- * No interval longer than fr - f is skipped. */
+/* No interval longer than fr - f is skipped. */
 static double next_event(part_t *p, double f, double fr) {
   double e = R_PosInf;
   double n_h = fr * p->N;

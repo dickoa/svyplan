@@ -3,7 +3,6 @@ x_lnorm <- rlnorm(1000, meanlog = 6, sdlog = 1.5)
 x_unif <- runif(500, 10, 100)
 
 test_that("validates x input", {
-
   expect_error(strata_bound("abc"), "numeric vector")
   expect_error(strata_bound(1), "at least 2")
   expect_error(strata_bound(c(1, NA, 3)), "NA")
@@ -17,48 +16,101 @@ test_that("validates n_strata", {
   expect_error(strata_bound(x_unif, n_strata = NA), "integer >= 2")
   expect_error(strata_bound(x_unif, n_strata = 3.5), "integer >= 2")
   expect_error(strata_bound(x_unif, n_strata = "3"), "integer >= 2")
-  expect_error(strata_bound(c(1, 1, 1), n_strata = 4, n = 2, method = "cumrootf"),
-               "fewer unique")
+  expect_error(
+    strata_bound(c(1, 1, 1), n_strata = 4, n = 2, method = "cumrootf"),
+    "fewer unique"
+  )
 })
 
 test_that("validates whole-number controls without rejecting whole doubles", {
-  expect_error(strata_bound(x_unif, n_strata = 3, n = 100.5, method = "cumrootf"),
-               "'n' must be an integer")
-  expect_error(strata_bound(x_unif, n_strata = 3, n = 100, method = "cumrootf", n_class = 2.5),
-               "'n_class' must be an integer")
-  expect_error(strata_bound(x_unif, n_strata = 3, n = 100, method = "lh", max_iter = 0),
-               "'max_iter' must be an integer")
   expect_error(
-    strata_bound(x_unif, n_strata = 3, n = 100, method = "kozak", n_restart = 1.5),
+    strata_bound(x_unif, n_strata = 3, n = 100.5, method = "cumrootf"),
+    "'n' must be an integer"
+  )
+  expect_error(
+    strata_bound(
+      x_unif,
+      n_strata = 3,
+      n = 100,
+      method = "cumrootf",
+      n_class = 2.5
+    ),
+    "'n_class' must be an integer"
+  )
+  expect_error(
+    strata_bound(x_unif, n_strata = 3, n = 100, method = "lh", max_iter = 0),
+    "'max_iter' must be an integer"
+  )
+  expect_error(
+    strata_bound(
+      x_unif,
+      n_strata = 3,
+      n = 100,
+      method = "kozak",
+      n_restart = 1.5
+    ),
     "'n_restart' must be an integer"
   )
   expect_error(
-    strata_bound(x_unif, n_strata = 3, n = 100, method = "cumrootf",
-                 n_class = .Machine$integer.max + 1),
+    strata_bound(
+      x_unif,
+      n_strata = 3,
+      n = 100,
+      method = "cumrootf",
+      n_class = .Machine$integer.max + 1
+    ),
     "'n_class' must be an integer"
   )
 
   expect_no_error(
-    strata_bound(x_unif, n_strata = 3.0, n = 100.0, method = "cumrootf",
-                 n_class = 50.0)
+    strata_bound(
+      x_unif,
+      n_strata = 3.0,
+      n = 100.0,
+      method = "cumrootf",
+      n_class = 50.0
+    )
   )
   expect_no_error(
-    strata_bound(x_unif, n_strata = 3.0, n = 100.0, method = "kozak",
-                 max_iter = 200.0, n_restart = 30.0)
+    strata_bound(
+      x_unif,
+      n_strata = 3.0,
+      n = 100.0,
+      method = "kozak",
+      max_iter = 200.0,
+      n_restart = 30.0
+    )
   )
 })
 
 test_that("validates finite thresholds and costs", {
-  expect_error(strata_bound(x_unif, n_strata = 3, n = 100, method = "cumrootf",
-                            take_all_above = Inf),
-               "finite numeric scalar")
-  expect_error(strata_bound(x_unif, n_strata = 3, n = 100, method = "cumrootf",
-                            unit_cost = Inf),
-               "positive and finite")
+  expect_error(
+    strata_bound(
+      x_unif,
+      n_strata = 3,
+      n = 100,
+      method = "cumrootf",
+      take_all_above = Inf
+    ),
+    "finite numeric scalar"
+  )
+  expect_error(
+    strata_bound(
+      x_unif,
+      n_strata = 3,
+      n = 100,
+      method = "cumrootf",
+      unit_cost = Inf
+    ),
+    "positive and finite"
+  )
 })
 
 test_that("validates method", {
-  expect_error(strata_bound(x_unif, n_strata = 3, method = "invalid"), "'arg' should be one of")
+  expect_error(
+    strata_bound(x_unif, n_strata = 3, method = "invalid"),
+    "'arg' should be one of"
+  )
 })
 
 test_that("lh and kozak require n or cv", {
@@ -74,7 +126,10 @@ test_that("cumrootf and geo work without n or cv", {
 })
 
 test_that("cannot specify both n and cv", {
-  expect_error(strata_bound(x_unif, n_strata = 3, n = 100, cv = 0.05), "at most one")
+  expect_error(
+    strata_bound(x_unif, n_strata = 3, n = 100, cv = 0.05),
+    "at most one"
+  )
 })
 
 test_that("errors when requested n is below feasible minimum", {
@@ -86,44 +141,96 @@ test_that("errors when requested n is below feasible minimum", {
 
 test_that("errors when requested n is above feasible maximum", {
   expect_error(
-    strata_bound(x_unif, n_strata = 3, n = length(x_unif) + 1, method = "cumrootf"),
+    strata_bound(
+      x_unif,
+      n_strata = 3,
+      n = length(x_unif) + 1,
+      method = "cumrootf"
+    ),
     "maximum feasible"
   )
 })
 
 test_that("validates alloc", {
-  expect_error(strata_bound(x_unif, n_strata = 3, n = 100, alloc = 42),
-               "must be one of")
-  expect_error(strata_bound(x_unif, n_strata = 3, n = 100, alloc = "invalid"),
-               "'arg' should be one of")
-  expect_error(strata_bound(x_unif, n_strata = 3, n = 100, alloc = list(q1 = 1)),
-               "must be one of")
-  expect_error(strata_bound(x_unif, n_strata = 3, n = 100, alloc = "power", alloc_q =2),
-               "numeric scalar in \\[0, 1\\]")
-  expect_error(strata_bound(x_unif, n_strata = 3, n = 100, alloc = "power", alloc_q =-0.1),
-               "numeric scalar in \\[0, 1\\]")
-  expect_error(strata_bound(x_unif, n_strata = 3, n = 100, alloc = "power", alloc_q ="a"),
-               "numeric scalar in \\[0, 1\\]")
+  expect_error(
+    strata_bound(x_unif, n_strata = 3, n = 100, alloc = 42),
+    "must be one of"
+  )
+  expect_error(
+    strata_bound(x_unif, n_strata = 3, n = 100, alloc = "invalid"),
+    "'arg' should be one of"
+  )
+  expect_error(
+    strata_bound(x_unif, n_strata = 3, n = 100, alloc = list(q1 = 1)),
+    "must be one of"
+  )
+  expect_error(
+    strata_bound(x_unif, n_strata = 3, n = 100, alloc = "power", alloc_q = 2),
+    "numeric scalar in \\[0, 1\\]"
+  )
+  expect_error(
+    strata_bound(
+      x_unif,
+      n_strata = 3,
+      n = 100,
+      alloc = "power",
+      alloc_q = -0.1
+    ),
+    "numeric scalar in \\[0, 1\\]"
+  )
+  expect_error(
+    strata_bound(x_unif, n_strata = 3, n = 100, alloc = "power", alloc_q = "a"),
+    "numeric scalar in \\[0, 1\\]"
+  )
 })
 
 test_that("validates unit_cost", {
-  expect_error(strata_bound(x_unif, n_strata = 3, n = 100, unit_cost = -1), "positive")
-  expect_error(strata_bound(x_unif, n_strata = 3, n = 100, unit_cost = c(1, NA)), "positive")
+  expect_error(
+    strata_bound(x_unif, n_strata = 3, n = 100, unit_cost = -1),
+    "positive"
+  )
+  expect_error(
+    strata_bound(x_unif, n_strata = 3, n = 100, unit_cost = c(1, NA)),
+    "positive"
+  )
 })
 
 test_that("validates take_all", {
-  expect_error(strata_bound(x_unif, n_strata = 3, n = 100, take_all_above = "a"), "numeric scalar")
-  expect_error(strata_bound(x_unif, n_strata = 3, n = 100, take_all_above = max(x_unif) + 1),
-               "no units")
-  expect_error(strata_bound(x_unif, n_strata = 3, n = 100, take_all_above = min(x_unif) - 1),
-               "all units")
+  expect_error(
+    strata_bound(x_unif, n_strata = 3, n = 100, take_all_above = "a"),
+    "numeric scalar"
+  )
+  expect_error(
+    strata_bound(
+      x_unif,
+      n_strata = 3,
+      n = 100,
+      take_all_above = max(x_unif) + 1
+    ),
+    "no units"
+  )
+  expect_error(
+    strata_bound(
+      x_unif,
+      n_strata = 3,
+      n = 100,
+      take_all_above = min(x_unif) - 1
+    ),
+    "all units"
+  )
 })
 
 test_that("take_all marks only the last stratum as take-all", {
   set.seed(1)
   x <- c(runif(95, 1, 100), runif(5, 200, 300))
   thr <- as.numeric(quantile(x, 0.95))
-  res <- strata_bound(x, n_strata = 3, n = 30, take_all_above = thr, method = "cumrootf")
+  res <- strata_bound(
+    x,
+    n_strata = 3,
+    n = 30,
+    take_all_above = thr,
+    method = "cumrootf"
+  )
   expect_equal(which(res$strata$take_all), 3L)
   expect_equal(res$strata$n[3], res$strata$N[3])
 })
@@ -131,7 +238,11 @@ test_that("take_all marks only the last stratum as take-all", {
 test_that("take_all includes equality and CV sizing accounts for the census stratum", {
   x <- c(1:89, rep(90, 5), 91:100)
   res <- strata_bound(
-    x, n_strata = 3, cv = 0.05, method = "cumrootf", take_all_above = 90
+    x,
+    n_strata = 3,
+    cv = 0.05,
+    method = "cumrootf",
+    take_all_above = 90
   )
 
   expect_equal(res$strata$N[3], sum(x >= 90))
@@ -141,8 +252,11 @@ test_that("take_all includes equality and CV sizing accounts for the census stra
 
 test_that("take_all CV regression meets its requested precision", {
   res <- strata_bound(
-    1:100, n_strata = 3, cv = 0.05,
-    method = "cumrootf", take_all_above = 90
+    1:100,
+    n_strata = 3,
+    cv = 0.05,
+    method = "cumrootf",
+    take_all_above = 90
   )
   expect_equal(res$strata$N[3], 11L)
   expect_lte(res$cv, 0.05 + 1e-10)
@@ -154,10 +268,16 @@ test_that("take-all search reserves its census budget", {
 
   for (method in c("lh", "kozak")) {
     args <- list(
-      x = x, n_strata = 3, n = 70, take_all_above = 200,
-      method = method, max_iter = 50L
+      x = x,
+      n_strata = 3,
+      n = 70,
+      take_all_above = 200,
+      method = method,
+      max_iter = 50L
     )
-    if (method == "kozak") args$n_restart <- 10L
+    if (method == "kozak") {
+      args$n_restart <- 10L
+    }
     res <- do.call(strata_bound, args)
     expect_equal(sum(res$strata$n), 70L, info = method)
     expect_equal(res$strata$n[res$strata$take_all], 40L, info = method)
@@ -171,13 +291,23 @@ test_that("take-all CV search uses the full-population target", {
   target_cv <- 0.008
   expected_target_V <- (target_cv * mean(x) * length(x) / 60)^2
   direct <- svyplan:::.strata_lh(
-    sort(x[x < 200]), L = 2L, n_total = NULL, target_cv = target_cv,
-    alloc = "neyman", q = 0.5, cost_h = c(1, 1), max_iter = 50L,
+    sort(x[x < 200]),
+    L = 2L,
+    n_total = NULL,
+    target_cv = target_cv,
+    alloc = "neyman",
+    q = 0.5,
+    cost_h = c(1, 1),
+    max_iter = 50L,
     target_V = expected_target_V
   )
   res <- strata_bound(
-    x, n_strata = 3, cv = target_cv, take_all_above = 200,
-    method = "lh", max_iter = 50L
+    x,
+    n_strata = 3,
+    cv = target_cv,
+    take_all_above = 200,
+    method = "lh",
+    max_iter = 50L
   )
 
   expect_equal(res$boundaries[1], direct$bk, tolerance = 1e-8)
@@ -195,10 +325,20 @@ test_that("cumrootf: uniform data yields reasonable strata", {
 })
 
 test_that("cumrootf: custom n_class respected", {
-  res1 <- strata_bound(x_lnorm, n_strata = 3, n = 100,
-                        method = "cumrootf", n_class = 50)
-  res2 <- strata_bound(x_lnorm, n_strata = 3, n = 100,
-                        method = "cumrootf", n_class = 200)
+  res1 <- strata_bound(
+    x_lnorm,
+    n_strata = 3,
+    n = 100,
+    method = "cumrootf",
+    n_class = 50
+  )
+  res2 <- strata_bound(
+    x_lnorm,
+    n_strata = 3,
+    n = 100,
+    method = "cumrootf",
+    n_class = 200
+  )
   expect_s3_class(res1, "svyplan_strata")
   expect_s3_class(res2, "svyplan_strata")
 })
@@ -237,8 +377,14 @@ test_that("lh: converges on lognormal data", {
 
 test_that("kozak: converges on lognormal data", {
   skip_on_cran()
-  res <- strata_bound(x_lnorm, n_strata = 3, n = 200, method = "kozak",
-                       n_restart = 5L, max_iter = 50L)
+  res <- strata_bound(
+    x_lnorm,
+    n_strata = 3,
+    n = 200,
+    method = "kozak",
+    n_restart = 5L,
+    max_iter = 50L
+  )
   expect_s3_class(res, "svyplan_strata")
   expect_equal(res$method, "kozak")
 })
@@ -246,22 +392,39 @@ test_that("kozak: converges on lognormal data", {
 test_that("kozak cv matches target approximately", {
   skip_on_cran()
   target_cv <- 0.10
-  res <- strata_bound(x_lnorm, n_strata = 4, cv = target_cv, method = "kozak",
-                       n_restart = 10L, max_iter = 100L)
+  res <- strata_bound(
+    x_lnorm,
+    n_strata = 4,
+    cv = target_cv,
+    method = "kozak",
+    n_restart = 10L,
+    max_iter = 100L
+  )
   expect_true(res$cv <= target_cv * 1.5)
 })
 
 test_that("kozak n matches target approximately", {
   skip_on_cran()
   target_n <- 200
-  res <- strata_bound(x_lnorm, n_strata = 3, n = target_n, method = "kozak",
-                       n_restart = 5L, max_iter = 50L)
+  res <- strata_bound(
+    x_lnorm,
+    n_strata = 3,
+    n = target_n,
+    method = "kozak",
+    n_restart = 5L,
+    max_iter = 50L
+  )
   expect_true(abs(res$n - target_n) / target_n < 0.5)
 })
 
 test_that("proportional allocation: n_h proportional to N", {
-  res <- strata_bound(x_unif, n_strata = 3, n = 100, method = "cumrootf",
-                       alloc = "proportional")
+  res <- strata_bound(
+    x_unif,
+    n_strata = 3,
+    n = 100,
+    method = "cumrootf",
+    alloc = "proportional"
+  )
   df <- res$strata
   prop_alloc <- df$n / sum(df$n)
   prop_pop <- df$N / sum(df$N)
@@ -269,8 +432,13 @@ test_that("proportional allocation: n_h proportional to N", {
 })
 
 test_that("neyman allocation: n_h proportional to N * sd", {
-  res <- strata_bound(x_lnorm, n_strata = 3, n = 200, method = "cumrootf",
-                       alloc = "neyman")
+  res <- strata_bound(
+    x_lnorm,
+    n_strata = 3,
+    n = 200,
+    method = "cumrootf",
+    alloc = "neyman"
+  )
   df <- res$strata
   expected_prop <- df$N * df$sd
   expected_prop <- expected_prop / sum(expected_prop)
@@ -279,8 +447,14 @@ test_that("neyman allocation: n_h proportional to N * sd", {
 })
 
 test_that("power allocation works", {
-  res <- strata_bound(x_lnorm, n_strata = 3, n = 200, method = "cumrootf",
-                       alloc = "power", alloc_q =0.5)
+  res <- strata_bound(
+    x_lnorm,
+    n_strata = 3,
+    n = 200,
+    method = "cumrootf",
+    alloc = "power",
+    alloc_q = 0.5
+  )
   expect_s3_class(res, "svyplan_strata")
   expect_equal(res$alloc, "power")
   expect_equal(res$params$alloc_q, 0.5)
@@ -309,8 +483,17 @@ test_that("output class is svyplan_strata", {
 
 test_that("strata df has correct columns", {
   res <- strata_bound(x_unif, n_strata = 3, n = 100, method = "cumrootf")
-  expected_cols <- c("stratum", "lower", "upper", "N", "share", "sd",
-                     "mean", "n", "take_all")
+  expected_cols <- c(
+    "stratum",
+    "lower",
+    "upper",
+    "N",
+    "share",
+    "sd",
+    "mean",
+    "n",
+    "take_all"
+  )
   expect_equal(names(res$strata), expected_cols)
 })
 
@@ -334,8 +517,11 @@ test_that("strata summaries retain full numerical precision", {
   res <- strata_bound(x_lnorm, n_strata = 4, n = 100, method = "cumrootf")
   bins <- findInterval(x_lnorm, res$boundaries, left.open = TRUE) + 1L
   groups <- split(x_lnorm, factor(bins, levels = seq_len(res$n_strata)))
-  expected_sd <- vapply(groups, function(x) if (length(x) < 2L) 0 else sd(x),
-                        numeric(1L))
+  expected_sd <- vapply(
+    groups,
+    function(x) if (length(x) < 2L) 0 else sd(x),
+    numeric(1L)
+  )
   expected_share <- tabulate(bins, nbins = res$n_strata) / length(x_lnorm)
 
   expect_equal(res$strata$sd, unname(expected_sd), tolerance = 1e-12)
@@ -374,8 +560,14 @@ test_that("works on simulated lognormal (realistic skewed data)", {
   skip_on_cran()
   set.seed(999)
   x_skew <- rlnorm(2000, meanlog = 8, sdlog = 2)
-  res <- strata_bound(x_skew, n_strata = 5, n = 500, method = "kozak",
-                       n_restart = 5L, max_iter = 50L)
+  res <- strata_bound(
+    x_skew,
+    n_strata = 5,
+    n = 500,
+    method = "kozak",
+    n_restart = 5L,
+    max_iter = 50L
+  )
   expect_s3_class(res, "svyplan_strata")
   expect_equal(nrow(res$strata), 5L)
   expect_true(all(res$strata$N > 0))
@@ -391,27 +583,49 @@ test_that("lh with cv mode works", {
 test_that("kozak outperforms or matches cumrootf", {
   skip_on_cran()
   res_cr <- strata_bound(x_lnorm, n_strata = 4, n = 200, method = "cumrootf")
-  res_kz <- strata_bound(x_lnorm, n_strata = 4, n = 200, method = "kozak",
-                          n_restart = 10L, max_iter = 100L)
+  res_kz <- strata_bound(
+    x_lnorm,
+    n_strata = 4,
+    n = 200,
+    method = "kozak",
+    n_restart = 10L,
+    max_iter = 100L
+  )
   expect_true(res_kz$cv <= res_cr$cv * 1.2)
 })
 
 test_that("unit_cost parameter is scalar-recycled", {
-  res <- strata_bound(x_unif, n_strata = 3, n = 100, method = "cumrootf",
-                       unit_cost = 5)
+  res <- strata_bound(
+    x_unif,
+    n_strata = 3,
+    n = 100,
+    method = "cumrootf",
+    unit_cost = 5
+  )
   expect_s3_class(res, "svyplan_strata")
 })
 
 test_that("unit_cost parameter with per-stratum vector", {
-  res <- strata_bound(x_unif, n_strata = 3, n = 100, method = "cumrootf",
-                       unit_cost = c(1, 2, 5))
+  res <- strata_bound(
+    x_unif,
+    n_strata = 3,
+    n = 100,
+    method = "cumrootf",
+    unit_cost = c(1, 2, 5)
+  )
   expect_s3_class(res, "svyplan_strata")
 })
 
 test_that("params captures expected fields", {
   skip_on_cran()
-  res <- strata_bound(x_lnorm, n_strata = 3, n = 200, method = "kozak",
-                       n_restart = 15L, max_iter = 50L)
+  res <- strata_bound(
+    x_lnorm,
+    n_strata = 3,
+    n = 200,
+    method = "kozak",
+    n_restart = 15L,
+    max_iter = 50L
+  )
   expect_equal(res$params$N, length(x_lnorm))
   expect_equal(res$params$max_iter, 50L)
   expect_equal(res$params$n_restart, 15L)
@@ -435,47 +649,95 @@ test_that("lh max_iter > 1 improves over max_iter = 1 on skewed data", {
   skip_on_cran()
   set.seed(1021)
   x_skew <- rlnorm(800, meanlog = 6, sdlog = 2)
-  res1 <- strata_bound(x_skew, n_strata = 4, n = 200, method = "lh",
-                        max_iter = 1L)
-  res200 <- strata_bound(x_skew, n_strata = 4, n = 200, method = "lh",
-                          max_iter = 200L)
+  res1 <- strata_bound(
+    x_skew,
+    n_strata = 4,
+    n = 200,
+    method = "lh",
+    max_iter = 1L
+  )
+  res200 <- strata_bound(
+    x_skew,
+    n_strata = 4,
+    n = 200,
+    method = "lh",
+    max_iter = 200L
+  )
   expect_true(res200$cv <= res1$cv)
 })
 
 test_that("power alloc q = 1 matches neyman", {
-  res_ney <- strata_bound(x_lnorm, n_strata = 3, n = 200, method = "cumrootf",
-                           alloc = "neyman")
-  res_pow <- strata_bound(x_lnorm, n_strata = 3, n = 200, method = "cumrootf",
-                           alloc = "power", alloc_q =1)
+  res_ney <- strata_bound(
+    x_lnorm,
+    n_strata = 3,
+    n = 200,
+    method = "cumrootf",
+    alloc = "neyman"
+  )
+  res_pow <- strata_bound(
+    x_lnorm,
+    n_strata = 3,
+    n = 200,
+    method = "cumrootf",
+    alloc = "power",
+    alloc_q = 1
+  )
   expect_equal(res_pow$strata$n, res_ney$strata$n)
 })
 
 test_that("power alloc q = 0 differs from neyman on skewed data", {
   set.seed(7)
   x_skew <- rlnorm(2000, meanlog = 6, sdlog = 2)
-  res_ney <- strata_bound(x_skew, n_strata = 4, n = 400, method = "cumrootf",
-                           alloc = "neyman")
-  res_pow <- strata_bound(x_skew, n_strata = 4, n = 400, method = "cumrootf",
-                           alloc = "power", alloc_q =0)
+  res_ney <- strata_bound(
+    x_skew,
+    n_strata = 4,
+    n = 400,
+    method = "cumrootf",
+    alloc = "neyman"
+  )
+  res_pow <- strata_bound(
+    x_skew,
+    n_strata = 4,
+    n = 400,
+    method = "cumrootf",
+    alloc = "power",
+    alloc_q = 0
+  )
   expect_false(identical(res_pow$strata$n, res_ney$strata$n))
   expect_equal(res_pow$alloc, "power")
 })
 
 test_that("power alloc uses default q = 0.5", {
-  res <- strata_bound(x_lnorm, n_strata = 3, n = 200, method = "cumrootf",
-                       alloc = "power")
+  res <- strata_bound(
+    x_lnorm,
+    n_strata = 3,
+    n = 200,
+    method = "cumrootf",
+    alloc = "power"
+  )
   expect_equal(res$alloc, "power")
   expect_equal(res$params$alloc_q, 0.5)
 })
 
 test_that("print shows allocation label", {
-  res_ney <- strata_bound(x_unif, n_strata = 3, n = 100, method = "cumrootf",
-                           alloc = "neyman")
+  res_ney <- strata_bound(
+    x_unif,
+    n_strata = 3,
+    n = 100,
+    method = "cumrootf",
+    alloc = "neyman"
+  )
   out_ney <- capture.output(print(res_ney))
   expect_true(any(grepl("allocation: neyman", out_ney)))
 
-  res_pow <- strata_bound(x_lnorm, n_strata = 3, n = 200, method = "cumrootf",
-                           alloc = "power", alloc_q =0.3)
+  res_pow <- strata_bound(
+    x_lnorm,
+    n_strata = 3,
+    n = 200,
+    method = "cumrootf",
+    alloc = "power",
+    alloc_q = 0.3
+  )
   out_pow <- capture.output(print(res_pow))
   expect_true(any(grepl("power \\(alloc_q = 0\\.30\\)", out_pow)))
 })
@@ -511,8 +773,10 @@ test_that("boundaries print at reading precision, never in exponent form", {
   res <- strata_bound(x_lnorm, n_strata = 4, n = 100)
   out <- capture.output(print(res))
   expect_false(any(grepl("e\\+", out)))
-  expect_identical(.fmt_boundary(c(8.634646, 428.413168, 30184.6939)),
-                   c("8.6346", "428.41", "30185"))
+  expect_identical(
+    .fmt_boundary(c(8.634646, 428.413168, 30184.6939)),
+    c("8.6346", "428.41", "30185")
+  )
   # Formatted one at a time: a shared format pads every cut point to the
   # widest one's decimals.
   expect_identical(.fmt_boundary(c(1.5, 1000)), c("1.5", "1000"))
@@ -520,8 +784,13 @@ test_that("boundaries print at reading precision, never in exponent form", {
 
 test_that("alloc field stores method name for all methods", {
   for (a in c("proportional", "neyman", "optimal")) {
-    res <- strata_bound(x_unif, n_strata = 3, n = 100, method = "cumrootf",
-                         alloc = a)
+    res <- strata_bound(
+      x_unif,
+      n_strata = 3,
+      n = 100,
+      method = "cumrootf",
+      alloc = a
+    )
     expect_equal(res$alloc, a)
     expect_null(res$params$alloc_q)
   }
@@ -534,16 +803,24 @@ test_that("cumrootf falls back to distinct-value boundaries on discrete data", {
   # returned with strata that cannot be sampled.
   expect_warning(
     expect_error(
-      strata_bound(rep(1:4, c(100, 1, 1, 1)), n_strata = 4, n = 20,
-                   method = "cumrootf"),
+      strata_bound(
+        rep(1:4, c(100, 1, 1, 1)),
+        n_strata = 4,
+        n = 20,
+        method = "cumrootf"
+      ),
       "at least two population units"
     ),
     "adjacent distinct values"
   )
 
   expect_warning(
-    x <- strata_bound(rep(1:4, c(100, 4, 6, 5)), n_strata = 4, n = 20,
-                      method = "cumrootf"),
+    x <- strata_bound(
+      rep(1:4, c(100, 4, 6, 5)),
+      n_strata = 4,
+      n = 20,
+      method = "cumrootf"
+    ),
     "adjacent distinct values"
   )
   d <- x$strata
@@ -559,8 +836,14 @@ test_that("unit_cost length must be 1 or n_strata", {
   set.seed(1)
   x <- rlnorm(200)
   expect_error(
-    strata_bound(x, n_strata = 3, n = 30, method = "cumrootf",
-                 alloc = "optimal", unit_cost = c(1, 2)),
+    strata_bound(
+      x,
+      n_strata = 3,
+      n = 30,
+      method = "cumrootf",
+      alloc = "optimal",
+      unit_cost = c(1, 2)
+    ),
     "length 1 or 3"
   )
 })
@@ -602,8 +885,12 @@ strata_plans <- function(fit, cost, deff, resp) {
   })))
   a <- d$share^2 * d$sd^2 * deff
   V <- drop((1 / grid) %*% (a / resp)) - sum(a / d$N)
-  list(cost = drop(grid %*% cost), n = rowSums(grid), V = V,
-       ybar = sum(d$share * d$mean))
+  list(
+    cost = drop(grid %*% cost),
+    n = rowSums(grid),
+    V = V,
+    ybar = sum(d$share * d$mean)
+  )
 }
 
 test_that("a cv-mode allocation is the smallest whole allocation", {
@@ -617,27 +904,43 @@ test_that("a cv-mode allocation is the smallest whole allocation", {
     take_all <- if (seed %% 3 == 0) stats::quantile(x, 0.95) else NULL
     cv <- stats::runif(1, 0.06, 0.15)
     for (alloc in c("neyman", "optimal")) {
-      fit <- strata_bound(x, n_strata = H, cv = cv, alloc = alloc,
-                          unit_cost = if (alloc == "optimal") cost,
-                          take_all_above = take_all, deff = deff,
-                          resp_rate = resp)
+      fit <- strata_bound(
+        x,
+        n_strata = H,
+        cv = cv,
+        alloc = alloc,
+        unit_cost = if (alloc == "optimal") cost,
+        take_all_above = take_all,
+        deff = deff,
+        resp_rate = resp
+      )
       plans <- strata_plans(fit, cost, deff, resp)
       ok <- sqrt(plans$V) / plans$ybar <= cv
       label <- paste("seed", seed, alloc)
       if (alloc == "optimal") {
-        expect_equal(sum(fit$strata$n * cost), min(plans$cost[ok]),
-                     tolerance = 1e-9, label = label)
+        expect_equal(
+          sum(fit$strata$n * cost),
+          min(plans$cost[ok]),
+          tolerance = 1e-9,
+          label = label
+        )
       } else {
         expect_equal(fit$n, min(plans$n[ok]), label = label)
       }
       expect_lte(fit$cv, cv)
       d <- fit$strata
       V <- sum(d$share^2 * d$sd^2 * deff * (1 / (resp * d$n) - 1 / d$N))
-      expect_equal(fit$cv, sqrt(V) / plans$ybar, tolerance = 1e-9,
-                   label = label)
+      expect_equal(
+        fit$cv,
+        sqrt(V) / plans$ybar,
+        tolerance = 1e-9,
+        label = label
+      )
       expect_true(all(fit$strata$n[!fit$strata$take_all] >= 2), label = label)
-      expect_identical(fit$strata$n[fit$strata$take_all],
-                       fit$strata$N[fit$strata$take_all])
+      expect_identical(
+        fit$strata$n[fit$strata$take_all],
+        fit$strata$N[fit$strata$take_all]
+      )
       expect_identical(fit$search$status, "optimal", label = label)
       expect_identical(fit$search$family, "whole units")
     }
@@ -652,14 +955,30 @@ test_that("n_alloc() at a floor of two finds the same whole allocation", {
     cv <- stats::runif(1, 0.03, 0.15)
     for (alloc in c("neyman", "optimal")) {
       uc <- if (alloc == "optimal") cost
-      sb <- strata_bound(x, n_strata = 4, cv = cv, alloc = alloc,
-                         unit_cost = uc, deff = 1.3, resp_rate = 0.8)
+      sb <- strata_bound(
+        x,
+        n_strata = 4,
+        cv = cv,
+        alloc = alloc,
+        unit_cost = uc,
+        deff = 1.3,
+        resp_rate = 0.8
+      )
       st <- sb$strata
       st$unit_cost <- uc
-      fit <- n_alloc(st, cv = cv, alloc = alloc, deff = 1.3,
-                     resp_rate = 0.8, min_n_stratum = 2)
-      expect_identical(as.integer(fit$detail$n_int), st$n,
-                       label = paste("seed", seed, alloc))
+      fit <- n_alloc(
+        st,
+        cv = cv,
+        alloc = alloc,
+        deff = 1.3,
+        resp_rate = 0.8,
+        min_n_stratum = 2
+      )
+      expect_identical(
+        as.integer(fit$detail$n_int),
+        st$n,
+        label = paste("seed", seed, alloc)
+      )
     }
   }
 })
@@ -670,8 +989,10 @@ test_that("one sampled stratum beside a take-all stratum needs no search", {
   cut <- stats::quantile(x, 0.95)
   for (target in list(list(n = 20), list(cv = 0.1))) {
     fits <- lapply(c("lh", "kozak", "cumrootf", "geo"), function(m) {
-      do.call(strata_bound, c(list(x, n_strata = 2, method = m,
-                                   take_all_above = cut), target))
+      do.call(
+        strata_bound,
+        c(list(x, n_strata = 2, method = m, take_all_above = cut), target)
+      )
     })
     for (fit in fits) {
       label <- paste(fit$method, names(target))
@@ -700,13 +1021,13 @@ test_that("cv-mode rules and the n mode keep their rounding", {
   expect_identical(ney$strata$n, c(3L, 3L, 5L))
   for (alloc in c("proportional", "power")) {
     fit <- strata_bound(x, n_strata = 3, cv = 0.1, alloc = alloc)
-    n_total <- .strata_n_for_cv(x, fit$boundaries, 0.1, alloc, 0.5,
-                                rep(1, 3))
-    cont <- .strata_alloc(x, fit$boundaries, n_total, alloc, 0.5,
-                          rep(1, 3))$n_h
-    expect_identical(fit$strata$n,
-                     as.integer(pmin(ceiling(cont - 1e-9), fit$strata$N)),
-                     label = alloc)
+    n_total <- .strata_n_for_cv(x, fit$boundaries, 0.1, alloc, 0.5, rep(1, 3))
+    cont <- .strata_alloc(x, fit$boundaries, n_total, alloc, 0.5, rep(1, 3))$n_h
+    expect_identical(
+      fit$strata$n,
+      as.integer(pmin(ceiling(cont - 1e-9), fit$strata$N)),
+      label = alloc
+    )
     expect_null(fit$search)
   }
   fixed <- strata_bound(x, n_strata = 3, n = 20)
@@ -721,8 +1042,11 @@ test_that("a strata search at its node limit says so in print", {
   expect_false(any(grepl("node limit", capture.output(print(fit)))))
   fit$search$status <- "limit"
   fit$search$gap <- 0.01
-  expect_true(any(grepl("search: stopped at the node limit, gap 1%",
-                        capture.output(print(fit)), fixed = TRUE)))
+  expect_true(any(grepl(
+    "search: stopped at the node limit, gap 1%",
+    capture.output(print(fit)),
+    fixed = TRUE
+  )))
 })
 
 test_that("kozak handles highly discrete data without NA crashes", {
@@ -730,13 +1054,21 @@ test_that("kozak handles highly discrete data without NA crashes", {
   # The tied tail admits no four sampled strata, so this must be a clean
   # refusal rather than an NA or a stratum of one unit.
   expect_error(
-    strata_bound(rep(1:6, c(200, 1, 1, 1, 1, 1)), n_strata = 4, n = 30,
-                 method = "kozak"),
+    strata_bound(
+      rep(1:6, c(200, 1, 1, 1, 1, 1)),
+      n_strata = 4,
+      n = 30,
+      method = "kozak"
+    ),
     "at least two population units"
   )
 
-  x <- strata_bound(rep(1:6, c(200, 3, 2, 4, 2, 3)), n_strata = 4, n = 30,
-                    method = "kozak")
+  x <- strata_bound(
+    rep(1:6, c(200, 3, 2, 4, 2, 3)),
+    n_strata = 4,
+    n = 30,
+    method = "kozak"
+  )
   expect_equal(nrow(x$strata), 4L)
   expect_true(all(x$strata$N >= 2))
   expect_equal(sum(x$strata$n), 30L)
@@ -744,8 +1076,12 @@ test_that("kozak handles highly discrete data without NA crashes", {
 
 test_that("cumrootf errors when distinct values are fewer than strata", {
   expect_error(
-    strata_bound(rep(1:3, c(50, 3, 2)), n_strata = 4, n = 20,
-                 method = "cumrootf"),
+    strata_bound(
+      rep(1:3, c(50, 3, 2)),
+      n_strata = 4,
+      n = 20,
+      method = "cumrootf"
+    ),
     "unique values"
   )
 })
@@ -770,11 +1106,23 @@ test_that("strata_bound and n_alloc agree on the same design", {
   for (spec in list(c(1, 1), c(1.8, 0.85), c(2.5, 0.7))) {
     deff <- spec[1L]
     resp_rate <- spec[2L]
-    sb <- strata_bound(x, n_strata = 4, cv = 0.05, method = "lh",
-                       deff = deff, resp_rate = resp_rate)
+    sb <- strata_bound(
+      x,
+      n_strata = 4,
+      cv = 0.05,
+      method = "lh",
+      deff = deff,
+      resp_rate = resp_rate
+    )
     continuous <- .strata_n_for_cv(
-      x, sb$boundaries, 0.05, "neyman", 0.5, rep(1, 4),
-      deff = deff, resp_rate = resp_rate
+      x,
+      sb$boundaries,
+      0.05,
+      "neyman",
+      0.5,
+      rep(1, 4),
+      deff = deff,
+      resp_rate = resp_rate
     )
     expect_equal(
       continuous,
@@ -792,8 +1140,14 @@ test_that("deff and resp_rate default to the identity", {
   expect_equal(base$cv, 0.0497897, tolerance = 1e-6)
   expect_equal(
     base$n,
-    strata_bound(x, n_strata = 4, cv = 0.05, method = "lh",
-                 deff = 1, resp_rate = 1)$n
+    strata_bound(
+      x,
+      n_strata = 4,
+      cv = 0.05,
+      method = "lh",
+      deff = 1,
+      resp_rate = 1
+    )$n
   )
 
   # A design effect raises the required sample; a response rate raises it
@@ -814,28 +1168,46 @@ test_that("a scalar deff leaves the boundaries where they were", {
   set.seed(3)
   x <- rlnorm(4000, 6, 1)
   plain <- strata_bound(x, n_strata = 4, cv = 0.05, method = "lh")$boundaries
-  scaled <- strata_bound(x, n_strata = 4, cv = 0.05, method = "lh",
-                         deff = 1.8, resp_rate = 0.85)$boundaries
+  scaled <- strata_bound(
+    x,
+    n_strata = 4,
+    cv = 0.05,
+    method = "lh",
+    deff = 1.8,
+    resp_rate = 0.85
+  )$boundaries
   expect_equal(scaled, plain, tolerance = 0.01)
 })
 
 test_that("strata_bound accepts a plan", {
   set.seed(3)
   x <- rlnorm(4000, 6, 1)
-  plan <- svyplan(deff = 1.8, resp_rate = 0.85, alloc = "power",
-                  alloc_q = 0.3)
+  plan <- svyplan(deff = 1.8, resp_rate = 0.85, alloc = "power", alloc_q = 0.3)
 
   from_plan <- strata_bound(x, n_strata = 4, cv = 0.05, plan = plan)
-  explicit <- strata_bound(x, n_strata = 4, cv = 0.05, deff = 1.8,
-                           resp_rate = 0.85, alloc = "power", alloc_q = 0.3)
+  explicit <- strata_bound(
+    x,
+    n_strata = 4,
+    cv = 0.05,
+    deff = 1.8,
+    resp_rate = 0.85,
+    alloc = "power",
+    alloc_q = 0.3
+  )
   expect_equal(from_plan$boundaries, explicit$boundaries)
   expect_equal(from_plan$n, explicit$n)
 
   # An explicit argument still wins.
   expect_equal(
     strata_bound(x, n_strata = 4, cv = 0.05, plan = plan, deff = 1)$n,
-    strata_bound(x, n_strata = 4, cv = 0.05, resp_rate = 0.85,
-                 alloc = "power", alloc_q = 0.3)$n
+    strata_bound(
+      x,
+      n_strata = 4,
+      cv = 0.05,
+      resp_rate = 0.85,
+      alloc = "power",
+      alloc_q = 0.3
+    )$n
   )
 
   # A scalar unit_cost is a design constant and passes through; a vector one
@@ -845,12 +1217,18 @@ test_that("strata_bound accepts a plan", {
     "svyplan_strata"
   )
   expect_error(
-    strata_bound(x, n_strata = 4, cv = 0.05,
-                 plan = svyplan(unit_cost = c(1, 2, 3, 4))),
+    strata_bound(
+      x,
+      n_strata = 4,
+      cv = 0.05,
+      plan = svyplan(unit_cost = c(1, 2, 3, 4))
+    ),
     "orders costs from the lowest to the highest stratum"
   )
-  expect_error(strata_bound(x, n_strata = 4, cv = 0.05, plan = "nope"),
-               "must be a svyplan object")
+  expect_error(
+    strata_bound(x, n_strata = 4, cv = 0.05, plan = "nope"),
+    "must be a svyplan object"
+  )
 })
 
 test_that("controls the chosen method cannot use are rejected", {
@@ -868,8 +1246,14 @@ test_that("controls the chosen method cannot use are rejected", {
     "'max_iter' applies only to method"
   )
   expect_s3_class(
-    strata_bound(x, n_strata = 3, n = 100, method = "kozak",
-                 n_restart = 5, max_iter = 50),
+    strata_bound(
+      x,
+      n_strata = 3,
+      n = 100,
+      method = "kozak",
+      n_restart = 5,
+      max_iter = 50
+    ),
     "svyplan_strata"
   )
   expect_s3_class(
@@ -897,9 +1281,12 @@ test_that("kozak enumerates a small problem and returns its exact optimum", {
   cv_of <- function(k) {
     g <- findInterval(x, xu[k], left.open = TRUE) + 1L
     N_h <- tabulate(g, 3L)
-    if (any(N_h < 2L)) return(Inf)
+    if (any(N_h < 2L)) {
+      return(Inf)
+    }
     fr <- data.frame(
-      stratum = 1:3, N = N_h,
+      stratum = 1:3,
+      N = N_h,
       sd = vapply(1:3, function(h) sd(x[g == h]), numeric(1L)),
       mean = vapply(1:3, function(h) mean(x[g == h]), numeric(1L))
     )
@@ -915,19 +1302,33 @@ test_that("kozak converges by its stopping rule and matches LH on a smooth frame
   set.seed(12345)
   x <- rlnorm(2000, 6, 1.2)
   set.seed(1)
-  kz <- strata_bound(x, n_strata = 4, cv = 0.05, method = "kozak",
-                     alloc = "proportional")
-  lh <- strata_bound(x, n_strata = 4, cv = 0.05, method = "lh",
-                     alloc = "proportional")
+  kz <- strata_bound(
+    x,
+    n_strata = 4,
+    cv = 0.05,
+    method = "kozak",
+    alloc = "proportional"
+  )
+  lh <- strata_bound(
+    x,
+    n_strata = 4,
+    cv = 0.05,
+    method = "lh",
+    alloc = "proportional"
+  )
   expect_true(kz$converged)
   expect_lte(kz$n, lh$n)
 })
 
 test_that("the half-population default below the stratum floor is refused", {
-  expect_error(strata_bound(1:6, 3, method = "cumrootf"),
-               "half the population, 3 units, below the minimum feasible 6")
-  expect_error(strata_bound((1:9)^2, 3, method = "geo"),
-               "half the population, 4.5 units")
+  expect_error(
+    strata_bound(1:6, 3, method = "cumrootf"),
+    "half the population, 3 units, below the minimum feasible 6"
+  )
+  expect_error(
+    strata_bound((1:9)^2, 3, method = "geo"),
+    "half the population, 4.5 units"
+  )
   expect_s3_class(strata_bound(1:12, 3, method = "cumrootf"), "svyplan_strata")
 })
 
@@ -949,21 +1350,32 @@ test_that("a sample larger than the population is refused before the search", {
 test_that("optimal boundaries with unequal unit costs minimize the cost", {
   cost_of <- function(x, bk, uc, cv) {
     g <- findInterval(x, c(-Inf, bk, Inf))
-    if (any(tabulate(g, 3) < 2)) return(Inf)
-    fr <- data.frame(stratum = 1:3, N = tabulate(g, 3),
-                     sd = vapply(1:3, function(h) sd(x[g == h]), 1),
-                     mean = vapply(1:3, function(h) mean(x[g == h]), 1),
-                     unit_cost = uc)
-    r <- tryCatch(n_alloc(fr, cv = cv, alloc = "optimal"),
-                  error = function(e) NULL)
+    if (any(tabulate(g, 3) < 2)) {
+      return(Inf)
+    }
+    fr <- data.frame(
+      stratum = 1:3,
+      N = tabulate(g, 3),
+      sd = vapply(1:3, function(h) sd(x[g == h]), 1),
+      mean = vapply(1:3, function(h) mean(x[g == h]), 1),
+      unit_cost = uc
+    )
+    r <- tryCatch(n_alloc(fr, cv = cv, alloc = "optimal"), error = function(e) {
+      NULL
+    })
     if (is.null(r)) Inf else sum(r$detail$n * uc)
   }
   uc <- c(1, 4, 16)
   for (seed in 1:2) {
     set.seed(seed)
     x <- rlnorm(1500, 4, 0.9)
-    sb <- strata_bound(x, n_strata = 3, cv = 0.03, alloc = "optimal",
-                       unit_cost = uc)
+    sb <- strata_bound(
+      x,
+      n_strata = 3,
+      cv = 0.03,
+      alloc = "optimal",
+      unit_cost = uc
+    )
     found <- cost_of(x, sb$strata$upper[1:2], uc, 0.03)
     qs <- quantile(x, seq(0.05, 0.95, by = 0.05))
     grid <- Inf
@@ -981,15 +1393,30 @@ test_that("a take-all stratum too variable for the target is named", {
   x <- rlnorm(3000, 4, 1)
   ta <- quantile(x, 0.99)
   expect_error(
-    strata_bound(x, n_strata = 4, cv = 0.009, take_all_above = ta,
-                 resp_rate = 0.3),
+    strata_bound(
+      x,
+      n_strata = 4,
+      cv = 0.009,
+      take_all_above = ta,
+      resp_rate = 0.3
+    ),
     "the take-all stratum alone gives cv"
   )
-  fit <- strata_bound(x, n_strata = 4, cv = 0.02, take_all_above = ta,
-                      resp_rate = 0.6)
+  fit <- strata_bound(
+    x,
+    n_strata = 4,
+    cv = 0.02,
+    take_all_above = ta,
+    resp_rate = 0.6
+  )
   st <- fit$strata
-  fr <- data.frame(stratum = seq_len(nrow(st)), N = st$N, sd = st$sd,
-                   mean = st$mean, take_all = st$take_all)
+  fr <- data.frame(
+    stratum = seq_len(nrow(st)),
+    N = st$N,
+    sd = st$sd,
+    mean = st$mean,
+    take_all = st$take_all
+  )
   expect_lte(prec_alloc(fr, n = st$n, resp_rate = 0.6)$cv, 0.02 + 1e-8)
 })
 
@@ -997,24 +1424,128 @@ test_that("a take-all stratum too variable for the target is named", {
 
 test_that("cumrootf keeps its cuts inside the data", {
   x1 <- c(rep(1, 5), 2:10, rep(89, 500), 90, 91, 92)
-  expect_error(suppressWarnings(strata_bound(x1, n_strata = 4,
-                                             method = "cumrootf",
-                                             take_all_above = 90)),
-               "at least two population units")
+  expect_error(
+    suppressWarnings(strata_bound(
+      x1,
+      n_strata = 4,
+      method = "cumrootf",
+      take_all_above = 90
+    )),
+    "at least two population units"
+  )
   x2 <- c(rep(1, 5), 2:10, rep(89, 500), 89.5, 89.6, 89.7, 91, 92)
-  expect_error(suppressWarnings(strata_bound(x2, n_strata = 4,
-                                             method = "cumrootf",
-                                             take_all_above = 89.5)),
-               "at least two population units")
-  s3 <- suppressWarnings(strata_bound(c(1:20, rep(89, 500)), n_strata = 3,
-                                      method = "cumrootf"))
+  expect_error(
+    suppressWarnings(strata_bound(
+      x2,
+      n_strata = 4,
+      method = "cumrootf",
+      take_all_above = 89.5
+    )),
+    "at least two population units"
+  )
+  s3 <- suppressWarnings(strata_bound(
+    c(1:20, rep(89, 500)),
+    n_strata = 3,
+    method = "cumrootf"
+  ))
   expect_equal(s3$boundaries, c(14.5, 54.5))
-  expect_lt(max(suppressWarnings(.strata_cumrootf(c(1:20, rep(89, 500)), 3))),
-            89)
+  expect_lt(
+    max(suppressWarnings(.strata_cumrootf(c(1:20, rep(89, 500)), 3))),
+    89
+  )
 })
 
 test_that("a cv target with a take-all stratum is refused at a zero mean", {
-  expect_error(strata_bound(c(-30, -10:10, 30), n_strata = 3, cv = 0.1,
-                            take_all_above = 30),
-               "undefined when 'x' has mean zero")
+  expect_error(
+    strata_bound(
+      c(-30, -10:10, 30),
+      n_strata = 3,
+      cv = 0.1,
+      take_all_above = 30
+    ),
+    "undefined when 'x' has mean zero"
+  )
+})
+
+## Fixed-n boundaries at a zero mean
+
+# Rung 1, shift invariance.
+test_that("fixed-n boundaries move with a shift of x, a zero mean included", {
+  set.seed(3)
+  big <- round(rnorm(200, 0, 10))
+  big <- big - mean(big)
+  cases <- list(
+    list(x = c(-5:-1, 1:5), n = 6, method = "lh", tab = NULL),
+    list(x = c(-5:-1, 1:5, 100, 200), n = 8, method = "lh", tab = 50),
+    list(x = big, n = 40, method = "lh", tab = NULL),
+    list(x = big, n = 40, method = "kozak", tab = NULL)
+  )
+  for (k in cases) {
+    at <- function(shift) {
+      strata_bound(
+        k$x + shift,
+        n_strata = 3,
+        n = k$n,
+        method = k$method,
+        take_all_above = if (!is.null(k$tab)) k$tab + shift
+      )
+    }
+    zero <- at(0)
+    moved <- at(1000)
+    expect_equal(
+      zero$boundaries + 1000,
+      moved$boundaries,
+      tolerance = 1e-9,
+      info = k$method
+    )
+    expect_identical(zero$strata$n, moved$strata$n)
+  }
+  expect_identical(mean(c(-5:-1, 1:5)), 0)
+})
+
+## Eligibility in the strata design
+
+# Rung 1, the variance with N * eligibility_rate in the correction.
+test_that("strata_bound() reads the eligible population as n_alloc() does", {
+  set.seed(7)
+  x <- rlnorm(500, 3, 0.8)
+  grid <- expand.grid(
+    deff = c(1, 1.6),
+    resp_rate = c(1, 0.7),
+    eligibility_rate = c(1, 0.6, 0.3)
+  )
+  for (i in seq_len(nrow(grid))) {
+    a <- as.list(grid[i, ])
+    sb <- do.call(strata_bound, c(list(x, n_strata = 4, cv = 0.05), a))
+    st <- sb$strata
+    v <- sum(
+      st$share^2 *
+        st$sd^2 *
+        a$deff /
+        (st$n * a$resp_rate * a$eligibility_rate) *
+        (1 - st$n * a$resp_rate / st$N)
+    )
+    expect_equal(sb$cv, sqrt(v) / mean(x), tolerance = 1e-10)
+    na <- do.call(n_alloc, c(list(st, cv = 0.05), a))
+    expect_identical(as.integer(na$detail$n_int), as.integer(st$n))
+    expect_equal(na$operational$cv, sb$cv, tolerance = 1e-10)
+  }
+})
+
+## The LH search on a skewed frame
+
+test_that("lh needs no more than cumrootf on skewed frames", {
+  seen <- character()
+  for (seed in c(1, 3, 5)) {
+    for (L in c(3, 5)) {
+      set.seed(seed)
+      x <- rlnorm(1000, 3, 1.5)
+      n_of <- function(m) {
+        strata_bound(x, n_strata = L, cv = 0.03, method = m)$n
+      }
+      expect_lte(n_of("lh"), n_of("cumrootf"))
+      seen <- c(seen, paste(seed, L))
+    }
+  }
+  expect_length(unique(seen), 6L)
 })

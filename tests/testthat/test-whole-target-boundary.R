@@ -8,9 +8,12 @@ meets <- function(cv, target) cv^2 <= target^2 * (1 + 1e-12)
 ## Two-phase designs
 
 twophase_frame <- data.frame(
-  stratum = letters[1:3], N = 6,
-  sd = c(0, 3, 1.5), mean = c(7, 12, 9),
-  unit_cost = c(4, 3, 3), resp_rate = c(1, 1, 0.8)
+  stratum = letters[1:3],
+  N = 6,
+  sd = c(0, 3, 1.5),
+  mean = c(7, 12, 9),
+  unit_cost = c(4, 3, 3),
+  resp_rate = c(1, 1, 0.8)
 )
 
 # Every whole two-phase design up to a phase-1 size of n1_max: phase 1 of n1
@@ -21,26 +24,44 @@ twophase_designs <- function(f, n1_max, resp_rate, N, phase1_cost) {
   rows <- list()
   for (n1 in seq_len(n1_max)) {
     cap <- floor(resp_rate * W * n1)
-    if (any(cap < 1)) next
+    if (any(cap < 1)) {
+      next
+    }
     grid <- as.matrix(expand.grid(lapply(cap, seq_len)))
     cv <- apply(grid, 1L, function(n_h) {
-      prec_twophase(transform(f, nu = n_h / (W * n1)), n_phase1 = n1, N = N,
-                    resp_rate = resp_rate, phase1_cost = phase1_cost)$cv
+      prec_twophase(
+        transform(f, nu = n_h / (W * n1)),
+        n_phase1 = n1,
+        N = N,
+        resp_rate = resp_rate,
+        phase1_cost = phase1_cost
+      )$cv
     })
     rows[[length(rows) + 1L]] <- data.frame(
-      n1 = n1, cost = phase1_cost * n1 + drop(grid %*% f$unit_cost), cv = cv
+      n1 = n1,
+      cost = phase1_cost * n1 + drop(grid %*% f$unit_cost),
+      cv = cv
     )
   }
   do.call(rbind, rows)
 }
 
 test_that("a two-phase target read back from prec_twophase() is met at its cost", {
-  known <- prec_twophase(transform(twophase_frame, nu = c(1, 3, 2) / 4),
-                         n_phase1 = 12, N = 18, resp_rate = 0.75,
-                         phase1_cost = 1)
+  known <- prec_twophase(
+    transform(twophase_frame, nu = c(1, 3, 2) / 4),
+    n_phase1 = 12,
+    N = 18,
+    resp_rate = 0.75,
+    phase1_cost = 1
+  )
   expect_equal(known$params$cost, 31)
-  fit <- n_twophase(twophase_frame, phase1_cost = 1, N = 18, cv = known$cv,
-                    resp_rate = 0.75)
+  fit <- n_twophase(
+    twophase_frame,
+    phase1_cost = 1,
+    N = 18,
+    cv = known$cv,
+    resp_rate = 0.75
+  )
   designs <- twophase_designs(twophase_frame, 18, 0.75, 18, 1)
   best <- min(designs$cost[meets(designs$cv, known$cv)])
   expect_equal(best, 31)
@@ -55,11 +76,19 @@ test_that("every attainable two-phase cv is met at the least cost", {
   seen <- character(0)
   for (i in picks) {
     target <- designs$cv[i]
-    fit <- n_twophase(twophase_frame, phase1_cost = 1, N = 18, cv = target,
-                      resp_rate = 0.75)
+    fit <- n_twophase(
+      twophase_frame,
+      phase1_cost = 1,
+      N = 18,
+      cv = target,
+      resp_rate = 0.75
+    )
     label <- sprintf("design %d", i)
-    expect_equal(fit$operational$cost,
-                 min(designs$cost[meets(designs$cv, target)]), label = label)
+    expect_equal(
+      fit$operational$cost,
+      min(designs$cost[meets(designs$cv, target)]),
+      label = label
+    )
     expect_true(meets(fit$operational$cv, target), label = label)
     seen <- c(seen, label)
   }
@@ -69,8 +98,10 @@ test_that("every attainable two-phase cv is met at the least cost", {
 ## Classic allocations
 
 alloc_frame <- data.frame(
-  stratum = c("a", "b", "c"), N = c(24, 31, 18),
-  sd = c(4.5, 9.1, 2.3), mean = c(31, 52, 44),
+  stratum = c("a", "b", "c"),
+  N = c(24, 31, 18),
+  sd = c(4.5, 9.1, 2.3),
+  mean = c(31, 52, 44),
   unit_cost = c(2, 5, 1)
 )
 
@@ -84,9 +115,11 @@ alloc_cv <- function(f, n) {
 
 test_that("the allocation variance matches prec_alloc() on the frame", {
   rows <- rbind(c(3, 5, 2), c(10, 17, 4), c(24, 31, 18), c(1, 1, 1))
-  expect_equal(alloc_cv(alloc_frame, rows),
-               apply(rows, 1L, function(n) prec_alloc(alloc_frame, n = n)$cv),
-               tolerance = 1e-12)
+  expect_equal(
+    alloc_cv(alloc_frame, rows),
+    apply(rows, 1L, function(n) prec_alloc(alloc_frame, n = n)$cv),
+    tolerance = 1e-12
+  )
 })
 
 test_that("an allocation's own cv as the target returns the least design", {
@@ -112,10 +145,14 @@ test_that("an allocation's own cv as the target returns the least design", {
 
 test_that("a two-stage allocation's own cv as the target costs no more", {
   fr <- data.frame(
-    stratum = c("North", "South"), N = c(40000, 60000),
-    sd = c(12, 15), mean = c(50, 60),
-    icc_1 = c(0.05, 0.08), var_ratio_1 = 1,
-    cost_1 = c(400, 550), cost_2 = c(45, 60)
+    stratum = c("North", "South"),
+    N = c(40000, 60000),
+    sd = c(12, 15),
+    mean = c(50, 60),
+    icc_1 = c(0.05, 0.08),
+    var_ratio_1 = 1,
+    cost_1 = c(400, 550),
+    cost_2 = c(45, 60)
   )
   seen <- character(0)
   for (alloc in c("neyman", "optimal")) {
@@ -126,14 +163,18 @@ test_that("a two-stage allocation's own cv as the target costs no more", {
       # The design that set the target meets it, so the least design costs
       # no more than it does.
       if (alloc == "neyman") {
-        expect_lte(sum(again$detail$n_int), sum(fit$detail$n_int),
-                   label = label)
+        expect_lte(
+          sum(again$detail$n_int),
+          sum(fit$detail$n_int),
+          label = label
+        )
       } else {
-        expect_lte(again$operational$cost, fit$operational$cost,
-                   label = label)
+        expect_lte(again$operational$cost, fit$operational$cost, label = label)
       }
-      expect_true(meets(again$operational$cv, fit$operational$cv),
-                  label = label)
+      expect_true(
+        meets(again$operational$cv, fit$operational$cv),
+        label = label
+      )
       seen <- c(seen, label)
     }
   }

@@ -350,12 +350,17 @@ n_alloc.default <- function(
   }
   .check_alloc_joint_args(list(...), "n_alloc_joint()")
   .check_unused_dots(...)
-  call_args <- mget(setdiff(names(formals(n_alloc.default)),
-                            c("frame", "...", "plan")), environment())
+  call_args <- mget(
+    setdiff(names(formals(n_alloc.default)), c("frame", "...", "plan")),
+    environment()
+  )
   .refuse_unnumbered_stage_columns(frame, "frame")
   .refuse_argument_beside_column(
-    frame, resp_rate = resp_rate, deff = deff,
-    eligibility_rate = eligibility_rate, eligible_per_unit = eligible_per_unit
+    frame,
+    resp_rate = resp_rate,
+    deff = deff,
+    eligibility_rate = eligibility_rate,
+    eligible_per_unit = eligible_per_unit
   )
   min_n_stratum <- .resolve_min_n_stratum(min_n_stratum, frame)
   fpc <- match.arg(fpc)
@@ -386,8 +391,11 @@ n_alloc.default <- function(
     }
   }
 
-  mode_count <- (!is.null(n)) + (!is.null(cv)) + (!is.null(moe)) +
-    (!is.null(rmoe)) + (!is.null(budget))
+  mode_count <- (!is.null(n)) +
+    (!is.null(cv)) +
+    (!is.null(moe)) +
+    (!is.null(rmoe)) +
+    (!is.null(budget))
   if (mode_count != 1L) {
     stop(
       "specify exactly one of 'n', 'cv', 'moe', 'rmoe', or 'budget'",
@@ -457,12 +465,17 @@ n_alloc.default <- function(
   ## A take-rule precheck does not stop a search over free takes, which
   ## may find a design at other takes.
   at_whole_takes <- !is.null(attr(frame, "svyplan_whole_takes"))
-  takes_first <- searched && alloc == "optimal" && isTRUE(prep$cluster) &&
-    (prep$stages %||% 2L) >= 3L && isTRUE(prep$has_stage_costs) &&
+  takes_first <- searched &&
+    alloc == "optimal" &&
+    isTRUE(prep$cluster) &&
+    (prep$stages %||% 2L) >= 3L &&
+    isTRUE(prep$has_stage_costs) &&
     any(!prep$takes_fixed_mat)
   take_rule_refusal <- NULL
   refuse <- function(msg) {
-    if (!takes_first) stop(msg, call. = FALSE)
+    if (!takes_first) {
+      stop(msg, call. = FALSE)
+    }
     take_rule_refusal <<- take_rule_refusal %||% msg
   }
   psu_cap <- NULL
@@ -537,8 +550,11 @@ n_alloc.default <- function(
       ifelse(prep$M_src %in% "N_1", floor(N_h + 1e-9), floor(M_h + 1e-9)),
       whole_cap
     )
-    whole_d <- vapply(seq_len(D), function(d) sum(whole_h[dom == d]),
-                      numeric(1))
+    whole_d <- vapply(
+      seq_len(D),
+      function(d) sum(whole_h[dom == d]),
+      numeric(1)
+    )
     over <- floors$floor > whole_d + tol
     if (any(over)) {
       stop(
@@ -567,9 +583,17 @@ n_alloc.default <- function(
     }
   }
 
-  a_h <- .alloc_weights(alloc, alloc_q, .alloc_scope_N(prep), S_h, cost_h,
-                         deff, resp_rate, mean_h = mean_h,
-                         alloc_measure = alloc_measure)
+  a_h <- .alloc_weights(
+    alloc,
+    alloc_q,
+    .alloc_scope_N(prep),
+    S_h,
+    cost_h,
+    deff,
+    resp_rate,
+    mean_h = mean_h,
+    alloc_measure = alloc_measure
+  )
   if (!is.finite(sum(a_h)) || sum(a_h) <= 0) {
     a_h <- .alloc_scope_N(prep)
   }
@@ -645,9 +669,18 @@ n_alloc.default <- function(
       }
     }
     domain_n_h <- .alloc_domain_minimum(
-      prep, a_h, m_h, M_h, cv, alpha, deff, resp_rate,
-      floor_d = if (!is.null(floors)) floor_d, tol = tol,
-      target_se = target_se, target_mode = target_mode
+      prep,
+      a_h,
+      m_h,
+      M_h,
+      cv,
+      alpha,
+      deff,
+      resp_rate,
+      floor_d = if (!is.null(floors)) floor_d,
+      tol = tol,
+      target_se = target_se,
+      target_mode = target_mode
     )
     target_total <- sum(domain_n_h)
   } else if (mode == "cv") {
@@ -751,8 +784,20 @@ n_alloc.default <- function(
 
   if (!is.null(take_rule_refusal)) {
     return(.alloc_takes_first(
-      frame, call_args, prep, alloc, mode, cv, budget, deff, resp_rate,
-      lo_i, hi_i, control, target_se, take_rule_refusal
+      frame,
+      call_args,
+      prep,
+      alloc,
+      mode,
+      cv,
+      budget,
+      deff,
+      resp_rate,
+      lo_i,
+      hi_i,
+      control,
+      target_se,
+      take_rule_refusal
     ))
   }
   n_h <- if (!is.null(domain_n_h)) {
@@ -814,8 +859,12 @@ n_alloc.default <- function(
     n_h = n_h,
     achieved = list(n = sum(n_h), cv = metrics$cv, cost = metrics$cost)
   )
-  if (!identical(eligibility_rate, 1)) params$eligibility_rate <- eligibility_rate
-  if (!identical(eligible_per_unit, 1)) params$eligible_per_unit <- eligible_per_unit
+  if (!identical(eligibility_rate, 1)) {
+    params$eligibility_rate <- eligibility_rate
+  }
+  if (!identical(eligible_per_unit, 1)) {
+    params$eligible_per_unit <- eligible_per_unit
+  }
   params[[target_mode]] <- switch(
     target_mode,
     n = n,
@@ -826,16 +875,20 @@ n_alloc.default <- function(
   )
   if (!is.null(floors)) {
     params$min_n_domain <- min_n_domain
-    total_d <- vapply(seq_along(floor_d), function(d) sum(n_h[dom == d]),
-                      numeric(1))
-    binds <- floors$floor > lo_d + tol & abs(total_d - floor_d) <= 1e-6 *
-      pmax(1, floor_d)
+    total_d <- vapply(
+      seq_along(floor_d),
+      function(d) sum(n_h[dom == d]),
+      numeric(1)
+    )
+    binds <- floors$floor > lo_d + tol &
+      abs(total_d - floor_d) <=
+        1e-6 *
+          pmax(1, floor_d)
     raised <- binds[dom] & !detail$.binding
     detail$.binding[raised] <- TRUE
     detail$.bound_source[raised] <- "min_n_domain"
     if (!is.null(domain_summary)) {
-      domain_summary$.min_n <- ifelse(floors$floor > 0, floors$floor,
-                                      NA_real_)
+      domain_summary$.min_n <- ifelse(floors$floor > 0, floors$floor, NA_real_)
       domain_summary$.floor_binding <- binds
     }
   }
@@ -877,7 +930,15 @@ n_alloc.default <- function(
   } else {
     if (searched) {
       whole <- .alloc_whole_element(
-        prep, alloc, mode, cv, budget, deff, resp_rate, lo_i, hi_i,
+        prep,
+        alloc,
+        mode,
+        cv,
+        budget,
+        deff,
+        resp_rate,
+        lo_i,
+        hi_i,
         max_nodes = .search_control(control)$max_nodes,
         gap = .search_control(control)$gap,
         target_se = target_se
@@ -897,8 +958,14 @@ n_alloc.default <- function(
         }
         idx <- prep$domain_idx[[d]]
         w <- .alloc_whole_element(
-          .alloc_prep_slice(prep, idx), alloc, mode, cv, budget,
-          .subset_h(deff, idx), .subset_h(resp_rate, idx), lo_i[idx],
+          .alloc_prep_slice(prep, idx),
+          alloc,
+          mode,
+          cv,
+          budget,
+          .subset_h(deff, idx),
+          .subset_h(resp_rate, idx),
+          lo_i[idx],
           hi_i[idx],
           max_nodes = .search_control(control)$max_nodes,
           gap = .search_control(control)$gap,
@@ -918,26 +985,37 @@ n_alloc.default <- function(
       a_hi <- floor(hi_i / step + 1e-9)
       need <- ceiling(floor_d - 1e-9)
       a <- .alloc_floor_repair(
-        round(detail$n_int / step), cont = n_h / step, unit = step,
-        lo = a_lo, hi = a_hi, dom = dom, need = need,
+        round(detail$n_int / step),
+        cont = n_h / step,
+        unit = step,
+        lo = a_lo,
+        hi = a_hi,
+        dom = dom,
+        need = need,
         keep = switch(mode, n = "total", budget = "budget", "none"),
-        total = total, cost_step = prep$cost_h * step, budget = budget
+        total = total,
+        cost_step = prep$cost_h * step,
+        budget = budget
       )
       if (identical(mode, "n") && sum(a * step) != total) {
         # whole steps larger than the excess cannot give it back one at a
         # time, so the total is reached by moving several strata together
-        closed <- .floor_close_total(a, step, a_lo, a_hi, dom, need, n_h,
-                                     total)
+        closed <- .floor_close_total(a, step, a_lo, a_hi, dom, need, n_h, total)
         if (length(closed) == 0L) {
           reached <- attr(closed, "totals", exact = TRUE)
           stop(
             sprintf(
-              "no allocation in steps of 'n_step' meets every 'min_n_domain' floor at the total %d. Within one step of each stratum's floored design, the nearest totals are %s",
+              "no allocation in %s meets every 'min_n_domain' floor at the total %d. Within one %s of each stratum's floored design, the nearest totals are %s",
+              if (all(step == 1)) "whole units" else "steps of 'n_step'",
               as.integer(total),
-              paste(c(
-                if (any(reached < total)) max(reached[reached < total]),
-                if (any(reached > total)) min(reached[reached > total])
-              ), collapse = " and ")
+              if (all(step == 1)) "unit" else "step",
+              paste(
+                c(
+                  if (any(reached < total)) max(reached[reached < total]),
+                  if (any(reached > total)) min(reached[reached > total])
+                ),
+                collapse = " and "
+              )
             ),
             call. = FALSE
           )
@@ -946,8 +1024,12 @@ n_alloc.default <- function(
       }
       repaired <- as.integer(a * step)
       if (!is.null(whole$domains)) {
-        whole$domains <- .whole_repaired(whole$domains, prep$domain_idx,
-                                         detail$n_int, repaired)
+        whole$domains <- .whole_repaired(
+          whole$domains,
+          prep$domain_idx,
+          detail$n_int,
+          repaired
+        )
       }
       detail$n_int <- repaired
     }
@@ -1015,8 +1097,13 @@ n_alloc.svyplan_prec <- function(
   p <- x$params
 
   frame <- p$frame
-  if (is.null(n) && is.null(cv) && is.null(moe) && is.null(rmoe) &&
-      is.null(budget)) {
+  if (
+    is.null(n) &&
+      is.null(cv) &&
+      is.null(moe) &&
+      is.null(rmoe) &&
+      is.null(budget)
+  ) {
     n <- p$achieved$n
     ## Resizing the same design keeps the takes its search chose.
     frame <- .alloc_frame_at_takes(frame, p$searched_takes)
@@ -1052,8 +1139,10 @@ n_alloc.svyplan_prec <- function(
   } else {
     "budget"
   }
-  if (.classic_searched(args$alloc, rebuilt, length(p$domain_cols) > 0L) ||
-      .domain_searched(args$alloc, rebuilt, length(p$domain_cols) > 0L)) {
+  if (
+    .classic_searched(args$alloc, rebuilt, length(p$domain_cols) > 0L) ||
+      .domain_searched(args$alloc, rebuilt, length(p$domain_cols) > 0L)
+  ) {
     args$control <- p[["control"]]
   }
   do.call(n_alloc.default, .roundtrip_args(args, list(...), n_alloc.default))
@@ -1316,9 +1405,13 @@ n_alloc.svyplan_prec <- function(
   if (is.logical(k) && all(is.na(k))) {
     k <- rep(NA_real_, H)
   }
-  if (!is.numeric(k) || any(!is.na(k) & (!is.finite(k) | k < 1 | k != trunc(k)))) {
-    stop("'n_step' must contain whole numbers >= 1, or NA for no step",
-         call. = FALSE)
+  if (
+    !is.numeric(k) || any(!is.na(k) & (!is.finite(k) | k < 1 | k != trunc(k)))
+  ) {
+    stop(
+      "'n_step' must contain whole numbers >= 1, or NA for no step",
+      call. = FALSE
+    )
   }
   k[is.na(k) | take_all] <- 1
   as.integer(k)
@@ -1362,7 +1455,9 @@ n_alloc.svyplan_prec <- function(
     logical(1)
   )
   labels <- setdiff(names(frame)[is_label], c("stratum", "take_all", "n_step"))
-  if (length(labels) == 0L) return(list(detail = detail, keys = NULL))
+  if (length(labels) == 0L) {
+    return(list(detail = detail, keys = NULL))
+  }
   clash <- intersect(labels, names(detail))
   if (length(clash) > 0L) {
     stop(
@@ -1380,7 +1475,9 @@ n_alloc.svyplan_prec <- function(
   rownames(carried) <- NULL
   at <- match("stratum", names(detail))
   detail <- cbind(
-    detail[seq_len(at)], carried, detail[-seq_len(at)]
+    detail[seq_len(at)],
+    carried,
+    detail[-seq_len(at)]
   )
   keys <- if (anyDuplicated(carried) == 0L) labels else NULL
   list(detail = detail, keys = keys)
@@ -1417,12 +1514,6 @@ n_alloc.svyplan_prec <- function(
 }
 
 #' Multi-stage-within-strata transformation (arbitrary S >= 2 stages)
-#'
-#' When the frame carries numbered `icc_1` (and `icc_2`, ..., `icc_{S-1}`)
-#' columns, the stratified S-stage variance model reduces to the element model
-#' with an inflated stratum SD, S_h * sqrt(inflation_h), an effective FPC
-#' population N_fpc_h, and (with stage costs) an effective per-element cost.
-#' Downstream allocation, constraints, and metrics then apply unchanged.
 #' @keywords internal
 #' @noRd
 .alloc_cluster_prep <- function(prep, frame, unit_cost, fpc = "unit") {
@@ -1508,7 +1599,10 @@ n_alloc.svyplan_prec <- function(
     col <- paste0("icc_", s)
     v <- frame[[col]]
     if (!is.numeric(v) || anyNA(v) || any(!is.finite(v))) {
-      stop(sprintf("'%s' must contain finite numeric values", col), call. = FALSE)
+      stop(
+        sprintf("'%s' must contain finite numeric values", col),
+        call. = FALSE
+      )
     }
     .check_cluster_icc_open(v, context = "n_alloc()")
     icc_mat[, s] <- as.numeric(v)
@@ -1596,7 +1690,9 @@ n_alloc.svyplan_prec <- function(
     N_stages_mat <- matrix(NA_real_, nrow = H, ncol = S - 1L)
     for (s in seq_len(S - 1L)) {
       col <- N_cols[s]
-      if (!col %in% nms) next
+      if (!col %in% nms) {
+        next
+      }
       nv <- frame[[col]]
       if (
         !is.numeric(nv) ||
@@ -1606,7 +1702,10 @@ n_alloc.svyplan_prec <- function(
           any(abs(nv - round(nv)) > 1e-8)
       ) {
         stop(
-          sprintf("'%s' must contain positive whole numbers, one per stratum", col),
+          sprintf(
+            "'%s' must contain positive whole numbers, one per stratum",
+            col
+          ),
           call. = FALSE
         )
       }
@@ -1630,7 +1729,10 @@ n_alloc.svyplan_prec <- function(
     }
     if (any(prev > prep$N_h + 1e-8)) {
       stop(
-        sprintf("'%s' must not exceed the ultimate-unit population 'N'", prev_name),
+        sprintf(
+          "'%s' must not exceed the ultimate-unit population 'N'",
+          prev_name
+        ),
         call. = FALSE
       )
     }
@@ -1663,24 +1765,32 @@ n_alloc.svyplan_prec <- function(
   }
   stage_resp_mat[, S] <- prep$resp_rate_h
 
-  if (!is.null(N_stages_mat)) {
-    for (h in which(apply(takes_fixed_mat, 1L, any))) {
-      caps <- .stage_caps_of(prep$N_h[h], N_stages_mat, h, S)
-      t <- takes_mat[h, ]
-      over <- which(takes_fixed_mat[h, ] & ifelse(
-        t == round(t), t > .whole_caps(caps), t > caps * (1 + 1e-12)
-      ))
-      if (length(over)) {
-        s <- over[1L]
-        stop(
-          sprintf(
-            "take_%d = %s in stratum '%s' exceeds the %s units per parent unit at that stage",
-            s + 1L, format(takes_mat[h, s], digits = 15, scientific = FALSE),
-            prep$stratum[h], format(caps[s], digits = 15, scientific = FALSE)
-          ),
-          call. = FALSE
+  .check_stage_take_caps(
+    takes_mat,
+    takes_fixed_mat,
+    prep$N_h,
+    N_stages_mat,
+    prep$stratum
+  )
+
+  for (h in which(apply(takes_fixed_mat, 1L, any))) {
+    for (s in which(takes_fixed_mat[h, ])) {
+      rate_name <- if (s + 1L < S) {
+        sprintf("resp_rate_%d", s + 1L)
+      } else {
+        .rate_product_name(
+          prep$resp_given_h[h],
+          prep$eligibility_h[h],
+          prep$eligible_per_unit_h[h]
         )
       }
+      .check_expected_take(
+        takes_mat[h, s],
+        stage_resp_mat[h, s + 1L],
+        sprintf("take_%d", s + 1L),
+        rate_name,
+        sprintf(" in stratum '%s'", prep$stratum[h])
+      )
     }
   }
 
@@ -1698,9 +1808,15 @@ n_alloc.svyplan_prec <- function(
         call. = FALSE
       )
     }
-    .cluster_take_room(prep$stratum, prep$N_h, N_stages_mat,
-                       stage_resp_mat[, -1L, drop = FALSE], takes_fixed_mat,
-                       need_opt_row, fpc)
+    .cluster_take_room(
+      prep$stratum,
+      prep$N_h,
+      N_stages_mat,
+      stage_resp_mat[, -1L, drop = FALSE],
+      takes_fixed_mat,
+      need_opt_row,
+      fpc
+    )
     clamped <- matrix(FALSE, nrow = H, ncol = S - 1L)
     if (S == 2L) {
       open_take <- .cluster_free_take(
@@ -1742,9 +1858,17 @@ n_alloc.svyplan_prec <- function(
           takes_mat[h, ],
           ifelse(is.finite(cap_h), cap_h, Inf)
         )
-        takes_mat[h, ] <- .stage_min_gh(alpha_h, cost_mat[h, ], lo_h, hi_h)$takes
+        takes_mat[h, ] <- .stage_min_gh(
+          alpha_h,
+          cost_mat[h, ],
+          lo_h,
+          hi_h
+        )$takes
         open_h <- .stage_min_gh(
-          alpha_h, cost_mat[h, ], ifelse(fixed_h, takes_mat[h, ], 1e-9), hi_h
+          alpha_h,
+          cost_mat[h, ],
+          ifelse(fixed_h, takes_mat[h, ], 1e-9),
+          hi_h
         )$takes
         clamped[h, ] <- !fixed_h & open_h < floor_h - 1e-9
       }
@@ -1771,8 +1895,11 @@ n_alloc.svyplan_prec <- function(
       sprintf(
         "%s exceeds %s for: %s",
         if (S == 2L) "'take_2'" else "product of stage takes",
-        if (is.null(N_1_h)) "the stratum population" else
-          "the units one PSU holds while every other PSU holds one",
+        if (is.null(N_1_h)) {
+          "the stratum population"
+        } else {
+          "the units one PSU holds while every other PSU holds one"
+        },
         paste(prep$stratum[too_big & all_fixed_row], collapse = ", ")
       ),
       call. = FALSE
@@ -1787,23 +1914,33 @@ n_alloc.svyplan_prec <- function(
         stop(
           sprintf(
             "the fixed takes of stratum '%s' with one expected response at its free stages need %g units per PSU, more than %s (%g)",
-            prep$stratum[h], fixed_prod * prod(floor_s),
-            if (is.null(N_1_h)) "the stratum population" else
-              "one PSU holds while every other PSU holds one",
+            prep$stratum[h],
+            fixed_prod * prod(floor_s),
+            if (is.null(N_1_h)) {
+              "the stratum population"
+            } else {
+              "one PSU holds while every other PSU holds one"
+            },
             unit_max[h]
           ),
           call. = FALSE
         )
       }
-      takes_mat[h, free_s] <- .clamp_takes(takes_mat[h, free_s], floor_s,
-                                           unit_max[h] / fixed_prod)
+      takes_mat[h, free_s] <- .clamp_takes(
+        takes_mat[h, free_s],
+        floor_s,
+        unit_max[h] / fixed_prod
+      )
     }
     warning(
       sprintf(
         "cost-optimal %s %s",
         if (S == 2L) "'take_2' exceeds" else "stage takes exceed",
-        if (is.null(N_1_h)) "the stratum population, clamped to 'N'" else
+        if (is.null(N_1_h)) {
+          "the stratum population, clamped to 'N'"
+        } else {
           "the units one PSU holds while every other PSU holds one, clamped to N - N_1 + 1"
+        }
       ),
       call. = FALSE
     )
@@ -1841,17 +1978,18 @@ n_alloc.svyplan_prec <- function(
 
 #' The cost-optimal free take of a two-stage stratum
 #'
-#' Minimizing cost times variance gives
-#' `sqrt(cost_1 (1 - icc_1) / (cost_2 r D))`, with `D = icc_1` when no stage
-#' correction applies. Under `fpc = "stage"` the within-PSU fraction
-#' `take * r / M` lowers the between-PSU term to `D = icc_1 - (1 - icc_1) / M`.
-#' When that is not positive, a further unit inside a PSU always buys more
-#' precision than a further PSU, so the take is the whole PSU, `cap`, which
-#' is `M` unless the take counts other units than `M` does.
+#' When `D` is not positive the take is the whole PSU, `cap`, because a further
+#' unit inside a PSU then always buys more precision.
 #' @keywords internal
 #' @noRd
-.cluster_free_take <- function(cost_1, cost_2, icc, resp_rate, M = NULL,
-                               cap = M) {
+.cluster_free_take <- function(
+  cost_1,
+  cost_2,
+  icc,
+  resp_rate,
+  M = NULL,
+  cap = M
+) {
   if (is.null(M)) {
     take <- sqrt(cost_1 / cost_2 * (1 - icc) / (icc * resp_rate))
     return(if (is.null(cap)) take else pmin(take, cap))
@@ -1862,7 +2000,9 @@ n_alloc.svyplan_prec <- function(
   take[inner] <- pmin(
     take[inner],
     sqrt(
-      cost_1[inner] / cost_2[inner] * (1 - icc[inner]) /
+      cost_1[inner] /
+        cost_2[inner] *
+        (1 - icc[inner]) /
         (D[inner] * resp_rate[inner])
     )
   )
@@ -1872,8 +2012,12 @@ n_alloc.svyplan_prec <- function(
 #' One stratum's S-stage inflation and PSU cost at a take vector
 #' @keywords internal
 #' @noRd
-.cluster_stage_row <- function(prep, h, t_h,
-                               scope_N_h = .alloc_scope_N(prep)[h]) {
+.cluster_stage_row <- function(
+  prep,
+  h,
+  t_h,
+  scope_N_h = .alloc_scope_N(prep)[h]
+) {
   S <- prep$stages
   r_h <- prep$stage_resp_mat[h, ]
   eff_t <- t_h * r_h[2L:S]
@@ -1894,7 +2038,8 @@ n_alloc.svyplan_prec <- function(
     }
   }
   list(
-    inflation = R_h[1L] * Q[1L] +
+    inflation = R_h[1L] *
+      Q[1L] +
       sum((1 - f_stage[2L:S]) * R_h[2L:S] * Q[2L:S]),
     psu_cost = if (isTRUE(prep$has_stage_costs)) {
       sum(prep$cost_mat[h, ] * c(1, cumprod(t_h)))
@@ -2017,7 +2162,8 @@ n_alloc.svyplan_prec <- function(
     stop(
       sprintf(
         "stratum '%s' needs %g units per PSU, outside what its stage sizes and response floors allow",
-        prep$stratum[h], per_psu
+        prep$stratum[h],
+        per_psu
       ),
       call. = FALSE
     )
@@ -2050,13 +2196,19 @@ n_alloc.svyplan_prec <- function(
         pair <- u[i] + u[j]
         a <- max(lo[i], pair - hi[j])
         b <- min(hi[i], pair - lo[j])
-        if (!(a < b)) next
-        o <- stats::optimize(function(x) {
-          v <- u
-          v[i] <- x
-          v[j] <- pair - x
-          value(v)
-        }, c(a, b), tol = 1e-10)
+        if (!(a < b)) {
+          next
+        }
+        o <- stats::optimize(
+          function(x) {
+            v <- u
+            v[i] <- x
+            v[j] <- pair - x
+            value(v)
+          },
+          c(a, b),
+          tol = 1e-10
+        )
         u[i] <- o$minimum
         u[j] <- pair - o$minimum
       }
@@ -2079,7 +2231,9 @@ n_alloc.svyplan_prec <- function(
 #' @noRd
 .stage_caps_of <- function(N_h, N_st, h, S) {
   caps <- rep(Inf, S - 1L)
-  if (is.null(N_st)) return(caps)
+  if (is.null(N_st)) {
+    return(caps)
+  }
   for (s in 2L:S) {
     upper <- if (s < S) N_st[h, s] else N_h
     if (!is.na(upper) && !is.na(N_st[h, s - 1L])) {
@@ -2087,6 +2241,44 @@ n_alloc.svyplan_prec <- function(
     }
   }
   caps
+}
+
+#' Refuse a fixed take above the units of its parent unit
+#'
+#' `takes` and `fixed` are H x (S - 1), and `N_st` may be `NULL`.
+#' @keywords internal
+#' @noRd
+.check_stage_take_caps <- function(takes, fixed, N_h, N_st, stratum) {
+  if (is.null(N_st)) {
+    return(invisible(TRUE))
+  }
+  S <- ncol(takes) + 1L
+  for (h in which(apply(fixed, 1L, any))) {
+    caps <- .stage_caps_of(N_h[h], N_st, h, S)
+    t <- takes[h, ]
+    over <- which(
+      fixed[h, ] &
+        ifelse(
+          t == round(t),
+          t > .whole_caps(caps),
+          t > caps * (1 + 1e-12)
+        )
+    )
+    if (length(over)) {
+      s <- over[1L]
+      stop(
+        sprintf(
+          "take_%d = %s in stratum '%s' exceeds the %s units per parent unit at that stage",
+          s + 1L,
+          format(takes[h, s], digits = 15, scientific = FALSE),
+          stratum[h],
+          format(caps[s], digits = 15, scientific = FALSE)
+        ),
+        call. = FALSE
+      )
+    }
+  }
+  invisible(TRUE)
 }
 
 #' The whole take a ratio of stage sizes admits, exact for whole sizes below 2^53
@@ -2100,7 +2292,9 @@ n_alloc.svyplan_prec <- function(
 #' @keywords internal
 #' @noRd
 .psu_room <- function(N, N_1, P) {
-  if (is.null(N_1)) return(rep(Inf, length(P)))
+  if (is.null(N_1)) {
+    return(rep(Inf, length(P)))
+  }
   uncapped <- !(P > 1 + 1e-12) | !is.finite(P) | !is.finite(N_1)
   spare <- floor(N) - N_1
   step <- P - 1
@@ -2133,7 +2327,9 @@ n_alloc.svyplan_prec <- function(
     rest <- goal / prod(floor_s[low])
     t[!low] <- t[!low] * (rest / prod(t[!low]))^(1 / sum(!low))
     under <- !low & t < floor_s
-    if (!any(under)) break
+    if (!any(under)) {
+      break
+    }
     low <- low | under
     t[low] <- floor_s[low]
     if (all(low)) break
@@ -2166,11 +2362,14 @@ n_alloc.svyplan_prec <- function(
     P_hi <- prod(ifelse(free, caps, t))
     P <- min(max(prep$N_h[h] / N_1, P_lo), P_hi)
     a <- N_1
-    if (is.finite(P) && P > 1) a <- min(a, (prep$N_h[h] - N_1) / (P - 1))
+    if (is.finite(P) && P > 1) {
+      a <- min(a, (prep$N_h[h] - N_1) / (P - 1))
+    }
     cont[h] <- if (is.finite(P)) a * P else prep$N_h[h]
     fixed_w <- .cluster_round_takes(t, caps)
     whole[h] <- .ms_whole_capacity(
-      prep$N_h[h], N_1,
+      prep$N_h[h],
+      N_1,
       ifelse(free, floor_int[h, ], fixed_w),
       ifelse(free, .whole_caps(caps), fixed_w)
     )
@@ -2185,12 +2384,16 @@ n_alloc.svyplan_prec <- function(
   A <- floor(N_1 + 1e-9)
   D <- N - A
   fit <- function(P) min(A, .psu_room(N, N_1, P))
-  if (any(lo_s > hi_s) || fit(prod(lo_s)) < 1) return(0)
+  if (any(lo_s > hi_s) || fit(prod(lo_s)) < 1) {
+    return(0)
+  }
   for (k in seq_along(lo_s)) {
     hi_s[k] <- min(hi_s[k], floor((D + 2) / prod(lo_s[-k])))
   }
   P_top <- prod(hi_s)
-  if (fit(P_top) >= A) return(A * P_top)
+  if (fit(P_top) >= A) {
+    return(A * P_top)
+  }
   ## Largest a * F * b over b in [L, U]: the best b falls as a grows, so
   ## each step jumps to the last PSU count that can use it.
   line <- function(F, L, U) {
@@ -2198,9 +2401,15 @@ n_alloc.svyplan_prec <- function(
     a <- 1
     while (a <= A) {
       b <- min(U, floor((floor(D / a + 1e-9) + 1) / F))
-      while (b >= L && fit(F * b) < a) b <- b - 1
-      while (b + 1 <= U && fit(F * (b + 1)) >= a) b <- b + 1
-      if (b < L) break
+      while (b >= L && fit(F * b) < a) {
+        b <- b - 1
+      }
+      while (b + 1 <= U && fit(F * (b + 1)) >= a) {
+        b <- b + 1
+      }
+      if (b < L) {
+        break
+      }
       last <- fit(F * b)
       best <- max(best, last * F * b)
       a <- last + 1
@@ -2209,7 +2418,9 @@ n_alloc.svyplan_prec <- function(
   }
   leaf <- function(lo, hi) {
     v <- which(lo < hi)
-    if (length(v) == 0L) return(fit(prod(lo)) * prod(lo))
+    if (length(v) == 0L) {
+      return(fit(prod(lo)) * prod(lo))
+    }
     line(prod(lo[-v]), lo[v], hi[v])
   }
   bound <- function(lo, hi) line(1, prod(lo), min(prod(hi), D + 2))
@@ -2228,7 +2439,9 @@ n_alloc.svyplan_prec <- function(
   while (length(open)) {
     box <- open[[length(open)]]
     open[[length(open)]] <- NULL
-    if (bound(box$lo, box$hi) <= best) next
+    if (bound(box$lo, box$hi) <= best) {
+      next
+    }
     v <- which(box$lo < box$hi)
     if (length(v) <= 1L) {
       best <- max(best, leaf(box$lo, box$hi))
@@ -2277,7 +2490,9 @@ n_alloc.svyplan_prec <- function(
 #' @keywords internal
 #' @noRd
 .alloc_frame_at_takes <- function(frame, takes) {
-  for (col in colnames(takes)) frame[[col]] <- takes[, col]
+  for (col in colnames(takes)) {
+    frame[[col]] <- takes[, col]
+  }
   frame
 }
 
@@ -2325,11 +2540,8 @@ n_alloc.svyplan_prec <- function(
 
 #' Explain an upper-bound failure in the language of what caused it
 #'
-#' A total, budget, or CV target the allocation cannot reach may be blocked by
-#' the population, or by the PSU universe well below it. The second is not a
-#' claim that the precision is impossible: this path keeps a between-PSU term
-#' even when every PSU is taken, so a finite-population first stage could
-#' reach targets the with-replacement approximation reports as out of range.
+#' A PSU-universe block is not a claim that the precision is impossible, as this
+#' path keeps a between-PSU term even when every PSU is taken.
 #' @keywords internal
 #' @noRd
 .alloc_psu_bound_note <- function(prep) {
@@ -2477,7 +2689,9 @@ n_alloc.svyplan_prec <- function(
 #' @keywords internal
 #' @noRd
 .alloc_warn_psu_room <- function(prep, detail) {
-  if (!anyNA(prep$N_stages_mat)) return(invisible(NULL))
+  if (!anyNA(prep$N_stages_mat)) {
+    return(invisible(NULL))
+  }
   room <- prep$N_h - prep$N_psu_h + detail$n_1
   affected <- detail$n_1 < prep$N_psu_h - 1e-9 & detail$n > room * (1 + 1e-9)
   if (any(affected)) {
@@ -2514,18 +2728,24 @@ n_alloc.svyplan_prec <- function(
   if (all(is.na(S_h))) {
     na_h <- rep(NA_real_, length(n_h))
     return(list(
-      se = NA_real_, moe = NA_real_, cv = NA_real_,
-      cost = sum(n_h * cost_h), rmoe = NA_real_, term = na_h,
-      se_h = na_h, moe_h = na_h, cv_h = na_h, rmoe_h = na_h, share_h = na_h
+      se = NA_real_,
+      moe = NA_real_,
+      cv = NA_real_,
+      cost = sum(n_h * cost_h),
+      rmoe = NA_real_,
+      term = na_h,
+      se_h = na_h,
+      moe_h = na_h,
+      cv_h = na_h,
+      rmoe_h = na_h,
+      share_h = na_h
     ))
   }
 
   term <- numeric(length(n_h))
   good <- n_eff > 0
-  # N_fpc is the population the correction divides by, which is the stratum
-  # population unless a cluster allocation has folded a first-stage
-  # correction into it. N_pop is the population in scope, N_h * e_h, which
-  # the weights read. Bounds read the frame count N_h.
+  # N_fpc can carry a folded first-stage correction. N_pop = N_h * e_h feeds
+  # the weights, and bounds read the frame count N_h.
   fpc <- pmax(0, 1 - n_net / (N_fpc %||% N_pop))
   term[good] <- W_h[good]^2 * S_h[good]^2 * fpc[good] / n_eff[good]
 
@@ -2624,8 +2844,10 @@ n_alloc.svyplan_prec <- function(
       budget,
       lo_i,
       hi_i,
-      (.alloc_scope_N(prep) / sum(.alloc_scope_N(prep)))^2 * prep$S_h^2 *
-        rep_len(deff, length(n_h)) / rep_len(resp_rate, length(n_h)),
+      (.alloc_scope_N(prep) / sum(.alloc_scope_N(prep)))^2 *
+        prep$S_h^2 *
+        rep_len(deff, length(n_h)) /
+        rep_len(resp_rate, length(n_h)),
       step = step
     ),
     if (stepped) {
@@ -2693,22 +2915,20 @@ n_alloc.svyplan_prec <- function(
 }
 
 #' Integerize a budget-mode allocation without exceeding the budget
-#'
-#' Floors the continuous allocation (respecting integer lower bounds),
-#' then greedily adds units where the variance reduction per unit cost
-#' is largest while the budget allows. `a_h` is each stratum's variance
-#' coefficient, `W_h^2 S_h^2 deff_h / resp_rate_h`, the term the reported
-#' variance divides by `n_h`.
 #' @keywords internal
 #' @noRd
-.round_within_budget <- function(n_h, cost_h, budget, lower, upper, a_h,
-                                step = 1L) {
+.round_within_budget <- function(
+  n_h,
+  cost_h,
+  budget,
+  lower,
+  upper,
+  a_h,
+  step = 1L
+) {
   step <- rep_len(as.integer(step), length(n_h))
-  n_int <- pmin(pmax(as.integer(step * floor(n_h / step + 1e-9)), lower),
-                upper)
-  # The variance change of moving stratum h from n to n + its step. A
-  # stratum without variance gains and loses nothing, and one left empty
-  # with variance is infinitely worse, so no 0 * Inf reaches the comparison.
+  n_int <- pmin(pmax(as.integer(step * floor(n_h / step + 1e-9)), lower), upper)
+  # The two guards keep 0 * Inf out of the comparison.
   change <- function(h, n) {
     out <- a_h[h] * (1 / n - 1 / (n + step[h]))
     out[a_h[h] == 0] <- 0
@@ -2717,9 +2937,8 @@ n_alloc.svyplan_prec <- function(
   }
   step_cost <- cost_h * step
   room <- .budget_room(budget, sum(lower * cost_h))
-  # Lifting a stratum to its whole lower bound can spend more than the
-  # floors elsewhere save. The caller checked that the bounds alone fit, so
-  # trimming above them always comes back inside the budget.
+  # The caller checked that the bounds alone fit, so this trim always ends
+  # inside the budget.
   while (sum(n_int * cost_h) > room) {
     can <- which(n_int > lower)
     loss <- change(can, n_int[can] - step[can]) / step_cost[can]
@@ -2760,10 +2979,13 @@ n_alloc.svyplan_prec <- function(
       sprintf(
         "no allocation in steps of 'n_step' reaches the total %d. Within one step of each stratum's share, the nearest totals are %s",
         total,
-        paste(c(
-          if (length(below)) max(below),
-          if (length(above)) min(above)
-        ), collapse = " and ")
+        paste(
+          c(
+            if (length(below)) max(below),
+            if (length(above)) min(above)
+          ),
+          collapse = " and "
+        )
       ),
       call. = FALSE
     )
@@ -2779,7 +3001,9 @@ n_alloc.svyplan_prec <- function(
   out <- lapply(prep, function(v) {
     if (is.matrix(v) && nrow(v) == H) {
       v[idx, , drop = FALSE]
-    } else if (is.atomic(v) && !is.null(v) && length(v) == H && is.null(dim(v))) {
+    } else if (
+      is.atomic(v) && !is.null(v) && length(v) == H && is.null(dim(v))
+    ) {
       v[idx]
     } else {
       v
@@ -2814,27 +3038,29 @@ n_alloc.svyplan_prec <- function(
 .classic_searched <- function(alloc, mode, domains) {
   !domains &&
     ((mode == "cv" && alloc %in% c("optimal", "neyman")) ||
-       (mode == "budget" && alloc == "optimal"))
+      (mode == "budget" && alloc == "optimal"))
 }
 
 #' The whole allocation of a classic cv or budget mode, by exact search
 #'
-#' A stratum's variance term is `a_h / n_h - c_h`, with
-#' `a_h = W_h^2 S_h^2 deff_h / resp_h` and `c_h = W_h^2 S_h^2 deff_h / N_h`,
-#' so a cv target is one column. It is measured from the upper bounds `hi`,
-#' `sum_h a_h (1 / n_h - 1 / hi_h) <= (cv ybar)^2 - V(hi)`, so a census
-#' loads exactly zero however small the target. A plan meets the target
-#' when its variance is within a relative 1e-12 of it, a matter of rounding,
-#' so the design whose cv was read back as the target is attainable.
-#' `"optimal"` minimizes cost and `"neyman"` the sample. Under a budget `"optimal"`
-#' minimizes the variance, with cost over the budget as the column. A
-#' stratum without variance takes its lower bound. Returns the whole sizes,
-#' the search's status and its record.
+#' The cv column is measured from the upper bounds so a census loads zero, and
+#' the 1e-12 acceptance keeps a cv read back from a design attainable.
 #' @keywords internal
 #' @noRd
-.alloc_whole_element <- function(prep, alloc, mode, cv, budget, deff,
-                                 resp_rate, lo_i, hi_i, max_nodes, gap = 0,
-                                 target_se = NULL) {
+.alloc_whole_element <- function(
+  prep,
+  alloc,
+  mode,
+  cv,
+  budget,
+  deff,
+  resp_rate,
+  lo_i,
+  hi_i,
+  max_nodes,
+  gap = 0,
+  target_se = NULL
+) {
   H <- length(prep$N_h)
   W <- .alloc_scope_N(prep) / sum(.alloc_scope_N(prep))
   S2 <- W^2 * prep$S_h^2 * rep_len(deff, H)
@@ -2851,10 +3077,19 @@ n_alloc.svyplan_prec <- function(
   hi <- hi_i[on] / k
   if (!any(on)) {
     value <- if (mode == "cv") sum(cost * n) else 0
-    r <- list(value = value, bound = value, status = "optimal", nodes = 0,
-              states = 0, kept = 0)
-    return(list(n_int = as.integer(n), status = r$status,
-                search = .whole_record(r, "whole units", max_nodes)))
+    r <- list(
+      value = value,
+      bound = value,
+      status = "optimal",
+      nodes = 0,
+      states = 0,
+      kept = 0
+    )
+    return(list(
+      n_int = as.integer(n),
+      status = r$status,
+      search = .whole_record(r, "whole units", max_nodes)
+    ))
   }
   if (mode == "cv") {
     se_goal <- if (!is.null(target_se)) {
@@ -2865,86 +3100,106 @@ n_alloc.svyplan_prec <- function(
     room <- se_goal^2 - sum(a[on] / hi_i[on] - c0[on])
     # Within rounding of the target, the upper bounds meet it.
     if (room < -1e-12 * se_goal^2) {
-      stop(sprintf(
-        "target precision is unattainable with whole units under current constraints%s",
-        .alloc_psu_bound_note(prep)
-      ), call. = FALSE)
+      stop(
+        sprintf(
+          "target precision is unattainable with whole units under current constraints%s",
+          .alloc_psu_bound_note(prep)
+        ),
+        call. = FALSE
+      )
     }
     if (room <= 0) {
       n[on] <- hi_i[on]
-      r <- list(value = sum(cost * n), bound = sum(cost * n),
-                status = "optimal", nodes = 0, states = 0, kept = 0)
-      return(list(n_int = as.integer(n), status = r$status,
-                  search = .whole_record(r, "whole units", max_nodes)))
+      r <- list(
+        value = sum(cost * n),
+        bound = sum(cost * n),
+        status = "optimal",
+        nodes = 0,
+        states = 0,
+        kept = 0
+      )
+      return(list(
+        n_int = as.integer(n),
+        status = r$status,
+        search = .whole_record(r, "whole units", max_nodes)
+      ))
     }
     # Measured from the upper bounds, so a census loads exactly zero however
     # small the target.
     g2 <- a[on] / k / room * .whole_target_scale()
     q <- .whole_problem(cost[on] * k, 0, 0, g2, lo, hi, g0 = -(g2 / hi))
-    r <- .whole_search(q, grain = .menu_grain(cost[on] * k),
-                       max_nodes = max_nodes, gap = gap)
+    r <- .whole_search(
+      q,
+      grain = .menu_grain(cost[on] * k),
+      max_nodes = max_nodes,
+      gap = gap
+    )
     offset <- sum(cost[!on] * n[!on])
   } else {
     fixed <- sum(prep$cost_h[!on] * n[!on])
     room <- .budget_room(budget, fixed + sum(prep$cost_h[on] * k * lo)) - fixed
-    q <- .whole_problem(0, a[on] / k,
-                        .whole_budget_load(prep$cost_h[on] * k, room), 0,
-                        lo, hi)
+    q <- .whole_problem(
+      0,
+      a[on] / k,
+      .whole_budget_load(prep$cost_h[on] * k, room),
+      0,
+      lo,
+      hi
+    )
     r <- .whole_search(q, start = lo, max_nodes = max_nodes, gap = gap)
     offset <- -sum(c0)
   }
   if (identical(r$status, "infeasible")) {
-    stop(sprintf(
-      "target 'cv' is unattainable with whole units under current constraints%s",
-      .alloc_psu_bound_note(prep)
-    ), call. = FALSE)
+    stop(
+      sprintf(
+        "target 'cv' is unattainable with whole units under current constraints%s",
+        .alloc_psu_bound_note(prep)
+      ),
+      call. = FALSE
+    )
   }
   if (is.null(r$x)) {
     stop(structure(
-      list(message = sprintf(
-        "no whole allocation was found in %d search node%s, so whether one exists is unknown. Raise 'control$max_nodes'",
-        as.integer(max_nodes), if (max_nodes == 1) "" else "s"
-      ), call = NULL),
+      list(
+        message = sprintf(
+          "no whole allocation was found in %d search node%s, so whether one exists is unknown. Raise 'control$max_nodes'",
+          as.integer(max_nodes),
+          if (max_nodes == 1) "" else "s"
+        ),
+        call = NULL
+      ),
       class = c("svyplan_plan_unknown", "error", "condition")
     ))
   }
   n[on] <- r$x * k
-  list(n_int = as.integer(round(n)), status = r$status,
-       search = .whole_record(r, "whole units", max_nodes, offset = offset))
+  list(
+    n_int = as.integer(round(n)),
+    status = r$status,
+    search = .whole_record(r, "whole units", max_nodes, offset = offset)
+  )
 }
 
 #' The whole field design of a two-stage cv or budget mode, by exact search
 #'
-#' A stratum's state is `a` whole PSUs at a whole take `b`. At take `b` its
-#' variance term is `C_b / a - D_b`, with `D_b` the finite population part,
-#' and its cost is `a` times the PSU's cost at `b`. Each take is a branch of
-#' `.whole_search()`. In cv mode a stratum's load is measured from its
-#' lightest listed state, `C_b / a - D_b - vmin`, against the target less
-#' the sum of `vmin`, so no listed load is negative and a target near the
-#' smallest reachable variance stays resolvable. In budget mode `D_b`
-#' enters the objective as `Dmax - D_b`, `Dmax` the largest over the
-#' listed takes. Under `"optimal"` with stage costs and `N_1`, a take the
-#' frame leaves free ranges over `1..b_max`, `b_max` the whole part of the
-#' average PSU size `N / N_1`. Every other take stays at
-#' `b_rule`, the whole take of the rule, since without a cost per PSU the
-#' smallest sample would always take one unit a PSU, and without `N_1`
-#' no PSU size bounds the take.
-#'
-#' Free takes are listed up to a window, first the rule's take and 50
-#' more, doubled while the lightest listed states miss a cv target. The
-#' takes above it are proven out. On each piece above the window `alpha` and `gamma` of the reduced
-#' cost `gamma + alpha a + beta / a` are linear in the take and `beta`
-#' falls, so `gamma + alpha + beta_lin / hi` and
-#' `gamma + 2 sqrt(alpha beta_end)` are concave lower bounds, with
-#' `beta_lin` the part of `beta b` linear in the take and `beta_end` the
-#' piece's last `beta`. A piece whose bound passes the stratum's `top` at
-#' both ends holds no state of a better plan. Otherwise the window grows
-#' over that piece and the search runs again.
+#' A take stays at `b_rule` without stage costs and `N_1`, since then the
+#' smallest sample would take one unit a PSU or no size would bound the take.
 #' @keywords internal
 #' @noRd
-.alloc_whole_cluster <- function(prep, alloc, mode, cv, budget, deff,
-                                 resp_rate, lo_i, hi_i, b_rule, max_nodes,
-                                 gap = 0, target_se = NULL) {
+.alloc_whole_cluster <- function(
+  prep,
+  alloc,
+  mode,
+  cv,
+  budget,
+  deff,
+  resp_rate,
+  lo_i,
+  hi_i,
+  b_rule,
+  max_nodes,
+  gap = 0,
+  target_se = NULL
+) {
   H <- length(prep$N_h)
   W <- .alloc_scope_N(prep) / sum(.alloc_scope_N(prep))
   r_u <- rep_len(prep$unit_resp_rate_h %||% resp_rate, H)
@@ -2977,10 +3232,12 @@ n_alloc.svyplan_prec <- function(
       hi = pmin(floor(hi_i[h] / b), N_psu[h]),
       pc = if (costed) prep$cost_psu_h[h] + prep$cost_ssu_h[h] * b else b,
       C = K[h] * g / (b * r[h]),
-      D = switch(fpc,
-                 unit = K[h] * g / .alloc_scope_N(prep)[h],
-                 none = 0 * b,
-                 stage = rep(K[h] * icc[h] / N_psu[h], length(b))),
+      D = switch(
+        fpc,
+        unit = K[h] * g / .alloc_scope_N(prep)[h],
+        none = 0 * b,
+        stage = rep(K[h] * icc[h] / N_psu[h], length(b))
+      ),
       lin = K[h] * icc[h] * r_u[h] * b / (r[h] * hi_i[h])
     )
   }
@@ -3020,10 +3277,13 @@ n_alloc.svyplan_prec <- function(
         break
       }
       if (all(w >= b_max)) {
-        stop(sprintf(
-          "no whole-cluster design found that attains the target precision under the integer bounds%s",
-          .alloc_psu_bound_note(prep)
-        ), call. = FALSE)
+        stop(
+          sprintf(
+            "no whole-cluster design found that attains the target precision under the integer bounds%s",
+            .alloc_psu_bound_note(prep)
+          ),
+          call. = FALSE
+        )
       }
       w <- pmin(b_max, ifelse(free, 2 * w, w))
     }
@@ -3038,32 +3298,49 @@ n_alloc.svyplan_prec <- function(
     low <- lightest(w, function(h, t) t$lo * t$pc)
     min_cost <- sum(vapply(low, `[[`, 1, "v"))
     if (min_cost > budget * (1 + 1e-8)) {
-      stop(sprintf(
-        "'budget' cannot fund one whole PSU per stratum while satisfying the lower bounds (minimum field cost = %.4g)",
-        min_cost
-      ), call. = FALSE)
+      stop(
+        sprintf(
+          "'budget' cannot fund one whole PSU per stratum while satisfying the lower bounds (minimum field cost = %.4g)",
+          min_cost
+        ),
+        call. = FALSE
+      )
     }
     room <- .budget_room(budget, min_cost)
     grain <- 0
   }
   shape <- function(h, t, Dmax) {
     if (mode == "cv") {
-      list(o0 = 0, o1 = t$pc, o2 = 0, g0 = (-t$D - vmin[h]) * m, g1 = 0,
-           g2 = t$C * m)
+      list(
+        o0 = 0,
+        o1 = t$pc,
+        o2 = 0,
+        g0 = (-t$D - vmin[h]) * m,
+        g1 = 0,
+        g2 = t$C * m
+      )
     } else {
-      list(o0 = Dmax[h] - t$D, o1 = 0, o2 = t$C, g0 = 0,
-           g1 = .whole_budget_load(t$pc, room),
-           g2 = 0)
+      list(
+        o0 = Dmax[h] - t$D,
+        o1 = 0,
+        o2 = t$C,
+        g0 = 0,
+        g1 = .whole_budget_load(t$pc, room),
+        g2 = 0
+      )
     }
   }
 
   repeat {
     Dmax <- d_max(w)
-    low <- lightest(w, if (mode == "cv") {
-      function(h, t) t$C / t$hi - t$D
-    } else {
-      function(h, t) t$lo * t$pc
-    })
+    low <- lightest(
+      w,
+      if (mode == "cv") {
+        function(h, t) t$C / t$hi - t$D
+      } else {
+        function(h, t) t$lo * t$pc
+      }
+    )
     if (mode == "cv") {
       vmin <- vapply(low, `[[`, 1, "v")
       room <- se_goal^2 - sum(vmin)
@@ -3072,33 +3349,54 @@ n_alloc.svyplan_prec <- function(
           w <- b_max
           next
         }
-        # A target at the smallest variance, to within rounding, holds every
-        # stratum at its own smallest, so each takes its cheapest state there.
-        # A stratum without variance has it at its fewest PSUs.
+        # At the smallest variance every stratum sits at its own smallest, so
+        # each takes its cheapest state there.
         best <- lapply(seq_len(H), function(h) {
           t <- terms(h, takes(h, w))
           ok <- t$lo <= t$hi
           t <- lapply(t, function(v) v[ok])
-          a <- vapply(seq_along(t$b), function(i) {
-            fits <- function(a) t$C[i] / a - t$D[i] <= vmin[h]
-            if (!fits(t$hi[i])) return(NA_real_)
-            if (t$C[i] == 0) return(t$lo[i])
-            a <- min(t$hi[i],
-                     max(t$lo[i], ceiling(t$C[i] / (vmin[h] + t$D[i]))))
-            while (a > t$lo[i] && fits(a - 1)) a <- a - 1
-            while (!fits(a)) a <- a + 1
-            a
-          }, 1)
+          a <- vapply(
+            seq_along(t$b),
+            function(i) {
+              fits <- function(a) t$C[i] / a - t$D[i] <= vmin[h]
+              if (!fits(t$hi[i])) {
+                return(NA_real_)
+              }
+              if (t$C[i] == 0) {
+                return(t$lo[i])
+              }
+              a <- min(
+                t$hi[i],
+                max(t$lo[i], ceiling(t$C[i] / (vmin[h] + t$D[i])))
+              )
+              while (a > t$lo[i] && fits(a - 1)) {
+                a <- a - 1
+              }
+              while (!fits(a)) {
+                a <- a + 1
+              }
+              a
+            },
+            1
+          )
           i <- which.min(a * t$pc)
           list(a = a[i], b = t$b[i], cost = a[i] * t$pc[i])
         })
         value <- sum(vapply(best, `[[`, 1, "cost"))
-        r_s <- list(value = value, bound = value, status = "optimal",
-                    nodes = 0, states = 0, kept = 0)
-        return(list(a = as.integer(vapply(best, `[[`, 1, "a")),
-                    b = as.integer(vapply(best, `[[`, 1, "b")),
-                    status = "optimal",
-                    search = .whole_record(r_s, "whole units", max_nodes)))
+        r_s <- list(
+          value = value,
+          bound = value,
+          status = "optimal",
+          nodes = 0,
+          states = 0,
+          kept = 0
+        )
+        return(list(
+          a = as.integer(vapply(best, `[[`, 1, "a")),
+          b = as.integer(vapply(best, `[[`, 1, "b")),
+          status = "optimal",
+          search = .whole_record(r_s, "whole units", max_nodes)
+        ))
       }
       m <- .whole_target_scale() / room
     }
@@ -3117,26 +3415,50 @@ n_alloc.svyplan_prec <- function(
       c(list(h = rep(h, sum(ok))), t, z)
     })
     col <- function(name) {
-      unlist(lapply(rows, function(z) rep_len(z[[name]], length(z$h))),
-             use.names = FALSE)
+      unlist(
+        lapply(rows, function(z) rep_len(z[[name]], length(z$h))),
+        use.names = FALSE
+      )
     }
     owner <- col("h")
-    q <- .whole_problem(col("o1"), col("o2"), col("g1"), col("g2"),
-                        col("lo"), col("hi"), owner = owner,
-                        o0 = col("o0"), g0 = col("g0"))
+    q <- .whole_problem(
+      col("o1"),
+      col("o2"),
+      col("g1"),
+      col("g2"),
+      col("lo"),
+      col("hi"),
+      owner = owner,
+      o0 = col("o0"),
+      g0 = col("g0")
+    )
     first <- c(0, cumsum(lengths(lapply(rows, `[[`, "h"))))[seq_len(H)]
-    at <- first + vapply(seq_len(H), function(h) {
-      match(low[[h]]$b, rows[[h]]$b)
-    }, 1L)
+    at <- first +
+      vapply(
+        seq_len(H),
+        function(h) {
+          match(low[[h]]$b, rows[[h]]$b)
+        },
+        1L
+      )
     start_a <- vapply(low, `[[`, 1, "a")
-    r_s <- .whole_search(q, start = .whole_plan(q, start_a, branch = at),
-                         grain = grain, max_nodes = max_nodes, gap = gap)
+    r_s <- .whole_search(
+      q,
+      start = .whole_plan(q, start_a, branch = at),
+      grain = grain,
+      max_nodes = max_nodes,
+      gap = gap
+    )
     if (is.null(r_s$x)) {
       stop(structure(
-        list(message = sprintf(
-          "no whole-cluster design was found in %d search node%s, so whether one exists is unknown. Raise 'control$max_nodes'",
-          as.integer(max_nodes), if (max_nodes == 1) "" else "s"
-        ), call = NULL),
+        list(
+          message = sprintf(
+            "no whole-cluster design was found in %d search node%s, so whether one exists is unknown. Raise 'control$max_nodes'",
+            as.integer(max_nodes),
+            if (max_nodes == 1) "" else "s"
+          ),
+          call = NULL
+        ),
         class = c("svyplan_plan_unknown", "error", "condition")
       ))
     }
@@ -3146,9 +3468,12 @@ n_alloc.svyplan_prec <- function(
       reduced <- function(b) {
         t <- terms(h, b)
         z <- shape(h, t, Dmax)
-        list(alpha = z$o1 + z$g1 * lam, beta = z$o2 + z$g2 * lam,
-             gamma = z$o0 + z$g0 * lam,
-             lin = t$lin * (if (mode == "cv") m * lam else 1))
+        list(
+          alpha = z$o1 + z$g1 * lam,
+          beta = z$o2 + z$g2 * lam,
+          gamma = z$o0 + z$g0 * lam,
+          lin = t$lin * (if (mode == "cv") m * lam else 1)
+        )
       }
       from <- w[h] + 1
       while (from <= b_max[h]) {
@@ -3163,15 +3488,21 @@ n_alloc.svyplan_prec <- function(
         from <- to + 1
       }
     }
-    if (all(grown == w)) break
+    if (all(grown == w)) {
+      break
+    }
     w <- grown
   }
   list(
     a = as.integer(r_s$x),
     b = as.integer(col("b")[r_s$branch]),
     status = r_s$status,
-    search = .whole_record(r_s, "whole units", max_nodes,
-                           offset = if (mode == "cv") 0 else -sum(Dmax))
+    search = .whole_record(
+      r_s,
+      "whole units",
+      max_nodes,
+      offset = if (mode == "cv") 0 else -sum(Dmax)
+    )
   )
 }
 
@@ -3215,12 +3546,6 @@ n_alloc.svyplan_prec <- function(
 }
 
 #' Domain floors resolved against the prepared domains
-#'
-#' `min_n_domain` is one number for every domain or a table of `domain`,
-#' `level` and `min_n`, where `domain` names the domain column. Levels the
-#' table leaves out have no floor. Returns the floor of each domain in the
-#' order of `prep$domain_idx` and the domain index of each stratum, or
-#' `NULL` without floors.
 #' @keywords internal
 #' @noRd
 .alloc_domain_floors <- function(min_n_domain, prep) {
@@ -3229,8 +3554,10 @@ n_alloc.svyplan_prec <- function(
   }
   cols <- prep$domain_cols
   if (length(cols) == 0L) {
-    stop("'min_n_domain' needs 'domains', the column whose levels it floors",
-         call. = FALSE)
+    stop(
+      "'min_n_domain' needs 'domains', the column whose levels it floors",
+      call. = FALSE
+    )
   }
   if (length(cols) > 1L) {
     stop(
@@ -3243,12 +3570,16 @@ n_alloc.svyplan_prec <- function(
   if (is.data.frame(min_n_domain)) {
     need <- c("domain", "level", "min_n")
     if (!all(need %in% names(min_n_domain))) {
-      stop("a 'min_n_domain' table needs columns 'domain', 'level' and 'min_n'",
-           call. = FALSE)
+      stop(
+        "a 'min_n_domain' table needs columns 'domain', 'level' and 'min_n'",
+        call. = FALSE
+      )
     }
     if (any(as.character(min_n_domain[["domain"]]) != cols)) {
-      stop(sprintf("'min_n_domain' column 'domain' must name '%s'", cols),
-           call. = FALSE)
+      stop(
+        sprintf("'min_n_domain' column 'domain' must name '%s'", cols),
+        call. = FALSE
+      )
     }
     lev <- as.character(min_n_domain[["level"]])
     if (anyDuplicated(lev)) {
@@ -3257,8 +3588,11 @@ n_alloc.svyplan_prec <- function(
     unknown <- setdiff(lev, levels_d)
     if (length(unknown) > 0L) {
       stop(
-        sprintf("'min_n_domain' names level(s) not in '%s': %s", cols,
-                paste(sQuote(unknown), collapse = ", ")),
+        sprintf(
+          "'min_n_domain' names level(s) not in '%s': %s",
+          cols,
+          paste(sQuote(unknown), collapse = ", ")
+        ),
         call. = FALSE
       )
     }
@@ -3268,40 +3602,56 @@ n_alloc.svyplan_prec <- function(
   } else {
     value <- min_n_domain
     if (!is.numeric(value) || length(value) != 1L) {
-      stop("'min_n_domain' must be one number or a table of domain floors",
-           call. = FALSE)
+      stop(
+        "'min_n_domain' must be one number or a table of domain floors",
+        call. = FALSE
+      )
     }
     floor_d <- rep(value, D)
   }
-  if (!is.numeric(value) || anyNA(value) || any(!is.finite(value)) ||
-      any(value < 0)) {
-    stop("'min_n_domain' floors must be non-negative finite numbers",
-         call. = FALSE)
+  if (
+    !is.numeric(value) ||
+      anyNA(value) ||
+      any(!is.finite(value)) ||
+      any(value < 0)
+  ) {
+    stop(
+      "'min_n_domain' floors must be non-negative finite numbers",
+      call. = FALSE
+    )
   }
   dom <- integer(length(prep$N_h))
-  for (d in seq_len(D)) dom[prep$domain_idx[[d]]] <- d
+  for (d in seq_len(D)) {
+    dom[prep$domain_idx[[d]]] <- d
+  }
   list(floor = as.numeric(floor_d), dom = dom, levels = levels_d)
 }
 
 #' Restore domain floors a rounding lost
-#'
-#' Works in steps: an element, or a whole PSU of `unit` elements in a
-#' cluster stratum. A short domain gains a step where the rounding fell
-#' furthest below the continuous design. To keep a total (`n` mode) or a
-#' budget, a domain with room above its floor gives a step back where the
-#' rounding rose furthest above it.
 #' @keywords internal
 #' @noRd
-.alloc_floor_repair <- function(x, cont, unit, lo, hi, dom, need,
-                                keep = "none", total = NULL,
-                                cost_step = NULL, budget = NULL) {
+.alloc_floor_repair <- function(
+  x,
+  cont,
+  unit,
+  lo,
+  hi,
+  dom,
+  need,
+  keep = "none",
+  total = NULL,
+  cost_step = NULL,
+  budget = NULL
+) {
   D <- length(need)
   dom_total <- function(x) {
     vapply(seq_len(D), function(d) sum((x * unit)[dom == d]), numeric(1))
   }
   repeat {
     short <- which(dom_total(x) < need - 1e-9)
-    if (length(short) == 0L) break
+    if (length(short) == 0L) {
+      break
+    }
     d <- short[1L]
     cand <- which(dom == d & x < hi)
     if (length(cand) == 0L) {
@@ -3328,7 +3678,9 @@ n_alloc.svyplan_prec <- function(
   slack <- if (keep == "budget") .budget_slack(budget) else 1e-9
   while (over(x) > slack) {
     room <- dom_total(x)[dom] - unit >= need[dom] - 1e-9 & x > lo
-    if (keep == "total") room <- room & unit <= over(x) + 1e-9
+    if (keep == "total") {
+      room <- room & unit <= over(x) + 1e-9
+    }
     cand <- which(room)
     if (length(cand) == 0L) {
       if (keep == "budget") {
@@ -3346,18 +3698,19 @@ n_alloc.svyplan_prec <- function(
 }
 
 #' Whole steps that meet every domain floor and the total exactly
-#'
-#' The floors are met first, by `.alloc_floor_repair()`. Each stratum then
-#' moves at most `width` steps from that design, and the move closest to the
-#' continuous design that keeps each domain at or above its floor and the
-#' sum at `total` is kept. A dynamic program per domain lists the domain
-#' totals its strata reach, with the least squared distance for each, and a
-#' second one over domains reaches the total. `NULL` when none does, with
-#' the totals reached as attribute `totals`.
 #' @keywords internal
 #' @noRd
-.floor_close_total <- function(a0, step, a_min, a_max, dom, need, target,
-                               total, width = 1L) {
+.floor_close_total <- function(
+  a0,
+  step,
+  a_min,
+  a_max,
+  dom,
+  need,
+  target,
+  total,
+  width = 1L
+) {
   reach <- function(states, values, costs) {
     out <- list()
     for (key in names(states)) {
@@ -3384,8 +3737,11 @@ n_alloc.svyplan_prec <- function(
       e <- step[h] * (a0[h] + m)
       states <- reach(states, e, (e - target[h])^2)
     }
-    states <- states[vapply(states, function(s) s$tot >= need[d] - 1e-9,
-                            logical(1))]
+    states <- states[vapply(
+      states,
+      function(s) s$tot >= need[d] - 1e-9,
+      logical(1)
+    )]
     if (length(states) == 0L) {
       return(NULL)
     }
@@ -3394,13 +3750,18 @@ n_alloc.svyplan_prec <- function(
   combined <- list("0" = list(tot = 0, cost = 0, pick = integer(0)))
   for (d in seq_len(D)) {
     opts <- per_domain[[d]]
-    combined <- reach(combined, vapply(opts, `[[`, numeric(1), "tot"),
-                      vapply(opts, `[[`, numeric(1), "cost"))
+    combined <- reach(
+      combined,
+      vapply(opts, `[[`, numeric(1), "tot"),
+      vapply(opts, `[[`, numeric(1), "cost")
+    )
   }
   hit <- combined[[as.character(total)]]
   if (is.null(hit)) {
-    return(structure(list(),
-                     totals = sort(vapply(combined, `[[`, numeric(1), "tot"))))
+    return(structure(
+      list(),
+      totals = sort(vapply(combined, `[[`, numeric(1), "tot"))
+    ))
   }
   a <- a0
   for (d in seq_len(D)) {
@@ -3485,10 +3846,23 @@ n_alloc.svyplan_prec <- function(
 ) {
   if ((prep$stages %||% 2L) >= 3L) {
     return(.alloc_operational_cluster_multistage(
-      prep, detail, n_h, mode, target_cv = target_cv, target_se = target_se,
-      budget = budget, alpha = alpha, deff = deff, resp_rate = resp_rate,
-      df = df, alloc_weights = alloc_weights, floors = floors, alloc = alloc,
-      max_nodes = max_nodes, gap = gap, domain_search = domain_search
+      prep,
+      detail,
+      n_h,
+      mode,
+      target_cv = target_cv,
+      target_se = target_se,
+      budget = budget,
+      alpha = alpha,
+      deff = deff,
+      resp_rate = resp_rate,
+      df = df,
+      alloc_weights = alloc_weights,
+      floors = floors,
+      alloc = alloc,
+      max_nodes = max_nodes,
+      gap = gap,
+      domain_search = domain_search
     ))
   }
   H <- length(n_h)
@@ -3517,14 +3891,15 @@ n_alloc.svyplan_prec <- function(
         seq.int(max(1L, center - 50L), min(hi_i[h], center + 50L)),
         1L
       ))
-      # A take-all or other exact bound must be representable as a product
-      # of whole PSUs and a whole, common take.  Including the exact bound
-      # guarantees a feasible divisor when it is an integer.
+      # An exact bound such as take-all stays a candidate, so a feasible divisor
+      # exists when it is an integer.
       if (lo_i[h] == hi_i[h]) {
         cand <- unique(c(cand, hi_i[h]))
       }
       cand <- cand[cand >= 1L & cand <= min(hi_i[h], take_cap[h])]
-      if (any(cand >= take_floor[h])) cand <- cand[cand >= take_floor[h]]
+      if (any(cand >= take_floor[h])) {
+        cand <- cand[cand >= take_floor[h]]
+      }
       feasible <- vapply(
         cand,
         function(b) {
@@ -3543,9 +3918,7 @@ n_alloc.svyplan_prec <- function(
         )
       }
 
-      # Fixed cluster sizes are rounded to the nearest whole size whenever
-      # that is compatible with the hard element bounds.  Only exact bounds
-      # (notably take-all) may require a divisor farther away.
+      # Only an exact bound may need a divisor farther than the nearest size.
       if (isTRUE(prep$n_per_psu_fixed_h[h])) {
         near <- cand[cand %in% unique(c(floor(ps[h]), ceiling(ps[h])))]
         if (length(near) > 0L) cand <- near
@@ -3578,15 +3951,21 @@ n_alloc.svyplan_prec <- function(
     need <- round(sum(n_h))
     repeat {
       cap <- vapply(seq_len(H), function(h) capacity(h, b_h[h]), numeric(1L))
-      if (need - sum(cap) <= max(b_h) / 2) break
+      if (need - sum(cap) <= max(b_h) / 2) {
+        break
+      }
       best <- NULL
       for (h in seq_len(H)) {
         o <- take_options[[h]]
         gain <- vapply(o$take, function(b) capacity(h, b), numeric(1L)) > cap[h]
-        if (!any(gain)) next
+        if (!any(gain)) {
+          next
+        }
         cur <- o$score[match(b_h[h], o$take)]
         pen <- o$score[gain] - cur
-        if (isTRUE(prep$has_stage_costs)) pen <- pen / cur
+        if (isTRUE(prep$has_stage_costs)) {
+          pen <- pen / cur
+        }
         k <- which.min(pen)
         if (is.null(best) || pen[k] < best$pen) {
           best <- list(h = h, take = o$take[gain][k], pen = pen[k])
@@ -3609,9 +3988,21 @@ n_alloc.svyplan_prec <- function(
   whole <- NULL
   searched_a <- NULL
   if (!is.null(max_nodes) && is.null(domain_search)) {
-    whole <- .alloc_whole_cluster(prep, alloc, mode, target_cv, budget, deff,
-                                  resp_rate, lo_i, hi_i, b_h, max_nodes, gap,
-                                  target_se = target_se)
+    whole <- .alloc_whole_cluster(
+      prep,
+      alloc,
+      mode,
+      target_cv,
+      budget,
+      deff,
+      resp_rate,
+      lo_i,
+      hi_i,
+      b_h,
+      max_nodes,
+      gap,
+      target_se = target_se
+    )
     b_h <- whole$b
   } else if (!is.null(max_nodes)) {
     # Each domain is searched as its own frame. A domain its floor holds
@@ -3626,9 +4017,19 @@ n_alloc.svyplan_prec <- function(
       }
       idx <- prep$domain_idx[[d]]
       w <- .alloc_whole_cluster(
-        .alloc_prep_slice(prep, idx), alloc, mode, target_cv, budget,
-        .subset_h(deff, idx), .subset_h(resp_rate, idx), lo_i[idx],
-        hi_i[idx], b_h[idx], max_nodes, gap, target_se = target_se
+        .alloc_prep_slice(prep, idx),
+        alloc,
+        mode,
+        target_cv,
+        budget,
+        .subset_h(deff, idx),
+        .subset_h(resp_rate, idx),
+        lo_i[idx],
+        hi_i[idx],
+        b_h[idx],
+        max_nodes,
+        gap,
+        target_se = target_se
       )
       b_h[idx] <- w$b
       searched_a[idx] <- w$a
@@ -3663,7 +4064,9 @@ n_alloc.svyplan_prec <- function(
       e_cont <- .rna_alloc(alloc_weights, total, cap_lo, cap_hi)
     }
     e_target <- .round_oric_bounded(
-      e_cont, pmax(lo_i, cap_lo), pmin(hi_i, cap_hi),
+      e_cont,
+      pmax(lo_i, cap_lo),
+      pmin(hi_i, cap_hi),
       total = round(sum(e_cont))
     )
   }
@@ -3673,9 +4076,8 @@ n_alloc.svyplan_prec <- function(
   } else {
     rep(NA_real_, H)
   }
-  # The whole-unit design fields its own take, so both halves of the
-  # correction have to be rebuilt on 'b_h'. Reading the continuous take here
-  # would score the operational design under a correction it does not get.
+  # Both halves of the correction are rebuilt on 'b_h'. The continuous take
+  # would score this design under a correction it does not get.
   op_take <- b_h * resp_h
   op_within_frac <- if (identical(prep$fpc %||% "unit", "stage")) {
     pmin(1, op_take / (.alloc_scope_N(prep) / prep$N_psu_h))
@@ -3708,29 +4110,32 @@ n_alloc.svyplan_prec <- function(
         1e-9
     ))
     a_h <- pmin(pmax(a_h, a_min), a_max)
-    # The rescaling reads the uncorrected clustering factor, and rounding the
-    # take moves both stage fractions under fpc = "stage", so it can stop
-    # short. Add the PSU that lowers the cv most per unit of cost until the
-    # target is met or every stratum is at its bound.
+    # Rounding the take moves both stage fractions under fpc = "stage", so the
+    # rescaling can stop short of the target.
     goal_op <- if (!is.null(target_se)) target_se else target_cv
     metric_at <- function(a) {
-      .alloc_op_metric(prep, a * b_h, S_op, N_fpc_op, alpha, deff, resp_rate,
-                       df, metric = if (!is.null(target_se)) "se" else "cv")
+      .alloc_op_metric_by_domain(
+        prep,
+        a * b_h,
+        S_op,
+        N_fpc_op,
+        alpha,
+        deff,
+        resp_rate,
+        df,
+        metric = if (!is.null(target_se)) "se" else "cv"
+      )
     }
     per_psu <- if (all(is.finite(psu_cost))) psu_cost else rep(1, H)
-    repeat {
-      if (is.null(goal_op)) break
-      now <- metric_at(a_h)
-      if (is.finite(now) && now <= goal_op + 1e-8) break
-      cand <- which(a_h < a_max)
-      if (length(cand) == 0L) break
-      after <- vapply(cand, function(h) {
-        a_try <- a_h
-        a_try[h] <- a_try[h] + 1L
-        metric_at(a_try)
-      }, numeric(1L))
-      j <- cand[which.max((now - after) / per_psu[cand])]
-      a_h[j] <- a_h[j] + 1L
+    if (!is.null(goal_op)) {
+      a_h <- .greedy_psu_add(
+        a_h,
+        a_max,
+        per_psu,
+        goal_op,
+        metric_at,
+        prep$domain_idx
+      )$a
     }
   } else if (mode == "budget") {
     min_cost <- sum(a_min * psu_cost)
@@ -3806,12 +4211,26 @@ n_alloc.svyplan_prec <- function(
   }
   if (!is.null(floors)) {
     before <- a_h
-    a_h <- .cluster_floor_repair(a_h, b_h, n_h, a_min, a_max, floors, mode,
-                                 isTRUE(prep$has_stage_costs), psu_cost,
-                                 budget, e_target)
+    a_h <- .cluster_floor_repair(
+      a_h,
+      b_h,
+      n_h,
+      a_min,
+      a_max,
+      floors,
+      mode,
+      isTRUE(prep$has_stage_costs),
+      psu_cost,
+      budget,
+      e_target
+    )
     if (!is.null(searched_a)) {
-      domain_whole$domains <- .whole_repaired(domain_whole$domains,
-                                              prep$domain_idx, before, a_h)
+      domain_whole$domains <- .whole_repaired(
+        domain_whole$domains,
+        prep$domain_idx,
+        before,
+        a_h
+      )
     }
   }
   if (!is.null(searched_a)) {
@@ -3836,9 +4255,6 @@ n_alloc.svyplan_prec <- function(
   detail$n_1_int <- a_h
   detail$take_2_int <- b_h
 
-  # A one-PSU stratum leaves the design with no within-stratum variance
-  # estimate at all, which the caller should hear about here rather than
-  # discovering it from design_df() later.
   .warn_singleton_strata(prep$stratum[a_h == 1L], "psu")
 
   if (any(e_h < lo_i | e_h > hi_i)) {
@@ -3848,8 +4264,17 @@ n_alloc.svyplan_prec <- function(
     )
   }
   if (!is.null(target_se)) {
-    op_se <- .alloc_op_metric(prep, e_h, S_op, N_fpc_op, alpha, deff, resp_rate,
-                              df, metric = "se")
+    op_se <- .alloc_op_metric(
+      prep,
+      e_h,
+      S_op,
+      N_fpc_op,
+      alpha,
+      deff,
+      resp_rate,
+      df,
+      metric = "se"
+    )
     if (!is.finite(op_se) || op_se > target_se + 1e-8) {
       stop(
         sprintf(
@@ -3861,8 +4286,7 @@ n_alloc.svyplan_prec <- function(
     }
     op_cv <- m$cv
   } else if (!is.null(target_cv)) {
-    op_cv <- .alloc_op_cv(prep, e_h, S_op, N_fpc_op, alpha, deff, resp_rate,
-                          df)
+    op_cv <- .alloc_op_cv(prep, e_h, S_op, N_fpc_op, alpha, deff, resp_rate, df)
     if (!is.finite(op_cv) || op_cv > target_cv + 1e-8) {
       stop(
         sprintf(
@@ -3888,10 +4312,16 @@ n_alloc.svyplan_prec <- function(
     cv = m$cv,
     rmoe = m$rmoe
   )
-  if (!is.null(searched_a)) whole <- domain_whole
+  if (!is.null(searched_a)) {
+    whole <- domain_whole
+  }
   operational$status <- whole$status
-  list(operational = operational, detail = detail, search = whole$search,
-       domains = whole$domains)
+  list(
+    operational = operational,
+    detail = detail,
+    search = whole$search,
+    domains = whole$domains
+  )
 }
 
 #' Whole-unit field design for a stratified S-stage allocation (S >= 3)
@@ -3930,10 +4360,26 @@ n_alloc.svyplan_prec <- function(
   searched <- !is.null(max_nodes) && mode %in% c("cv", "budget")
   ## A searched budget may fund smaller takes than the rounded ones.
   g <- tryCatch(
-    .ms_greedy(prep, b_mat, n_h, mode, lo_i, hi_i, target_cv, target_se,
-               budget, alpha, deff, resp_rate, df, alloc_weights),
+    .ms_greedy(
+      prep,
+      b_mat,
+      n_h,
+      mode,
+      lo_i,
+      hi_i,
+      target_cv,
+      target_se,
+      budget,
+      alpha,
+      deff,
+      resp_rate,
+      df,
+      alloc_weights
+    ),
     error = function(e) {
-      if (searched || identical(mode, "n")) return(NULL)
+      if (searched || identical(mode, "n")) {
+        return(NULL)
+      }
       stop(e)
     }
   )
@@ -3941,13 +4387,24 @@ n_alloc.svyplan_prec <- function(
   selected <- FALSE
   shift <- NULL
   if (identical(mode, "n")) {
-    shift <- .ms_exact_total(prep, b_mat, a_h, n_h, lo_i, hi_i, detail$n_1,
-                             floors)
+    shift <- .ms_exact_total(
+      prep,
+      b_mat,
+      a_h,
+      n_h,
+      lo_i,
+      hi_i,
+      detail$n_1,
+      floors
+    )
     if (is.null(shift$a)) {
       if (anyNA(a_h)) stop(shift$message, call. = FALSE)
     } else {
-      a_h <- .as_count(shift$a, "the whole-unit rounding of n_alloc()",
-                       "at the PSU stage")
+      a_h <- .as_count(
+        shift$a,
+        "the whole-unit rounding of n_alloc()",
+        "at the PSU stage"
+      )
       b_mat <- shift$b
       selected <- TRUE
     }
@@ -3975,23 +4432,53 @@ n_alloc.svyplan_prec <- function(
       w <- prep$given_whole
       if (is.null(w)) {
         inc <- if (!anyNA(a_h[idx])) {
-          .ms_incumbent(sub, alloc, b_mat[idx, , drop = FALSE], a_h[idx], mode,
-                        lo_i[idx], hi_i[idx], target_cv, target_se, budget,
-                        alpha, .subset_h(deff, idx), .subset_h(resp_rate, idx),
-                        df, alloc_weights[idx], n_h[idx])
+          .ms_incumbent(
+            sub,
+            alloc,
+            b_mat[idx, , drop = FALSE],
+            a_h[idx],
+            mode,
+            lo_i[idx],
+            hi_i[idx],
+            target_cv,
+            target_se,
+            budget,
+            alpha,
+            .subset_h(deff, idx),
+            .subset_h(resp_rate, idx),
+            df,
+            alloc_weights[idx],
+            n_h[idx]
+          )
         }
         w <- .alloc_whole_cluster_multistage(
-          sub, alloc, mode, target_cv, budget, .subset_h(deff, idx),
-          .subset_h(resp_rate, idx), lo_i[idx], hi_i[idx],
-          b_mat[idx, , drop = FALSE], max_nodes, gap, target_se = target_se,
+          sub,
+          alloc,
+          mode,
+          target_cv,
+          budget,
+          .subset_h(deff, idx),
+          .subset_h(resp_rate, idx),
+          lo_i[idx],
+          hi_i[idx],
+          b_mat[idx, , drop = FALSE],
+          max_nodes,
+          gap,
+          target_se = target_se,
           incumbent = inc
         )
       } else {
-        range <- .ms_psu_range(prep, apply(matrix(w$b, nrow = H), 1L, prod),
-                               lo_i, hi_i)
+        range <- .ms_psu_range(
+          prep,
+          apply(matrix(w$b, nrow = H), 1L, prod),
+          lo_i,
+          hi_i
+        )
         if (any(w$a < range$lo | w$a > range$hi)) {
-          stop("internal error: the searched design left its bounds at its own takes",
-               call. = FALSE)
+          stop(
+            "internal error: the searched design left its bounds at its own takes",
+            call. = FALSE
+          )
         }
       }
       if (identical(w$status, "heuristic")) {
@@ -4008,9 +4495,13 @@ n_alloc.svyplan_prec <- function(
             call. = FALSE
           )
         }
-        heuristic <- c(heuristic, stats::setNames(
-          w$reason, paste(sQuote(prep$stratum[idx]), collapse = ", ")
-        ))
+        heuristic <- c(
+          heuristic,
+          stats::setNames(
+            w$reason,
+            paste(sQuote(prep$stratum[idx]), collapse = ", ")
+          )
+        )
         records[[if (is.null(domain_search)) "all" else names(groups)[k]]] <-
           list(status = "heuristic", reason = w$reason)
         next
@@ -4020,9 +4511,13 @@ n_alloc.svyplan_prec <- function(
           if (mode == "budget") {
             sprintf(
               "'budget' cannot fund a whole-cluster design within the lower bounds at any whole takes%s",
-              if (is.null(w$min_cost) || is.na(w$min_cost)) "" else {
-                sprintf(" (minimum whole-design cost = %s)",
-                        format(w$min_cost, digits = 7, scientific = FALSE))
+              if (is.null(w$min_cost) || is.na(w$min_cost)) {
+                ""
+              } else {
+                sprintf(
+                  " (minimum whole-design cost = %s)",
+                  format(w$min_cost, digits = 7, scientific = FALSE)
+                )
               }
             )
           } else {
@@ -4036,10 +4531,14 @@ n_alloc.svyplan_prec <- function(
       }
       if (is.null(w$a)) {
         stop(structure(
-          list(message = sprintf(
-            "no whole-cluster design was found in %d search node%s, so whether one exists is unknown. Raise 'control$max_nodes'",
-            as.integer(max_nodes), if (max_nodes == 1) "" else "s"
-          ), call = NULL),
+          list(
+            message = sprintf(
+              "no whole-cluster design was found in %d search node%s, so whether one exists is unknown. Raise 'control$max_nodes'",
+              as.integer(max_nodes),
+              if (max_nodes == 1) "" else "s"
+            ),
+            call = NULL
+          ),
           class = c("svyplan_plan_unknown", "error", "condition")
         ))
       }
@@ -4073,11 +4572,23 @@ n_alloc.svyplan_prec <- function(
   if (!is.null(floors) && !selected) {
     before <- a_h
     a_h <- tryCatch(
-      .cluster_floor_repair(a_h, P_h, n_h, a_min, a_max, floors, mode,
-                            isTRUE(prep$has_stage_costs), psu_cost, budget,
-                            g$e_target),
+      .cluster_floor_repair(
+        a_h,
+        P_h,
+        n_h,
+        a_min,
+        a_max,
+        floors,
+        mode,
+        isTRUE(prep$has_stage_costs),
+        psu_cost,
+        budget,
+        g$e_target
+      ),
       error = function(e) {
-        if (is.null(shift$message)) stop(e)
+        if (is.null(shift$message)) {
+          stop(e)
+        }
         stop(shift$message, call. = FALSE)
       }
     )
@@ -4085,13 +4596,20 @@ n_alloc.svyplan_prec <- function(
       records <- .whole_repaired(records, prep$domain_idx, before, a_h)
     }
   }
-  short <- !is.null(floors) && any(
-    vapply(seq_along(floors$need), function(d) sum((a_h * P_h)[floors$dom == d]),
-           1) < ceiling(floors$need - 1e-9)
-  )
+  short <- !is.null(floors) &&
+    any(
+      vapply(
+        seq_along(floors$need),
+        function(d) sum((a_h * P_h)[floors$dom == d]),
+        1
+      ) <
+        ceiling(floors$need - 1e-9)
+    )
   if (anyNA(a_h) || any(a_h < a_min | a_h > a_max) || short) {
-    stop("internal error: the whole design left its bounds or domain floors",
-         call. = FALSE)
+    stop(
+      "internal error: the whole design left its bounds or domain floors",
+      call. = FALSE
+    )
   }
   if (searched && length(records)) {
     summ <- .whole_domains_summary(records)
@@ -4122,8 +4640,17 @@ n_alloc.svyplan_prec <- function(
   .warn_singleton_strata(prep$stratum[a_h == 1L], "psu")
 
   if (!is.null(target_se)) {
-    op_se <- .alloc_op_metric(prep, e_h, S_op, N_fpc_op, alpha, deff, resp_rate,
-                              df, metric = "se")
+    op_se <- .alloc_op_metric(
+      prep,
+      e_h,
+      S_op,
+      N_fpc_op,
+      alpha,
+      deff,
+      resp_rate,
+      df,
+      metric = "se"
+    )
     if (!is.finite(op_se) || op_se > target_se + 1e-8) {
       stop(
         sprintf(
@@ -4159,8 +4686,12 @@ n_alloc.svyplan_prec <- function(
     rmoe = m$rmoe,
     status = status
   )
-  list(operational = operational, detail = detail, search = search,
-       domains = domains)
+  list(
+    operational = operational,
+    detail = detail,
+    search = search,
+    domains = domains
+  )
 }
 
 #' Refuse a free take whose response floor its stage size cannot hold
@@ -4181,7 +4712,8 @@ n_alloc.svyplan_prec <- function(
         stop(
           sprintf(
             "stage %d of stratum '%s' holds %s units per parent unit, which cannot deliver one expected response %s",
-            s + 1L, stratum[h],
+            s + 1L,
+            stratum[h],
             format(if (in_whole) whole_cap[s] else cont_cap[s], digits = 15),
             if (.take_bound(rates[h, s]) > cont_cap[s] + 1e-12) {
               "at this response rate"
@@ -4213,29 +4745,60 @@ n_alloc.svyplan_prec <- function(
 #' Search the whole design first when its continuous takes are refused
 #' @keywords internal
 #' @noRd
-.alloc_takes_first <- function(frame, call_args, prep, alloc, mode, cv, budget,
-                               deff, resp_rate, lo_i, hi_i, control, target_se,
-                               refusal) {
+.alloc_takes_first <- function(
+  frame,
+  call_args,
+  prep,
+  alloc,
+  mode,
+  cv,
+  budget,
+  deff,
+  resp_rate,
+  lo_i,
+  hi_i,
+  control,
+  target_se,
+  refusal
+) {
   psu_capped <- prep$M_src %in% "N_1"
   hi_i[psu_capped] <- floor(prep$N_h[psu_capped] + 1e-9)
   sc <- .search_control(control)
   w <- .alloc_whole_cluster_multistage(
-    prep, alloc, mode, cv, budget, deff, resp_rate, lo_i, hi_i,
-    .ms_round_takes(prep, hi_i), sc$max_nodes, sc$gap, target_se = target_se
+    prep,
+    alloc,
+    mode,
+    cv,
+    budget,
+    deff,
+    resp_rate,
+    lo_i,
+    hi_i,
+    .ms_round_takes(prep, hi_i),
+    sc$max_nodes,
+    sc$gap,
+    target_se = target_se
   )
-  if (identical(w$status, "infeasible")) stop(refusal, call. = FALSE)
+  if (identical(w$status, "infeasible")) {
+    stop(refusal, call. = FALSE)
+  }
   if (is.null(w$a)) {
     stop(structure(
-      list(message = sprintf(
-        "%s at the continuous takes, and the whole search over the other takes found no design%s, so whether one exists is unknown. Raise 'control$max_nodes'",
-        refusal,
-        if (identical(w$status, "heuristic")) {
-          sprintf(" because %s", .ms_reason_text(w$reason))
-        } else {
-          sprintf(" in %s nodes", format(sc$max_nodes, big.mark = ",",
-                                          scientific = FALSE))
-        }
-      ), call = NULL),
+      list(
+        message = sprintf(
+          "%s at the continuous takes, and the whole search over the other takes found no design%s, so whether one exists is unknown. Raise 'control$max_nodes'",
+          refusal,
+          if (identical(w$status, "heuristic")) {
+            sprintf(" because %s", .ms_reason_text(w$reason))
+          } else {
+            sprintf(
+              " in %s nodes",
+              format(sc$max_nodes, big.mark = ",", scientific = FALSE)
+            )
+          }
+        ),
+        call = NULL
+      ),
       class = c("svyplan_plan_unknown", "error", "condition")
     ))
   }
@@ -4254,8 +4817,16 @@ n_alloc.svyplan_prec <- function(
 #' `NULL` designs and a `message` when no choice meets the floors.
 #' @keywords internal
 #' @noRd
-.ms_exact_total <- function(prep, b_mat, a_h, n_h, lo_i, hi_i, a_cont,
-                            floors = NULL) {
+.ms_exact_total <- function(
+  prep,
+  b_mat,
+  a_h,
+  n_h,
+  lo_i,
+  hi_i,
+  a_cont,
+  floors = NULL
+) {
   H <- length(n_h)
   goal <- round(sum(n_h))
   P_h <- apply(b_mat, 1L, prod)
@@ -4264,7 +4835,9 @@ n_alloc.svyplan_prec <- function(
   groups <- split(seq_len(H), factor(dom, levels = seq_along(need)))
   meets <- function(e) all(vapply(groups, function(i) sum(e[i]), 1) >= need)
   now <- if (!anyNA(a_h) && meets(a_h * P_h)) sum(a_h * P_h) else NA
-  if (!is.na(now) && now == goal) return(list(a = a_h, b = b_mat))
+  if (!is.na(now) && now == goal) {
+    return(list(a = a_h, b = b_mat))
+  }
   t_h <- .round_oric_bounded(n_h, lo_i, hi_i, total = goal)
   free <- !prep$takes_fixed_mat
   take_floor <- .cluster_take_floor(prep)
@@ -4286,8 +4859,10 @@ n_alloc.svyplan_prec <- function(
     if (legal && range$lo[h] <= range$hi[h]) {
       P <- P_h[h]
       fit <- totals[totals %% P == 0] / P
-      near <- pmin(pmax(c(floor(mid / P), ceiling(mid / P)), range$lo[h]),
-                   range$hi[h])
+      near <- pmin(
+        pmax(c(floor(mid / P), ceiling(mid / P)), range$lo[h]),
+        range$hi[h]
+      )
       a <- unique(c(a, fit[fit >= range$lo[h] & fit <= range$hi[h]], near))
     }
     cand <- lapply(a, function(x) list(a = x, b = b, rank = 0))
@@ -4299,22 +4874,30 @@ n_alloc.svyplan_prec <- function(
         }
       }
     }
-    if (!length(cand)) return(NULL)
+    if (!length(cand)) {
+      return(NULL)
+    }
     total <- vapply(cand, function(o) o$a * prod(o$b), 1)
     rank <- vapply(cand, `[[`, 1, "rank")
-    score <- vapply(cand, function(o) {
-      log(o$a / a_cont[h])^2 + sum(log(o$b / prep$takes_mat[h, ])^2)
-    }, 1)
+    score <- vapply(
+      cand,
+      function(o) {
+        log(o$a / a_cont[h])^2 + sum(log(o$b / prep$takes_mat[h, ])^2)
+      },
+      1
+    )
     o <- order(total, rank, score)
     o <- o[!duplicated(total[o])]
     list(total = total[o], cost = (total[o] - n_h[h])^2, design = cand[o])
   })
   empty <- vapply(opts, is.null, TRUE)
   if (any(empty)) {
-    return(list(message = sprintf(
-      "no whole design within the stage sizes and bounds of stratum %s fields a total near its share of 'n'",
-      paste(sQuote(prep$stratum[empty]), collapse = ", ")
-    )))
+    return(list(
+      message = sprintf(
+        "no whole design within the stage sizes and bounds of stratum %s fields a total near its share of 'n'",
+        paste(sQuote(prep$stratum[empty]), collapse = ", ")
+      )
+    ))
   }
   ## Each total keeps its closest choice; ties go to the earlier option.
   reach <- function(items) {
@@ -4351,10 +4934,12 @@ n_alloc.svyplan_prec <- function(
   })
   short <- vapply(inner, function(r) length(r$ok) == 0L, TRUE)
   if (any(short)) {
-    return(list(message = sprintf(
-      "no whole design among the totals near each stratum's share of 'n' meets the 'min_n_domain' floor of %s",
-      paste(sQuote(floors$levels[short]), collapse = ", ")
-    )))
+    return(list(
+      message = sprintf(
+        "no whole design among the totals near each stratum's share of 'n' meets the 'min_n_domain' floor of %s",
+        paste(sQuote(floors$levels[short]), collapse = ", ")
+      )
+    ))
   }
   outer <- reach(lapply(inner, function(r) {
     list(total = r$total[r$ok], cost = r$cost[r$ok])
@@ -4393,18 +4978,26 @@ n_alloc.svyplan_prec <- function(
   out <- list()
   walk <- function(P, k, pre) {
     if (k == K) {
-      if (P >= lo_s[k] && P <= hi_s[k]) out[[length(out) + 1L]] <<- c(pre, P)
+      if (P >= lo_s[k] && P <= hi_s[k]) {
+        out[[length(out) + 1L]] <<- c(pre, P)
+      }
       return(invisible())
     }
     for (d in .divisors(P)) {
-      if (d < lo_s[k]) next
-      if (d > hi_s[k]) break
+      if (d < lo_s[k]) {
+        next
+      }
+      if (d > hi_s[k]) {
+        break
+      }
       walk(P / d, k + 1L, c(pre, d))
       if (first && length(out)) return(invisible())
     }
   }
   walk(P, 1L, numeric(0))
-  if (!length(out)) return(NULL)
+  if (!length(out)) {
+    return(NULL)
+  }
   if (first) out[[1L]] else out
 }
 
@@ -4412,7 +5005,9 @@ n_alloc.svyplan_prec <- function(
 #' @keywords internal
 #' @noRd
 .ms_exact_takes <- function(prep, h, target, b_row, a_cont) {
-  if (target < 1 || target != round(target)) return(NULL)
+  if (target < 1 || target != round(target)) {
+    return(NULL)
+  }
   free <- !prep$takes_fixed_mat[h, ]
   lo_s <- ifelse(free, .cluster_take_floor(prep)[h, ], b_row)
   hi_s <- ifelse(free, .whole_caps(.cluster_take_caps(prep, h)), b_row)
@@ -4430,8 +5025,13 @@ n_alloc.svyplan_prec <- function(
   best <- NULL
   for (P in .divisors(target)) {
     a <- target / P
-    if (P > most || a > N_1 || a < a_lo - 1e-9 || a > a_hi + 1e-9 ||
-          a > .psu_room(prep$N_h[h], prep$N_psu_h[h], P)) {
+    if (
+      P > most ||
+        a > N_1 ||
+        a < a_lo - 1e-9 ||
+        a > a_hi + 1e-9 ||
+        a > .psu_room(prep$N_h[h], prep$N_psu_h[h], P)
+    ) {
       next
     }
     for (b in .ms_take_split(P, lo_s, hi_s, first = FALSE)) {
@@ -4453,18 +5053,27 @@ n_alloc.svyplan_prec <- function(
   b_mat <- matrix(1L, nrow = H, ncol = S - 1L)
   take_floor <- .cluster_take_floor(prep)
   for (h in seq_len(H)) {
-    rounded <- .cluster_round_takes(prep$takes_mat[h, ],
-                                    .cluster_take_caps(prep, h), take_floor[h, ])
+    rounded <- .cluster_round_takes(
+      prep$takes_mat[h, ],
+      .cluster_take_caps(prep, h),
+      take_floor[h, ]
+    )
     for (s in 2L:S) {
-      b_mat[h, s - 1L] <- .as_count(rounded[s - 1L],
-                                   "the whole-unit rounding of n_alloc()",
-                                   sprintf("in take_%d", s))
+      b_mat[h, s - 1L] <- .as_count(
+        rounded[s - 1L],
+        "the whole-unit rounding of n_alloc()",
+        sprintf("in take_%d", s)
+      )
     }
     most <- hi_i[h]
-    if (!is.null(prep$N_psu_h)) most <- min(most, prep$N_h[h] - prep$N_psu_h[h] + 1)
+    if (!is.null(prep$N_psu_h)) {
+      most <- min(most, prep$N_h[h] - prep$N_psu_h[h] + 1)
+    }
     while (prod(b_mat[h, ]) > most) {
       idx <- which(b_mat[h, ] > take_floor[h, ] & !prep$takes_fixed_mat[h, ])
-      if (length(idx) == 0L) break
+      if (length(idx) == 0L) {
+        break
+      }
       k <- idx[length(idx)]
       b_mat[h, k] <- b_mat[h, k] - 1L
     }
@@ -4475,9 +5084,22 @@ n_alloc.svyplan_prec <- function(
 #' PSU counts of the greedy whole design at given whole takes
 #' @keywords internal
 #' @noRd
-.ms_greedy <- function(prep, b_mat, n_h, mode, lo_i, hi_i, target_cv,
-                       target_se, budget, alpha, deff, resp_rate, df,
-                       alloc_weights) {
+.ms_greedy <- function(
+  prep,
+  b_mat,
+  n_h,
+  mode,
+  lo_i,
+  hi_i,
+  target_cv,
+  target_se,
+  budget,
+  alpha,
+  deff,
+  resp_rate,
+  df,
+  alloc_weights
+) {
   H <- length(n_h)
   P_h <- apply(b_mat, 1L, prod)
   what <- "the whole-unit rounding of n_alloc()"
@@ -4502,28 +5124,30 @@ n_alloc.svyplan_prec <- function(
     a_h <- pmin(pmax(a_h, a_min), a_max)
     goal_op <- if (!is.null(target_se)) target_se else target_cv
     metric_at <- function(a) {
-      .alloc_op_metric(
-        prep, a * P_h, S_op, N_fpc_op, alpha, deff, resp_rate,
-        df, metric = if (!is.null(target_se)) "se" else "cv"
+      .alloc_op_metric_by_domain(
+        prep,
+        a * P_h,
+        S_op,
+        N_fpc_op,
+        alpha,
+        deff,
+        resp_rate,
+        df,
+        metric = if (!is.null(target_se)) "se" else "cv"
       )
     }
     per_psu <- if (all(is.finite(psu_cost))) psu_cost else rep(1, H)
-    repeat {
-      if (is.null(goal_op)) break
-      now <- metric_at(a_h)
-      if (is.finite(now) && now <= goal_op + 1e-8) break
-      cand <- which(a_h < a_max)
-      if (length(cand) == 0L) {
-        ok <- FALSE
-        break
-      }
-      after <- vapply(cand, function(h) {
-        a_try <- a_h
-        a_try[h] <- a_try[h] + 1L
-        metric_at(a_try)
-      }, numeric(1L))
-      j <- cand[which.max((now - after) / per_psu[cand])]
-      a_h[j] <- a_h[j] + 1L
+    if (!is.null(goal_op)) {
+      rep_a <- .greedy_psu_add(
+        a_h,
+        a_max,
+        per_psu,
+        goal_op,
+        metric_at,
+        prep$domain_idx
+      )
+      a_h <- rep_a$a
+      ok <- rep_a$ok
     }
   } else if (mode == "budget") {
     min_cost <- sum(a_min * psu_cost)
@@ -4540,7 +5164,9 @@ n_alloc.svyplan_prec <- function(
     a_h <- .as_count(floor(n_h / P_h + 1e-9), what, "at the PSU stage")
     a_h <- pmin(pmax(a_h, a_min), a_max)
     repeat {
-      if (sum(a_h * psu_cost) <= room) break
+      if (sum(a_h * psu_cost) <= room) {
+        break
+      }
       cand <- which(a_h > a_min)
       if (length(cand) == 0L) {
         stop(
@@ -4554,7 +5180,9 @@ n_alloc.svyplan_prec <- function(
     }
     repeat {
       cand <- which(psu_cost <= room - sum(a_h * psu_cost) & a_h < a_max)
-      if (length(cand) == 0L) break
+      if (length(cand) == 0L) {
+        break
+      }
       gain <- Cj[cand] * (1 / a_h[cand] - 1 / (a_h[cand] + 1L)) / psu_cost[cand]
       j <- cand[which.max(gain)]
       a_h[j] <- a_h[j] + 1L
@@ -4569,23 +5197,43 @@ n_alloc.svyplan_prec <- function(
       e_cont <- .rna_alloc(alloc_weights, total, cap_lo, cap_hi)
     }
     e_target <- .round_oric_bounded(
-      e_cont, pmax(lo_i, cap_lo), pmin(hi_i, cap_hi),
+      e_cont,
+      pmax(lo_i, cap_lo),
+      pmin(hi_i, cap_hi),
       total = round(sum(e_cont))
     )
     a_h <- .as_count(round(e_target / P_h), what, "at the PSU stage")
     a_h <- pmin(pmax(a_h, a_min), a_max)
-    a_h <- .as_count(.cluster_close_total(a_h, P_h, a_min, a_max, e_target),
-                     what, "at the PSU stage")
+    a_h <- .as_count(
+      .cluster_close_total(a_h, P_h, a_min, a_max, e_target),
+      what,
+      "at the PSU stage"
+    )
   }
-  list(a = a_h, ok = ok, cost = sum(a_h * psu_cost),
-       e_target = if (mode == "n") e_target)
+  list(
+    a = a_h,
+    ok = ok,
+    cost = sum(a_h * psu_cost),
+    e_target = if (mode == "n") e_target
+  )
 }
 
 #' Raise a cluster design to its domain floors, keeping its total or budget
 #' @keywords internal
 #' @noRd
-.cluster_floor_repair <- function(a_h, unit, n_h, a_min, a_max, floors, mode,
-                                  costed, psu_cost, budget, e_target = NULL) {
+.cluster_floor_repair <- function(
+  a_h,
+  unit,
+  n_h,
+  a_min,
+  a_max,
+  floors,
+  mode,
+  costed,
+  psu_cost,
+  budget,
+  e_target = NULL
+) {
   need <- ceiling(floors$need - 1e-9)
   total <- if (mode == "n" && !is.null(e_target)) sum(e_target)
   keep <- if (mode == "budget" && costed) {
@@ -4596,20 +5244,46 @@ n_alloc.svyplan_prec <- function(
     "none"
   }
   a <- .alloc_floor_repair(
-    a_h, cont = n_h / unit, unit = unit, lo = a_min, hi = a_max,
-    dom = floors$dom, need = need, keep = keep, total = total,
-    cost_step = psu_cost, budget = budget
+    a_h,
+    cont = n_h / unit,
+    unit = unit,
+    lo = a_min,
+    hi = a_max,
+    dom = floors$dom,
+    need = need,
+    keep = keep,
+    total = total,
+    cost_step = psu_cost,
+    budget = budget
   )
   if (identical(keep, "total") && sum(a * unit) != total) {
-    closed <- .floor_close_total(a, unit, a_min, a_max, floors$dom, need,
-                                 e_target, total)
+    closed <- .floor_close_total(
+      a,
+      unit,
+      a_min,
+      a_max,
+      floors$dom,
+      need,
+      e_target,
+      total
+    )
     if (length(closed) == 0L) {
       reached <- attr(closed, "totals", exact = TRUE)
       best <- reached[which.min(abs(reached - total))]
-      closed <- if (length(best) &&
-                      abs(best - total) < abs(sum(a * unit) - total)) {
-        .floor_close_total(a, unit, a_min, a_max, floors$dom, need, e_target,
-                           best)
+      closed <- if (
+        length(best) &&
+          abs(best - total) < abs(sum(a * unit) - total)
+      ) {
+        .floor_close_total(
+          a,
+          unit,
+          a_min,
+          a_max,
+          floors$dom,
+          need,
+          e_target,
+          best
+        )
       } else {
         a
       }
@@ -4624,16 +5298,34 @@ n_alloc.svyplan_prec <- function(
 #' `NULL` when no candidate meets the target.
 #' @keywords internal
 #' @noRd
-.ms_incumbent <- function(prep, alloc, b_mat, a_h, mode, lo_i, hi_i, target_cv,
-                          target_se, budget, alpha, deff, resp_rate, df,
-                          alloc_weights, n_h) {
+.ms_incumbent <- function(
+  prep,
+  alloc,
+  b_mat,
+  a_h,
+  mode,
+  lo_i,
+  hi_i,
+  target_cv,
+  target_se,
+  budget,
+  alpha,
+  deff,
+  resp_rate,
+  df,
+  alloc_weights,
+  n_h
+) {
   H <- nrow(b_mat)
   costed <- alloc == "optimal" && isTRUE(prep$has_stage_costs)
   free <- costed & !prep$takes_fixed_mat
   tries <- list(list(a = a_h, b = b_mat))
   if (any(free)) {
-    caps <- t(vapply(seq_len(H), function(h) .cluster_take_caps(prep, h),
-                     numeric(ncol(b_mat))))
+    caps <- t(vapply(
+      seq_len(H),
+      function(h) .cluster_take_caps(prep, h),
+      numeric(ncol(b_mat))
+    ))
     caps <- .whole_caps(caps)
     up <- b_mat
     up[free] <- pmin(caps, pmax(b_mat, ceiling(prep$takes_mat - 1e-9)))[free]
@@ -4641,10 +5333,26 @@ n_alloc.svyplan_prec <- function(
     at_cap <- free & is.finite(caps)
     big[at_cap] <- caps[at_cap]
     for (b in list(up, big)) {
-      if (any(apply(b, 1L, prod) > hi_i)) next
+      if (any(apply(b, 1L, prod) > hi_i)) {
+        next
+      }
       g <- tryCatch(
-        .ms_greedy(prep, b, n_h, mode, lo_i, hi_i, target_cv, target_se,
-                   budget, alpha, deff, resp_rate, df, alloc_weights),
+        .ms_greedy(
+          prep,
+          b,
+          n_h,
+          mode,
+          lo_i,
+          hi_i,
+          target_cv,
+          target_se,
+          budget,
+          alpha,
+          deff,
+          resp_rate,
+          df,
+          alloc_weights
+        ),
         error = function(e) NULL
       )
       if (!is.null(g)) tries[[length(tries) + 1L]] <- list(a = g$a, b = b)
@@ -4661,21 +5369,35 @@ n_alloc.svyplan_prec <- function(
   best_value <- Inf
   for (tr in tries) {
     terms <- lapply(seq_len(H), function(h) {
-      .ms_state_terms(prep, h, tr$b[h, , drop = FALSE], lo_i[h], hi_i[h],
-                      costed, w2s2d[h], r[h])
+      .ms_state_terms(
+        prep,
+        h,
+        tr$b[h, , drop = FALSE],
+        lo_i[h],
+        hi_i[h],
+        costed,
+        w2s2d[h],
+        r[h]
+      )
     })
     col <- function(name) vapply(terms, `[[`, 1, name)
-    if (any(!is.finite(tr$a) | tr$a < col("lo") | tr$a > col("hi"))) next
+    if (any(!is.finite(tr$a) | tr$a < col("lo") | tr$a > col("hi"))) {
+      next
+    }
     pc <- col("pc")
     C <- col("C")
     D <- col("D")
     cost <- sum(tr$a * pc)
     variance <- sum(C / tr$a - D)
     if (mode == "cv") {
-      if (!isTRUE(variance <= goal)) next
+      if (!isTRUE(variance <= goal)) {
+        next
+      }
       value <- cost
     } else {
-      if (!isTRUE(cost <= .budget_room(budget))) next
+      if (!isTRUE(cost <= .budget_room(budget))) {
+        next
+      }
       value <- variance
     }
     if (value < best_value) {
@@ -4689,16 +5411,32 @@ n_alloc.svyplan_prec <- function(
 #' The cv of a whole-cluster design, over its domains where it has them
 #' @keywords internal
 #' @noRd
-.alloc_op_cv <- function(prep, e_h, S_op, N_fpc_op, alpha, deff, resp_rate,
-                         df) {
+.alloc_op_cv <- function(
+  prep,
+  e_h,
+  S_op,
+  N_fpc_op,
+  alpha,
+  deff,
+  resp_rate,
+  df
+) {
   if (length(prep$domain_idx) == 0L) {
-    return(.alloc_metrics(
-      N_h = prep$N_h,
-      N_pop = .alloc_scope_N(prep), S_h = S_op, mean_h = prep$mean_h,
-      n_h = e_h,
-      alpha = alpha, deff = deff, resp_rate = resp_rate,
-      cost_h = prep$cost_h, df = df, N_fpc = N_fpc_op
-    )$cv)
+    return(
+      .alloc_metrics(
+        N_h = prep$N_h,
+        N_pop = .alloc_scope_N(prep),
+        S_h = S_op,
+        mean_h = prep$mean_h,
+        n_h = e_h,
+        alpha = alpha,
+        deff = deff,
+        resp_rate = resp_rate,
+        cost_h = prep$cost_h,
+        df = df,
+        N_fpc = N_fpc_op
+      )$cv
+    )
   }
   prep_op <- prep
   prep_op$S_h <- S_op
@@ -4708,19 +5446,36 @@ n_alloc.svyplan_prec <- function(
 
 #' @keywords internal
 #' @noRd
-.alloc_op_metric <- function(prep, e_h, S_op, N_fpc_op, alpha, deff, resp_rate,
-                             df, metric = "cv") {
+.alloc_op_metric <- function(
+  prep,
+  e_h,
+  S_op,
+  N_fpc_op,
+  alpha,
+  deff,
+  resp_rate,
+  df,
+  metric = "cv"
+) {
   if (identical(metric, "cv")) {
     return(.alloc_op_cv(prep, e_h, S_op, N_fpc_op, alpha, deff, resp_rate, df))
   }
   if (length(prep$domain_idx) == 0L) {
-    return(.alloc_metrics(
-      N_h = prep$N_h,
-      N_pop = .alloc_scope_N(prep), S_h = S_op, mean_h = prep$mean_h,
-      n_h = e_h,
-      alpha = alpha, deff = deff, resp_rate = resp_rate,
-      cost_h = prep$cost_h, df = df, N_fpc = N_fpc_op
-    )$se)
+    return(
+      .alloc_metrics(
+        N_h = prep$N_h,
+        N_pop = .alloc_scope_N(prep),
+        S_h = S_op,
+        mean_h = prep$mean_h,
+        n_h = e_h,
+        alpha = alpha,
+        deff = deff,
+        resp_rate = resp_rate,
+        cost_h = prep$cost_h,
+        df = df,
+        N_fpc = N_fpc_op
+      )$se
+    )
   }
   prep_op <- prep
   prep_op$S_h <- S_op
@@ -4730,6 +5485,81 @@ n_alloc.svyplan_prec <- function(
     function(idx) .alloc_domain_se(prep_op, e_h, alpha, deff, resp_rate, idx),
     numeric(1)
   ))
+}
+
+#' The operational cv or se of each domain, or of the whole without domains
+#' @keywords internal
+#' @noRd
+.alloc_op_metric_by_domain <- function(
+  prep,
+  e_h,
+  S_op,
+  N_fpc_op,
+  alpha,
+  deff,
+  resp_rate,
+  df,
+  metric = "cv"
+) {
+  if (length(prep$domain_idx) == 0L) {
+    return(.alloc_op_metric(
+      prep,
+      e_h,
+      S_op,
+      N_fpc_op,
+      alpha,
+      deff,
+      resp_rate,
+      df,
+      metric = metric
+    ))
+  }
+  prep_op <- prep
+  prep_op$S_h <- S_op
+  prep_op$N_fpc_h <- N_fpc_op
+  one <- if (identical(metric, "cv")) .alloc_domain_cv else .alloc_domain_se
+  vapply(
+    prep_op$domain_idx,
+    function(idx) one(prep_op, e_h, alpha, deff, resp_rate, idx),
+    numeric(1)
+  )
+}
+
+#' Add whole PSUs until every domain meets its goal
+#'
+#' Candidates come only from domains that miss, ranked by their own gain.
+#' @keywords internal
+#' @noRd
+.greedy_psu_add <- function(a_h, a_max, per_psu, goal, metric_at, domain_idx) {
+  H <- length(a_h)
+  dom <- rep(1L, H)
+  for (d in seq_along(domain_idx)) {
+    dom[domain_idx[[d]]] <- d
+  }
+  repeat {
+    now <- metric_at(a_h)
+    miss <- !is.finite(now) | now > goal + 1e-8
+    if (!any(miss)) {
+      return(list(a = a_h, ok = TRUE))
+    }
+    cand <- which(a_h < a_max & miss[dom])
+    if (length(cand) == 0L) {
+      return(list(a = a_h, ok = FALSE))
+    }
+    after <- vapply(
+      cand,
+      function(h) {
+        a_try <- a_h
+        a_try[h] <- a_try[h] + 1L
+        metric_at(a_try)[dom[h]]
+      },
+      numeric(1L)
+    )
+    gain <- now[dom[cand]] - after
+    gain[is.nan(gain)] <- 0
+    j <- cand[which.max(gain / per_psu[cand])]
+    a_h[j] <- a_h[j] + 1L
+  }
 }
 
 #' The se of one domain's estimate under an allocation
@@ -4795,19 +5625,23 @@ n_alloc.svyplan_prec <- function(
 
 #' The domain cv mode, each domain at the smallest total meeting the target
 #'
-#' The domains partition the strata, and a domain's cv reads only its own
-#' strata, so the smallest design meeting every domain's target is each
-#' domain at its own smallest total. Inside a domain the shares follow the
-#' rule's weights `a_h`, which are scale free, so this is the domain
-#' allocated as its own frame. A floor from `min_n_domain` raises a domain's
-#' total to the floor where the target alone asks for less.
-#' @return The stratum sizes, with the domains whose floor set their total
-#'   as attribute `floored`.
+#' @return The stratum sizes, with attribute `floored`.
 #' @keywords internal
 #' @noRd
-.alloc_domain_minimum <- function(prep, a_h, m_h, M_h, cv, alpha, deff,
-                                  resp_rate, floor_d = NULL, tol = 1e-8,
-                                  target_se = NULL, target_mode = "cv") {
+.alloc_domain_minimum <- function(
+  prep,
+  a_h,
+  m_h,
+  M_h,
+  cv,
+  alpha,
+  deff,
+  resp_rate,
+  floor_d = NULL,
+  tol = 1e-8,
+  target_se = NULL,
+  target_mode = "cv"
+) {
   n_h <- m_h
   floored <- rep(FALSE, length(prep$domain_idx))
   goal <- if (!is.null(target_se)) target_se else cv
@@ -4843,8 +5677,11 @@ n_alloc.svyplan_prec <- function(
       if (val_hi >= goal) {
         hi
       } else {
-        uniroot(function(x) val_at(x) - goal, interval = c(lo, hi),
-                tol = 1e-8)$root
+        uniroot(
+          function(x) val_at(x) - goal,
+          interval = c(lo, hi),
+          tol = 1e-8
+        )$root
       }
     }
     if (!is.null(floor_d) && floor_d[d] > t) {

@@ -4,8 +4,13 @@
 RELVAR <- 0.646
 
 test_that("n_ratio CV mode matches the sizing equation", {
-  res <- n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
-                 cv = 0.05)
+  res <- n_ratio(
+    r = 2,
+    cv_num = 1.1,
+    cv_den = 0.6,
+    component_cor = 0.7,
+    cv = 0.05
+  )
 
   expect_equal(res$n, RELVAR / 0.05^2, tolerance = 1e-10)
   expect_equal(res$params$unit_relvar, RELVAR)
@@ -16,36 +21,72 @@ test_that("n_ratio CV mode matches the sizing equation", {
 
 test_that("n_ratio MOE mode converts on the ratio scale", {
   q <- qnorm(0.975)
-  res <- n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
-                 moe = 0.2)
+  res <- n_ratio(
+    r = 2,
+    cv_num = 1.1,
+    cv_den = 0.6,
+    component_cor = 0.7,
+    moe = 0.2
+  )
 
   expect_equal(res$n, RELVAR / (0.2 / (q * 2))^2, tolerance = 1e-10)
   expect_equal(res$moe, 0.2, tolerance = 1e-8)
 })
 
 test_that("n_ratio relative MOE mode is moe / abs(r)", {
-  by_rmoe <- n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
-                     rmoe = 0.1)
-  by_moe <- n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
-                    moe = 0.2)
+  by_rmoe <- n_ratio(
+    r = 2,
+    cv_num = 1.1,
+    cv_den = 0.6,
+    component_cor = 0.7,
+    rmoe = 0.1
+  )
+  by_moe <- n_ratio(
+    r = 2,
+    cv_num = 1.1,
+    cv_den = 0.6,
+    component_cor = 0.7,
+    moe = 0.2
+  )
 
   expect_equal(by_rmoe$n, by_moe$n, tolerance = 1e-10)
   expect_equal(by_rmoe$rmoe, 0.1, tolerance = 1e-8)
 })
 
 test_that("n_ratio applies the FPC with deff inside it", {
-  res <- n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
-                 cv = 0.05, N = 3000, deff = 1.5)
+  res <- n_ratio(
+    r = 2,
+    cv_num = 1.1,
+    cv_den = 0.6,
+    component_cor = 0.7,
+    cv = 0.05,
+    N = 3000,
+    deff = 1.5
+  )
 
-  expect_equal(res$n, 1.5 * RELVAR / (0.05^2 + 1.5 * RELVAR / 3000),
-               tolerance = 1e-10)
+  expect_equal(
+    res$n,
+    1.5 * RELVAR / (0.05^2 + 1.5 * RELVAR / 3000),
+    tolerance = 1e-10
+  )
 })
 
 test_that("n_ratio returns a gross size and reports the net one", {
-  net <- n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
-                 cv = 0.05)
-  gross <- n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
-                   cv = 0.05, resp_rate = 0.75)
+  net <- n_ratio(
+    r = 2,
+    cv_num = 1.1,
+    cv_den = 0.6,
+    component_cor = 0.7,
+    cv = 0.05
+  )
+  gross <- n_ratio(
+    r = 2,
+    cv_num = 1.1,
+    cv_den = 0.6,
+    component_cor = 0.7,
+    cv = 0.05,
+    resp_rate = 0.75
+  )
 
   expect_equal(gross$n, net$n / 0.75, tolerance = 1e-10)
   expect_equal(gross$cv, 0.05, tolerance = 1e-10)
@@ -53,27 +94,57 @@ test_that("n_ratio returns a gross size and reports the net one", {
 
 test_that("n_ratio switches to a t quantile with df", {
   q <- qt(0.975, 10)
-  res <- n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
-                 moe = 0.2, df = 10)
+  res <- n_ratio(
+    r = 2,
+    cv_num = 1.1,
+    cv_den = 0.6,
+    component_cor = 0.7,
+    moe = 0.2,
+    df = 10
+  )
 
   expect_equal(res$n, RELVAR / (0.2 / (q * 2))^2, tolerance = 1e-10)
 })
 
 test_that("a negative ratio sizes like its mirror image", {
-  positive <- n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
-                      cv = 0.05)
-  negative <- n_ratio(r = -2, cv_num = 1.1, cv_den = 0.6,
-                      component_cor = -0.7, cv = 0.05)
+  positive <- n_ratio(
+    r = 2,
+    cv_num = 1.1,
+    cv_den = 0.6,
+    component_cor = 0.7,
+    cv = 0.05
+  )
+  negative <- n_ratio(
+    r = -2,
+    cv_num = 1.1,
+    cv_den = 0.6,
+    component_cor = -0.7,
+    cv = 0.05
+  )
 
   expect_equal(negative$n, positive$n, tolerance = 1e-10)
   expect_equal(negative$params$unit_relvar, RELVAR)
 })
 
 test_that("n_ratio equals n_mean on the equivalent variance", {
-  ratio <- n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
-                   cv = 0.05, N = 8000, deff = 1.3, resp_rate = 0.8)
-  mean_route <- n_mean(var = 2^2 * RELVAR, mu = 2, cv = 0.05, N = 8000,
-                       deff = 1.3, resp_rate = 0.8)
+  ratio <- n_ratio(
+    r = 2,
+    cv_num = 1.1,
+    cv_den = 0.6,
+    component_cor = 0.7,
+    cv = 0.05,
+    N = 8000,
+    deff = 1.3,
+    resp_rate = 0.8
+  )
+  mean_route <- n_mean(
+    var = 2^2 * RELVAR,
+    mu = 2,
+    cv = 0.05,
+    N = 8000,
+    deff = 1.3,
+    resp_rate = 0.8
+  )
 
   expect_equal(ratio$n, mean_route$n, tolerance = 1e-10)
   expect_equal(ratio$se, mean_route$se, tolerance = 1e-10)
@@ -97,8 +168,14 @@ test_that("n_ratio requires exactly one precision target", {
     "exactly one of 'moe', 'cv', or 'rmoe'"
   )
   expect_error(
-    n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
-            cv = 0.05, moe = 0.2),
+    n_ratio(
+      r = 2,
+      cv_num = 1.1,
+      cv_den = 0.6,
+      component_cor = 0.7,
+      cv = 0.05,
+      moe = 0.2
+    ),
     "exactly one of 'moe', 'cv', or 'rmoe'"
   )
 })
@@ -109,8 +186,14 @@ test_that("the component moments are named-only", {
 
 test_that("n_ratio rejects an unused argument", {
   expect_error(
-    n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
-            cv = 0.05, mu = 3),
+    n_ratio(
+      r = 2,
+      cv_num = 1.1,
+      cv_den = 0.6,
+      component_cor = 0.7,
+      cv = 0.05,
+      mu = 3
+    ),
     "unused"
   )
 })
@@ -128,8 +211,15 @@ test_that("n_ratio refuses a degenerate ratio and warns near it", {
 
 test_that("n_ratio refuses a target the frame cannot deliver", {
   expect_error(
-    n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
-            cv = 0.001, N = 400, resp_rate = 0.5),
+    n_ratio(
+      r = 2,
+      cv_num = 1.1,
+      cv_den = 0.6,
+      component_cor = 0.7,
+      cv = 0.001,
+      N = 400,
+      resp_rate = 0.5
+    ),
     "unattainable"
   )
 })
@@ -138,8 +228,14 @@ test_that("under full response the FPC keeps any CV target attainable", {
   # The census meets every positive target, so only nonresponse can push
   # the gross size past the frame. This target needs the census itself.
   expect_warning(
-    res <- n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
-                   cv = 1e-8, N = 400),
+    res <- n_ratio(
+      r = 2,
+      cv_num = 1.1,
+      cv_den = 0.6,
+      component_cor = 0.7,
+      cv = 1e-8,
+      N = 400
+    ),
     "census"
   )
   expect_equal(res$n, 400)
@@ -148,13 +244,27 @@ test_that("under full response the FPC keeps any CV target attainable", {
 
 test_that("n_ratio takes design defaults from a plan, named and piped", {
   plan <- svyplan(alpha = 0.10, deff = 1.5, resp_rate = 0.8)
-  direct <- n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
-                    cv = 0.05, alpha = 0.10, deff = 1.5, resp_rate = 0.8)
+  direct <- n_ratio(
+    r = 2,
+    cv_num = 1.1,
+    cv_den = 0.6,
+    component_cor = 0.7,
+    cv = 0.05,
+    alpha = 0.10,
+    deff = 1.5,
+    resp_rate = 0.8
+  )
 
-  named <- n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
-                   cv = 0.05, plan = plan)
-  piped <- plan |> n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6,
-                           component_cor = 0.7, cv = 0.05)
+  named <- n_ratio(
+    r = 2,
+    cv_num = 1.1,
+    cv_den = 0.6,
+    component_cor = 0.7,
+    cv = 0.05,
+    plan = plan
+  )
+  piped <- plan |>
+    n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7, cv = 0.05)
 
   expect_equal(named$n, direct$n)
   expect_equal(piped$n, direct$n)
@@ -165,18 +275,33 @@ test_that("every formal is reachable through a plan without an R-level error", {
   # inside .merge_plan_args(), before any validator runs.
   plan <- svyplan(deff = 1.2)
   for (drop in c("r", "cv_num", "cv_den", "component_cor")) {
-    args <- list(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
-                 cv = 0.05, plan = plan)
+    args <- list(
+      r = 2,
+      cv_num = 1.1,
+      cv_den = 0.6,
+      component_cor = 0.7,
+      cv = 0.05,
+      plan = plan
+    )
     args[[drop]] <- NULL
-    err <- tryCatch(do.call(n_ratio, args), error = function(e) conditionMessage(e))
-    expect_false(grepl("is missing, with no default", err),
-                 info = paste("dropping", drop))
+    err <- tryCatch(do.call(n_ratio, args), error = function(e) {
+      conditionMessage(e)
+    })
+    expect_false(
+      grepl("is missing, with no default", err),
+      info = paste("dropping", drop)
+    )
   }
 })
 
 test_that("the result carries the moments and the derived coefficient", {
-  res <- n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
-                 cv = 0.05)
+  res <- n_ratio(
+    r = 2,
+    cv_num = 1.1,
+    cv_den = 0.6,
+    component_cor = 0.7,
+    cv = 0.05
+  )
   p <- res$params
 
   expect_equal(p$r, 2)
@@ -192,8 +317,15 @@ test_that("the result carries the moments and the derived coefficient", {
 })
 
 test_that("printing reports r and the derived coefficient, not the moments", {
-  res <- n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
-                 cv = 0.05, deff = 1.4, resp_rate = 0.9)
+  res <- n_ratio(
+    r = 2,
+    cv_num = 1.1,
+    cv_den = 0.6,
+    component_cor = 0.7,
+    cv = 0.05,
+    deff = 1.4,
+    resp_rate = 0.9
+  )
   old <- options(width = 80)
   on.exit(options(old), add = TRUE)
   line <- capture.output(print(res))[2L]
@@ -207,10 +339,22 @@ test_that("printing reports r and the derived coefficient, not the moments", {
 test_that("a ratio print stays close to the mean's at the same size", {
   old <- options(width = 80)
   on.exit(options(old), add = TRUE)
-  res <- n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
-                 cv = 0.05, deff = 1.4, resp_rate = 0.9)
-  reference <- n_mean(var = 100, mu = 50, cv = 0.05, deff = 1.4,
-                      resp_rate = 0.9)
+  res <- n_ratio(
+    r = 2,
+    cv_num = 1.1,
+    cv_den = 0.6,
+    component_cor = 0.7,
+    cv = 0.05,
+    deff = 1.4,
+    resp_rate = 0.9
+  )
+  reference <- n_mean(
+    var = 100,
+    mu = 50,
+    cv = 0.05,
+    deff = 1.4,
+    resp_rate = 0.9
+  )
   reference$n <- res$n
 
   ratio_line <- nchar(capture.output(print(res))[2L])
@@ -251,8 +395,13 @@ test_that("existing result schemas are untouched by ratio support", {
 })
 
 test_that("confint is symmetric and centred on r", {
-  res <- n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
-                 cv = 0.05)
+  res <- n_ratio(
+    r = 2,
+    cv_num = 1.1,
+    cv_den = 0.6,
+    component_cor = 0.7,
+    cv = 0.05
+  )
   ci <- confint(res)
 
   expect_equal(mean(as.numeric(ci)), 2, tolerance = 1e-10)
@@ -261,8 +410,13 @@ test_that("confint is symmetric and centred on r", {
 })
 
 test_that("confint at another level widens the interval", {
-  res <- n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
-                 cv = 0.05)
+  res <- n_ratio(
+    r = 2,
+    cv_num = 1.1,
+    cv_den = 0.6,
+    component_cor = 0.7,
+    cv = 0.05
+  )
   narrow <- confint(res, level = 0.90)
   wide <- confint(res, level = 0.99)
 
@@ -270,8 +424,13 @@ test_that("confint at another level widens the interval", {
 })
 
 test_that("coercion works without a ratio-specific branch", {
-  res <- n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
-                 cv = 0.05)
+  res <- n_ratio(
+    r = 2,
+    cv_num = 1.1,
+    cv_den = 0.6,
+    component_cor = 0.7,
+    cv = 0.05
+  )
 
   expect_equal(as.double(res), res$n)
   expect_equal(as.integer(res), as.integer(ceiling(res$n)))
@@ -279,8 +438,13 @@ test_that("coercion works without a ratio-specific branch", {
 })
 
 test_that("predict varies the moments and recomputes the coefficient", {
-  res <- n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
-                 cv = 0.05)
+  res <- n_ratio(
+    r = 2,
+    cv_num = 1.1,
+    cv_den = 0.6,
+    component_cor = 0.7,
+    cv = 0.05
+  )
   grid <- predict(res, data.frame(component_cor = c(0.5, 0.7, 0.9)))
 
   expect_equal(nrow(grid), 3L)
@@ -290,8 +454,13 @@ test_that("predict varies the moments and recomputes the coefficient", {
 })
 
 test_that("predict switches the target and honours df", {
-  res <- n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
-                 cv = 0.05)
+  res <- n_ratio(
+    r = 2,
+    cv_num = 1.1,
+    cv_den = 0.6,
+    component_cor = 0.7,
+    cv = 0.05
+  )
 
   switched <- predict(res, data.frame(moe = c(0.2, 0.4)))
   expect_equal(switched$moe, c(0.2, 0.4), tolerance = 1e-8)
@@ -300,27 +469,47 @@ test_that("predict switches the target and honours df", {
 test_that("df moves the size only when the target is a margin of error", {
   # The quantile enters only where a moe is converted to a relative standard
   # error. In CV mode df still moves the reported moe, an interval width.
-  by_cv <- n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
-                   cv = 0.05)
+  by_cv <- n_ratio(
+    r = 2,
+    cv_num = 1.1,
+    cv_den = 0.6,
+    component_cor = 0.7,
+    cv = 0.05
+  )
   cv_grid <- predict(by_cv, data.frame(df = c(5, 1000)))
   expect_equal(cv_grid$n[1L], cv_grid$n[2L])
   expect_gt(cv_grid$moe[1L], cv_grid$moe[2L])
 
-  by_moe <- n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
-                    moe = 0.2)
+  by_moe <- n_ratio(
+    r = 2,
+    cv_num = 1.1,
+    cv_den = 0.6,
+    component_cor = 0.7,
+    moe = 0.2
+  )
   moe_grid <- predict(by_moe, data.frame(df = c(5, 1000)))
   expect_gt(moe_grid$n[1L], moe_grid$n[2L])
 })
 
 test_that("predict rejects a column the estimand does not have", {
-  res <- n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
-                 cv = 0.05)
+  res <- n_ratio(
+    r = 2,
+    cv_num = 1.1,
+    cv_den = 0.6,
+    component_cor = 0.7,
+    cv = 0.05
+  )
   expect_error(predict(res, data.frame(var = c(1, 2))), "var")
 })
 
 test_that("a tiny target gives the census rather than a size that misses it", {
-  args <- list(r = 0.5, cv_num = 0.6, cv_den = 0.4, component_cor = 0.3,
-               N = 1000)
+  args <- list(
+    r = 0.5,
+    cv_num = 0.6,
+    cv_den = 0.4,
+    component_cor = 0.3,
+    N = 1000
+  )
   for (t in 10^seq(-6, -10, by = -0.25)) {
     n <- suppressWarnings(do.call(n_ratio, c(args, cv = t)))$n
     got <- suppressWarnings(do.call(prec_ratio, c(args, n = n)))$cv
@@ -328,6 +517,9 @@ test_that("a tiny target gives the census rather than a size that misses it", {
   }
   fit <- do.call(n_ratio, c(args, cv = 1e-3))
   expect_lt(fit$n, 1000)
-  expect_equal(do.call(prec_ratio, c(args, n = fit$n))$cv, 1e-3,
-               tolerance = 1e-8)
+  expect_equal(
+    do.call(prec_ratio, c(args, n = fit$n))$cv,
+    1e-3,
+    tolerance = 1e-8
+  )
 })

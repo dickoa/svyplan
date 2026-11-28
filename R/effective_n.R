@@ -38,6 +38,13 @@
 #' column agree. Supply `resp_rate` yourself when you pass a bare `n` that
 #' has not already been netted down.
 #'
+#' A `take` passed as a component is read as the take that responds, so
+#' `resp_rate` nets `n` but not `take`. A cluster plan nets its own take
+#' instead. At `resp_rate = 0.8`, a [prec_cluster()] plan of 20 units per
+#' PSU reads a clustering factor of `1 + icc * 15`, from the 16 units
+#' expected to respond, whereas `take = 20` as a component reads
+#' `1 + icc * 19`. Pass `take = 16` to match the plan from components.
+#'
 #' The design effect it divides by is a without-FPC planning quantity, so
 #' for an [n_alloc()] result the effective size inherits that scale. It
 #' answers how many simple random draws carry the same information under
@@ -70,7 +77,8 @@
 #' effective_n(strata = data.frame(N = c(50000, 120000), n = c(600, 400)))
 #'
 #' # From an optimized cluster plan
-#' effective_n(n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05))
+#' effective_n(n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05,
+#'                       unit_relvar = (1 - 0.3) / 0.3))
 #'
 #' @name effective_n
 #' @export
@@ -104,6 +112,9 @@ effective_n <- function(x = NULL, ...) {
 #'   own value is used unless you override it here. An override re-evaluates
 #'   the plan, so on an allocation the population weights and the population
 #'   variance follow it too.
+#' @param continuous For an [n_cluster()] result, `TRUE` reads the continuous
+#'   optimum, its total and design effect. The default `FALSE` reads the
+#'   field design.
 #' @param icc,take,var_ratio,weights,strata,aux_r2 Design components, with
 #'   the same meaning as in [design_effect()]. `aux_r2` is refused beside
 #'   `deff`, which already carries any calibration gain.
@@ -155,18 +166,31 @@ effective_n.default <- function(
       aux_r2 = aux_r2
     ))
   }
-  .effective_n(.effective_n_size(n, weights, strata), value, resp_rate,
-               eligibility_rate = eligibility_rate)
+  .effective_n(
+    .effective_n_size(n, weights, strata),
+    value,
+    resp_rate,
+    eligibility_rate = eligibility_rate
+  )
 }
 
 #' @describeIn effective_n Apply a design effect already built by
 #'   [design_effect()].
 #' @export
-effective_n.svyplan_deff <- function(x, ..., n = NULL, resp_rate = 1,
-                                     eligibility_rate = 1) {
+effective_n.svyplan_deff <- function(
+  x,
+  ...,
+  n = NULL,
+  resp_rate = 1,
+  eligibility_rate = 1
+) {
   .check_unused_dots(...)
-  .effective_n(.effective_n_size(n, NULL, NULL), as.double(x), resp_rate,
-               eligibility_rate = eligibility_rate)
+  .effective_n(
+    .effective_n_size(n, NULL, NULL),
+    as.double(x),
+    resp_rate,
+    eligibility_rate = eligibility_rate
+  )
 }
 
 #' @describeIn effective_n Use the total sample size and design features of
@@ -182,13 +206,20 @@ effective_n.svyplan_cluster <- function(
   eligibility_rate = NULL,
   weights = NULL,
   strata = NULL,
-  aux_r2 = NULL
+  aux_r2 = NULL,
+  continuous = FALSE
 ) {
   .check_unused_dots(...)
   x <- .effective_n_rated(x, resp_rate, eligibility_rate)
-  deff <- design_effect(x, weights = weights, strata = strata, aux_r2 = aux_r2)
+  deff <- design_effect(
+    x,
+    weights = weights,
+    strata = strata,
+    aux_r2 = aux_r2,
+    continuous = continuous
+  )
   .effective_n(
-    n %||% x$total_n,
+    n %||% prod(as.numeric(.cluster_design_n(x, continuous))),
     as.double(deff),
     .effective_n_resp(x),
     check_rate = FALSE
@@ -199,8 +230,10 @@ effective_n.svyplan_cluster <- function(
 #'   [prec_cluster()] result, or the stratum counts of a [prec_alloc()]
 #'   result as for an allocation. `prec_alloc(x, n = x$detail$n_int)`
 #'   gives the whole stratum counts. On a cluster frame it keeps the
-#'   plan's takes. Other `svyplan_prec` types carry the `deff` you
-#'   supplied rather than one to be derived, and are rejected.
+#'   plan's continuous takes, and the field design also passes the whole
+#'   takes, as in `take_2 = x$detail$take_2_int`. Other `svyplan_prec`
+#'   types carry the `deff` you supplied rather than one to be derived, and
+#'   are rejected.
 #' @export
 effective_n.svyplan_prec <- function(
   x,
@@ -215,8 +248,14 @@ effective_n.svyplan_prec <- function(
   .check_unused_dots(...)
   if (x$type %in% c("alloc", "alloc_joint")) {
     .deff_no_strata(strata)
-    return(.effective_n_alloc(x, n, resp_rate, eligibility_rate, weights,
-                              aux_r2))
+    return(.effective_n_alloc(
+      x,
+      n,
+      resp_rate,
+      eligibility_rate,
+      weights,
+      aux_r2
+    ))
   }
   x <- .effective_n_rated(x, resp_rate, eligibility_rate)
   deff <- design_effect(x, weights = weights, strata = strata, aux_r2 = aux_r2)
@@ -265,11 +304,11 @@ effective_n.svyplan_varcomp <- function(
 #'   not identified. Each stratum's response, eligibility and PSU response
 #'   rates, from the arguments or the frame, net its own count down, so the
 #'   result is the population variance over the plan's variance without
-#'   FPC. A scalar `n` rescales the continuous allocation and keeps its
-#'   stratum shares. To evaluate the whole stratum counts, pass
-#'   `prec_alloc(x, n = x$detail$n_int)` as `x`. An allocation from stratum
-#'   sizes alone reads its whole counts throughout, as its design effect
-#'   does.
+#'   FPC. It reads the whole stratum counts and, on a cluster frame, the
+#'   whole takes, as `print()` does, and the continuous allocation with
+#'   `continuous = TRUE`. A scalar `n` rescales
+#'   the continuous allocation and keeps its stratum shares. An allocation
+#'   from stratum sizes alone reads its whole counts throughout.
 #' @export
 effective_n.svyplan_alloc <- function(
   x,
@@ -278,9 +317,12 @@ effective_n.svyplan_alloc <- function(
   resp_rate = NULL,
   eligibility_rate = NULL,
   weights = NULL,
-  aux_r2 = NULL
+  aux_r2 = NULL,
+  continuous = FALSE
 ) {
   .check_unused_dots(...)
+  .check_continuous_flag(continuous)
+  x <- .alloc_design(x, continuous || !is.null(n))
   .effective_n_alloc(x, n, resp_rate, eligibility_rate, weights, aux_r2)
 }
 
@@ -302,15 +344,18 @@ effective_n.svyplan_n <- function(
 
 #' Effective size of a one-measure allocation, stratum rates kept apart
 #'
-#' The overall rate is the issued-weighted mean of the stratum rates, and
-#' the variance ratio reads the same stratum rates, so the result is
-#' `S^2 / V`. Averaging the rates before the ratio does not give this
-#' unless every stratum has the same rate. A size-only allocation reads its
-#' whole counts throughout, as its design effect does.
+#' Averaging the rates before the ratio does not give this unless every stratum
+#' has the same rate.
 #' @keywords internal
 #' @noRd
-.effective_n_alloc <- function(x, n, resp_rate, eligibility_rate, weights,
-                               aux_r2 = NULL) {
+.effective_n_alloc <- function(
+  x,
+  n,
+  resp_rate,
+  eligibility_rate,
+  weights,
+  aux_r2 = NULL
+) {
   if (identical(x$type, "alloc_joint") || !is.null(x$params$measures)) {
     .deff_alloc(x, weights, aux_r2 = aux_r2)
   }
@@ -325,13 +370,7 @@ effective_n.svyplan_n <- function(
 
 #' The plan with overridden rates in place of its own
 #'
-#' Every quantity the design effect reads, the take that responds, the
-#' population weights and the population variance, then follows the new
-#' rates, which a product of rates passed alongside the plan cannot do.
-#' `resp_rate` is the ultimate-unit rate. PSU and SSU response stay the
-#' plan's. A standard deviation the plan derived from `p` reads the
-#' eligible population under the unit FPC, so a new eligibility rate
-#' derives it again.
+#' `resp_rate` is the ultimate-unit rate. PSU and SSU response stay the plan's.
 #' @keywords internal
 #' @noRd
 .effective_n_rated <- function(x, resp_rate = NULL, eligibility_rate = NULL) {
@@ -357,17 +396,31 @@ effective_n.svyplan_n <- function(
     }
   }
   if (!is.null(eligibility_rate)) {
-    if (!alloc) check_resp_rate(eligibility_rate, "eligibility_rate")
+    if (!alloc) {
+      check_resp_rate(eligibility_rate, "eligibility_rate")
+    }
     x$params[["eligibility_rate"]] <- eligibility_rate
     if (is.data.frame(frame)) frame[["eligibility_rate"]] <- NULL
   }
-  if (is.data.frame(frame)) x$params[["frame"]] <- frame
-  if (alloc && !is.null(eligibility_rate) && is.data.frame(frame) &&
-      !is.null(frame[["p"]]) && is.null(frame[["sd"]]) &&
-      is.null(frame[["var"]])) {
+  if (is.data.frame(frame)) {
+    x$params[["frame"]] <- frame
+  }
+  if (
+    alloc &&
+      !is.null(eligibility_rate) &&
+      is.data.frame(frame) &&
+      !is.null(frame[["p"]]) &&
+      is.null(frame[["sd"]]) &&
+      is.null(frame[["var"]])
+  ) {
     e_h <- .alloc_summary_response_rates(x)$eligibility
-    x$detail$sd <- .alloc_sd_from_p(.alloc_check_p(frame$p), x$detail$N,
-                                    e_h, frame, x$params[["fpc"]])
+    x$detail$sd <- .alloc_sd_from_p(
+      .alloc_check_p(frame$p),
+      x$detail$N,
+      e_h,
+      frame,
+      x$params[["fpc"]]
+    )
   }
   x
 }
@@ -376,10 +429,17 @@ effective_n.svyplan_n <- function(
 #' effect
 #' @keywords internal
 #' @noRd
-.effective_n <- function(n, deff, resp_rate = 1, check_rate = TRUE,
-                         eligibility_rate = 1) {
+.effective_n <- function(
+  n,
+  deff,
+  resp_rate = 1,
+  check_rate = TRUE,
+  eligibility_rate = 1
+) {
   check_scalar(n, "n")
-  if (check_rate) check_resp_rate(resp_rate)
+  if (check_rate) {
+    check_resp_rate(resp_rate)
+  }
   check_resp_rate(eligibility_rate, "eligibility_rate")
   n * resp_rate * eligibility_rate / deff
 }
@@ -388,10 +448,8 @@ effective_n.svyplan_n <- function(
 #' @keywords internal
 #' @noRd
 .effective_n_resp <- function(x) {
-  # A cluster plan can lose units at more than one stage, and every loss
-  # removes observations from the same total, so the share of the drawn
-  # sample that responds is their product. An eligible rate then counts the
-  # eligible persons each responding unit holds, and can exceed 1.
+  # Losses at every stage shrink the same total, so the rates multiply.
+  # The eligible rate can exceed 1.
   p <- x$params
   prod(p[["resp_rate"]] %||% 1) *
     (p[["eligible_per_unit"]] %||% 1) *

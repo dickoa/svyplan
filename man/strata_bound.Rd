@@ -89,8 +89,8 @@ counts.}
 
 \item{eligibility_rate}{Share of issued units in scope, in (0, 1],
 default 1. It joins \code{resp_rate}, so \code{n * resp_rate * eligibility_rate}
-is the number expected to respond. The correction then reads the frame
-count rather than the population in scope, which errs on the large side.}
+is the number expected to respond, and the correction reads the
+population in scope, \code{N * eligibility_rate}, as in \code{\link[=n_alloc]{n_alloc()}}.}
 
 \item{n_class}{Positive whole number of histogram bins. Applies to
 \code{method = "cumrootf"} only. Supplying it with another method is an
@@ -345,6 +345,7 @@ Other stratified design functions:
 \code{\link[=n_alloc]{n_alloc()}},
 \code{\link[=n_alloc_joint]{n_alloc_joint()}},
 \code{\link[=prec_alloc]{prec_alloc()}},
-\code{\link[=prec_alloc_joint]{prec_alloc_joint()}}
+\code{\link[=prec_alloc_joint]{prec_alloc_joint()}},
+\code{\link[=tradeoff_alloc]{tradeoff_alloc()}}
 }
 \concept{stratified design functions}

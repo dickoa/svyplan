@@ -38,7 +38,8 @@ effective_n(x = NULL, ...)
   eligibility_rate = NULL,
   weights = NULL,
   strata = NULL,
-  aux_r2 = NULL
+  aux_r2 = NULL,
+  continuous = FALSE
 )
 
 \method{effective_n}{svyplan_prec}(
@@ -71,7 +72,8 @@ effective_n(x = NULL, ...)
   resp_rate = NULL,
   eligibility_rate = NULL,
   weights = NULL,
-  aux_r2 = NULL
+  aux_r2 = NULL,
+  continuous = FALSE
 )
 
 \method{effective_n}{svyplan_n}(
@@ -122,6 +124,10 @@ variance follow it too.}
 \item{icc, take, var_ratio, weights, strata, aux_r2}{Design components, with
 the same meaning as in \code{\link[=design_effect]{design_effect()}}. \code{aux_r2} is refused beside
 \code{deff}, which already carries any calibration gain.}
+
+\item{continuous}{For an \code{\link[=n_cluster]{n_cluster()}} result, \code{TRUE} reads the continuous
+optimum, its total and design effect. The default \code{FALSE} reads the
+field design.}
 }
 \value{
 A numeric scalar: the effective sample size,
@@ -153,6 +159,13 @@ eligibility rates it was built with, so \code{effective_n(plan)} and that
 column agree. Supply \code{resp_rate} yourself when you pass a bare \code{n} that
 has not already been netted down.
 
+A \code{take} passed as a component is read as the take that responds, so
+\code{resp_rate} nets \code{n} but not \code{take}. A cluster plan nets its own take
+instead. At \code{resp_rate = 0.8}, a \code{\link[=prec_cluster]{prec_cluster()}} plan of 20 units per
+PSU reads a clustering factor of \code{1 + icc * 15}, from the 16 units
+expected to respond, whereas \code{take = 20} as a component reads
+\code{1 + icc * 19}. Pass \code{take = 16} to match the plan from components.
+
 The design effect it divides by is a without-FPC planning quantity, so
 for an \code{\link[=n_alloc]{n_alloc()}} result the effective size inherits that scale. It
 answers how many simple random draws carry the same information under
@@ -181,8 +194,10 @@ counts eligible respondents, as the \code{cv} does.
 \code{\link[=prec_cluster]{prec_cluster()}} result, or the stratum counts of a \code{\link[=prec_alloc]{prec_alloc()}}
 result as for an allocation. \code{prec_alloc(x, n = x$detail$n_int)}
 gives the whole stratum counts. On a cluster frame it keeps the
-plan's takes. Other \code{svyplan_prec} types carry the \code{deff} you
-supplied rather than one to be derived, and are rejected.
+plan's continuous takes, and the field design also passes the whole
+takes, as in \code{take_2 = x$detail$take_2_int}. Other \code{svyplan_prec}
+types carry the \code{deff} you supplied rather than one to be derived, and
+are rejected.
 
 \item \code{effective_n(svyplan_varcomp)}: Use the design features of a \code{\link[=varcomp]{varcomp()}}
 estimate. \code{n} and the stage takes are your design choice.
@@ -194,11 +209,11 @@ the stratum means the population variance that ratio divides by is
 not identified. Each stratum's response, eligibility and PSU response
 rates, from the arguments or the frame, net its own count down, so the
 result is the population variance over the plan's variance without
-FPC. A scalar \code{n} rescales the continuous allocation and keeps its
-stratum shares. To evaluate the whole stratum counts, pass
-\code{prec_alloc(x, n = x$detail$n_int)} as \code{x}. An allocation from stratum
-sizes alone reads its whole counts throughout, as its design effect
-does.
+FPC. It reads the whole stratum counts and, on a cluster frame, the
+whole takes, as \code{print()} does, and the continuous allocation with
+\code{continuous = TRUE}. A scalar \code{n} rescales
+the continuous allocation and keeps its stratum shares. An allocation
+from stratum sizes alone reads its whole counts throughout.
 
 \item \code{effective_n(svyplan_n)}: Single-indicator sizing results carry the \code{deff}
 supplied at creation rather than deriving one, and are rejected.
@@ -221,7 +236,8 @@ effective_n(weights = rep(c(1, 4), c(300, 100)))
 effective_n(strata = data.frame(N = c(50000, 120000), n = c(600, 400)))
 
 # From an optimized cluster plan
-effective_n(n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05))
+effective_n(n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05,
+                      unit_relvar = (1 - 0.3) / 0.3))
 
 }
 \seealso{

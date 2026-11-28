@@ -133,6 +133,7 @@ indicators <- data.frame(
 summary(n_multi(indicators, resp_rate = 0.9))
 
 summary(n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05,
+                  unit_relvar = (1 - 0.3) / 0.3,
                   eligibility_rate = 0.95, resp_rate = 0.9))
 
 # Several indicators under one budget, one of them short of its target

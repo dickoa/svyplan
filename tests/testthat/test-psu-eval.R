@@ -10,17 +10,31 @@ eval_state_at <- function(f, sizes, N, take, m = 0L) {
   M <- sizes[closed$certain]
   q <- counts$per_psu
   list(
-    certain = closed$certain, per_psu = q, draw = counts$n_psu_draw,
-    sums = data.frame(Q = sum(q), A = sum(M^2 / q), held = sum(M),
-                      n_c = length(M), a = counts$n_psu_draw)
+    certain = closed$certain,
+    per_psu = q,
+    draw = counts$n_psu_draw,
+    sums = data.frame(
+      Q = sum(q),
+      A = sum(M^2 / q),
+      held = sum(M),
+      n_c = length(M),
+      a = counts$n_psu_draw
+    )
   )
 }
 
 # The assessment .n_alloc_psu() applies to a whole-unit design: each row's
 # design effect from .psu_field_deff(), then the element assessment.
-eval_shipped <- function(z, states, unit_cost = NULL, alpha = 0.05,
-                         deff = 1, resp_rate = 1, objective = NULL,
-                         df = NULL) {
+eval_shipped <- function(
+  z,
+  states,
+  unit_cost = NULL,
+  alpha = 0.05,
+  deff = 1,
+  resp_rate = 1,
+  objective = NULL,
+  df = NULL
+) {
   stratum <- z$frame$stratum
   idx_of <- split(seq_len(nrow(z$psu)), factor(z$psu$stratum, stratum))
   take <- rep_len(z$frame$take_2, length(stratum))
@@ -28,21 +42,47 @@ eval_shipped <- function(z, states, unit_cost = NULL, alpha = 0.05,
   resp_row <- .joint_row_value("resp_rate", z$measures, z$frame, resp_rate)
   user_deff <- .joint_row_value("deff", z$measures, z$frame, deff)
   m <- z$measures[, setdiff(names(z$measures), "icc_1"), drop = FALSE]
-  m$deff <- user_deff * vapply(seq_len(nrow(m)), function(r) {
-    h <- match(m$stratum[r], stratum)
-    s <- states[[h]]
-    .psu_field_deff(z$psu$N[idx_of[[h]]], s$certain, s$per_psu, s$draw,
-                    take[h], icc_row[r], resp_row[r])
-  }, numeric(1))
-  n <- vapply(seq_along(states), function(h) {
-    sum(states[[h]]$per_psu) + states[[h]]$draw * take[h]
-  }, numeric(1))
-  base_frame <- z$frame[, setdiff(names(z$frame),
-                                  c("take_2", "cost_1", "cost_2"))]
+  m$deff <- user_deff *
+    vapply(
+      seq_len(nrow(m)),
+      function(r) {
+        h <- match(m$stratum[r], stratum)
+        s <- states[[h]]
+        .psu_field_deff(
+          z$psu$N[idx_of[[h]]],
+          s$certain,
+          s$per_psu,
+          s$draw,
+          take[h],
+          icc_row[r],
+          resp_row[r]
+        )
+      },
+      numeric(1)
+    )
+  n <- vapply(
+    seq_along(states),
+    function(h) {
+      sum(states[[h]]$per_psu) + states[[h]]$draw * take[h]
+    },
+    numeric(1)
+  )
+  base_frame <- z$frame[, setdiff(
+    names(z$frame),
+    c("take_2", "cost_1", "cost_2")
+  )]
   .prec_alloc_bethel(
-    frame = base_frame, n = n, measures = m, targets = z$targets,
-    unit_cost = unit_cost, alpha = alpha, deff = deff, resp_rate = resp_rate,
-    objective = objective, df = df, .allow_fractional_stages = TRUE,
+    frame = base_frame,
+    n = n,
+    measures = m,
+    targets = z$targets,
+    unit_cost = unit_cost,
+    alpha = alpha,
+    deff = deff,
+    resp_rate = resp_rate,
+    objective = objective,
+    df = df,
+    .allow_fractional_stages = TRUE,
     .finite_prop_var = FALSE
   )
 }
@@ -65,8 +105,13 @@ test_that("the evaluator gives a fitted register plan's cost and precision", {
       held <- fit$psu$certainty[i]
       q <- fit$psu$take_2[i][held]
       M <- fit$psu$N[i][held]
-      data.frame(Q = sum(q), A = sum(M^2 / q), held = sum(M),
-                 n_c = sum(held), a = fit$detail$n_psu_draw[h])
+      data.frame(
+        Q = sum(q),
+        A = sum(M^2 / q),
+        held = sum(M),
+        n_c = sum(held),
+        a = fit$detail$n_psu_draw[h]
+      )
     })
   }
   base <- .psu_fixture(4)
@@ -76,8 +121,11 @@ test_that("the evaluator gives a fitted register plan's cost and precision", {
   flagged <- base
   flagged$psu$certainty <- seq_len(nrow(base$psu)) %in% c(7, 305, 520)
   mixed <- base
-  mixed$targets <- data.frame(name = c("literacy", "income"),
-                              moe = c(0.02, NA), rmoe = c(NA, 0.09))
+  mixed$targets <- data.frame(
+    name = c("literacy", "income"),
+    moe = c(0.02, NA),
+    rmoe = c(NA, 0.09)
+  )
   cases <- list(
     list(z = base),
     list(z = base, resp_rate = 0.7, deff = 1.3),
@@ -93,19 +141,30 @@ test_that("the evaluator gives a fitted register plan's cost and precision", {
   for (cs in cases) {
     z <- cs$z
     opts <- cs[setdiff(names(cs), "z")]
-    fit <- suppressWarnings(do.call(n_alloc_joint, c(
-      list(z$frame, measures = z$measures, targets = z$targets, psu = z$psu),
-      opts
-    )))
+    fit <- suppressWarnings(do.call(
+      n_alloc_joint,
+      c(
+        list(z$frame, measures = z$measures, targets = z$targets, psu = z$psu),
+        opts
+      )
+    ))
     ev <- .psu_setup(
-      z$frame, .check_psu_table(z$psu, z$frame, z$measures), z$measures,
-      z$targets, unit_cost = opts$unit_cost, alpha = opts$alpha %||% 0.05,
-      deff = opts$deff %||% 1, resp_rate = opts$resp_rate %||% 1,
+      z$frame,
+      .check_psu_table(z$psu, z$frame, z$measures),
+      z$measures,
+      z$targets,
+      unit_cost = opts$unit_cost,
+      alpha = opts$alpha %||% 0.05,
+      deff = opts$deff %||% 1,
+      resp_rate = opts$resp_rate %||% 1,
       df = opts$df
     )
     got <- eval_sum(ev, plan_sums(fit, ev))
-    expect_equal(got$ratio2, fit$operational$constraints$.ratio^2,
-                 tolerance = 1e-12)
+    expect_equal(
+      got$ratio2,
+      fit$operational$constraints$.ratio^2,
+      tolerance = 1e-12
+    )
     expect_equal(got$cost, fit$operational$cost, tolerance = 1e-12)
   }
 })
@@ -121,13 +180,16 @@ test_that("the evaluator matches the shipped assessment on any state", {
     name = c("literacy", "income", "literacy", "income"),
     domain = c(".overall", ".overall", "region", "region"),
     level = c(NA, NA, "north", "south"),
-    cv = c(0.04, NA, NA, NA), moe = c(NA, NA, 0.03, NA),
-    rmoe = c(NA, 0.1, NA, 0.12), alpha = c(NA, 0.1, NA, NA)
+    cv = c(0.04, NA, NA, NA),
+    moe = c(NA, NA, 0.03, NA),
+    rmoe = c(NA, 0.1, NA, 0.12),
+    alpha = c(NA, 0.1, NA, NA)
   )
   objective <- data.frame(
     name = c("literacy", "income", "income"),
     domain = c("region", ".overall", "region"),
-    level = c("south", NA, "north"), priority = c(2, 1, 0.5)
+    level = c("south", NA, "north"),
+    priority = c(2, 1, 0.5)
   )
   staged <- z
   staged$frame$cost_1 <- c(100, 120, 90, 150)
@@ -143,14 +205,34 @@ test_that("the evaluator matches the shipped assessment on any state", {
     # variance of a row at full response reaches zero.
     f <- sample(c(0.002, 0.01, 0.04, 0.2, 0.6, 1), 4, replace = TRUE)
     states <- lapply(1:4, function(h) {
-      eval_state_at(f[h], zz$psu$N[idx_of[[h]]], zz$frame$N[h],
-                    zz$frame$take_2[h], m)
+      eval_state_at(
+        f[h],
+        zz$psu$N[idx_of[[h]]],
+        zz$frame$N[h],
+        zz$frame$take_2[h],
+        m
+      )
     })
-    want <- eval_shipped(zz, states, unit_cost = unit_cost, deff = 1.15,
-                         resp_rate = resp, objective = objective, df = 25)
-    ev <- .psu_setup(zz$frame, zz$psu, zz$measures, zz$targets,
-                          unit_cost = unit_cost, deff = 1.15,
-                          resp_rate = resp, objective = objective, df = 25)
+    want <- eval_shipped(
+      zz,
+      states,
+      unit_cost = unit_cost,
+      deff = 1.15,
+      resp_rate = resp,
+      objective = objective,
+      df = 25
+    )
+    ev <- .psu_setup(
+      zz$frame,
+      zz$psu,
+      zz$measures,
+      zz$targets,
+      unit_cost = unit_cost,
+      deff = 1.15,
+      resp_rate = resp,
+      objective = objective,
+      df = 25
+    )
     got <- eval_sum(ev, lapply(states, `[[`, "sums"))
     expect_equal(got$ratio2, want$detail$.ratio^2, tolerance = 1e-12)
     expect_equal(got$objective, want$objective_value, tolerance = 1e-12)
@@ -158,31 +240,26 @@ test_that("the evaluator matches the shipped assessment on any state", {
     cost <- if (draw %% 2) {
       sum(n * unit_cost)
     } else {
-      sum(vapply(states, function(s) s$sums$n_c + s$draw, numeric(1)) *
-            staged$frame$cost_1 + n * staged$frame$cost_2)
+      sum(
+        vapply(states, function(s) s$sums$n_c + s$draw, numeric(1)) *
+          staged$frame$cost_1 +
+          n * staged$frame$cost_2
+      )
     }
     expect_equal(got$cost, cost, tolerance = 1e-12)
   }
 })
 
-test_that("a field variance below the stratum rate is raised to it", {
-  # Only a take times response rate below 1 shrinks the remainder's term
-  # below its stratum-rate value, so only there does the floor bind.
+test_that("a register take below one expected respondent is refused", {
+  # At an allowed take the variance never falls below the stratum rate.
   z <- .psu_fixture(4, take = 1)
-  idx_of <- split(seq_len(nrow(z$psu)), factor(z$psu$stratum, z$frame$stratum))
-  ev <- .psu_setup(z$frame, z$psu, z$measures, z$targets,
-                        resp_rate = 0.5)
-  floored <- 0
-  for (f in c(0.001, 0.004, 0.02)) {
-    states <- lapply(1:4, function(h) {
-      eval_state_at(f, z$psu$N[idx_of[[h]]], z$frame$N[h], 1)
-    })
-    want <- eval_shipped(z, states, resp_rate = 0.5)
-    got <- eval_sum(ev, lapply(states, `[[`, "sums"))
-    expect_equal(got$ratio2, want$detail$.ratio^2, tolerance = 1e-12)
-    floored <- floored + sum(want$params$measures$deff == 1)
-  }
-  expect_gt(floored, 0)
+  expect_error(
+    .psu_setup(z$frame, z$psu, z$measures, z$targets, resp_rate = 0.5),
+    "'take_2' = 1 at 'resp_rate' = 0.5 in stratum 'A' for 'literacy'"
+  )
+  expect_no_error(
+    .psu_setup(z$frame, z$psu, z$measures, z$targets, resp_rate = 1)
+  )
 })
 
 test_that("the evaluator scores a listed menu state by state", {
@@ -205,8 +282,14 @@ test_that("the evaluator scores a listed menu state by state", {
 
 test_that("prec_alloc_joint() with n keeps a register fit's eligibility rate", {
   z <- .psu_fixture()
-  fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                 psu = z$psu, resp_rate = 0.9, eligibility_rate = 0.8)
+  fit <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu,
+    resp_rate = 0.9,
+    eligibility_rate = 0.8
+  )
   over <- prec_alloc_joint(fit, n = fit$detail$n)
   expect_equal(
     over$detail$.cv,
@@ -226,12 +309,19 @@ test_that("prec_alloc_joint() with n keeps a register fit's eligibility rate", {
 test_that("an overriding register is the one the result keeps", {
   frame <- data.frame(stratum = "S", N = 1000, take_2 = 10)
   psu1 <- data.frame(stratum = "S", psu_id = paste0("P", 1:20), N = 50)
-  psu2 <- data.frame(stratum = "S", psu_id = paste0("Q", 1:20),
-                     N = c(240, rep(40, 19)))
+  psu2 <- data.frame(
+    stratum = "S",
+    psu_id = paste0("Q", 1:20),
+    N = c(240, rep(40, 19))
+  )
   measures <- data.frame(stratum = "S", name = "y", p = 0.3, icc_1 = 0.08)
   targets <- data.frame(name = "y", cv = 0.2)
-  fit <- n_alloc_joint(frame, measures = measures, targets = targets,
-                       psu = psu1)
+  fit <- n_alloc_joint(
+    frame,
+    measures = measures,
+    targets = targets,
+    psu = psu1
+  )
   pr <- suppressWarnings(prec_alloc_joint(fit, psu = psu2))
   expect_identical(pr$params$psu$psu_id, psu2$psu_id)
   expect_identical(pr$psu$psu_id[1], "Q1")

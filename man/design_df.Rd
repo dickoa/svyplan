@@ -99,7 +99,9 @@ A stratum that carries no sampling variance drops out of both terms. In
 element mode a \code{take_all} stratum is a census and contributes nothing.
 In cluster mode \code{take_all} marks an element-level census \emph{inside} the
 stratum, which leaves the PSU stage sampling as before, so such a
-stratum still contributes \eqn{m_h - 1}. A phase-2 \code{take_all} stratum
+stratum still contributes \eqn{m_h - 1}. A cluster stratum that draws
+all of its \code{N_1} PSUs has no first-stage sampling, so it is a census at
+that stage and contributes nothing. A phase-2 \code{take_all} stratum
 likewise still contributes, since following up every phase-1 unit in a
 stratum does not remove the phase-1 sampling variance.
 }

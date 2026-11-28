@@ -28,6 +28,84 @@
   )
 }
 
+#' Columns whose variance terms leave the range doubles carry
+#'
+#' `terms` holds each stratum's unit variance or variance coefficient. Out of
+#' range is a largest term below about 5e-314, where doubles keep fewer than
+#' ten digits, above 1e-10 of the largest double, or not finite. A zero
+#' column is left to the zero-variance checks.
+#' @keywords internal
+#' @noRd
+.variance_out_of_range <- function(terms) {
+  terms <- as.matrix(terms)
+  top <- vapply(seq_len(ncol(terms)), function(j) max(abs(terms[, j]), 0), 0)
+  !is.finite(top) |
+    (top > 0 & (top < 2^-1074 * 1e10 | top > .Machine$double.xmax * 1e-10))
+}
+
+#' Objective components whose relative variances leave 1e-150 to 1e150
+#'
+#' A relative variance that far out means a mean negligible against its sd,
+#' or the reverse, whatever the unit. The solvers form products of two such
+#' values, which stay in the double range inside these limits. The check
+#' reads the raw coefficients `terms` and the totals before any division or
+#' priority weight, as `sqrt(max |term|) / |total|` against `1e-75` to
+#' `1e75`, so an underflowed relative variance cannot pass as zero.
+#' @keywords internal
+#' @noRd
+.refuse_relative_range <- function(terms, total, labels) {
+  terms <- as.matrix(terms)
+  top <- vapply(seq_len(ncol(terms)), function(j) max(abs(terms[, j]), 0), 0)
+  root <- sqrt(top) / abs(total)
+  out <- top > 0 & !(root >= 1e-75 & root <= 1e75)
+  if (any(out)) {
+    stop(
+      sprintf(
+        paste(
+          "objective components have relative variances outside",
+          "1e-150 to 1e150, from a mean negligible against its",
+          "sd or the reverse: %s"
+        ),
+        paste(labels[out], collapse = ", ")
+      ),
+      call. = FALSE
+    )
+  }
+}
+
+#' Refuse constraints or objective components out of the double range
+#' @keywords internal
+#' @noRd
+.refuse_variance_range <- function(out, labels, what) {
+  if (any(out)) {
+    stop(
+      sprintf(
+        paste(
+          "%s have variances outside the range of double",
+          "precision, so express their measures in another",
+          "unit: %s"
+        ),
+        what,
+        paste(labels[out], collapse = ", ")
+      ),
+      call. = FALSE
+    )
+  }
+}
+
+#' Each column of a variance divided by its total twice
+#'
+#' Equal to `v / total^2` but never forms the square, which leaves the double
+#' range for totals near 1e-155 or 1e155.
+#' @keywords internal
+#' @noRd
+.relative_to <- function(v, total) {
+  if (is.matrix(v)) {
+    return(sweep(sweep(v, 2L, total, "/"), 2L, total, "/"))
+  }
+  v / total / total
+}
+
 #' Validate a canonical Bethel problem
 #' @keywords internal
 #' @noRd
@@ -53,10 +131,18 @@
 ) {
   # Zero columns are allowed: a budget-objective problem may carry no hard
   # precision targets at all.
-  if (!is.matrix(A) || !is.numeric(A) || nrow(A) == 0L ||
-      anyNA(A) || any(!is.finite(A)) || any(A < 0)) {
-    stop("'A' must be a finite non-negative numeric matrix with one row per stratum",
-         call. = FALSE)
+  if (
+    !is.matrix(A) ||
+      !is.numeric(A) ||
+      nrow(A) == 0L ||
+      anyNA(A) ||
+      any(!is.finite(A)) ||
+      any(A < 0)
+  ) {
+    stop(
+      "'A' must be a finite non-negative numeric matrix with one row per stratum",
+      call. = FALSE
+    )
   }
   H <- nrow(A)
   K <- ncol(A)
@@ -66,39 +152,59 @@
   numeric_H <- function(x) {
     is.numeric(x) && length(x) == H && !anyNA(x) && all(is.finite(x))
   }
-  if (!numeric_K(B)) stop("'B' must be a finite numeric vector", call. = FALSE)
+  if (!numeric_K(B)) {
+    stop("'B' must be a finite numeric vector", call. = FALSE)
+  }
   if (!numeric_K(bound) || any(bound <= 0)) {
     stop("'bound' must contain positive finite values", call. = FALSE)
   }
   if (!numeric_H(cost) || any(cost <= 0)) {
     stop("'cost' must contain positive finite values", call. = FALSE)
   }
-  if (!numeric_H(lower) || !numeric_H(upper) || any(lower <= 0) ||
-      any(upper < lower)) {
-    stop("allocation bounds must be finite, positive, and ordered",
-         call. = FALSE)
+  if (
+    !numeric_H(lower) ||
+      !numeric_H(upper) ||
+      any(lower <= 0) ||
+      any(upper < lower)
+  ) {
+    stop(
+      "allocation bounds must be finite, positive, and ordered",
+      call. = FALSE
+    )
   }
-  if (!is.character(stratum_ids) || length(stratum_ids) != H ||
-      anyNA(stratum_ids) || any(!nzchar(stratum_ids)) ||
-      anyDuplicated(stratum_ids)) {
+  if (
+    !is.character(stratum_ids) ||
+      length(stratum_ids) != H ||
+      anyNA(stratum_ids) ||
+      any(!nzchar(stratum_ids)) ||
+      anyDuplicated(stratum_ids)
+  ) {
     stop("'stratum_ids' must contain unique non-empty values", call. = FALSE)
   }
-  if (!is.character(constraint_ids) || length(constraint_ids) != K ||
-      anyNA(constraint_ids) || any(!nzchar(constraint_ids)) ||
-      anyDuplicated(constraint_ids)) {
+  if (
+    !is.character(constraint_ids) ||
+      length(constraint_ids) != K ||
+      anyNA(constraint_ids) ||
+      any(!nzchar(constraint_ids)) ||
+      anyDuplicated(constraint_ids)
+  ) {
     stop("'constraint_ids' must contain unique non-empty values", call. = FALSE)
   }
   if (any(colSums(A) <= 0)) {
-    stop("every precision constraint must have a positive coefficient",
-         call. = FALSE)
+    stop(
+      "every precision constraint must have a positive coefficient",
+      call. = FALSE
+    )
   }
   lower_int <- ceiling(lower - 1e-9)
   upper_int <- floor(upper + 1e-9)
   if (any(lower_int > upper_int)) {
     bad <- stratum_ids[lower_int > upper_int]
     stop(
-      sprintf("no integer allocation satisfies the bounds for stratum: %s",
-              paste(bad, collapse = ", ")),
+      sprintf(
+        "no integer allocation satisfies the bounds for stratum: %s",
+        paste(bad, collapse = ", ")
+      ),
       call. = FALSE
     )
   }
@@ -149,10 +255,14 @@
       n <- pmin(pmax(sqrt(w / cost), lower), upper)
       sum(ak / n) - 1
     }
-    if (residual(0) <= tolerance) next
+    if (residual(0) <= tolerance) {
+      next
+    }
     hi <- 1
     for (i in seq_len(100L)) {
-      if (residual(hi) <= 0) break
+      if (residual(hi) <= 0) {
+        break
+      }
       hi <- hi * 10
     }
     if (!is.finite(hi) || residual(hi) > 0) {
@@ -171,12 +281,22 @@
 #' residual.
 #' @keywords internal
 #' @noRd
-.bethel_kkt <- function(A, cost, lower, upper, allocation, lambda,
-                        floors = NULL, mu = numeric(0)) {
+.bethel_kkt <- function(
+  A,
+  cost,
+  lower,
+  upper,
+  allocation,
+  lambda,
+  floors = NULL,
+  mu = numeric(0)
+) {
   constraint_residual <- .bethel_constraint_value(A, allocation) - 1
   w <- drop(A %*% lambda)
   shift <- if (is.null(floors)) 0 else drop(floors$membership %*% mu)
-  floor_residual <- if (is.null(floors)) numeric(0) else {
+  floor_residual <- if (is.null(floors)) {
+    numeric(0)
+  } else {
     (floors$spec$min_n - drop(crossprod(floors$membership, allocation))) /
       pmax(1, floors$spec$min_n)
   }
@@ -192,11 +312,17 @@
   stationarity[on_upper] <- pmax(derivative[on_upper], 0)
   stationarity[interior] <- derivative[interior]
   projected <- lambda - pmax(0, lambda + constraint_residual)
-  floor_gap <- if (is.null(floors)) 0 else {
-    sum(mu * (drop(crossprod(floors$membership, allocation)) -
-                floors$spec$min_n))
+  floor_gap <- if (is.null(floors)) {
+    0
+  } else {
+    sum(
+      mu *
+        (drop(crossprod(floors$membership, allocation)) -
+          floors$spec$min_n)
+    )
   }
-  dual_value <- sum(cost * allocation + w / allocation) - sum(lambda) -
+  dual_value <- sum(cost * allocation + w / allocation) -
+    sum(lambda) -
     floor_gap
   primal_value <- sum(cost * allocation)
   list(
@@ -236,22 +362,40 @@
   accept = control$tolerance,
   floors = NULL
 ) {
-  if (!is.matrix(A) || !is.numeric(A) || nrow(A) == 0L || ncol(A) == 0L ||
-      anyNA(A) || any(!is.finite(A)) || any(A < 0)) {
-    stop("'A' must be a non-empty finite non-negative numeric matrix",
-         call. = FALSE)
+  if (
+    !is.matrix(A) ||
+      !is.numeric(A) ||
+      nrow(A) == 0L ||
+      ncol(A) == 0L ||
+      anyNA(A) ||
+      any(!is.finite(A)) ||
+      any(A < 0)
+  ) {
+    stop(
+      "'A' must be a non-empty finite non-negative numeric matrix",
+      call. = FALSE
+    )
   }
   H <- nrow(A)
   K <- ncol(A)
-  if (!is.numeric(bound) || length(bound) != K || anyNA(bound) ||
-      any(!is.finite(bound)) || any(bound <= 0)) {
-    stop("'bound' must contain one positive finite value per constraint",
-         call. = FALSE)
+  if (
+    !is.numeric(bound) ||
+      length(bound) != K ||
+      anyNA(bound) ||
+      any(!is.finite(bound)) ||
+      any(bound <= 0)
+  ) {
+    stop(
+      "'bound' must contain one positive finite value per constraint",
+      call. = FALSE
+    )
   }
   for (z in list(cost = cost, lower = lower, upper = upper)) {
     if (!is.numeric(z) || length(z) != H || anyNA(z) || any(!is.finite(z))) {
-      stop("cost and bounds must be finite vectors with nrow(A) values",
-           call. = FALSE)
+      stop(
+        "cost and bounds must be finite vectors with nrow(A) values",
+        call. = FALSE
+      )
     }
   }
   if (any(cost <= 0) || any(lower <= 0) || any(upper < lower)) {
@@ -281,9 +425,8 @@
   cost_scale <- stats::median(cost)
   As <- sweep(A, 2L, bound, "/")
   cs <- cost / cost_scale
-  ## L-BFGS-B can step a rounding error below its zero bound. With floors
-  ## each level's count is met inside the stratum minimum, so the dual
-  ## stays a function of the target multipliers alone.
+  ## L-BFGS-B can step a rounding error below its zero bound, hence the clamp.
+  ## Floors are met inside the stratum minimum, so the dual reads lambda alone.
   inner <- function(lambda) {
     w <- drop(As %*% pmin(pmax(lambda, 0), .Machine$double.xmax))
     if (is.null(floors)) {
@@ -296,13 +439,23 @@
   lower_value <- .bethel_constraint_value(As, cheapest$x)
   if (all(lower_value <= 1 + rep_len(accept, length(lower_value)))) {
     lambda <- numeric(K)
-    kkt <- .bethel_kkt(As, cs, lower, upper, cheapest$x, lambda, floors,
-                       cheapest$mu)
+    kkt <- .bethel_kkt(
+      As,
+      cs,
+      lower,
+      upper,
+      cheapest$x,
+      lambda,
+      floors,
+      cheapest$mu
+    )
     return(c(
       list(
         allocation = cheapest$x,
         cost = sum(cost * cheapest$x),
         lambda = lambda,
+        lambda_cost = lambda,
+        lambda_scale = bound,
         floor_multiplier = cost_scale * cheapest$mu,
         iterations = 0L,
         convergence_code = 0L,
@@ -336,7 +489,11 @@
     -(drop(crossprod(As, 1 / n)) - 1)
   }
   lambda0 <- .bethel_initial_lambda(
-    As, cs, lower, upper, tolerance = control$optimizer_tolerance
+    As,
+    cs,
+    lower,
+    upper,
+    tolerance = control$optimizer_tolerance
   )
   opt <- stats::optim(
     lambda0,
@@ -347,41 +504,44 @@
     control = list(
       maxit = control$max_iterations,
       factr = 1e2,
-      pgtol = min(control$optimizer_tolerance,
-                  control$kkt_tolerance / 10)
+      pgtol = min(control$optimizer_tolerance, control$kkt_tolerance / 10)
     )
   )
   certify <- function(opt) {
     at <- inner(opt$par)
     allocation <- at$x
-    kkt <- .bethel_kkt(As, cs, lower, upper, allocation, opt$par, floors,
-                       at$mu)
+    kkt <- .bethel_kkt(As, cs, lower, upper, allocation, opt$par, floors, at$mu)
     checks <- unlist(kkt[c(
-      "primal_residual", "projected_dual_residual",
-      "stationarity_residual", "complementarity_residual",
+      "primal_residual",
+      "projected_dual_residual",
+      "stationarity_residual",
+      "complementarity_residual",
       "relative_duality_gap"
     )])
-    # KKT certification is authoritative. L-BFGS-B can report an abnormal
-    # line-search termination on the flat dual face even when the recovered
-    # primal-dual pair satisfies every optimality condition.
-    list(allocation = allocation, kkt = kkt, mu = at$mu,
-         converged = all(checks <= control$kkt_tolerance))
+    # KKT certification decides convergence. L-BFGS-B can report an abnormal
+    # stop on the flat dual face at a pair that meets every condition.
+    list(
+      allocation = allocation,
+      kkt = kkt,
+      mu = at$mu,
+      converged = all(checks <= control$kkt_tolerance)
+    )
   }
   state <- certify(opt)
-  ## The projected gradient is the constraint residual, and the duality gap
-  ## is that residual times the multiplier. A large multiplier can leave
-  ## the gap above tolerance when the gradient test stops the search, so
-  ## the search runs again with the gradient tolerance scaled down. It
-  ## restarts cold, since a warm start stops on its first flat step.
+  ## A large multiplier can keep the duality gap above tolerance. Rerun with a
+  ## smaller gradient tolerance, cold, because a warm start stops at once.
   if (!state$converged && max(opt$par) > 1) {
     again <- stats::optim(
-      lambda0, objective, gradient, method = "L-BFGS-B",
+      lambda0,
+      objective,
+      gradient,
+      method = "L-BFGS-B",
       lower = rep(0, K),
       control = list(
         maxit = control$max_iterations,
         factr = 1e2,
-        pgtol = min(control$optimizer_tolerance,
-                    control$kkt_tolerance / 10) / max(opt$par)
+        pgtol = min(control$optimizer_tolerance, control$kkt_tolerance / 10) /
+          max(opt$par)
       )
     )
     retry <- certify(again)
@@ -401,11 +561,15 @@
   # Exact duplicate normalized constraints identify only their combined
   # multiplier. Do not expose an arbitrary per-row split as sensitivity.
   lambda_original[duplicate_multiplier] <- NA_real_
+  lambda_cost <- cost_scale * opt$par
+  lambda_cost[duplicate_multiplier] <- NA_real_
   c(
     list(
       allocation = allocation,
       cost = sum(cost * allocation),
       lambda = lambda_original,
+      lambda_cost = lambda_cost,
+      lambda_scale = bound,
       floor_multiplier = cost_scale * state$mu,
       multiplier_identifiable = !duplicate_multiplier,
       lambda_scaled = opt$par,
@@ -413,8 +577,12 @@
       convergence_code = opt$convergence,
       converged = converged,
       classification = if (converged) "optimal" else "failed",
-      message = opt$message %||% if (converged) "converged" else
-        "KKT certification failed",
+      message = opt$message %||%
+        if (converged) {
+          "converged"
+        } else {
+          "KKT certification failed"
+        },
       cost_scale = cost_scale,
       constraint_scale = bound,
       feasibility_tolerance = control$tolerance,
@@ -448,7 +616,9 @@
       function(x) any(!is.na(x)),
       logical(1L)
     )]
-  } else character(0)
+  } else {
+    character(0)
+  }
   all_names <- union(frame_names, measure_names)
 
   if ("n_1" %in% all_names) {
@@ -462,8 +632,10 @@
   misplaced <- grep(frame_only_pat, measure_names, value = TRUE)
   if (length(misplaced) > 0L) {
     stop(
-      sprintf("stage frame column(s) must be supplied in 'frame', not 'measures': %s",
-              paste(sQuote(misplaced), collapse = ", ")),
+      sprintf(
+        "stage frame column(s) must be supplied in 'frame', not 'measures': %s",
+        paste(sQuote(misplaced), collapse = ", ")
+      ),
       call. = FALSE
     )
   }
@@ -515,8 +687,11 @@
   missing <- setdiff(required, frame_names)
   if (length(missing) > 0L) {
     stop(
-      sprintf("fixed-take %d-stage allocation frame must contain: %s",
-              stages, paste(sQuote(missing), collapse = ", ")),
+      sprintf(
+        "fixed-take %d-stage allocation frame must contain: %s",
+        stages,
+        paste(sQuote(missing), collapse = ", ")
+      ),
       call. = FALSE
     )
   }
@@ -534,17 +709,26 @@
   }
 
   whole_positive <- function(x, name) {
-    if (!is.numeric(x) || anyNA(x) || any(!is.finite(x)) || any(x < 1) ||
-        any(abs(x - round(x)) > 1e-8)) {
-      stop(sprintf("'%s' must contain positive whole numbers", name),
-           call. = FALSE)
+    if (
+      !is.numeric(x) ||
+        anyNA(x) ||
+        any(!is.finite(x)) ||
+        any(x < 1) ||
+        any(abs(x - round(x)) > 1e-8)
+    ) {
+      stop(
+        sprintf("'%s' must contain positive whole numbers", name),
+        call. = FALSE
+      )
     }
     as.numeric(round(x))
   }
   positive <- function(x, name) {
     if (!is.numeric(x) || anyNA(x) || any(!is.finite(x)) || any(x <= 0)) {
-      stop(sprintf("'%s' must contain positive finite values", name),
-           call. = FALSE)
+      stop(
+        sprintf("'%s' must contain positive finite values", name),
+        call. = FALSE
+      )
     }
     as.numeric(x)
   }
@@ -554,11 +738,16 @@
   for (s in seq_len(stages - 1L)) {
     N_stages[, s] <- whole_positive(frame[[N_cols[s]]], N_cols[s])
     if (s == 1L && any(N_stages[, 1L] > N + 1e-8)) {
-      stop("'N_1' must not exceed the ultimate-unit population 'N'",
-           call. = FALSE)
+      stop(
+        "'N_1' must not exceed the ultimate-unit population 'N'",
+        call. = FALSE
+      )
     }
-    if (s > 1L && (any(N_stages[, s] < N_stages[, s - 1L]) ||
-                   any(N_stages[, s] > N + 1e-8))) {
+    if (
+      s > 1L &&
+        (any(N_stages[, s] < N_stages[, s - 1L]) ||
+          any(N_stages[, s] > N + 1e-8))
+    ) {
       stop(
         sprintf("'N_%d' must lie between 'N_%d' and 'N'", s, s - 1L),
         call. = FALSE
@@ -569,7 +758,10 @@
 
   takes <- matrix(0, nrow = H, ncol = stages - 1L)
   for (s in 2L:stages) {
-    takes[, s - 1L] <- whole_positive(frame[[take_req[s - 1L]]], take_req[s - 1L])
+    takes[, s - 1L] <- whole_positive(
+      frame[[take_req[s - 1L]]],
+      take_req[s - 1L]
+    )
   }
   colnames(takes) <- take_req
 
@@ -614,7 +806,10 @@
     stop("fixed takes exceed the available stage populations", call. = FALSE)
   }
   ultimate_bounds <- .alloc_bounds(
-    N, max_weight, rep(FALSE, length(N)), min_n_stratum
+    N,
+    max_weight,
+    rep(FALSE, length(N)),
+    min_n_stratum
   )
   out$lower <- pmax(1, ultimate_bounds$m_h / take)
   if (any(out$lower > out$upper + 1e-8)) {
@@ -632,11 +827,18 @@
 #' already kept only the measure rows its targets and objective require.
 #' @keywords internal
 #' @noRd
-.joint_rates_table <- function(measures, m_stratum, resp, scope,
-                               stage_rates = NULL) {
-  out <- data.frame(stratum = m_stratum,
-                    name = as.character(measures$name),
-                    stringsAsFactors = FALSE)
+.joint_rates_table <- function(
+  measures,
+  m_stratum,
+  resp,
+  scope,
+  stage_rates = NULL
+) {
+  out <- data.frame(
+    stratum = m_stratum,
+    name = as.character(measures$name),
+    stringsAsFactors = FALSE
+  )
   for (s in seq_len(if (is.null(stage_rates)) 0L else ncol(stage_rates))) {
     out[[paste0("resp_rate_", s)]] <- as.numeric(stage_rates[, s])
   }
@@ -667,17 +869,23 @@
 #' @noRd
 .joint_row_value <- function(name, measures, frame, scalar) {
   rule <- if (name %in% c("deff", "eligible_per_unit")) {
-    list(ok = function(v) is.finite(v) & v > 0,
-         text = "positive finite values")
+    list(ok = function(v) is.finite(v) & v > 0, text = "positive finite values")
   } else {
-    list(ok = function(v) is.finite(v) & v > 0 & v <= 1,
-         text = "values in (0, 1]")
+    list(
+      ok = function(v) is.finite(v) & v > 0 & v <= 1,
+      text = "values in (0, 1]"
+    )
   }
-  value <- if (name %in% names(measures)) measures[[name]] else
+  value <- if (name %in% names(measures)) {
+    measures[[name]]
+  } else {
     rep(NA_real_, nrow(measures))
+  }
   if (!is.numeric(value) || any(!is.na(value) & !rule$ok(value))) {
-    stop(sprintf("'measures$%s' must contain %s or NA", name, rule$text),
-         call. = FALSE)
+    stop(
+      sprintf("'measures$%s' must contain %s or NA", name, rule$text),
+      call. = FALSE
+    )
   }
   if (name %in% names(frame)) {
     stratum <- as.character(frame[["stratum"]] %||% seq_len(nrow(frame)))
@@ -688,8 +896,10 @@
     fallback <- fallback[match(as.character(measures$stratum), stratum)]
     used <- is.na(value) & !is.na(fallback)
     if (any(!rule$ok(fallback[used]))) {
-      stop(sprintf("'frame$%s' must contain %s or NA", name, rule$text),
-           call. = FALSE)
+      stop(
+        sprintf("'frame$%s' must contain %s or NA", name, rule$text),
+        call. = FALSE
+      )
     }
     value[used] <- fallback[used]
   }
@@ -712,8 +922,11 @@
   positive = FALSE
 ) {
   nr <- nrow(measures)
-  value <- if (name %in% names(measures)) measures[[name]] else
+  value <- if (name %in% names(measures)) {
+    measures[[name]]
+  } else {
     rep(NA_real_, nr)
+  }
   if (!is.numeric(value)) {
     stop(sprintf("'measures$%s' must be numeric", name), call. = FALSE)
   }
@@ -727,20 +940,36 @@
   }
   value[is.na(value)] <- default
   if (required && anyNA(value)) {
-    stop(sprintf("'%s' is required in 'measures' or as a stratum default in 'frame'",
-                 name), call. = FALSE)
+    stop(
+      sprintf(
+        "'%s' is required in 'measures' or as a stratum default in 'frame'",
+        name
+      ),
+      call. = FALSE
+    )
   }
   bad <- !is.na(value) & !is.finite(value)
   if (!is.null(interval)) {
-    bad <- bad | (!is.na(value) &
-      (value < interval[1L] | value > interval[2L]))
+    bad <- bad |
+      (!is.na(value) &
+        (value < interval[1L] | value > interval[2L]))
   }
-  if (positive) bad <- bad | (!is.na(value) & value <= 0)
+  if (positive) {
+    bad <- bad | (!is.na(value) & value <= 0)
+  }
   if (any(bad)) {
     rule <- if (!is.null(interval)) {
-      sprintf("values in %s%s, %s]", if (positive) "(" else "[",
-              interval[1L], interval[2L])
-    } else if (positive) "positive finite values" else "finite values"
+      sprintf(
+        "values in %s%s, %s]",
+        if (positive) "(" else "[",
+        interval[1L],
+        interval[2L]
+      )
+    } else if (positive) {
+      "positive finite values"
+    } else {
+      "finite values"
+    }
     stop(sprintf("'%s' must contain %s", name, rule), call. = FALSE)
   }
   value
@@ -754,7 +983,9 @@
 #' @keywords internal
 #' @noRd
 .bethel_reject_stage_rate <- function(rates, measures, frame, stages) {
-  if (length(rates) == 0L) return(invisible(NULL))
+  if (length(rates) == 0L) {
+    return(invisible(NULL))
+  }
   supplied <- vapply(
     rates,
     function(nm) {
@@ -772,7 +1003,8 @@
     stop(
       sprintf(
         "%s names a stage this %d-stage design does not have. Drop it, or add the stage columns that create the stage",
-        paste(sQuote(rates[supplied]), collapse = " and "), stages
+        paste(sQuote(rates[supplied]), collapse = " and "),
+        stages
       ),
       call. = FALSE
     )
@@ -796,18 +1028,27 @@
       idx <- seq_len(H)
     } else {
       if (!domain[k] %in% names(frame)) {
-        stop(sprintf("domain column '%s' not found in frame", domain[k]),
-             call. = FALSE)
+        stop(
+          sprintf("domain column '%s' not found in frame", domain[k]),
+          call. = FALSE
+        )
       }
       frame_level <- frame[[domain[k]]]
       if (anyNA(frame_level)) {
-        stop(sprintf("domain column '%s' must not contain missing values",
-                     domain[k]), call. = FALSE)
+        stop(
+          sprintf(
+            "domain column '%s' must not contain missing values",
+            domain[k]
+          ),
+          call. = FALSE
+        )
       }
       idx <- which(as.character(frame_level) == level[k])
       if (length(idx) == 0L) {
-        stop(sprintf("%s domain '%s=%s' is empty", what, domain[k], level[k]),
-             call. = FALSE)
+        stop(
+          sprintf("%s domain '%s=%s' is empty", what, domain[k], level[k]),
+          call. = FALSE
+        )
       }
     }
     indices[[k]] <- idx
@@ -822,15 +1063,18 @@
 .bethel_check_levels <- function(domain, level, what) {
   overall <- domain == ".overall"
   if (any(overall & !is.na(level))) {
-    stop(sprintf("'%s' rows for '.overall' require level = NA", what),
-         call. = FALSE)
+    stop(
+      sprintf("'%s' rows for '.overall' require level = NA", what),
+      call. = FALSE
+    )
   }
   missing <- !overall & is.na(level)
   if (any(missing)) {
     stop(
       sprintf(
         "'%s$level' is missing for domain %s. Leave out the 'level' column to cover every level of a domain. One table cannot mix that form with named levels, so name every level in such a table",
-        what, paste(sQuote(unique(domain[missing])), collapse = ", ")
+        what,
+        paste(sQuote(unique(domain[missing])), collapse = ", ")
       ),
       call. = FALSE
     )
@@ -842,21 +1086,29 @@
 #' @keywords internal
 #' @noRd
 .bethel_every_level <- function(frame, tbl, what, id_col) {
-  if (!"domain" %in% names(tbl) || "level" %in% names(tbl)) return(tbl)
+  if (!"domain" %in% names(tbl) || "level" %in% names(tbl)) {
+    return(tbl)
+  }
   domain <- as.character(tbl[["domain"]])
   if (anyNA(domain) || any(!nzchar(domain))) {
-    stop(sprintf("'%s$domain' must contain non-empty values", what),
-         call. = FALSE)
+    stop(
+      sprintf("'%s$domain' must contain non-empty values", what),
+      call. = FALSE
+    )
   }
   levels_of <- lapply(domain, function(d) {
-    if (d == ".overall") return(NA_character_)
+    if (d == ".overall") {
+      return(NA_character_)
+    }
     if (!d %in% names(frame)) {
       stop(sprintf("domain column '%s' not found in frame", d), call. = FALSE)
     }
     frame_level <- frame[[d]]
     if (anyNA(frame_level)) {
-      stop(sprintf("domain column '%s' must not contain missing values", d),
-           call. = FALSE)
+      stop(
+        sprintf("domain column '%s' must not contain missing values", d),
+        call. = FALSE
+      )
     }
     unique(as.character(frame_level))
   })
@@ -865,7 +1117,9 @@
     stop(
       sprintf(
         "'%s$%s' labels one row, and a row without a level stands for every level of its domain. Drop '%s', or write the levels out in full",
-        what, id_col, id_col
+        what,
+        id_col,
+        id_col
       ),
       call. = FALSE
     )
@@ -894,8 +1148,11 @@
       stringsAsFactors = FALSE
     )
   }
-  if (!is.data.frame(objective) || nrow(objective) == 0L ||
-      !"name" %in% names(objective)) {
+  if (
+    !is.data.frame(objective) ||
+      nrow(objective) == 0L ||
+      !"name" %in% names(objective)
+  ) {
     stop(
       "'objective' must be a character vector of indicator names or a non-empty data frame with a 'name' column",
       call. = FALSE
@@ -934,42 +1191,64 @@
     }
     .bethel_check_levels(domain, level, "objective")
   }
-  priority <- if ("priority" %in% names(objective)) objective$priority else
+  priority <- if ("priority" %in% names(objective)) {
+    objective$priority
+  } else {
     rep(1, nrow(objective))
-  if (!is.numeric(priority) || anyNA(priority) ||
-      any(!is.finite(priority)) || any(priority < 0)) {
-    stop("'objective$priority' must contain non-negative finite values",
-         call. = FALSE)
+  }
+  if (
+    !is.numeric(priority) ||
+      anyNA(priority) ||
+      any(!is.finite(priority)) ||
+      any(priority < 0)
+  ) {
+    stop(
+      "'objective$priority' must contain non-negative finite values",
+      call. = FALSE
+    )
   }
   if (sum(priority) <= 0) {
     stop("at least one objective 'priority' must be positive", call. = FALSE)
   }
   component_key <- .bethel_key(
-    o_name, domain, ifelse(is.na(level), "<overall>", level)
+    o_name,
+    domain,
+    ifelse(is.na(level), "<overall>", level)
   )
   if (anyDuplicated(component_key)) {
-    stop("duplicate indicator-domain objective components are not allowed",
-         call. = FALSE)
+    stop(
+      "duplicate indicator-domain objective components are not allowed",
+      call. = FALSE
+    )
   }
   if ("component" %in% names(objective)) {
     component <- as.character(objective$component)
-    if (anyNA(component) || any(!nzchar(component)) ||
-        anyDuplicated(component)) {
-      stop("'objective$component' must contain unique non-empty values",
-           call. = FALSE)
+    if (
+      anyNA(component) || any(!nzchar(component)) || anyDuplicated(component)
+    ) {
+      stop(
+        "'objective$component' must contain unique non-empty values",
+        call. = FALSE
+      )
     }
   } else {
     component <- paste0(
-      o_name, "@", ifelse(domain == ".overall", ".overall",
-                          paste0(domain, "=", level))
+      o_name,
+      "@",
+      ifelse(domain == ".overall", ".overall", paste0(domain, "=", level))
     )
     if (anyDuplicated(component)) {
-      stop("generated objective component identifiers collide; supply 'component'",
-           call. = FALSE)
+      stop(
+        "generated objective component identifiers collide; supply 'component'",
+        call. = FALSE
+      )
     }
   }
   geometry <- .bethel_domain_indices(
-    frame, domain, level, what = "objective component"
+    frame,
+    domain,
+    level,
+    what = "objective component"
   )
   objective$component <- component
   objective$domain <- domain
@@ -990,10 +1269,17 @@
 #' Normalize target rows and their frame-domain membership
 #' @keywords internal
 #' @noRd
-.bethel_target_spec <- function(frame, targets, alpha, df = NULL,
-                                allow_empty = FALSE) {
-  if (allow_empty &&
-      (is.null(targets) || (is.data.frame(targets) && nrow(targets) == 0L))) {
+.bethel_target_spec <- function(
+  frame,
+  targets,
+  alpha,
+  df = NULL,
+  allow_empty = FALSE
+) {
+  if (
+    allow_empty &&
+      (is.null(targets) || (is.data.frame(targets) && nrow(targets) == 0L))
+  ) {
     return(list(
       name = character(0),
       metric = character(0),
@@ -1006,42 +1292,68 @@
       membership = matrix(FALSE, nrow(frame), 0L),
       indices = list(),
       targets = data.frame(
-        name = character(0), domain = character(0), level = character(0),
-        cv = numeric(0), moe = numeric(0), rmoe = numeric(0),
+        name = character(0),
+        domain = character(0),
+        level = character(0),
+        cv = numeric(0),
+        moe = numeric(0),
+        rmoe = numeric(0),
         alpha = numeric(0),
-        df = numeric(0), constraint = character(0), stringsAsFactors = FALSE
+        df = numeric(0),
+        constraint = character(0),
+        stringsAsFactors = FALSE
       )
     ))
   }
-  if (!is.data.frame(targets) || nrow(targets) == 0L ||
-      !"name" %in% names(targets)) {
-    stop("'targets' must be a non-empty data frame with a 'name' column",
-         call. = FALSE)
+  if (
+    !is.data.frame(targets) ||
+      nrow(targets) == 0L ||
+      !"name" %in% names(targets)
+  ) {
+    stop(
+      "'targets' must be a non-empty data frame with a 'name' column",
+      call. = FALSE
+    )
   }
   targets <- .bethel_every_level(frame, targets, "targets", "constraint")
   t_name <- as.character(targets$name)
   if (anyNA(t_name) || any(!nzchar(t_name))) {
     stop("'targets$name' must contain non-empty values", call. = FALSE)
   }
-  t_cv <- if ("cv" %in% names(targets)) targets$cv else
+  t_cv <- if ("cv" %in% names(targets)) {
+    targets$cv
+  } else {
     rep(NA_real_, nrow(targets))
-  t_moe <- if ("moe" %in% names(targets)) targets$moe else
+  }
+  t_moe <- if ("moe" %in% names(targets)) {
+    targets$moe
+  } else {
     rep(NA_real_, nrow(targets))
-  t_rmoe <- if ("rmoe" %in% names(targets)) targets$rmoe else
+  }
+  t_rmoe <- if ("rmoe" %in% names(targets)) {
+    targets$rmoe
+  } else {
     rep(NA_real_, nrow(targets))
+  }
   if (!is.numeric(t_cv) || !is.numeric(t_moe) || !is.numeric(t_rmoe)) {
-    stop("target 'cv', 'moe', and 'rmoe' columns must be numeric",
-         call. = FALSE)
+    stop(
+      "target 'cv', 'moe', and 'rmoe' columns must be numeric",
+      call. = FALSE
+    )
   }
   has_cv <- !is.na(t_cv)
   has_moe <- !is.na(t_moe)
   has_rmoe <- !is.na(t_rmoe)
-  if (any(has_cv + has_moe + has_rmoe != 1L) ||
+  if (
+    any(has_cv + has_moe + has_rmoe != 1L) ||
       any(has_cv & (!is.finite(t_cv) | t_cv <= 0)) ||
       any(has_moe & (!is.finite(t_moe) | t_moe <= 0)) ||
-      any(has_rmoe & (!is.finite(t_rmoe) | t_rmoe <= 0))) {
-    stop("each target row must specify exactly one positive finite 'cv', 'moe', or 'rmoe'",
-         call. = FALSE)
+      any(has_rmoe & (!is.finite(t_rmoe) | t_rmoe <= 0))
+  ) {
+    stop(
+      "each target row must specify exactly one positive finite 'cv', 'moe', or 'rmoe'",
+      call. = FALSE
+    )
   }
   metric <- ifelse(has_cv, "cv", ifelse(has_moe, "moe", "rmoe"))
   target_value <- ifelse(has_cv, t_cv, ifelse(has_moe, t_moe, t_rmoe))
@@ -1061,52 +1373,71 @@
     }
     .bethel_check_levels(domain, level, "targets")
   }
-  t_alpha <- if ("alpha" %in% names(targets)) targets$alpha else
+  t_alpha <- if ("alpha" %in% names(targets)) {
+    targets$alpha
+  } else {
     rep(NA_real_, nrow(targets))
+  }
   if (!is.numeric(t_alpha)) {
     stop("'targets$alpha' must be numeric", call. = FALSE)
   }
-  # The stored table keeps only the caller's per-row values, so a later
-  # assessment with another scalar 'alpha' or 'df' reaches the rows that
-  # inherited it.
+  # Keep only the caller's per-row values, so a later assessment with another
+  # scalar 'alpha' or 'df' reaches the rows that inherited it.
   alpha_row <- as.double(t_alpha)
   t_alpha[is.na(t_alpha)] <- alpha
   if (any(!is.finite(t_alpha) | t_alpha <= 0 | t_alpha >= 1)) {
     stop("'targets$alpha' must contain values in (0, 1)", call. = FALSE)
   }
-  # df follows alpha's precedence: a per-target column wins, the scalar
-  # argument fills what it leaves, and NA throughout means the normal
-  # quantile. Unlike alpha it has no default, so NA is a real state.
-  t_df <- if ("df" %in% names(targets)) targets$df else
+  # A per-target df wins over the scalar argument. Unlike alpha, df has no
+  # default, so NA is a real state meaning the normal quantile.
+  t_df <- if ("df" %in% names(targets)) {
+    targets$df
+  } else {
     rep(NA_real_, nrow(targets))
+  }
   if (!is.numeric(t_df)) {
     stop("'targets$df' must be numeric", call. = FALSE)
   }
   df_row <- as.double(t_df)
-  if (!is.null(df)) t_df[is.na(t_df)] <- as.double(df)
+  if (!is.null(df)) {
+    t_df[is.na(t_df)] <- as.double(df)
+  }
   check_df(t_df[!is.na(t_df)], "targets$df", scalar = FALSE)
   requirement_key <- .bethel_key(
-    t_name, domain, ifelse(is.na(level), "<overall>", level), metric
+    t_name,
+    domain,
+    ifelse(is.na(level), "<overall>", level),
+    metric
   )
   if (anyDuplicated(requirement_key)) {
-    stop("duplicate indicator-domain precision requirements are not allowed",
-         call. = FALSE)
+    stop(
+      "duplicate indicator-domain precision requirements are not allowed",
+      call. = FALSE
+    )
   }
   if ("constraint" %in% names(targets)) {
     constraint <- as.character(targets$constraint)
-    if (anyNA(constraint) || any(!nzchar(constraint)) ||
-        anyDuplicated(constraint)) {
-      stop("'targets$constraint' must contain unique non-empty values",
-           call. = FALSE)
+    if (
+      anyNA(constraint) || any(!nzchar(constraint)) || anyDuplicated(constraint)
+    ) {
+      stop(
+        "'targets$constraint' must contain unique non-empty values",
+        call. = FALSE
+      )
     }
   } else {
     constraint <- paste0(
-      t_name, "@", ifelse(domain == ".overall", ".overall",
-                           paste0(domain, "=", level)), ":", metric
+      t_name,
+      "@",
+      ifelse(domain == ".overall", ".overall", paste0(domain, "=", level)),
+      ":",
+      metric
     )
     if (anyDuplicated(constraint)) {
-      stop("generated constraint identifiers collide; supply 'constraint'",
-           call. = FALSE)
+      stop(
+        "generated constraint identifiers collide; supply 'constraint'",
+        call. = FALSE
+      )
     }
   }
 
@@ -1137,37 +1468,65 @@
 #' so that both read the same rows.
 #' @keywords internal
 #' @noRd
-.bethel_required_measures <- function(frame, measures, targets, objective,
-                                      alpha, df) {
+.bethel_required_measures <- function(
+  frame,
+  measures,
+  targets,
+  objective,
+  alpha,
+  df
+) {
   stratum <- as.character(frame$stratum)
   .check_measures_keys(measures)
   m_stratum_all <- as.character(measures$stratum)
   m_name_all <- as.character(measures$name)
-  if (anyNA(m_stratum_all) || any(!nzchar(m_stratum_all)) ||
-      anyNA(m_name_all) || any(!nzchar(m_name_all))) {
-    stop("measure keys must contain non-missing, non-empty values",
-         call. = FALSE)
+  if (
+    anyNA(m_stratum_all) ||
+      any(!nzchar(m_stratum_all)) ||
+      anyNA(m_name_all) ||
+      any(!nzchar(m_name_all))
+  ) {
+    stop(
+      "measure keys must contain non-missing, non-empty values",
+      call. = FALSE
+    )
   }
   unknown_strata <- setdiff(unique(m_stratum_all), stratum)
   if (length(unknown_strata) > 0L) {
-    stop(sprintf("measure strata not found in frame: %s",
-                 paste(unknown_strata, collapse = ", ")), call. = FALSE)
+    stop(
+      sprintf(
+        "measure strata not found in frame: %s",
+        paste(unknown_strata, collapse = ", ")
+      ),
+      call. = FALSE
+    )
   }
   measure_key_all <- .bethel_key(m_stratum_all, m_name_all)
   if (anyDuplicated(measure_key_all)) {
     stop("'measures' must have unique stratum x name rows", call. = FALSE)
   }
   target_spec <- .bethel_target_spec(
-    frame, targets, alpha, df, allow_empty = !is.null(objective)
+    frame,
+    targets,
+    alpha,
+    df,
+    allow_empty = !is.null(objective)
   )
-  objective_spec <- if (is.null(objective)) NULL else
+  objective_spec <- if (is.null(objective)) {
+    NULL
+  } else {
     .bethel_objective_spec(frame, objective)
+  }
   req_indices <- c(target_spec$indices, objective_spec$indices)
   req_name <- c(target_spec$name, objective_spec$name)
-  required_keys <- unique(unlist(Map(
-    function(idx, name) .bethel_key(stratum[idx], rep(name, length(idx))),
-    req_indices, req_name
-  ), use.names = FALSE))
+  required_keys <- unique(unlist(
+    Map(
+      function(idx, name) .bethel_key(stratum[idx], rep(name, length(idx))),
+      req_indices,
+      req_name
+    ),
+    use.names = FALSE
+  ))
   missing_keys <- setdiff(required_keys, measure_key_all)
   if (length(missing_keys) > 0L) {
     for (k in seq_along(req_indices)) {
@@ -1175,9 +1534,14 @@
       wanted <- .bethel_key(stratum[idx], rep(req_name[k], length(idx)))
       missing <- stratum[idx][!wanted %in% measure_key_all]
       if (length(missing) > 0L) {
-        stop(sprintf("missing measures for indicator '%s' in strata: %s",
-                     req_name[k], paste(missing, collapse = ", ")),
-             call. = FALSE)
+        stop(
+          sprintf(
+            "missing measures for indicator '%s' in strata: %s",
+            req_name[k],
+            paste(missing, collapse = ", ")
+          ),
+          call. = FALSE
+        )
       }
     }
   }
@@ -1208,14 +1572,17 @@
   fpc = "unit",
   .finite_prop_var = TRUE,
   eligibility_rate = 1,
-  min_n_domain = NULL
+  min_n_domain = NULL,
+  check_variance = TRUE
 ) {
   check_deff(deff)
   check_resp_rate(resp_rate)
   check_resp_rate(eligibility_rate, "eligibility_rate")
   check_eligible_per_unit(eligible_per_unit)
   check_alpha(alpha)
-  if (!is.null(df)) check_df(df)
+  if (!is.null(df)) {
+    check_df(df)
+  }
   min_n_stratum <- .resolve_min_n_stratum(min_n_stratum, frame)
   if (!is.data.frame(frame) || nrow(frame) == 0L) {
     stop("'frame' must be a non-empty data frame", call. = FALSE)
@@ -1223,9 +1590,13 @@
   required_frame <- c("stratum", "N")
   missing_frame <- setdiff(required_frame, names(frame))
   if (length(missing_frame) > 0L) {
-    stop(sprintf("generalized allocation frame must contain: %s",
-                 paste(sQuote(missing_frame), collapse = ", ")),
-         call. = FALSE)
+    stop(
+      sprintf(
+        "generalized allocation frame must contain: %s",
+        paste(sQuote(missing_frame), collapse = ", ")
+      ),
+      call. = FALSE
+    )
   }
   stratum <- as.character(frame$stratum)
   if (anyNA(stratum) || any(!nzchar(stratum)) || anyDuplicated(stratum)) {
@@ -1243,7 +1614,9 @@
   }
   max_weight <- if ("max_weight" %in% names(frame)) {
     frame$max_weight
-  } else rep(NA_real_, nrow(frame))
+  } else {
+    rep(NA_real_, nrow(frame))
+  }
   if (!is.numeric(max_weight)) {
     stop("'max_weight' must be numeric", call. = FALSE)
   }
@@ -1269,7 +1642,12 @@
   # Unused indicator-stratum rows may carry incomplete planning information
   # and must not change the mathematical problem.
   required <- .bethel_required_measures(
-    frame, measures, targets, objective, alpha, df
+    frame,
+    measures,
+    targets,
+    objective,
+    alpha,
+    df
   )
   measures <- required$measures
   target_spec <- required$target_spec
@@ -1281,31 +1659,59 @@
   measure_key <- .bethel_key(m_stratum, m_name)
 
   stage <- .bethel_stage_spec(
-    frame, measures, unit_cost, N, max_weight, take_all, min_n_stratum
+    frame,
+    measures,
+    unit_cost,
+    N,
+    max_weight,
+    take_all,
+    min_n_stratum
   )
+  if (identical(fpc, "stage") && stage$stages > 1L) {
+    .check_stage_take_caps(
+      stage$takes,
+      stage$takes > 0,
+      N,
+      stage$N_stages,
+      stratum
+    )
+  }
 
   if (stage$stages > 1L) {
     cost <- stage$cost
   } else if (!is.null(unit_cost)) {
-    if (!is.numeric(unit_cost) || anyNA(unit_cost) ||
-        any(!is.finite(unit_cost)) || any(unit_cost <= 0) ||
-        !length(unit_cost) %in% c(1L, nrow(frame))) {
-      stop("'unit_cost' must contain one or nrow(frame) positive finite values",
-           call. = FALSE)
+    if (
+      !is.numeric(unit_cost) ||
+        anyNA(unit_cost) ||
+        any(!is.finite(unit_cost)) ||
+        any(unit_cost <= 0) ||
+        !length(unit_cost) %in% c(1L, nrow(frame))
+    ) {
+      stop(
+        "'unit_cost' must contain one or nrow(frame) positive finite values",
+        call. = FALSE
+      )
     }
     cost <- rep_len(unit_cost, nrow(frame))
   } else if ("unit_cost" %in% names(frame)) {
     cost <- frame$unit_cost
-    if (!is.numeric(cost) || anyNA(cost) || any(!is.finite(cost)) ||
-        any(cost <= 0)) {
+    if (
+      !is.numeric(cost) ||
+        anyNA(cost) ||
+        any(!is.finite(cost)) ||
+        any(cost <= 0)
+    ) {
       stop("'unit_cost' must contain positive finite values", call. = FALSE)
     }
   } else {
     cost <- rep(1, nrow(frame))
   }
   mcol <- function(name) {
-    if (name %in% names(measures)) measures[[name]] else
+    if (name %in% names(measures)) {
+      measures[[name]]
+    } else {
       rep(NA_real_, nrow(measures))
+    }
   }
   p <- mcol("p")
   mean_value <- mcol("mean")
@@ -1334,28 +1740,51 @@
   if (any(has_mean & !is.finite(mean_value))) {
     stop("'mean' must contain finite values", call. = FALSE)
   }
-  if (any(has_var & (!is.finite(var_value) | var_value < 0)) ||
-      any(has_sd & (!is.finite(sd_value) | sd_value < 0))) {
-    stop("'var' and 'sd' must contain non-negative finite values",
-         call. = FALSE)
+  if (
+    any(has_var & (!is.finite(var_value) | var_value < 0)) ||
+      any(has_sd & (!is.finite(sd_value) | sd_value < 0))
+  ) {
+    stop(
+      "'var' and 'sd' must contain non-negative finite values",
+      call. = FALSE
+    )
   }
   mean_norm <- ifelse(has_p, p, mean_value)
-  var_norm <- ifelse(has_p, p * (1 - p),
-                     ifelse(has_var, var_value, sd_value^2))
+  var_norm <- ifelse(has_p, p * (1 - p), ifelse(has_var, var_value, sd_value^2))
   # Each measure row counts its own eligible units, so every variance term
   # below reads N * eligible_per_unit while bounds and weights keep N.
-  elig_norm <- .joint_row_value("eligible_per_unit", measures, frame, eligible_per_unit)
-  scope_norm <- .joint_row_value("eligibility_rate", measures, frame,
-                                 eligibility_rate)
+  elig_norm <- .joint_row_value(
+    "eligible_per_unit",
+    measures,
+    frame,
+    eligible_per_unit
+  )
+  scope_norm <- .joint_row_value(
+    "eligibility_rate",
+    measures,
+    frame,
+    eligibility_rate
+  )
   yield_norm <- scope_norm * elig_norm
-  if (stage$stages == 1L && .finite_prop_var && identical(fpc, "unit") &&
-      any(has_p)) {
+  if (
+    stage$stages == 1L &&
+      .finite_prop_var &&
+      identical(fpc, "unit") &&
+      any(has_p)
+  ) {
     prop_N <- N[match(m_stratum[has_p], stratum)] * yield_norm[has_p]
     if (any(prop_N <= 1)) {
-      stop(sprintf("'%s', the eligible population, must be greater than 1 for element-level proportion measures",
-                   if (all(scope_norm == 1)) "N * eligible_per_unit" else
-                     "N * eligibility_rate * eligible_per_unit"),
-           call. = FALSE)
+      stop(
+        sprintf(
+          "'%s', the eligible population, must be greater than 1 for element-level proportion measures",
+          if (all(scope_norm == 1)) {
+            "N * eligible_per_unit"
+          } else {
+            "N * eligibility_rate * eligible_per_unit"
+          }
+        ),
+        call. = FALSE
+      )
     }
     # The element-level FPC consumes population variance with denominator
     # N - 1, as in prec_prop(). Multistage working variances retain p(1-p).
@@ -1389,12 +1818,22 @@
     rr_mat <- matrix(1, nrow = nr_m, ncol = S - 1L)
     for (s in seq_len(S - 1L)) {
       icc_mat[, s] <- .bethel_stage_measure(
-        paste0("icc_", s), measures, frame, m_stratum, stratum,
-        required = TRUE, interval = c(0, 1)
+        paste0("icc_", s),
+        measures,
+        frame,
+        m_stratum,
+        stratum,
+        required = TRUE,
+        interval = c(0, 1)
       )
       vr_s <- .bethel_stage_measure(
-        paste0("var_ratio_", s), measures, frame, m_stratum, stratum,
-        default = if (s == 1L) 1 else NA_real_, positive = TRUE
+        paste0("var_ratio_", s),
+        measures,
+        frame,
+        m_stratum,
+        stratum,
+        default = if (s == 1L) 1 else NA_real_,
+        positive = TRUE
       )
       if (s > 1L) {
         implied <- vr_mat[, s - 1L] * (1 - icc_mat[, s - 1L])
@@ -1403,8 +1842,14 @@
       }
       vr_mat[, s] <- vr_s
       rr_mat[, s] <- .bethel_stage_measure(
-        paste0("resp_rate_", s), measures, frame, m_stratum, stratum,
-        default = 1, interval = c(0, 1), positive = TRUE
+        paste0("resp_rate_", s),
+        measures,
+        frame,
+        m_stratum,
+        stratum,
+        default = 1,
+        interval = c(0, 1),
+        positive = TRUE
       )
     }
   }
@@ -1452,9 +1897,6 @@
     variance_factor <- rep(1, length(idx))
     decision_take <- rep(1, length(idx))
     stage_resp <- resp_k
-    # The factor the finite population term reads. It equals the variance
-    # factor under the ultimate-unit correction, is zero without one, and is
-    # the between-PSU component alone when each stage corrects its own.
     fpc_factor <- variance_factor
     staged <- identical(fpc, "stage")
     if (S >= 2L) {
@@ -1463,6 +1905,25 @@
       for (s in 2L:S) {
         r_s <- if (s < S) rr_mat[mi, s] else resp_k
         eff_t[, s - 1L] <- stage$takes[idx, s - 1L] * r_s
+        low <- which(eff_t[, s - 1L] < 1 - 1e-9)
+        if (length(low)) {
+          i <- low[1L]
+          .check_expected_take(
+            stage$takes[idx[i], s - 1L],
+            r_s[i],
+            sprintf("take_%d", s),
+            if (s < S) {
+              sprintf("resp_rate_%d", s)
+            } else {
+              .rate_product_name(
+                resp_norm[mi[i]],
+                scope_norm[mi[i]],
+                elig_norm[mi[i]]
+              )
+            },
+            sprintf(" in stratum '%s' for '%s'", stratum[idx[i]], req_name[k])
+          )
+        }
       }
       # Suffix products Q[, s] = prod_{j=s+1}^S eff_t[, j-1], Q[, S] = 1
       Q <- matrix(1, nrow = n_idx, ncol = S)
@@ -1484,7 +1945,7 @@
           } else {
             N_k / stage$N_stages[idx, S - 1L]
           }
-          pmin(1, eff_t[, s - 1L] / M_s)
+          eff_t[, s - 1L] / M_s
         } else {
           rep(0, n_idx)
         }
@@ -1503,19 +1964,22 @@
       fpc_factor <- rep(0, length(idx))
     }
     variance_inflated <- var_norm[mi] * variance_factor
-    A_all[idx, k] <- N_k^2 * variance_inflated * deff_norm[mi] /
+    A_all[idx, k] <- N_k^2 *
+      variance_inflated *
+      deff_norm[mi] /
       (stage_resp * decision_take)
     B_h_all[idx, k] <- -(N_k * var_norm[mi] * fpc_factor * deff_norm[mi])
     B_all[k] <- sum(B_h_all[, k])
-    ## The variance at the upper count, formed from the share the correction
-    ## leaves rather than as A / U + B, so a census reads exactly zero and
-    ## the later stages of a PSU census keep their variance however small.
+    ## Formed from the share the correction leaves, not A / U + B, so a census
+    ## reads exactly zero and later stages of a PSU census keep their variance.
     U <- stage$upper[idx]
     remaining <- if (identical(fpc, "none")) {
       variance_factor
     } else if (staged && S >= 2L) {
-      R1 * Q[, 1L] *
-        .fpc_remaining(U, stage$N_stages[idx, 1L], rr_mat[mi, 1L]) + later
+      R1 *
+        Q[, 1L] *
+        .fpc_remaining(U, stage$N_stages[idx, 1L], rr_mat[mi, 1L]) +
+        later
     } else {
       response <- resp_norm[mi]
       if (S >= 2L) {
@@ -1523,28 +1987,56 @@
       }
       variance_factor * .fpc_remaining(U, N[idx] / decision_take, response)
     }
-    V_upper_all[idx, k] <- N_k^2 * var_norm[mi] * remaining * deff_norm[mi] /
+    V_upper_all[idx, k] <- N_k^2 *
+      var_norm[mi] *
+      remaining *
+      deff_norm[mi] /
       (stage_resp * decision_take * U)
     total_all[k] <- sum(N_k * mean_norm[mi])
     domain_N_all[k] <- sum(N_k)
   }
-  no_variance <- colSums(A_all) <= 0
+  no_variance <- colSums(A_all) <= 0 & check_variance
   if (any(no_variance[seq_len(K)])) {
-    stop(sprintf("precision constraints have no positive variance: %s",
-                 paste(constraint[no_variance[seq_len(K)]], collapse = ", ")),
-         call. = FALSE)
+    stop(
+      sprintf(
+        "precision constraints have no positive variance: %s",
+        paste(constraint[no_variance[seq_len(K)]], collapse = ", ")
+      ),
+      call. = FALSE
+    )
   }
   if (J > 0L && any(no_variance[K + seq_len(J)])) {
-    stop(sprintf("objective components have no positive variance: %s",
-                 paste(objective_spec$component[no_variance[K + seq_len(J)]],
-                       collapse = ", ")),
-         call. = FALSE)
+    stop(
+      sprintf(
+        "objective components have no positive variance: %s",
+        paste(
+          objective_spec$component[no_variance[K + seq_len(J)]],
+          collapse = ", "
+        )
+      ),
+      call. = FALSE
+    )
+  }
+  out_of_range <- .variance_out_of_range(A_all) |
+    .variance_out_of_range(replace(var_all, is.na(var_all), 0))
+  .refuse_variance_range(
+    out_of_range[seq_len(K)],
+    constraint,
+    "precision constraints"
+  )
+  if (J > 0L) {
+    .refuse_variance_range(
+      out_of_range[K + seq_len(J)],
+      objective_spec$component,
+      "objective components"
+    )
   }
   # Measured against the terms that formed the total, never an absolute floor.
   negligible_total <- function(k) {
     in_k <- membership[, k]
-    scale_total <- sum(abs(N[in_k] * scope_all[in_k, k] * elig_all[in_k, k] *
-                             mean_all[in_k, k]))
+    scale_total <- sum(abs(
+      N[in_k] * scope_all[in_k, k] * elig_all[in_k, k] * mean_all[in_k, k]
+    ))
     abs(total_all[k]) <= sqrt(.Machine$double.eps) * scale_total
   }
   A <- A_all[, seq_len(K), drop = FALSE]
@@ -1559,9 +2051,7 @@
   scope_hk <- scope_all[, seq_len(K), drop = FALSE]
   G <- membership[, seq_len(K), drop = FALSE]
   Vmax <- numeric(K)
-  # One quantile per constraint, formed once. The ceiling below and the
-  # sensitivity reported for it are the same expression differentiated, so
-  # they must read the same q or both misreport in silence.
+  # The ceiling and its reported sensitivity must read this same q.
   q_target <- .q_alpha(t_alpha, t_df)
   for (k in seq_len(K)) {
     if (metric[k] == "moe") {
@@ -1571,21 +2061,29 @@
     # rmoe reaches the solver as a cv of r / q, so both relative metrics
     # take one branch and only the reporting distinguishes them.
     if (negligible_total(k)) {
-      stop(sprintf("%s is undefined for constraint '%s' with zero or negligible total",
-                   if (metric[k] == "cv") "CV" else "relative margin of error",
-                   constraint[k]), call. = FALSE)
+      stop(
+        sprintf(
+          "%s is undefined for constraint '%s' with zero or negligible total",
+          if (metric[k] == "cv") "CV" else "relative margin of error",
+          constraint[k]
+        ),
+        call. = FALSE
+      )
     }
-    scaled <- if (metric[k] == "cv") target_value[k] else
+    scaled <- if (metric[k] == "cv") {
+      target_value[k]
+    } else {
       target_value[k] / q_target[k]
+    }
     Vmax[k] <- (scaled * abs(total[k]))^2
   }
-  ## A stratum fixed at its count adds a constant to each column. Held as
-  ## its exact variance, it leaves the solvers only the free strata, whose
-  ## terms its own two cancelling terms would otherwise dwarf. A column with
-  ## no free stratum, or a target the fixed strata alone exceed, keeps its
-  ## form, so the existing constant and infeasible paths read it. The
-  ## folded coefficients serve the solvers only. An assessed design may sit
-  ## below a stratum's floor, so every variance is read from the originals.
+  .refuse_variance_range(
+    .variance_out_of_range(matrix(Vmax, 1L)),
+    constraint,
+    "precision constraints"
+  )
+  ## Fixed strata fold into a constant for the solvers only. Variances are read
+  ## from A_eval_all, since an assessed design may sit below a stratum floor.
   A_eval_all <- A_all
   fixed <- stage$lower == stage$upper
   if (any(fixed)) {
@@ -1604,15 +2102,24 @@
   if (J > 0L) {
     for (j in seq_len(J)) {
       if (negligible_total(K + j)) {
-        stop(sprintf("the objective is undefined for component '%s' with zero or negligible total",
-                     objective_spec$component[j]), call. = FALSE)
+        stop(
+          sprintf(
+            "the objective is undefined for component '%s' with zero or negligible total",
+            objective_spec$component[j]
+          ),
+          call. = FALSE
+        )
       }
     }
     A_obj <- A_all[, K + seq_len(J), drop = FALSE]
     B_obj <- B_all[K + seq_len(J)]
     total_obj <- total_all[K + seq_len(J)]
     priority <- objective_spec$priority
-    scaled <- priority / total_obj^2
+    .refuse_relative_range(
+      rbind(A_obj, B_obj),
+      total_obj,
+      objective_spec$component
+    )
     objective_part <- list(
       component = objective_spec$component,
       name = objective_spec$name,
@@ -1627,8 +2134,8 @@
       upper = stage$upper,
       total = total_obj,
       domain_N = domain_N_all[K + seq_len(J)],
-      q_h = as.numeric(A_obj %*% scaled),
-      Q0 = sum(scaled * B_obj),
+      q_h = as.numeric(.relative_to(A_obj, total_obj) %*% priority),
+      Q0 = sum(priority * .relative_to(B_obj, total_obj)),
       spec = objective_spec$objective,
       membership = membership[, K + seq_len(J), drop = FALSE],
       var_hk = var_all[, K + seq_len(J), drop = FALSE],
@@ -1637,8 +2144,10 @@
       scope_hk = scope_all[, K + seq_len(J), drop = FALSE]
     )
     if (sum(objective_part$q_h) <= 0) {
-      stop("the objective has no positive-priority component with positive variance",
-           call. = FALSE)
+      stop(
+        "the objective has no positive-priority component with positive variance",
+        call. = FALSE
+      )
     }
   }
   meta <- data.frame(
@@ -1681,8 +2190,13 @@
   problem$resp_hk <- resp_hk
   problem$elig_hk <- elig_hk
   problem$scope_hk <- scope_hk
-  problem$rates <- .joint_rates_table(measures, m_stratum, resp_norm,
-                                      scope_norm, rr_mat)
+  problem$rates <- .joint_rates_table(
+    measures,
+    m_stratum,
+    resp_norm,
+    scope_norm,
+    rr_mat
+  )
   problem$take_all <- take_all
   problem$population_N <- N
   problem$stage <- stage
@@ -1690,8 +2204,10 @@
   problem$floors <- .bethel_domain_floors(frame, min_n_domain)
   if (!is.null(problem$floors)) {
     if (problem$stages > 1L) {
-      stop("joint 'min_n_domain' is available for element frames",
-           call. = FALSE)
+      stop(
+        "joint 'min_n_domain' is available for element frames",
+        call. = FALSE
+      )
     }
     .bethel_floor_capacity(problem$floors, problem$upper, problem$upper_int)
   }
@@ -1706,24 +2222,41 @@
   allocation,
   tolerance = .bethel_control()$tolerance
 ) {
-  if (!is.numeric(allocation) || length(allocation) != length(problem$cost) ||
-      anyNA(allocation) || any(!is.finite(allocation))) {
-    stop("'n' must be a finite numeric vector with one value per stratum",
-         call. = FALSE)
+  if (
+    !is.numeric(allocation) ||
+      length(allocation) != length(problem$cost) ||
+      anyNA(allocation) ||
+      any(!is.finite(allocation))
+  ) {
+    stop(
+      "'n' must be a finite numeric vector with one value per stratum",
+      call. = FALSE
+    )
   }
   if (!is.null(names(allocation))) {
     nm <- names(allocation)
-    if (anyNA(nm) || any(!nzchar(nm)) || anyDuplicated(nm) ||
-        !setequal(nm, problem$stratum_ids)) {
+    if (
+      anyNA(nm) ||
+        any(!nzchar(nm)) ||
+        anyDuplicated(nm) ||
+        !setequal(nm, problem$stratum_ids)
+    ) {
       stop("named 'n' must match every frame stratum exactly", call. = FALSE)
     }
     allocation <- allocation[match(problem$stratum_ids, nm)]
   }
-  if (any(allocation <= 0)) stop("all 'n' elements must be positive", call. = FALSE)
+  if (any(allocation <= 0)) {
+    stop("all 'n' elements must be positive", call. = FALSE)
+  }
   if (any(allocation > problem$upper + tolerance)) {
     bad <- problem$stratum_ids[allocation > problem$upper + tolerance]
-    stop(sprintf("'n' exceeds the population bound for stratum: %s",
-                 paste(bad, collapse = ", ")), call. = FALSE)
+    stop(
+      sprintf(
+        "'n' exceeds the population bound for stratum: %s",
+        paste(bad, collapse = ", ")
+      ),
+      call. = FALSE
+    )
   }
   as.numeric(allocation)
 }
@@ -1737,25 +2270,42 @@
   require_whole_stages = FALSE,
   tolerance = 1e-8
 ) {
-  if (!is.numeric(allocation) || length(allocation) != length(problem$cost) ||
-      anyNA(allocation) || any(!is.finite(allocation))) {
-    stop("'n' must be a finite numeric vector with one value per stratum",
-         call. = FALSE)
+  if (
+    !is.numeric(allocation) ||
+      length(allocation) != length(problem$cost) ||
+      anyNA(allocation) ||
+      any(!is.finite(allocation))
+  ) {
+    stop(
+      "'n' must be a finite numeric vector with one value per stratum",
+      call. = FALSE
+    )
   }
   if (!is.null(names(allocation))) {
     nm <- names(allocation)
-    if (anyNA(nm) || any(!nzchar(nm)) || anyDuplicated(nm) ||
-        !setequal(nm, problem$stratum_ids)) {
+    if (
+      anyNA(nm) ||
+        any(!nzchar(nm)) ||
+        anyDuplicated(nm) ||
+        !setequal(nm, problem$stratum_ids)
+    ) {
       stop("named 'n' must match every frame stratum exactly", call. = FALSE)
     }
     allocation <- allocation[match(problem$stratum_ids, nm)]
   }
-  if (any(allocation <= 0)) stop("all 'n' elements must be positive", call. = FALSE)
+  if (any(allocation <= 0)) {
+    stop("all 'n' elements must be positive", call. = FALSE)
+  }
   public_upper <- problem$upper * problem$stage$take
   if (any(allocation > public_upper + tolerance)) {
     bad <- problem$stratum_ids[allocation > public_upper + tolerance]
-    stop(sprintf("'n' exceeds the population bound for stratum: %s",
-                 paste(bad, collapse = ", ")), call. = FALSE)
+    stop(
+      sprintf(
+        "'n' exceeds the population bound for stratum: %s",
+        paste(bad, collapse = ", ")
+      ),
+      call. = FALSE
+    )
   }
   decision <- as.numeric(allocation) / problem$stage$take
   nonwhole <- abs(decision - round(decision)) > tolerance
@@ -1785,10 +2335,13 @@
   problem,
   allocation,
   lambda = NULL,
-  tolerance = .bethel_control()$tolerance
+  tolerance = .bethel_control()$tolerance,
+  lambda_scale = NULL
 ) {
   allocation <- .bethel_match_allocation(
-    problem, allocation, tolerance = tolerance
+    problem,
+    allocation,
+    tolerance = tolerance
   )
   variance <- if (is.null(problem$V_upper)) {
     reciprocal <- .bethel_constraint_value(problem$A, allocation)
@@ -1797,12 +2350,18 @@
     v[v < 0 & abs(v) <= 100 * .Machine$double.eps * cancellation_scale] <- 0
     v
   } else {
-    colSums(.bethel_stratum_terms(problem$A_eval %||% problem$A,
-                                  problem$V_upper, problem$upper, allocation))
+    colSums(.bethel_stratum_terms(
+      problem$A_eval %||% problem$A,
+      problem$V_upper,
+      problem$upper,
+      allocation
+    ))
   }
   if (any(variance < 0)) {
-    stop("internal error: allocation produced a materially negative variance",
-         call. = FALSE)
+    stop(
+      "internal error: allocation produced a materially negative variance",
+      call. = FALSE
+    )
   }
   se_total <- sqrt(variance)
   se <- se_total / problem$domain_N
@@ -1812,12 +2371,12 @@
   moe <- q * se
   cv <- se_total / abs(problem$total)
   metric <- problem$constraint_meta$.metric
-  # The estimand a relative margin of error is measured against is the
-  # domain mean, so rmoe = q se / |mean| = q cv. Reporting it as moe or as
-  # cv would return the constraint in units it was not stated in.
+  # rmoe is relative to the domain mean, so report it as q cv, never moe or cv.
   rmoe <- .rmoe_from_moe(moe, problem$total / problem$domain_N)
   achieved <- as.numeric(ifelse(
-    metric == "cv", cv, ifelse(metric == "moe", moe, rmoe)
+    metric == "cv",
+    cv,
+    ifelse(metric == "moe", moe, rmoe)
   ))
   target <- problem$constraint_meta$.target
   ratio <- achieved / target
@@ -1837,22 +2396,34 @@
     out$.sensitivity <- rep(NA_real_, nrow(out))
   } else {
     if (length(lambda) != nrow(out)) {
-      stop("internal error: multiplier length does not match constraints",
-           call. = FALSE)
+      stop(
+        "internal error: multiplier length does not match constraints",
+        call. = FALSE
+      )
     }
-    out$.multiplier <- lambda
+    ## `lambda` is per unit of `lambda_scale`, so squares stay near 1.
+    root <- sqrt(lambda_scale %||% rep(1, nrow(out)))
+    out$.multiplier <- lambda / root^2
     # d(Vmax)/d(target), one branch per ceiling above.
     sensitivity <- numeric(nrow(out))
     cv_idx <- metric == "cv"
-    sensitivity[cv_idx] <- -2 * lambda[cv_idx] * target[cv_idx] *
-      problem$total[cv_idx]^2
+    sensitivity[cv_idx] <- -2 *
+      lambda[cv_idx] *
+      target[cv_idx] *
+      (problem$total[cv_idx] / root[cv_idx])^2
     moe_idx <- metric == "moe"
-    sensitivity[moe_idx] <- -2 * lambda[moe_idx] *
-      problem$domain_N[moe_idx]^2 * target[moe_idx] / q[moe_idx]^2
+    sensitivity[moe_idx] <- -2 *
+      lambda[moe_idx] *
+      (problem$domain_N[moe_idx] / root[moe_idx])^2 *
+      target[moe_idx] /
+      q[moe_idx]^2
     # Vmax = (r / q)^2 total^2, so this is the CV sensitivity over q^2.
     rmoe_idx <- metric == "rmoe"
-    sensitivity[rmoe_idx] <- -2 * lambda[rmoe_idx] * target[rmoe_idx] *
-      problem$total[rmoe_idx]^2 / q[rmoe_idx]^2
+    sensitivity[rmoe_idx] <- -2 *
+      lambda[rmoe_idx] *
+      target[rmoe_idx] *
+      (problem$total[rmoe_idx] / root[rmoe_idx])^2 /
+      q[rmoe_idx]^2
     out$.sensitivity <- sensitivity
   }
   lower_violation <- allocation < problem$lower - tolerance
@@ -1875,29 +2446,31 @@
 
 #' The slopes of a fitted joint design and the status that governs them
 #'
-#' `.sensitivity` is the change in minimum cost per unit relaxation of a
-#' target. In a budget fit, differentiating `C(T, Q*(T, B)) = B` gives
-#' `.objective_sensitivity = .sensitivity / mu` and `budget_sensitivity =
-#' -1 / mu`, with `mu` the objective's multiplier. A target row whose price
-#' it shares with another active row has no slope of its own. When the
-#' budget sits at its cheapest cost every slope is withheld, and when the
-#' objective's own price is missing or shared only the budget-mode slopes
-#' are. A budget that does not bind leaves the objective at its floor, so
-#' its target slopes are 0.
+#' A budget that does not bind leaves the objective at its floor, so its target
+#' slopes are 0.
 #' @keywords internal
 #' @noRd
-.bethel_slopes <- function(problem, allocation, constraints, optimization,
-                           budget_mode, at_minimum = FALSE,
-                           objective_cols = problem$objective$q_h,
-                           objective_rates = 1) {
+.bethel_slopes <- function(
+  problem,
+  allocation,
+  constraints,
+  optimization,
+  budget_mode,
+  at_minimum = FALSE,
+  objective_cols = problem$objective$q_h
+) {
   n <- nrow(constraints)
   active <- constraints$.binding
   sensitivity <- constraints$.sensitivity
   binding <- budget_mode && isTRUE(optimization$budget_binding)
-  free <- setdiff(seq_along(allocation),
-                  c(optimization$active_lower, optimization$active_upper))
+  free <- setdiff(
+    seq_along(allocation),
+    c(optimization$active_lower, optimization$active_upper)
+  )
   cols <- problem$A[, active, drop = FALSE]
-  if (binding) cols <- cbind(cols, objective_cols)
+  if (binding) {
+    cols <- cbind(cols, objective_cols)
+  }
   G <- cols[free, , drop = FALSE] / allocation[free]^2
   ## A binding floor is one more active row. Its gradient is the level's
   ## membership, and its slope is its own multiplier.
@@ -1905,10 +2478,8 @@
   floor_slope <- NULL
   n_floor <- 0L
   if (!is.null(floors)) {
-    held <- .bethel_floor_table(floors, allocation)
-    tight <- abs(held$achieved - held$min_n) <= 1e-6 * pmax(1, held$min_n)
-    floor_slope <- ifelse(tight, optimization$floor_multiplier %||% NA_real_,
-                          0)
+    tight <- .bethel_tight_floors(floors, allocation)
+    floor_slope <- ifelse(tight, optimization$floor_multiplier %||% NA_real_, 0)
     n_floor <- sum(tight)
     G <- cbind(G, floors$membership[free, tight, drop = FALSE])
   }
@@ -1920,8 +2491,11 @@
     floor_slope[which(tight)[floor_shared]] <- NA_real_
   }
   if (!budget_mode) {
-    return(list(sensitivity = sensitivity, status = "available",
-                floor = floor_slope))
+    return(list(
+      sensitivity = sensitivity,
+      status = "available",
+      floor = floor_slope
+    ))
   }
   mu <- optimization$objective_multiplier %||% NA_real_
   status <- if (!binding) {
@@ -1930,11 +2504,16 @@
     "budget_at_minimum"
   } else if (!(is.finite(mu) && mu > 0)) {
     "objective_multiplier_not_positive"
-  } else if (.price_undetermined(
-    G, c(rep(0, sum(active)),
-         rep_len(objective_rates, ncol(as.matrix(objective_cols))),
-         rep(0, n_floor))
-  )) {
+  } else if (
+    .price_undetermined(
+      G,
+      c(
+        rep(0, sum(active)),
+        rep(1, ncol(as.matrix(objective_cols))),
+        rep(0, n_floor)
+      )
+    )
+  ) {
     "not_identifiable"
   } else {
     "available"
@@ -1944,47 +2523,68 @@
     if (!is.null(floor_slope)) floor_slope[floor_slope != 0] <- NA_real_
   }
   per_objective <- function(v) {
-    switch(status, available = v / mu, budget_not_binding = 0 * v,
-           rep(NA_real_, length(v)))
+    switch(
+      status,
+      available = v / mu,
+      budget_not_binding = 0 * v,
+      rep(NA_real_, length(v))
+    )
   }
   objective <- numeric(n)
   objective[active] <- per_objective(sensitivity[active])
-  list(sensitivity = sensitivity, objective = objective, status = status,
-       budget = if (identical(status, "available")) -1 / mu else NA_real_,
-       floor = floor_slope,
-       floor_objective = if (!is.null(floor_slope)) per_objective(floor_slope))
+  list(
+    sensitivity = sensitivity,
+    objective = objective,
+    status = status,
+    budget = if (identical(status, "available")) -1 / mu else NA_real_,
+    floor = floor_slope,
+    floor_objective = if (!is.null(floor_slope)) per_objective(floor_slope)
+  )
 }
 
-#' Null vectors of active gradient columns, in the columns' own scale
+#' Null vectors of active gradients, with the column scales kept separately
 #'
-#' With a pivoted QR on the normalized columns, each dependent column
-#' written in the basis gives one null vector, and these span the null
-#' space. A zero column is a null vector by itself.
+#' The vectors span the null space of the gradients divided by the returned
+#' scales, one column's largest entry each. A null vector of `G` itself is
+#' `vectors / scale` row-wise, which can leave the double range when the
+#' columns' units differ by hundreds of orders, so the two stay apart. With
+#' a pivoted QR on the unit columns, each dependent column written in the
+#' basis gives one vector. A zero column has scale 1 and a vector of its own.
 #' @keywords internal
 #' @noRd
 .gradient_null_space <- function(G, tol = 1e-8) {
   r <- ncol(G)
-  norms <- sqrt(colSums(G^2))
-  zero <- which(!(norms > 0))
-  Z <- matrix(0, r, length(zero))
-  Z[cbind(zero, seq_along(zero))] <- 1
-  keep <- which(norms > 0)
-  if (length(keep) == 0L) return(Z)
-  Gn <- sweep(G[, keep, drop = FALSE], 2L, norms[keep], "/")
+  top <- apply(abs(G), 2L, max, 0)
+  zero <- which(top == 0)
+  keep <- which(top > 0)
+  top[zero] <- 1
+  out <- list(vectors = matrix(0, r, length(zero)), scale = top)
+  out$vectors[cbind(zero, seq_along(zero))] <- 1
+  if (length(keep) == 0L) {
+    return(out)
+  }
+  scaled <- sweep(G[, keep, drop = FALSE], 2L, top[keep], "/")
+  norms <- sqrt(colSums(scaled^2))
+  Gn <- sweep(scaled, 2L, norms, "/")
   q <- qr(Gn, tol = tol)
-  if (q$rank == length(keep)) return(Z)
+  if (q$rank == length(keep)) {
+    return(out)
+  }
   basis <- q$pivot[seq_len(q$rank)]
   dependent <- q$pivot[-seq_len(q$rank)]
-  coef <- matrix(qr.coef(qr(Gn[, basis, drop = FALSE], tol = tol),
-                         Gn[, dependent, drop = FALSE]),
-                 nrow = length(basis))
+  coef <- matrix(
+    qr.coef(
+      qr(Gn[, basis, drop = FALSE], tol = tol),
+      Gn[, dependent, drop = FALSE]
+    ),
+    nrow = length(basis)
+  )
   coef[abs(coef) <= tol] <- 0
   extra <- matrix(0, r, length(dependent))
-  for (i in seq_along(dependent)) {
-    extra[keep[basis], i] <- coef[, i] / norms[keep[basis]]
-    extra[keep[dependent[i]], i] <- -1 / norms[keep[dependent[i]]]
-  }
-  cbind(Z, extra)
+  extra[keep[basis], ] <- sweep(coef, 1L, norms[basis], "/")
+  extra[cbind(keep[dependent], seq_along(dependent))] <- -1 / norms[dependent]
+  out$vectors <- cbind(out$vectors, extra)
+  out
 }
 
 #' Which columns have no multiplier of their own
@@ -1994,9 +2594,7 @@
 #' @keywords internal
 #' @noRd
 .ambiguous_columns <- function(G, tol = 1e-8) {
-  Z <- .gradient_null_space(G, tol)
-  if (ncol(Z) == 0L) return(logical(ncol(G)))
-  rowSums(Z != 0) > 0
+  rowSums(.gradient_null_space(G, tol)$vectors != 0) > 0
 }
 
 #' Whether a weighted sum of multipliers is left undetermined
@@ -2008,21 +2606,34 @@
 #' @keywords internal
 #' @noRd
 .price_undetermined <- function(G, rates, tol = 1e-8) {
-  Z <- .gradient_null_space(G, tol)
-  if (ncol(Z) == 0L) return(FALSE)
-  moved <- abs(drop(crossprod(Z, rates)))
-  size <- drop(crossprod(abs(Z), abs(rates)))
-  any(moved > tol * pmax(size, .Machine$double.xmin))
+  null <- .gradient_null_space(G, tol)
+  priced <- rates != 0
+  Z <- null$vectors[priced, , drop = FALSE]
+  log_weight <- log(abs(rates[priced])) - log(null$scale[priced])
+  direction <- sign(rates[priced])
+  any(vapply(
+    seq_len(ncol(Z)),
+    function(i) {
+      used <- Z[, i] != 0
+      if (!any(used)) {
+        return(FALSE)
+      }
+      ## Terms rate_j z_j / scale_j in logs, divided by the largest before the
+      ## sum, since only their relative cancellation matters.
+      log_size <- log(abs(Z[used, i])) + log_weight[used]
+      terms <- sign(Z[used, i]) *
+        direction[used] *
+        exp(log_size - max(log_size))
+      abs(sum(terms)) > tol * sum(abs(terms))
+    },
+    logical(1)
+  ))
 }
 
 #' Canonical acceptance tolerance implied by the public feasibility tolerance
 #'
-#' Integer repair works on the canonical scale `sum_h A_hk / n_h <= bound_k`,
-#' while `.precision_from_allocation()` judges the public metric ratio
-#' `sqrt(V_k / Vmax_k) <= 1 + tolerance`. Since `bound_k = Vmax_k - B_k` with
-#' `B_k <= 0`, a slack of `tolerance` on the canonical scale can exceed the
-#' public allowance. Convert it exactly instead, so an accepted integer
-#' allocation always passes final validation.
+#' Since `bound_k = Vmax_k - B_k` with `B_k <= 0`, a slack of `tolerance` on the
+#' canonical scale can exceed the public allowance.
 #' @keywords internal
 #' @noRd
 .bethel_canonical_tolerance <- function(problem, tolerance) {
@@ -2031,76 +2642,118 @@
 }
 
 #' The cheapest whole allocation meeting every target
-#'
-#' Each stratum's state is a whole size, or a whole PSU count at the fixed
-#' takes, in `lower_int..upper_int`. A row's load `A_hk / x_h` is read as a
-#' share of its ceiling at the tolerance the assessment accepts, so the
-#' search accepts the plans `.precision_from_allocation()` passes, and
-#' `.whole_search()` finds the cheapest of them. The largest sizes give
-#' every row its smallest variance, so a row they miss is infeasible.
 #' @keywords internal
 #' @noRd
-.bethel_whole_targets <- function(problem, control = .bethel_control(),
-                                  max_nodes = 5000, gap = 0,
-                                  continuous = NULL) {
+.bethel_whole_targets <- function(
+  problem,
+  control = .bethel_control(),
+  max_nodes = 5000,
+  gap = 0,
+  continuous = NULL
+) {
   accept <- 1 + .bethel_canonical_tolerance(problem, control$tolerance)
   H <- length(problem$cost)
   ## The search accepts a load up to 1 + 1e-9 and the ceiling already
   ## carries the assessment's slack, so the scale stops them stacking.
   load <- sweep(problem$A, 2L, problem$bound * accept, "/") *
     .whole_target_scale()
-  q <- .bethel_whole_problem(problem, problem$cost, 0,
-                             matrix(0, H, ncol(load)), load)
+  q <- .bethel_whole_problem(
+    problem,
+    problem$cost,
+    0,
+    matrix(0, H, ncol(load)),
+    load
+  )
   if (is.null(problem$floors)) {
-    r <- .whole_search(q, grain = .menu_grain(problem$cost),
-                       max_nodes = max_nodes, gap = gap)
+    r <- .whole_search(
+      q,
+      grain = .menu_grain(problem$cost),
+      max_nodes = max_nodes,
+      gap = gap
+    )
   } else {
     ## The continuous cost design rounded up meets every target and floor,
     ## so it starts the search, with its multipliers scaled to the loads.
-    cont <- continuous %||% if (ncol(problem$A) > 0L) {
-      .bethel_solve(
-        problem$A, problem$bound, problem$cost, problem$lower, problem$upper,
-        control = control, constraint_ids = problem$constraint_ids,
-        accept = accept - 1, floors = problem$floors
-      )
-    } else {
-      fm <- .bethel_floor_min(problem$cost, numeric(H), problem$lower,
-                              problem$upper, problem$floors)
-      list(allocation = fm$x, lambda = numeric(0), floor_multiplier = fm$mu)
-    }
+    cont <- continuous %||%
+      if (ncol(problem$A) > 0L) {
+        .bethel_solve(
+          problem$A,
+          problem$bound,
+          problem$cost,
+          problem$lower,
+          problem$upper,
+          control = control,
+          constraint_ids = problem$constraint_ids,
+          accept = accept - 1,
+          floors = problem$floors
+        )
+      } else {
+        fm <- .bethel_floor_min(
+          problem$cost,
+          numeric(H),
+          problem$lower,
+          problem$upper,
+          problem$floors
+        )
+        list(allocation = fm$x, lambda = numeric(0), floor_multiplier = fm$mu)
+      }
     start <- if (!is.null(cont$allocation)) {
-      pmin(pmax(ceiling(cont$allocation - 1e-9), problem$lower_int),
-           problem$upper_int)
+      pmin(
+        pmax(ceiling(cont$allocation - 1e-9), problem$lower_int),
+        problem$upper_int
+      )
     }
     plan <- if (!is.null(start) && .whole_feasible(q, .whole_plan(q, start))) {
       .whole_plan(q, start)
     }
-    r <- .whole_search(q, start = plan, grain = .menu_grain(problem$cost),
-                       max_nodes = max_nodes, gap = gap,
-                       lambda = .bethel_whole_lambda(problem, q, cont, accept))
+    r <- .whole_search(
+      q,
+      start = plan,
+      grain = .menu_grain(problem$cost),
+      max_nodes = max_nodes,
+      gap = gap,
+      lambda = .bethel_whole_lambda(problem, q, cont, accept)
+    )
   }
   if (identical(r$status, "infeasible")) {
     bad <- problem$constraint_ids[
       .whole_load(q, .whole_plan(q, q$hi)) > 1 + 1e-9
     ]
-    stop(sprintf("no feasible integer allocation meets constraints: %s",
-                 paste(bad, collapse = ", ")), call. = FALSE)
+    stop(
+      sprintf(
+        "no feasible integer allocation meets constraints: %s",
+        paste(bad, collapse = ", ")
+      ),
+      call. = FALSE
+    )
   }
   if (is.null(r$x)) {
     stop(structure(
-      list(message = sprintf(
-        "no whole allocation meeting every target was found in %d search node%s, so whether one exists is unknown. Raise 'control$max_nodes'",
-        as.integer(max_nodes), if (max_nodes == 1) "" else "s"
-      ), call = NULL),
+      list(
+        message = sprintf(
+          "no whole allocation meeting every target was found in %d search node%s, so whether one exists is unknown. Raise 'control$max_nodes'",
+          as.integer(max_nodes),
+          if (max_nodes == 1) "" else "s"
+        ),
+        call = NULL
+      ),
       class = c("svyplan_plan_unknown", "error", "condition")
     ))
   }
-  evaluation <- .precision_from_allocation(problem, r$x,
-                                           tolerance = control$tolerance)
-  if (!evaluation$all_pass || !evaluation$bounds_pass ||
-        !.bethel_floors_met(problem, r$x)) {
-    stop("internal error: integer allocation failed final validation",
-         call. = FALSE)
+  evaluation <- .precision_from_allocation(
+    problem,
+    r$x,
+    tolerance = control$tolerance
+  )
+  if (
+    !evaluation$all_pass ||
+      !evaluation$bounds_pass ||
+      !.bethel_floors_met(problem, r$x)
+  ) {
+    stop(
+      "internal error: integer allocation failed final validation",
+      call. = FALSE
+    )
   }
   list(
     allocation = .whole_storage(r$x),
@@ -2122,21 +2775,29 @@
 #' @noRd
 .bethel_objective_value <- function(problem, allocation) {
   obj <- problem$objective
-  if (is.null(obj)) return(NULL)
+  if (is.null(obj)) {
+    return(NULL)
+  }
   variance <- .bethel_objective_variance(obj, allocation)
   if (any(variance < 0)) {
-    stop("internal error: allocation produced a materially negative objective variance",
-         call. = FALSE)
+    stop(
+      "internal error: allocation produced a materially negative objective variance",
+      call. = FALSE
+    )
   }
-  .joint_objective_table(obj, variance / obj$total^2)
+  .joint_objective_table(obj, .relative_to(variance, obj$total))
 }
 
 #' Objective variances, each stratum's term measured from its upper count
 #' @keywords internal
 #' @noRd
 .bethel_objective_variance <- function(obj, allocation) {
-  colSums(.bethel_stratum_terms(obj$A_eval %||% obj$A, obj$V_upper, obj$upper,
-                                allocation))
+  colSums(.bethel_stratum_terms(
+    obj$A_eval %||% obj$A,
+    obj$V_upper,
+    obj$upper,
+    allocation
+  ))
 }
 
 #' Each stratum's variance in each column, measured from its upper count
@@ -2186,8 +2847,11 @@
     components$.binding <- sqrt(contribution) >=
       sqrt(value) * (1 - max(1e-6, 10 * .bethel_control()$tolerance))
   } else {
-    components$.share <- if (value > 0) contribution / value else
+    components$.share <- if (value > 0) {
+      contribution / value
+    } else {
       rep(NA_real_, length(relvar))
+    }
   }
   list(value = value, components = components)
 }
@@ -2199,12 +2863,26 @@
 #' @keywords internal
 #' @noRd
 .bethel_parallel_scale <- function(A, q) {
-  vapply(seq_len(ncol(A)), function(k) {
-    a <- A[, k]
-    if (!any(q > 0) || !any(a > 0)) return(NA_real_)
-    m <- sum(a) / sum(q)
-    if (max(abs(a - m * q)) <= 1e-10 * max(a)) m else NA_real_
-  }, 1)
+  vapply(
+    seq_len(ncol(A)),
+    function(k) {
+      a <- A[, k]
+      if (!any(q > 0) || !any(a > 0)) {
+        return(NA_real_)
+      }
+      ## Unit columns, so a measure unit far from the objective's cannot overflow.
+      an <- a / max(a)
+      qn <- q / max(q)
+      m <- sum(an) / sum(qn)
+      scale <- m * (max(a) / max(q))
+      if (max(abs(an - m * qn)) <= 1e-10 && is.finite(scale)) {
+        scale
+      } else {
+        NA_real_
+      }
+    },
+    1
+  )
 }
 
 #' Solve the fixed-budget objective problem by epsilon-constraint
@@ -2227,11 +2905,8 @@
   ids <- c(problem$constraint_ids, ".objective")
   Q_at <- function(n) Q0 + sum(q_h / n)
   accept <- .bethel_canonical_tolerance(problem, control$tolerance)
-  # A target row parallel to the objective's, as with one stratum or an
-  # objective on the targeted indicator, is the objective's constraint at
-  # its own bound. Where the objective bound implies it, it is held slack,
-  # since two coinciding constraints leave the multipliers undetermined and
-  # the solver fails near the floor budget. The record keeps the real bounds.
+  # A target row parallel to the objective's is held slack where the objective
+  # bound implies it. Coinciding constraints break the solver near the floor.
   scale <- .bethel_parallel_scale(A, q_h)
   solve_at <- function(qb) {
     ob <- qb - Q0
@@ -2239,16 +2914,23 @@
     b <- bound
     b[held] <- pmax(bound[held], 2 * scale[held] * ob)
     s <- .bethel_solve(
-      cbind(A, q_h), c(b, ob), cost, lower, upper,
-      control = control, constraint_ids = ids,
+      cbind(A, q_h),
+      c(b, ob),
+      cost,
+      lower,
+      upper,
+      control = control,
+      constraint_ids = ids,
       accept = c(accept, control$tolerance),
       floors = problem$floors
     )
     if (any(held) && !is.null(s$allocation)) {
       s$constraint_scale <- c(bound, ob)
       s$constraint_residual <- .bethel_constraint_value(
-        sweep(cbind(A, q_h), 2L, c(bound, ob), "/"), s$allocation
-      ) - 1
+        sweep(cbind(A, q_h), 2L, c(bound, ob), "/"),
+        s$allocation
+      ) -
+        1
       s$active_precision <- which(abs(s$constraint_residual) <= 1e-6)
     }
     s
@@ -2256,8 +2938,13 @@
 
   if (K > 0L) {
     base <- .bethel_solve(
-      A, bound, cost, lower, upper,
-      control = control, constraint_ids = problem$constraint_ids,
+      A,
+      bound,
+      cost,
+      lower,
+      upper,
+      control = control,
+      constraint_ids = problem$constraint_ids,
       accept = accept,
       floors = problem$floors
     )
@@ -2302,20 +2989,26 @@
   q_lo <- Q_at(upper)
   span <- q_hi - q_lo
   if (!(span > 0)) {
-    return(list(status = "failed",
-                message = "objective bracket collapsed to a single point"))
+    return(list(
+      status = "failed",
+      message = "objective bracket collapsed to a single point"
+    ))
   }
   bracket_lo <- q_lo + 1e-10 * span
   residual <- function(qb) {
     s <- solve_at(qb)
-    if (!identical(s$classification, "optimal")) return(NA_real_)
+    if (!identical(s$classification, "optimal")) {
+      return(NA_real_)
+    }
     sum(cost * s$allocation) - budget
   }
   f_lo <- residual(bracket_lo)
   f_hi <- residual(q_hi)
   if (is.na(f_lo) || is.na(f_hi)) {
-    return(list(status = "failed",
-                message = "the objective bracket endpoints failed certification"))
+    return(list(
+      status = "failed",
+      message = "the objective bracket endpoints failed certification"
+    ))
   }
   binding <- TRUE
   at_minimum <- budget <= cost_min + budget_tol
@@ -2330,9 +3023,12 @@
     root_iterations <- 0L
   } else {
     root <- stats::uniroot(
-      residual, interval = c(bracket_lo, q_hi),
-      f.lower = f_lo, f.upper = f_hi,
-      tol = span * 1e-12, maxiter = 1000L
+      residual,
+      interval = c(bracket_lo, q_hi),
+      f.lower = f_lo,
+      f.upper = f_hi,
+      tol = span * 1e-12,
+      maxiter = 1000L
     )
     objective_bound <- root$root
     root_iterations <- root$iter
@@ -2350,9 +3046,14 @@
     lambda = solved$lambda[seq_len(K)],
     objective_multiplier = objective_multiplier,
     # Local change in the optimal objective per unit of extra budget.
-    budget_sensitivity = if (is.na(objective_multiplier) ||
-                             objective_multiplier <= 0) NA_real_ else
-      -1 / objective_multiplier,
+    budget_sensitivity = if (
+      is.na(objective_multiplier) ||
+        objective_multiplier <= 0
+    ) {
+      NA_real_
+    } else {
+      -1 / objective_multiplier
+    },
     objective_bound = objective_bound,
     budget_binding = binding,
     at_minimum = at_minimum,
@@ -2373,10 +3074,14 @@
   budget_tol <- control$tolerance * abs(budget)
   lowest <- sum(cost * problem$lower_int)
   if (lowest > budget + budget_tol) {
-    stop(sprintf(
-      "no integer allocation fits the budget: the smallest allocation satisfying the stratum bounds costs %.6g against a budget of %.6g",
-      lowest, budget
-    ), call. = FALSE)
+    stop(
+      sprintf(
+        "no integer allocation fits the budget: the smallest allocation satisfying the stratum bounds costs %.6g against a budget of %.6g",
+        lowest,
+        budget
+      ),
+      call. = FALSE
+    )
   }
   K <- ncol(problem$A)
   start <- problem$lower_int
@@ -2393,47 +3098,59 @@
         } else {
           "the precision targets"
         }
-        stop(sprintf(
-          paste0(
-            "no integer allocation meets %s within the ",
-            "budget: the cheapest integer allocation meeting them costs ",
-            "%.6g against a budget of %.6g.\n",
-            "  Raise 'budget' to at least %.2f, or relax the requirements.\n",
-            "  A budget carried over from a minimum-cost fit falls just short ",
-            "like this by construction: that cost is the continuous optimum, ",
-            "and whole units cost slightly more."
+        stop(
+          sprintf(
+            paste0(
+              "no integer allocation meets %s within the ",
+              "budget: the cheapest integer allocation meeting them costs ",
+              "%.6g against a budget of %.6g.\n",
+              "  Raise 'budget' to at least %.2f, or relax the requirements.\n",
+              "  A budget carried over from a minimum-cost fit falls just short ",
+              "like this by construction: that cost is the continuous optimum, ",
+              "and whole units cost slightly more."
+            ),
+            what,
+            cheapest$cost,
+            budget,
+            ceiling(cheapest$cost * 100) / 100
           ),
-          what, cheapest$cost, budget, ceiling(cheapest$cost * 100) / 100
-        ), call. = FALSE)
+          call. = FALSE
+        )
       }
       stop(structure(
-        list(message = sprintf(
-          "no whole allocation meeting the precision targets within 'budget' was found in %d search node%s, so whether one exists is unknown. The cheapest found costs %.6g and none costs less than %.6g. Raise 'control$max_nodes'",
-          as.integer(max_nodes), if (max_nodes == 1) "" else "s",
-          cheapest$cost, cheapest$search$bound
-        ), call = NULL),
+        list(
+          message = sprintf(
+            "no whole allocation meeting the precision targets within 'budget' was found in %d search node%s, so whether one exists is unknown. The cheapest found costs %.6g and none costs less than %.6g. Raise 'control$max_nodes'",
+            as.integer(max_nodes),
+            if (max_nodes == 1) "" else "s",
+            cheapest$cost,
+            cheapest$search$bound
+          ),
+          call = NULL
+        ),
         class = c("svyplan_plan_unknown", "error", "condition")
       ))
     }
     start <- cheapest$allocation
   }
-  list(start = start, cost = sum(cost * start),
-       nodes = if (searched) cheapest$search$nodes else 0)
+  list(
+    start = start,
+    cost = sum(cost * start),
+    nodes = if (searched) cheapest$search$nodes else 0
+  )
 }
 
 #' The whole allocation the budget buys best, every target held
-#'
-#' The cost a plan minimizes is the objective's `sum_h q_h / x_h`, and field
-#' cost over the budget is one more column, ahead of the targets, at the
-#' tolerances the assessment accepts. The search starts from the cheapest
-#' plan, the stratum lower bounds, or with targets from the cheapest whole
-#' plan meeting them. That plan's cost proves a budget too small to fund
-#' the targets, and a node limit reached before it is found leaves the
-#' answer unknown.
 #' @keywords internal
 #' @noRd
-.bethel_whole_budget <- function(problem, budget, control = .bethel_control(),
-                                 max_nodes = 5000, gap = 0, continuous = NULL) {
+.bethel_whole_budget <- function(
+  problem,
+  budget,
+  control = .bethel_control(),
+  max_nodes = 5000,
+  gap = 0,
+  continuous = NULL
+) {
   tolerance <- control$tolerance
   cost <- problem$cost
   H <- length(cost)
@@ -2447,7 +3164,9 @@
   load <- sweep(problem$A, 2L, problem$bound * accept, "/") *
     .whole_target_scale()
   q <- .bethel_whole_problem(
-    problem, 0, problem$objective$q_h,
+    problem,
+    0,
+    problem$objective$q_h,
     cbind(.whole_budget_load(cost, room), matrix(0, H, K)),
     cbind(0, load)
   )
@@ -2458,25 +3177,45 @@
     ## loads start the search.
     mu <- continuous$objective_multiplier %||% NA_real_
     lambda <- if (isTRUE(mu > 0)) {
-      .bethel_whole_lambda(problem, q, continuous$solved, accept,
-                           lead = room / (mu * (1 + 1e-9)), per = mu)
+      .bethel_whole_lambda(
+        problem,
+        q,
+        continuous$solved,
+        accept,
+        lead = room / (mu * (1 + 1e-9)),
+        per = mu
+      )
     }
-    r <- .whole_search(q, start = start, max_nodes = max_nodes, gap = gap,
-                       lambda = lambda)
+    r <- .whole_search(
+      q,
+      start = start,
+      max_nodes = max_nodes,
+      gap = gap,
+      lambda = lambda
+    )
   }
   if (is.null(r$x)) {
-    stop("internal error: the budget search lost the plan it started from",
-         call. = FALSE)
+    stop(
+      "internal error: the budget search lost the plan it started from",
+      call. = FALSE
+    )
   }
   evaluation <- .precision_from_allocation(problem, r$x, tolerance = tolerance)
-  if (!evaluation$all_pass || !evaluation$bounds_pass ||
-        !.bethel_floors_met(problem, r$x)) {
-    stop("internal error: integer allocation failed final validation",
-         call. = FALSE)
+  if (
+    !evaluation$all_pass ||
+      !evaluation$bounds_pass ||
+      !.bethel_floors_met(problem, r$x)
+  ) {
+    stop(
+      "internal error: integer allocation failed final validation",
+      call. = FALSE
+    )
   }
   if (evaluation$cost > room) {
-    stop("internal error: integer allocation exceeded the budget",
-         call. = FALSE)
+    stop(
+      "internal error: integer allocation exceeded the budget",
+      call. = FALSE
+    )
   }
   objective <- .bethel_objective_value(problem, r$x)
   list(
@@ -2488,8 +3227,12 @@
     objective_value = objective$value,
     budget_residual = budget - evaluation$cost,
     status = r$status,
-    search = .whole_record(r, "whole units", max_nodes,
-                           offset = problem$objective$Q0)
+    search = .whole_record(
+      r,
+      "whole units",
+      max_nodes,
+      offset = problem$objective$Q0
+    )
   )
 }
 
@@ -2536,25 +3279,40 @@
     .finite_prop_var = .finite_prop_var,
     min_n_domain = min_n_domain
   )
-  if (!is.null(problem$objective)) problem$objective$rule <- objective_rule
+  if (!is.null(problem$objective)) {
+    problem$objective$rule <- objective_rule
+  }
   worst <- identical(objective_rule, "worst")
   mode <- if (is.null(objective)) "targets" else "budget_objective"
   if (mode == "targets") {
     solved <- .bethel_solve(
-      problem$A, problem$bound, problem$cost,
-      problem$lower, problem$upper,
+      problem$A,
+      problem$bound,
+      problem$cost,
+      problem$lower,
+      problem$upper,
       control = control,
       constraint_ids = problem$constraint_ids,
       accept = .bethel_canonical_tolerance(problem, control$tolerance),
       floors = problem$floors
     )
     if (solved$classification == "infeasible") {
-      stop(sprintf("precision targets are infeasible: %s",
-                   paste(solved$infeasible, collapse = ", ")), call. = FALSE)
+      stop(
+        sprintf(
+          "precision targets are infeasible: %s",
+          paste(solved$infeasible, collapse = ", ")
+        ),
+        call. = FALSE
+      )
     }
     if (solved$classification != "optimal") {
-      stop(sprintf("joint allocation solver failed certification: %s",
-                   solved$message), call. = FALSE)
+      stop(
+        sprintf(
+          "joint allocation solver failed certification: %s",
+          solved$message
+        ),
+        call. = FALSE
+      )
     }
     allocation <- solved$allocation
     lambda <- solved$lambda
@@ -2568,8 +3326,13 @@
       .bethel_budget_solve(problem, budget, control)
     }
     if (identical(fit$status, "infeasible_targets")) {
-      stop(sprintf("precision targets are infeasible: %s",
-                   paste(fit$infeasible, collapse = ", ")), call. = FALSE)
+      stop(
+        sprintf(
+          "precision targets are infeasible: %s",
+          paste(fit$infeasible, collapse = ", ")
+        ),
+        call. = FALSE
+      )
     }
     if (identical(fit$status, "unaffordable")) {
       what <- if (is.null(problem$floors)) {
@@ -2579,23 +3342,38 @@
       } else {
         "the precision targets and regional sample floors: the cheapest design meeting them"
       }
-      stop(sprintf("'budget' cannot fund %s costs %.6g, short by %.6g",
-                   what, fit$cost_min, fit$shortfall), call. = FALSE)
+      stop(
+        sprintf(
+          "'budget' cannot fund %s costs %.6g, short by %.6g",
+          what,
+          fit$cost_min,
+          fit$shortfall
+        ),
+        call. = FALSE
+      )
     }
     if (!identical(fit$status, "optimal")) {
-      stop(sprintf("joint allocation solver failed certification: %s",
-                   fit$message %||% "unknown"), call. = FALSE)
+      stop(
+        sprintf(
+          "joint allocation solver failed certification: %s",
+          fit$message %||% "unknown"
+        ),
+        call. = FALSE
+      )
     }
     allocation <- fit$allocation
     lambda <- fit$lambda
     solved <- fit$solved
     optimization <- if (is.null(solved)) {
-      list(classification = "optimal", converged = TRUE,
-           message = "the budget exceeds the cost of the upper allocation bounds",
-           feasibility_tolerance = control$tolerance,
-           kkt_tolerance = control$kkt_tolerance,
-           active_lower = integer(0),
-           active_upper = seq_along(allocation))
+      list(
+        classification = "optimal",
+        converged = TRUE,
+        message = "the budget exceeds the cost of the upper allocation bounds",
+        feasibility_tolerance = control$tolerance,
+        kkt_tolerance = control$kkt_tolerance,
+        active_lower = integer(0),
+        active_upper = seq_along(allocation)
+      )
     } else {
       optimization <- solved
       optimization$allocation <- NULL
@@ -2615,19 +3393,29 @@
       optimization$second_stage <- fit$second_stage
     }
   }
+  lambda_scale <- NULL
+  if (!is.null(solved$lambda_cost)) {
+    lambda <- solved$lambda_cost[seq_along(lambda)]
+    lambda_scale <- solved$lambda_scale[seq_along(lambda)]
+  }
   continuous <- .precision_from_allocation(
-    problem, allocation, lambda = lambda,
-    tolerance = control$tolerance
+    problem,
+    allocation,
+    lambda = lambda,
+    tolerance = control$tolerance,
+    lambda_scale = lambda_scale
   )
   budget_mode <- mode == "budget_objective"
   slopes <- .bethel_slopes(
-    problem, allocation, continuous$constraints, optimization,
+    problem,
+    allocation,
+    continuous$constraints,
+    optimization,
     budget_mode = budget_mode,
     at_minimum = budget_mode && isTRUE(fit$at_minimum),
     objective_cols = if (budget_mode) {
       fit$objective_cols %||% problem$objective$q_h
-    },
-    objective_rates = if (budget_mode) fit$objective_rates %||% 1 else 1
+    }
   )
   continuous$constraints$.sensitivity <- slopes$sensitivity
   if (budget_mode) {
@@ -2639,27 +3427,46 @@
   # The register planner sizes its own whole design and needs only the
   # continuous relaxation, so it skips the search.
   integer <- if (!.whole) {
-    rounded <- pmin(pmax(ceiling(allocation - control$tolerance),
-                         problem$lower_int), problem$upper_int)
-    list(allocation = rounded, cost = sum(problem$cost * rounded),
-         constraints = continuous$constraints, all_pass = NA, status = NA,
-         objective = continuous_objective$components,
-         objective_value = continuous_objective$value,
-         budget_residual = if (!is.null(budget)) {
-           budget - sum(problem$cost * rounded)
-         })
+    rounded <- pmin(
+      pmax(ceiling(allocation - control$tolerance), problem$lower_int),
+      problem$upper_int
+    )
+    list(
+      allocation = rounded,
+      cost = sum(problem$cost * rounded),
+      constraints = continuous$constraints,
+      all_pass = NA,
+      status = NA,
+      objective = continuous_objective$components,
+      objective_value = continuous_objective$value,
+      budget_residual = if (!is.null(budget)) {
+        budget - sum(problem$cost * rounded)
+      }
+    )
   } else if (mode == "targets") {
-    .bethel_whole_targets(problem, control, max_nodes, gap,
-                          continuous = solved)
+    .bethel_whole_targets(problem, control, max_nodes, gap, continuous = solved)
   } else if (worst) {
-    .bethel_whole_worst(problem, budget, control, max_nodes,
-                        continuous = allocation, solved = solved)
+    .bethel_whole_worst(
+      problem,
+      budget,
+      control,
+      max_nodes,
+      continuous = allocation,
+      solved = solved
+    )
   } else {
-    .bethel_whole_budget(problem, budget, control, max_nodes, gap,
-                         continuous = list(
-                           allocation = allocation, solved = solved,
-                           objective_multiplier = fit$objective_multiplier
-                         ))
+    .bethel_whole_budget(
+      problem,
+      budget,
+      control,
+      max_nodes,
+      gap,
+      continuous = list(
+        allocation = allocation,
+        solved = solved,
+        objective_multiplier = fit$objective_multiplier
+      )
+    )
   }
   optimization$search <- integer$search
   decision <- allocation
@@ -2704,7 +3511,9 @@
   }
   detail$.binding <- abs(decision - problem$lower) <= 1e-6 |
     abs(decision - problem$upper) <= 1e-6
-  if (any(problem$take_all)) detail$take_all <- problem$take_all
+  if (any(problem$take_all)) {
+    detail$take_all <- problem$take_all
+  }
   operational <- list(
     n = sum(n_int),
     cost = integer$cost,
@@ -2737,8 +3546,12 @@
     problem = problem,
     achieved = list(n = sum(n), cost = continuous$cost)
   )
-  if (eligible_per_unit != 1) params$eligible_per_unit <- eligible_per_unit
-  if (!identical(eligibility_rate, 1)) params$eligibility_rate <- eligibility_rate
+  if (eligible_per_unit != 1) {
+    params$eligible_per_unit <- eligible_per_unit
+  }
+  if (!identical(eligibility_rate, 1)) {
+    params$eligibility_rate <- eligibility_rate
+  }
   if (mode == "budget_objective") {
     params$objective <- problem$objective$spec
     params$budget <- budget
@@ -2751,8 +3564,11 @@
   params$strata_keys <- carried$keys
   if (!is.null(problem$floors)) {
     params$min_n_domain <- problem$floors$spec
-    operational$domain_floors <- .bethel_floor_table(problem$floors,
-                                                     decision_int, TRUE)
+    operational$domain_floors <- .bethel_floor_table(
+      problem$floors,
+      decision_int,
+      TRUE
+    )
   }
   result <- .new_svyplan_alloc_joint(
     n = sum(n),
@@ -2771,7 +3587,9 @@
   if (!is.null(problem$floors)) {
     floors <- .bethel_floor_table(problem$floors, decision)
     floors$.sensitivity <- slopes$floor
-    if (budget_mode) floors$.objective_sensitivity <- slopes$floor_objective
+    if (budget_mode) {
+      floors$.objective_sensitivity <- slopes$floor_objective
+    }
     result$domain_floors <- floors
   }
   result
@@ -2801,7 +3619,9 @@
   objective_rule = "sum",
   min_n_domain = NULL
 ) {
-  if (is.null(n)) stop("'n' is required", call. = FALSE)
+  if (is.null(n)) {
+    stop("'n' is required", call. = FALSE)
+  }
   problem <- .build_bethel_problem(
     frame = frame,
     measures = measures,
@@ -2817,9 +3637,12 @@
     objective = objective,
     fpc = fpc,
     .finite_prop_var = .finite_prop_var,
+    check_variance = FALSE,
     min_n_domain = min_n_domain
   )
-  if (!is.null(problem$objective)) problem$objective$rule <- objective_rule
+  if (!is.null(problem$objective)) {
+    problem$objective$rule <- objective_rule
+  }
   decision <- .bethel_to_decision(
     problem,
     n,
@@ -2856,17 +3679,26 @@
     achieved = list(n = sum(ultimate), cost = evaluated$cost),
     feasibility_tolerance = .bethel_control()$tolerance
   )
-  if (eligible_per_unit != 1) params$eligible_per_unit <- eligible_per_unit
-  if (!identical(eligibility_rate, 1)) params$eligibility_rate <- eligibility_rate
+  if (eligible_per_unit != 1) {
+    params$eligible_per_unit <- eligible_per_unit
+  }
+  if (!identical(eligibility_rate, 1)) {
+    params$eligibility_rate <- eligibility_rate
+  }
   if (!is.null(assessed)) {
     params$objective <- problem$objective$spec
     params$budget <- budget
     params$achieved$objective_value <- assessed$value
-    params$budget_residual <- if (is.null(budget)) NA_real_ else
+    params$budget_residual <- if (is.null(budget)) {
+      NA_real_
+    } else {
       budget - evaluated$cost
+    }
     params$objective_rule <- objective_rule
   }
-  if (!is.null(problem$floors)) params$min_n_domain <- problem$floors$spec
+  if (!is.null(problem$floors)) {
+    params$min_n_domain <- problem$floors$spec
+  }
   result <- .new_svyplan_prec(
     se = evaluated$se,
     moe = evaluated$moe,
@@ -2882,7 +3714,9 @@
   if (!is.null(problem$floors)) {
     x <- evaluated$allocation
     result$domain_floors <- .bethel_floor_table(
-      problem$floors, x, whole = all(abs(x - round(x)) <= 1e-9)
+      problem$floors,
+      x,
+      whole = all(abs(x - round(x)) <= 1e-9)
     )
   }
   result

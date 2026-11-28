@@ -78,14 +78,8 @@ check_scalar <- function(x, name, positive = TRUE) {
 
 #' Aggregate mean of a stratified frame, with a zero that survives rounding
 #'
-#' A CV divides by this mean, so whether it is zero decides between a
-#' number and `Inf`. Stratum means that cancel do not cancel to exactly
-#' zero: what is left depends on the order the sum was taken in and on the
-#' width of the accumulator, which differs between platforms. A total below
-#' the scale of the terms that formed it is that zero, and is returned as
-#' an exact one so every caller can keep testing for it directly. The
-#' tolerance is the same relative one [varcomp()] uses to decide that an
-#' outcome is centered on zero.
+#' A total below the scale of the terms that formed it is returned as an exact
+#' zero, as cancellation leaves platform-dependent noise.
 #' @keywords internal
 #' @noRd
 .aggregate_mean <- function(share, mean) {
@@ -98,11 +92,8 @@ check_scalar <- function(x, name, positive = TRUE) {
 
 #' Check a population mean used as the denominator of a CV
 #'
-#' A coefficient of variation is a magnitude, `SE / abs(mu)`, and the
-#' sample-size formulas use the square of the mean, so the sign of a mean
-#' is immaterial to them: a quantity that is negative on average, like a
-#' net change, can be planned for exactly as one that is positive. Zero is
-#' the value with no relative scale, and that is what is rejected.
+#' A negative mean is accepted, since a CV is `SE / abs(mu)`, and only zero is
+#' rejected.
 #' @keywords internal
 #' @noRd
 check_mu <- function(mu, name = "mu", zero_ok = FALSE) {
@@ -116,9 +107,13 @@ check_mu <- function(mu, name = "mu", zero_ok = FALSE) {
     stop(sprintf("'%s' must be finite", name), call. = FALSE)
   }
   if (mu == 0 && !zero_ok) {
-    stop(sprintf(
-      "'%s' must not be zero: a coefficient of variation has no scale there",
-      name), call. = FALSE)
+    stop(
+      sprintf(
+        "'%s' must not be zero: a coefficient of variation has no scale there",
+        name
+      ),
+      call. = FALSE
+    )
   }
   invisible(TRUE)
 }
@@ -138,23 +133,8 @@ check_proportion <- function(x, name) {
 
 #' Default `var_ratio_2` implied by the three-stage variance decomposition
 #'
-#' The three-stage multiplier is
-#' `D = var_ratio_1 icc_1 m q + var_ratio_2 (1 + icc_2 (q - 1))`, where
-#' `var_ratio_1 = S^2 / unit_relvar` rescales the components' unit variance to the
-#' analysis variable and `var_ratio_2` does the same for the within-PSU part,
-#' `S_w^2 = S^2 (1 - icc_1)` when SSU size plays no part in the within-PSU
-#' estimator (SSUs of equal size, or drawn proportional to size). Then
-#' `var_ratio_2` is not free once `var_ratio_1` and `icc_1` are known:
-#' \deqn{k_{ssu} = k_{psu}(1 - \delta_{psu}).}{k_ssu = k_psu(1 - delta_psu).}
-#' SRS of SSUs of unequal size gives a larger value, which only `varcomp()` or
-#' an explicit pair can supply. On a census-tract frame it reached three
-#' times this one.
-#' Equivalently `var_ratio_1 icc_1 + var_ratio_2 = var_ratio_1`, which is what makes
-#' `D` collapse to `var_ratio_1` when `m = q = 1` and there is no clustering left
-#' to inflate anything. Defaulting `var_ratio_2` to 1 asserts that the within-PSU
-#' variance is the whole variance, contradicting any positive `icc_1` in
-#' the same expression, and inflates the design effect by
-#' `var_ratio_1 icc_1 (1 + icc_2 (q - 1))`.
+#' Defaulting `var_ratio_2` to 1 asserts that the within-PSU variance is the
+#' whole variance, contradicting any positive `icc_1`.
 #' @keywords internal
 #' @noRd
 .var_ratio_ssu_default <- function(var_ratio_psu, icc_psu) {
@@ -210,13 +190,8 @@ check_precision <- function(moe, cv, rmoe = NULL) {
 
 #' Turn a relative margin of error into an absolute one
 #'
-#' The single conversion point for the scalar interfaces. `abs()` on the
-#' estimand keeps a negative mean giving a positive margin of error, the
-#' same convention `.convert_moe_to_cv()` uses in the other direction.
-#' Neither current caller can observe the sign, `p` being positive and the
-#' mean formulas reading `moe` squared, so `abs()` is what keeps the
-#' helper right for a caller that reads it unsquared, as
-#' `.indicators_moe_from_rmoe()` does on the table side.
+#' `abs()` stays although no current caller sees the sign, so a caller that
+#' reads `moe` unsquared stays right.
 #' @keywords internal
 #' @noRd
 .moe_from_rmoe <- function(rmoe, estimand, estimand_name) {
@@ -237,11 +212,8 @@ check_precision <- function(moe, cv, rmoe = NULL) {
 
 #' Express a margin of error relative to the estimand it bounds
 #'
-#' It answers where `cv` answers, and in the same two edge states: `NA`
-#' when the estimand is unknown, which is what an allocation over a frame
-#' carrying no `mean` or `p` reports, and `Inf` at an estimand of zero,
-#' which no relative quantity is defined against. Both fall out of the
-#' division, so neither is special-cased.
+#' `NA` for an unknown estimand and `Inf` at zero both fall out of the division,
+#' so neither is special-cased.
 #' @keywords internal
 #' @noRd
 .rmoe_from_moe <- function(moe, estimand, at_zero = Inf) {
@@ -271,16 +243,11 @@ check_precision <- function(moe, cv, rmoe = NULL) {
 
 #' Refuse an expected take the planning approximation cannot carry
 #'
-#' Response enters these formulas as a deterministic expected take, `take *
-#' rate`. Below one expected respondent that substitution stops describing
-#' the design: the within-unit variance term it feeds is built for a take
-#' that yields at least one observation. The design itself is perfectly
-#' valid, so the message says the approximation is unsupported there rather
-#' than that the design is impossible.
+#' The design is valid, so the message says the approximation is unsupported,
+#' not that the design is impossible.
 #' @keywords internal
 #' @noRd
-.check_expected_take <- function(take, rate, take_name, rate_name,
-                                 where = "") {
+.check_expected_take <- function(take, rate, take_name, rate_name, where = "") {
   if (!is.finite(take) || !is.finite(rate)) {
     return(invisible(TRUE))
   }
@@ -290,10 +257,35 @@ check_precision <- function(moe, cv, rmoe = NULL) {
   stop(
     sprintf(
       "'%s' = %.4g at '%s' = %.4g%s expects %.4g responses per unit, and this package's expected-take planning approximation is unsupported below one. Raise '%s', raise '%s', or plan the stage with a design that does not rely on it",
-      take_name, take, rate_name, rate, where, take * rate, take_name,
+      take_name,
+      take,
+      rate_name,
+      rate,
+      where,
+      take * rate,
+      take_name,
       rate_name
     ),
     call. = FALSE
+  )
+}
+
+#' The name of the rate product a last-stage take is netted by
+#' @keywords internal
+#' @noRd
+.rate_product_name <- function(
+  resp,
+  elig = 1,
+  epu = 1,
+  resp_name = "resp_rate"
+) {
+  set <- c(resp != 1, elig != 1, epu != 1)
+  if (!any(set)) {
+    set[1L] <- TRUE
+  }
+  paste(
+    c(resp_name, "eligibility_rate", "eligible_per_unit")[set],
+    collapse = " * "
   )
 }
 
@@ -334,12 +326,8 @@ check_precision <- function(moe, cv, rmoe = NULL) {
 
 #' `optimize()` over a take from its supported bound
 #'
-#' The search runs over `c(1, upper)` first, so a design the bound does not
-#' touch is found exactly as before it existed. Only an optimum below the
-#' bound is searched again from the bound. `optimize()` never evaluates the
-#' ends of its interval, so a cost still falling at the bound would return a
-#' point just inside it. The bound itself is scored and kept when it is no
-#' worse.
+#' `optimize()` never evaluates the ends of its interval, so the bound itself is
+#' scored and kept when it is no worse.
 #' @keywords internal
 #' @noRd
 .optimize_from <- function(f, lower, upper, ...) {
@@ -378,18 +366,17 @@ check_deff <- function(deff) {
 
 #' Resolve a design parameter that may vary by stratum
 #'
-#' Three sources, in decreasing precedence: a length-H vector argument, a
-#' frame column (NA falling back to the scalar), and the scalar argument.
-#' This is the `unit_cost` precedent extended to parameters whose scalar
-#' default is not `NULL`, so "supplied" cannot be detected by missingness.
-#' The `measures` tables of joint mode read `NA` the same way.
+#' The scalar default is not `NULL`, so a supplied value cannot be detected by
+#' missingness.
 #' @keywords internal
 #' @noRd
 .alloc_resolve_h <- function(arg, frame, name, H, validate) {
   if (length(arg) > 1L) {
     if (length(arg) != H) {
-      stop(sprintf("'%s' must have length 1 or nrow(frame)", name),
-           call. = FALSE)
+      stop(
+        sprintf("'%s' must have length 1 or nrow(frame)", name),
+        call. = FALSE
+      )
     }
     out <- arg
   } else {
@@ -416,25 +403,46 @@ check_deff <- function(deff) {
 #' columns.
 #' @keywords internal
 #' @noRd
-.refuse_joint_argument_beside_columns <- function(frame, measures, targets,
-                                                  objective, alpha, df, ...) {
+.refuse_joint_argument_beside_columns <- function(
+  frame,
+  measures,
+  targets,
+  objective,
+  alpha,
+  df,
+  ...
+) {
   ## A malformed frame is named by the frame check that follows.
   if (!is.data.frame(frame)) {
     return(invisible(NULL))
   }
   .refuse_argument_beside_column(frame, ...)
   vals <- list(...)
-  check <- names(vals)[vapply(vals, function(v) {
-    length(v) == 1L && !isTRUE(v == 1)
-  }, logical(1))]
+  check <- names(vals)[vapply(
+    vals,
+    function(v) {
+      length(v) == 1L && !isTRUE(v == 1)
+    },
+    logical(1)
+  )]
   check <- intersect(check, names(measures))
-  if (length(check) == 0L || !is.data.frame(measures) ||
-        nrow(measures) == 0L || is.null(measures[["stratum"]]) ||
-        is.null(frame[["stratum"]]) || (is.null(targets) && is.null(objective))) {
+  if (
+    length(check) == 0L ||
+      !is.data.frame(measures) ||
+      nrow(measures) == 0L ||
+      is.null(measures[["stratum"]]) ||
+      is.null(frame[["stratum"]]) ||
+      (is.null(targets) && is.null(objective))
+  ) {
     return(invisible(NULL))
   }
   used <- .bethel_required_measures(
-    frame, measures, targets, objective, alpha, df
+    frame,
+    measures,
+    targets,
+    objective,
+    alpha,
+    df
   )$measures
   f_stratum <- as.character(frame[["stratum"]])
   for (nm in check) {
@@ -467,8 +475,10 @@ check_deff <- function(deff) {
 #' @noRd
 .check_deff_h <- function(x, name = "deff") {
   if (!is.numeric(x) || anyNA(x) || any(!is.finite(x)) || any(x <= 0)) {
-    stop(sprintf("'%s' must contain positive finite values", name),
-         call. = FALSE)
+    stop(
+      sprintf("'%s' must contain positive finite values", name),
+      call. = FALSE
+    )
   }
   invisible(TRUE)
 }
@@ -568,28 +578,25 @@ check_icc <- function(icc, expected_length = NULL) {
   invisible(TRUE)
 }
 
-#' Require a unit relvariance a design effect could not supply
-#'
-#' A `varcomp()` estimated from data carries its own `unit_relvar`, and
-#' `.check_varcomp_components()` refuses another. One backed out of a design
-#' effect has none to give: a scalar design effect fixes the product
-#' `var_ratio (1 + icc (b - 1))` and says nothing about the scale of the
-#' outcome. Leaving the default in place would price a CV off a
-#' relvariance of 1 without ever saying so.
+#' Whether a cluster call knows the outcome's unit relvariance
 #' @keywords internal
 #' @noRd
-.check_relvar_identified <- function(icc, supplied, context) {
-  if (inherits(icc, "svyplan_varcomp") && identical(icc$source, "deff") &&
-      !supplied) {
-    stop(
-      sprintf(
-        "'unit_relvar' is not identified by a design effect, which fixes 'icc' and 'var_ratio' only. Supply 'unit_relvar' directly to %s",
-        context
-      ),
-      call. = FALSE
-    )
-  }
-  invisible(TRUE)
+.relvar_given <- function(unit_relvar, icc) {
+  !is.null(unit_relvar) ||
+    (inherits(icc, "svyplan_varcomp") && isTRUE(!is.na(icc$unit_relvar)))
+}
+
+#' Refuse a cv target the unit relvariance would have to be assumed for
+#' @keywords internal
+#' @noRd
+.stop_cv_needs_relvar <- function(context) {
+  stop(
+    sprintf(
+      "a 'cv' target needs 'unit_relvar', the outcome's unit relvariance: (1 - p) / p for a proportion p, sd^2 / mean^2 for a mean. Supply it to %s, or a varcomp() result that carries it, or plan to a 'budget'",
+      context
+    ),
+    call. = FALSE
+  )
 }
 
 #' Refuse a component a `varcomp()` passed as `icc` already sets
@@ -600,10 +607,17 @@ check_icc <- function(icc, expected_length = NULL) {
 #' the profile. A back-out sets no `unit_relvar`, so that one stays.
 #' @keywords internal
 #' @noRd
-.check_varcomp_components <- function(icc, unit_relvar, var_ratio, plan,
-                                      context) {
+.check_varcomp_components <- function(
+  icc,
+  unit_relvar,
+  var_ratio,
+  plan,
+  context
+) {
   vc <- icc %||% if (inherits(plan, "svyplan")) plan$defaults$icc
-  if (!inherits(vc, "svyplan_varcomp")) return(plan)
+  if (!inherits(vc, "svyplan_varcomp")) {
+    return(plan)
+  }
   backout <- identical(vc$source, "deff")
   if (!is.null(var_ratio)) {
     stop(
@@ -637,15 +651,15 @@ check_icc <- function(icc, expected_length = NULL) {
 
 #' Restrict a profile to the defaults the chosen cluster entry mode accepts
 #'
-#' A profile describes a design, not the way a design is entered. Its scalar
-#' homogeneity is refused by the several-indicators mode, where the frame
-#' carries one value per row, and its domain floor means nothing to a single
-#' indicator. Its population is read only by the stage correction. Dropping
-#' the inapplicable defaults keeps one profile usable from every mode.
+#' Dropping the inapplicable defaults keeps one profile usable from every mode.
 #' @keywords internal
 #' @noRd
-.plan_for_cluster_mode <- function(plan, has_indicators, fpc = "auto",
-                                   stages = NULL) {
+.plan_for_cluster_mode <- function(
+  plan,
+  has_indicators,
+  fpc = "auto",
+  stages = NULL
+) {
   if (!inherits(plan, "svyplan") || length(plan$defaults) == 0L) {
     return(plan)
   }
@@ -695,7 +709,8 @@ check_icc <- function(icc, expected_length = NULL) {
   stop(
     sprintf(
       "'%s' is a numeric vector of %s. A table of indicators goes to 'indicators'",
-      arg, what
+      arg,
+      what
     ),
     call. = FALSE
   )
@@ -814,8 +829,11 @@ check_icc <- function(icc, expected_length = NULL) {
   dict <- setNames(canonical, canonical)
   used <- intersect(cols, allowed)
   if (length(used) == 0L) {
-    return(list(allowed = allowed, map = setNames(character(0), character(0)),
-                canonical = canonical))
+    return(list(
+      allowed = allowed,
+      map = setNames(character(0), character(0)),
+      canonical = canonical
+    ))
   }
   mapped <- unname(dict[used])
   list(allowed = allowed, map = setNames(mapped, used), canonical = canonical)
@@ -956,7 +974,11 @@ check_overlap <- function(overlap) {
 #' @noRd
 check_overlap_cor <- function(overlap_cor) {
   if (
-    !is.numeric(overlap_cor) || length(overlap_cor) != 1L || anyNA(overlap_cor) || overlap_cor < 0 || overlap_cor > 1
+    !is.numeric(overlap_cor) ||
+      length(overlap_cor) != 1L ||
+      anyNA(overlap_cor) ||
+      overlap_cor < 0 ||
+      overlap_cor > 1
   ) {
     stop("'overlap_cor' must be a number in [0, 1]", call. = FALSE)
   }
@@ -966,7 +988,10 @@ check_overlap_cor <- function(overlap_cor) {
 #' Check response rate in (0, 1]
 #' @keywords internal
 #' @noRd
-check_eligible_per_unit <- function(eligible_per_unit, name = "eligible_per_unit") {
+check_eligible_per_unit <- function(
+  eligible_per_unit,
+  name = "eligible_per_unit"
+) {
   if (
     !is.numeric(eligible_per_unit) ||
       length(eligible_per_unit) != 1L ||
@@ -974,8 +999,7 @@ check_eligible_per_unit <- function(eligible_per_unit, name = "eligible_per_unit
       !is.finite(eligible_per_unit) ||
       eligible_per_unit <= 0
   ) {
-    stop(sprintf("'%s' must be a positive finite number", name),
-         call. = FALSE)
+    stop(sprintf("'%s' must be a positive finite number", name), call. = FALSE)
   }
   invisible(TRUE)
 }
@@ -986,15 +1010,23 @@ check_eligible_per_unit <- function(eligible_per_unit, name = "eligible_per_unit
 #' eligible population must exceed one unit.
 #' @keywords internal
 #' @noRd
-check_eligible_population <- function(N, eligible_per_unit,
-                                      eligibility_rate = 1, label = NULL) {
+check_eligible_population <- function(
+  N,
+  eligible_per_unit,
+  eligibility_rate = 1,
+  label = NULL
+) {
   N_elig <- N * eligibility_rate * eligible_per_unit
   if (any(is.finite(N_elig) & N_elig <= 1)) {
     stop(
       sprintf(
         "'%s', the eligible population, must be greater than 1",
-        label %||% if (all(eligibility_rate == 1)) "N * eligible_per_unit" else
-          "N * eligibility_rate * eligible_per_unit"
+        label %||%
+          if (all(eligibility_rate == 1)) {
+            "N * eligible_per_unit"
+          } else {
+            "N * eligibility_rate * eligible_per_unit"
+          }
       ),
       call. = FALSE
     )
@@ -1015,7 +1047,9 @@ check_eligible_population <- function(N, eligible_per_unit,
 .check_eligible_scope <- function(eligible_per_unit, frame, measures, psu) {
   given <- !identical(eligible_per_unit, 1) ||
     "eligible_per_unit" %in% c(names(frame), names(measures))
-  if (!given) return(invisible(TRUE))
+  if (!given) {
+    return(invisible(TRUE))
+  }
   if (!is.null(psu)) {
     stop(
       "'eligible_per_unit' is not available with a PSU register. Fold a rate at most 1 into 'resp_rate', or drop 'psu' and give 'N_1'",
@@ -1040,9 +1074,10 @@ check_eligible_population <- function(N, eligible_per_unit,
 #' @keywords internal
 #' @noRd
 .resolve_min_n_stratum <- function(min_n_stratum, frame) {
-  value <- min_n_stratum %||% if (is.data.frame(frame)) {
-    frame[["min_n_stratum"]]
-  }
+  value <- min_n_stratum %||%
+    if (is.data.frame(frame)) {
+      frame[["min_n_stratum"]]
+    }
   if (is.null(value)) {
     return(NULL)
   }
@@ -1103,28 +1138,46 @@ check_resp_rate <- function(resp_rate, name = "resp_rate") {
 #' @keywords internal
 #' @noRd
 .unnumbered_stage_columns <- c(
-  icc_psu = "icc_1", icc_ssu = "icc_2",
-  var_ratio_psu = "var_ratio_1", var_ratio_ssu = "var_ratio_2",
-  cost_psu = "cost_1", cost_ssu = "cost_2", cost_tsu = "cost_3",
-  N_psu = "N_1", N_ssu = "N_2",
-  n_per_psu = "take_2", n_per_ssu = "take_3", n_psu = "n_1",
-  resp_rate_psu = "resp_rate_1", resp_rate_ssu = "resp_rate_2"
+  icc_psu = "icc_1",
+  icc_ssu = "icc_2",
+  var_ratio_psu = "var_ratio_1",
+  var_ratio_ssu = "var_ratio_2",
+  cost_psu = "cost_1",
+  cost_ssu = "cost_2",
+  cost_tsu = "cost_3",
+  N_psu = "N_1",
+  N_ssu = "N_2",
+  n_per_psu = "take_2",
+  n_per_ssu = "take_3",
+  n_psu = "n_1",
+  resp_rate_psu = "resp_rate_1",
+  resp_rate_ssu = "resp_rate_2"
 )
 
 #' Refuse stage columns named by unit rather than numbered by stage
 #' @keywords internal
 #' @noRd
 .refuse_unnumbered_stage_columns <- function(df, arg) {
-  if (!is.data.frame(df)) return(invisible(NULL))
+  if (!is.data.frame(df)) {
+    return(invisible(NULL))
+  }
   hit <- intersect(names(df), names(.unnumbered_stage_columns))
-  if (length(hit) == 0L) return(invisible(NULL))
+  if (length(hit) == 0L) {
+    return(invisible(NULL))
+  }
   stop(
     sprintf(
       "'%s' has %s. Stage columns are numbered by stage: %s",
       arg,
       paste(sQuote(hit), collapse = ", "),
-      paste(sprintf("%s for %s", sQuote(.unnumbered_stage_columns[hit]),
-                    sQuote(hit)), collapse = ", ")
+      paste(
+        sprintf(
+          "%s for %s",
+          sQuote(.unnumbered_stage_columns[hit]),
+          sQuote(hit)
+        ),
+        collapse = ", "
+      )
     ),
     call. = FALSE
   )
@@ -1137,8 +1190,13 @@ check_resp_rate <- function(resp_rate, name = "resp_rate") {
   vals <- list(...)
   for (nm in names(vals)) {
     v <- vals[[nm]]
-    if (nm %in% names(frame) && length(v) == 1L && !isTRUE(v == 1) &&
-          !anyNA(frame[[nm]])) {
+    if (
+      nm %in%
+        names(frame) &&
+        length(v) == 1L &&
+        !isTRUE(v == 1) &&
+        !anyNA(frame[[nm]])
+    ) {
       stop(
         sprintf(
           "the frame column '%s' has a value on every row, so the scalar argument would be ignored. Give it as the column or as the argument, not both",

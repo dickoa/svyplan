@@ -60,7 +60,11 @@ cv.svyplan_cluster <- function(object, ...) {
 SE.svyplan_alloc <- function(object, ...) .svyplan_se(object, ...)
 
 #' @exportS3Method survey::SE
-SE.svyplan_twophase <- function(object, ...) .svyplan_se(object, ...)
+SE.svyplan_twophase <- function(object, ...) {
+  .check_unused_dots(...)
+  mu <- object$params$mu
+  if (is.null(mu) || is.na(object$cv)) NA_real_ else object$cv * abs(mu)
+}
 
 #' @exportS3Method survey::SE
 SE.svyplan_panel <- function(object, ...) .svyplan_se(object, ...)

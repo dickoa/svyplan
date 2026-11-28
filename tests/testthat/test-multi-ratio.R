@@ -2,10 +2,16 @@
 ## agreement with it rather than re-deriving.
 
 ratio_row <- function(...) {
-  base <- data.frame(r = 420, cv_num = 1.20, cv_den = 0.45,
-                     component_cor = 0.65)
+  base <- data.frame(
+    r = 420,
+    cv_num = 1.20,
+    cv_den = 0.45,
+    component_cor = 0.65
+  )
   extra <- list(...)
-  for (nm in names(extra)) base[[nm]] <- extra[[nm]]
+  for (nm in names(extra)) {
+    base[[nm]] <- extra[[nm]]
+  }
   base
 }
 
@@ -14,18 +20,29 @@ test_that("a one-row ratio table matches n_ratio()", {
     tbl <- do.call(ratio_row, target)
     solo <- do.call(
       n_ratio,
-      c(list(r = 420, cv_num = 1.20, cv_den = 0.45, component_cor = 0.65),
-        target)
+      c(
+        list(r = 420, cv_num = 1.20, cv_den = 0.45, component_cor = 0.65),
+        target
+      )
     )
-    expect_equal(n_multi(tbl)$n, solo$n, tolerance = 1e-10,
-                 info = names(target))
+    expect_equal(
+      n_multi(tbl)$n,
+      solo$n,
+      tolerance = 1e-10,
+      info = names(target)
+    )
   }
 })
 
 test_that("a one-row ratio precision table matches prec_ratio()", {
   tbl <- ratio_row(n = 1200)
-  solo <- prec_ratio(r = 420, n = 1200, cv_num = 1.20, cv_den = 0.45,
-                     component_cor = 0.65)
+  solo <- prec_ratio(
+    r = 420,
+    n = 1200,
+    cv_num = 1.20,
+    cv_den = 0.45,
+    component_cor = 0.65
+  )
   res <- prec_multi(tbl)
 
   expect_equal(res$se, solo$se, tolerance = 1e-10)
@@ -35,19 +52,38 @@ test_that("a one-row ratio precision table matches prec_ratio()", {
 })
 
 test_that("design columns reach a ratio row", {
-  tbl <- ratio_row(cv = 0.05, N = 9000, deff = 1.4, resp_rate = 0.8,
-                   alpha = 0.10)
-  solo <- n_ratio(r = 420, cv_num = 1.20, cv_den = 0.45,
-                  component_cor = 0.65, cv = 0.05, N = 9000, deff = 1.4,
-                  resp_rate = 0.8, alpha = 0.10)
+  tbl <- ratio_row(
+    cv = 0.05,
+    N = 9000,
+    deff = 1.4,
+    resp_rate = 0.8,
+    alpha = 0.10
+  )
+  solo <- n_ratio(
+    r = 420,
+    cv_num = 1.20,
+    cv_den = 0.45,
+    component_cor = 0.65,
+    cv = 0.05,
+    N = 9000,
+    deff = 1.4,
+    resp_rate = 0.8,
+    alpha = 0.10
+  )
 
   expect_equal(n_multi(tbl)$n, solo$n, tolerance = 1e-10)
 })
 
 test_that("a per-row df reaches a ratio row", {
   tbl <- ratio_row(moe = 20, df = 8)
-  solo <- n_ratio(r = 420, cv_num = 1.20, cv_den = 0.45,
-                  component_cor = 0.65, moe = 20, df = 8)
+  solo <- n_ratio(
+    r = 420,
+    cv_num = 1.20,
+    cv_den = 0.45,
+    component_cor = 0.65,
+    moe = 20,
+    df = 8
+  )
 
   expect_equal(n_multi(tbl)$n, solo$n, tolerance = 1e-10)
   expect_gt(n_multi(tbl)$n, n_multi(ratio_row(moe = 20))$n)
@@ -71,8 +107,13 @@ test_that("a mixed table sizes proportions, means, and ratios together", {
   expect_equal(res$binding, "literacy")
   expect_equal(
     res$detail$.n[3L],
-    n_ratio(r = 420, cv_num = 1.20, cv_den = 0.45, component_cor = 0.65,
-            cv = 0.05)$n,
+    n_ratio(
+      r = 420,
+      cv_num = 1.20,
+      cv_den = 0.45,
+      component_cor = 0.65,
+      cv = 0.05
+    )$n,
     tolerance = 1e-10
   )
   # Every row reports the CV it achieves at the winning size.
@@ -133,14 +174,24 @@ test_that("domain ratios are sized from their own moments", {
   expect_equal(nrow(res$domains), 2L)
   expect_equal(
     res$domains$.n[1L],
-    n_ratio(r = 420, cv_num = 1.20, cv_den = 0.45, component_cor = 0.65,
-            cv = 0.05)$n,
+    n_ratio(
+      r = 420,
+      cv_num = 1.20,
+      cv_den = 0.45,
+      component_cor = 0.65,
+      cv = 0.05
+    )$n,
     tolerance = 1e-10
   )
   expect_equal(
     res$domains$.n[2L],
-    n_ratio(r = 380, cv_num = 0.80, cv_den = 0.45, component_cor = 0.65,
-            cv = 0.05)$n,
+    n_ratio(
+      r = 380,
+      cv_num = 0.80,
+      cv_den = 0.45,
+      component_cor = 0.65,
+      cv = 0.05
+    )$n,
     tolerance = 1e-10
   )
 })
@@ -151,7 +202,9 @@ test_that("a CV target does not depend on the ratio's magnitude", {
   tbl <- data.frame(
     region = c("north", "south"),
     r = c(420, 38),
-    cv_num = 1.20, cv_den = 0.45, component_cor = 0.65,
+    cv_num = 1.20,
+    cv_den = 0.45,
+    component_cor = 0.65,
     cv = 0.05
   )
   res <- n_multi(tbl, domains = "region")
@@ -160,13 +213,26 @@ test_that("a CV target does not depend on the ratio's magnitude", {
 
 test_that("a row may declare only one estimand", {
   expect_error(
-    n_multi(data.frame(p = 0.3, r = 420, cv_num = 1.2, cv_den = 0.45,
-                       component_cor = 0.65, cv = 0.05)),
+    n_multi(data.frame(
+      p = 0.3,
+      r = 420,
+      cv_num = 1.2,
+      cv_den = 0.45,
+      component_cor = 0.65,
+      cv = 0.05
+    )),
     "only one of 'p', 'var', or 'r'"
   )
   expect_error(
-    n_multi(data.frame(var = 100, mean = 50, r = 420, cv_num = 1.2,
-                       cv_den = 0.45, component_cor = 0.65, cv = 0.05)),
+    n_multi(data.frame(
+      var = 100,
+      mean = 50,
+      r = 420,
+      cv_num = 1.2,
+      cv_den = 0.45,
+      component_cor = 0.65,
+      cv = 0.05
+    )),
     "only one of 'p', 'var', or 'r'"
   )
 })
@@ -177,8 +243,13 @@ test_that("an incomplete ratio quartet is refused", {
     "column\\(s\\) .*'cv_den'.*are absent"
   )
   expect_error(
-    n_multi(data.frame(r = 420, cv_num = NA, cv_den = 0.45,
-                       component_cor = 0.65, cv = 0.05)),
+    n_multi(data.frame(
+      r = 420,
+      cv_num = NA,
+      cv_den = 0.45,
+      component_cor = 0.65,
+      cv = 0.05
+    )),
     "row 1 sets 'r' but leaves .*cv_num.* missing"
   )
 })
@@ -189,8 +260,13 @@ test_that("ratio moments are validated row by row", {
     "must be a number in \\[-1, 1\\]"
   )
   expect_error(
-    n_multi(data.frame(r = 2, cv_num = 0.8, cv_den = 0.8, component_cor = 1,
-                       cv = 0.05)),
+    n_multi(data.frame(
+      r = 2,
+      cv_num = 0.8,
+      cv_den = 0.8,
+      component_cor = 1,
+      cv = 0.05
+    )),
     "no sampling variance"
   )
 })
@@ -213,8 +289,10 @@ test_that("min_cases is refused on a ratio row and names it", {
 
 test_that("the multistage paths take ratio rows", {
   # test-multi-cluster-ratio.R covers the stage semantics.
-  sized <- n_cluster(ratio_row(cv = 0.05, icc_1 = 0.05),
-                           stage_cost = c(500, 50))
+  sized <- n_cluster(
+    ratio_row(cv = 0.05, icc_1 = 0.05),
+    stage_cost = c(500, 50)
+  )
   expect_s3_class(sized, "svyplan_cluster")
   expect_length(sized$n, 2L)
 
@@ -228,8 +306,12 @@ test_that("the multistage paths take ratio rows", {
 test_that("existing indicator tables are unaffected", {
   prop_only <- data.frame(p = c(0.3, 0.5), moe = 0.05)
   mean_only <- data.frame(var = c(100, 200), mean = c(50, 60), cv = 0.05)
-  mixed <- data.frame(p = c(0.3, NA), var = c(NA, 100), mean = c(NA, 50),
-                      cv = 0.05)
+  mixed <- data.frame(
+    p = c(0.3, NA),
+    var = c(NA, 100),
+    mean = c(NA, 50),
+    cv = 0.05
+  )
 
   expect_s3_class(n_multi(prop_only), "svyplan_n")
   expect_s3_class(n_multi(mean_only), "svyplan_n")

@@ -58,7 +58,8 @@ test_that("a mixed-sign population needs the signed form", {
     cv_den = sd(x) / abs(mean(x)),
     component_cor = cor(y, x)
   )
-  unsigned <- (sd(y) / abs(mean(y)))^2 + (sd(x) / abs(mean(x)))^2 -
+  unsigned <- (sd(y) / abs(mean(y)))^2 +
+    (sd(x) / abs(mean(x)))^2 -
     2 * cor(y, x) * (sd(y) / abs(mean(y))) * (sd(x) / abs(mean(x)))
 
   expect_equal(signed, truth, tolerance = 1e-12)
@@ -127,7 +128,10 @@ test_that("check_component_cor admits negatives and rejects out of range", {
   expect_error(check_component_cor(1.01), "must be a number in \\[-1, 1\\]")
   expect_error(check_component_cor(-1.01), "must be a number in \\[-1, 1\\]")
   expect_error(check_component_cor(NA_real_), "must be a number in \\[-1, 1\\]")
-  expect_error(check_component_cor(c(0.2, 0.3)), "must be a number in \\[-1, 1\\]")
+  expect_error(
+    check_component_cor(c(0.2, 0.3)),
+    "must be a number in \\[-1, 1\\]"
+  )
   expect_error(check_component_cor("0.5"), "must be a number in \\[-1, 1\\]")
 })
 
@@ -140,9 +144,18 @@ test_that(".check_ratio_moments names a missing moment", {
 
 test_that(".check_ratio_moments rejects a zero ratio and a negative CV", {
   expect_error(.check_ratio_moments(0, 1.1, 0.6, 0.7), "must not be zero")
-  expect_error(.check_ratio_moments(2, -1.1, 0.6, 0.7), "'cv_num' must be positive")
-  expect_error(.check_ratio_moments(2, 1.1, 0, 0.7), "'cv_den' must be positive")
-  expect_error(.check_ratio_moments(2, Inf, 0.6, 0.7), "'cv_num' must be finite")
+  expect_error(
+    .check_ratio_moments(2, -1.1, 0.6, 0.7),
+    "'cv_num' must be positive"
+  )
+  expect_error(
+    .check_ratio_moments(2, 1.1, 0, 0.7),
+    "'cv_den' must be positive"
+  )
+  expect_error(
+    .check_ratio_moments(2, Inf, 0.6, 0.7),
+    "'cv_num' must be finite"
+  )
   expect_silent(.check_ratio_moments(-2, 1.1, 0.6, -0.7))
 })
 
@@ -171,8 +184,16 @@ test_that(".prec_engine_ratio matches the closed form across the design grid", {
     }
     expected_se <- abs(r) * sqrt(relvar * fpc / n_eff)
 
-    prec <- .prec_engine_ratio(r, relvar, g$n, g$alpha, g$N, g$deff,
-                               g$resp_rate, dfv)
+    prec <- .prec_engine_ratio(
+      r,
+      relvar,
+      g$n,
+      g$alpha,
+      g$N,
+      g$deff,
+      g$resp_rate,
+      dfv
+    )
 
     expect_equal(prec$se, expected_se, tolerance = 1e-12)
     expect_equal(prec$moe, q * expected_se, tolerance = 1e-12)
@@ -204,12 +225,39 @@ test_that(".n_ratio_from_target agrees across the three target modes", {
   q <- qnorm(0.975)
   target_cv <- 0.05
 
-  by_cv <- .n_ratio_from_target(r, relvar, NULL, target_cv, NULL,
-                                0.05, Inf, 1, 1)
-  by_moe <- .n_ratio_from_target(r, relvar, q * target_cv * abs(r), NULL, NULL,
-                                 0.05, Inf, 1, 1)
-  by_rmoe <- .n_ratio_from_target(r, relvar, NULL, NULL, q * target_cv,
-                                  0.05, Inf, 1, 1)
+  by_cv <- .n_ratio_from_target(
+    r,
+    relvar,
+    NULL,
+    target_cv,
+    NULL,
+    0.05,
+    Inf,
+    1,
+    1
+  )
+  by_moe <- .n_ratio_from_target(
+    r,
+    relvar,
+    q * target_cv * abs(r),
+    NULL,
+    NULL,
+    0.05,
+    Inf,
+    1,
+    1
+  )
+  by_rmoe <- .n_ratio_from_target(
+    r,
+    relvar,
+    NULL,
+    NULL,
+    q * target_cv,
+    0.05,
+    Inf,
+    1,
+    1
+  )
 
   expect_equal(by_cv, relvar / target_cv^2, tolerance = 1e-10)
   expect_equal(by_moe, by_cv, tolerance = 1e-10)
@@ -223,8 +271,11 @@ test_that(".n_ratio_from_target puts deff inside the FPC, not after it", {
 
   got <- .n_ratio_from_target(2, relvar, NULL, 0.05, NULL, 0.05, N, deff, 1)
 
-  expect_equal(got, deff * relvar / (0.05^2 + deff * relvar / N),
-               tolerance = 1e-10)
+  expect_equal(
+    got,
+    deff * relvar / (0.05^2 + deff * relvar / N),
+    tolerance = 1e-10
+  )
   # Applying deff after the FPC is the wrong order and differs, so this
   # distinguishes them.
   wrong <- deff * (relvar / (0.05^2 + relvar / N))
@@ -242,8 +293,18 @@ test_that(".n_ratio_from_target inflates for response, and n is gross", {
 test_that(".n_ratio_from_target uses a t quantile when df is supplied", {
   relvar <- .ratio_unit_relvar(2, 1.1, 0.6, 0.7)
   normal <- .n_ratio_from_target(2, relvar, 0.2, NULL, NULL, 0.05, Inf, 1, 1)
-  student <- .n_ratio_from_target(2, relvar, 0.2, NULL, NULL, 0.05, Inf, 1, 1,
-                                  df = 8)
+  student <- .n_ratio_from_target(
+    2,
+    relvar,
+    0.2,
+    NULL,
+    NULL,
+    0.05,
+    Inf,
+    1,
+    1,
+    df = 8
+  )
 
   expect_gt(student, normal)
   expect_equal(
@@ -284,8 +345,17 @@ test_that("the residual route and the moment route size identically", {
     cv_den = sd(pop$x) / abs(mean(pop$x)),
     component_cor = cor(pop$y, pop$x)
   )
-  via_moments <- .n_ratio_from_target(r, relvar, NULL, target_cv, NULL,
-                                      0.05, N, 1, 1)
+  via_moments <- .n_ratio_from_target(
+    r,
+    relvar,
+    NULL,
+    target_cv,
+    NULL,
+    0.05,
+    N,
+    1,
+    1
+  )
 
   residual_relvar <- var(e) / mean(pop$y)^2
   via_residual <- residual_relvar / (target_cv^2 + residual_relvar / N)
@@ -297,16 +367,32 @@ test_that("the residual route and the moment route size identically", {
 
 test_that("precision evaluators report a constant ratio as se = 0", {
   z <- list(r = 2, cv_num = 0.3, cv_den = 0.3, component_cor = 1)
-  row <- data.frame(name = "a", r = 2, cv_num = 0.3, cv_den = 0.3,
-                    component_cor = 1)
+  row <- data.frame(
+    name = "a",
+    r = 2,
+    cv_num = 0.3,
+    cv_den = 0.3,
+    component_cor = 1
+  )
   quiet <- function(e) suppressWarnings(e)
   expect_equal(quiet(do.call(prec_ratio, c(z, n = 100)))$se, 0)
   expect_equal(quiet(prec_multi(transform(row, n = 100)))$detail$.se, 0)
-  expect_equal(quiet(prec_cluster(transform(row, icc_1 = 0.05, n_1 = 10,
-                                            take_2 = 10)))$detail$.se, 0)
+  expect_equal(
+    quiet(prec_cluster(transform(
+      row,
+      icc_1 = 0.05,
+      n_1 = 10,
+      take_2 = 10
+    )))$detail$.se,
+    0
+  )
   expect_equal(quiet(do.call(prec_pooled, c(z, n = 100, occasions = 3)))$se, 0)
-  expect_error(quiet(do.call(n_ratio, c(z, cv = 0.1))),
-               "No sample size is identified")
-  expect_error(quiet(n_multi(transform(row, cv = 0.1))),
-               "No sample size is identified")
+  expect_error(
+    quiet(do.call(n_ratio, c(z, cv = 0.1))),
+    "No sample size is identified"
+  )
+  expect_error(
+    quiet(n_multi(transform(row, cv = 0.1))),
+    "No sample size is identified"
+  )
 })

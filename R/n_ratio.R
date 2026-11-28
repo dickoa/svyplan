@@ -79,6 +79,13 @@
 #'   found occupied, in (0, 1\]. Default 1. With a finite `N`, the population
 #'   in scope is `N * eligibility_rate`. See the nonresponse section of
 #'   [svyplan-package].
+#' @param eligible_per_unit Eligible units per sampled unit, a positive
+#'   number, default 1, such as women aged 15 to 49 per household, and it can
+#'   exceed 1. `n` and `N` stay in sampled units, while the precision is
+#'   computed on the eligible respondents out of
+#'   `N * eligibility_rate * eligible_per_unit` eligible units. Above 1, `deff`
+#'   must carry the correlation among the eligible units of one sampled unit.
+#'   See the section on eligible units in [n_prop()].
 #' @param df Degrees of freedom of the variance estimator the planned design
 #'   will have, available from [design_df()]. It switches the interval
 #'   quantile from normal to t. `NULL` (default) applies no adjustment.
@@ -90,7 +97,8 @@
 #'   \item{`n`}{Required sample size, continuous and gross. It carries `deff`
 #'     and the `1 / (resp_rate * eligibility_rate)` inflation, so it counts
 #'     units to release rather than completed interviews. `print()` and
-#'     `as.integer()` round it up.}
+#'     `as.integer()` round it up, and a target whose rounded-up size
+#'     exceeds a finite `N` is refused.}
 #'   \item{`se`, `moe`, `cv`, `rmoe`}{Precision achieved at that `n`, on the
 #'     ratio scale.}
 #'   \item{`params`}{The inputs, plus `unit_relvar`, the coefficient
@@ -195,6 +203,7 @@ n_ratio.default <- function(
   deff = 1,
   resp_rate = 1,
   eligibility_rate = 1,
+  eligible_per_unit = 1,
   df = NULL,
   plan = NULL
 ) {
@@ -210,8 +219,8 @@ n_ratio.default <- function(
   check_deff(deff)
   check_resp_rate(resp_rate)
   check_resp_rate(eligibility_rate, "eligibility_rate")
-  check_eligible_population(N, 1, eligibility_rate,
-                            label = "N * eligibility_rate")
+  check_eligible_per_unit(eligible_per_unit)
+  check_eligible_population(N, eligible_per_unit, eligibility_rate)
   if (!is.null(df)) {
     check_df(df)
   }
@@ -219,8 +228,20 @@ n_ratio.default <- function(
   unit_relvar <- .ratio_unit_relvar(r, cv_num, cv_den, component_cor)
   .check_ratio_relvar(unit_relvar, cv_num, cv_den, component_cor)
 
-  n <- .n_ratio_from_target(r, unit_relvar, moe, cv, rmoe, alpha, N, deff,
-                            resp_rate, df, eligibility_rate)
+  n <- .n_ratio_from_target(
+    r,
+    unit_relvar,
+    moe,
+    cv,
+    rmoe,
+    alpha,
+    N,
+    deff,
+    resp_rate,
+    df,
+    eligibility_rate,
+    eligible_per_unit
+  )
 
   params <- list(
     r = r,
@@ -236,6 +257,9 @@ n_ratio.default <- function(
   )
   if (eligibility_rate != 1) {
     params$eligibility_rate <- eligibility_rate
+  }
+  if (eligible_per_unit != 1) {
+    params$eligible_per_unit <- eligible_per_unit
   }
 
   if (!is.null(moe)) {
@@ -278,6 +302,7 @@ n_ratio.svyplan_prec <- function(r, ..., moe = NULL, cv = NULL, rmoe = NULL) {
     deff = par$deff,
     resp_rate = par$resp_rate,
     eligibility_rate = par[["eligibility_rate"]] %||% 1,
+    eligible_per_unit = par[["eligible_per_unit"]] %||% 1,
     df = par$df
   )
   do.call(n_ratio.default, .roundtrip_args(args, list(...), n_ratio.default))

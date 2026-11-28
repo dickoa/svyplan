@@ -62,13 +62,23 @@
     operational = operational
   )
   cases <- .expected_cases(n, params, type)
-  if (!is.null(cases)) out$expected_cases <- cases
+  if (!is.null(cases)) {
+    out$expected_cases <- cases
+  }
   # Preserve the exact classic schema unless the optional generalized
   # allocation diagnostics are actually present.
-  if (!is.null(constraints)) out$constraints <- constraints
-  if (!is.null(optimization)) out$optimization <- optimization
-  if (!is.null(objective)) out$objective <- objective
-  if (!is.null(objective_value)) out$objective_value <- objective_value
+  if (!is.null(constraints)) {
+    out$constraints <- constraints
+  }
+  if (!is.null(optimization)) {
+    out$optimization <- optimization
+  }
+  if (!is.null(objective)) {
+    out$objective <- objective
+  }
+  if (!is.null(objective_value)) {
+    out$objective_value <- objective_value
+  }
 
   structure(out, class = c("svyplan_n", "list"))
 }
@@ -150,8 +160,12 @@
     domains = domains,
     operational = operational
   )
-  if (!is.null(rates)) out$rates <- rates
-  if (!is.null(optimization)) out$optimization <- optimization
+  if (!is.null(rates)) {
+    out$rates <- rates
+  }
+  if (!is.null(optimization)) {
+    out$optimization <- optimization
+  }
   structure(out, class = c("svyplan_alloc", "list"))
 }
 
@@ -202,21 +216,25 @@
     domains = NULL,
     operational = operational
   )
-  if (!is.null(rates)) out$rates <- rates
-  if (!is.null(constraints)) out$constraints <- constraints
-  if (!is.null(optimization)) out$optimization <- optimization
-  if (!is.null(objective)) out$objective <- objective
-  if (!is.null(objective_value)) out$objective_value <- objective_value
+  if (!is.null(rates)) {
+    out$rates <- rates
+  }
+  if (!is.null(constraints)) {
+    out$constraints <- constraints
+  }
+  if (!is.null(optimization)) {
+    out$optimization <- optimization
+  }
+  if (!is.null(objective)) {
+    out$objective <- objective
+  }
+  if (!is.null(objective_value)) {
+    out$objective_value <- objective_value
+  }
   structure(out, class = c("svyplan_alloc_joint", "svyplan_alloc", "list"))
 }
 
 #' The achieved margin of error on the estimand's own scale
-#'
-#' Reported wherever `moe` is, so a target stated as `rmoe` reads back in
-#' the units it was stated in. The scale is the estimand the interval
-#' bounds, `p` for a proportion and `mu` for a mean. A result whose
-#' estimand has no known scale reports `NA`, which is what `$cv` already
-#' does in an allocation over a frame carrying neither.
 #' @keywords internal
 #' @noRd
 .rmoe_for_result <- function(moe, type, params) {
@@ -292,14 +310,38 @@
   N <- (if (!is.null(params$N)) params$N else Inf) * yield
 
   if (type == "proportion") {
-    .prec_engine_prop(params$p, n, params$alpha, N, deff, resp_rate,
-                      method %||% "wald", params$df)
+    .prec_engine_prop(
+      params$p,
+      n,
+      params$alpha,
+      N,
+      deff,
+      resp_rate,
+      method %||% "wald",
+      params$df
+    )
   } else if (type == "mean") {
-    .prec_engine_mean(params$var, params$mu, n, params$alpha, N, deff,
-                      resp_rate, params$df)
+    .prec_engine_mean(
+      params$var,
+      params$mu,
+      n,
+      params$alpha,
+      N,
+      deff,
+      resp_rate,
+      params$df
+    )
   } else if (type == "ratio") {
-    .prec_engine_ratio(params$r, params$unit_relvar, n, params$alpha, N, deff,
-                       resp_rate, params$df)
+    .prec_engine_ratio(
+      params$r,
+      params$unit_relvar,
+      n,
+      params$alpha,
+      N,
+      deff,
+      resp_rate,
+      params$df
+    )
   } else {
     list(se = NA_real_, moe = NA_real_, cv = NA_real_)
   }
@@ -406,14 +448,26 @@
     detail = detail
   )
   cases <- .expected_cases(params$n, params, type)
-  if (!is.null(cases)) out$expected_cases <- cases
-  if (!is.null(bounds)) out$bounds <- bounds
-  if (!is.null(domains)) out$domains <- domains
+  if (!is.null(cases)) {
+    out$expected_cases <- cases
+  }
+  if (!is.null(bounds)) {
+    out$bounds <- bounds
+  }
+  if (!is.null(domains)) {
+    out$domains <- domains
+  }
   # Recorded only when the level was solved for, so a result computed in
   # the usual direction keeps the schema it has always had.
-  if (!is.null(solved)) out$solved <- solved
-  if (!is.null(objective)) out$objective <- objective
-  if (!is.null(objective_value)) out$objective_value <- objective_value
+  if (!is.null(solved)) {
+    out$solved <- solved
+  }
+  if (!is.null(objective)) {
+    out$objective <- objective
+  }
+  if (!is.null(objective_value)) {
+    out$objective_value <- objective_value
+  }
 
   structure(out, class = c("svyplan_prec", "list"))
 }
@@ -492,7 +546,14 @@
 #' Construct a svyplan_power object
 #' @keywords internal
 #' @noRd
-.new_svyplan_power <- function(n, power, effect, type, solved, params = list()) {
+.new_svyplan_power <- function(
+  n,
+  power,
+  effect,
+  type,
+  solved,
+  params = list()
+) {
   stopifnot(
     is.numeric(n),
     length(n) %in% 1:2,
@@ -605,9 +666,16 @@
 #' were counted from.
 #' @keywords internal
 #' @noRd
-.new_svyplan_df <- function(df, n_units, n_strata, stage, strata = NULL,
-                            domains = NULL, method = "nominal",
-                            nominal = NULL) {
+.new_svyplan_df <- function(
+  df,
+  n_units,
+  n_strata,
+  stage,
+  strata = NULL,
+  domains = NULL,
+  method = "nominal",
+  nominal = NULL
+) {
   stopifnot(
     is.numeric(df),
     length(df) == 1L,
@@ -641,20 +709,28 @@
 
 #' Construct a svyplan_panel object
 #'
-#' A sibling of `svyplan_n` rather than a subtype: the headline number is a
-#' recruitment count, and the methods registered for an analysis sample
-#' would each answer a different question about it. The recruitment is
-#' stored under a design-specific name, `n_issued` for the one cohort a
-#' fixed panel releases and `n_entrants` for what a rotating design takes on
-#' each period, because those are different quantities and one name over
-#' both is how the wrong one gets read.
+#' It is a sibling of `svyplan_n`, not a subtype, because its headline number is
+#' a recruitment count.
 #' @keywords internal
 #' @noRd
-.new_svyplan_panel <- function(design, n_recruit, n_target, n_resp, n_assured,
-                               assured_feasible, target_wave, waves, prec,
-                               target, solved, params, start = NULL,
-                               periods = NULL, period_visits = NULL,
-                               rotation = NULL) {
+.new_svyplan_panel <- function(
+  design,
+  n_recruit,
+  n_target,
+  n_resp,
+  n_assured,
+  assured_feasible,
+  target_wave,
+  waves,
+  prec,
+  target,
+  solved,
+  params,
+  start = NULL,
+  periods = NULL,
+  period_visits = NULL,
+  rotation = NULL
+) {
   stopifnot(
     is.character(design),
     length(design) == 1L,
@@ -672,8 +748,9 @@
     is.list(prec),
     is.list(params),
     is.null(start) ||
-      (is.character(start) && length(start) == 1L &&
-         start %in% c("gradual", "immediate")),
+      (is.character(start) &&
+        length(start) == 1L &&
+        start %in% c("gradual", "immediate")),
     is.null(periods) || is.data.frame(periods),
     is.null(period_visits) || is.data.frame(period_visits),
     # a start-up is a property of a rotating design, and the three fields
@@ -687,7 +764,9 @@
   k <- nrow(waves)
 
   out <- list(design = design)
-  if (!is.null(start)) out$start <- start
+  if (!is.null(start)) {
+    out$start <- start
+  }
   if (identical(design, "fixed")) {
     out$n_issued <- n_recruit
     out$target_wave <- target_wave
@@ -718,7 +797,9 @@
   out$target <- target
   # Recorded only in the forward direction, matching svyplan_prec, so a
   # result read from a recruitment carries no claim to have solved for it.
-  if (!is.null(solved)) out$solved <- solved
+  if (!is.null(solved)) {
+    out$solved <- solved
+  }
   out$params <- params
 
   structure(out, class = c("svyplan_panel", "list"))
@@ -727,12 +808,23 @@
 #' Construct a svyplan_twophase object
 #' @keywords internal
 #' @noRd
-.new_svyplan_twophase <- function(n, responding, cv, cost, detail, single_phase,
-                                  operational = NULL, params = list()) {
+.new_svyplan_twophase <- function(
+  n,
+  responding,
+  cv,
+  cost,
+  detail,
+  single_phase,
+  operational = NULL,
+  params = list()
+) {
   stopifnot(
-    is.numeric(n), length(n) == 2L,
-    is.numeric(responding), length(responding) == 2L,
-    is.numeric(cost), length(cost) == 1L,
+    is.numeric(n),
+    length(n) == 2L,
+    is.numeric(responding),
+    length(responding) == 2L,
+    is.numeric(cost),
+    length(cost) == 1L,
     is.data.frame(detail),
     is.list(single_phase)
   )

@@ -72,7 +72,7 @@ a proportion, a mean or a ratio of two totals \tab \code{n_prop()}/\code{prec_pr
 several indicators at once, taking the most demanding \tab \code{n_multi()}/\code{prec_multi()} \cr
 a multistage cluster design (two or more stages), for one indicator or a table of them \tab \code{n_cluster()}/\code{prec_cluster()} \cr
 a classic stratum allocation across strata or domains, under a budget, total \code{n}, or target \tab \code{n_alloc()}/\code{prec_alloc()}, \code{strata_bound()} \cr
-a joint allocation for multiple indicators, overlapping domains, or a PSU register \tab \code{n_alloc_joint()}/\code{prec_alloc_joint()} \cr
+a joint allocation for multiple indicators, overlapping domains, or a PSU register \tab \code{n_alloc_joint()}/\code{prec_alloc_joint()}, \code{tradeoff_alloc()} \cr
 a two-phase design that screens or follows up \tab \code{n_twophase()}/\code{prec_twophase()} \cr
 a change between two occasions of a repeated survey \tab \code{n_change()}/\code{prec_change()} \cr
 the average of several occasions of a repeated survey \tab \code{n_pooled()}/\code{prec_pooled()} \cr

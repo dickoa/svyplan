@@ -1,7 +1,10 @@
 test_that("joint constrained allocation has stable public result semantics", {
   z <- .bethel_fixture()
   fit <- n_alloc_joint(
-    z$frame, measures = z$measures, targets = z$targets, min_n_stratum = 2
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    min_n_stratum = 2
   )
 
   expect_s3_class(fit, "svyplan_alloc_joint")
@@ -9,8 +12,10 @@ test_that("joint constrained allocation has stable public result semantics", {
   expect_identical(fit$type, "alloc_joint")
   expect_identical(fit$method, "bethel")
   expect_true(all(is.na(c(fit$se, fit$moe, fit$cv))))
-  expect_true(all(c("n", "n_int", ".lower", ".upper") %in%
-                    names(fit$detail)))
+  expect_true(all(
+    c("n", "n_int", ".lower", ".upper") %in%
+      names(fit$detail)
+  ))
   expect_true(all(fit$constraints$.pass))
   expect_true(all(fit$operational$constraints$.pass))
   expect_true(all(fit$detail$n_int == floor(fit$detail$n_int)))
@@ -34,21 +39,27 @@ test_that("joint constrained allocation dispatch is strict", {
   )
   expect_error(
     n_alloc_joint(
-      z$frame, measures = z$measures, targets = z$targets,
+      z$frame,
+      measures = z$measures,
+      targets = z$targets,
       domains = "region"
     ),
     "belongs to n_alloc\\(\\)"
   )
   expect_error(
     n_alloc_joint(
-      z$frame, measures = z$measures, targets = z$targets,
+      z$frame,
+      measures = z$measures,
+      targets = z$targets,
       alloc = "neyman"
     ),
     "belongs to n_alloc\\(\\)"
   )
   expect_error(
     n_alloc_joint(
-      z$frame, measures = z$measures, targets = z$targets,
+      z$frame,
+      measures = z$measures,
+      targets = z$targets,
       alloc_q = 0.3
     ),
     "belongs to n_alloc\\(\\)"
@@ -58,11 +69,17 @@ test_that("joint constrained allocation dispatch is strict", {
 test_that("joint allocation honors plan defaults without exposing a method", {
   z <- .bethel_fixture()
   direct <- n_alloc_joint(
-    z$frame, measures = z$measures, targets = z$targets,
-    deff = 1.5, resp_rate = 0.8, min_n_stratum = 3
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    deff = 1.5,
+    resp_rate = 0.8,
+    min_n_stratum = 3
   )
   planned <- n_alloc_joint(
-    z$frame, measures = z$measures, targets = z$targets,
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
     plan = svyplan(deff = 1.5, resp_rate = 0.8, min_n_stratum = 3)
   )
   expect_equal(planned$detail$n, direct$detail$n)
@@ -93,7 +110,10 @@ test_that("incomplete generalized multistage contracts are rejected", {
 test_that("adopted allocations report planning-bound violations", {
   z <- .bethel_fixture()
   fit <- n_alloc_joint(
-    z$frame, measures = z$measures, targets = z$targets, min_n_stratum = 20
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    min_n_stratum = 20
   )
   assessed <- prec_alloc_joint(
     fit,
@@ -131,7 +151,12 @@ test_that("an all-cv Bethel problem is bit-identical with and without df", {
   )
 
   plain <- n_alloc_joint(frame, measures = measures, targets = targets)
-  with_df <- n_alloc_joint(frame, measures = measures, targets = targets, df = 30)
+  with_df <- n_alloc_joint(
+    frame,
+    measures = measures,
+    targets = targets,
+    df = 30
+  )
 
   # a cv-metric constraint sets its variance ceiling with no quantile in it,
   # so nothing the solver sees can move
@@ -141,10 +166,14 @@ test_that("an all-cv Bethel problem is bit-identical with and without df", {
   expect_identical(with_df$constraints$.se, plain$constraints$.se)
   expect_identical(with_df$constraints$.cv, plain$constraints$.cv)
   expect_identical(with_df$constraints$.achieved, plain$constraints$.achieved)
-  expect_identical(with_df$constraints$.multiplier,
-                   plain$constraints$.multiplier)
-  expect_identical(with_df$constraints$.sensitivity,
-                   plain$constraints$.sensitivity)
+  expect_identical(
+    with_df$constraints$.multiplier,
+    plain$constraints$.multiplier
+  )
+  expect_identical(
+    with_df$constraints$.sensitivity,
+    plain$constraints$.sensitivity
+  )
 
   # only the reported margin of error widens, by exactly the quantile ratio
   ratio <- qt(0.975, 30) / qnorm(0.975)
@@ -165,11 +194,19 @@ test_that("a moe-metric constraint reads df in its ceiling and its sensitivity",
     sd = c(0.46, 0.41)
   )
   targets <- data.frame(
-    name = "y1", domain = ".overall", level = NA_character_, moe = 0.03
+    name = "y1",
+    domain = ".overall",
+    level = NA_character_,
+    moe = 0.03
   )
 
   plain <- n_alloc_joint(frame, measures = measures, targets = targets)
-  with_df <- n_alloc_joint(frame, measures = measures, targets = targets, df = 12)
+  with_df <- n_alloc_joint(
+    frame,
+    measures = measures,
+    targets = targets,
+    df = 12
+  )
 
   # a t quantile widens the interval, so holding the same moe costs sample
   expect_gt(with_df$n, plain$n)
@@ -183,13 +220,17 @@ test_that("a moe-metric constraint reads df in its ceiling and its sensitivity",
     -2 * with_df$constraints$.multiplier * sum(frame$N)^2 * 0.03 / q^2
   )
   expect_false(isTRUE(all.equal(
-    with_df$constraints$.sensitivity, plain$constraints$.sensitivity
+    with_df$constraints$.sensitivity,
+    plain$constraints$.sensitivity
   )))
 })
 
 test_that("a per-target df column beats the scalar argument", {
-  frame <- data.frame(stratum = c("a", "b"), N = c(6000, 9000),
-                      unit_cost = c(10, 10))
+  frame <- data.frame(
+    stratum = c("a", "b"),
+    N = c(6000, 9000),
+    unit_cost = c(10, 10)
+  )
   measures <- data.frame(
     stratum = rep(frame$stratum, 2),
     name = rep(c("y1", "y2"), each = 2),
@@ -197,13 +238,17 @@ test_that("a per-target df column beats the scalar argument", {
     sd = c(0.46, 0.41, 0.5, 0.49)
   )
   targets <- data.frame(
-    name = c("y1", "y2"), domain = ".overall", level = NA_character_,
-    moe = c(0.03, 0.04), df = c(12, NA)
+    name = c("y1", "y2"),
+    domain = ".overall",
+    level = NA_character_,
+    moe = c(0.03, 0.04),
+    df = c(12, NA)
   )
   res <- n_alloc_joint(frame, measures = measures, targets = targets, df = 40)
   # row 1 keeps its own 12, row 2 takes the scalar 40
   per_row <- n_alloc_joint(
-    frame, measures = measures,
+    frame,
+    measures = measures,
     targets = transform(targets, df = c(12, 40))
   )
   expect_equal(res$detail$n, per_row$detail$n)
@@ -238,40 +283,78 @@ test_that("frame deff and resp_rate are stratum defaults under the measure rows"
       label = col
     )
 
-    assessed <- prec_alloc_joint(per_frame, n = c(300, 400), measures = measures,
-                           targets = targets)
+    assessed <- prec_alloc_joint(
+      per_frame,
+      n = c(300, 400),
+      measures = measures,
+      targets = targets
+    )
     expect_equal(
       assessed$cv,
-      prec_alloc_joint(frame, n = c(300, 400), measures = per_row,
-                 targets = targets)$cv,
+      prec_alloc_joint(
+        frame,
+        n = c(300, 400),
+        measures = per_row,
+        targets = targets
+      )$cv,
       label = col
     )
   }
 })
 
 test_that("a stage design and a register read the frame response rate", {
-  frame <- data.frame(stratum = "A", N = 100000, take_2 = 10,
-                      cost_1 = 100, cost_2 = 10)
+  frame <- data.frame(
+    stratum = "A",
+    N = 100000,
+    take_2 = 10,
+    cost_1 = 100,
+    cost_2 = 10
+  )
   measures <- data.frame(stratum = "A", name = "y", p = 0.5, icc_1 = 0.05)
   targets <- data.frame(name = "y", cv = 0.08)
   psu <- data.frame(stratum = "A", N = rep(1000, 100))
-  scalar <- n_alloc_joint(transform(frame, N_1 = 100), measures = measures,
-                    targets = targets, resp_rate = 0.5)
-  column <- n_alloc_joint(transform(frame, N_1 = 100, resp_rate = 0.5),
-                    measures = measures, targets = targets)
+  scalar <- n_alloc_joint(
+    transform(frame, N_1 = 100),
+    measures = measures,
+    targets = targets,
+    resp_rate = 0.5
+  )
+  column <- n_alloc_joint(
+    transform(frame, N_1 = 100, resp_rate = 0.5),
+    measures = measures,
+    targets = targets
+  )
   expect_equal(column$n, scalar$n)
-  register <- n_alloc_joint(transform(frame, resp_rate = 0.5), measures = measures,
-                      targets = targets, psu = psu)
-  argument <- n_alloc_joint(frame, measures = measures, targets = targets, psu = psu,
-                      resp_rate = 0.5)
+  register <- n_alloc_joint(
+    transform(frame, resp_rate = 0.5),
+    measures = measures,
+    targets = targets,
+    psu = psu
+  )
+  argument <- n_alloc_joint(
+    frame,
+    measures = measures,
+    targets = targets,
+    psu = psu,
+    resp_rate = 0.5
+  )
   expect_equal(register$n, argument$n, tolerance = 1e-12)
   expect_identical(register$psu, argument$psu)
-  register_deff <- n_alloc_joint(transform(frame, deff = 1.5), measures = measures,
-                           targets = targets, psu = psu)
+  register_deff <- n_alloc_joint(
+    transform(frame, deff = 1.5),
+    measures = measures,
+    targets = targets,
+    psu = psu
+  )
   expect_equal(
     register_deff$n,
-    n_alloc_joint(frame, measures = measures, targets = targets, psu = psu,
-            deff = 1.5)$n
+    n_alloc_joint(
+      frame,
+      measures = measures,
+      targets = targets,
+      psu = psu,
+      deff = 1.5
+    )$n
   )
 })
 
@@ -280,19 +363,28 @@ test_that("frame deff and resp_rate are validated where they are read", {
   measures <- data.frame(stratum = c("A", "B"), name = "y", p = c(0.3, 0.4))
   targets <- data.frame(name = "y", cv = 0.05)
   expect_error(
-    n_alloc_joint(transform(frame, resp_rate = c(1.5, 1)), measures = measures,
-            targets = targets),
+    n_alloc_joint(
+      transform(frame, resp_rate = c(1.5, 1)),
+      measures = measures,
+      targets = targets
+    ),
     "'frame\\$resp_rate' must contain values in \\(0, 1\\] or NA"
   )
   expect_error(
-    n_alloc_joint(transform(frame, deff = c(0, 1)), measures = measures,
-            targets = targets),
+    n_alloc_joint(
+      transform(frame, deff = c(0, 1)),
+      measures = measures,
+      targets = targets
+    ),
     "'frame\\$deff' must contain positive finite values or NA"
   )
   # A measure row covering the stratum leaves its frame value unread.
   expect_no_error(
-    n_alloc_joint(transform(frame, deff = c(0, 1)),
-            measures = transform(measures, deff = 1), targets = targets)
+    n_alloc_joint(
+      transform(frame, deff = c(0, 1)),
+      measures = transform(measures, deff = 1),
+      targets = targets
+    )
   )
 })
 
@@ -308,8 +400,12 @@ test_that("indicator values in frame are refused in joint allocation", {
       sprintf("Move .%s. from 'frame' to 'measures'", col)
     )
     expect_error(
-      prec_alloc_joint(bad, n = c(300, 400), measures = measures,
-                 targets = targets),
+      prec_alloc_joint(
+        bad,
+        n = c(300, 400),
+        measures = measures,
+        targets = targets
+      ),
       "reads indicator values from 'measures'"
     )
   }
@@ -331,10 +427,18 @@ test_that("a lower allocation is optimal only when it passes the public rule", {
 
 test_that("a joint call with a vector frame names the frame", {
   expect_error(
-    n_alloc_joint(c(a = 1, b = 2),
-                  data.frame(stratum = c("a", "b"), name = "y", mean = 1, sd = 1,
-                             resp_rate = 0.8),
-                  targets = data.frame(name = "y", cv = 0.1), resp_rate = 0.5),
+    n_alloc_joint(
+      c(a = 1, b = 2),
+      data.frame(
+        stratum = c("a", "b"),
+        name = "y",
+        mean = 1,
+        sd = 1,
+        resp_rate = 0.8
+      ),
+      targets = data.frame(name = "y", cv = 0.1),
+      resp_rate = 0.5
+    ),
     "'frame' must be a non-empty data frame"
   )
 })

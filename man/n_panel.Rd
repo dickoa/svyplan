@@ -414,6 +414,7 @@ Other repeated survey functions:
 \code{\link[=design_schedule]{design_schedule()}},
 \code{\link[=n_change]{n_change()}},
 \code{\link[=n_pooled]{n_pooled()}},
+\code{\link{overlap_model}},
 \code{\link[=prec_change]{prec_change()}},
 \code{\link[=prec_panel]{prec_panel()}},
 \code{\link[=prec_pooled]{prec_pooled()}}

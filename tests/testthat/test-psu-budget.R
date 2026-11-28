@@ -4,13 +4,20 @@ budget_register <- function(seed) {
   set.seed(seed)
   H <- if (seed %% 3 == 0) 3L else 2L
   take <- sample(c(5, 10), 1)
-  psu <- do.call(rbind, lapply(seq_len(H), function(h) {
-    k <- if (H == 3L) sample(2:3, 1) else sample(c(3, 5, 7), 1)
-    sizes <- pmax(round(stats::rlnorm(k, log(if (H == 3L) 12 else 20), 0.9)),
-                  take)
-    if (k > 4) sizes[1:2] <- sizes[1:2] * 4
-    data.frame(stratum = LETTERS[h], N = sizes)
-  }))
+  psu <- do.call(
+    rbind,
+    lapply(seq_len(H), function(h) {
+      k <- if (H == 3L) sample(2:3, 1) else sample(c(3, 5, 7), 1)
+      sizes <- pmax(
+        round(stats::rlnorm(k, log(if (H == 3L) 12 else 20), 0.9)),
+        take
+      )
+      if (k > 4) {
+        sizes[1:2] <- sizes[1:2] * 4
+      }
+      data.frame(stratum = LETTERS[h], N = sizes)
+    })
+  )
   frame <- data.frame(
     stratum = LETTERS[seq_len(H)],
     N = as.numeric(tapply(psu$N, psu$stratum, sum)),
@@ -21,7 +28,8 @@ budget_register <- function(seed) {
     frame$cost_2 <- 5
   }
   list(
-    frame = frame, psu = psu,
+    frame = frame,
+    psu = psu,
     measures = data.frame(
       stratum = rep(frame$stratum, 2),
       name = rep(c("y", "x"), each = H),
@@ -37,22 +45,34 @@ budget_register <- function(seed) {
 }
 
 budget_fit <- function(z, budget, hard) {
-  n_alloc_joint(z$frame, measures = z$measures, targets = if (hard) z$targets,
-          objective = z$objective, budget = budget, psu = z$psu,
-          n_psu_per_zone = if (z$zone > 0) z$zone)
+  n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = if (hard) z$targets,
+    objective = z$objective,
+    budget = budget,
+    psu = z$psu,
+    n_psu_per_zone = if (z$zone > 0) z$zone
+  )
 }
 
 # Every plan of the complete menus (test-psu-list.R holds them against brute
 # force): each one's objective, field cost and target loads.
 budget_plans <- function(z) {
   ev <- .psu_setup(
-    z$frame, .check_psu_table(z$psu, z$frame, z$measures), z$measures,
-    z$targets, objective = z$objective,
+    z$frame,
+    .check_psu_table(z$psu, z$frame, z$measures),
+    z$measures,
+    z$targets,
+    objective = z$objective,
     n_psu_per_zone = if (z$zone > 0) z$zone
   )
-  menu <- .psu_menu_round(.psu_menu_new(ev), ev,
-                          list(price = 1, mu = c(0, 0), obj = 0),
-                          rep(Inf, length(ev$N)))
+  menu <- .psu_menu_round(
+    .psu_menu_new(ev),
+    ev,
+    list(price = 1, mu = c(0, 0), obj = 0),
+    rep(Inf, length(ev$N))
+  )
   idx <- expand.grid(lapply(menu, function(m) seq_len(nrow(m$states))))
   add <- function(f) Reduce(`+`, Map(f, menu, idx))
   list(
@@ -64,40 +84,55 @@ budget_plans <- function(z) {
 
 best_within <- function(plans, budget, hard) {
   ok <- plans$cost <= budget * (1 + 1e-9)
-  if (hard) ok <- ok & rowSums(plans$load <= 1 + 1e-9) == 2
+  if (hard) {
+    ok <- ok & rowSums(plans$load <= 1 + 1e-9) == 2
+  }
   min(plans$objective[ok])
 }
 
-test_that("a budget plan is the best plan of the whole menus", .quiet_single_draw({
-  for (seed in 1:12) {
-    z <- budget_register(seed)
-    plans <- budget_plans(z)
-    cheapest <- min(plans$cost)
-    meets <- rowSums(plans$load <= 1 + 1e-9) == 2
-    cheapest_hard <- min(plans$cost[meets])
-    cases <- list(
-      list(budget = cheapest, hard = FALSE),
-      list(budget = 1.5 * cheapest, hard = FALSE),
-      list(budget = cheapest_hard, hard = TRUE),
-      list(budget = 1.3 * cheapest_hard, hard = TRUE)
-    )
-    for (case in cases) {
-      fit <- budget_fit(z, case$budget, case$hard)
-      op <- fit$operational
-      label <- sprintf("seed %d, budget %g, hard %s", seed, case$budget,
-                       case$hard)
-      expect_equal(op$objective_value,
-                   best_within(plans, case$budget, case$hard),
-                   tolerance = 1e-9, label = label)
-      expect_identical(op$status, "optimal", label = label)
-      expect_lte(op$cost, case$budget * (1 + 1e-9), label = label)
-      expect_equal(op$budget_residual, case$budget - op$cost)
-      expect_true(all(op$constraints$.pass), label = label)
-      expect_equal(prec_alloc_joint(fit)$objective_value, op$objective_value,
-                   tolerance = 1e-12)
+test_that(
+  "a budget plan is the best plan of the whole menus",
+  .quiet_single_draw({
+    for (seed in 1:12) {
+      z <- budget_register(seed)
+      plans <- budget_plans(z)
+      cheapest <- min(plans$cost)
+      meets <- rowSums(plans$load <= 1 + 1e-9) == 2
+      cheapest_hard <- min(plans$cost[meets])
+      cases <- list(
+        list(budget = cheapest, hard = FALSE),
+        list(budget = 1.5 * cheapest, hard = FALSE),
+        list(budget = cheapest_hard, hard = TRUE),
+        list(budget = 1.3 * cheapest_hard, hard = TRUE)
+      )
+      for (case in cases) {
+        fit <- budget_fit(z, case$budget, case$hard)
+        op <- fit$operational
+        label <- sprintf(
+          "seed %d, budget %g, hard %s",
+          seed,
+          case$budget,
+          case$hard
+        )
+        expect_equal(
+          op$objective_value,
+          best_within(plans, case$budget, case$hard),
+          tolerance = 1e-9,
+          label = label
+        )
+        expect_identical(op$status, "optimal", label = label)
+        expect_lte(op$cost, case$budget * (1 + 1e-9), label = label)
+        expect_equal(op$budget_residual, case$budget - op$cost)
+        expect_true(all(op$constraints$.pass), label = label)
+        expect_equal(
+          prec_alloc_joint(fit)$objective_value,
+          op$objective_value,
+          tolerance = 1e-12
+        )
+      }
     }
-  }
-}))
+  })
+)
 
 test_that("a budget below the cheapest plan is refused with its cost", {
   for (seed in c(2, 3, 5)) {
@@ -106,43 +141,75 @@ test_that("a budget below the cheapest plan is refused with its cost", {
     cheapest <- min(plans$cost)
     expect_error(
       budget_fit(z, 0.99 * cheapest, FALSE),
-      sprintf("'budget' is below the cheapest field design, which costs %.6g",
-              cheapest),
+      sprintf(
+        "'budget' is below the cheapest field design, which costs %.6g",
+        cheapest
+      ),
       fixed = TRUE
     )
     meets <- rowSums(plans$load <= 1 + 1e-9) == 2
     cheapest_hard <- min(plans$cost[meets])
     expect_error(
       budget_fit(z, 0.99 * cheapest_hard, TRUE),
-      sprintf("the cheapest field design meeting them costs %.6g",
-              cheapest_hard),
+      sprintf(
+        "the cheapest field design meeting them costs %.6g",
+        cheapest_hard
+      ),
       fixed = TRUE
     )
   }
 })
 
-test_that("the cheapest plan can hold a PSU below the threshold", .quiet_single_draw({
-  # With 12 units a stratum, holding the large PSU for 2 and drawing one
-  # costs 2 visits and 12 units (100), drawing two costs 2 and 20 (140).
-  frame <- data.frame(stratum = c("A", "B"), N = c(1360, 64), take_2 = 10,
-                      cost_1 = 20, cost_2 = 5)
-  psu <- data.frame(stratum = rep(c("A", "B"), each = 4),
-                    N = c(1330, 10, 10, 10, 14, 17, 23, 10))
-  measures <- data.frame(stratum = c("A", "B"), name = "y", p = 0.3,
-                         icc_1 = 0.1)
-  fit <- n_alloc_joint(frame, measures = measures, objective = "y", budget = 200,
-                 psu = psu, min_n_stratum = 12)
-  expect_equal(fit$operational$cost, 200)
-  expect_equal(fit$detail$n_int, c(12, 12))
-  expect_identical(fit$psu$.certainty_source[fit$psu$certainty],
-                   c("planned", "planned"))
-  expect_error(
-    n_alloc_joint(frame, measures = measures, objective = "y", budget = 199,
-            psu = psu, min_n_stratum = 12),
-    "'budget' is below the cheapest field design, which costs 200",
-    fixed = TRUE
-  )
-}))
+test_that(
+  "the cheapest plan can hold a PSU below the threshold",
+  .quiet_single_draw({
+    # With 12 units a stratum, holding the large PSU for 2 and drawing one
+    # costs 2 visits and 12 units (100), drawing two costs 2 and 20 (140).
+    frame <- data.frame(
+      stratum = c("A", "B"),
+      N = c(1360, 64),
+      take_2 = 10,
+      cost_1 = 20,
+      cost_2 = 5
+    )
+    psu <- data.frame(
+      stratum = rep(c("A", "B"), each = 4),
+      N = c(1330, 10, 10, 10, 14, 17, 23, 10)
+    )
+    measures <- data.frame(
+      stratum = c("A", "B"),
+      name = "y",
+      p = 0.3,
+      icc_1 = 0.1
+    )
+    fit <- n_alloc_joint(
+      frame,
+      measures = measures,
+      objective = "y",
+      budget = 200,
+      psu = psu,
+      min_n_stratum = 12
+    )
+    expect_equal(fit$operational$cost, 200)
+    expect_equal(fit$detail$n_int, c(12, 12))
+    expect_identical(
+      fit$psu$.certainty_source[fit$psu$certainty],
+      c("planned", "planned")
+    )
+    expect_error(
+      n_alloc_joint(
+        frame,
+        measures = measures,
+        objective = "y",
+        budget = 199,
+        psu = psu,
+        min_n_stratum = 12
+      ),
+      "'budget' is below the cheapest field design, which costs 200",
+      fixed = TRUE
+    )
+  })
+)
 
 test_that("a register budget fit reports the field design it plans", {
   z <- .psu_fixture()
@@ -151,44 +218,76 @@ test_that("a register budget fit reports the field design it plans", {
   fr$cost_2 <- 20
   objective <- data.frame(name = c("literacy", "income"), priority = c(1, 2))
   budget <- 40000
-  fit <- n_alloc_joint(fr, measures = z$measures, targets = z$targets,
-                 objective = objective, budget = budget, psu = z$psu)
+  fit <- n_alloc_joint(
+    fr,
+    measures = z$measures,
+    targets = z$targets,
+    objective = objective,
+    budget = budget,
+    psu = z$psu
+  )
   op <- fit$operational
   expect_identical(fit$params$mode, "budget_objective")
   expect_identical(fit$params$budget, budget)
   expect_identical(fit$optimization$budget, budget)
-  expect_false(any(c("start", "spend_iterations", "exchange_iterations",
-                     "repair_iterations") %in% names(op)))
+  expect_false(any(
+    c(
+      "start",
+      "spend_iterations",
+      "exchange_iterations",
+      "repair_iterations"
+    ) %in%
+      names(op)
+  ))
   expect_identical(op$status, "optimal")
   expect_identical(fit$optimization$search$family, "voluntary")
   expect_equal(fit$optimization$search$gap, 0)
   expect_equal(op$budget_residual, budget - op$cost)
   expect_gte(op$budget_residual, 0)
   expect_lte(fit$params$achieved$cost, budget * (1 + 1e-9))
-  expect_equal(fit$optimization$budget_residual,
-               budget - fit$params$achieved$cost)
+  expect_equal(
+    fit$optimization$budget_residual,
+    budget - fit$params$achieved$cost
+  )
   expect_equal(op$objective_value, sum(op$objective$.contribution))
-  expect_equal(op$cost, sum(
-    (fit$detail$n_psu_certain + fit$detail$n_psu_draw) * 400 +
-      fit$detail$n_int * 20
-  ))
+  expect_equal(
+    op$cost,
+    sum(
+      (fit$detail$n_psu_certain + fit$detail$n_psu_draw) *
+        400 +
+        fit$detail$n_int * 20
+    )
+  )
 
   pa <- prec_alloc_joint(fit)
   expect_equal(pa$objective_value, op$objective_value, tolerance = 1e-12)
   expect_equal(pa$params$budget_residual, op$budget_residual)
   expect_equal(pa$psu, fit$psu)
   again <- n_alloc_joint(pa)
-  expect_equal(again$operational$objective_value, op$objective_value,
-               tolerance = 1e-12)
+  expect_equal(
+    again$operational$objective_value,
+    op$objective_value,
+    tolerance = 1e-12
+  )
   expect_lte(again$operational$cost, budget)
 
   # The same budget buys no worse a design without the hard targets, and
   # the closure family at unit cost is planned the same way.
-  free <- n_alloc_joint(fr, measures = z$measures, objective = objective,
-                  budget = budget, psu = z$psu)
+  free <- n_alloc_joint(
+    fr,
+    measures = z$measures,
+    objective = objective,
+    budget = budget,
+    psu = z$psu
+  )
   expect_lte(free$operational$objective_value, op$objective_value)
-  unit <- n_alloc_joint(z$frame, measures = z$measures, objective = objective,
-                  budget = 900, psu = z$psu)
+  unit <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    objective = objective,
+    budget = 900,
+    psu = z$psu
+  )
   expect_identical(unit$optimization$search$family, "closure")
   expect_lte(unit$operational$cost, 900)
 })
@@ -201,17 +300,29 @@ test_that("the relaxation is solved at a larger budget when the targets need it"
   fr$cost_1 <- 400
   fr$cost_2 <- 20
   objective <- data.frame(name = c("literacy", "income"), priority = c(1, 2))
-  target <- n_alloc_joint(fr, measures = z$measures, targets = z$targets,
-                    psu = z$psu)
+  target <- n_alloc_joint(
+    fr,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
   budget <- target$operational$cost
-  fit <- n_alloc_joint(fr, measures = z$measures, targets = z$targets,
-                 objective = objective, budget = budget, psu = z$psu)
+  fit <- n_alloc_joint(
+    fr,
+    measures = z$measures,
+    targets = z$targets,
+    objective = objective,
+    budget = budget,
+    psu = z$psu
+  )
   expect_equal(fit$operational$cost, budget)
   expect_equal(fit$operational$budget_residual, 0)
   expect_identical(fit$optimization$budget, budget)
   expect_lt(fit$optimization$budget_residual, 0)
-  expect_equal(fit$optimization$budget_residual,
-               budget - fit$params$achieved$cost)
+  expect_equal(
+    fit$optimization$budget_residual,
+    budget - fit$params$achieved$cost
+  )
 })
 
 test_that("a register assessment prices certainty visits in its residual", {
@@ -220,10 +331,21 @@ test_that("a register assessment prices certainty visits in its residual", {
   fr$cost_1 <- 400
   fr$cost_2 <- 20
   objective <- data.frame(name = "literacy", priority = 1)
-  fit <- n_alloc_joint(fr, measures = z$measures, targets = z$targets, psu = z$psu)
-  pa <- prec_alloc_joint(fr, n = fit$detail$n, measures = z$measures,
-                   targets = z$targets, objective = objective,
-                   budget = 40000, psu = z$psu)
+  fit <- n_alloc_joint(
+    fr,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
+  pa <- prec_alloc_joint(
+    fr,
+    n = fit$detail$n,
+    measures = z$measures,
+    targets = z$targets,
+    objective = objective,
+    budget = 40000,
+    psu = z$psu
+  )
   expect_gt(sum(pa$params$certainty$n_psu_certain), 0)
   expect_equal(pa$params$budget_residual, 40000 - pa$params$achieved$cost)
 })
@@ -235,7 +357,12 @@ test_that("a register grid reports each row's search status", {
   fr <- z$frame
   fr$cost_1 <- 400
   fr$cost_2 <- 20
-  fit <- n_alloc_joint(fr, measures = z$measures, targets = z$targets, psu = z$psu)
+  fit <- n_alloc_joint(
+    fr,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
   expect_warning(
     g <- predict(fit, data.frame(take_2 = c(8, 12, 400))),
     "take_2 = 400 is infeasible"
@@ -251,8 +378,14 @@ test_that("a register budget grid reports the field design", {
   fr$cost_1 <- 400
   fr$cost_2 <- 20
   objective <- data.frame(name = c("literacy", "income"), priority = c(1, 2))
-  fit <- n_alloc_joint(fr, measures = z$measures, targets = z$targets,
-                 objective = objective, budget = 40000, psu = z$psu)
+  fit <- n_alloc_joint(
+    fr,
+    measures = z$measures,
+    targets = z$targets,
+    objective = objective,
+    budget = 40000,
+    psu = z$psu
+  )
   expect_warning(
     g <- predict(fit, data.frame(budget = c(30000, 40000))),
     "budget = 30000 is infeasible: 'budget' cannot fund the precision targets"
@@ -272,16 +405,30 @@ test_that("a node limit without a plan is unknown, not infeasible", {
   fr <- z$frame
   fr$cost_1 <- 400
   fr$cost_2 <- 20
-  ev <- .psu_setup(fr, .check_psu_table(z$psu, fr, z$measures), z$measures,
-                   z$targets, objective = "literacy")
-  fit <- n_alloc_joint(fr, measures = z$measures, targets = z$targets, psu = z$psu)
-  e <- tryCatch(.psu_plan(ev, fit$detail$n / fr$N, 1, budget = 34800),
-                error = function(e) e)
+  ev <- .psu_setup(
+    fr,
+    .check_psu_table(z$psu, fr, z$measures),
+    z$measures,
+    z$targets,
+    objective = "literacy"
+  )
+  fit <- n_alloc_joint(
+    fr,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
+  e <- tryCatch(
+    .psu_plan(ev, fit$detail$n / fr$N, 1, budget = 34800),
+    error = function(e) e
+  )
   expect_s3_class(e, "svyplan_plan_unknown")
   expect_match(conditionMessage(e), "found in 1 search node, so whether")
   expect_identical(.plan_error_status(e), "unknown")
-  for (msg in c("internal error: x",
-                "joint allocation solver failed certification: x")) {
+  for (msg in c(
+    "internal error: x",
+    "joint allocation solver failed certification: x"
+  )) {
     expect_identical(.plan_error_status(simpleError(msg)), "unknown")
   }
   expect_identical(
@@ -296,7 +443,10 @@ test_that("a node limit without a plan is unknown, not infeasible", {
 })
 
 test_that("a budget grid row never reports a worse plan than a lower budget", {
-  newdata <- data.frame(budget = c(3, 1, 2, 4, 1, 2), zone = c(1, 1, 1, 1, 2, 2))
+  newdata <- data.frame(
+    budget = c(3, 1, 2, 4, 1, 2),
+    zone = c(1, 1, 1, 1, 2, 2)
+  )
   values <- data.frame(
     n = c(30, 10, 20, 40, 11, 21),
     objective_value = c(0.5, 0.9, 0.4, 0.45, 0.8, NA),
@@ -327,18 +477,30 @@ test_that("predict() reuses a lower budget's plan in a register grid", {
   fr$cost_1 <- 400
   fr$cost_2 <- 20
   objective <- data.frame(name = c("literacy", "income"), priority = c(1, 2))
-  fit <- n_alloc_joint(fr, measures = z$measures, targets = z$targets,
-                 objective = objective, budget = 40000, psu = z$psu)
+  fit <- n_alloc_joint(
+    fr,
+    measures = z$measures,
+    targets = z$targets,
+    objective = objective,
+    budget = 40000,
+    psu = z$psu
+  )
   # Stand-ins for a search stopped at the node limit, one on a worse plan
   # and one with none.
   worse <- fit
   worse$operational$status <- "limit"
   worse$operational$objective_value <- 2 * fit$operational$objective_value
   local_mocked_bindings(n_alloc_joint.default = function(..., budget) {
-    if (budget == 40000) return(fit)
-    if (budget == 50000) return(worse)
-    stop(structure(list(message = "no plan", call = NULL),
-                   class = c("svyplan_plan_unknown", "error", "condition")))
+    if (budget == 40000) {
+      return(fit)
+    }
+    if (budget == 50000) {
+      return(worse)
+    }
+    stop(structure(
+      list(message = "no plan", call = NULL),
+      class = c("svyplan_plan_unknown", "error", "condition")
+    ))
   })
   expect_no_warning(
     g <- predict(fit, data.frame(budget = c(60000, 50000, 40000)))
@@ -361,16 +523,24 @@ test_that("a register fit prints its continuous solve as a relaxation", {
   fr$cost_1 <- 400
   fr$cost_2 <- 20
   objective <- data.frame(name = c("literacy", "income"), priority = c(1, 2))
-  fit <- n_alloc_joint(fr, measures = z$measures, targets = z$targets,
-                 objective = objective, budget = 33760, psu = z$psu)
+  fit <- n_alloc_joint(
+    fr,
+    measures = z$measures,
+    targets = z$targets,
+    objective = objective,
+    budget = 33760,
+    psu = z$psu
+  )
   out <- utils::capture.output(print(fit))
   expect_true(any(grepl(
     "^continuous relaxation: n = .*, cost = 33823 \\(field design -0.19%\\)$",
     out
   )))
   expect_false(any(grepl("integerizing|one more unit|not binding", out)))
-  expect_true(any(grepl("budget sensitivity",
-                        utils::capture.output(summary(fit)))))
+  expect_true(any(grepl(
+    "budget sensitivity",
+    utils::capture.output(summary(fit))
+  )))
 })
 
 test_that("a register frontier draws the field designs from the register floor", {
@@ -379,18 +549,30 @@ test_that("a register frontier draws the field designs from the register floor",
   fr$cost_1 <- 400
   fr$cost_2 <- 20
   objective <- data.frame(name = c("literacy", "income"), priority = c(1, 2))
-  fit <- n_alloc_joint(fr, measures = z$measures, targets = z$targets,
-                 objective = objective, budget = 40000, psu = z$psu)
-  target <- n_alloc_joint(fr, measures = z$measures, targets = z$targets,
-                    psu = z$psu)
+  fit <- n_alloc_joint(
+    fr,
+    measures = z$measures,
+    targets = z$targets,
+    objective = objective,
+    budget = 40000,
+    psu = z$psu
+  )
+  target <- n_alloc_joint(
+    fr,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
   grid <- .budget_grid(fit, 3)
   expect_equal(grid, seq(target$operational$cost, 80000, length.out = 3))
   g <- predict(fit, data.frame(budget = grid))
   xy <- .frontier_xy(fit, g)
   expect_equal(xy$cost, g$cost_int)
   expect_equal(xy$cv, g$cv)
-  expect_equal(xy$fitted, c(fit$operational$cost,
-                            sqrt(fit$operational$objective_value)))
+  expect_equal(
+    xy$fitted,
+    c(fit$operational$cost, sqrt(fit$operational$objective_value))
+  )
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off(), add = TRUE)
   expect_identical(plot(fit, npoints = 3), fit)
@@ -398,8 +580,12 @@ test_that("a register frontier draws the field designs from the register floor",
 
 test_that("an assessment override keeps a register fit's field design", {
   z <- .psu_fixture(4)
-  fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets,
-                 psu = z$psu)
+  fit <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
   a <- prec_alloc_joint(fit)
   same <- prec_alloc_joint(fit, alpha = fit$params$alpha)
   expect_equal(same$params$achieved$n, a$params$achieved$n)
@@ -411,35 +597,54 @@ test_that("an assessment override keeps a register fit's field design", {
   heavier <- prec_alloc_joint(fit, deff = 1.5)
   expect_equal(heavier$params$achieved$n, a$params$achieved$n)
   expect_equal(heavier$detail$.se, sqrt(1.5) * a$detail$.se)
-  expect_equal(prec_alloc_joint(fit, unit_cost = 2)$params$achieved$cost,
-               2 * fit$operational$cost)
+  expect_equal(
+    prec_alloc_joint(fit, unit_cost = 2)$params$achieved$cost,
+    2 * fit$operational$cost
+  )
   # A new allocation is a new design, built from the totals.
   # An override is checked as a supplied allocation would be.
   m <- z$measures
   m$var_ratio_1 <- 2
-  expect_error(prec_alloc_joint(fit, measures = m),
-               "'var_ratio_1' is not available with a PSU register")
+  expect_error(
+    prec_alloc_joint(fit, measures = m),
+    "'var_ratio_1' is not available with a PSU register"
+  )
   m <- z$measures
   m$resp_rate_1 <- 0.9
   expect_error(prec_alloc_joint(fit, measures = m), "resp_rate_1")
   m <- z$measures
   m$eligible_per_unit <- 0.5
-  for (call in list(quote(prec_alloc_joint(fit, measures = m)),
-                    quote(prec_alloc_joint(fit, n = fit$detail$n, measures = m)))) {
-    expect_error(eval(call),
-                 "'eligible_per_unit' is not available with a PSU register")
+  for (call in list(
+    quote(prec_alloc_joint(fit, measures = m)),
+    quote(prec_alloc_joint(fit, n = fit$detail$n, measures = m))
+  )) {
+    expect_error(
+      eval(call),
+      "'eligible_per_unit' is not available with a PSU register"
+    )
   }
-  expect_error(prec_alloc_joint(fit, eligible_per_unit = 0.5), "unused argument")
+  expect_error(
+    prec_alloc_joint(fit, eligible_per_unit = 0.5),
+    "unused argument"
+  )
   fr <- z$frame
   fr$cost_1 <- 100
   fr$cost_2 <- 10
-  staged <- n_alloc_joint(fr, measures = z$measures, targets = z$targets,
-                    psu = z$psu)
-  expect_error(prec_alloc_joint(staged, unit_cost = 2),
-               "uses stage costs; do not supply 'unit_cost'")
+  staged <- n_alloc_joint(
+    fr,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu
+  )
+  expect_error(
+    prec_alloc_joint(staged, unit_cost = 2),
+    "uses stage costs; do not supply 'unit_cost'"
+  )
   rebuilt <- prec_alloc_joint(fit, n = fit$detail$n)
-  expect_false(isTRUE(all.equal(rebuilt$params$achieved$n,
-                                a$params$achieved$n)))
+  expect_false(isTRUE(all.equal(
+    rebuilt$params$achieved$n,
+    a$params$achieved$n
+  )))
   expect_error(prec_alloc_joint(fit, nonsense = 1), "unused argument")
 })
 
@@ -459,19 +664,37 @@ test_that("the cost grain never claims a step the costs do not have", {
   expect_identical(r$value, 1)
   # Fractional PSU sizes put certainty takes, and costs, off the price
   # lattice. The fit is the cheapest plan of the whole menus.
-  psu <- data.frame(stratum = rep(c("A", "B"), c(3, 4)),
-                    N = c(10.25, 12.5, 17.75, 9.5, 11, 14.25, 8.5))
-  frame <- data.frame(stratum = c("A", "B"),
-                      N = as.numeric(tapply(psu$N, psu$stratum, sum)[c("A", "B")]),
-                      take_2 = 4, cost_1 = 10, cost_2 = 1)
-  measures <- data.frame(stratum = c("A", "B"), name = "y", p = c(0.3, 0.4),
-                         icc_1 = 0.1)
+  psu <- data.frame(
+    stratum = rep(c("A", "B"), c(3, 4)),
+    N = c(10.25, 12.5, 17.75, 9.5, 11, 14.25, 8.5)
+  )
+  frame <- data.frame(
+    stratum = c("A", "B"),
+    N = as.numeric(tapply(psu$N, psu$stratum, sum)[c("A", "B")]),
+    take_2 = 4,
+    cost_1 = 10,
+    cost_2 = 1
+  )
+  measures <- data.frame(
+    stratum = c("A", "B"),
+    name = "y",
+    p = c(0.3, 0.4),
+    icc_1 = 0.1
+  )
   targets <- data.frame(name = "y", cv = 0.15)
   fit <- n_alloc_joint(frame, measures = measures, targets = targets, psu = psu)
-  ev <- .psu_setup(frame, .check_psu_table(psu, frame, measures), measures,
-                   targets)
-  menu <- .psu_menu_round(.psu_menu_new(ev), ev, list(price = 1, mu = 0),
-                          c(Inf, Inf))
+  ev <- .psu_setup(
+    frame,
+    .check_psu_table(psu, frame, measures),
+    measures,
+    targets
+  )
+  menu <- .psu_menu_round(
+    .psu_menu_new(ev),
+    ev,
+    list(price = 1, mu = 0),
+    c(Inf, Inf)
+  )
   grid <- expand.grid(lapply(menu, function(m) seq_len(nrow(m$states))))
   cost <- menu[[1]]$states$cost[grid[[1]]] + menu[[2]]$states$cost[grid[[2]]]
   load <- menu[[1]]$C[grid[[1]], 1] + menu[[2]]$C[grid[[2]], 1]

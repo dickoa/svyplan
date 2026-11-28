@@ -9,7 +9,7 @@ test_that("n_mean MOE mode", {
 
 test_that("n_mean CV mode", {
   result <- n_mean(var = 100, mu = 50, cv = 0.05)
-  CVpop <- sqrt(100) / 50  # 0.2
+  CVpop <- sqrt(100) / 50 # 0.2
   expected <- CVpop^2 / (0.05^2 + CVpop^2 / Inf)
   expect_equal(result$n, expected, tolerance = 1e-6)
 })
@@ -91,29 +91,50 @@ test_that("deff multiplies the SRS variance at the actual net n (finite N)", {
 
 test_that("a CV target is planned on the magnitude of the mean", {
   # the formula uses mu^2, so the sign cannot matter
-  expect_equal(n_mean(sd = 10, mu = -20, cv = 0.1)$n,
-               n_mean(sd = 10, mu = 20, cv = 0.1)$n)
-  expect_equal(prec_mean(sd = 10, mu = -20, n = 100)$cv,
-               prec_mean(sd = 10, mu = 20, n = 100)$cv)
+  expect_equal(
+    n_mean(sd = 10, mu = -20, cv = 0.1)$n,
+    n_mean(sd = 10, mu = 20, cv = 0.1)$n
+  )
+  expect_equal(
+    prec_mean(sd = 10, mu = -20, n = 100)$cv,
+    prec_mean(sd = 10, mu = 20, n = 100)$cv
+  )
   expect_gt(prec_mean(sd = 10, mu = -20, n = 100)$cv, 0)
 
   # zero is the value with no relative scale
-  expect_error(n_mean(sd = 10, mu = 0, cv = 0.1), "'cv' is undefined at 'mu' = 0")
+  expect_error(
+    n_mean(sd = 10, mu = 0, cv = 0.1),
+    "'cv' is undefined at 'mu' = 0"
+  )
   expect_true(is.na(prec_mean(sd = 10, mu = 0, n = 100)$cv))
 
   # and the frame paths agree with the scalar ones
-  frame <- data.frame(stratum = c("A", "B"), N = c(100, 100), sd = c(1, 2),
-                      mean = c(-10, -20))
+  frame <- data.frame(
+    stratum = c("A", "B"),
+    N = c(100, 100),
+    sd = c(1, 2),
+    mean = c(-10, -20)
+  )
   flipped <- transform(frame, mean = c(10, 20))
-  expect_equal(n_alloc(frame, n = 100, alloc = "neyman")$cv,
-               n_alloc(flipped, n = 100, alloc = "neyman")$cv)
+  expect_equal(
+    n_alloc(frame, n = 100, alloc = "neyman")$cv,
+    n_alloc(flipped, n = 100, alloc = "neyman")$cv
+  )
 
-  two_phase <- data.frame(stratum = c("A", "B"), N = c(600, 400),
-                          sd = c(10, 20), mean = c(-50, -70), unit_cost = 1)
+  two_phase <- data.frame(
+    stratum = c("A", "B"),
+    N = c(600, 400),
+    sd = c(10, 20),
+    mean = c(-50, -70),
+    unit_cost = 1
+  )
   expect_equal(
     n_twophase(two_phase, phase1_cost = 1, budget = 5000)$cv,
-    n_twophase(transform(two_phase, mean = c(50, 70)),
-               phase1_cost = 1, budget = 5000)$cv
+    n_twophase(
+      transform(two_phase, mean = c(50, 70)),
+      phase1_cost = 1,
+      budget = 5000
+    )$cv
   )
 })
 
@@ -125,8 +146,11 @@ test_that("a tiny target gives the census rather than a size that misses it", {
   }
   fit <- n_mean(var = 4, moe = 1e-3, N = 1000, deff = 2)
   expect_lt(fit$n, 1000)
-  expect_equal(prec_mean(var = 4, n = fit$n, N = 1000, deff = 2)$moe, 1e-3,
-               tolerance = 1e-8)
+  expect_equal(
+    prec_mean(var = 4, n = fit$n, N = 1000, deff = 2)$moe,
+    1e-3,
+    tolerance = 1e-8
+  )
 })
 
 ## A zero mean serves an absolute target
@@ -143,10 +167,14 @@ test_that("a zero mean is accepted with an absolute target, its relative measure
   expect_true(is.na(p$cv))
   expect_true(is.na(p$rmoe))
   expect_true(is.na(prec_mean(zero)$cv))
-  expect_error(n_mean(var = 4, mu = 0, cv = 0.1),
-               "'cv' is undefined at 'mu' = 0")
-  expect_error(n_mean(var = 4, mu = 0, rmoe = 0.1),
-               "'rmoe' is undefined at 'mu' = 0")
+  expect_error(
+    n_mean(var = 4, mu = 0, cv = 0.1),
+    "'cv' is undefined at 'mu' = 0"
+  )
+  expect_error(
+    n_mean(var = 4, mu = 0, rmoe = 0.1),
+    "'rmoe' is undefined at 'mu' = 0"
+  )
 })
 
 test_that("pooled and change results give NA, not Inf, at a zero level", {
@@ -164,16 +192,18 @@ test_that("pooled and change results give NA, not Inf, at a zero level", {
 })
 
 test_that("n_multi takes a zero mean on a moe row and refuses it on a cv row", {
-  m <- n_multi(data.frame(name = c("a", "b"), var = 4, mean = c(0, 5),
-                          moe = 1))
+  m <- n_multi(data.frame(name = c("a", "b"), var = 4, mean = c(0, 5), moe = 1))
   expect_equal(m$detail$.n[1], n_mean(var = 4, moe = 1)$n)
   expect_true(is.na(m$detail$.cv_achieved[1]))
-  expect_error(n_multi(data.frame(var = 4, mean = 0, cv = 0.1)),
-               "must be non-zero on a row with a 'cv' target")
   expect_error(
-    n_cluster(data.frame(var = 4, mean = 0, moe = 1,
-                                      icc_1 = 0.05),
-              stage_cost = c(500, 50)),
+    n_multi(data.frame(var = 4, mean = 0, cv = 0.1)),
+    "must be non-zero on a row with a 'cv' target"
+  )
+  expect_error(
+    n_cluster(
+      data.frame(var = 4, mean = 0, moe = 1, icc_1 = 0.05),
+      stage_cost = c(500, 50)
+    ),
     "multistage mode"
   )
 })

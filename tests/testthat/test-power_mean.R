@@ -1,5 +1,8 @@
 test_that("power_mean solve-n matches the closed-form starting value", {
-  icc <- 5; var <- 100; power <- 0.80; alpha <- 0.05
+  icc <- 5
+  var <- 100
+  power <- 0.80
+  alpha <- 0.05
   z_a <- qnorm(1 - alpha / 2)
   z_b <- qnorm(power)
   V <- 2 * var
@@ -15,7 +18,10 @@ test_that("power_mean solve-n matches the closed-form starting value", {
 })
 
 test_that("power_mean solve-power matches formula", {
-  icc <- 5; var <- 100; n <- 200; alpha <- 0.05
+  icc <- 5
+  var <- 100
+  n <- 200
+  alpha <- 0.05
   z_a <- qnorm(1 - alpha / 2)
   V <- 2 * var
   se <- sqrt(V / n)
@@ -27,7 +33,10 @@ test_that("power_mean solve-power matches formula", {
 })
 
 test_that("power_mean solve-mde matches the closed-form starting value", {
-  var <- 100; n <- 500; power <- 0.80; alpha <- 0.05
+  var <- 100
+  n <- 500
+  power <- 0.80
+  alpha <- 0.05
   z_a <- qnorm(1 - alpha / 2)
   z_b <- qnorm(power)
   V <- 2 * var
@@ -140,41 +149,78 @@ test_that("round-trip with unequal var", {
 })
 
 test_that("overlap + unequal n increases power", {
-  pw0 <- power_mean(effect = 5, var = c(100, 200), n = c(100, 200), power = NULL)
-  pw_ov <- power_mean(effect = 5, var = c(100, 200), n = c(100, 200),
-                       power = NULL, overlap = 0.3, overlap_cor = 0.7)
+  pw0 <- power_mean(
+    effect = 5,
+    var = c(100, 200),
+    n = c(100, 200),
+    power = NULL
+  )
+  pw_ov <- power_mean(
+    effect = 5,
+    var = c(100, 200),
+    n = c(100, 200),
+    power = NULL,
+    overlap = 0.3,
+    overlap_cor = 0.7
+  )
   expect_true(pw_ov$power > pw0$power)
 })
 
 test_that("overlap + ratio reduces n", {
   res0 <- power_mean(effect = 5, var = 100, ratio = 2)
-  res_ov <- power_mean(effect = 5, var = 100, ratio = 2,
-                        overlap = 0.4, overlap_cor = 0.5)
+  res_ov <- power_mean(
+    effect = 5,
+    var = 100,
+    ratio = 2,
+    overlap = 0.4,
+    overlap_cor = 0.5
+  )
   expect_true(res_ov$n[2] < res0$n[2])
 })
 
 test_that("overlap exceeds 1/ratio errors", {
   expect_error(
-    power_mean(effect = 5, var = 100, ratio = 2, overlap = 0.6, overlap_cor = 0.5),
+    power_mean(
+      effect = 5,
+      var = 100,
+      ratio = 2,
+      overlap = 0.6,
+      overlap_cor = 0.5
+    ),
     "overlap.*must be.*1/ratio"
   )
 })
 
 test_that("overlap exceeds n[2]/n[1] errors", {
   expect_error(
-    power_mean(effect = 5, var = 100, n = c(100, 50), power = NULL,
-               overlap = 0.6, overlap_cor = 0.5),
+    power_mean(
+      effect = 5,
+      var = 100,
+      n = c(100, 50),
+      power = NULL,
+      overlap = 0.6,
+      overlap_cor = 0.5
+    ),
     "overlap.*must be.*n\\[2\\]/n\\[1\\]"
   )
 })
 
 test_that("Valliant Example 4.6", {
-  res <- power_mean(effect = 5, var = 200, power = 0.80,
-                     alternative = "one.sided")
+  res <- power_mean(
+    effect = 5,
+    var = 200,
+    power = 0.80,
+    alternative = "one.sided"
+  )
   expect_equal(ceiling(res$n), 99L, tolerance = 1)
 
-  res_deff <- power_mean(effect = 5, var = 200, power = 0.80,
-                          alternative = "one.sided", deff = 1.6)
+  res_deff <- power_mean(
+    effect = 5,
+    var = 200,
+    power = 0.80,
+    alternative = "one.sided",
+    deff = 1.6
+  )
   expect_equal(ceiling(res_deff$n), 159L, tolerance = 2)
 })
 
@@ -204,8 +250,13 @@ test_that("ratio solve-n respects finite scalar N bounds", {
 })
 
 test_that("ratio solve-n respects length-2 N bounds", {
-  res <- power_mean(effect = 8, var = 100, power = 0.80,
-                    ratio = 2, N = c(80, 120))
+  res <- power_mean(
+    effect = 8,
+    var = 100,
+    power = 0.80,
+    ratio = 2,
+    N = c(80, 120)
+  )
   expect_equal(length(res$n), 2L)
   expect_lte(res$n[1], 80)
   expect_lte(res$n[2], 120)
@@ -219,28 +270,52 @@ test_that("power_mean errors when target is unattainable under finite N", {
 })
 
 test_that("finite N ratio solve-n round-trips to target power", {
-  res_n <- power_mean(effect = 5, var = 100, power = 0.80,
-                      ratio = 2, N = 2000)
-  res_pw <- power_mean(effect = 5, var = 100, n = res_n$n,
-                       power = NULL, N = 2000)
+  res_n <- power_mean(effect = 5, var = 100, power = 0.80, ratio = 2, N = 2000)
+  res_pw <- power_mean(
+    effect = 5,
+    var = 100,
+    n = res_n$n,
+    power = NULL,
+    N = 2000
+  )
   expect_equal(res_pw$power, 0.80, tolerance = 1e-4)
 })
 
 test_that("finite vector N solve-n round-trips to target power", {
-  res_n <- power_mean(effect = 3, var = c(120, 80), power = 0.80,
-                      ratio = 1.5, N = c(3000, 1500))
-  res_pw <- power_mean(effect = 3, var = c(120, 80), n = res_n$n,
-                       power = NULL, N = c(3000, 1500))
+  res_n <- power_mean(
+    effect = 3,
+    var = c(120, 80),
+    power = 0.80,
+    ratio = 1.5,
+    N = c(3000, 1500)
+  )
+  res_pw <- power_mean(
+    effect = 3,
+    var = c(120, 80),
+    n = res_n$n,
+    power = NULL,
+    N = c(3000, 1500)
+  )
   expect_equal(res_pw$power, 0.80, tolerance = 1e-4)
 })
 
 test_that("power_mean handles full and partial censuses componentwise", {
-  res <- power_mean(effect = 5, var = 100, n = c(400, 400),
-                    power = NULL, N = 400)
+  res <- power_mean(
+    effect = 5,
+    var = 100,
+    n = c(400, 400),
+    power = NULL,
+    N = 400
+  )
   expect_equal(res$power, 1)
 
-  partial <- power_mean(effect = 0.1, var = 1, n = c(100, 10),
-                        power = NULL, N = c(100, 100))
+  partial <- power_mean(
+    effect = 0.1,
+    var = 1,
+    n = c(100, 10),
+    power = NULL,
+    N = c(100, 100)
+  )
   se <- sqrt((1 - 10 / 100) / 10)
   expected <- pnorm(0.1 / se - qnorm(0.975)) +
     pnorm(-0.1 / se - qnorm(0.975))
@@ -259,11 +334,22 @@ test_that("the overlap covariance carries one 1/N, not sample 2's correction", {
   za <- qnorm(0.975)
   for (rho in c(0.3, 0.7, 1)) {
     for (ov in c(0.25, 0.6)) {
-      v <- c(4, 9); nn <- c(50, 40); NN <- 500
-      exact <- v[1] * (1 / nn[1] - 1 / NN) + v[2] * (1 / nn[2] - 1 / NN) -
+      v <- c(4, 9)
+      nn <- c(50, 40)
+      NN <- 500
+      exact <- v[1] *
+        (1 / nn[1] - 1 / NN) +
+        v[2] * (1 / nn[2] - 1 / NN) -
         2 * rho * sqrt(v[1] * v[2]) * (ov / nn[2] - 1 / NN)
-      got <- power_mean(var = v, effect = 1, n = nn, power = NULL, N = NN,
-                        overlap = ov, overlap_cor = rho)
+      got <- power_mean(
+        var = v,
+        effect = 1,
+        n = nn,
+        power = NULL,
+        N = NN,
+        overlap = ov,
+        overlap_cor = rho
+      )
       se <- 1 / (qnorm(got$power - pnorm(-1 / sqrt(exact) - za)) + za)
       expect_equal(se^2, exact, tolerance = 1e-7)
     }
@@ -272,22 +358,39 @@ test_that("the overlap covariance carries one 1/N, not sample 2's correction", {
 
 test_that("a perfectly correlated full-overlap difference is free of N", {
   # the population terms cancel: V = 2 S^2 (1 - overlap) / n at rho = 1
-  n <- 40; S2 <- 1; effect <- 0.2; overlap <- 0.5
+  n <- 40
+  S2 <- 1
+  effect <- 0.2
+  overlap <- 0.5
   za <- qnorm(0.975)
   V <- 2 * S2 * (1 - overlap) / n
   reference <- pnorm(abs(effect) / sqrt(V) - za) +
     pnorm(-abs(effect) / sqrt(V) - za)
   for (N in c(100, 1000, Inf)) {
-    got <- power_mean(var = S2, effect = effect, n = n, power = NULL, N = N,
-                      overlap = overlap, overlap_cor = 1)
+    got <- power_mean(
+      var = S2,
+      effect = effect,
+      n = n,
+      power = NULL,
+      N = N,
+      overlap = overlap,
+      overlap_cor = 1
+    )
     expect_equal(got$power, reference, tolerance = 1e-9)
   }
 })
 
 test_that("overlapping samples must come from one population", {
   expect_error(
-    power_mean(var = 1, effect = 1, n = 40, power = NULL, N = c(100, 200),
-               overlap = 0.5, overlap_cor = 1),
+    power_mean(
+      var = 1,
+      effect = 1,
+      n = 40,
+      power = NULL,
+      N = c(100, 200),
+      overlap = 0.5,
+      overlap_cor = 1
+    ),
     "one population"
   )
   # without overlap the two groups may be different populations
@@ -304,13 +407,25 @@ test_that("sizing a change with no variance is refused, its power is one", {
     "no sampling variance at any size"
   )
   expect_error(
-    power_did(treat = c(10, 12), control = c(10, 10.5), outcome = "mean",
-              var = 100, overlap = 1, overlap_cor = 1),
+    power_did(
+      treat = c(10, 12),
+      control = c(10, 10.5),
+      outcome = "mean",
+      var = 100,
+      overlap = 1,
+      overlap_cor = 1
+    ),
     "no sampling variance at any size"
   )
   expect_equal(
-    power_mean(var = 100, effect = 2, overlap = 1, overlap_cor = 1, n = 50,
-               power = NULL)$power,
+    power_mean(
+      var = 100,
+      effect = 2,
+      overlap = 1,
+      overlap_cor = 1,
+      n = 50,
+      power = NULL
+    )$power,
     1
   )
 })

@@ -26,6 +26,7 @@ n_change(var = NULL, ...)
   deff = 1,
   resp_rate = 1,
   eligibility_rate = 1,
+  eligible_per_unit = 1,
   ratio = 1,
   overlap = 0,
   overlap_cor = 0,
@@ -112,6 +113,14 @@ found occupied, in (0, 1]. Default 1. It applies to both occasions, and
 with a finite \code{N} the population in scope is \code{N * eligibility_rate}. See
 the nonresponse section of \link{svyplan-package}.}
 
+\item{eligible_per_unit}{Eligible units per sampled unit, a positive
+number, default 1, such as women aged 15 to 49 per household, and it can
+exceed 1. It applies to both occasions. \code{n} and \code{N} stay in sampled
+units, while the precision is computed on the eligible respondents out
+of \code{N * eligibility_rate * eligible_per_unit} eligible units. Above 1,
+\code{deff} must carry the correlation among the eligible units of one
+sampled unit. See the section on eligible units in \code{\link[=n_prop]{n_prop()}}.}
+
 \item{ratio}{Size of the first occasion relative to the second, so
 \code{ratio = 2} sizes a large baseline against a smaller follow-up. Default
 1, equal occasions, which returns a single size. Because \code{overlap} is
@@ -141,7 +150,7 @@ ratio of totals.}
 for a fixed count drawn with the rest of each occasion's sample, or
 \code{"independent"} for a retained panel topped up on each occasion by a
 fresh sample drawn independently of it from the whole frame. See
-\code{\link[=prec_change]{prec_change()}} for the variance under each.}
+\link{overlap_model} for the variance under each.}
 
 \item{df}{Degrees of freedom of the variance estimator the planned design
 will have, typically sampled PSUs minus strata, and available from
@@ -170,7 +179,10 @@ size, the same values \code{\link[=prec_change]{prec_change()}} reports for the 
 \code{cv}, or \code{rmoe} was the target. Dispersion is always stored as \code{var},
 a pair, and \code{p} is kept as well when the proportion scale was used.
 A ratio keeps \code{r}, its three moments and the \code{unit_relvar} of each
-occasion, \code{var} then being the variance of its linearized variable.}
+occasion, \code{var} then being the variance of its linearized variable.
+\code{overlap_share} is the variance at \code{n} as a share of the variance of
+two independent samples of that size, finite-population terms
+included.}
 }
 }
 \description{
@@ -193,6 +205,10 @@ occasions is \code{\link[=n_pooled]{n_pooled()}}, which overlap works against, b
 covariance it induces is subtracted in a difference and added in a sum. A
 design serving more than one of the three takes the largest of the three
 requirements, since none dominates.
+
+The estimate of change is the difference of the two occasion estimates,
+each from its own occasion's sample. Composite estimators, which also
+carry forward an earlier occasion's estimate, are out of scope.
 
 The change variance is \eqn{A/n_2 + B} in the net second-occasion size,
 where
@@ -243,22 +259,26 @@ cross-occasion correlations of the two components where those are known.
 At positive overlap, the two responding samples must fit their shared
 finite population. A target whose required sizes violate
 \code{n1_net + n2_net - overlap * n1_net <= N} is unattainable at the stated
-overlap, even if each individual sample fits, and so is one whose whole
-size \code{ceiling(n)} breaks the bound. Increase overlap or relax the
-precision target. See \code{\link[=prec_change]{prec_change()}} for the variance and bound.
+overlap, even if each individual sample fits. The whole sizes are the
+smallest whole pair that reaches the target and fits the frame, which
+can sit below the rounded-up sizes, and a target no such pair reaches
+is unattainable too. Increase overlap or relax the precision target.
+See \code{\link[=prec_change]{prec_change()}} for the variance and bound.
 
 Two boundaries are worth knowing before reading a result. Full overlap
 with unit correlation at equal sizes and variances leaves the change with
 no sampling variance at all, since the same units are measured twice, so no
 size is identified and the function says so rather than returning zero.
 
-At a finite \code{N} with equal occasions and full response, the requirement
-rises toward \code{N} but never past it, because two censuses of one
-population measure the change exactly. Every target is attainable there,
-and a demanding one simply returns a near-census. Unequal occasions or a
-response rate below 1 remove that guarantee, since the size released is
-then larger than the sample carrying the precision, and a target beyond
-reach is reported as unattainable.
+At a finite \code{N} with equal occasions and full response, at zero or full
+overlap, the requirement rises toward \code{N} but never past it, because two
+censuses of one population measure the change exactly. Every target is
+attainable there, and a demanding one simply returns a near-census.
+Between the two, the union of the samples, \code{(2 - overlap) * n}, must
+still fit in \code{N}, so a demanding target can be unattainable. Unequal
+occasions or a response rate below 1 remove the guarantee at any
+overlap, since the size released is then larger than the sample carrying
+the precision, and a target beyond reach is reported as unattainable.
 }
 
 \subsection{Sizing for a change, a level, or an average}{
@@ -325,6 +345,7 @@ Other repeated survey functions:
 \code{\link[=design_schedule]{design_schedule()}},
 \code{\link[=n_panel]{n_panel()}},
 \code{\link[=n_pooled]{n_pooled()}},
+\code{\link{overlap_model}},
 \code{\link[=prec_change]{prec_change()}},
 \code{\link[=prec_panel]{prec_panel()}},
 \code{\link[=prec_pooled]{prec_pooled()}}

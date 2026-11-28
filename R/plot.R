@@ -89,14 +89,10 @@ NULL
 plot.svyplan_strata <- function(x, ...) {
   strata <- x$strata
   if (!is.null(strata$lower) && !is.null(strata$upper)) {
-    labels <- paste0(
-      "[",
-      signif(strata$lower, 3),
-      ", ",
-      signif(strata$upper, 3),
-      ")"
+    labels <- .strata_interval_labels(
+      c(strata$lower[1L], strata$upper),
+      !is.null(x$params$take_all_above)
     )
-    labels[length(labels)] <- sub("\\)$", "]", labels[length(labels)])
   } else {
     labels <- paste0("H", strata$stratum)
   }
@@ -138,11 +134,11 @@ plot.svyplan_power <- function(x, npoints = 101L, ...) {
       call. = FALSE
     )
   }
-  n_lo <- max(10, x$n * 0.1)
-  n_hi <- x$n * 3
+  n_lo <- min(x$n, max(10, x$n * 0.1))
+  n_hi <- .power_curve_reach(x, max(x$n, n_lo), x$n * 3)
   n_seq <- seq(n_lo, n_hi, length.out = npoints)
 
-  pw_seq <- .power_curve_grid(x, n_seq)
+  pw_seq <- .power_curve_quiet(x, n_seq)
 
   type_label <- switch(
     x$type,
@@ -215,20 +211,27 @@ plot.svyplan_alloc_joint <- function(x, npoints = 25L, newdata = NULL, ...) {
   }
   .check_npoints(npoints)
 
-  if (is.null(newdata)) newdata <- data.frame(budget = .budget_grid(x, npoints))
+  if (is.null(newdata)) {
+    newdata <- data.frame(budget = .budget_grid(x, npoints))
+  }
   fr <- predict(x, newdata)
   fr <- fr[!is.na(fr$.feasible) & fr$.feasible, , drop = FALSE]
   if (nrow(fr) < 2L) {
-    stop("too few feasible budgets to draw a frontier; supply 'newdata'",
-         call. = FALSE)
+    stop(
+      "too few feasible budgets to draw a frontier; supply 'newdata'",
+      call. = FALSE
+    )
   }
 
   defaults <- list(
     type = "l",
     xlab = "Cost",
     ylab = if (identical(x$params$objective_rule, "worst")) {
-      if (all(x$objective$priority == 1)) "Largest cv" else
+      if (all(x$objective$priority == 1)) {
+        "Largest cv"
+      } else {
         "Worst weighted cv"
+      }
     } else {
       "Objective cv"
     },
@@ -409,17 +412,27 @@ plot.svyplan_alloc_joint <- function(x, npoints = 25L, newdata = NULL, ...) {
 #'      label = "visit", main = "1-1-1-1-1-1 rotating panel: immediate start")
 #'
 #' @export
-plot.svyplan_rotation <- function(x, start = c("gradual", "immediate"),
-                                  horizon = NULL, panel_plan = NULL,
-                                  label = "wave", fill = "none", col = NULL,
-                                  rows = c("panel", "rotation_group"),
-                                  period_labels = NULL, marker = TRUE,
-                                  main = NULL, ...) {
+plot.svyplan_rotation <- function(
+  x,
+  start = c("gradual", "immediate"),
+  horizon = NULL,
+  panel_plan = NULL,
+  label = "wave",
+  fill = "none",
+  col = NULL,
+  rows = c("panel", "rotation_group"),
+  period_labels = NULL,
+  marker = TRUE,
+  main = NULL,
+  ...
+) {
   .check_unused_dots(...)
   rows <- match.arg(rows)
   cells <- as.data.frame(
-    x, start = if (missing(start)) NULL else start,
-    horizon = horizon, panel_plan = panel_plan
+    x,
+    start = if (missing(start)) NULL else start,
+    horizon = horizon,
+    panel_plan = panel_plan
   )
   w <- as.double(x)
   horizon <- attr(cells, "horizon", exact = TRUE)
@@ -447,25 +460,44 @@ plot.svyplan_rotation <- function(x, start = c("gradual", "immediate"),
   }
 
   key <- .chart_needs_legend(fill_col, fill, label)
-  op <- par(mar = c(2.6, max(6.5, 0.55 * max(nchar(row_labels)) + 1.5),
-                    4.2, 1.2))
+  op <- par(
+    mar = c(2.6, max(6.5, 0.55 * max(nchar(row_labels)) + 1.5), 4.2, 1.2)
+  )
   on.exit(par(op), add = TRUE)
   plot.new()
-  plot.window(xlim = c(0.5, horizon + 0.5),
-              ylim = c(if (key) -2.1 else -1.2, n_row + 0.5))
+  plot.window(
+    xlim = c(0.5, horizon + 0.5),
+    ylim = c(if (key) -2.1 else -1.2, n_row + 0.5)
+  )
 
   y <- n_row - row_id + 1
   share <- cells$take / max(w)
-  rect(cells$period - 0.42, y - 0.32, cells$period + 0.42, y + 0.32,
-       col = mapply(adjustcolor, as.vector(fill_col),
-                    alpha.f = 0.35 + 0.65 * share, USE.NAMES = FALSE),
-       border = "grey35")
+  rect(
+    cells$period - 0.42,
+    y - 0.32,
+    cells$period + 0.42,
+    y + 0.32,
+    col = mapply(
+      adjustcolor,
+      as.vector(fill_col),
+      alpha.f = 0.35 + 0.65 * share,
+      USE.NAMES = FALSE
+    ),
+    border = "grey35"
+  )
   if (key) {
     leg <- attr(fill_col, "legend", exact = TRUE)
     legend(
-      x = (horizon + 1) / 2, y = -1.55, xjust = 0.5, yjust = 0.5,
-      legend = format(leg$values, trim = TRUE), fill = leg$col,
-      horiz = TRUE, bty = "n", cex = 0.75, border = "grey35",
+      x = (horizon + 1) / 2,
+      y = -1.55,
+      xjust = 0.5,
+      yjust = 0.5,
+      legend = format(leg$values, trim = TRUE),
+      fill = leg$col,
+      horiz = TRUE,
+      bty = "n",
+      cex = 0.75,
+      border = "grey35",
       title = if (is.character(fill)) fill else NULL
     )
   }
@@ -476,9 +508,13 @@ plot.svyplan_rotation <- function(x, start = c("gradual", "immediate"),
     }
   }
 
-  in_sample <- vapply(seq_len(horizon), function(t) {
-    sum(cells$take[cells$period == t])
-  }, numeric(1L))
+  in_sample <- vapply(
+    seq_len(horizon),
+    function(t) {
+      sum(cells$take[cells$period == t])
+    },
+    numeric(1L)
+  )
   totals <- if (is.null(entrants)) {
     .drop_trailing_zeros(in_sample)
   } else {
@@ -486,18 +522,37 @@ plot.svyplan_rotation <- function(x, start = c("gradual", "immediate"),
   }
   text(seq_len(horizon), -0.25, totals, cex = 0.75, col = "grey25")
 
-  axis(2, at = c(n_row:1, -0.25), labels = c(row_labels, "Total"),
-       las = 1, tick = FALSE, line = -0.6, cex.axis = 0.8)
-  axis(3, at = seq_len(horizon), labels = axis_labels,
-       tick = FALSE, line = -0.9, cex.axis = 0.8)
+  axis(
+    2,
+    at = c(n_row:1, -0.25),
+    labels = c(row_labels, "Total"),
+    las = 1,
+    tick = FALSE,
+    line = -0.6,
+    cex.axis = 0.8
+  )
+  axis(
+    3,
+    at = seq_len(horizon),
+    labels = axis_labels,
+    tick = FALSE,
+    line = -0.9,
+    cex.axis = 0.8
+  )
   mtext("Period", side = 3, line = 0.9, cex = 0.9)
   title(main = main, line = 2.4)
 
   full <- attr(cells, "full_sample_from", exact = TRUE)
   if (marker && horizon >= full) {
     abline(v = full - 0.5, lty = 3, col = "grey55")
-    text(max(full - 0.35, 0.6), -0.95, "full sample from here", adj = 0,
-         cex = 0.7, col = "grey40")
+    text(
+      max(full - 0.35, 0.6),
+      -0.95,
+      "full sample from here",
+      adj = 0,
+      cex = 0.7,
+      col = "grey40"
+    )
   }
 
   invisible(x)
@@ -530,8 +585,20 @@ plot.svyplan_rotation <- function(x, start = c("gradual", "immediate"),
 #' @export
 plot.svyplan_overlap <- function(x, ...) {
   passed <- names(match.call(expand.dots = FALSE)$...)
-  chart <- intersect(passed, c("type", "start", "horizon", "panel_plan", "label",
-                               "fill", "rows", "period_labels", "marker"))
+  chart <- intersect(
+    passed,
+    c(
+      "type",
+      "start",
+      "horizon",
+      "panel_plan",
+      "label",
+      "fill",
+      "rows",
+      "period_labels",
+      "marker"
+    )
+  )
   if (length(chart) > 0L) {
     stop(
       sprintf(
@@ -550,8 +617,10 @@ plot.svyplan_overlap <- function(x, ...) {
     } else {
       "Issued-sample overlap"
     },
-    main = sprintf("Overlap by lag (%s)",
-                   .fmt_rotation(as.double(.overlap_rotation(x))))
+    main = sprintf(
+      "Overlap by lag (%s)",
+      .fmt_rotation(as.double(.overlap_rotation(x)))
+    )
   )
   args <- modifyList(defaults, list(...))
   do.call(
@@ -573,11 +642,8 @@ plot.svyplan_overlap <- function(x, ...) {
 
 #' The cohorts of a start, in Lynn's Figure 5 order
 #'
-#' The one construction the chart, [n_panel()] and [design_schedule()] read.
-#' A gradual start is one cohort a period. An immediate one adds, at the
-#' first period, a panel covering each stage of the life with the rest of
-#' the life from it, the one-period tail first. A panel whose rest of life
-#' starts out of sample is held and first interviewed later.
+#' It is the one construction the chart, [n_panel()] and [design_schedule()]
+#' read.
 #' @keywords internal
 #' @noRd
 .rotation_cohorts <- function(w, start, horizon) {
@@ -664,7 +730,8 @@ plot.svyplan_overlap <- function(x, ...) {
       stop(
         sprintf(
           "'label' returned %d values for %d cells. A label function must return one per row of the cell table",
-          length(out), nrow(cells)
+          length(out),
+          nrow(cells)
         ),
         call. = FALSE
       )
@@ -699,8 +766,12 @@ plot.svyplan_overlap <- function(x, ...) {
   }
   key <- if (is.function(fill)) {
     fill(cells)
-  } else if (is.character(fill) && length(fill) == 1L && !is.na(fill) &&
-             fill %in% names(cells)) {
+  } else if (
+    is.character(fill) &&
+      length(fill) == 1L &&
+      !is.na(fill) &&
+      fill %in% names(cells)
+  ) {
     cells[[fill]]
   } else {
     stop(.chart_arg_message("fill", "\"none\""), call. = FALSE)
@@ -709,7 +780,8 @@ plot.svyplan_overlap <- function(x, ...) {
     stop(
       sprintf(
         "'fill' returned %d values for %d cells. A fill function must return one per row of the cell table",
-        length(key), nrow(cells)
+        length(key),
+        nrow(cells)
       ),
       call. = FALSE
     )
@@ -718,8 +790,11 @@ plot.svyplan_overlap <- function(x, ...) {
   col <- col %||% hcl.colors(length(values), "Set 2")
   if (length(col) < length(values)) {
     stop(
-      sprintf("'col' gives %d colors for %d fill values", length(col),
-              length(values)),
+      sprintf(
+        "'col' gives %d colors for %d fill values",
+        length(col),
+        length(values)
+      ),
       call. = FALSE
     )
   }
@@ -745,7 +820,8 @@ plot.svyplan_overlap <- function(x, ...) {
 .chart_arg_message <- function(arg, presets) {
   sprintf(
     "'%s' must be %s, a column of the cell table (period, panel, entry, startup, rotation_group, wave, visit, life_stage, take) or a function of it",
-    arg, presets
+    arg,
+    presets
   )
 }
 
@@ -757,8 +833,11 @@ plot.svyplan_overlap <- function(x, ...) {
   }
   if (length(period_labels) != horizon) {
     stop(
-      sprintf("'period_labels' has %d labels for %d periods",
-              length(period_labels), horizon),
+      sprintf(
+        "'period_labels' has %d labels for %d periods",
+        length(period_labels),
+        horizon
+      ),
       call. = FALSE
     )
   }
@@ -772,10 +851,14 @@ plot.svyplan_overlap <- function(x, ...) {
 #' @keywords internal
 #' @noRd
 .chart_take <- function(panel_plan, w) {
-  if (is.null(panel_plan)) return(NULL)
+  if (is.null(panel_plan)) {
+    return(NULL)
+  }
   if (!inherits(panel_plan, "svyplan_panel")) {
-    stop("'panel_plan' must be an n_panel() or prec_panel() result",
-         call. = FALSE)
+    stop(
+      "'panel_plan' must be an n_panel() or prec_panel() result",
+      call. = FALSE
+    )
   }
   if (!identical(panel_plan$design, "rotating")) {
     stop(
@@ -788,14 +871,13 @@ plot.svyplan_overlap <- function(x, ...) {
     stop(
       sprintf(
         "'panel_plan' follows the rotation %s and the chart draws %s; they must describe the same design",
-        .fmt_rotation(rot), .fmt_rotation(as.numeric(w))
+        .fmt_rotation(rot),
+        .fmt_rotation(as.numeric(w))
       ),
       call. = FALSE
     )
   }
-  # print.svyplan_panel() issues whole units and reads the recruitment
-  # through .panel_recruit(); the chart has to agree with it, or the same
-  # object would report two entrant counts
+  # Must agree with print.svyplan_panel(), which issues whole units.
   .whole_count(.panel_recruit(panel_plan))
 }
 
@@ -803,9 +885,16 @@ plot.svyplan_overlap <- function(x, ...) {
 #' @keywords internal
 #' @noRd
 .whole_arg <- function(value, name, default) {
-  if (is.null(value)) return(as.integer(default))
-  if (!is.numeric(value) || length(value) != 1L || is.na(value) ||
-      value < 1 || value != trunc(value)) {
+  if (is.null(value)) {
+    return(as.integer(default))
+  }
+  if (
+    !is.numeric(value) ||
+      length(value) != 1L ||
+      is.na(value) ||
+      value < 1 ||
+      value != trunc(value)
+  ) {
     stop(sprintf("'%s' must be a whole number >= 1", name), call. = FALSE)
   }
   as.integer(value)
@@ -827,12 +916,17 @@ plot.svyplan_overlap <- function(x, ...) {
 #' @noRd
 .frontier_xy <- function(x, fr) {
   if (is.null(x$params$psu)) {
-    return(list(cost = fr$cost, cv = fr$cv,
-                fitted = c(x$params$achieved$cost, sqrt(x$objective_value))))
+    return(list(
+      cost = fr$cost,
+      cv = fr$cv,
+      fitted = c(x$params$achieved$cost, sqrt(x$objective_value))
+    ))
   }
-  list(cost = fr$cost_int, cv = fr$cv,
-       fitted = c(x$operational$cost,
-                  sqrt(x$operational$objective_value)))
+  list(
+    cost = fr$cost_int,
+    cv = fr$cv,
+    fitted = c(x$operational$cost, sqrt(x$operational$objective_value))
+  )
 }
 
 #' Title for the frontier plot
@@ -843,7 +937,9 @@ plot.svyplan_overlap <- function(x, ...) {
 #' @keywords internal
 #' @noRd
 .frontier_title <- function(objective) {
-  if (is.null(objective) || nrow(objective) == 0L) return("Budget frontier")
+  if (is.null(objective) || nrow(objective) == 0L) {
+    return("Budget frontier")
+  }
   if (nrow(objective) == 1L) {
     return(sprintf("Budget frontier for %s", objective$component[1L]))
   }
@@ -859,22 +955,35 @@ plot.svyplan_overlap <- function(x, ...) {
 #' @noRd
 .budget_grid <- function(x, npoints) {
   p <- x$params
-  targets <- if (is.null(p$targets) || nrow(p$targets) == 0L) NULL else
+  targets <- if (is.null(p$targets) || nrow(p$targets) == 0L) {
+    NULL
+  } else {
     p$targets
+  }
   lo <- NULL
   if (!is.null(targets)) {
     floor_fit <- tryCatch(
       n_alloc_joint.default(
-        frame = p$frame, measures = p$measures, targets = targets,
-        psu = p$psu, certainty_cutoff = p$certainty_cutoff,
-        n_psu_per_zone = p$n_psu_per_zone, control = p[["control"]],
-        unit_cost = p$unit_cost, alpha = p$alpha, deff = p$deff,
+        frame = p$frame,
+        measures = p$measures,
+        targets = targets,
+        psu = p$psu,
+        certainty_cutoff = p$certainty_cutoff,
+        n_psu_per_zone = p$n_psu_per_zone,
+        control = p[["control"]],
+        unit_cost = p$unit_cost,
+        alpha = p$alpha,
+        deff = p$deff,
         resp_rate = p$resp_rate,
         eligibility_rate = p[["eligibility_rate"]] %||% 1,
         eligible_per_unit = p$eligible_per_unit %||% 1,
-        df = p$df, min_n_stratum = p$min_n_stratum,
-        min_n_domain = p$min_n_domain, fpc = p$fpc %||% "unit",
-        take_2_min = p[["take_2_min"]], take_2_max = p[["take_2_max"]], take_2_step = p[["take_2_step"]]
+        df = p$df,
+        min_n_stratum = p$min_n_stratum,
+        min_n_domain = p$min_n_domain,
+        fpc = p$fpc %||% "unit",
+        take_2_min = p[["take_2_min"]],
+        take_2_max = p[["take_2_max"]],
+        take_2_step = p[["take_2_step"]]
       ),
       error = function(e) NULL
     )
@@ -885,14 +994,58 @@ plot.svyplan_overlap <- function(x, ...) {
     # the cheapest whole design meeting the floors, which a fractional
     # floor rounds up
     lo <- tryCatch(
-      .bethel_whole_targets(p$problem, .bethel_control(),
-                            .search_control(p[["control"]])$max_nodes)$cost,
-      error = function(e) sum(p$problem$cost * .bethel_floor_cheapest(p$problem))
+      .bethel_whole_targets(
+        p$problem,
+        .bethel_control(),
+        .search_control(p[["control"]])$max_nodes
+      )$cost,
+      error = function(e) {
+        sum(p$problem$cost * .bethel_floor_cheapest(p$problem))
+      }
     )
   }
   hi <- 2 * p$budget
-  if (is.null(lo) || !is.finite(lo) || lo >= hi) lo <- 0.5 * p$budget
+  if (is.null(lo) || !is.finite(lo) || lo >= hi) {
+    lo <- 0.5 * p$budget
+  }
   seq(lo, hi, length.out = as.integer(npoints))
+}
+
+#' The power grid, with each distinct warning raised once
+#' @keywords internal
+#' @noRd
+.power_curve_quiet <- function(x, n_seq) {
+  seen <- character(0L)
+  out <- withCallingHandlers(
+    .power_curve_grid(x, n_seq),
+    svyplan_did_effect_override = function(w) invokeRestart("muffleWarning"),
+    warning = function(w) {
+      seen <<- union(seen, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  for (m in seen) {
+    warning(m, call. = FALSE)
+  }
+  out
+}
+
+#' The largest size up to `hi` at which the power is still defined
+#'
+#' Beyond the population the solver refuses a size, so the curve stops at
+#' the last size it accepts.
+#' @keywords internal
+#' @noRd
+.power_curve_reach <- function(x, lo, hi) {
+  ok <- function(n) !is.na(suppressWarnings(.power_curve_grid(x, n)))
+  if (ok(hi) || !ok(lo)) {
+    return(hi)
+  }
+  for (i in seq_len(40L)) {
+    mid <- (lo + hi) / 2
+    if (ok(mid)) lo <- mid else hi <- mid
+  }
+  lo
 }
 
 #' @keywords internal
@@ -973,8 +1126,13 @@ plot.svyplan_overlap <- function(x, ...) {
 #' @keywords internal
 #' @noRd
 .check_npoints <- function(npoints) {
-  if (!is.numeric(npoints) || length(npoints) != 1L || is.na(npoints) ||
-      !is.finite(npoints) || npoints < 2) {
+  if (
+    !is.numeric(npoints) ||
+      length(npoints) != 1L ||
+      is.na(npoints) ||
+      !is.finite(npoints) ||
+      npoints < 2
+  ) {
     stop("'npoints' must be a single finite number >= 2", call. = FALSE)
   }
   invisible(TRUE)

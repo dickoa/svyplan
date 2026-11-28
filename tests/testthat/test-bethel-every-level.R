@@ -10,8 +10,20 @@
   measures <- data.frame(
     stratum = rep(frame$stratum, 2),
     name = rep(c("mcpr", "stunting"), each = 6),
-    p = c(0.25, 0.20, 0.30, 0.22, 0.28, 0.18,
-          0.20, 0.30, 0.25, 0.35, 0.22, 0.33)
+    p = c(
+      0.25,
+      0.20,
+      0.30,
+      0.22,
+      0.28,
+      0.18,
+      0.20,
+      0.30,
+      0.25,
+      0.35,
+      0.22,
+      0.33
+    )
   )
   every <- data.frame(
     name = c("mcpr", "mcpr", "mcpr", "stunting"),
@@ -20,10 +32,23 @@
   )
   full <- data.frame(
     name = c(rep("mcpr", 6), rep("stunting", 3)),
-    domain = c(".overall", rep("region", 3), rep("residence", 2),
-               rep("region", 3)),
-    level = c(NA, "North", "South", "East", "urban", "rural",
-              "North", "South", "East"),
+    domain = c(
+      ".overall",
+      rep("region", 3),
+      rep("residence", 2),
+      rep("region", 3)
+    ),
+    level = c(
+      NA,
+      "North",
+      "South",
+      "East",
+      "urban",
+      "rural",
+      "North",
+      "South",
+      "East"
+    ),
     cv = c(0.05, rep(0.10, 3), rep(0.08, 2), rep(0.12, 3))
   )
   list(frame = frame, measures = measures, every = every, full = full)
@@ -48,23 +73,34 @@ test_that("an every-level fit round-trips as the hand-built one does", {
   every <- n_alloc_joint(z$frame, measures = z$measures, targets = z$every)
   full <- n_alloc_joint(z$frame, measures = z$measures, targets = z$full)
 
-  expect_identical(prec_alloc_joint(every)$constraints$.achieved,
-                   prec_alloc_joint(full)$constraints$.achieved)
-  expect_identical(n_alloc_joint(prec_alloc_joint(every))$detail$n,
-                   n_alloc_joint(prec_alloc_joint(full))$detail$n)
+  expect_identical(
+    prec_alloc_joint(every)$constraints$.achieved,
+    prec_alloc_joint(full)$constraints$.achieved
+  )
+  expect_identical(
+    n_alloc_joint(prec_alloc_joint(every))$detail$n,
+    n_alloc_joint(prec_alloc_joint(full))$detail$n
+  )
 })
 
 test_that("an objective without a level column expands the same way", {
   z <- .every_level_fixture()
   short <- n_alloc_joint(
-    z$frame, measures = z$measures, targets = z$every[1, ],
+    z$frame,
+    measures = z$measures,
+    targets = z$every[1, ],
     objective = data.frame(name = "stunting", domain = "region"),
     budget = 4000
   )
   long <- n_alloc_joint(
-    z$frame, measures = z$measures, targets = z$every[1, ],
-    objective = data.frame(name = "stunting", domain = "region",
-                           level = c("North", "South", "East")),
+    z$frame,
+    measures = z$measures,
+    targets = z$every[1, ],
+    objective = data.frame(
+      name = "stunting",
+      domain = "region",
+      level = c("North", "South", "East")
+    ),
     budget = 4000
   )
   expect_identical(short$params$objective$level, c("North", "South", "East"))
@@ -76,8 +112,7 @@ test_that("a level column with a missing level on a domain row is refused", {
   z <- .every_level_fixture()
   mixed <- rbind(
     cbind(z$every[1:2, ], level = NA_character_),
-    data.frame(name = "stunting", domain = "region", cv = 0.12,
-               level = "North")
+    data.frame(name = "stunting", domain = "region", cv = 0.12, level = "North")
   )
   expect_error(
     n_alloc_joint(z$frame, measures = z$measures, targets = mixed),
@@ -85,9 +120,14 @@ test_that("a level column with a missing level on a domain row is refused", {
   )
   expect_error(
     n_alloc_joint(
-      z$frame, measures = z$measures, targets = z$every[1, ],
-      objective = data.frame(name = "stunting", domain = "region",
-                             level = NA_character_),
+      z$frame,
+      measures = z$measures,
+      targets = z$every[1, ],
+      objective = data.frame(
+        name = "stunting",
+        domain = "region",
+        level = NA_character_
+      ),
       budget = 4000
     ),
     "'objective\\$level' is missing for domain"
@@ -103,8 +143,11 @@ test_that("an expanded row cannot carry a single identifier", {
     "'targets\\$constraint' labels one row"
   )
   expect_error(
-    n_alloc_joint(z$frame, measures = z$measures,
-            targets = data.frame(name = "mcpr", level = "North", cv = 0.1)),
+    n_alloc_joint(
+      z$frame,
+      measures = z$measures,
+      targets = data.frame(name = "mcpr", level = "North", cv = 0.1)
+    ),
     "'targets\\$level' requires a 'domain' column"
   )
 })
@@ -127,7 +170,10 @@ test_that("an every-level row checks its domain column in the frame", {
 test_that("every-level targets read no absent column", {
   z <- .every_level_fixture()
   expect_no_warning(
-    n_alloc_joint(.strict_df(z$frame), measures = .strict_df(z$measures),
-            targets = .strict_df(z$every))
+    n_alloc_joint(
+      .strict_df(z$frame),
+      measures = .strict_df(z$measures),
+      targets = .strict_df(z$every)
+    )
   )
 })

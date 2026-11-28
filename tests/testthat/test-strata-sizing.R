@@ -8,8 +8,14 @@ fixture <- function() {
   pre <- svyplan:::.strata_precompute(sort(x))
   idx <- svyplan:::.bk_to_idx(sort(x), bk)
   st <- svyplan:::.strata_stats_from_prefix(pre, idx)
-  list(x = x, bk = bk, N_h = st$N_h, W_h = st$W_h, S_h = st$S_h,
-       mean_h = st$mean_h)
+  list(
+    x = x,
+    bk = bk,
+    N_h = st$N_h,
+    W_h = st$W_h,
+    S_h = st$S_h,
+    mean_h = st$mean_h
+  )
 }
 
 test_that("the analytic size matches a hand-written inversion", {
@@ -18,14 +24,28 @@ test_that("the analytic size matches a hand-written inversion", {
   for (alloc in c("proportional", "neyman", "optimal", "power")) {
     for (deff in c(1, 1.8)) {
       for (resp_rate in c(1, 0.85)) {
-        a_h <- svyplan:::.alloc_weights(alloc, 0.5, f$N_h, f$S_h,
-                                        rep(1, length(f$N_h)), mean_h = f$mean_h)
+        a_h <- svyplan:::.alloc_weights(
+          alloc,
+          0.5,
+          f$N_h,
+          f$S_h,
+          rep(1, length(f$N_h)),
+          mean_h = f$mean_h
+        )
         m_h <- pmin(rep(2, length(f$N_h)), f$N_h)
         M_h <- f$N_h
         target_V <- (0.05 * abs(sum(f$W_h * f$mean_h)))^2
 
         got <- svyplan:::.strata_size_for_target(
-          f$W_h, f$S_h, f$N_h, a_h, m_h, M_h, target_V, deff, resp_rate
+          f$W_h,
+          f$S_h,
+          f$N_h,
+          a_h,
+          m_h,
+          M_h,
+          target_V,
+          deff,
+          resp_rate
         )
 
         # V(n) = A/n - B while the allocation stays proportional.
@@ -41,8 +61,7 @@ test_that("the analytic size matches a hand-written inversion", {
         # And the size it returns actually reaches the target.
         n_h <- svyplan:::.rna_alloc(a_h, got, m_h, M_h)
         expect_lte(
-          svyplan:::.strata_variance(f$W_h, f$S_h, n_h, f$N_h, deff,
-                                     resp_rate),
+          svyplan:::.strata_variance(f$W_h, f$S_h, n_h, f$N_h, deff, resp_rate),
           target_V * (1 + 1e-8)
         )
       }
@@ -52,8 +71,13 @@ test_that("the analytic size matches a hand-written inversion", {
 
 test_that("a bound-violating candidate falls back and still meets the target", {
   f <- fixture()
-  a_h <- svyplan:::.alloc_weights("neyman", 0.5, f$N_h, f$S_h,
-                                  rep(1, length(f$N_h)))
+  a_h <- svyplan:::.alloc_weights(
+    "neyman",
+    0.5,
+    f$N_h,
+    f$S_h,
+    rep(1, length(f$N_h))
+  )
   # Cap the heaviest stratum so the proportional candidate breaches its upper
   # bound, while leaving the target reachable through the other strata.
   m_h <- pmin(rep(2, length(f$N_h)), f$N_h)
@@ -63,7 +87,13 @@ test_that("a bound-violating candidate falls back and still meets the target", {
   target_V <- (0.08 * abs(sum(f$W_h * f$mean_h)))^2
 
   got <- svyplan:::.strata_size_for_target(
-    f$W_h, f$S_h, f$N_h, a_h, m_h, M_h, target_V
+    f$W_h,
+    f$S_h,
+    f$N_h,
+    a_h,
+    m_h,
+    M_h,
+    target_V
   )
   expect_true(is.finite(got))
 
@@ -73,18 +103,32 @@ test_that("a bound-violating candidate falls back and still meets the target", {
 
 test_that("the returned size is the smallest that meets the target", {
   f <- fixture()
-  a_h <- svyplan:::.alloc_weights("neyman", 0.5, f$N_h, f$S_h,
-                                  rep(1, length(f$N_h)))
+  a_h <- svyplan:::.alloc_weights(
+    "neyman",
+    0.5,
+    f$N_h,
+    f$S_h,
+    rep(1, length(f$N_h))
+  )
   m_h <- pmin(rep(2, length(f$N_h)), f$N_h)
   M_h <- f$N_h
   target_V <- (0.05 * abs(sum(f$W_h * f$mean_h)))^2
 
   got <- svyplan:::.strata_size_for_target(
-    f$W_h, f$S_h, f$N_h, a_h, m_h, M_h, target_V
+    f$W_h,
+    f$S_h,
+    f$N_h,
+    a_h,
+    m_h,
+    M_h,
+    target_V
   )
   var_at <- function(n) {
     svyplan:::.strata_variance(
-      f$W_h, f$S_h, svyplan:::.rna_alloc(a_h, n, m_h, M_h), f$N_h
+      f$W_h,
+      f$S_h,
+      svyplan:::.rna_alloc(a_h, n, m_h, M_h),
+      f$N_h
     )
   }
   expect_lte(var_at(got), target_V * (1 + 1e-9))
@@ -108,10 +152,14 @@ test_that("binding bounds are solved exactly on the allocator's segments", {
       m_h[L] <- N_h[L]
       a_h[L] <- 0
     }
-    if (sum(a_h) == 0) next
+    if (sum(a_h) == 0) {
+      next
+    }
     n_mid <- runif(1, sum(m_h), sum(M_h))
     raw <- n_mid * a_h / sum(a_h)
-    if (all(raw >= m_h & raw <= M_h)) next
+    if (all(raw >= m_h & raw <= M_h)) {
+      next
+    }
     deff <- runif(1, 0.5, 3)
     resp_rate <- runif(1, 0.5, 1)
     var_at <- function(n) {
@@ -120,7 +168,15 @@ test_that("binding bounds are solved exactly on the allocator's segments", {
     }
     target_V <- var_at(n_mid)
     got <- svyplan:::.strata_size_for_target(
-      W_h, S_h, N_h, a_h, m_h, M_h, target_V, deff, resp_rate
+      W_h,
+      S_h,
+      N_h,
+      a_h,
+      m_h,
+      M_h,
+      target_V,
+      deff,
+      resp_rate
     )
     expect_lte(var_at(got), target_V)
     if (got > sum(m_h) * (1 + 1e-6)) {
@@ -133,23 +189,42 @@ test_that("binding bounds are solved exactly on the allocator's segments", {
 
 test_that("an unattainable target is reported rather than approximated", {
   f <- fixture()
-  a_h <- svyplan:::.alloc_weights("neyman", 0.5, f$N_h, f$S_h,
-                                  rep(1, length(f$N_h)))
+  a_h <- svyplan:::.alloc_weights(
+    "neyman",
+    0.5,
+    f$N_h,
+    f$S_h,
+    rep(1, length(f$N_h))
+  )
   m_h <- pmin(rep(2, length(f$N_h)), f$N_h)
 
   # A full census drives the variance to zero, so a target is unattainable
   # only when the design cannot reach a census. Cap the takes to create that.
   capped <- pmax(m_h, floor(f$N_h / 10))
   expect_equal(
-    svyplan:::.strata_size_for_target(f$W_h, f$S_h, f$N_h, a_h, m_h, capped,
-                                      target_V = 1e-12),
+    svyplan:::.strata_size_for_target(
+      f$W_h,
+      f$S_h,
+      f$N_h,
+      a_h,
+      m_h,
+      capped,
+      target_V = 1e-12
+    ),
     Inf
   )
 
   # A target already met by the minimum returns the minimum.
   expect_equal(
-    svyplan:::.strata_size_for_target(f$W_h, f$S_h, f$N_h, a_h, m_h, f$N_h,
-                                      target_V = 1e12),
+    svyplan:::.strata_size_for_target(
+      f$W_h,
+      f$S_h,
+      f$N_h,
+      a_h,
+      m_h,
+      f$N_h,
+      target_V = 1e12
+    ),
     sum(m_h)
   )
 })
@@ -171,8 +246,7 @@ test_that("boundaries inside one partition give one objective value", {
   expect_equal(findInterval(alt, x_sort), idx)
 
   obj <- function(b) {
-    svyplan:::.strata_obj(x_sort, b, 200, "neyman", 0.5, rep(1, 3),
-                          .pre = pre)
+    svyplan:::.strata_obj(x_sort, b, 200, "neyman", 0.5, rep(1, 3), .pre = pre)
   }
   expect_equal(obj(bk), obj(alt), tolerance = 1e-12)
 })
@@ -183,16 +257,25 @@ test_that("the search stops on its own rather than spending the whole budget", {
   set.seed(3)
   x <- rlnorm(2000, 6, 1)
 
-  # Stopping is expressed on the cut indices, so a fit that has settled gives
-  # the same answer whether it is allowed 25 sweeps or the full 200. A search
-  # still grinding through the budget would not. Some allocations settle on a
-  # fixed point and report converged, others end on a repeated partition and
-  # honestly report that they did not; both must terminate.
+  # Stopping is on the cut indices, so a settled fit gives the same answer
+  # at 25 sweeps as at 200, converged or ending on a repeated partition.
   for (alloc in c("proportional", "neyman", "optimal", "power")) {
-    short <- strata_bound(x, n_strata = 4, cv = 0.05, method = "lh",
-                          alloc = alloc, max_iter = 25L)
-    full <- strata_bound(x, n_strata = 4, cv = 0.05, method = "lh",
-                         alloc = alloc, max_iter = 200L)
+    short <- strata_bound(
+      x,
+      n_strata = 4,
+      cv = 0.05,
+      method = "lh",
+      alloc = alloc,
+      max_iter = 25L
+    )
+    full <- strata_bound(
+      x,
+      n_strata = 4,
+      cv = 0.05,
+      method = "lh",
+      alloc = alloc,
+      max_iter = 200L
+    )
 
     expect_equal(full$boundaries, short$boundaries, info = alloc)
     expect_equal(full$n, short$n, info = alloc)
@@ -220,8 +303,14 @@ test_that("LH and Kozak agree that a design meets its target", {
   x <- rlnorm(1500, 6, 1)
   lh <- strata_bound(x, n_strata = 4, cv = 0.06, method = "lh")
   set.seed(5)
-  kz <- strata_bound(x, n_strata = 4, cv = 0.06, method = "kozak",
-                     n_restart = 5L, max_iter = 50L)
+  kz <- strata_bound(
+    x,
+    n_strata = 4,
+    cv = 0.06,
+    method = "kozak",
+    n_restart = 5L,
+    max_iter = 50L
+  )
 
   expect_lte(lh$cv, 0.06 + 1e-8)
   expect_lte(kz$cv, 0.06 + 1e-8)
@@ -242,13 +331,29 @@ test_that("a result labelled converged is stable under one further sweep", {
     pre <- svyplan:::.strata_precompute(x_sort)
     obj <- if (mode == "cv") {
       function(b) {
-        svyplan:::.strata_n_for_cv(x_sort, b, target, alloc, 0.5,
-                                   rep(1, L), NULL, .pre = pre)
+        svyplan:::.strata_n_for_cv(
+          x_sort,
+          b,
+          target,
+          alloc,
+          0.5,
+          rep(1, L),
+          NULL,
+          .pre = pre
+        )
       }
     } else {
       function(b) {
-        svyplan:::.strata_obj(x_sort, b, target, alloc, 0.5,
-                              rep(1, L), NULL, .pre = pre)
+        svyplan:::.strata_obj(
+          x_sort,
+          b,
+          target,
+          alloc,
+          0.5,
+          rep(1, L),
+          NULL,
+          .pre = pre
+        )
       }
     }
     canon <- function(b) {
@@ -265,7 +370,9 @@ test_that("a result labelled converged is stable under one further sweep", {
     for (h in seq_len(L - 1L)) {
       lo <- if (h == 1L) x_uniq[1L] + tol else bk[h - 1L] + tol
       hi <- if (h == L - 1L) x_uniq[nu] - tol else bk[h + 1L] - tol
-      if (lo >= hi) next
+      if (lo >= hi) {
+        next
+      }
       o <- suppressWarnings(optimize(
         function(b) {
           bt <- bk
@@ -291,13 +398,13 @@ test_that("a result labelled converged is stable under one further sweep", {
       mode <- if (i %% 2L == 0L) "cv" else "n"
       target <- if (mode == "cv") 0.05 else max(50, round(n / 10))
       res <- if (mode == "cv") {
-        strata_bound(x, n_strata = 4, cv = target, method = "lh",
-                     alloc = alloc)
+        strata_bound(x, n_strata = 4, cv = target, method = "lh", alloc = alloc)
       } else {
-        strata_bound(x, n_strata = 4, n = target, method = "lh",
-                     alloc = alloc)
+        strata_bound(x, n_strata = 4, n = target, method = "lh", alloc = alloc)
       }
-      if (!isTRUE(res$converged)) next
+      if (!isTRUE(res$converged)) {
+        next
+      }
       checked <- checked + 1L
       expect_equal(
         resweep(x, res$boundaries, alloc, mode, target),
@@ -315,8 +422,13 @@ test_that("a converged result is the best partition the search found", {
   x <- rlnorm(500, 6, 1)
   # The case that used to report convergence at its untouched starting
   # quantiles, which one further sweep left immediately.
-  res <- strata_bound(x, n_strata = 4, cv = 0.05, method = "lh",
-                      alloc = "proportional")
+  res <- strata_bound(
+    x,
+    n_strata = 4,
+    cv = 0.05,
+    method = "lh",
+    alloc = "proportional"
+  )
   start <- unname(quantile(sort(x), c(0.25, 0.5, 0.75)))
   expect_true(res$converged)
   expect_false(identical(

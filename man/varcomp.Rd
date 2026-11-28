@@ -56,7 +56,8 @@ effect.}
 \item{data}{A data frame (required for formula interface).}
 
 \item{prob}{First-stage selection probabilities (PPS). A one-sided
-formula (e.g., \code{~pp}) when using the formula interface, or a numeric
+formula (e.g., \code{~pp}) read from \code{data} or from the variables of a
+\code{survey.design}, or a numeric
 vector: either one value per observation (constant within each PSU)
 or one value per PSU. A one-per-PSU vector is matched by name when
 named. Unnamed values are taken in sorted order of the unique PSU
@@ -75,8 +76,9 @@ Components are then estimated per stratum. See Details.}
 \item{weights}{Optional sampling weights for estimating components
 from a sample rather than a frame: a one-sided formula (e.g.,
 \code{~w}) when using the formula interface, or a numeric vector with
-one positive value per observation. Within each cluster the
-summed weights must estimate the cluster population size. For a
+one value per observation. Each weight is an expansion factor, so it
+is at least 1, and normalized weights are refused. Within each cluster
+the summed weights must estimate the cluster population size. For a
 multistage sample use the within-cluster weights, not the full
 design weight (see Details). For a three-stage sample, two columns
 (\code{~w2 + w3}, or a two-column matrix or data frame) give the stage-2
@@ -147,6 +149,14 @@ for a backed-out \code{icc}, where the design effect does not say.}
 \code{"se"} (a published design effect or standard error).}
 \item{\code{estimator}}{The estimator the components describe,
 \code{"expansion"} or \code{"ratio"}. \code{NA} for a backed-out \code{icc}.}
+\item{\code{diagnostics}}{For a weighted sample of two or three stages, a
+data frame with one row per between stage (\code{stage}, \code{"psu"} or
+\code{"ssu"}, after a \code{stratum} column when \code{strata} is supplied). It
+holds the relvariance before the floor at zero (\code{unfloored}), the
+share of the spread of the totals that is subsampling noise
+(\code{noise_share}), the share above which the sample does not identify
+the stage (\code{threshold}), and \code{identified}. Absent for a frame and a
+backed-out \code{icc}. See Details.}
 }
 The result can be exported with \code{\link[=as.data.frame]{as.data.frame()}}. Unstratified results
 become a one-row component table. Stratified results return the table stored
@@ -227,6 +237,36 @@ between-PSU component absorbs it, so planning with it counts the
 within-PSU variance twice. The \code{weights} correction is what removes that
 term. Neither path estimates the sampling variance of the sample's own
 estimate, whose estimator combines the two components differently.
+
+From a sample each component's moment estimate is unbiased, but \code{icc}
+and the relvariances are ratios of such estimates and carry a bias that
+falls quickly with the number of PSUs. On one PPS frame it was 4\% of
+\code{icc} from 10 PSU draws and under 1\% from 30.
+\subsection{When a sample does not identify a between component}{
+
+A between component from a sample is the spread of the totals, less the
+part that subsampling inside them contributes, and it is floored at
+zero so that \code{icc} stays in \eqn{[0, 1]}. No nonnegative estimator is
+unbiased for a component that can be zero. The floor therefore biases
+the component upward on average, and a single sample whose noise
+exceeds the spread gets an \code{icc} of 0, which a plan then reads as no
+clustering. The noise dominates when few units are drawn per cluster and
+most of the variance lies below the stage.
+
+\verb{$diagnostics} keeps, for each between stage, the unfloored relvariance
+and the noise share of the spread. The stage is identified when the
+spread exceeds the noise at the 5\% level, read as an F ratio with one
+degree of freedom fewer than the clusters for the spread and the
+within-cluster degrees of freedom of the noise. The share at that limit
+is \code{threshold}, and a share above it warns. The F reading holds when the
+clusters have similar within-cluster variances and counts. When a few
+clusters carry most of the within variance, the noise is not F
+distributed, a zero component passes the test more often than 5\% of the
+time, and the diagnostic is a screening rule. More units per cluster, a
+frame, or the \code{icc} backed out of a published design effect through
+\code{varcomp(deff = , take = )} identify the stage.
+}
+
 \subsection{What a survey.design can supply on its own}{
 
 The \code{survey.design} method needs those same within-cluster weights, and
@@ -333,7 +373,8 @@ functions do not accept it.
 Where the report gives a standard error instead of a design effect,
 \code{se} with the quantity it refers to forms the design effect against the
 simple random sample of the same size, \eqn{D = s^2 / (pq/n)} for a
-proportion and \eqn{D = s^2 / (S^2/n)} for a mean.
+proportion and \eqn{D = s^2 / (S^2/n)} for a mean. For a proportion
+\code{unit_relvar} is then \eqn{(1 - p) / p}{(1 - p) / p}.
 }
 
 \subsection{Which take identifies the icc}{
@@ -421,7 +462,10 @@ For PPS with one-draw probabilities \eqn{p_i}, they are
       V_w=\sum_iN_i^2S_i^2/(p_it_U^2).}{V_b=sum_i p_i(t_i/p_i-t_U)^2/t_U^2, V_w=sum_iN_i^2S_i^2/(p_it_U^2).}
 In both cases \code{unit_relvar} is the ultimate-unit variance divided by the
 squared ultimate-unit mean, \code{icc = varb / (varb + varw)}, and
-\code{var_ratio = (varb + varw) / unit_relvar}.
+\code{var_ratio = (varb + varw) / unit_relvar}. From a weighted sample the
+variance adds back the with-replacement variance of the sample mean,
+which a pooled variance drops, so it reads slightly high when a large
+share of the PSUs is drawn without replacement.
 
 These are the components of the expansion estimator, which divides an
 estimated total by a known population size. A mean or a proportion is
@@ -471,16 +515,21 @@ truncates negative corrected components to zero. These corrections are
 planning approximations, not exact variance estimators for arbitrary
 informative multistage samples.
 
-Clusters containing a single observation have undefined within-cluster
-variance. In this case, the within-cluster variance is imputed as the
-mean variance of the remaining clusters.
+On a complete frame a cluster holding a single unit has no
+within-cluster spread, so its variance is 0. In a weighted sample the
+same holds for a cluster whose weights sum to 1, which the sample
+observes in full. Any other cluster with one sampled observation says
+nothing about that spread, so it takes the mean variance of the clusters
+that have one.
 
 With \code{strata}, components are estimated separately within each
 stratum and returned as a per-stratum table in \verb{$strata} (also via
 \code{as.data.frame()}). The pooled fields (\code{varb}, \code{icc}, ...) are not
 filled. The table's columns (\code{sd}, \code{mean}, \code{icc_1}, \code{var_ratio_1})
 match the \code{\link[=n_alloc]{n_alloc()}} frame contract, so after adding stratum \code{N}
-it feeds a stratified two-stage allocation directly. When \code{prob} is
+it feeds a stratified two-stage allocation directly. On a sample, \code{sd}
+and \code{mean} estimate the stratum population under the same weights as
+\code{unit_relvar}, so \code{sd^2 / mean^2} equals it. When \code{prob} is
 combined with \code{strata}, supply one value per observation, summing
 to 1 within each stratum.
 }
@@ -566,7 +615,8 @@ vc3
 
 # A 3-stage sample: 2 of 5 villages per district, 2 of 4 units per
 # village. Half of each village is sampled, so the stage-2 and stage-3
-# weights go in as two columns
+# weights go in as two columns. Six districts of two villages do not
+# identify the district component, and the warning says so
 villages <- unlist(lapply(split(unique(frame3$village),
                                 rep(1:20, each = 5))[1:6],
                           sample, size = 2))

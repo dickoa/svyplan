@@ -131,6 +131,7 @@ Other repeated survey functions:
 \code{\link[=n_change]{n_change()}},
 \code{\link[=n_panel]{n_panel()}},
 \code{\link[=n_pooled]{n_pooled()}},
+\code{\link{overlap_model}},
 \code{\link[=prec_change]{prec_change()}},
 \code{\link[=prec_pooled]{prec_pooled()}}
 }

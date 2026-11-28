@@ -47,6 +47,13 @@
 #'   found occupied, in (0, 1\]. Default 1. With a finite `N`, the population
 #'   in scope is `N * eligibility_rate`. See the nonresponse section of
 #'   [svyplan-package].
+#' @param eligible_per_unit Eligible units per sampled unit, a positive
+#'   number, default 1, such as women aged 15 to 49 per household, and it can
+#'   exceed 1. `n` and `N` stay in sampled units, while the precision is
+#'   computed on the eligible respondents out of
+#'   `N * eligibility_rate * eligible_per_unit` eligible units. Above 1, `deff`
+#'   must carry the correlation among the eligible units of one sampled unit.
+#'   See the section on eligible units in [n_prop()].
 #' @param df Degrees of freedom of the variance estimator, switching the
 #'   interval quantile from normal to t. `NULL` (default) applies none.
 #' @param plan Optional [svyplan()] object providing design defaults.
@@ -123,12 +130,17 @@ prec_ratio.default <- function(
   deff = 1,
   resp_rate = 1,
   eligibility_rate = 1,
+  eligible_per_unit = 1,
   df = NULL,
   plan = NULL
 ) {
   .refuse_alloc_object(r, "prec_ratio", "ratio")
-  .plan <- .merge_plan_args(plan, prec_ratio.default, match.call(),
-                            environment())
+  .plan <- .merge_plan_args(
+    plan,
+    prec_ratio.default,
+    match.call(),
+    environment()
+  )
   if (!is.null(.plan)) {
     return(do.call(prec_ratio.default, c(.plan, list(...))))
   }
@@ -140,19 +152,33 @@ prec_ratio.default <- function(
   check_deff(deff)
   check_resp_rate(resp_rate)
   check_resp_rate(eligibility_rate, "eligibility_rate")
-  check_eligible_population(N, 1, eligibility_rate,
-                            label = "N * eligibility_rate")
+  check_eligible_per_unit(eligible_per_unit)
+  check_eligible_population(N, eligible_per_unit, eligibility_rate)
   .check_gross_n(n, N)
   if (!is.null(df)) {
     check_df(df)
   }
 
   unit_relvar <- .ratio_unit_relvar(r, cv_num, cv_den, component_cor)
-  .check_ratio_relvar(unit_relvar, cv_num, cv_den, component_cor,
-                      sizing = FALSE)
+  .check_ratio_relvar(
+    unit_relvar,
+    cv_num,
+    cv_den,
+    component_cor,
+    sizing = FALSE
+  )
 
-  prec <- .prec_engine_ratio(r, unit_relvar, n, alpha, N * eligibility_rate,
-                            deff, resp_rate * eligibility_rate, df)
+  yield <- eligibility_rate * eligible_per_unit
+  prec <- .prec_engine_ratio(
+    r,
+    unit_relvar,
+    n,
+    alpha,
+    N * yield,
+    deff,
+    resp_rate * yield,
+    df
+  )
 
   params <- list(
     r = r,
@@ -169,6 +195,9 @@ prec_ratio.default <- function(
   )
   if (eligibility_rate != 1) {
     params$eligibility_rate <- eligibility_rate
+  }
+  if (eligible_per_unit != 1) {
+    params$eligible_per_unit <- eligible_per_unit
   }
 
   .new_svyplan_prec(
@@ -200,9 +229,12 @@ prec_ratio.svyplan_n <- function(r, ...) {
     deff = par$deff,
     resp_rate = par$resp_rate %||% 1,
     eligibility_rate = par[["eligibility_rate"]] %||% 1,
+    eligible_per_unit = par[["eligible_per_unit"]] %||% 1,
     df = par$df
   )
-  out <- do.call(prec_ratio.default,
-                 .roundtrip_args(args, list(...), prec_ratio.default))
+  out <- do.call(
+    prec_ratio.default,
+    .roundtrip_args(args, list(...), prec_ratio.default)
+  )
   .mark_continuous_optimum(out, list(...))
 }

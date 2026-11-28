@@ -1,9 +1,4 @@
 ## The rotation is where a pattern is parsed
-##
-## Every notation, every refusal and every derived property of a unit's life
-## belong to design_rotation(). design_overlap() and design_schedule() read
-## the object it returns, so a pattern is parsed once and the two cannot
-## disagree about what a string means.
 
 ## R1. The two notations, and the string that means both
 
@@ -24,8 +19,7 @@ test_that("a rotation must be a spec or a finite numeric vector", {
   expect_error(design_rotation(c(1, NA, 1)), "compact string")
   expect_error(design_rotation(c(1, Inf, 1)), "compact string")
   expect_error(design_rotation(numeric(0)), "compact string")
-  expect_error(design_rotation(c(1, -1, 1)),
-               "must not take a negative number")
+  expect_error(design_rotation(c(1, -1, 1)), "must not take a negative number")
 })
 
 test_that("a malformed compact spec names itself", {
@@ -64,8 +58,11 @@ test_that("an all-1s spec is refused, naming both readings", {
   expect_error(design_rotation("1-1-1"), "\"1-0-1\"")
   # the two readings it names are the two designs, and neither is silent
   expect_equal(as.double(design_rotation("3")), rep(1, 3), tolerance = 1e-12)
-  expect_equal(as.double(design_rotation("1-0-1")), c(1, 0, 1),
-               tolerance = 1e-12)
+  expect_equal(
+    as.double(design_rotation("1-0-1")),
+    c(1, 0, 1),
+    tolerance = 1e-12
+  )
 })
 
 test_that("an even all-1s spec offers the pattern reading only", {
@@ -141,8 +138,17 @@ test_that("an overlap handed in as a rotation names the fix", {
 
 test_that("wrapping the input first leaves the overlap unchanged", {
   grid <- list(
-    "4-8-4", "5", "3", "27", "1-1-0-0-1-1", "2-2-2", "1-0-1",
-    c(1, 1, 0, 1), c(1, 0.5, 1), c(1, 1, 0.5, 0.5), c(TRUE, TRUE, FALSE, TRUE)
+    "4-8-4",
+    "5",
+    "3",
+    "27",
+    "1-1-0-0-1-1",
+    "2-2-2",
+    "1-0-1",
+    c(1, 1, 0, 1),
+    c(1, 0.5, 1),
+    c(1, 1, 0.5, 0.5),
+    c(TRUE, TRUE, FALSE, TRUE)
   )
   for (spec in grid) {
     label <- paste(format(spec), collapse = ",")

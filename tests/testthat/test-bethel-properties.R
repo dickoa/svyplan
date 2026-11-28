@@ -1,7 +1,10 @@
 test_that("generalized allocation is invariant to table permutations", {
   for (stages in 1:3) {
-    z <- if (stages == 1L) .bethel_fixture() else
+    z <- if (stages == 1L) {
+      .bethel_fixture()
+    } else {
       .bethel_multistage_fixture(stages)
+    }
     fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
     permuted <- n_alloc_joint(
       z$frame[nrow(z$frame):1, , drop = FALSE],
@@ -21,8 +24,11 @@ test_that("generalized allocation is invariant to table permutations", {
 test_that("rescaling every field cost preserves the continuous allocation", {
   scale <- 17
   for (stages in 1:3) {
-    z <- if (stages == 1L) .bethel_fixture() else
+    z <- if (stages == 1L) {
+      .bethel_fixture()
+    } else {
       .bethel_multistage_fixture(stages)
+    }
     fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
     scaled_frame <- z$frame
     if (stages == 1L) {
@@ -34,7 +40,9 @@ test_that("rescaling every field cost preserves the continuous allocation", {
       }
     }
     scaled <- n_alloc_joint(
-      scaled_frame, measures = z$measures, targets = z$targets
+      scaled_frame,
+      measures = z$measures,
+      targets = z$targets
     )
 
     expect_equal(scaled$detail$n, fit$detail$n, tolerance = 1e-5)
@@ -48,8 +56,11 @@ test_that("rescaling every field cost preserves the continuous allocation", {
 
 test_that("tightening all targets cannot reduce minimum continuous cost", {
   for (stages in 1:3) {
-    z <- if (stages == 1L) .bethel_fixture() else
+    z <- if (stages == 1L) {
+      .bethel_fixture()
+    } else {
       .bethel_multistage_fixture(stages)
+    }
     loose <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
     tight_targets <- z$targets
     if ("cv" %in% names(tight_targets)) {
@@ -59,7 +70,9 @@ test_that("tightening all targets cannot reduce minimum continuous cost", {
       tight_targets$moe <- tight_targets$moe * 0.9
     }
     tight <- n_alloc_joint(
-      z$frame, measures = z$measures, targets = tight_targets
+      z$frame,
+      measures = z$measures,
+      targets = tight_targets
     )
     expect_gte(
       tight$params$achieved$cost,
@@ -70,24 +83,54 @@ test_that("tightening all targets cannot reduce minimum continuous cost", {
 
 test_that("joint result schemas are stable across one to three stages", {
   constraint_names <- c(
-    "constraint", "name", "domain", "level", ".metric", ".target",
-    ".achieved", ".ratio", ".residual", ".tolerance", ".se", ".cv",
-    ".moe", ".rmoe", ".pass", ".binding", ".multiplier", ".sensitivity"
+    "constraint",
+    "name",
+    "domain",
+    "level",
+    ".metric",
+    ".target",
+    ".achieved",
+    ".ratio",
+    ".residual",
+    ".tolerance",
+    ".se",
+    ".cv",
+    ".moe",
+    ".rmoe",
+    ".pass",
+    ".binding",
+    ".multiplier",
+    ".sensitivity"
   )
   bounds_names <- c(
-    "stratum", "n", ".lower", ".upper", ".lower_violation",
-    ".upper_violation", ".pass"
+    "stratum",
+    "n",
+    ".lower",
+    ".upper",
+    ".lower_violation",
+    ".upper_violation",
+    ".pass"
   )
   for (stages in 1:3) {
-    z <- if (stages == 1L) .bethel_fixture() else
+    z <- if (stages == 1L) {
+      .bethel_fixture()
+    } else {
       .bethel_multistage_fixture(stages)
+    }
     fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
     assessed <- prec_alloc_joint(fit)
 
     expect_identical(names(fit$constraints), constraint_names)
-    expect_identical(names(fit$operational), c(
-      "n", "cost", "constraints", "all_pass", "status"
-    ))
+    expect_identical(
+      names(fit$operational),
+      c(
+        "n",
+        "cost",
+        "constraints",
+        "all_pass",
+        "status"
+      )
+    )
     expect_identical(names(assessed$bounds), bounds_names)
     expect_identical(fit$params$stages, stages)
     expect_identical(assessed$params$stages, stages)
@@ -124,25 +167,50 @@ test_that("the whole allocation is the exhaustive tiny optimum", {
 
     ids <- paste0("c", seq_len(K))
     meta <- data.frame(
-      constraint = ids, name = ids, domain = ".overall",
-      level = NA_character_, .metric = "moe",
+      constraint = ids,
+      name = ids,
+      domain = ".overall",
+      level = NA_character_,
+      .metric = "moe",
       .target = stats::qnorm(0.975) * sqrt(bound)
     )
     problem <- .new_bethel_problem(
-      A, rep(0, K), bound, cost, lower, upper,
-      paste0("h", seq_len(H)), ids, meta,
-      total = rep(1, K), domain_N = rep(1, K), alpha = rep(0.05, K)
+      A,
+      rep(0, K),
+      bound,
+      cost,
+      lower,
+      upper,
+      paste0("h", seq_len(H)),
+      ids,
+      meta,
+      total = rep(1, K),
+      domain_N = rep(1, K),
+      alpha = rep(0.05, K)
     )
     solved <- .bethel_solve(
-      A, bound, cost, lower, upper, constraint_ids = ids
+      A,
+      bound,
+      cost,
+      lower,
+      upper,
+      constraint_ids = ids
     )
-    expect_identical(solved$classification, "optimal", info = paste("case", case))
+    expect_identical(
+      solved$classification,
+      "optimal",
+      info = paste("case", case)
+    )
     integer <- .bethel_whole_targets(problem)
     exact_cost <- min(drop(candidates[feasible, , drop = FALSE] %*% cost))
 
     expect_true(integer$all_pass, info = paste("case", case))
     expect_identical(integer$status, "optimal", info = paste("case", case))
-    expect_equal(integer$cost, exact_cost, tolerance = 1e-9,
-                 info = paste("case", case))
+    expect_equal(
+      integer$cost,
+      exact_cost,
+      tolerance = 1e-9,
+      info = paste("case", case)
+    )
   }
 })

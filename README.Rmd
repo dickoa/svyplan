@@ -38,7 +38,7 @@ Analysis of the realized sample belongs to
 
 ## Installation
 
-Version 0.26.2 is an unreleased snapshot. Install the development version
+Version 0.27.0 is an unreleased snapshot. Install the development version
 from GitLab.
 
 ```r
@@ -97,7 +97,7 @@ predict(
 | Choose a precision target or ratio estimand | `n_prop()`, `n_mean()`, `n_ratio()` | [Precision targets and sample size](https://www.ahmadoudicko.com/sampling-design-r-book/chapters/08-sample-size.html) |
 | Combine indicators or domain requirements | `n_multi()`, `prec_multi()` | [Several indicators and a floor](https://www.ahmadoudicko.com/sampling-design-r-book/chapters/08-sample-size.html#several-indicators-and-a-floor) |
 | Construct strata and allocate a sample | `strata_bound()`, `n_alloc()`, `prec_alloc()` | [Allocation across domains and strata](https://www.ahmadoudicko.com/sampling-design-r-book/chapters/10-stratum-allocation.html) |
-| Meet joint indicator or domain targets, or plan from a PSU register | `n_alloc_joint()`, `prec_alloc_joint()`, `merge_psus()` | `vignette("joint-allocation")` |
+| Meet joint indicator or domain targets, or plan from a PSU register | `n_alloc_joint()`, `prec_alloc_joint()`, `tradeoff_alloc()`, `merge_psus()` | `vignette("joint-allocation")` |
 | Plan a clustered survey | `varcomp()`, `n_cluster()`, `prec_cluster()`, `design_effect()`, `effective_n()`, `design_df()` | [Clusters, take size and cost](https://www.ahmadoudicko.com/sampling-design-r-book/chapters/09-clusters-take.html) |
 | Plan screening or nonresponse follow-up | `n_twophase()`, `prec_twophase()` | [Two-phase designs and subsamples](https://www.ahmadoudicko.com/sampling-design-r-book/chapters/22-two-phase.html) |
 | Plan changes, averages, panels, and rotations | `n_change()`, `n_pooled()`, `n_panel()`, `design_rotation()`, `design_schedule()` | [Rotating panels and master samples](https://www.ahmadoudicko.com/sampling-design-r-book/chapters/20-panels-master-samples.html) |

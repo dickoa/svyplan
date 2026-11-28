@@ -1,7 +1,11 @@
 test_that("two-stage fixed-take coefficients match the cluster convention", {
   z <- .bethel_multistage_fixture(2L)
   p <- .build_bethel_problem(
-    z$frame, z$measures, z$targets, deff = 1.4, resp_rate = 0.8
+    z$frame,
+    z$measures,
+    z$targets,
+    deff = 1.4,
+    resp_rate = 0.8
   )
   k <- match("vaccination@.overall:cv", p$constraint_ids)
   rows <- seq_len(nrow(z$frame))
@@ -17,8 +21,7 @@ test_that("two-stage fixed-take coefficients match the cluster convention", {
   expect_identical(p$stages, 2L)
   expect_equal(
     p$A[, k],
-    z$frame$N^2 * variance * inflation * 1.4 /
-      (0.8 * z$frame$take_2)
+    z$frame$N^2 * variance * inflation * 1.4 / (0.8 * z$frame$take_2)
   )
   expect_equal(p$B[k], -sum(z$frame$N * variance * inflation * 1.4))
   expect_equal(
@@ -58,7 +61,9 @@ test_that("three-stage coefficients reproduce the established stage formula", {
   mr <- m * 0.9
   qr <- q * 0.7
   bracket <- z$measures$var_ratio_1[rows] *
-    z$measures$icc_1[rows] * mr * qr +
+    z$measures$icc_1[rows] *
+    mr *
+    qr +
     z$measures$var_ratio_2[rows] *
       (1 + z$measures$icc_2[rows] * (qr - 1))
   resp <- 0.8 * 0.9 * 0.7
@@ -68,16 +73,14 @@ test_that("three-stage coefficients reproduce the established stage formula", {
   expect_equal(p$B[k], -sum(z$frame$N * variance * bracket))
   expect_equal(
     p$cost,
-    z$frame$cost_1 + z$frame$cost_2 * m +
-      z$frame$cost_3 * m * q
+    z$frame$cost_1 + z$frame$cost_2 * m + z$frame$cost_3 * m * q
   )
 
   # Removing the FPC term leaves exactly the n_cluster() CV formula
   # within each atomic stratum.
   n_1 <- c(8, 12, 10, 7)
   no_fpc_var <- p$A[, k] / n_1
-  expected <- z$frame$N^2 * variance /
-    (resp * n_1 * m * q) * bracket
+  expected <- z$frame$N^2 * variance / (resp * n_1 * m * q) * bracket
   expect_equal(no_fpc_var, expected)
 
   got <- .precision_from_allocation(p, n_1)
@@ -116,14 +119,19 @@ test_that("multistage population and ultimate-unit bounds are converted", {
   z <- .bethel_multistage_fixture(3L)
   z$frame$max_weight <- c(20, NA, NA, NA)
   p <- .build_bethel_problem(
-    z$frame, z$measures, z$targets, min_n_stratum = 40
+    z$frame,
+    z$measures,
+    z$targets,
+    min_n_stratum = 40
   )
   take <- z$frame$take_2 * z$frame$take_3
-  expect_equal(p$lower, pmax(1, pmax(40, z$frame$N / c(20, Inf, Inf, Inf)) / take))
+  expect_equal(
+    p$lower,
+    pmax(1, pmax(40, z$frame$N / c(20, Inf, Inf, Inf)) / take)
+  )
   expect_equal(
     p$upper,
-    pmin(z$frame$N_1, z$frame$N_2 / z$frame$take_2,
-         z$frame$N / take)
+    pmin(z$frame$N_1, z$frame$N_2 / z$frame$take_2, z$frame$N / take)
   )
 })
 

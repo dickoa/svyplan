@@ -272,8 +272,13 @@ design_overlap <- function(rotation, max_lag = NULL, window = NULL) {
   if (is.null(max_lag)) {
     max_lag <- max(life - 1L, 1L)
   }
-  if (!is.numeric(max_lag) || length(max_lag) != 1L || anyNA(max_lag) ||
-      max_lag < 1 || max_lag != trunc(max_lag)) {
+  if (
+    !is.numeric(max_lag) ||
+      length(max_lag) != 1L ||
+      anyNA(max_lag) ||
+      max_lag < 1 ||
+      max_lag != trunc(max_lag)
+  ) {
     stop("'max_lag' must be a whole number >= 1", call. = FALSE)
   }
   max_lag <- as.integer(max_lag)
@@ -283,8 +288,14 @@ design_overlap <- function(rotation, max_lag = NULL, window = NULL) {
 
   visits <- NA_real_
   if (!is.null(window)) {
-    if (!is.numeric(window) || length(window) != 1L || anyNA(window) ||
-        !is.finite(window) || window < 1 || window != trunc(window)) {
+    if (
+      !is.numeric(window) ||
+        length(window) != 1L ||
+        anyNA(window) ||
+        !is.finite(window) ||
+        window < 1 ||
+        window != trunc(window)
+    ) {
       stop("'window' must be a whole number >= 1", call. = FALSE)
     }
     window <- as.integer(window)
@@ -309,35 +320,40 @@ design_overlap <- function(rotation, max_lag = NULL, window = NULL) {
 
 #' Shared and in-sample counts at each lag
 #'
-#' Without `q` these are issued units, with nested takes. With `q`, the
-#' probability of still responding at each wave, they are expected
-#' respondents per entrant. Loss being permanent, a unit responding at the
-#' later of two stages responded at the earlier one, so the shared
-#' respondents are those of the later stage.
+#' Loss being permanent, a unit responding at the later of two stages responded
+#' at the earlier one, so the shared respondents are those of the later stage.
 #' @keywords internal
 #' @noRd
 .overlap_profile <- function(w, lags, q = NULL) {
   life <- length(w)
   if (is.null(q)) {
-    shared <- vapply(lags, function(m) {
-      if (m >= life) {
-        return(0)
-      }
-      s <- seq_len(life - m)
-      sum(pmin(w[s], w[s + m]))
-    }, numeric(1L))
+    shared <- vapply(
+      lags,
+      function(m) {
+        if (m >= life) {
+          return(0)
+        }
+        s <- seq_len(life - m)
+        sum(pmin(w[s], w[s + m]))
+      },
+      numeric(1L)
+    )
     return(list(shared = shared, in_sample = sum(w)))
   }
   stage_q <- numeric(life)
   stage_q[w > 0] <- q
-  shared <- vapply(lags, function(m) {
-    if (m >= life) {
-      return(0)
-    }
-    s <- seq_len(life - m)
-    s <- s[w[s] > 0 & w[s + m] > 0]
-    sum(stage_q[s + m])
-  }, numeric(1L))
+  shared <- vapply(
+    lags,
+    function(m) {
+      if (m >= life) {
+        return(0)
+      }
+      s <- seq_len(life - m)
+      s <- s[w[s] > 0 & w[s + m] > 0]
+      sum(stage_q[s + m])
+    },
+    numeric(1L)
+  )
   list(shared = shared, in_sample = sum(stage_q))
 }
 
@@ -369,9 +385,13 @@ design_overlap <- function(rotation, max_lag = NULL, window = NULL) {
 #' @noRd
 .overlap_visits <- function(w, window) {
   life <- length(w)
-  distinct <- vapply(seq(2L - window, life), function(k) {
-    s <- seq(max(k, 1L), min(k + window - 1L, life))
-    max(w[s])
-  }, numeric(1L))
+  distinct <- vapply(
+    seq(2L - window, life),
+    function(k) {
+      s <- seq(max(k, 1L), min(k + window - 1L, life))
+      max(w[s])
+    },
+    numeric(1L)
+  )
   window * sum(w) / sum(distinct)
 }

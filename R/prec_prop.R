@@ -259,8 +259,15 @@ prec_prop.default <- function(
   plan = NULL
 ) {
   .refuse_alloc_object(p, "prec_prop", "proportion")
-  .plan <- .merge_plan_args(plan, prec_prop.default, match.call(), environment())
-  if (!is.null(.plan)) return(do.call(prec_prop.default, c(.plan, list(...))))
+  .plan <- .merge_plan_args(
+    plan,
+    prec_prop.default,
+    match.call(),
+    environment()
+  )
+  if (!is.null(.plan)) {
+    return(do.call(prec_prop.default, c(.plan, list(...))))
+  }
   .check_unused_dots(...)
   if (is.null(p) + is.null(cv) + is.null(rmoe) != 2L) {
     stop("specify exactly one of 'p', 'cv', or 'rmoe'", call. = FALSE)
@@ -274,7 +281,9 @@ prec_prop.default <- function(
   check_eligible_per_unit(eligible_per_unit)
   .check_gross_n(n, N)
   method <- match.arg(method)
-  if (!is.null(df)) check_df(df)
+  if (!is.null(df)) {
+    check_df(df)
+  }
 
   N_elig <- check_eligible_population(N, eligible_per_unit, eligibility_rate)
   rate <- resp_rate * eligibility_rate * eligible_per_unit
@@ -310,9 +319,7 @@ prec_prop.default <- function(
   if (eligible_per_unit != 1) {
     params$eligible_per_unit <- eligible_per_unit
   }
-  # Which target drove the solve, since 'cv' and 'rmoe' both report
-  # solved = "p" but re-solve differently: the CV root is the same under
-  # every method and the relative-margin root is not.
+  # 'cv' and 'rmoe' both report solved = "p" but re-solve differently.
   if (!is.null(rmoe)) {
     params$rmoe <- rmoe
   }
@@ -348,6 +355,9 @@ prec_prop.svyplan_n <- function(p, ...) {
     method = x$method %||% "wald",
     df = par$df
   )
-  out <- do.call(prec_prop.default, .roundtrip_args(args, list(...), prec_prop.default))
+  out <- do.call(
+    prec_prop.default,
+    .roundtrip_args(args, list(...), prec_prop.default)
+  )
   .mark_continuous_optimum(out, list(...))
 }

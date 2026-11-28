@@ -8,51 +8,93 @@ test_that("joint proportion precision matches exact finite-population sampling",
   got <- prec_alloc_joint(frame, n = 5, measures = measures, targets = targets)
   expect_equal(got$se^2, exact, tolerance = 1e-12)
   expect_equal(got$se, prec_prop(.3, n = 5, N = 20)$se)
-  expect_equal(prec_alloc_joint(frame, n = 20, measures = measures,
-                          targets = targets)$se, 0)
+  expect_equal(
+    prec_alloc_joint(frame, n = 20, measures = measures, targets = targets)$se,
+    0
+  )
 })
 
 test_that("joint and scalar proportion planning share response and FPC conventions", {
-  for (N in c(20, 2000)) for (response in c(.8, 1)) for (deff in c(1, 1.7)) {
-    frame <- data.frame(stratum = "S", N = N)
-    measures <- data.frame(stratum = "S", name = "y", p = .3)
-    targets <- data.frame(name = "y", cv = .5)
-    scalar <- prec_prop(.3, n = 5, N = N, resp_rate = response,
-                         deff = deff, df = 9, alpha = .1)
-    joint <- prec_alloc_joint(frame, n = 5, measures = measures, targets = targets,
-                        resp_rate = response, deff = deff, df = 9, alpha = .1)
-    expect_equal(joint$se, scalar$se)
-    expect_equal(joint$cv, scalar$cv)
-    expect_equal(joint$moe, scalar$moe)
+  for (N in c(20, 2000)) {
+    for (response in c(.8, 1)) {
+      for (deff in c(1, 1.7)) {
+        frame <- data.frame(stratum = "S", N = N)
+        measures <- data.frame(stratum = "S", name = "y", p = .3)
+        targets <- data.frame(name = "y", cv = .5)
+        scalar <- prec_prop(
+          .3,
+          n = 5,
+          N = N,
+          resp_rate = response,
+          deff = deff,
+          df = 9,
+          alpha = .1
+        )
+        joint <- prec_alloc_joint(
+          frame,
+          n = 5,
+          measures = measures,
+          targets = targets,
+          resp_rate = response,
+          deff = deff,
+          df = 9,
+          alpha = .1
+        )
+        expect_equal(joint$se, scalar$se)
+        expect_equal(joint$cv, scalar$cv)
+        expect_equal(joint$moe, scalar$moe)
 
-    sized <- n_alloc_joint(frame, measures = measures, targets = targets,
-                      resp_rate = response, deff = deff)
-    expect_equal(sized$detail$n,
-                 n_prop(.3, cv = .5, N = N, resp_rate = response, deff = deff)$n,
-                 tolerance = 1e-6)
-    expect_equal(prec_alloc_joint(sized)$cv, .5, tolerance = 1e-6)
-    expect_true(all(sized$operational$constraints$.pass))
+        sized <- n_alloc_joint(
+          frame,
+          measures = measures,
+          targets = targets,
+          resp_rate = response,
+          deff = deff
+        )
+        expect_equal(
+          sized$detail$n,
+          n_prop(.3, cv = .5, N = N, resp_rate = response, deff = deff)$n,
+          tolerance = 1e-6
+        )
+        expect_equal(prec_alloc_joint(sized)$cv, .5, tolerance = 1e-6)
+        expect_true(all(sized$operational$constraints$.pass))
+      }
+    }
   }
 })
 
 test_that("stratum-specific proportion corrections match stratified enumeration", {
   a <- c(1, 0, 0, 0)
   b <- c(1, 1, 0, 0, 0, 0)
-  estimates <- outer(combn(a, 2, FUN = mean) * .4,
-                     combn(b, 3, FUN = mean) * .6, "+")
+  estimates <- outer(
+    combn(a, 2, FUN = mean) * .4,
+    combn(b, 3, FUN = mean) * .6,
+    "+"
+  )
   exact <- mean((estimates - mean(c(a, b)))^2)
   frame <- data.frame(stratum = c("A", "B"), N = c(4, 6))
   # Deliberately reverse measure rows to exercise matching by stratum.
-  measures <- data.frame(stratum = c("B", "A"), name = "y",
-                         p = c(mean(b), mean(a)))
+  measures <- data.frame(
+    stratum = c("B", "A"),
+    name = "y",
+    p = c(mean(b), mean(a))
+  )
   targets <- data.frame(name = "y", cv = .5)
-  got <- prec_alloc_joint(frame, n = c(A = 2, B = 3), measures = measures,
-                    targets = targets)
+  got <- prec_alloc_joint(
+    frame,
+    n = c(A = 2, B = 3),
+    measures = measures,
+    targets = targets
+  )
   expect_equal(got$se^2, exact, tolerance = 1e-12)
   targets$domain <- "stratum"
   targets$level <- "A"
-  domain <- prec_alloc_joint(frame, n = c(A = 2, B = 3), measures = measures,
-                       targets = targets)
+  domain <- prec_alloc_joint(
+    frame,
+    n = c(A = 2, B = 3),
+    measures = measures,
+    targets = targets
+  )
   expect_equal(domain$se, prec_prop(mean(a), n = 2, N = 4)$se)
 })
 
@@ -67,9 +109,14 @@ test_that("budget objectives use the corrected proportion variance", {
 test_that("element proportion measures reject undefined finite-population variances", {
   frame <- data.frame(stratum = "S", N = 1)
   measures <- data.frame(stratum = "S", name = "y", p = .3)
-  expect_error(n_alloc_joint(frame, measures = measures,
-                       targets = data.frame(name = "y", cv = .5)),
-               "N.*must be greater than 1.*proportion")
+  expect_error(
+    n_alloc_joint(
+      frame,
+      measures = measures,
+      targets = data.frame(name = "y", cv = .5)
+    ),
+    "N.*must be greater than 1.*proportion"
+  )
 })
 
 test_that("PSU-register designs retain their working proportion variance", {
@@ -86,8 +133,20 @@ test_that("PSU-register designs retain their working proportion variance", {
   expect_equal(a$detail$n, b$detail$n)
   expect_equal(a$detail$n_int, b$detail$n_int)
   expect_equal(prec_alloc_joint(a)$se, prec_alloc_joint(b)$se)
-  expect_equal(prec_alloc_joint(frame, n = 80, measures = measures,
-                          targets = targets, psu = psu)$se,
-               prec_alloc_joint(frame, n = 80, measures = explicit,
-                          targets = targets, psu = psu)$se)
+  expect_equal(
+    prec_alloc_joint(
+      frame,
+      n = 80,
+      measures = measures,
+      targets = targets,
+      psu = psu
+    )$se,
+    prec_alloc_joint(
+      frame,
+      n = 80,
+      measures = explicit,
+      targets = targets,
+      psu = psu
+    )$se
+  )
 })

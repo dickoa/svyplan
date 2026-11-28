@@ -22,8 +22,9 @@ check_component_cor <- function(component_cor, name = "component_cor") {
 #' @keywords internal
 #' @noRd
 .check_ratio_moments <- function(r, cv_num, cv_den, component_cor) {
-  if (is.null(r) || is.null(cv_num) || is.null(cv_den) ||
-        is.null(component_cor)) {
+  if (
+    is.null(r) || is.null(cv_num) || is.null(cv_den) || is.null(component_cor)
+  ) {
     stop(
       "a ratio needs 'r', 'cv_num', 'cv_den', and 'component_cor'",
       call. = FALSE
@@ -38,27 +39,18 @@ check_component_cor <- function(component_cor, name = "component_cor") {
 
 #' Unit relative variance of a ratio of two totals
 #'
-#' The coefficient `L_R` of Var(R_hat)/R^2, equal to
-#' `var(y - R * x) / mean(y)^2`. `sign(r)` carries the sign of
-#' `mu_y * mu_x`, without which the covariance term is subtracted in the
-#' wrong direction whenever the two means differ in sign.
-#'
-#' Cancellation is possible when the components are near-proportional, so a
-#' result inside a relative tolerance of the terms that formed it is returned
-#' as an exact zero. A value below its negative is unreachable from valid
-#' moments, since `L_R >= (cv_num - cv_den)^2`, and is an internal error
-#' rather than an input one.
+#' `sign(r)` carries the sign of `mu_y * mu_x`, without which the covariance
+#' term has the wrong sign when the means differ in sign.
 #' @keywords internal
 #' @noRd
 .ratio_unit_relvar <- function(r, cv_num, cv_den, component_cor) {
   cross <- cv_num * cv_den
   value <- cv_num^2 + cv_den^2 - 2 * component_cor * cross * sign(r)
-  tol <- 8 * .Machine$double.eps *
-    pmax(1, cv_num^2 + cv_den^2 + 2 * abs(component_cor) * cross)
-  # A coefficient of variation large enough to overflow when squared makes the
-  # tolerance infinite, and `abs(value) <= Inf` would then clamp a genuine Inf
-  # to zero. Only a finite comparison can call a value cancellation rather
-  # than signal, so a non-finite result is passed through for validation.
+  tol <- 8 *
+    .Machine$double.eps *
+    (cv_num^2 + cv_den^2 + 2 * abs(component_cor) * cross)
+  # An overflowing cv makes the tolerance infinite, and a comparison with Inf
+  # would clamp a genuine Inf to zero.
   decidable <- is.finite(value) & is.finite(tol)
   if (any(decidable & value < -tol)) {
     stop(
@@ -70,16 +62,15 @@ check_component_cor <- function(component_cor, name = "component_cor") {
 }
 
 #' Refuse a ratio with no sampling variance, and flag one that nearly has none
-#'
-#' At `L_R = 0` the first-order model says `y` is proportional to `x`, every
-#' positive sample estimates the ratio exactly, and no size is identified. Just
-#' above zero the size is real but is dominated by the last digits of the
-#' correlation, which is worth saying out loud rather than returning in
-#' silence.
 #' @keywords internal
 #' @noRd
-.check_ratio_relvar <- function(unit_relvar, cv_num, cv_den, component_cor,
-                                sizing = TRUE) {
+.check_ratio_relvar <- function(
+  unit_relvar,
+  cv_num,
+  cv_den,
+  component_cor,
+  sizing = TRUE
+) {
   if (!is.finite(unit_relvar)) {
     stop(
       "the ratio's unit relative variance is not finite at these moments: ",
@@ -112,19 +103,22 @@ check_component_cor <- function(component_cor, name = "component_cor") {
 
 #' Precision of a ratio estimate at a gross sample size
 #'
-#' Numerically the mean engine at `var = r^2 * unit_relvar` and `mu = r`, so
-#' the finite population correction, response inflation, census clamp and
-#' interval quantile are the ones every other estimand uses. Only ratio-scale
-#' quantities are returned: the equivalent variance is a step in the
-#' calculation and is not a variance of either observed component.
+#' Only ratio-scale quantities are returned, as the equivalent variance is not a
+#' variance of either component.
 #' @keywords internal
 #' @noRd
-.prec_engine_ratio <- function(r, unit_relvar, n, alpha, N, deff, resp_rate,
-                               df = NULL) {
-  # The relative standard error first, then the scale. Forming r^2 overflows
-  # for a large finite ratio and underflows for a small one, in both cases
-  # losing a standard error the ratio scale represents perfectly well: at
-  # r = 1e200 the answer is about 4e198, not Inf.
+.prec_engine_ratio <- function(
+  r,
+  unit_relvar,
+  n,
+  alpha,
+  N,
+  deff,
+  resp_rate,
+  df = NULL
+) {
+  # Never form r^2, which overflows or underflows. At r = 1e200 the answer is
+  # about 4e198, not Inf.
   rel <- .prec_engine_mean(unit_relvar, 1, n, alpha, N, deff, resp_rate, df)
   list(se = abs(r) * rel$se, moe = abs(r) * rel$moe, cv = rel$cv)
 }
@@ -186,27 +180,40 @@ check_component_cor <- function(component_cor, name = "component_cor") {
       stop(
         sprintf(
           "row %d sets 'r' but leaves %s missing",
-          i, paste(sQuote(names(moments)[is.na(moments)]), collapse = ", ")
+          i,
+          paste(sQuote(names(moments)[is.na(moments)]), collapse = ", ")
         ),
         call. = FALSE
       )
     }
-    .check_ratio_moments(indicators$r[i], moments[["cv_num"]],
-                         moments[["cv_den"]], moments[["component_cor"]])
-    relvar <- .ratio_unit_relvar(indicators$r[i], moments[["cv_num"]],
-                                 moments[["cv_den"]],
-                                 moments[["component_cor"]])
-    .check_ratio_relvar(relvar, moments[["cv_num"]], moments[["cv_den"]],
-                        moments[["component_cor"]], sizing = sizing)
+    .check_ratio_moments(
+      indicators$r[i],
+      moments[["cv_num"]],
+      moments[["cv_den"]],
+      moments[["component_cor"]]
+    )
+    relvar <- .ratio_unit_relvar(
+      indicators$r[i],
+      moments[["cv_num"]],
+      moments[["cv_den"]],
+      moments[["component_cor"]]
+    )
+    .check_ratio_relvar(
+      relvar,
+      moments[["cv_num"]],
+      moments[["cv_den"]],
+      moments[["component_cor"]],
+      sizing = sizing
+    )
   }
   if ("unit_relvar" %in% names(indicators)) {
-    # A ratio row derives this from its moments, so a value alongside them can
-    # only agree or contradict. It agrees whenever the table came back from a
-    # result, which stores the derived coefficient, so the check is on the
-    # value rather than on its presence.
+    # Results store the derived coefficient, so the check is on the value and
+    # not on its presence.
     for (i in which(is_ratio & !is.na(indicators$unit_relvar))) {
       derived <- .ratio_unit_relvar(
-        indicators$r[i], indicators$cv_num[i], indicators$cv_den[i],
+        indicators$r[i],
+        indicators$cv_num[i],
+        indicators$cv_den[i],
         indicators$component_cor[i]
       )
       supplied <- indicators$unit_relvar[i]
@@ -219,7 +226,9 @@ check_component_cor <- function(component_cor, name = "component_cor") {
               "'cv_den' and 'component_cor', so drop 'unit_relvar' on that ",
               "row or correct the moments"
             ),
-            i, format(supplied), format(derived)
+            i,
+            format(supplied),
+            format(derived)
           ),
           call. = FALSE
         )
@@ -232,14 +241,27 @@ check_component_cor <- function(component_cor, name = "component_cor") {
 #' Gross sample size a ratio target needs
 #' @keywords internal
 #' @noRd
-.n_ratio_from_target <- function(r, unit_relvar, moe, cv, rmoe, alpha, N,
-                                 deff, resp_rate, df = NULL,
-                                 eligibility_rate = 1) {
+.n_ratio_from_target <- function(
+  r,
+  unit_relvar,
+  moe,
+  cv,
+  rmoe,
+  alpha,
+  N,
+  deff,
+  resp_rate,
+  df = NULL,
+  eligibility_rate = 1,
+  eligible_per_unit = 1
+) {
   q <- .q_alpha(alpha, df)
   target_cv <- .ratio_target_cv(r, moe, cv, rmoe, q)
-  N_elig <- N * eligibility_rate
+  yield <- eligibility_rate * eligible_per_unit
+  N_elig <- N * yield
   n <- deff * unit_relvar / (target_cv^2 + deff * unit_relvar / N_elig)
-  n <- .census_size(.apply_resp_rate(n, resp_rate * eligibility_rate), N)
-  .check_attainable(n, N, resp_rate, eligibility_rate)
+  n <- .census_size(.apply_resp_rate(n, resp_rate * yield), N)
+  .check_attainable(n, N, resp_rate, eligibility_rate, eligible_per_unit)
+  .check_whole_size(n, function(whole) .check_gross_n(whole, N, whole = TRUE))
   n
 }

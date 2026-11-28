@@ -75,7 +75,8 @@
 #'     interviews. `$n` and `as.double()` keep the unrounded value, which is
 #'     what makes the round trip through [prec_prop()] exact, whereas `print()`
 #'     and `as.integer()` round it up to the whole units you would field. Take
-#'     the field figure from `as.integer()` rather than from `$n`.}
+#'     the field figure from `as.integer()` rather than from `$n`. A target
+#'     whose rounded-up size exceeds a finite `N` is refused.}
 #'   \item{`se`, `moe`, `cv`, `rmoe`}{Precision the design achieves at that `n`,
 #'     the same values [prec_prop()] reports for the same inputs. `se` is
 #'     the sampling standard error and `cv` is `se / p`, so both are the
@@ -297,14 +298,15 @@
 #' in what they measure it against. For the three substituting methods
 #' `NULL` and `Inf` are the same statement, the normal quantile. For
 #' `"beta"` the reference is the value a simple random sample of the same
-#' size would have, so `NULL` is equivalent to `df = n - 1`, and `df = Inf`
-#' claims more degrees of freedom than an SRS has and narrows the interval
-#' accordingly.
+#' size would have, `n - 1`, so `NULL` is equivalent to `df = n - 1`. A `df`
+#' above `n - 1`, `Inf` included, leaves the interval as it is without one,
+#' since the reference is never taken below `df`.
 #'
 #' With `df` set, `"beta"` sizes a sample of at least `df + 1` respondents,
 #' the fewest a design with `df` degrees of freedom can have, and never
 #' fewer than about 5 (7 at `alpha = 0.01`). Below that size the adjusted
-#' interval narrows as the sample shrinks, so no smaller size is a solution.
+#' interval can narrow as the sample shrinks, so no smaller size is a
+#' solution.
 #' A margin wide enough to be met at that floor returns the floor, and
 #' [prec_prop()] at that size reports the narrower margin it achieves.
 #'
@@ -467,6 +469,7 @@ n_prop.default <- function(
   }
   n <- .census_size(n, N)
   .check_attainable(n, N, resp_rate, eligibility_rate, eligible_per_unit)
+  .check_whole_size(n, function(whole) .check_gross_n(whole, N, whole = TRUE))
 
   params <- list(
     p = p,
@@ -506,14 +509,6 @@ n_prop.default <- function(
 }
 
 #' Effective SRS size a method needs to reach a margin of error
-#'
-#' The interval-method-specific content of a `moe` target, expressed as the
-#' infinite-population simple random sample size that delivers it with no
-#' design effect and full response. It is what lets a margin of error be
-#' restated as a sampling CV without assuming the Wald half-width, since
-#' `sqrt(p (1 - p) / n_eff)` is the standard error at which the method's own
-#' interval closes to `moe`. Under `"wald"` it returns `z^2 p q / moe^2`, so
-#' the restatement reduces to `moe / (z p)` exactly.
 #' @keywords internal
 #' @noRd
 .n_prop_effective <- function(p, moe, alpha, method = "wald", df = NULL) {
@@ -544,29 +539,18 @@ n_prop.default <- function(
 
 #' Invert a margin of error into a sample size
 #'
-#' Both non-Wald methods define the margin of error as the half-width of a
-#' confidence interval that shrinks monotonically in the sample size. The
-#' sample size is therefore recovered by solving `half_width(n) = moe`
-#' rather than by carrying a separate closed form, which keeps each `n_*`
-#' method an exact inverse of the corresponding `prec_*` method.
-#'
-#' The bracket expands outward from the bottom by factors of 4 until the
-#' half-width falls below the target. `upper` caps it just below the
-#' population size `N` when that is finite, otherwise it is `NULL`. Toward
-#' the cap each step closes three quarters of the distance left, since the
-#' effective size at the cap is near 1e17 and the beta quantiles return
-#' `NaN` there. A margin the cap still misses is met only by the census, so
-#' `N` comes back, as it does when the half-width stops being finite on the
-#' way to the cap after every earlier point missed the margin.
-#'
-#' `floor` is the smallest size the method is defined on. Above it the
-#' half-width shrinks monotonically. A margin already met there returns
-#' `floor`. With no `floor` the search starts at zero, and a margin met at
-#' zero is one no size attains.
+#' Toward the cap each step closes three quarters of the distance left, since
+#' the beta quantiles return `NaN` at the cap.
 #' @keywords internal
 #' @noRd
-.solve_n_from_moe <- function(half_width, moe, upper = NULL, what,
-                              N = Inf, floor = NULL) {
+.solve_n_from_moe <- function(
+  half_width,
+  moe,
+  upper = NULL,
+  what,
+  N = Inf,
+  floor = NULL
+) {
   gap <- function(n) half_width(n) - moe
   if (!is.null(floor)) {
     if (floor >= N) {
@@ -597,7 +581,9 @@ n_prop.default <- function(
       invokeRestart("muffleWarning")
     })
     if (is.finite(value)) {
-      for (w in caught) warning(w)
+      for (w in caught) {
+        warning(w)
+      }
     }
     value
   }
@@ -605,16 +591,15 @@ n_prop.default <- function(
   for (i in seq_len(200L)) {
     g <- probe(upper)
     if (!is.finite(g) && is.finite(cap) && i > 1L) {
-      # Every point before this one missed the margin, so it is met only
-      # nearer the census than the quantiles can be evaluated. The census
-      # meets it, as it does for the methods that reach the cap.
+      # Every earlier point missed the margin, so only the census meets it.
       return(N)
     }
     if (!is.finite(g)) {
       stop(
         sprintf(
           "the %s half-width is not finite at n = %.6g, so the sample size search cannot continue",
-          what, upper
+          what,
+          upper
         ),
         call. = FALSE
       )
@@ -622,9 +607,8 @@ n_prop.default <- function(
     if (g < 0 || upper >= cap) {
       break
     }
-    # Toward a finite cap the step closes three quarters of the distance
-    # left, so a root just below the census is bracketed long before the
-    # cap, where the beta quantiles return NaN.
+    # The beta quantiles return NaN at a finite cap, so the step closes three
+    # quarters of the distance left.
     upper <- if (is.finite(cap)) {
       min(upper * 4, upper + 0.75 * (cap - upper))
     } else {
@@ -655,9 +639,8 @@ n_prop.default <- function(
   if (moe >= 0.5) {
     stop("Wilson method requires 'moe' < 0.5", call. = FALSE)
   }
-  # Solve on the effective scale, where the score interval is defined, then
-  # convert back through the shared variance so that 'deff' and 'N' enter
-  # exactly as they do for the Wald and log-odds methods.
+  # Solved on the effective scale, then converted through the shared variance
+  # so that 'deff' and 'N' enter as they do for Wald and log-odds.
   n_eff <- .solve_n_from_moe(
     function(n) .wilson_moe(p, n, z),
     moe,
@@ -668,16 +651,8 @@ n_prop.default <- function(
 
 #' Korn-Graubard sample size
 #'
-#' Unlike the other methods, the degrees-of-freedom adjustment depends on the
-#' net size itself, so the half-width is inverted directly on `n_net` rather
-#' than on the effective scale.
-#'
-#' With `df` given, the adjustment scales the effective size by
-#' `(t_{n_net-1} / t_df)^2`, and `n_net * t_{n_net-1}^2` falls before it
-#' rises. Below its turning point a smaller sample reports a narrower
-#' interval, so the search starts at the turning point. It also starts no
-#' lower than `df + 1`, the fewest respondents a design with `df` degrees of
-#' freedom has.
+#' Below its turning point a smaller sample reports a narrower interval, so the
+#' search starts at the turning point.
 #' @keywords internal
 #' @noRd
 .n_prop_beta <- function(p, moe, cv, alpha, N, deff = 1, df = NULL) {
@@ -755,9 +730,7 @@ n_prop.svyplan_prec <- function(p, ..., moe = NULL, cv = NULL, rmoe = NULL) {
     stop("n_prop requires a svyplan_prec of type 'proportion'", call. = FALSE)
   }
   par <- x$params
-  # The achieved margin of error is the implied target, but only when the
-  # caller named none of the three: restoring it alongside an override
-  # would send two targets into a function that takes one.
+  # Restored only when no target is named, since this function takes one.
   if (is.null(moe) && is.null(cv) && is.null(rmoe)) {
     moe <- x$moe
   }

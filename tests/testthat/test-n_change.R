@@ -13,15 +13,33 @@ test_that("prec_change inverts n_change exactly in every target mode", {
   cases <- list(
     n_change(var = 100, moe = 2, overlap = 0.5, overlap_cor = 0.6),
     n_change(var = 100, change = 5, cv = 0.1, overlap = 0.5, overlap_cor = 0.6),
-    n_change(var = 100, change = 5, rmoe = 0.25, overlap = 0.5,
-             overlap_cor = 0.6),
+    n_change(
+      var = 100,
+      change = 5,
+      rmoe = 0.25,
+      overlap = 0.5,
+      overlap_cor = 0.6
+    ),
     n_change(p = c(0.30, 0.36), moe = 0.02, overlap = 0.75, overlap_cor = 0.5),
     n_change(p = c(0.30, 0.36), cv = 0.15),
-    n_change(var = 100, moe = 2, N = 20000, deff = 1.5, resp_rate = 0.8,
-             overlap = 0.5, overlap_cor = 0.6),
+    n_change(
+      var = 100,
+      moe = 2,
+      N = 20000,
+      deff = 1.5,
+      resp_rate = 0.8,
+      overlap = 0.5,
+      overlap_cor = 0.6
+    ),
     n_change(var = 100, moe = 2, ratio = 2, overlap = 0.4, overlap_cor = 0.9),
-    n_change(var = c(100, 144), moe = 2, N = 50000, df = 30,
-             overlap = 0.6, overlap_cor = 0.7)
+    n_change(
+      var = c(100, 144),
+      moe = 2,
+      N = 50000,
+      df = 30,
+      overlap = 0.6,
+      overlap_cor = 0.7
+    )
   )
   for (res in cases) {
     back <- prec_change(res)
@@ -33,20 +51,33 @@ test_that("prec_change inverts n_change exactly in every target mode", {
 
 test_that("each target mode reaches the target it was given", {
   expect_equal(n_change(var = 100, moe = 2)$moe, 2, tolerance = 1e-12)
-  expect_equal(n_change(var = 100, change = 5, cv = 0.1)$cv, 0.1,
-               tolerance = 1e-12)
-  expect_equal(n_change(var = 100, change = 5, rmoe = 0.25)$rmoe, 0.25,
-               tolerance = 1e-12)
-  expect_equal(n_change(p = c(0.3, 0.36), moe = 0.02)$moe, 0.02,
-               tolerance = 1e-12)
+  expect_equal(
+    n_change(var = 100, change = 5, cv = 0.1)$cv,
+    0.1,
+    tolerance = 1e-12
+  )
+  expect_equal(
+    n_change(var = 100, change = 5, rmoe = 0.25)$rmoe,
+    0.25,
+    tolerance = 1e-12
+  )
+  expect_equal(
+    n_change(p = c(0.3, 0.36), moe = 0.02)$moe,
+    0.02,
+    tolerance = 1e-12
+  )
 })
 
 test_that("n_change round-trips a prec_change result", {
   res <- prec_change(var = 100, n = 500, overlap = 0.5, overlap_cor = 0.6)
   expect_equal(n_change(res)$n, 500, tolerance = 1e-9)
 
-  pair <- prec_change(var = 100, n = c(1000, 500), overlap = 0.4,
-                      overlap_cor = 0.7)
+  pair <- prec_change(
+    var = 100,
+    n = c(1000, 500),
+    overlap = 0.4,
+    overlap_cor = 0.7
+  )
   expect_equal(n_change(pair)$n, c(1000, 500), tolerance = 1e-9)
 })
 
@@ -54,12 +85,20 @@ test_that("n_change round-trips a prec_change result", {
 
 test_that("a correlated overlap reduces the size, and nothing else does", {
   flat <- n_change(var = 100, moe = 2)$n
-  expect_lt(n_change(var = 100, moe = 2, overlap = 0.5, overlap_cor = 0.6)$n,
-            flat)
-  expect_equal(n_change(var = 100, moe = 2, overlap = 1, overlap_cor = 0)$n,
-               flat, tolerance = 1e-12)
-  expect_equal(n_change(var = 100, moe = 2, overlap = 0, overlap_cor = 1)$n,
-               flat, tolerance = 1e-12)
+  expect_lt(
+    n_change(var = 100, moe = 2, overlap = 0.5, overlap_cor = 0.6)$n,
+    flat
+  )
+  expect_equal(
+    n_change(var = 100, moe = 2, overlap = 1, overlap_cor = 0)$n,
+    flat,
+    tolerance = 1e-12
+  )
+  expect_equal(
+    n_change(var = 100, moe = 2, overlap = 0, overlap_cor = 1)$n,
+    flat,
+    tolerance = 1e-12
+  )
 })
 
 test_that("the size falls with the product overlap * overlap_cor", {
@@ -71,8 +110,10 @@ test_that("the size falls with the product overlap * overlap_cor", {
 })
 
 test_that("no size is identified when the overlap leaves nothing to sample", {
-  expect_error(n_change(var = 100, moe = 2, overlap = 1, overlap_cor = 1),
-               "no sampling variance at any size")
+  expect_error(
+    n_change(var = 100, moe = 2, overlap = 1, overlap_cor = 1),
+    "no sampling variance at any size"
+  )
 })
 
 ## N3. Finite populations
@@ -89,10 +130,14 @@ test_that("the size rises towards N but never past it at equal occasions", {
 })
 
 test_that("unequal occasions or nonresponse make a target unattainable", {
-  expect_error(n_change(var = 100, moe = 0.01, N = 5000, resp_rate = 0.5),
-               "unattainable")
-  expect_error(n_change(var = 100, moe = 0.05, N = 5000, ratio = 3),
-               "unattainable")
+  expect_error(
+    n_change(var = 100, moe = 0.01, N = 5000, resp_rate = 0.5),
+    "unattainable"
+  )
+  expect_error(
+    n_change(var = 100, moe = 0.05, N = 5000, ratio = 3),
+    "unattainable"
+  )
 })
 
 ## N4. ratio, and the direction overlap is measured in
@@ -121,10 +166,16 @@ test_that("overlap cannot exceed 1/ratio once the baseline is larger", {
 
 test_that("n is gross, carrying deff and the 1/resp_rate inflation", {
   base <- n_change(var = 100, moe = 2)$n
-  expect_equal(n_change(var = 100, moe = 2, deff = 2)$n, 2 * base,
-               tolerance = 1e-12)
-  expect_equal(n_change(var = 100, moe = 2, resp_rate = 0.8)$n, base / 0.8,
-               tolerance = 1e-12)
+  expect_equal(
+    n_change(var = 100, moe = 2, deff = 2)$n,
+    2 * base,
+    tolerance = 1e-12
+  )
+  expect_equal(
+    n_change(var = 100, moe = 2, resp_rate = 0.8)$n,
+    base / 0.8,
+    tolerance = 1e-12
+  )
 })
 
 test_that("deff inflates the variance the fpc then corrects", {
@@ -154,10 +205,14 @@ test_that("n_change rejects unused arguments", {
 })
 
 test_that("n_change refuses a prec object of another type", {
-  expect_error(n_change(prec_mean(var = 100, n = 400)),
-               "requires a svyplan_prec of type 'change'")
-  expect_error(prec_change(n_mean(var = 100, moe = 2)),
-               "requires a svyplan_n of type 'change'")
+  expect_error(
+    n_change(prec_mean(var = 100, n = 400)),
+    "requires a svyplan_prec of type 'change'"
+  )
+  expect_error(
+    prec_change(n_mean(var = 100, moe = 2)),
+    "requires a svyplan_n of type 'change'"
+  )
 })
 
 ## N7. Object surface
@@ -183,8 +238,12 @@ test_that("confint centres on the change the size was built for", {
 })
 
 test_that("print reports the size per occasion and the overlap", {
-  out <- capture.output(print(n_change(var = 100, moe = 2, overlap = 0.5,
-                                       overlap_cor = 0.6)))
+  out <- capture.output(print(n_change(
+    var = 100,
+    moe = 2,
+    overlap = 0.5,
+    overlap_cor = 0.6
+  )))
   expect_match(out[1L], "Sample size for change \\(mean scale\\)")
   expect_match(out[2L], "per occasion")
   expect_true(any(grepl("overlap = 0.5", out)))
@@ -200,8 +259,13 @@ test_that("a plan supplies overlap defaults", {
   pl <- svyplan(overlap = 0.5, overlap_cor = 0.6, alpha = 0.10)
   expect_equal(
     n_change(var = 100, moe = 2, plan = pl)$n,
-    n_change(var = 100, moe = 2, overlap = 0.5, overlap_cor = 0.6,
-             alpha = 0.10)$n,
+    n_change(
+      var = 100,
+      moe = 2,
+      overlap = 0.5,
+      overlap_cor = 0.6,
+      alpha = 0.10
+    )$n,
     tolerance = 1e-12
   )
 })
@@ -248,8 +312,7 @@ test_that("predict keeps the proportion scale and refuses change there", {
   x <- n_change(p = c(0.3, 0.36), moe = 0.02)
   grid <- predict(x, data.frame(overlap_cor = c(0, 0.3, 0.6)))
   expect_equal(nrow(grid), 3L)
-  expect_error(predict(x, data.frame(change = c(0.04, 0.06))),
-               "change")
+  expect_error(predict(x, data.frame(change = c(0.04, 0.06))), "change")
 })
 
 test_that("predict varies change on the mean scale", {
@@ -260,8 +323,10 @@ test_that("predict varies change on the mean scale", {
 })
 
 test_that("a tiny target gives the census rather than a size that misses it", {
-  expect_equal(suppressWarnings(n_change(var = 4, moe = 1e-9, N = 1000))$n,
-               1000)
+  expect_equal(
+    suppressWarnings(n_change(var = 4, moe = 1e-9, N = 1000))$n,
+    1000
+  )
 })
 
 ## A size snapped to the census beats the target

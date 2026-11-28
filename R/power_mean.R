@@ -58,7 +58,7 @@
 #'   for a fixed count drawn with the rest of each occasion's sample, or
 #'   `"independent"` for a retained panel topped up on each occasion by a
 #'   fresh sample drawn independently of it from the whole frame. It changes
-#'   only the finite population terms. See [prec_change()].
+#'   only the finite population terms. See [overlap_model].
 #' @param plan Optional [svyplan()] object providing design defaults.
 #' @param ... Additional arguments passed to methods. Unused arguments are rejected.
 #'
@@ -66,6 +66,8 @@
 #' \describe{
 #'   \item{`n`}{Per-group sample size (scalar or length-2 for unequal groups).}
 #'   \item{`power`}{Achieved power.}
+#'   \item{`power_int`}{When the size was solved, the power at the whole
+#'     per-group size that `print()` shows.}
 #'   \item{`effect`}{Effect size (difference in means).}
 #'   \item{`type`}{`"mean"`.}
 #'   \item{`solved`}{Which quantity was solved for
@@ -74,13 +76,6 @@
 #' }
 #'
 #' @details
-#' At positive overlap on a finite frame, the responding samples must obey
-#' `n1_net + n2_net - overlap * n1_net <= N`. This bound applies to supplied
-#' sizes and to the sample-size search, independently of `overlap_cor`, and
-#' a solved size is refused when its whole size `ceiling(n)` breaks it.
-#' A target requiring a larger union is unattainable at that overlap.
-#' Zero overlap retains the independent-samples convention.
-#'
 #' The `var` argument is the within-group population variance. Estimate it
 #' from a pilot study, a previous survey, or published data for a similar
 #' population. When uncertain, use a conservative (larger) estimate. This
@@ -99,13 +94,18 @@
 #' scalar and `ratio = 1`, this simplifies to the familiar
 #' `V = 2 * var * (1 - overlap * overlap_cor)`.
 #'
-#' With a finite `N` the correction applies to the marginal terms but not
-#' to the overlap covariance, which carries a single \eqn{1/N}: for two
-#' SRSWOR samples sharing \eqn{k = overlap \cdot n_1}{k = overlap * n_1} units,
-#' \eqn{Cov(\bar y_1, \bar y_2) = \rho S_1S_2\{k/(n_1n_2) - 1/N\}}{Cov(ybar_1, ybar_2) = rho S_1S_2\{k/(n_1n_2) - 1/N\}}. At
-#' `overlap_cor = 1` with equal sizes and variances the population terms
-#' cancel exactly and the difference variance is
-#' \eqn{2S^2(1 - overlap)/n}, free of `N`.
+#' With a finite `N` the overlap covariance carries a single \eqn{1/N}, as
+#' [overlap_model] derives, so the population terms cancel at
+#' `overlap_cor = 1` with equal sizes and variances.
+#'
+#' At positive overlap on a finite frame, the responding samples must obey
+#' `n1_net + n2_net - overlap * n1_net <= N`. This bound applies to supplied
+#' sizes and to the sample-size search, independently of `overlap_cor`.
+#' The whole sizes are the smallest whole pair that reaches the target and
+#' fits the frame, which can sit below the rounded-up sizes, and a target
+#' no such pair reaches is refused. A target requiring a larger union is
+#' unattainable at that overlap.
+#' Zero overlap retains the independent-samples convention.
 #'
 #' ## Normal approximation
 #'
@@ -138,6 +138,8 @@
 #'   [n_change()] and [prec_change()] size and evaluate the same quantity as
 #'   an estimate with a margin of error rather than as a test, and
 #'   [design_overlap()] derives the overlap from a rotation schedule.
+#'   [overlap_model] states the overlap model the repeated-survey functions
+#'   share.
 #'
 #' @examples
 #' # Sample size to detect a difference of 5 with variance 100
@@ -173,18 +175,35 @@ power_mean <- function(var = NULL, ...) {
 
 #' @rdname power_mean
 #' @export
-power_mean.default <- function(var = NULL, ..., sd = NULL, effect = NULL, n = NULL, power = 0.80,
-                       alpha = 0.05, N = Inf, deff = 1,
-                       resp_rate = 1,
-                       eligibility_rate = 1,
-                       eligible_per_unit = 1,
-                       alternative = c("two.sided", "one.sided"),
-                       ratio = 1,
-                       overlap = 0, overlap_cor = 0,
-                       overlap_draw = c("fixed", "independent"),
-                       plan = NULL) {
-  .plan <- .merge_plan_args(plan, power_mean.default, match.call(), environment())
-  if (!is.null(.plan)) return(do.call(power_mean.default, c(.plan, list(...))))
+power_mean.default <- function(
+  var = NULL,
+  ...,
+  sd = NULL,
+  effect = NULL,
+  n = NULL,
+  power = 0.80,
+  alpha = 0.05,
+  N = Inf,
+  deff = 1,
+  resp_rate = 1,
+  eligibility_rate = 1,
+  eligible_per_unit = 1,
+  alternative = c("two.sided", "one.sided"),
+  ratio = 1,
+  overlap = 0,
+  overlap_cor = 0,
+  overlap_draw = c("fixed", "independent"),
+  plan = NULL
+) {
+  .plan <- .merge_plan_args(
+    plan,
+    power_mean.default,
+    match.call(),
+    environment()
+  )
+  if (!is.null(.plan)) {
+    return(do.call(power_mean.default, c(.plan, list(...))))
+  }
   .stop_power_df(...)
   .check_unused_dots(...)
   alternative <- match.arg(alternative)
@@ -211,30 +230,49 @@ power_mean.default <- function(var = NULL, ..., sd = NULL, effect = NULL, n = NU
   ratio <- .resolve_ratio(n, ratio)
 
   null_count <- is.null(effect) + is.null(n) + is.null(power)
-  if (null_count != 1L)
-    stop("leave exactly one of 'n', 'power', or 'effect' as NULL", call. = FALSE)
+  if (null_count != 1L) {
+    stop(
+      "leave exactly one of 'n', 'power', or 'effect' as NULL",
+      call. = FALSE
+    )
+  }
 
-  if (!is.null(effect)) check_scalar(effect, "effect")
+  if (!is.null(effect)) {
+    check_scalar(effect, "effect")
+  }
   if (!is.null(n)) {
     n <- .check_power_n(n)
     .check_overlap_n(overlap, n = n)
   } else {
     .check_overlap_n(overlap, ratio = ratio)
   }
-  if (!is.null(power)) check_proportion(power, "power")
+  if (!is.null(power)) {
+    check_proportion(power, "power")
+  }
   if (!is.null(power) && (is.null(n) || is.null(effect))) {
     .check_power_target(power, alpha)
   }
 
   z_a <- .z_alpha(alpha, alternative)
 
-  params <- list(var = var, alpha = alpha, N = N, deff = deff,
-                 resp_rate = resp_rate, alternative = alternative,
-                 ratio = ratio, overlap = overlap, overlap_cor = overlap_cor,
-                 overlap_draw = overlap_draw)
-  if (eligibility_rate != 1) params$eligibility_rate <- eligibility_rate
-  if (eligible_per_unit != 1) params$eligible_per_unit <- eligible_per_unit
-
+  params <- list(
+    var = var,
+    alpha = alpha,
+    N = N,
+    deff = deff,
+    resp_rate = resp_rate,
+    alternative = alternative,
+    ratio = ratio,
+    overlap = overlap,
+    overlap_cor = overlap_cor,
+    overlap_draw = overlap_draw
+  )
+  if (eligibility_rate != 1) {
+    params$eligibility_rate <- eligibility_rate
+  }
+  if (eligible_per_unit != 1) {
+    params$eligible_per_unit <- eligible_per_unit
+  }
 
   ov_term <- 2 * overlap * overlap_cor * sqrt(var_pair[1] * var_pair[2])
 
@@ -242,13 +280,21 @@ power_mean.default <- function(var = NULL, ..., sd = NULL, effect = NULL, n = NU
     params$effect <- effect
     params$power <- power
     r <- ratio
-    .check_change_variance(var_pair[1] / r + var_pair[2] - ov_term,
-                           sum(var_pair))
+    .check_change_variance(
+      var_pair[1] / r + var_pair[2] - ov_term,
+      sum(var_pair)
+    )
     power_n2 <- function(n2) {
       n_vec <- if (r == 1) c(n2, n2) else c(r * n2, n2)
       n_eff <- n_vec * rate
       V_d <- .diff_var_fpc(
-        n_eff, var_pair, N_pair, deff, overlap, overlap_cor, overlap_draw
+        n_eff,
+        var_pair,
+        N_pair,
+        deff,
+        overlap,
+        overlap_cor,
+        overlap_draw
       )
       V_d <- .safe_variance(V_d, "difference variance")
       .normal_power(effect, sqrt(V_d), alpha, alternative)
@@ -261,21 +307,72 @@ power_mean.default <- function(var = NULL, ..., sd = NULL, effect = NULL, n = NU
       n2 <- max(n2, 2, 2 / r)
     } else {
       n2 <- .solve_n2_from_power(
-        power, power_n2, N_pair, r, rate,
-        overlap = .frame_overlap(overlap, overlap_draw), N_frame = N_frame
+        power,
+        power_n2,
+        N_pair,
+        r,
+        rate,
+        overlap = .frame_overlap(overlap, overlap_draw),
+        N_frame = N_frame
       )
     }
     n0 <- if (r == 1) n2 else c(r * n2, n2)
-    .check_whole_size(n0, function(whole) {
+    power_of <- function(pair) {
+      V_d <- tryCatch(
+        .safe_variance(
+          .diff_var_fpc(
+            rep_len(pair, 2L) * rate,
+            var_pair,
+            N_pair,
+            deff,
+            overlap,
+            overlap_cor,
+            overlap_draw
+          ),
+          "difference variance"
+        ),
+        error = function(e) NULL
+      )
+      if (is.null(V_d)) {
+        NA_real_
+      } else {
+        .normal_power(effect, sqrt(V_d), alpha, alternative)
+      }
+    }
+    meets <- function(pair) isTRUE(power_of(pair) >= power - 1e-9)
+    fits <- function(whole) {
+      .check_gross_n(
+        whole,
+        N_frame,
+        label = c("group 1", "group 2"),
+        whole = TRUE
+      )
+      .check_overlap_n(overlap, n = whole)
       net <- rep_len(whole, 2L) * rate
-      .check_overlap_frame(net[1L], net[2L], N_pair[1L],
-                           .frame_overlap(overlap, overlap_draw))
-    }, " per group")
+      .check_overlap_frame(
+        net[1L],
+        net[2L],
+        N_pair[1L],
+        .frame_overlap(overlap, overlap_draw)
+      )
+    }
+    whole <- .whole_pair(n0, overlap, meets, fits, " per group", N_frame)
+    .check_whole_size(n0, fits, " per group", whole = whole)
     achieved_power <- power_n2(n2)
 
-    .new_svyplan_power(n = n0, power = achieved_power, effect = effect,
-                       type = "mean", solved = "n", params = params)
-
+    out <- .new_svyplan_power(
+      n = n0,
+      power = achieved_power,
+      effect = effect,
+      type = "mean",
+      solved = "n",
+      params = params
+    )
+    if (length(n0) == 2L) {
+      out$n_int <- whole
+    }
+    out$power_int <- power_of(whole)
+    out
   } else if (is.null(power)) {
     params$effect <- effect
     params$n <- n
@@ -283,22 +380,35 @@ power_mean.default <- function(var = NULL, ..., sd = NULL, effect = NULL, n = NU
     .check_gross_n(n_vec, N_frame, label = c("group 1", "group 2"))
     n_eff <- n_vec * rate
 
-    V_d <- .diff_var_fpc(n_eff, var_pair, N_pair, deff, overlap, overlap_cor,
-                         overlap_draw)
+    V_d <- .diff_var_fpc(
+      n_eff,
+      var_pair,
+      N_pair,
+      deff,
+      overlap,
+      overlap_cor,
+      overlap_draw
+    )
     V_d <- .safe_variance(V_d, "difference variance")
     if (V_d == 0) {
       pw <- 1
     } else {
       se <- sqrt(V_d)
       pw <- pnorm(abs(effect) / se - z_a)
-      if (alternative == "two.sided")
+      if (alternative == "two.sided") {
         pw <- pw + pnorm(-abs(effect) / se - z_a)
+      }
       pw <- min(pw, 1)
     }
 
-    .new_svyplan_power(n = n, power = pw, effect = effect,
-                       type = "mean", solved = "power", params = params)
-
+    .new_svyplan_power(
+      n = n,
+      power = pw,
+      effect = effect,
+      type = "mean",
+      solved = "power",
+      params = params
+    )
   } else {
     params$n <- n
     params$power <- power
@@ -306,13 +416,32 @@ power_mean.default <- function(var = NULL, ..., sd = NULL, effect = NULL, n = NU
     .check_gross_n(n_vec, N_frame, label = c("group 1", "group 2"))
     n_eff <- n_vec * rate
 
-    V_d <- .diff_var_fpc(n_eff, var_pair, N_pair, deff, overlap, overlap_cor,
-                         overlap_draw)
+    V_d <- .diff_var_fpc(
+      n_eff,
+      var_pair,
+      N_pair,
+      deff,
+      overlap,
+      overlap_cor,
+      overlap_draw
+    )
     V_d <- .safe_variance(V_d, "difference variance")
     se <- sqrt(V_d)
-    mde <- .solve_normal_mde(power, se, alpha, alternative)
+    mde <- .solve_normal_mde(
+      power,
+      se,
+      alpha,
+      alternative,
+      census = any(n_eff >= N_pair)
+    )
 
-    .new_svyplan_power(n = n, power = power, effect = mde,
-                       type = "mean", solved = "mde", params = params)
+    .new_svyplan_power(
+      n = n,
+      power = power,
+      effect = mde,
+      type = "mean",
+      solved = "mde",
+      params = params
+    )
   }
 }
