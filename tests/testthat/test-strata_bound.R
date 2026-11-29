@@ -1271,6 +1271,7 @@ test_that("max_iter defaults to 200 for the iterative methods", {
 ## Kozak's random search
 
 test_that("kozak enumerates a small problem and returns its exact optimum", {
+  skip_on_cran()
   set.seed(4)
   x <- round(rlnorm(400, 3, 0.8))
   xu <- sort(unique(x))
@@ -1299,6 +1300,7 @@ test_that("kozak enumerates a small problem and returns its exact optimum", {
 })
 
 test_that("kozak converges by its stopping rule and matches LH on a smooth frame", {
+  skip_on_cran()
   set.seed(12345)
   x <- rlnorm(2000, 6, 1.2)
   set.seed(1)

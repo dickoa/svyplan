@@ -226,6 +226,7 @@ test_that("a joint floor is reached by a larger take than the precision optimum"
 })
 
 test_that("free takes do no worse than any fixed take under a joint floor", {
+  skip_on_cran()
   for (fpc in c("stage", "none")) {
     tab <- .floor_tab(fpc, cv = c(0.1, 0.05))
     fit <- .floor_fit(tab, fpc, budget = 9600, min_n_domain = 30)
@@ -721,6 +722,7 @@ test_that("a joint split without correction is proportional to each domain's cos
 })
 
 test_that("two domains split as a search over the share finds", {
+  skip_on_cran()
   tab <- .dom_four()[1:4, ]
   cost <- c(400, 40)
   stage <- transform(
@@ -777,6 +779,7 @@ test_that("two domains split as a search over the share finds", {
 })
 
 test_that("a joint split under a population correction equalizes the ratios", {
+  skip_on_cran()
   tab <- transform(.dom_four(), N_1 = rep(c(60, 150, 400, 1000), each = 2))
   tab$N <- tab$N_1 * 120
   cost <- c(400, 40)

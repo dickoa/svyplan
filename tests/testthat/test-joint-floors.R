@@ -64,6 +64,7 @@ test_that("a regional floor reproduces the education survey's allocation", {
 })
 
 test_that("a fractional floor buys the best whole design that meets it", {
+  skip_on_cran()
   ## Oracle: every whole design of three strata, under both rules.
   frame <- data.frame(
     stratum = letters[1:3],
@@ -159,6 +160,7 @@ test_that("a whole design exactly on its floor survives budget pruning", {
 })
 
 test_that("whole floored designs match enumeration under both rules", {
+  skip_on_cran()
   ## Oracle: every whole design of small frames with one or two floored
   ## regions, in cost mode and budget mode.
   set.seed(20261125)
@@ -417,6 +419,7 @@ test_that("joint floors are refused off the element route", {
 ## predict() grids against direct calls
 
 test_that("a budget grid reads the field objective of each direct fit", {
+  skip_on_cran()
   z <- bethel_reference()
   objective <- data.frame(name = rownames(z$d_qh), priority = c(1, 2, 1, 3))
   checked <- character(0)
@@ -554,6 +557,7 @@ test_that("the kept sizes of a falling load match a listing of every size", {
 })
 
 test_that("a floor leaves the whole search as strong as without it", {
+  skip_on_cran()
   ## Oracles: a slack floor leaves the optimum unchanged, and a binding one
   ## is certified within the gap the search reports.
   set.seed(3)

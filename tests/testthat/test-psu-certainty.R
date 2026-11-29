@@ -1012,6 +1012,7 @@ test_that("stage costs are refused when they are not a usable pair", {
 })
 
 test_that("predict() sweeps the take on a certainty fit", {
+  skip_on_cran()
   z <- .psu_fixture()
   fr <- z$frame
   fr$cost_1 <- 400
@@ -1360,6 +1361,7 @@ test_that("closing one PSU under the draw can uncover the next", {
 test_that(
   "no fitted plan leaves a remainder PSU at probability one",
   .quiet_single_draw({
+    skip_on_cran()
     # samplyr refuses such a plan, so this is the contract that lets a fit go
     # straight to draw().
     cases <- c(
@@ -1498,6 +1500,7 @@ test_that(
 test_that(
   "a cutoff relaxes both the threshold and the draw",
   .quiet_single_draw({
+    skip_on_cran()
     cases <- c(list(.psu_fixture()), lapply(1:15, .psu_random_register))
     for (cutoff in c(0.9, 0.8, 0.7)) {
       for (z in cases) {
@@ -1760,6 +1763,7 @@ test_that("no zones is the design without the argument", {
 })
 
 test_that("a zoned plan draws two PSUs from every zone", {
+  skip_on_cran()
   cases <- c(
     lapply(1:30, .psu_random_register),
     lapply(c(1, 4, 9, 17, 23), function(s) .psu_fixture(seed = s))
@@ -1814,6 +1818,7 @@ test_that("zones carry through every route back to a plan", {
 })
 
 test_that("one PSU per zone draws one PSU from every zone", {
+  skip_on_cran()
   cases <- c(
     lapply(1:30, .psu_random_register),
     lapply(c(1, 4, 9, 17, 23), function(s) .psu_fixture(seed = s))
@@ -1923,6 +1928,7 @@ test_that("zones are grouped in twos and threes for the variance", {
 })
 
 test_that("every zone of a one-per-zone plan has a variance partner", {
+  skip_on_cran()
   cases <- c(
     lapply(1:30, .psu_random_register),
     lapply(c(1, 4, 9, 17, 23), function(s) .psu_fixture(seed = s))

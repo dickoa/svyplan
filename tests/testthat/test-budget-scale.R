@@ -140,6 +140,7 @@ test_that("a common cost scale changes neither the design nor its spending", {
 })
 
 test_that("a continuous free-take design stays within its budget", {
+  skip_on_cran()
   fb <- data.frame(
     stratum = c("A", "B"),
     N = c(600, 400),

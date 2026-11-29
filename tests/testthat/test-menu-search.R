@@ -323,6 +323,7 @@ test_that("the tolerance follows the incumbent when no plan starts the search", 
 })
 
 test_that("the search never evaluates more nodes than its limit", {
+  skip_on_cran()
   for (seed in 1:60) {
     p <- menu_random(seed, H = 6L, size = 6L, integer = FALSE)
     want <- menu_brute(p)

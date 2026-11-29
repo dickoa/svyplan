@@ -243,6 +243,7 @@ test_that("a trade-off tightens a target the fit holds on the same estimate", {
 })
 
 test_that("the trade-off estimate counts a binding target on improve", {
+  skip_on_cran()
   ## Oracle: the refit at cv_mult = 0.9999, a first-order exchange.
   frame <- data.frame(
     stratum = c("a", "b", "c"),
@@ -659,6 +660,7 @@ test_that("a floor held at its level leaves a combined target in the span", {
 })
 
 test_that("a component a held floor leaves still gives no estimate", {
+  skip_on_cran()
   ## Oracle: closed form. With `out` at its floor of 5 and its strata at
   ## their Neyman counts 2 and 3, the cheapest total for a regional CV of w
   ## is 6.25 / (w^2 + 0.325), and the two core strata share what is left.
@@ -717,6 +719,7 @@ test_that("a component a held floor leaves still gives no estimate", {
 })
 
 test_that("a still component leaves the estimate between two others", {
+  skip_on_cran()
   ## Oracle: the refit at cv_mult = 0.9999. `out` sits at its floor in its
   ## Neyman counts under both rules, and c1 and c2 trade around it.
   frame <- data.frame(
@@ -924,6 +927,98 @@ test_that("a component with every stratum at a bound leaves the others' estimate
     seen <- c(seen, paste(pair, collapse = " "))
   }
   expect_setequal(seen, c("2 3", "3 2", "1 2", "2 1"))
+})
+
+test_that("a component whose strata are all take-all takes no cap in the refit", {
+  ## Oracle: the first-order estimate, as above. The draws below perturb the
+  ## standard deviations and the budget at roundoff size. With a cap on `out`
+  ## at its own CV, these left the solver a flat dual at the lower end of
+  ## the objective bracket and the refit unknown.
+  frame <- data.frame(
+    stratum = c("a", "b", "c", "g", "d", "e"),
+    N = c(100, 100, 80, 120, 2, 3),
+    unit_cost = c(1, 1, 2, 1, 10, 10),
+    region = c("c1", "c1", "c2", "c2", "out", "out"),
+    take_all = c(FALSE, FALSE, FALSE, FALSE, TRUE, TRUE)
+  )
+  objective <- data.frame(
+    name = "y",
+    domain = "region",
+    level = c("out", "c1", "c2")
+  )
+  set.seed(1)
+  draws <- lapply(1:54, function(r) {
+    e <- 10^runif(1, -15, -12)
+    list(sd = 1 + e * rnorm(6), budget = 1 + e * rnorm(1))
+  })
+  for (r in c(1, 5, 14, 24, 54)) {
+    measures <- data.frame(
+      stratum = frame$stratum,
+      name = "y",
+      mean = 1,
+      sd = c(20, 15, 12, 25, 2, 3) * draws[[r]]$sd
+    )
+    fit <- n_alloc_joint(
+      frame,
+      measures,
+      objective = objective,
+      budget = 160 * draws[[r]]$budget,
+      fpc = "none"
+    )
+    ids <- fit$objective$component
+    y <- tradeoff_alloc(
+      fit,
+      ids[2],
+      ids[3],
+      cv_mult = 0.99999,
+      baseline = "continuous"
+    )
+    expect_identical(y$continuous_status, "optimal", label = r)
+    expect_equal(
+      (y$continuous_allow_cv - y$baseline_allow_cv) /
+        (y$estimated_allow_cv - y$baseline_allow_cv),
+      1,
+      tolerance = 0.01,
+      label = r
+    )
+  }
+})
+
+test_that("a take-all component cannot be the one improved", {
+  frame <- data.frame(
+    stratum = c("a", "b", "d", "e"),
+    N = c(100, 100, 2, 3),
+    unit_cost = c(1, 1, 10, 10),
+    region = c("c1", "c1", "out", "out"),
+    take_all = c(FALSE, FALSE, TRUE, TRUE)
+  )
+  measures <- data.frame(
+    stratum = frame$stratum,
+    name = "y",
+    mean = 1,
+    sd = c(20, 15, 2, 3)
+  )
+  fit <- n_alloc_joint(
+    frame,
+    measures,
+    objective = data.frame(
+      name = "y",
+      domain = "region",
+      level = c("out", "c1")
+    ),
+    budget = 120,
+    fpc = "none"
+  )
+  ids <- fit$objective$component
+  y <- tradeoff_alloc(
+    fit,
+    ids[1],
+    ids[2],
+    cv_mult = 0.9,
+    baseline = "continuous"
+  )
+  expect_identical(y$continuous_status, "infeasible")
+  expect_true(is.na(y$continuous_allow_cv))
 })
 
 test_that("the trade-off estimate does not depend on a measure's unit", {

@@ -126,6 +126,7 @@ test_that("free-take 2-stage n_alloc_joint matches n_cluster on 1-stratum 1-indi
 })
 
 test_that("free-take 2-stage integer optimum matches brute-force enumeration across FPC modes", {
+  skip_on_cran()
   frame <- data.frame(
     stratum = c("U", "R"),
     region = c("North", "South"),
@@ -641,6 +642,7 @@ test_that("the free-take continuous optimum at a PSU-count bound is found and ce
 })
 
 test_that("the free-take route never certifies a continuous design above the optimum", {
+  skip_on_cran()
   set.seed(1)
   seen <- character(0)
   for (i in seq_len(120)) {
@@ -694,6 +696,7 @@ test_that("the free-take route never certifies a continuous design above the opt
 })
 
 test_that("a two-stratum free-take design reaches the continuous optimum", {
+  skip_on_cran()
   frame <- data.frame(
     stratum = c("A", "B"),
     region = c("N", "S"),
@@ -882,6 +885,7 @@ test_that("a free-take census design is reached under the unit correction", {
 })
 
 test_that("a free-take budget is refused only below the dual bound", {
+  skip_on_cran()
   frame <- data.frame(
     stratum = c("A", "B"),
     N = c(532, 30),
@@ -947,6 +951,7 @@ test_that("a free-take budget is refused only below the dual bound", {
 })
 
 test_that("a looser target never worsens the free-take budget objective", {
+  skip_on_cran()
   ## Invariant oracle: a slack target leaves the optimum unchanged. Under
   ## "unit" and "stage" a census gives a zero objective floor, and the
   ## first root-search trial sits just above it.
@@ -1279,6 +1284,7 @@ test_that("free-take cost slopes need a certified fit with verified multipliers"
 })
 
 test_that("a free-take design that zeroes one component is fitted and assessed", {
+  skip_on_cran()
   ## Rung 2: enumeration of every PSU count and take. Under the stage
   ## correction, y has no variance at the full take of 2.
   frame <- data.frame(stratum = "A", N = 20, N_1 = 10, cost_1 = 3, cost_2 = 1)

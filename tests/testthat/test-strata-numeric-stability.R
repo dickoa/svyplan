@@ -35,6 +35,7 @@ test_that("a large location does not change the fixed-n LH design", {
 })
 
 test_that("both searches preserve designs under translation", {
+  skip_on_cran()
   x <- (1:120)^2
   for (method in c("lh", "kozak")) {
     set.seed(907)

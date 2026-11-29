@@ -1903,6 +1903,7 @@ test_that("a fixed PSU count and ultimate take leave the SSU take free", {
 })
 
 test_that("a clamped three-stage take leaves the other at its restricted optimum", {
+  skip_on_cran()
   free_psu <- suppressWarnings(n_cluster(
     stage_cost = c(500, 50, 5),
     icc = c(0.8, 0.1),

@@ -1340,6 +1340,7 @@ twophase_oracle <- function(fr, mu, cv = NULL, budget = NULL, c1 = 1) {
 }
 
 test_that("the whole-unit design is the cheapest or most precise in whole units", {
+  skip_on_cran()
   cases <- list(
     list(
       N = c(468, 310),

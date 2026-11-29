@@ -59,6 +59,7 @@ expect_named_rows <- function(fit, grid, refit) {
 }
 
 test_that("a named row equals a refit with that target scaled", {
+  skip_on_cran()
   z <- named_inputs()
   checked <- character(0)
   for (rule in c("sum", "worst")) {
@@ -393,6 +394,7 @@ test_that("a register grid carries a plan only to the same scenario", {
 })
 
 test_that("a named rmoe target on fixed and free takes matches its refit", {
+  skip_on_cran()
   cluster <- data.frame(
     stratum = c("A", "B"),
     N = c(20000, 8000),

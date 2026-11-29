@@ -40,6 +40,7 @@ test_that("the frame's icc_1 is its definition", {
 
 # Rung 3, 4 Monte Carlo standard errors of the frame value.
 test_that("a three-stage sample estimates icc_1 without bias", {
+  skip_on_cran()
   fr <- vc3_frame()
   truth <- suppressWarnings(varcomp(y ~ psu / ssu, data = fr))
   want <- c(truth$icc[1], truth$varb, truth$varw[1])

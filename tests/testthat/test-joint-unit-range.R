@@ -101,6 +101,7 @@ test_that("slopes hold at a unit whose variance is subnormal", {
 })
 
 test_that("the worst rule keeps its budget slope at a subnormal unit", {
+  skip_on_cran()
   fits <- lapply(c(1, 1e-156), function(k) {
     n_alloc_joint(
       unit_frame,
@@ -201,6 +202,7 @@ test_that("equal worst caps still give a budget slope", {
 })
 
 test_that("an objective whose mean dwarfs its sd, or the reverse, is refused", {
+  skip_on_cran()
   ## A relative variance is free of the unit, so these are refused at any
   ## unit. Inside the range a lone component scales by 1 / k^2 and its
   ## design does not move.
@@ -292,6 +294,7 @@ test_that("an objective whose mean dwarfs its sd, or the reverse, is refused", {
 })
 
 test_that("an objective measured in a unit near 1e-157 gives the unit-1 fit", {
+  skip_on_cran()
   for (rule in c("sum", "worst")) {
     fits <- lapply(c(1, 1e-157), function(k) {
       n_alloc_joint(
@@ -317,6 +320,7 @@ test_that("an objective measured in a unit near 1e-157 gives the unit-1 fit", {
 })
 
 test_that("free-take designs do not depend on the measure's unit", {
+  skip_on_cran()
   cheapest <- function(k) {
     n_alloc_joint(
       unit_ft_frame,
@@ -513,6 +517,7 @@ test_that("the support and weighted price of a dependence survive mixed scales",
 })
 
 test_that("free-take budget proofs and bounds use the scaled dual price", {
+  skip_on_cran()
   ## A budget of 450 is below the certified minimum cost of about 460.
   for (rule in c("sum", "worst")) {
     for (k in c(1, 1e-158)) {

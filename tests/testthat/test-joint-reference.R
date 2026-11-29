@@ -117,7 +117,8 @@ centered_slope <- function(make, value, h, ...) {
 
 test_that("the objective slope at a held budget matches centered refits", {
   ## Oracle: the optimal objective refitted on both sides of the target,
-  ## which does not read the multipliers.
+  ## which does not read the multipliers. The solver certifies a duality gap
+  ## near 1e-10, so a step below 1e-5 measures its noise, not the slope.
   age <- function(cv) data.frame(name = "Age", cv = cv)
   fit <- budget_slope_fit(age(0.061))
   slope <- fit$constraints$.objective_sensitivity
@@ -129,7 +130,7 @@ test_that("the objective slope at a held budget matches centered refits", {
       fit$optimization$objective_multiplier,
     tolerance = 1e-12
   )
-  for (h in c(1e-4, 1e-5, 1e-6)) {
+  for (h in c(1e-4, 1e-5)) {
     expect_equal(
       centered_slope(age, 0.061, h),
       slope,
@@ -147,9 +148,9 @@ test_that("the objective slope at a held budget matches centered refits", {
     fit <- budget_slope_fit(target(value), df = 12)
     expect_true(fit$constraints$.binding, label = metric)
     expect_equal(
-      centered_slope(target, value, 1e-6, df = 12),
+      centered_slope(target, value, 1e-4, df = 12),
       fit$constraints$.objective_sensitivity,
-      tolerance = 1e-5,
+      tolerance = 1e-4,
       label = metric
     )
   }

@@ -1,6 +1,7 @@
 ## The menu sweep in C against the closure the R code computes
 
 test_that("each part lists every state the R closure gives, and only those", {
+  skip_on_cran()
   for (seed in 1:18) {
     r <- menu_register(seed)
     m <- c(0L, 1L, 2L)[seed %% 3 + 1]

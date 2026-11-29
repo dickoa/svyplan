@@ -1373,6 +1373,7 @@ test_that("three-stage domains read N_2 columns", {
 })
 
 test_that("a joint budget equalizes the corrected worst ratio", {
+  skip_on_cran()
   fit <- n_cluster(
     .dm_table(),
     stage_cost = c(120, 10),

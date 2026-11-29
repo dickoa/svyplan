@@ -5,6 +5,8 @@ stages:
 
 variables:
   R_LIBS_USER: "$CI_PROJECT_DIR/ci/lib"
+  # rcmdcheck does not set it, and the slow tests skip on CRAN without it.
+  NOT_CRAN: "true"
 
 # Cache R packages between jobs
 cache:

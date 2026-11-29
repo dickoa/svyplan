@@ -840,6 +840,7 @@ test_that("a 2-2-2 startup holds six panels and interviews four", {
 })
 
 test_that("a gapped schedule matches an enumeration of its grid", {
+  skip_on_cran()
   specs <- c("3", "5", "2-2-2", "4-8-4", "2-1-3", "1-0-1", "1-1-0-1")
   for (spec in specs) {
     for (start in c("gradual", "immediate")) {
@@ -1192,6 +1193,7 @@ test_that("retained PSUs keep their groups and take new cohorts", {
 })
 
 test_that("retained and replaced PSUs field the same units", {
+  skip_on_cran()
   specs <- c("3", "5", "2-2-2", "4-8-4", "2-1-3", "1-0-1", "1-1-0-1")
   for (spec in specs) {
     for (start in c("gradual", "immediate")) {
@@ -1338,6 +1340,7 @@ test_that("a quarterly design with monthly fieldwork and kept PSUs runs as in sa
 })
 
 test_that("subrounds split any rotation and keep its reporting grid", {
+  skip_on_cran()
   specs <- c("3", "2-2-2", "4-8-4", "1-0-1")
   for (spec in specs) {
     for (start in c("gradual", "immediate")) {

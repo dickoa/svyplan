@@ -1728,6 +1728,7 @@ test_that(
 test_that(
   "subsampled SSUs leave the between-PSU numerator unbiased",
   quiet_unidentified({
+    skip_on_cran()
     ## The oracle is the exact expectation over every SRS sample of 2 PSUs, 2 SSUs each.
     ## The unbiased quantity is varb times the squared estimated total over a^2.
     M <- c(3, 4, 3)

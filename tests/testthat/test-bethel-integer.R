@@ -65,6 +65,7 @@ test_that("a joint allocation is the cheapest whole allocation", {
 })
 
 test_that("a joint budget buys the best whole allocation", {
+  skip_on_cran()
   for (seed in 1:12) {
     z <- joint_frame(seed)
     base <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)

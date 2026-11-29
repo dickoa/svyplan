@@ -90,6 +90,7 @@ test_that("the worst rule is refused where it is not defined", {
 ## Continuous design
 
 test_that("the continuous worst rule reproduces the published allocations", {
+  skip_on_cran()
   ## Willems and Muennich (2026, Section 6): n* and the CVs to the digits
   ## printed, lambda* and mu* to their four, and the worst CV against an
   ## independent conic solve of the same problem.
@@ -197,6 +198,7 @@ test_that("the second stage spends what the worst level leaves", {
 })
 
 test_that("the worst-rule slope matches centered refits", {
+  skip_on_cran()
   ## Oracle: the worst level refitted on both sides of a binding target.
   ref <- bethel_reference()
   objective <- c("Floorspace", "Employees", "Oil")
@@ -251,6 +253,7 @@ test_that("the whole worst design is the reference design with a closed bracket"
 })
 
 test_that("the whole worst design is the best of every affordable design", {
+  skip_on_cran()
   ## Oracle: every whole design within the budget, scored with the
   ## stratified variance sum_h W_h^2 S_h^2 (1 / n_h - 1 / N_h).
   frame <- data.frame(
@@ -467,6 +470,7 @@ test_that("the whole bisection alone finds the design and spends the leftover", 
 ## Invariants
 
 test_that("the worst rule keeps the invariants of its definition", {
+  skip_on_cran()
   ref <- bethel_reference()
   components <- rownames(ref$d_qh)
   one <- worst_fit("Age")
@@ -598,6 +602,7 @@ test_that("the worst-rule slope is missing at the cheapest budget", {
 ## Outputs, assessment and round trip
 
 test_that("a worst-rule fit assesses, round trips and predicts under its rule", {
+  skip_on_cran()
   ref <- bethel_reference()
   fit <- worst_fit(rownames(ref$d_qh))
   expect_identical(fit$params$objective_rule, "worst")
@@ -733,6 +738,7 @@ test_that("an affordable domain census reads exactly zero", {
 })
 
 test_that("the whole worst level is bought within the nominal budget", {
+  skip_on_cran()
   ## Stratum A costs 1e7, so a budget tolerance of 1e-6 would buy ten units
   ## of the cheap strata. Oracle: every allocation of B and C within the
   ## budget and its rounding room, scored with the closed form below. At
@@ -797,6 +803,7 @@ test_that("the whole worst level is bought within the nominal budget", {
 })
 
 test_that("a kink in the worst level withholds the budget slope", {
+  skip_on_cran()
   ## Both components bind with stratum A at its upper bound, so the one
   ## free stratum cannot separate their prices. Oracle: refits on each side
   ## of the budget give different slopes.

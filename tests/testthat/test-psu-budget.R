@@ -93,6 +93,7 @@ best_within <- function(plans, budget, hard) {
 test_that(
   "a budget plan is the best plan of the whole menus",
   .quiet_single_draw({
+    skip_on_cran()
     for (seed in 1:12) {
       z <- budget_register(seed)
       plans <- budget_plans(z)
@@ -544,6 +545,7 @@ test_that("a register fit prints its continuous solve as a relaxation", {
 })
 
 test_that("a register frontier draws the field designs from the register floor", {
+  skip_on_cran()
   z <- .psu_fixture()
   fr <- z$frame
   fr$cost_1 <- 400

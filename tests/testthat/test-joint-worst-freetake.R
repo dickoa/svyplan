@@ -101,6 +101,7 @@ test_that("the continuous free-take level is certified by its dual bound", {
 })
 
 test_that("free takes reproduce fixed takes and beat every fixed take grid", {
+  skip_on_cran()
   z <- freetake_fixture()
   worst_at <- function(frame, ...) {
     n_alloc_joint(
@@ -138,6 +139,7 @@ test_that("free takes reproduce fixed takes and beat every fixed take grid", {
 })
 
 test_that("free-take slopes need an optimal fit and verified multipliers", {
+  skip_on_cran()
   ## D4: a slope is reported only for an "optimal" fit whose multipliers
   ## price the full free-take problem. Oracle for the reported slope:
   ## centered refits of the worst level.
@@ -454,6 +456,7 @@ test_that("the free-take whole second stage spends the leftover", {
 })
 
 test_that("mixed, stepped and rated free takes match their enumeration", {
+  skip_on_cran()
   ## Stratum A has free takes 1 to 3, stratum B takes 2, 4 or 6, with a PSU
   ## response rate and an objective whose domain overlaps the overall one.
   ## Oracle: every whole design within the budget, each assessed at its
@@ -586,6 +589,7 @@ test_that("a free-take census and a node limit keep their records", {
 })
 
 test_that("a larger free-take frame solves within the default nodes", {
+  skip_on_cran()
   set.seed(5)
   H <- 12
   N_1 <- sample(20:60, H, replace = TRUE)
@@ -643,6 +647,7 @@ test_that("a larger free-take frame solves within the default nodes", {
 })
 
 test_that("a free-take worst fit assesses, round trips and predicts", {
+  skip_on_cran()
   fit <- freetake_fit("worst")
   continuous <- prec_alloc_joint(fit)
   expect_identical(continuous$params$objective_rule, "worst")
@@ -704,6 +709,7 @@ test_that("a withheld free-take fit reports no slope on a slack row either", {
 })
 
 test_that("a budget just above the cheapest free-take cost buys the optimum", {
+  skip_on_cran()
   ## Stratum C is one PSU of one unit with no variance, so its cost only
   ## shifts the budget. At cost 1e7 the budget tolerance covers ten units
   ## of the other strata. Oracle: the same spend above the cheapest cost

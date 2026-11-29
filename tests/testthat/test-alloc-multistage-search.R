@@ -118,6 +118,7 @@ test_that("three strata at three stages meet the cv at the searched cost", {
 })
 
 test_that("the three-stage whole design matches enumeration over two strata", {
+  skip_on_cran()
   set.seed(31)
   checked <- 0L
   for (i in seq_len(25)) {
@@ -553,6 +554,7 @@ floor_fixture <- function(i) {
 }
 
 test_that("floored whole designs match enumeration at three and four stages", {
+  skip_on_cran()
   set.seed(20261122)
   checked <- character(0)
   for (i in 1:40) {

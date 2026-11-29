@@ -123,7 +123,7 @@ tradeoff_alloc <- function(
   rows <- lapply(cv_mult, function(m) {
     requested <- base_cv
     requested[i] <- base_cv[i] * m
-    out <- .tradeoff_refit(object, requested, j, control)
+    out <- .tradeoff_refit(object, requested, i, j, control)
     cv_at <- function(x) {
       if (is.null(x)) {
         return(rep(NA_real_, length(ids)))
@@ -283,11 +283,14 @@ tradeoff_alloc <- function(
 #'
 #' The caps join the fit's targets as cv rows, tightening a cv target the
 #' fit already holds on the same estimate. A component at CV 0 holds its
-#' strata at their upper counts. The continuous design is solved first, so
-#' a whole design that the budget cannot buy leaves it in place.
+#' strata at their upper counts. A component other than `improve` whose
+#' strata all have fixed counts takes no cap, because its variance cannot
+#' move and a cap at its own value leaves the solver a flat dual. The
+#' continuous design is solved first, so a whole design that the budget
+#' cannot buy leaves it in place.
 #' @keywords internal
 #' @noRd
-.tradeoff_refit <- function(object, requested, allow, control) {
+.tradeoff_refit <- function(object, requested, improve, allow, control) {
   p <- object$params
   obj <- object$objective
   problem <- p$problem
@@ -310,11 +313,20 @@ tradeoff_alloc <- function(
     if (is.null(min_n)) NA_real_ else min_n,
     length(problem$cost)
   )
-  added <- list()
+  fixed <- problem$lower >= problem$upper
   for (k in setdiff(seq_along(requested), allow)) {
     if (!(requested[k] > 0)) {
       held <- problem$objective$A[, k] > 0
       lower[held] <- problem$upper[held] * problem$stage$take[held]
+      fixed[held] <- TRUE
+    }
+  }
+  added <- list()
+  for (k in setdiff(seq_along(requested), allow)) {
+    if (
+      !(requested[k] > 0) ||
+        (k != improve && all(fixed[problem$objective$A[, k] > 0]))
+    ) {
       next
     }
     same <- which(

@@ -105,6 +105,7 @@ reduced <- function(menu, h, weights) {
 }
 
 test_that("a listing without a stop gives every state of every part", {
+  skip_on_cran()
   for (seed in 1:12) {
     r <- list_register(seed)
     weights <- list(price = 1, mu = 1, obj = 0)
