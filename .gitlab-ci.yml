@@ -16,7 +16,7 @@ cache:
 
 check-release:
   stage: check
-  image: rocker/r-ver:4.6.1
+  image: rocker/r-ver:latest
   before_script:
     - apt-get update && apt-get install -y
         libcurl4-openssl-dev
@@ -54,7 +54,7 @@ check-devel:
 
 coverage:
   stage: coverage
-  image: rocker/r-ver:4.6.1
+  image: rocker/r-ver:latest
   before_script:
     - apt-get update && apt-get install -y
         libcurl4-openssl-dev
@@ -77,7 +77,7 @@ coverage:
 
 pages:
   stage: pkgdown
-  image: rocker/r-ver:4.6.1
+  image: rocker/r-ver:latest
   before_script:
     - apt-get update && apt-get install -y
         pandoc
