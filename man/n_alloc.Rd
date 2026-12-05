@@ -80,7 +80,8 @@ variance is given, or \code{N} otherwise.}
 \item{\code{unit_cost}}{Positive per-unit interviewing cost per stratum.
 Defaults to 1. Not allowed in cluster mode, which uses stage costs.}
 \item{\code{max_weight}}{Maximum allowed gross sampling weight \code{N / n} per
-stratum, \code{NA} for none.}
+stratum, \code{NA} for none. A minimum sampling fraction \code{f} is
+\code{1 / f}.}
 \item{\code{min_n_stratum}}{Minimum sample size per stratum, \code{NA} for none.}
 \item{\code{max_n_stratum}}{Maximum sample size per stratum, \code{NA} for none.
 Element frames only.}
@@ -173,7 +174,8 @@ named by \code{frame$stratum} where an omitted stratum has no floor. Overrides
 \item{max_n_stratum}{Optional maximum number of issued units per stratum,
 in the same forms as \code{min_n_stratum}, overriding \code{frame$max_n_stratum}.
 Element frames only. A ceiling caps the sample and leaves \code{N} unchanged
-in weights and precision. A ceiling below \code{N} on a \code{take_all} stratum is
+in weights and precision. A maximum sampling fraction \code{f} is \code{f * N},
+which need not be whole. A ceiling below \code{N} on a \code{take_all} stratum is
 refused, so give \code{NA} there.}
 
 \item{min_n_domain}{Optional floor on each domain's total sample. Either a

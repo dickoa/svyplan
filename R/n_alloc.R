@@ -41,7 +41,8 @@
 #'     \item{`unit_cost`}{Positive per-unit interviewing cost per stratum.
 #'       Defaults to 1. Not allowed in cluster mode, which uses stage costs.}
 #'     \item{`max_weight`}{Maximum allowed gross sampling weight `N / n` per
-#'       stratum, `NA` for none.}
+#'       stratum, `NA` for none. A minimum sampling fraction `f` is
+#'       `1 / f`.}
 #'     \item{`min_n_stratum`}{Minimum sample size per stratum, `NA` for none.}
 #'     \item{`max_n_stratum`}{Maximum sample size per stratum, `NA` for none.
 #'       Element frames only.}
@@ -117,7 +118,8 @@
 #' @param max_n_stratum Optional maximum number of issued units per stratum,
 #'   in the same forms as `min_n_stratum`, overriding `frame$max_n_stratum`.
 #'   Element frames only. A ceiling caps the sample and leaves `N` unchanged
-#'   in weights and precision. A ceiling below `N` on a `take_all` stratum is
+#'   in weights and precision. A maximum sampling fraction `f` is `f * N`,
+#'   which need not be whole. A ceiling below `N` on a `take_all` stratum is
 #'   refused, so give `NA` there.
 #' @param min_n_domain Optional floor on each domain's total sample. Either a
 #'   single positive number applied to every domain, or a data frame with
