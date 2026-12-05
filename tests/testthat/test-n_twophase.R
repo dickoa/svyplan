@@ -1505,13 +1505,30 @@ test_that("the whole-unit design is the cheapest or most precise in whole units"
   }
 })
 
-test_that("a cheap screener searches a wide phase-1 range quickly", {
+## The work of the search is held as a count of exact solves, which does not
+## depend on the load of the machine. A finite N or a fixed phase 1 narrows
+## the range to a few solves, as the help page states.
+test_that("a cheap screener searches a wide phase-1 range within the solve limit", {
+  skip_on_cran()
   strong <- transform(frame4, mean = c(10, 200, 5, 400))
-  elapsed <- system.time(
-    fit <- n_twophase(strong, phase1_cost = 0.01, budget = 50000)
-  )[["elapsed"]]
-  expect_lt(elapsed, 5)
+  fit <- n_twophase(strong, phase1_cost = 0.01, budget = 50000)
+  expect_identical(fit$operational$status, "optimal")
+  expect_lte(fit$operational$search$solves, 1000L)
   expect_lte(fit$operational$cost, 50000 + 1e-6)
+
+  finite <- n_twophase(strong, phase1_cost = 0.01, budget = 50000, N = 1e6)
+  expect_identical(finite$operational$status, "optimal")
+  expect_lte(finite$operational$search$solves, 10L)
+
+  fixed <- n_twophase(
+    strong,
+    phase1_cost = 0.01,
+    budget = 50000,
+    n_phase1 = fit$operational$n[[1]]
+  )
+  expect_identical(fixed$operational$status, "optimal")
+  expect_lte(fixed$operational$search$solves, 10L)
+  expect_equal(fixed$operational$cv, fit$operational$cv)
 })
 
 ## The November 3 review: supplied pins, the census cap, the comparator basis,

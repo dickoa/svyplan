@@ -64,7 +64,9 @@
 #' @param phase1_cost Cost per phase-1 unit (> 0). This is paid on every
 #'   unit screened, whether or not it reaches phase 2.
 #' @param cv Target coefficient of variation. Specify exactly one of `cv`
-#'   or `budget`.
+#'   or `budget`. For a [prec_twophase()] result, leaving both `NULL`
+#'   targets the cv that result achieved, also when it came from a budget
+#'   fit. Pass `budget` to plan under a budget instead.
 #' @param budget Total budget. Specify exactly one of `cv` or `budget`.
 #' @param between Between-stratum variance component. `NULL` (default)
 #'   derives it from the `mean` column as `sum(W * (mean - ybar)^2)`, or
@@ -189,13 +191,16 @@
 #'     `W_h * n_phase1`. With `r_1` below 1 it is capped there, since
 #'     phase 2 can only draw from the units phase 1 classified, and the
 #'     fraction taken among those classified units is `nu / r_1`),
-#'     `n_issued`, `n_resp` (its expected responding part), and
-#'     `take_all`, which is `TRUE`
+#'     `n_issued`, `n_int` (the whole issue of the field design, as in
+#'     `operational`), `n_resp` (the expected responding part of
+#'     `n_issued`), and `take_all`, which is `TRUE`
 #'     for strata that were supplied pinned **and** for those the
 #'     allocator truncated at `r_1`. Only a supplied stratum is held at its
 #'     whole pool in `operational`, and a truncated one can be fielded
 #'     below it. When a stratum bound is set, `.lower` and `.upper` give
-#'     each stratum's whole floor and ceiling, `NA` where it has none.}
+#'     each stratum's whole floor and ceiling, `NA` where it has none. With
+#'     `n_classified`, the columns `n_classified` and `share_phase1` give
+#'     each stratum's observed pool and its share of the classified units.}
 #'   \item{`single_phase`}{The design that skips phase 1 and measures the
 #'     variable of interest directly, as `c(n = , cv = , cost = )`, its
 #'     whole-unit form `n_int`, `cv_int` and `cost_int` (the units the
@@ -213,19 +218,15 @@
 #'     cv mode, and the most precise one the budget buys in budget mode,
 #'     over every whole phase-1 size (or the one `n_phase1` fixes) and every
 #'     whole phase-2 size its pool allows. A stratum supplied as `take_all`
-#'     takes its whole pool at every phase-1 size. A greedy design, rounded
-#'     and then repaired a unit at a time, starts a search over intervals of
-#'     phase-1 sizes. A lower bound valid over the whole interval rules it
-#'     out or splits it, and a single size left is solved exactly. The
-#'     search stops after 2,000 exact solves, and each solve after 5,000
-#'     nodes. `status` is then `"limit"` instead of `"optimal"`, the design
-#'     is the best one found, and `search` records the solves used, which
-#'     limit stopped it, and the gap to the least bound left unexplored
-#'     when one is known. The print shows a line only in that case. Cv mode
+#'     takes its whole pool at every phase-1 size. `status` is `"optimal"`
+#'     when the search proved this, `"limit"` when a search limit stopped it
+#'     first, and `"infeasible"` when a stratum is left unsampled, and
+#'     `search` records the search, as Details describes. Cv mode
 #'     stops with an error when no unit can be added. In budget mode a
-#'     stratum whose expected phase-1
-#'     yield rounds below one unit is left unsampled with a warning, and the
-#'     operational `cv` is then `Inf`. With `assurance` set it also carries
+#'     stratum whose expected phase-1 yield rounds below one unit, or that
+#'     the budget cannot pay a unit for, is left unsampled with a warning,
+#'     and the operational `cv` is then `Inf`. With `assurance` set it also
+#'     carries
 #'     `assured`, the phase-2 issue per stratum at which the planned
 #'     respondents arrive with that probability, `assured_phase1`, the
 #'     phase-1 size at which the planned classified count `r_1 n_phase1`
@@ -242,8 +243,8 @@
 #'     the phase-1 and phase-2 terms of the variance.}
 #'   \item{`params`}{Validated inputs, read back by [prec_twophase()]. They
 #'     include the design decisions a stratum table cannot express, so that
-#'     `n_twophase(prec_twophase(fit))` rebuilds this problem rather than a
-#'     new unconstrained one, namely the `take_all` set as *supplied*, a fixed
+#'     `n_twophase(prec_twophase(fit))` rebuilds this problem, at the cv it
+#'     achieved, rather than a new unconstrained one, namely the `take_all` set as *supplied*, a fixed
 #'     `n_phase1`, the stratum bounds, observed counts, both assurance
 #'     settings, the stratum means, and the comparator settings.
 #'     [predict()] refits the design over a grid of scenarios.}
@@ -393,6 +394,18 @@
 #' removes nonresponse bias. Where that assumption is uncomfortable,
 #' modeling the nonresponse as a follow-up phase, as below, is the
 #' alternative the design itself offers.
+#'
+#' The whole design in `operational` comes from a search over phase-1 sizes
+#' that is exact unless a limit stops it. The search stops after 2,000 exact
+#' solves, and each solve after 5,000 nodes. `status` is then `"limit"`, the
+#' design is the best one found, and `search` records the solves used, which
+#' limit stopped it, and `gap` when a bound is known. The gap is the relative
+#' distance between the design returned and a bound on the best whole design,
+#' in cost for cv mode and in variance for budget mode. The print shows a
+#' search line only when `status` is not `"optimal"`. With `N = Inf` and a
+#' phase-1 cost far below the phase-2 costs, the range of phase-1 sizes is
+#' wide, and the search can take from seconds to minutes and stop at a
+#' limit. A finite `N` or a fixed `n_phase1` narrows it.
 #'
 #' Nonresponse follow-up is the two-stratum case. Respondents take
 #' `unit_cost = 0` and `take_all = TRUE`, the nonrespondent stratum is left
@@ -742,15 +755,16 @@ n_twophase.default <- function(
   floor_count <- function(n1) pmin(1, r1_eff * spec$W[zero] * n1)
   floor_cost <- function(n1) sum(spec$cost[zero] * floor_count(n1))
 
+  # take-all strata must be measured whatever is left, so their cost is
+  # as mandatory as the screening itself
+  mandatory <- phase1_cost +
+    sum(spec$cost[spec$pinned] * spec$W[spec$pinned] * r1_eff)
+
   # The multiplier at a fixed phase-1 size, which the caller's 'n_phase1'
   # sets, or the census a free phase 1 is capped at.
   fixed_lambda <- function(n1, census = FALSE) {
     if (!is.null(budget)) {
       allocatable <- (budget - fixed_cost - floor_cost(n1)) / n1
-      # take-all strata must be measured whatever is left, so their cost is
-      # as mandatory as the screening itself
-      mandatory <- phase1_cost +
-        sum(spec$cost[spec$pinned] * spec$W[spec$pinned] * r1_eff)
       if (allocatable <= mandatory) {
         stop(
           sprintf(
@@ -851,6 +865,19 @@ n_twophase.default <- function(
   }
   degenerate <- var_pop == 0 && is.null(n_classified)
   continuous_status <- "optimal"
+  # Whole take-all pools can fit a budget their expected sizes exceed.
+  whole_only <- FALSE
+  if (!is.null(budget) && !is.null(n_phase1) && !degenerate) {
+    n1_w <- floor(min(n_phase1, N))
+    pool_w <- .twophase_pool(n1_w, r1_eff * spec$W)
+    least_w <- fixed_cost +
+      phase1_cost * n1_w +
+      sum(spec$cost * ifelse(spec$pinned, pool_w, 1))
+    whole_only <- (budget - fixed_cost - floor_cost(n_phase1)) / n_phase1 <=
+      mandatory &&
+      all(pool_w[!spec$pinned] >= 1) &&
+      least_w <= .budget_room(budget)
+  }
   if (degenerate) {
     n1_floor <- if (any(has_min)) {
       max(min_h[has_min] / (r1_eff * spec$W[has_min]))
@@ -876,7 +903,7 @@ n_twophase.default <- function(
       nu[zero] <- z_cnt / (spec$W[zero] * n1)
     }
     fit <- list(nu = nu, pinned = spec$pinned)
-  } else if (has_bounds || !is.null(n_classified)) {
+  } else if (has_bounds || !is.null(n_classified) || whole_only) {
     solved <- .twophase_solve_bounded(
       spec = spec,
       phase1_cost = phase1_cost,
@@ -911,7 +938,9 @@ n_twophase.default <- function(
       u <- unit_terms(fit$nu)
       n1 <- if (!is.null(budget)) {
         room <- budget - fixed_cost
-        if (any(zero) && room > 0 && u$cost > 0) {
+        if (
+          any(zero) && room > 0 && u$cost > 0 && floor_cost(room / u$cost) > 0
+        ) {
           # Spend equals room where n1 * u$cost + floor_cost(n1) does, an
           # increasing function of n1.
           stats::uniroot(
@@ -965,7 +994,7 @@ n_twophase.default <- function(
           "the budget does not cover the smallest design that observes",
           "every stratum, which costs %s"
         ),
-        format(round(cost, 2))
+        format(signif(cost, 6))
       ),
       call. = FALSE
     )
@@ -1768,6 +1797,13 @@ n_twophase.default <- function(
   term <- d2_eff * W^2 * spec$S^2
   pinned <- spec$pinned
   zero <- spec$S == 0 & !pinned
+  under <- if (any(has_min) || any(is.finite(max_h))) {
+    " under the current stratum bounds"
+  } else if (!is.null(spec$classified)) {
+    " at the classified counts"
+  } else {
+    ""
+  }
   free_cost <- spec$S > 0 & !pinned & cost == 0
   free <- spec$S > 0 & !pinned & cost > 0
   H <- length(W)
@@ -1799,7 +1835,7 @@ n_twophase.default <- function(
     B_free <- budget - c_fix
     min_free <- sum(cost[free] * L[free])
     if (
-      B_free < min_free - 1e-9 * max(1, budget) ||
+      B_free < min_free - 1e-9 * budget ||
         (any(free & L == 0) && B_free <= min_free)
     ) {
       return(list(feasible = FALSE, obj = Inf))
@@ -1809,7 +1845,19 @@ n_twophase.default <- function(
       t_f <- term[free]
       max_free <- sum(c_f * U[free])
       z_tot <- min(max(B_free, min_free), max_free)
-      z <- .rna_alloc(sqrt(t_f * c_f), z_tot, c_f * L[free], c_f * U[free])
+      # The allocator's tolerance is in units of its total, so spend goes in
+      # as shares of the amount to allocate.
+      z <- if (z_tot > 0) {
+        z_tot *
+          .rna_alloc(
+            sqrt(t_f * c_f),
+            1,
+            c_f * L[free] / z_tot,
+            c_f * U[free] / z_tot
+          )
+      } else {
+        numeric(length(c_f))
+      }
       n2[free] <- z / c_f
     }
     var_tot <- a_eff / n1 + sum(ifelse(term > 0, term / n2, 0))
@@ -2006,7 +2054,7 @@ n_twophase.default <- function(
       res <- inner_cv(n_phase1, V_req)
       if (!res$feasible) {
         stop(
-          "the target 'cv' is out of reach at this 'n_phase1' under the current stratum bounds",
+          paste0("the target 'cv' is out of reach at this 'n_phase1'", under),
           call. = FALSE
         )
       }
@@ -2089,7 +2137,7 @@ n_twophase.default <- function(
       }
       if (!res$feasible) {
         stop(
-          "the target 'cv' is unattainable under the current stratum bounds",
+          paste0("the target 'cv' is unattainable", under),
           call. = FALSE
         )
       }
@@ -2209,9 +2257,11 @@ n_twophase.default <- function(
       a_eff / n1_int + sum(term[measured] / n_int[measured])
     }
     room <- budget - fixed_cost
+    # The slack keeps a phase-1 size whose design meets the budget exactly.
     n1_hi_b <- floor(min(
       N,
-      (room - sum(spec$cost[needs] * lo_i[needs])) / phase1_cost
+      (room + .budget_slack(budget) - sum(spec$cost[needs] * lo_i[needs])) /
+        phase1_cost
     ))
     found <- .twophase_search(
       "budget",
@@ -2222,6 +2272,7 @@ n_twophase.default <- function(
       phase1_cost,
       a_eff,
       budget = room,
+      slack = .budget_slack(budget),
       incumbent = incumbent,
       pinned = pinned,
       lo = lo_i,
@@ -2338,7 +2389,7 @@ n_twophase.default <- function(
           stop(
             sprintf(
               "the whole-unit design reaches cv = %s at most, short of the target %s",
-              formatC(now, format = "f", digits = 5),
+              trimws(formatC(now, format = "f", digits = 5)),
               format(target_cv)
             ),
             call. = FALSE
@@ -2410,18 +2461,40 @@ n_twophase.default <- function(
   }
   starved <- needs & n_int == 0
   if (any(starved)) {
-    warning(
-      sprintf(
-        paste(
-          "the phase-1 pool rounds to zero units in %s, so the operational",
-          "design cannot estimate %s and its 'cv' is Inf; enlarge phase 1,",
-          "or collapse the stratum into a neighbor"
+    empty <- starved & pool_cap(n1_int)$pool == 0
+    unpaid <- starved & !empty
+    named <- function(k) {
+      paste(sprintf("'%s'", spec$stratum[k]), collapse = ", ")
+    }
+    those <- function(k) if (sum(k) > 1L) "those strata" else "that stratum"
+    if (any(empty)) {
+      warning(
+        sprintf(
+          paste(
+            "the phase-1 pool rounds to zero units in %s, so the operational",
+            "design cannot estimate %s and its 'cv' is Inf; enlarge phase 1,",
+            "or collapse the stratum into a neighbor"
+          ),
+          named(empty),
+          those(empty)
         ),
-        paste(sprintf("'%s'", spec$stratum[starved]), collapse = ", "),
-        if (sum(starved) > 1L) "those strata" else "that stratum"
-      ),
-      call. = FALSE
-    )
+        call. = FALSE
+      )
+    }
+    if (any(unpaid)) {
+      warning(
+        sprintf(
+          paste(
+            "the budget leaves no phase-2 unit for %s, so the operational",
+            "design cannot estimate %s and its 'cv' is Inf; raise the budget,",
+            "or screen fewer units"
+          ),
+          named(unpaid),
+          those(unpaid)
+        ),
+        call. = FALSE
+      )
+    }
   }
   # a stratum left without its phase-2 unit leaves its mean unestimable,
   # with or without variance; a pinned one with an empty pool holds no units
@@ -2466,6 +2539,7 @@ n_twophase.default <- function(
   budget = NULL,
   incumbent,
   n1_range,
+  slack = .budget_slack(budget %||% 0),
   max_solves = 2000L,
   pinned = rep(FALSE, length(term)),
   lo = rep(1, length(term)),
@@ -2566,7 +2640,7 @@ n_twophase.default <- function(
       rest <- if (any(on)) {
         .twophase_var_bound(t_on, c_on, room, cap_at(right), lo = lo_on)
       } else {
-        ifelse(room >= -.budget_slack(budget), 0, Inf)
+        ifelse(room >= -slack, 0, Inf)
       }
       fixed_var + rest
     }
@@ -2582,7 +2656,14 @@ n_twophase.default <- function(
     r <- if (mode == "cv") {
       .twophase_inner(t_on, c_on, cap, room = target - fixed_var, lo = lo_on)
     } else {
-      .twophase_inner(t_on, c_on, cap, budget = budget - fixed_cost, lo = lo_on)
+      .twophase_inner(
+        t_on,
+        c_on,
+        cap,
+        budget = budget - fixed_cost,
+        lo = lo_on,
+        slack = slack
+      )
     }
     if (identical(r$status, "limit")) {
       node_bound <<- min(node_bound, lower)
@@ -2595,7 +2676,7 @@ n_twophase.default <- function(
     valid <- if (mode == "cv") {
       var_at <= target * (1 + 1e-12)
     } else {
-      cost_at <= .budget_room(budget)
+      cost_at <= budget + slack
     }
     value <- if (mode == "cv") cost_at else var_at
     if (valid && improves(value)) {
@@ -2792,7 +2873,8 @@ n_twophase.default <- function(
   cap,
   room = NULL,
   budget = NULL,
-  lo = rep(1, length(term))
+  lo = rep(1, length(term)),
+  slack = 0
 ) {
   none <- list(x = NULL, status = "infeasible")
   if (any(cap < lo)) {
@@ -2806,7 +2888,7 @@ n_twophase.default <- function(
   lo_c <- lo[!free]
   hi <- cap[!free]
   if (length(t) == 0L) {
-    feasible <- if (is.null(room)) budget >= 0 else sum(term / x) <= room
+    feasible <- if (is.null(room)) budget >= -slack else sum(term / x) <= room
     return(if (feasible) list(x = x, status = "optimal") else none)
   }
   if (!is.null(room)) {
@@ -2828,7 +2910,8 @@ n_twophase.default <- function(
     if (budget < min_cost * (1 - 1e-9)) {
       return(none)
     }
-    room <- .budget_room(budget, min_cost)
+    # The slack is that of the whole budget, which the leftover is cut from.
+    room <- max(.budget_room(budget, min_cost), budget + slack)
     q <- .whole_problem(
       0,
       t,

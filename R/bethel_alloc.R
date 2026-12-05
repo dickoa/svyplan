@@ -425,6 +425,14 @@
   cost_scale <- stats::median(cost)
   As <- sweep(A, 2L, bound, "/")
   cs <- cost / cost_scale
+  ## A target met only at the upper allocation holds its strata there. It is
+  ## then a constant with no finite multiplier, so it leaves the dual.
+  tight <- at_upper >= 1 - 1e-13
+  if (any(tight)) {
+    held <- rowSums(A[, tight, drop = FALSE] > 0) > 0
+    lower[held] <- upper[held]
+    As[, tight] <- 0
+  }
   ## L-BFGS-B can step a rounding error below its zero bound, hence the clamp.
   ## Floors are met inside the stratum minimum, so the dual reads lambda alone.
   inner <- function(lambda) {
@@ -449,6 +457,7 @@
       floors,
       cheapest$mu
     )
+    lambda[tight] <- NA_real_
     return(c(
       list(
         allocation = cheapest$x,
@@ -556,7 +565,8 @@
   converged <- state$converged
   lambda_original <- cost_scale * opt$par / bound
   normalized_columns <- as.data.frame(t(As), optional = TRUE)
-  duplicate_multiplier <- duplicated(normalized_columns) |
+  duplicate_multiplier <- tight |
+    duplicated(normalized_columns) |
     duplicated(normalized_columns, fromLast = TRUE)
   # Exact duplicate normalized constraints identify only their combined
   # multiplier. Do not expose an arbitrary per-row split as sensitivity.

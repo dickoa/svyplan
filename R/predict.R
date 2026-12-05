@@ -31,7 +31,8 @@
 #'   - `svyplan_multi`: `n` and `binding`, the name of the binding indicator
 #'   - `svyplan_cluster`: stage counts (`stage_1`, `stage_2`, ..., or custom stage names), `total_n`, `cv`, `cost`
 #'   - `svyplan_twophase`: `n_phase1_int`, `n_phase2_int`, `cost_int`, `cv_int`,
-#'     `status`, and list column `n_int`; adds `assured_phase1`, `assured_phase2`,
+#'     `status`, and list column `n_int`. It adds `assured_phase1`,
+#'     `assured_phase2`,
 #'     `assured_cost`, `assured_feasible`, and `assured_in_budget` when
 #'     `assurance` is active or varied, and `screening_phase1_min`,
 #'     `screening_lower`, and `screening_meets` when `screening_assurance` is
@@ -115,7 +116,7 @@
 #'   Use list columns to supply a vector of shares or bounds per scenario.
 #'   Pass `NA_real_` to clear a fixed `n_phase1`, `assurance`, or
 #'   `screening_assurance` for a row. Observed classified counts, when present,
-#'   remain fixed.
+#'   remain fixed, so `n_phase1` cannot be cleared on such a fit.
 #' - **`power_did`**: `effect`, `n`, `power`, `alpha`, `N`, `deff`,
 #'   `resp_rate`, `eligibility_rate`, `eligible_per_unit`, `alternative`,
 #'   `overlap`, `overlap_cor`, `ratio` (excluding the solved-for parameter).
@@ -239,6 +240,17 @@
 #' # 0.042, so the achieved cv stays at 0.042 there
 #' rare <- n_prop(p = 0.3, cv = 0.05, min_cases = 400)
 #' predict(rare, data.frame(cv = c(0.03, 0.05, 0.08)))
+#'
+#' # Two-phase design: the whole design at three budgets
+#' strata <- data.frame(
+#'   stratum = c("A", "B", "C"),
+#'   share = c(0.5, 0.3, 0.2),
+#'   sd = c(3, 8, 5),
+#'   mean = c(10, 20, 15),
+#'   unit_cost = c(20, 30, 40)
+#' )
+#' tp <- n_twophase(strata, phase1_cost = 1, budget = 4000)
+#' predict(tp, data.frame(budget = c(3000, 4000, 5000)))
 #'
 #' # Power curve: how does power vary with sample size?
 #' pw <- power_prop(p1 = 0.30, p2 = 0.35, n = 500, power = NULL)

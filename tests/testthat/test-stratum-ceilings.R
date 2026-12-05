@@ -618,3 +618,192 @@ test_that("prec_alloc() bounds a cluster stratum by its PSUs", {
     "the PSU universe 'N_1' caps the stratum below its own lower bound"
   )
 })
+
+## C12. A ceiling that is not a whole number, in cv mode
+
+## Oracle: the closed form of the stratified cv on an element frame,
+## sqrt(sum(W_h^2 S_h^2 (1 / n_h - 1 / N_h))) / mean, computed from the frame.
+## The whole design must meet the target within the whole part of each
+## ceiling, and equal the design under the ceilings rounded down.
+test_that("a fractional ceiling keeps the whole design at its cv target", {
+  cv_of <- function(f, n) {
+    W <- f$N / sum(f$N)
+    sqrt(sum(W^2 * f$sd^2 * (1 / n - 1 / f$N))) / sum(W * f$mean)
+  }
+  f <- data.frame(
+    stratum = c("A", "B", "C"),
+    N = c(500, 300, 200),
+    sd = c(10, 20, 5),
+    mean = c(50, 60, 40)
+  )
+  fit <- n_alloc(f, cv = 0.0217, alloc = "power", max_n_stratum = 0.135 * f$N)
+  expect_equal(fit$detail$n_int, c(56, 40, 20))
+  expect_lte(cv_of(f, fit$detail$n_int), 0.0217)
+
+  grid <- expand.grid(
+    rate = c(0.135, 0.11, 0.27),
+    slack = c(1.02, 1.1, 1.3),
+    alloc = c("power", "proportional"),
+    sd_b = c(20, 6),
+    stringsAsFactors = FALSE
+  )
+  checked <- 0L
+  above <- 0L
+  for (i in seq_len(nrow(grid))) {
+    f$sd[2] <- grid$sd_b[i]
+    cap <- grid$rate[i] * f$N
+    target <- cv_of(f, floor(cap)) * grid$slack[i]
+    fit <- n_alloc(f, cv = target, alloc = grid$alloc[i], max_n_stratum = cap)
+    whole <- n_alloc(
+      f,
+      cv = target,
+      alloc = grid$alloc[i],
+      max_n_stratum = floor(cap)
+    )
+    label <- paste(grid[i, ], collapse = " ")
+    expect_lte(cv_of(f, fit$detail$n_int), target * (1 + 1e-12), label = label)
+    expect_true(all(fit$detail$n_int <= cap), info = label)
+    expect_equal(fit$detail$n_int, whole$detail$n_int, info = label)
+    checked <- checked + 1L
+    above <- above + any(fit$detail$n > floor(cap))
+  }
+  expect_identical(checked, 36L)
+  expect_identical(above, 3L)
+})
+
+test_that("a target only the fractional part of a ceiling reaches is refused", {
+  f <- data.frame(
+    stratum = c("A", "B"),
+    N = c(100, 100),
+    sd = c(10, 10),
+    mean = c(50, 50)
+  )
+  W <- c(0.5, 0.5)
+  cv_at <- function(n) sqrt(sum(W^2 * 100 * (1 / n - 1 / 100))) / 50
+  target <- (cv_at(c(10.5, 10.5)) + cv_at(c(10, 10))) / 2
+  expect_error(
+    n_alloc(f, cv = target, alloc = "proportional", max_n_stratum = 10.5),
+    "unattainable in whole units under the stratum ceilings"
+  )
+})
+
+## C13. prec_alloc() refuses a bound no count could satisfy and names the
+## stratum, and reports a count outside a feasible bound. The standard error
+## is the closed form sqrt(sum(W_h^2 S_h^2 (1 / n_h - 1 / N_h))).
+test_that("prec_alloc() tells an impossible floor from a count below a floor", {
+  f <- data.frame(
+    stratum = c("A", "B"),
+    N = c(500, 20),
+    sd = c(10, 20),
+    mean = c(50, 60)
+  )
+  n <- c(40, 10)
+  W <- f$N / sum(f$N)
+  se <- sqrt(sum(W^2 * f$sd^2 * (1 / n - 1 / f$N)))
+  expect_error(
+    prec_alloc(f, n = n, min_n_stratum = c(30, 30)),
+    "lower bounds exceed stratum population for stratum: B"
+  )
+  out <- prec_alloc(f, n = n, min_n_stratum = c(30, 15))
+  expect_equal(out$se, se, tolerance = 1e-12)
+  expect_identical(out$detail$.within_bounds, c(TRUE, FALSE))
+})
+
+## C14. On a frame with n_step, prec_alloc() evaluates counts whose total is
+## not a whole number of steps. The cv is the fit's target, and whole counts
+## come back as given.
+test_that("prec_alloc() evaluates counts off the steps of the frame", {
+  f <- data.frame(
+    stratum = c("a", "b"),
+    N = c(30, 20),
+    sd = c(3, 1),
+    mean = c(1, 2),
+    n_step = 2
+  )
+  fit <- n_alloc(f, cv = 0.3)
+  expect_equal(round(sum(fit$detail$n)) %% 2, 1)
+  expect_equal(prec_alloc(fit)$cv, 0.3, tolerance = 1e-6)
+  expect_equal(prec_alloc(f, n = c(13, 4))$detail$n_int, c(13, 4))
+  expect_equal(prec_alloc(f, n = c(14, 4))$detail$n_int, c(14, 4))
+  expect_error(n_alloc(f, n = 17), "no allocation in steps of 'n_step'")
+})
+
+## C15. A joint target met only at the ceilings
+
+## Oracle: closed form. The cv of y1, which varies in A and B only, is set to
+## its value at the ceilings of A and B, so both strata sit there. The cv of
+## y2 then gives the size of C from
+## sum(W_h^2 S_h^2 (1 / n_h - 1 / N_h)) = (cv * mean)^2.
+test_that("a joint target reached only at the ceilings holds its strata there", {
+  fr <- data.frame(stratum = c("A", "B", "C"), N = c(400, 300, 300))
+  W <- fr$N / sum(fr$N)
+  cap <- c(30, 20)
+  s1 <- c(12, 9, 0)
+  s2 <- c(10, 15, 20)
+  m1 <- c(50, 40, 45)
+  m2 <- c(30, 35, 25)
+  meas <- data.frame(
+    stratum = rep(fr$stratum, 2),
+    name = rep(c("y1", "y2"), each = 3),
+    mean = c(m1, m2),
+    sd = c(s1, s2)
+  )
+  v1 <- sum(W[1:2]^2 * s1[1:2]^2 * (1 / cap - 1 / fr$N[1:2]))
+  cv1 <- sqrt(v1) / sum(W * m1)
+  v2_ab <- sum(W[1:2]^2 * s2[1:2]^2 * (1 / cap - 1 / fr$N[1:2]))
+  n_c <- 60
+  v2 <- v2_ab + W[3]^2 * s2[3]^2 * (1 / n_c - 1 / fr$N[3])
+  cv2 <- sqrt(v2) / sum(W * m2)
+  for (shift in c(0, -1e-9, 1e-12)) {
+    fit <- n_alloc_joint(
+      fr,
+      meas,
+      targets = data.frame(
+        name = c("y1", "y2"),
+        cv = c(cv1 * (1 + shift), cv2)
+      ),
+      max_n_stratum = c(A = 30, B = 20)
+    )
+    expect_equal(
+      fit$detail$n,
+      c(cap, n_c),
+      tolerance = 1e-6,
+      info = paste("shift", shift)
+    )
+    expect_equal(fit$detail$n_int, c(cap, n_c), info = paste("shift", shift))
+  }
+  expect_error(
+    n_alloc_joint(
+      fr,
+      meas,
+      targets = data.frame(name = c("y1", "y2"), cv = c(cv1 * (1 - 1e-4), cv2)),
+      max_n_stratum = c(A = 30, B = 20)
+    ),
+    "precision targets are infeasible"
+  )
+})
+
+## The package's own evaluation at the ceilings, given back as the target, on
+## frames built by arithmetic. Every stratum sits at its ceiling.
+test_that("a joint target taken at the ceilings returns the ceilings", {
+  tg0 <- data.frame(name = "y", domain = ".overall", level = NA, moe = 1e6)
+  checked <- 0L
+  for (i in 1:40) {
+    H <- 2L + i %% 3L
+    h <- seq_len(H)
+    fr <- data.frame(stratum = letters[h], N = 20 + (7 * i * h) %% 180)
+    meas <- data.frame(
+      stratum = fr$stratum,
+      name = "y",
+      mean = 20 + (11 * i + 5 * h) %% 40,
+      sd = 5 + (3 * i + 7 * h) %% 20
+    )
+    cap <- pmin(fr$N, 3 + (5 * i + 2 * h) %% 12)
+    tg <- tg0
+    tg$moe <- prec_alloc_joint(fr, meas, targets = tg0, n = cap)$detail$.moe[1]
+    fit <- n_alloc_joint(fr, meas, targets = tg, max_n_stratum = cap)
+    expect_equal(fit$detail$n_int, cap, info = paste("case", i))
+    checked <- checked + 1L
+  }
+  expect_identical(checked, 40L)
+})

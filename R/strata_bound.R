@@ -191,9 +191,10 @@
 #'   equalize stratum CVs. For a custom measure, first construct the strata,
 #'   then supply an `alloc_measure` column to [n_alloc()].
 #'
-#' With `n`, the whole allocation of `"neyman"`, `"power"` and equal-cost
-#' `"optimal"` minimizes the variance over whole counts that sum to `n`
-#' (Wright, 2014; Friedrich et al., 2015). `"proportional"` and `"optimal"`
+#' With `n`, the whole allocation of `"neyman"` and equal-cost `"optimal"`
+#' has the least variance among whole counts that sum to `n` (Wright, 2014;
+#' Friedrich et al., 2015). For `"power"`, the whole counts minimize the
+#' criterion of the rule and not the variance. `"proportional"` and `"optimal"`
 #' with unequal costs round the continuous allocation by ORIC (Cont and
 #' Heidari, 2014), which keeps `sum(n) = n`. With `cv` and `alloc = "neyman"`,
 #' `$strata$n` is the smallest whole allocation that meets the target at the

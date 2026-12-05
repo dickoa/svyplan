@@ -88,7 +88,9 @@ rejected.}
 unit screened, whether or not it reaches phase 2.}
 
 \item{cv}{Target coefficient of variation. Specify exactly one of \code{cv}
-or \code{budget}.}
+or \code{budget}. For a \code{\link[=prec_twophase]{prec_twophase()}} result, leaving both \code{NULL}
+targets the cv that result achieved, also when it came from a budget
+fit. Pass \code{budget} to plan under a budget instead.}
 
 \item{budget}{Total budget. Specify exactly one of \code{cv} or \code{budget}.}
 
@@ -233,13 +235,16 @@ as a share of the stratum's expected issued phase-1 units
 \code{W_h * n_phase1}. With \code{r_1} below 1 it is capped there, since
 phase 2 can only draw from the units phase 1 classified, and the
 fraction taken among those classified units is \code{nu / r_1}),
-\code{n_issued}, \code{n_resp} (its expected responding part), and
-\code{take_all}, which is \code{TRUE}
+\code{n_issued}, \code{n_int} (the whole issue of the field design, as in
+\code{operational}), \code{n_resp} (the expected responding part of
+\code{n_issued}), and \code{take_all}, which is \code{TRUE}
 for strata that were supplied pinned \strong{and} for those the
 allocator truncated at \code{r_1}. Only a supplied stratum is held at its
 whole pool in \code{operational}, and a truncated one can be fielded
 below it. When a stratum bound is set, \code{.lower} and \code{.upper} give
-each stratum's whole floor and ceiling, \code{NA} where it has none.}
+each stratum's whole floor and ceiling, \code{NA} where it has none. With
+\code{n_classified}, the columns \code{n_classified} and \code{share_phase1} give
+each stratum's observed pool and its share of the classified units.}
 \item{\code{single_phase}}{The design that skips phase 1 and measures the
 variable of interest directly, as \code{c(n = , cv = , cost = )}, its
 whole-unit form \code{n_int}, \code{cv_int} and \code{cost_int} (the units the
@@ -257,19 +262,15 @@ achieves. It is the cheapest whole design that meets the target in
 cv mode, and the most precise one the budget buys in budget mode,
 over every whole phase-1 size (or the one \code{n_phase1} fixes) and every
 whole phase-2 size its pool allows. A stratum supplied as \code{take_all}
-takes its whole pool at every phase-1 size. A greedy design, rounded
-and then repaired a unit at a time, starts a search over intervals of
-phase-1 sizes. A lower bound valid over the whole interval rules it
-out or splits it, and a single size left is solved exactly. The
-search stops after 2,000 exact solves, and each solve after 5,000
-nodes. \code{status} is then \code{"limit"} instead of \code{"optimal"}, the design
-is the best one found, and \code{search} records the solves used, which
-limit stopped it, and the gap to the least bound left unexplored
-when one is known. The print shows a line only in that case. Cv mode
+takes its whole pool at every phase-1 size. \code{status} is \code{"optimal"}
+when the search proved this, \code{"limit"} when a search limit stopped it
+first, and \code{"infeasible"} when a stratum is left unsampled, and
+\code{search} records the search, as Details describes. Cv mode
 stops with an error when no unit can be added. In budget mode a
-stratum whose expected phase-1
-yield rounds below one unit is left unsampled with a warning, and the
-operational \code{cv} is then \code{Inf}. With \code{assurance} set it also carries
+stratum whose expected phase-1 yield rounds below one unit, or that
+the budget cannot pay a unit for, is left unsampled with a warning,
+and the operational \code{cv} is then \code{Inf}. With \code{assurance} set it also
+carries
 \code{assured}, the phase-2 issue per stratum at which the planned
 respondents arrive with that probability, \code{assured_phase1}, the
 phase-1 size at which the planned classified count \verb{r_1 n_phase1}
@@ -286,8 +287,8 @@ design meets the level. With \code{n_classified} it carries \code{variance},
 the phase-1 and phase-2 terms of the variance.}
 \item{\code{params}}{Validated inputs, read back by \code{\link[=prec_twophase]{prec_twophase()}}. They
 include the design decisions a stratum table cannot express, so that
-\code{n_twophase(prec_twophase(fit))} rebuilds this problem rather than a
-new unconstrained one, namely the \code{take_all} set as \emph{supplied}, a fixed
+\code{n_twophase(prec_twophase(fit))} rebuilds this problem, at the cv it
+achieved, rather than a new unconstrained one, namely the \code{take_all} set as \emph{supplied}, a fixed
 \code{n_phase1}, the stratum bounds, observed counts, both assurance
 settings, the stratum means, and the comparator settings.
 \code{\link[=predict]{predict()}} refits the design over a grid of scenarios.}
@@ -457,6 +458,18 @@ about the strata, not a property of the arithmetic. No sample size
 removes nonresponse bias. Where that assumption is uncomfortable,
 modeling the nonresponse as a follow-up phase, as below, is the
 alternative the design itself offers.
+
+The whole design in \code{operational} comes from a search over phase-1 sizes
+that is exact unless a limit stops it. The search stops after 2,000 exact
+solves, and each solve after 5,000 nodes. \code{status} is then \code{"limit"}, the
+design is the best one found, and \code{search} records the solves used, which
+limit stopped it, and \code{gap} when a bound is known. The gap is the relative
+distance between the design returned and a bound on the best whole design,
+in cost for cv mode and in variance for budget mode. The print shows a
+search line only when \code{status} is not \code{"optimal"}. With \code{N = Inf} and a
+phase-1 cost far below the phase-2 costs, the range of phase-1 sizes is
+wide, and the search can take from seconds to minutes and stop at a
+limit. A finite \code{N} or a fixed \code{n_phase1} narrows it.
 
 Nonresponse follow-up is the two-stratum case. Respondents take
 \code{unit_cost = 0} and \code{take_all = TRUE}, the nonrespondent stratum is left

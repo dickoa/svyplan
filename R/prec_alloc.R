@@ -38,8 +38,12 @@
 #' in `...`. The whole take columns are `take_2_int`, ..., `take_S_int`.
 #' When a stratum bound is set, by argument or by a `min_n_stratum`,
 #' `max_n_stratum`, `max_weight` or `take_all` column, `detail$.within_bounds`
-#' reports whether each count lies within it. The precision uses the supplied
-#' counts and the population sizes either way.
+#' reports whether each count lies within it, and the precision uses the
+#' supplied counts and the population sizes either way. A bound that no count
+#' could satisfy, such as a floor above the stratum population, is refused as
+#' in [n_alloc()]. On a frame with `n_step`, `n_int` follows the steps when
+#' they reach the rounded total of the counts, and is the plain rounding of
+#' the counts otherwise.
 #'
 #' @family stratified design functions
 #' @seealso [n_alloc()] for the inverse allocator and [prec_alloc_joint()] for
@@ -215,7 +219,8 @@ prec_alloc.default <- function(
     deff = deff,
     lo_i = rep(0, H),
     hi_i = floor(prep$N_h + 1e-9),
-    metrics = metrics
+    metrics = metrics,
+    strict_steps = FALSE
   )
   if (has_bounds) {
     detail$.within_bounds <- n >= lower - 1e-8 & n <= upper + 1e-8

@@ -361,13 +361,13 @@
 #' )
 #' floored$operational$domain_floors
 #'
-#' # Ceilings on two strata of an element frame
+#' # A ceiling of 60 on North urban moves sample to the other strata
 #' capped <- n_alloc_joint(
 #'   frame, measures, targets = targets,
 #'   objective = "income", budget = 400,
-#'   max_n_stratum = c("North urban" = 100, "South urban" = 150)
+#'   max_n_stratum = c("North urban" = 60)
 #' )
-#' capped$detail[c("stratum", "n_int", ".upper")]
+#' capped$detail[c("stratum", "n_int", ".upper", ".binding")]
 #'
 #' # Fixed and free takes for a two-stage coverage plan
 #' cluster <- data.frame(

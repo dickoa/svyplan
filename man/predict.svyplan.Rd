@@ -60,7 +60,8 @@ columns described under Details
 \item \code{svyplan_multi}: \code{n} and \code{binding}, the name of the binding indicator
 \item \code{svyplan_cluster}: stage counts (\code{stage_1}, \code{stage_2}, ..., or custom stage names), \code{total_n}, \code{cv}, \code{cost}
 \item \code{svyplan_twophase}: \code{n_phase1_int}, \code{n_phase2_int}, \code{cost_int}, \code{cv_int},
-\code{status}, and list column \code{n_int}; adds \code{assured_phase1}, \code{assured_phase2},
+\code{status}, and list column \code{n_int}. It adds \code{assured_phase1},
+\code{assured_phase2},
 \code{assured_cost}, \code{assured_feasible}, and \code{assured_in_budget} when
 \code{assurance} is active or varied, and \code{screening_phase1_min},
 \code{screening_lower}, and \code{screening_meets} when \code{screening_assurance} is
@@ -150,7 +151,7 @@ constrained allocation varies other controls, described below.
 Use list columns to supply a vector of shares or bounds per scenario.
 Pass \code{NA_real_} to clear a fixed \code{n_phase1}, \code{assurance}, or
 \code{screening_assurance} for a row. Observed classified counts, when present,
-remain fixed.
+remain fixed, so \code{n_phase1} cannot be cleared on such a fit.
 \item \strong{\code{power_did}}: \code{effect}, \code{n}, \code{power}, \code{alpha}, \code{N}, \code{deff},
 \code{resp_rate}, \code{eligibility_rate}, \code{eligible_per_unit}, \code{alternative},
 \code{overlap}, \code{overlap_cor}, \code{ratio} (excluding the solved-for parameter).
@@ -275,6 +276,17 @@ predict(x, expand.grid(
 # 0.042, so the achieved cv stays at 0.042 there
 rare <- n_prop(p = 0.3, cv = 0.05, min_cases = 400)
 predict(rare, data.frame(cv = c(0.03, 0.05, 0.08)))
+
+# Two-phase design: the whole design at three budgets
+strata <- data.frame(
+  stratum = c("A", "B", "C"),
+  share = c(0.5, 0.3, 0.2),
+  sd = c(3, 8, 5),
+  mean = c(10, 20, 15),
+  unit_cost = c(20, 30, 40)
+)
+tp <- n_twophase(strata, phase1_cost = 1, budget = 4000)
+predict(tp, data.frame(budget = c(3000, 4000, 5000)))
 
 # Power curve: how does power vary with sample size?
 pw <- power_prop(p1 = 0.30, p2 = 0.35, n = 500, power = NULL)

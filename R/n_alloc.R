@@ -64,6 +64,9 @@
 #'   }
 #'
 #'   For `svyplan_prec` objects, a precision result from [prec_alloc()].
+#'   With no target given, the allocation is rebuilt at the total that
+#'   result evaluated, also when it came from a `cv` or `budget` fit. Pass
+#'   the target to plan under it instead.
 #' @param ... Additional arguments passed to methods. Unused arguments are
 #'   rejected.
 #' @param domains Character vector of column names in `frame` that partition
@@ -175,10 +178,12 @@
 #'
 #' Bounds (`min_n_stratum`, `max_n_stratum`, `max_weight`, `take_all`, `N_1`)
 #' are enforced by recursive Neyman allocation (Wesolowski et al., 2022).
-#' At a fixed `n` on an element frame, the whole allocation of `"neyman"`,
-#' `"power"` and equal-cost `"optimal"` minimizes the variance over whole
-#' counts within the bounds and any `min_n_domain` floors (Wright, 2014;
-#' Friedrich et al., 2015). With `n_step`, this holds when every stratum has
+#' At a fixed `n` on an element frame, the whole allocation of `"neyman"`
+#' and equal-cost `"optimal"` has the least variance among whole counts
+#' within the bounds and any `min_n_domain` floors (Wright, 2014; Friedrich
+#' et al., 2015). For `"power"`, the whole counts minimize the criterion of
+#' the rule, `sum(a_h^2 / n_h)` with `a_h` the power weights, and not the
+#' variance. With `n_step`, this holds when every stratum has
 #' the same step and `n` is a multiple of it. Other rules and cluster frames
 #' round the continuous allocation by bounded largest remainder (ORIC, Cont
 #' and Heidari, 2014).
@@ -578,6 +583,7 @@ n_alloc.default <- function(
   tol <- 1e-8
 
   floors <- .alloc_domain_floors(min_n_domain, prep)
+  whole_cv <- NULL
   alloc_fn <- function(total) .rna_alloc(a_h, total, m_h, M_h)
   if (!is.null(floors)) {
     dom <- floors$dom
@@ -756,8 +762,8 @@ n_alloc.default <- function(
       }
     }
     goal <- if (!is.null(target_se)) target_se else cv
-    metric_for_total <- function(n_total) {
-      n_h <- alloc_fn(n_total)
+    metric_for_total <- function(n_total, at_total = alloc_fn) {
+      n_h <- at_total(n_total)
       at <- .cluster_take_rise(prep, n_h)
       m <- .alloc_metrics(
         N_h = N_h,
@@ -795,6 +801,39 @@ n_alloc.default <- function(
           tol = 1e-8
         )$root
       }
+    }
+    # A size above its whole ceiling is solved again under that ceiling, so
+    # the whole design of the rule makes up the fraction it cannot issue.
+    if (
+      !isTRUE(prep$cluster) &&
+        !searched &&
+        any(alloc_fn(target_total) > hi_i + 1e-9)
+    ) {
+      M_w <- pmin(M_h, hi_i)
+      at_w <- if (is.null(floors)) {
+        function(total) .rna_alloc(a_h, total, m_h, M_w)
+      } else {
+        function(total) .rna_alloc_floored(a_h, total, m_h, M_w, dom, floor_d)
+      }
+      hi_w <- sum(M_w)
+      if (metric_for_total(hi_w, at_w) > goal + tol) {
+        refuse(sprintf(
+          "target '%s' is unattainable in whole units under the stratum ceilings",
+          target_mode
+        ))
+      }
+      total_w <- if (metric_for_total(lo, at_w) <= goal + tol) {
+        lo
+      } else if (metric_for_total(hi_w, at_w) >= goal) {
+        hi_w
+      } else {
+        uniroot(
+          function(x) metric_for_total(x, at_w) - goal,
+          interval = c(lo, hi_w),
+          tol = 1e-8
+        )$root
+      }
+      whole_cv <- at_w(total_w)
     }
   } else {
     check_scalar(budget, "budget")
@@ -905,6 +944,13 @@ n_alloc.default <- function(
     alloc = alloc,
     a_h = a_h
   )
+  if (!is.null(whole_cv)) {
+    step_w <- prep$step_h %||% 1L
+    detail$n_int <- as.integer(pmin(
+      pmax(step_w * ceiling(whole_cv / step_w - 1e-9), lo_i),
+      hi_i
+    ))
+  }
   domain_summary <- .alloc_domain_summary(
     prep = prep,
     n_h = n_h,
@@ -2804,7 +2850,10 @@ n_alloc.svyplan_prec <- function(
       )
     }
     stop(
-      "constraints are infeasible: lower bounds exceed stratum population",
+      sprintf(
+        "constraints are infeasible: lower bounds exceed stratum population for stratum: %s",
+        paste(stratum[infeasible] %||% which(infeasible), collapse = ", ")
+      ),
       call. = FALSE
     )
   }
@@ -2979,7 +3028,8 @@ n_alloc.svyplan_prec <- function(
   hi_i = NULL,
   metrics = NULL,
   alloc = NULL,
-  a_h = NULL
+  a_h = NULL,
+  strict_steps = TRUE
 ) {
   if (sum(n_h) > .Machine$integer.max) {
     .stop_count_range("the whole-unit rounding of n_alloc()", "in total")
@@ -3029,7 +3079,8 @@ n_alloc.svyplan_prec <- function(
             k_step
         )
       } else {
-        .round_steps(n_h, step, lo_i, hi_i)
+        .round_steps(n_h, step, lo_i, hi_i, strict = strict_steps) %||%
+          .round_oric_bounded(n_h, lo_i, hi_i)
       }
     } else if (use_inverse) {
       .whole_inverse(
@@ -3147,16 +3198,20 @@ n_alloc.svyplan_prec <- function(
 #'
 #' `.cluster_close_total()` rounds counts of blocks, here steps of `step`
 #' units. A total the steps cannot reach within one step of each share is
-#' an error naming the nearest totals they do reach.
+#' an error naming the nearest totals they do reach, or `NULL` when `strict`
+#' is `FALSE`.
 #' @keywords internal
 #' @noRd
-.round_steps <- function(x, step, lo, hi) {
+.round_steps <- function(x, step, lo, hi, strict = TRUE) {
   total <- as.integer(round(sum(x)))
   a_min <- as.integer(lo %/% step)
   a_max <- as.integer(pmin(hi, total) %/% step)
   a0 <- pmin(pmax(as.integer(round(x / step)), a_min), a_max)
   a <- .cluster_close_total(a0, step, a_min, a_max, x)
   n_int <- as.integer(a * step)
+  if (sum(n_int) != total && !strict) {
+    return(NULL)
+  }
   if (sum(n_int) != total) {
     reach <- attr(a, "totals", exact = TRUE)
     below <- reach[reach < total]

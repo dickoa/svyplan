@@ -1318,8 +1318,9 @@ print.svyplan_twophase <- function(x, ...) {
 #' fielded: the two phase sizes in whole units, the precision and cost they
 #' buy, the per-stratum subsampling fractions, and which of the two designs
 #' to run. Its `nu` is the fielded fraction, each stratum's `n_int` over the
-#' whole pool phase 1 classifies, times `resp_rate`, so a stratum that takes
-#' its whole pool reads `resp_rate`. `summary()` gives what that answer was
+#' whole pool phase 1 classifies, times `resp_rate * eligibility_rate`, so a
+#' stratum that takes its whole pool reads that product. `summary()` gives
+#' what that answer was
 #' chosen against: the continuous optimum beside the fielded one, the full
 #' stratum table with the continuous `nu` and issue, the single-phase
 #' comparator in whole units and at its continuous optimum, whether it

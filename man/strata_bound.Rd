@@ -215,9 +215,10 @@ equalize stratum CVs. For a custom measure, first construct the strata,
 then supply an \code{alloc_measure} column to \code{\link[=n_alloc]{n_alloc()}}.
 }
 
-With \code{n}, the whole allocation of \code{"neyman"}, \code{"power"} and equal-cost
-\code{"optimal"} minimizes the variance over whole counts that sum to \code{n}
-(Wright, 2014; Friedrich et al., 2015). \code{"proportional"} and \code{"optimal"}
+With \code{n}, the whole allocation of \code{"neyman"} and equal-cost \code{"optimal"}
+has the least variance among whole counts that sum to \code{n} (Wright, 2014;
+Friedrich et al., 2015). For \code{"power"}, the whole counts minimize the
+criterion of the rule and not the variance. \code{"proportional"} and \code{"optimal"}
 with unequal costs round the continuous allocation by ORIC (Cont and
 Heidari, 2014), which keeps \code{sum(n) = n}. With \code{cv} and \code{alloc = "neyman"},
 \verb{$strata$n} is the smallest whole allocation that meets the target at the

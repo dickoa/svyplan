@@ -102,7 +102,10 @@ columns for arbitrary stage depth S >= 2. Adding \code{icc_1} (and
 multistage allocation.}
 }
 
-For \code{svyplan_prec} objects, a precision result from \code{\link[=prec_alloc]{prec_alloc()}}.}
+For \code{svyplan_prec} objects, a precision result from \code{\link[=prec_alloc]{prec_alloc()}}.
+With no target given, the allocation is rebuilt at the total that
+result evaluated, also when it came from a \code{cv} or \code{budget} fit. Pass
+the target to plan under it instead.}
 
 \item{...}{Additional arguments passed to methods. Unused arguments are
 rejected.}
@@ -244,10 +247,12 @@ where \eqn{X_h} is \code{alloc_measure} (default \code{N * abs(mean)}).
 
 Bounds (\code{min_n_stratum}, \code{max_n_stratum}, \code{max_weight}, \code{take_all}, \code{N_1})
 are enforced by recursive Neyman allocation (Wesolowski et al., 2022).
-At a fixed \code{n} on an element frame, the whole allocation of \code{"neyman"},
-\code{"power"} and equal-cost \code{"optimal"} minimizes the variance over whole
-counts within the bounds and any \code{min_n_domain} floors (Wright, 2014;
-Friedrich et al., 2015). With \code{n_step}, this holds when every stratum has
+At a fixed \code{n} on an element frame, the whole allocation of \code{"neyman"}
+and equal-cost \code{"optimal"} has the least variance among whole counts
+within the bounds and any \code{min_n_domain} floors (Wright, 2014; Friedrich
+et al., 2015). For \code{"power"}, the whole counts minimize the criterion of
+the rule, \code{sum(a_h^2 / n_h)} with \code{a_h} the power weights, and not the
+variance. With \code{n_step}, this holds when every stratum has
 the same step and \code{n} is a multiple of it. Other rules and cluster frames
 round the continuous allocation by bounded largest remainder (ORIC, Cont
 and Heidari, 2014).

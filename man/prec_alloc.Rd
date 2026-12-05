@@ -85,8 +85,12 @@ and any changed whole takes as named \code{take_2}, ..., \code{take_S} arguments
 in \code{...}. The whole take columns are \code{take_2_int}, ..., \code{take_S_int}.
 When a stratum bound is set, by argument or by a \code{min_n_stratum},
 \code{max_n_stratum}, \code{max_weight} or \code{take_all} column, \code{detail$.within_bounds}
-reports whether each count lies within it. The precision uses the supplied
-counts and the population sizes either way.
+reports whether each count lies within it, and the precision uses the
+supplied counts and the population sizes either way. A bound that no count
+could satisfy, such as a floor above the stratum population, is refused as
+in \code{\link[=n_alloc]{n_alloc()}}. On a frame with \code{n_step}, \code{n_int} follows the steps when
+they reach the rounded total of the counts, and is the plain rounding of
+the counts otherwise.
 }
 \examples{
 frame <- data.frame(

@@ -1331,9 +1331,19 @@ print.svyplan_prec <- function(x, ...) {
   n <- c(p[["n_phase1"]], sum(d$n_issued))
   fmt_n <- .evaluated_n_formatter(n)
   cat(sprintf("n_phase1 = %s | n_phase2 = %s", fmt_n(n[1L]), fmt_n(n[2L])))
-  net <- c(n[1L] * (p[["resp_rate"]] %||% 1), sum(d$n_resp))
+  classified <- if (is.null(p[["n_classified"]])) {
+    n[1L] * (p[["resp_rate"]] %||% 1) * (p[["eligibility_rate"]] %||% 1)
+  } else {
+    sum(p[["n_classified"]])
+  }
+  net <- c(classified, sum(d$n_resp))
   if (any(net < n)) {
-    cat(sprintf(" (net: %s | %s)", fmt_n(net[1L]), fmt_n(net[2L])))
+    fmt_net <- if (all(n == floor(n))) {
+      function(v) .fmt_count_n(round(v))
+    } else {
+      fmt_n
+    }
+    cat(sprintf(" (net: %s | %s)", fmt_net(net[1L]), fmt_net(net[2L])))
   }
   cat("\n")
   invisible(NULL)
