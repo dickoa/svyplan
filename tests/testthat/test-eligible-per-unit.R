@@ -181,7 +181,7 @@ test_that("a profile carries the rate and refuses a function without it", {
     )$n
   )
   two <- data.frame(
-    N = c(600, 400),
+    share = c(0.6, 0.4),
     sd = c(12, 25),
     mean = c(40, 70),
     unit_cost = c(2, 5),

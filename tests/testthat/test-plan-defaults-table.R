@@ -12,6 +12,7 @@ plan_applied <- list(
     "df",
     "unit_cost",
     "min_n_stratum",
+    "max_n_stratum",
     "min_n_domain"
   ),
   n_alloc.default = c(
@@ -24,6 +25,7 @@ plan_applied <- list(
     "unit_cost",
     "alloc",
     "min_n_stratum",
+    "max_n_stratum",
     "min_n_domain",
     "alloc_q"
   ),
@@ -109,11 +111,15 @@ plan_applied <- list(
     "eligible_per_unit",
     "df"
   ),
+  ## The two bounds are arguments a profile could name, and n_twophase()
+  ## refuses them from a profile (test-twophase-bounds.R).
   n_twophase.default = c(
     "N",
     "resp_rate",
     "eligibility_rate",
     "fixed_cost",
+    "min_n_stratum",
+    "max_n_stratum",
     "phase1_cost"
   ),
   power_did.default = c(
@@ -165,6 +171,7 @@ plan_applied <- list(
     "df",
     "unit_cost",
     "min_n_stratum",
+    "max_n_stratum",
     "min_n_domain"
   ),
   prec_alloc.default = c(
@@ -174,7 +181,9 @@ plan_applied <- list(
     "eligibility_rate",
     "eligible_per_unit",
     "df",
-    "unit_cost"
+    "unit_cost",
+    "min_n_stratum",
+    "max_n_stratum"
   ),
   prec_change.default = c(
     "alpha",
@@ -251,12 +260,15 @@ plan_applied <- list(
     "eligible_per_unit",
     "df"
   ),
+  ## As for n_twophase(), the bounds are refused from a profile.
   prec_twophase.default = c(
     "alpha",
     "N",
     "resp_rate",
     "eligibility_rate",
     "fixed_cost",
+    "min_n_stratum",
+    "max_n_stratum",
     "phase1_cost"
   ),
   strata_bound = c(
@@ -354,7 +366,7 @@ test_that("a profile fills the columns a table lacks, and a column wins", {
 test_that("a two-phase design refuses a profile deff", {
   fr <- data.frame(
     stratum = c("A", "B"),
-    N = c(600, 400),
+    share = c(0.6, 0.4),
     sd = c(12, 25),
     mean = c(40, 70),
     unit_cost = c(2, 5)

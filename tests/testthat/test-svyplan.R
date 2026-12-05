@@ -925,7 +925,7 @@ test_that("every sizing function refuses a sizing result as its input", {
     twophase = n_twophase(
       data.frame(
         stratum = c("A", "B"),
-        N = c(3500, 2500),
+        share = c(3500, 2500) / 6000,
         sd = c(12, 25),
         mean = c(40, 70),
         unit_cost = c(2, 5)

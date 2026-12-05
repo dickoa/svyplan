@@ -109,7 +109,7 @@ test_that("the largest domain prints its own binding indicator", {
 test_that("the two-phase print reads the pool phase 1 classifies", {
   fr <- data.frame(
     stratum = c("A", "B"),
-    N = c(6000, 4000),
+    share = c(0.6, 0.4),
     sd = c(12, 25),
     unit_cost = c(20, 50)
   )

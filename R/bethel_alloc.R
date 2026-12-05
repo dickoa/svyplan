@@ -607,7 +607,8 @@
   N,
   max_weight,
   take_all,
-  min_n_stratum
+  min_n_stratum,
+  max_n_stratum = NULL
 ) {
   frame_names <- names(frame)
   measure_names <- if (is.data.frame(measures)) {
@@ -668,7 +669,14 @@
   }
 
   if (length(stage_hits) == 0L) {
-    bounds <- .alloc_bounds(N, max_weight, take_all, min_n_stratum)
+    bounds <- .alloc_bounds(
+      N,
+      max_weight,
+      take_all,
+      min_n_stratum,
+      max_n_stratum = max_n_stratum,
+      stratum = frame$stratum
+    )
     return(list(
       stages = 1L,
       take = rep(1, length(N)),
@@ -677,6 +685,9 @@
       upper = bounds$M_h,
       variance_model = "one_stage_wald"
     ))
+  }
+  if (!is.null(max_n_stratum) && any(!is.na(max_n_stratum))) {
+    stop("'max_n_stratum' applies to element frames only", call. = FALSE)
   }
 
   stages <- max(2L, max(stage_hits))
@@ -1568,6 +1579,7 @@
   alpha = 0.05,
   df = NULL,
   min_n_stratum = NULL,
+  max_n_stratum = NULL,
   objective = NULL,
   fpc = "unit",
   .finite_prop_var = TRUE,
@@ -1584,6 +1596,7 @@
     check_df(df)
   }
   min_n_stratum <- .resolve_min_n_stratum(min_n_stratum, frame)
+  max_n_stratum <- .resolve_max_n_stratum(max_n_stratum, frame)
   if (!is.data.frame(frame) || nrow(frame) == 0L) {
     stop("'frame' must be a non-empty data frame", call. = FALSE)
   }
@@ -1665,7 +1678,8 @@
     N,
     max_weight,
     take_all,
-    min_n_stratum
+    min_n_stratum,
+    max_n_stratum = max_n_stratum
   )
   if (identical(fpc, "stage") && stage$stages > 1L) {
     .check_stage_take_caps(
@@ -1870,6 +1884,7 @@
   A_all <- matrix(0, H, R)
   B_all <- numeric(R)
   B_h_all <- matrix(0, H, R)
+  variance_upper <- if (S == 1L) N else stage$upper
   V_upper_all <- matrix(0, H, R)
   total_all <- numeric(R)
   domain_N_all <- numeric(R)
@@ -1972,7 +1987,7 @@
     B_all[k] <- sum(B_h_all[, k])
     ## Formed from the share the correction leaves, not A / U + B, so a census
     ## reads exactly zero and later stages of a PSU census keep their variance.
-    U <- stage$upper[idx]
+    U <- variance_upper[idx]
     remaining <- if (identical(fpc, "none")) {
       variance_factor
     } else if (staged && S >= 2L) {
@@ -2087,12 +2102,18 @@
   A_eval_all <- A_all
   fixed <- stage$lower == stage$upper
   if (any(fixed)) {
+    V_fixed <- .bethel_stratum_terms(
+      A_all[fixed, , drop = FALSE],
+      V_upper_all[fixed, , drop = FALSE],
+      variance_upper[fixed],
+      stage$upper[fixed]
+    )
     folded_B <- colSums(B_h_all[!fixed, , drop = FALSE]) +
-      colSums(V_upper_all[fixed, , drop = FALSE])
+      colSums(V_fixed)
     fold <- colSums(A_all[!fixed, , drop = FALSE]) > 0
     fold[seq_len(K)] <- fold[seq_len(K)] & Vmax - folded_B[seq_len(K)] > 0
     A_all[fixed, fold] <- 0
-    B_h_all[fixed, fold] <- V_upper_all[fixed, fold]
+    B_h_all[fixed, fold] <- V_fixed[, fold, drop = FALSE]
     B_all[fold] <- folded_B[fold]
     A <- A_all[, seq_len(K), drop = FALSE]
     B <- B_all[seq_len(K)]
@@ -2132,6 +2153,7 @@
       V_upper = V_upper_all[, K + seq_len(J), drop = FALSE],
       A_eval = A_eval_all[, K + seq_len(J), drop = FALSE],
       upper = stage$upper,
+      variance_upper = variance_upper,
       total = total_obj,
       domain_N = domain_N_all[K + seq_len(J)],
       q_h = as.numeric(.relative_to(A_obj, total_obj) %*% priority),
@@ -2181,6 +2203,7 @@
   )
   problem$objective <- objective_part
   problem$V_upper <- V_upper_all[, seq_len(K), drop = FALSE]
+  problem$variance_upper <- variance_upper
   problem$A_eval <- A_eval_all[, seq_len(K), drop = FALSE]
   problem$Vmax <- Vmax
   problem$membership <- G
@@ -2220,7 +2243,8 @@
 .bethel_match_allocation <- function(
   problem,
   allocation,
-  tolerance = .bethel_control()$tolerance
+  tolerance = .bethel_control()$tolerance,
+  upper = problem$upper
 ) {
   if (
     !is.numeric(allocation) ||
@@ -2233,23 +2257,12 @@
       call. = FALSE
     )
   }
-  if (!is.null(names(allocation))) {
-    nm <- names(allocation)
-    if (
-      anyNA(nm) ||
-        any(!nzchar(nm)) ||
-        anyDuplicated(nm) ||
-        !setequal(nm, problem$stratum_ids)
-    ) {
-      stop("named 'n' must match every frame stratum exactly", call. = FALSE)
-    }
-    allocation <- allocation[match(problem$stratum_ids, nm)]
-  }
+  allocation <- .align_stratum_vector(allocation, problem$stratum_ids, "n")
   if (any(allocation <= 0)) {
     stop("all 'n' elements must be positive", call. = FALSE)
   }
-  if (any(allocation > problem$upper + tolerance)) {
-    bad <- problem$stratum_ids[allocation > problem$upper + tolerance]
+  if (any(allocation > upper + tolerance)) {
+    bad <- problem$stratum_ids[allocation > upper + tolerance]
     stop(
       sprintf(
         "'n' exceeds the population bound for stratum: %s",
@@ -2270,44 +2283,15 @@
   require_whole_stages = FALSE,
   tolerance = 1e-8
 ) {
-  if (
-    !is.numeric(allocation) ||
-      length(allocation) != length(problem$cost) ||
-      anyNA(allocation) ||
-      any(!is.finite(allocation))
-  ) {
-    stop(
-      "'n' must be a finite numeric vector with one value per stratum",
-      call. = FALSE
-    )
-  }
-  if (!is.null(names(allocation))) {
-    nm <- names(allocation)
-    if (
-      anyNA(nm) ||
-        any(!nzchar(nm)) ||
-        anyDuplicated(nm) ||
-        !setequal(nm, problem$stratum_ids)
-    ) {
-      stop("named 'n' must match every frame stratum exactly", call. = FALSE)
-    }
-    allocation <- allocation[match(problem$stratum_ids, nm)]
-  }
-  if (any(allocation <= 0)) {
-    stop("all 'n' elements must be positive", call. = FALSE)
-  }
-  public_upper <- problem$upper * problem$stage$take
-  if (any(allocation > public_upper + tolerance)) {
-    bad <- problem$stratum_ids[allocation > public_upper + tolerance]
-    stop(
-      sprintf(
-        "'n' exceeds the population bound for stratum: %s",
-        paste(bad, collapse = ", ")
-      ),
-      call. = FALSE
-    )
-  }
-  decision <- as.numeric(allocation) / problem$stage$take
+  public_upper <- (problem$variance_upper %||% problem$upper) *
+    problem$stage$take
+  allocation <- .bethel_match_allocation(
+    problem,
+    allocation,
+    tolerance = tolerance,
+    upper = public_upper
+  )
+  decision <- allocation / problem$stage$take
   nonwhole <- abs(decision - round(decision)) > tolerance
   if (problem$stages > 1L && require_whole_stages && any(nonwhole)) {
     stop(
@@ -2336,12 +2320,14 @@
   allocation,
   lambda = NULL,
   tolerance = .bethel_control()$tolerance,
-  lambda_scale = NULL
+  lambda_scale = NULL,
+  upper = problem$upper
 ) {
   allocation <- .bethel_match_allocation(
     problem,
     allocation,
-    tolerance = tolerance
+    tolerance = tolerance,
+    upper = upper
   )
   variance <- if (is.null(problem$V_upper)) {
     reciprocal <- .bethel_constraint_value(problem$A, allocation)
@@ -2353,7 +2339,7 @@
     colSums(.bethel_stratum_terms(
       problem$A_eval %||% problem$A,
       problem$V_upper,
-      problem$upper,
+      problem$variance_upper %||% problem$upper,
       allocation
     ))
   }
@@ -2795,7 +2781,7 @@
   colSums(.bethel_stratum_terms(
     obj$A_eval %||% obj$A,
     obj$V_upper,
-    obj$upper,
+    obj$variance_upper %||% obj$upper,
     allocation
   ))
 }
@@ -3248,6 +3234,7 @@
   deff,
   resp_rate,
   min_n_stratum,
+  max_n_stratum = NULL,
   objective = NULL,
   budget = NULL,
   df = NULL,
@@ -3274,6 +3261,7 @@
     alpha = alpha,
     df = df,
     min_n_stratum = min_n_stratum,
+    max_n_stratum = max_n_stratum,
     objective = objective,
     fpc = fpc,
     .finite_prop_var = .finite_prop_var,
@@ -3538,6 +3526,7 @@
     unit_cost = unit_cost,
     cost_h = problem$cost,
     min_n_stratum = min_n_stratum,
+    max_n_stratum = max_n_stratum,
     mode = mode,
     alloc = "bethel",
     n_h = n,
@@ -3608,6 +3597,7 @@
   deff,
   resp_rate,
   min_n_stratum = NULL,
+  max_n_stratum = NULL,
   objective = NULL,
   budget = NULL,
   df = NULL,
@@ -3634,6 +3624,7 @@
     alpha = alpha,
     df = df,
     min_n_stratum = min_n_stratum,
+    max_n_stratum = max_n_stratum,
     objective = objective,
     fpc = fpc,
     .finite_prop_var = .finite_prop_var,
@@ -3648,7 +3639,11 @@
     n,
     require_whole_stages = !.allow_fractional_stages
   )
-  evaluated <- .precision_from_allocation(problem, decision)
+  evaluated <- .precision_from_allocation(
+    problem,
+    decision,
+    upper = problem$variance_upper
+  )
   ultimate <- .bethel_to_ultimate(problem, evaluated$allocation)
   bounds <- data.frame(
     stratum = problem$stratum_ids,
@@ -3674,6 +3669,7 @@
     unit_cost = unit_cost,
     cost_h = problem$cost,
     min_n_stratum = min_n_stratum,
+    max_n_stratum = max_n_stratum,
     stages = problem$stages,
     problem = problem,
     achieved = list(n = sum(ultimate), cost = evaluated$cost),

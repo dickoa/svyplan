@@ -28,6 +28,7 @@ n_alloc_joint(frame, ...)
   eligible_per_unit = 1,
   df = NULL,
   min_n_stratum = NULL,
+  max_n_stratum = NULL,
   min_n_domain = NULL,
   take_2_min = NULL,
   take_2_max = NULL,
@@ -42,7 +43,8 @@ n_alloc_joint(frame, ...)
 \item{frame}{For the default method, a stratum-level data frame describing
 atomic allocation strata. Required columns are unique, non-missing
 \code{stratum} and positive finite \code{N} (ultimate units). Optional columns
-include \code{max_weight}, \code{min_n_stratum}, \code{deff}, \code{resp_rate},
+include \code{max_weight}, \code{min_n_stratum}, \code{max_n_stratum} (element frames
+only), \code{deff}, \code{resp_rate},
 \code{eligibility_rate}, \code{eligible_per_unit}, and complete domain columns named
 by \code{targets$domain} or \code{objective$domain}. Indicator values (\code{p}, \code{mean},
 \code{sd}, \code{var}) belong in \code{measures}, not \code{frame}.
@@ -153,8 +155,15 @@ Not available with \code{psu}.}
 \item{df}{Optional degrees of freedom for turning \code{moe} and \code{rmoe} targets
 into variances with a \code{t} quantile.}
 
-\item{min_n_stratum}{Optional minimum sample size per stratum. Scalar,
-length-\code{nrow(frame)} vector, or \code{frame$min_n_stratum}.}
+\item{min_n_stratum}{Optional minimum sample size per stratum, given as
+one number for every stratum, one per \code{frame} row, or a vector named by
+\code{frame$stratum} where an omitted stratum has no floor. Overrides
+\code{frame$min_n_stratum}.}
+
+\item{max_n_stratum}{Optional maximum sample size per stratum, in the same
+forms as \code{min_n_stratum}, overriding \code{frame$max_n_stratum}. Element
+frames only. A ceiling below \code{N} on a \code{take_all} stratum is refused, so
+give \code{NA} there.}
 
 \item{min_n_domain}{Optional sample floors on the levels of one domain
 column of \code{frame}, as a data frame with columns \code{domain} (that
@@ -403,6 +412,14 @@ floored <- n_alloc_joint(
   min_n_domain = data.frame(domain = "region", level = "South", min_n = 150)
 )
 floored$operational$domain_floors
+
+# Ceilings on two strata of an element frame
+capped <- n_alloc_joint(
+  frame, measures, targets = targets,
+  objective = "income", budget = 400,
+  max_n_stratum = c("North urban" = 100, "South urban" = 150)
+)
+capped$detail[c("stratum", "n_int", ".upper")]
 
 # Fixed and free takes for a two-stage coverage plan
 cluster <- data.frame(

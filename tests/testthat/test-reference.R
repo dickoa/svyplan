@@ -474,7 +474,7 @@ test_that("VDK Example 9.8: three-stage optimum under a budget", {
 test_that("VDK Example 17.13: double sampling for stratification", {
   frame <- data.frame(
     stratum = as.character(1:4),
-    N = rep(0.25, 4),
+    share = rep(0.25, 4),
     p = c(0.02, 0.12, 0.37, 0.54),
     unit_cost = 50
   )
@@ -485,7 +485,7 @@ test_that("VDK Example 17.13: double sampling for stratification", {
 test_that("VDK Example 17.14: nonresponse follow-up under a budget", {
   frame <- data.frame(
     stratum = c("resp", "nonresp"),
-    N = c(0.5, 0.5),
+    share = c(0.5, 0.5),
     mean = 1,
     sd = 1,
     unit_cost = c(0, 200),
@@ -577,7 +577,7 @@ test_that("the variance of a two-stage mean from a nine-unit population", {
 test_that("the efficiency of two-phase sampling for stratification", {
   frame <- data.frame(
     stratum = c("A", "B"),
-    N = 5000,
+    share = c(0.5, 0.5),
     sd = sqrt(5),
     mean = c(100 - sqrt(95), 100 + sqrt(95)),
     unit_cost = 10

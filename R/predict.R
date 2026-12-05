@@ -5,7 +5,7 @@
 #' quantities, suitable for sensitivity analysis or plotting.
 #'
 #' @param object A svyplan object (`svyplan_n`, `svyplan_multi`,
-#'   `svyplan_alloc`, `svyplan_alloc_joint`, `svyplan_cluster`,
+#'   `svyplan_alloc`, `svyplan_alloc_joint`, `svyplan_cluster`, `svyplan_twophase`,
 #'   `svyplan_power`, or `svyplan_prec`). For `svyplan_prec`, types
 #'   `"proportion"`, `"mean"`, `"ratio"`, `"change"`, `"pooled"`, `"alloc"`,
 #'   and `"alloc_joint"` (including PSU register allocations) are supported.
@@ -30,6 +30,12 @@
 #'     columns described under Details
 #'   - `svyplan_multi`: `n` and `binding`, the name of the binding indicator
 #'   - `svyplan_cluster`: stage counts (`stage_1`, `stage_2`, ..., or custom stage names), `total_n`, `cv`, `cost`
+#'   - `svyplan_twophase`: `n_phase1_int`, `n_phase2_int`, `cost_int`, `cv_int`,
+#'     `status`, and list column `n_int`; adds `assured_phase1`, `assured_phase2`,
+#'     `assured_cost`, `assured_feasible`, and `assured_in_budget` when
+#'     `assurance` is active or varied, and `screening_phase1_min`,
+#'     `screening_lower`, and `screening_meets` when `screening_assurance` is
+#'     active or varied
 #'   - `svyplan_power`: `n`, `power`, `effect`
 #'   - `svyplan_prec`: `se`, `moe`, `cv`, `rmoe`, except for an allocation.
 #'     A classic allocation reports `n` (the total), `se`, `moe`, `cv`,
@@ -100,8 +106,16 @@
 #'   parameter). Not supported for objects with vector `n`.
 #' - **`n_alloc`** (classic modes): `n`, `cv`, `moe`, `rmoe`, `budget`,
 #'   `alpha`, `deff`, `resp_rate`, `eligibility_rate`, `eligible_per_unit`,
-#'   `df`, `min_n_stratum`, `alloc_q`. A joint
+#'   `df`, `min_n_stratum`, `max_n_stratum`, `alloc_q`. A joint
 #'   constrained allocation varies other controls, described below.
+#' - **`n_twophase`**: `cv` or `budget`, `n_phase1`, `phase1_cost`,
+#'   `fixed_cost`, `cost_mult` for both phases' variable costs,
+#'   `resp_rate`, `eligibility_rate`, `phase1_deff`, `min_n_stratum`,
+#'   `max_n_stratum`, `share`, `assurance`, and `screening_assurance`.
+#'   Use list columns to supply a vector of shares or bounds per scenario.
+#'   Pass `NA_real_` to clear a fixed `n_phase1`, `assurance`, or
+#'   `screening_assurance` for a row. Observed classified counts, when present,
+#'   remain fixed.
 #' - **`power_did`**: `effect`, `n`, `power`, `alpha`, `N`, `deff`,
 #'   `resp_rate`, `eligibility_rate`, `eligible_per_unit`, `alternative`,
 #'   `overlap`, `overlap_cor`, `ratio` (excluding the solved-for parameter).
@@ -613,6 +627,7 @@ predict.svyplan_alloc <- function(object, newdata, ...) {
     "eligible_per_unit",
     "df",
     "min_n_stratum",
+    "max_n_stratum",
     "alloc_q"
   )
   base <- object$params
@@ -629,6 +644,7 @@ predict.svyplan_alloc <- function(object, newdata, ...) {
     eligible_per_unit = base[["eligible_per_unit"]] %||% 1,
     df = base$df,
     min_n_stratum = base$min_n_stratum,
+    max_n_stratum = base[["max_n_stratum"]],
     alloc_q = base$alloc_q %||% 0.5
   )
 
@@ -683,6 +699,7 @@ predict.svyplan_alloc <- function(object, newdata, ...) {
       eligible_per_unit = p[["eligible_per_unit"]] %||% 1,
       df = p$df,
       min_n_stratum = p$min_n_stratum,
+      max_n_stratum = p[["max_n_stratum"]],
       min_n_domain = base[["min_n_domain"]],
       alloc_q = p$alloc_q
     )
@@ -713,6 +730,101 @@ predict.svyplan_alloc <- function(object, newdata, ...) {
       rmoe = res$rmoe,
       cost = res$params$achieved$cost
     )
+  })
+}
+
+#' @rdname predict.svyplan
+#' @export
+predict.svyplan_twophase <- function(object, newdata, ...) {
+  .check_unused_dots(...)
+  allowed <- c(
+    "cv",
+    "budget",
+    "n_phase1",
+    "phase1_cost",
+    "fixed_cost",
+    "cost_mult",
+    "resp_rate",
+    "eligibility_rate",
+    "phase1_deff",
+    "min_n_stratum",
+    "max_n_stratum",
+    "share",
+    "assurance",
+    "screening_assurance"
+  )
+  .validate_newdata(
+    newdata,
+    allowed,
+    allowed_list = c("share", "min_n_stratum", "max_n_stratum")
+  )
+  p <- object$params
+  base <- .twophase_refit_args(p, object$detail, p$cv_target, p$budget)
+  base <- .resolve_exclusive(newdata, base, "cv", "budget")
+  show_assured <- "assurance" %in% names(newdata) || !is.null(p$assurance)
+  show_screening <- "screening_assurance" %in%
+    names(newdata) ||
+    !is.null(p[["screening_assurance"]])
+  .predict_grid(newdata, base, function(args) {
+    if (length(args$n_phase1) == 1L && is.na(args$n_phase1)) {
+      args$n_phase1 <- NULL
+    }
+    if (length(args$assurance) == 1L && is.na(args$assurance)) {
+      args$assurance <- NULL
+    }
+    if (
+      length(args$screening_assurance) == 1L && is.na(args$screening_assurance)
+    ) {
+      args$screening_assurance <- NULL
+      args$screening_model <- "binomial"
+    }
+    if ("share" %in% names(args)) {
+      share <- args[["share"]]
+      if (length(share) != nrow(args$frame)) {
+        stop("'share' must give one value per stratum", call. = FALSE)
+      }
+      args["share"] <- NULL
+      args$frame$share <- share
+    }
+    if ("cost_mult" %in% names(args)) {
+      mult <- args[["cost_mult"]]
+      check_scalar(mult, "cost_mult")
+      args["cost_mult"] <- NULL
+      args$phase1_cost <- args$phase1_cost * mult
+      args$frame$unit_cost <- args$frame$unit_cost * mult
+      if (!is.null(args$single_cost)) {
+        args$single_cost <- args$single_cost * mult
+      }
+    }
+    fit <- do.call(n_twophase.default, args)
+    op <- fit$operational
+    row <- data.frame(
+      n_phase1_int = op$n[["n_phase1"]],
+      n_phase2_int = op$n[["n_phase2"]],
+      cost_int = op$cost,
+      cv_int = op$cv,
+      status = op$status,
+      n_int = I(list(op$n_int)),
+      stringsAsFactors = FALSE
+    )
+    if (show_assured) {
+      row$assured_phase1 <- op$assured_phase1 %||% NA_real_
+      row$assured_phase2 <- if (is.null(op$assured)) {
+        NA_real_
+      } else {
+        sum(op$assured)
+      }
+      row$assured_cost <- op$assured_cost %||% NA_real_
+      row$assured_feasible <- op$assured_feasible %||% NA
+      row$assured_in_budget <- op$assured_in_budget %||% NA
+    }
+    if (show_screening) {
+      sc <- op$screening
+      row$screening_phase1_min <- sc$n_phase1_min %||% NA_real_
+      row$screening_lower <- sc$familywise_lower %||% NA_real_
+      row$screening_meets <- sc$meets_level %||% NA
+    }
+    row
   })
 }
 
@@ -1570,7 +1682,9 @@ predict.svyplan_prec <- function(object, newdata, ...) {
         df = r$df,
         fpc = p$fpc %||% "unit",
         domains = p$domain_cols,
-        eligible_per_unit = r$eligible_per_unit
+        eligible_per_unit = r$eligible_per_unit,
+        min_n_stratum = p[["min_n_stratum"]],
+        max_n_stratum = p[["max_n_stratum"]]
       )
       if (!.alloc_is_cluster(p$frame)) {
         args$unit_cost <- p$cost_h
@@ -1747,6 +1861,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
         eligible_per_unit = r$eligible_per_unit,
         eligibility_rate = r$eligibility_rate,
         min_n_stratum = .resolve_min_n_stratum(p$min_n_stratum, frame_i),
+        max_n_stratum = .resolve_max_n_stratum(p[["max_n_stratum"]], frame_i),
         df = r$df,
         fpc = p$fpc %||% "unit",
         .allow_fractional_stages = !list_n,
@@ -2521,6 +2636,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
         eligible_per_unit = epu_i,
         df = df_i,
         min_n_stratum = p$min_n_stratum,
+        max_n_stratum = p[["max_n_stratum"]],
         min_n_domain = p$min_n_domain,
         take_2_min = t_min_i,
         take_2_max = t_max_i,

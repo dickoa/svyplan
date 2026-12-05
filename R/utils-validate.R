@@ -1066,45 +1066,183 @@ check_eligible_population <- function(
   invisible(TRUE)
 }
 
-#' Stratum floors from the argument or the frame column of the same name
+#' Stratum bounds from an argument or the frame column of the same name
 #'
-#' One value applies to every stratum, and one per stratum, as a vector or
-#' as a `frame` column, sets each floor apart. The argument overrides the
-#' column. `NA` sets no floor for that stratum.
+#' One value applies to every stratum, an unnamed vector or `frame` column sets
+#' each bound in frame row order, and a named vector aligns entries to
+#' `frame$stratum` (with omitted strata left `NA`). The argument overrides the
+#' column. `NA` sets no bound for that stratum.
 #' @keywords internal
 #' @noRd
-.resolve_min_n_stratum <- function(min_n_stratum, frame) {
-  value <- min_n_stratum %||%
-    if (is.data.frame(frame)) {
-      frame[["min_n_stratum"]]
-    }
+.resolve_stratum_bound <- function(arg, frame, name, label) {
+  from_arg <- !is.null(arg)
+  value <- if (from_arg) {
+    arg
+  } else if (is.data.frame(frame)) {
+    frame[[name]]
+  }
   if (is.null(value)) {
     return(NULL)
   }
-  if (length(value) == 1L && is.na(value) && is.data.frame(frame)) {
-    value <- rep(NA_real_, nrow(frame))
-  }
-  if (length(value) == 1L && !is.na(value) && !is.null(min_n_stratum)) {
-    check_scalar(value, "min_n_stratum")
-    return(value)
-  }
-  if (!is.numeric(value) && !all(is.na(value))) {
-    stop("'min_n_stratum' must be numeric", call. = FALSE)
-  }
-  if (!is.data.frame(frame) || length(value) != nrow(frame)) {
-    stop(
-      "'min_n_stratum' must be one number, or one per 'frame' row",
-      call. = FALSE
+  .refuse_multiway(value, name)
+  nms <- if (from_arg) names(value) else NULL
+  if (!is.null(nms)) {
+    unnamed_hint <- sprintf(
+      "Remove the names with unname() to give '%s' in frame row order",
+      name
     )
+    if (!is.data.frame(frame)) {
+      stop(
+        sprintf("named '%s' requires a data frame 'frame'", name),
+        call. = FALSE
+      )
+    }
+    if (length(value) == 0L) {
+      stop(sprintf("named '%s' must not be empty", name), call. = FALSE)
+    }
+    if (!is.numeric(value) && !all(is.na(value))) {
+      stop(sprintf("'%s' must be numeric", name), call. = FALSE)
+    }
+    if (anyNA(nms) || any(!nzchar(nms))) {
+      stop(
+        sprintf(
+          "every entry of a named '%s' must have a non-empty stratum name. %s",
+          name,
+          unnamed_hint
+        ),
+        call. = FALSE
+      )
+    }
+    if (anyDuplicated(nms)) {
+      dup <- unique(nms[duplicated(nms)])
+      stop(
+        sprintf(
+          "duplicate stratum names in '%s': %s",
+          name,
+          paste(sQuote(dup), collapse = ", ")
+        ),
+        call. = FALSE
+      )
+    }
+    stratum <- if ("stratum" %in% names(frame)) {
+      as.character(frame$stratum)
+    } else {
+      as.character(seq_len(nrow(frame)))
+    }
+    if (anyDuplicated(stratum)) {
+      stop(
+        sprintf(
+          "cannot match named '%s' because 'frame$stratum' contains duplicate values",
+          name
+        ),
+        call. = FALSE
+      )
+    }
+    unknown <- setdiff(nms, stratum)
+    if (length(unknown) > 0L) {
+      stop(
+        sprintf(
+          "unknown stratum names in '%s': %s. %s",
+          name,
+          paste(sQuote(unknown), collapse = ", "),
+          unnamed_hint
+        ),
+        call. = FALSE
+      )
+    }
+    aligned <- rep(NA_real_, nrow(frame))
+    aligned[match(nms, stratum)] <- as.numeric(value)
+    value <- aligned
+  } else {
+    if (length(value) == 1L && is.na(value) && is.data.frame(frame)) {
+      value <- rep(NA_real_, nrow(frame))
+    }
+    if (length(value) == 1L && !is.na(value) && from_arg) {
+      check_scalar(value, name)
+      return(value)
+    }
+    if (!is.numeric(value) && !all(is.na(value))) {
+      stop(sprintf("'%s' must be numeric", name), call. = FALSE)
+    }
+    if (!is.data.frame(frame) || length(value) != nrow(frame)) {
+      stop(
+        sprintf("'%s' must be one number, or one per 'frame' row", name),
+        call. = FALSE
+      )
+    }
+    value <- as.numeric(value)
   }
-  value <- as.numeric(value)
   if (any(!is.na(value) & (!is.finite(value) | value <= 0))) {
     stop(
-      "'min_n_stratum' values must be positive and finite, or NA for no floor",
+      sprintf(
+        "'%s' values must be positive and finite, or NA for no %s",
+        name,
+        label
+      ),
       call. = FALSE
     )
   }
   value
+}
+
+#' @keywords internal
+#' @noRd
+.resolve_min_n_stratum <- function(min_n_stratum, frame) {
+  .resolve_stratum_bound(min_n_stratum, frame, "min_n_stratum", "floor")
+}
+
+#' @keywords internal
+#' @noRd
+.resolve_max_n_stratum <- function(max_n_stratum, frame) {
+  .resolve_stratum_bound(max_n_stratum, frame, "max_n_stratum", "ceiling")
+}
+
+#' Refuse a matrix or a multiway table given as one value per stratum
+#' @keywords internal
+#' @noRd
+.refuse_multiway <- function(x, name) {
+  if (length(dim(x)) > 1L) {
+    stop(
+      sprintf(
+        "'%s' must be a vector or a one-way table, with one value per stratum",
+        name
+      ),
+      call. = FALSE
+    )
+  }
+  invisible(NULL)
+}
+
+#' Align a named per-stratum vector to the frame strata
+#'
+#' An unnamed vector is in frame row order. A named one must name every
+#' stratum exactly once, by `frame$stratum` or by row number without it.
+#' @keywords internal
+#' @noRd
+.align_stratum_vector <- function(x, stratum, name) {
+  .refuse_multiway(x, name)
+  nm <- names(x)
+  if (is.null(nm)) {
+    return(x)
+  }
+  stratum <- as.character(stratum)
+  if (
+    anyNA(nm) ||
+      any(!nzchar(nm)) ||
+      anyDuplicated(nm) ||
+      anyDuplicated(stratum) ||
+      !setequal(nm, stratum)
+  ) {
+    stop(
+      sprintf(
+        "named '%s' must match every frame stratum exactly. Remove the names with unname() to give '%s' in frame row order",
+        name,
+        name
+      ),
+      call. = FALSE
+    )
+  }
+  as.vector(x[match(stratum, nm)])
 }
 
 check_resp_rate <- function(resp_rate, name = "resp_rate") {

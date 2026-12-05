@@ -979,6 +979,7 @@ plot.svyplan_overlap <- function(x, ...) {
         eligible_per_unit = p$eligible_per_unit %||% 1,
         df = p$df,
         min_n_stratum = p$min_n_stratum,
+        max_n_stratum = p[["max_n_stratum"]],
         min_n_domain = p$min_n_domain,
         fpc = p$fpc %||% "unit",
         take_2_min = p[["take_2_min"]],

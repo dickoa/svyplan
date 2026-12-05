@@ -219,13 +219,22 @@
     lower_bp <- m_h[idx_pos] / a_h[idx_pos]
     upper_bp <- M_h[idx_pos] / a_h[idx_pos]
     breakpoints <- sort(unique(c(lower_bp, upper_bp)))
-    values <- colSums(pmin(
-      pmax(outer(a_h[idx_pos], breakpoints), m_h[idx_pos]),
-      M_h[idx_pos]
-    ))
-    hit <- which(values >= budget - tol)[1L]
+    total_at <- function(lambda) {
+      sum(pmin(pmax(a_h[idx_pos] * lambda, m_h[idx_pos]), M_h[idx_pos]))
+    }
+    # The total is nondecreasing in lambda, so bisection finds the first hit.
+    lo <- 1L
+    hit <- length(breakpoints)
+    while (lo < hit) {
+      mid <- (lo + hit) %/% 2L
+      if (total_at(breakpoints[mid]) >= budget - tol) {
+        hit <- mid
+      } else {
+        lo <- mid + 1L
+      }
+    }
 
-    if (abs(values[hit] - budget) <= tol) {
+    if (abs(total_at(breakpoints[hit]) - budget) <= tol) {
       lambda <- breakpoints[hit]
     } else {
       lambda_lo <- if (hit == 1L) 0 else breakpoints[hit - 1L]
@@ -247,17 +256,18 @@
   if (residual > tol) {
     zero <- which(!pos & M_h > n_h + tol)
     capacity <- M_h[zero] - n_h[zero]
-    caps <- sort(unique(capacity))
+    runs <- rle(sort(capacity))
     used <- 0
     remaining <- length(capacity)
     level <- 0
-    for (cap in caps) {
+    for (j in seq_along(runs$values)) {
+      cap <- runs$values[j]
       if (used + remaining * (cap - level) >= residual - tol) {
         level <- level + (residual - used) / remaining
         break
       }
       used <- used + remaining * (cap - level)
-      remaining <- remaining - sum(capacity == cap)
+      remaining <- remaining - runs$lengths[j]
       level <- cap
     }
     n_h[zero] <- n_h[zero] + pmin(level, capacity)
@@ -535,6 +545,7 @@
     W_h = W_h,
     S_h = S_h,
     mean_h = mean_h,
+    a_h = a_h,
     n_h = n_h,
     cv = cv,
     V = V,
@@ -1176,6 +1187,87 @@
   m
 }
 
+
+#' Squared allocation weights, scaled to a maximum of one
+#'
+#' A rule's whole-count variance is `sum(a_h^2 / n_h)` up to a constant, and
+#' the scaling keeps the squares inside the double range.
+#' @keywords internal
+#' @noRd
+.inverse_weights_sq <- function(a_h) {
+  a <- pmax(as.numeric(a_h), 0)
+  mx <- max(a)
+  if (!is.finite(mx) || mx <= 0) {
+    return(rep(0, length(a)))
+  }
+  (a / mx)^2
+}
+
+#' Whether a fixed-total rule minimizes `sum(a_h^2 / n_h)`
+#'
+#' Neyman, power and equal-cost optimal allocation do. Proportional
+#' allocation and optimal allocation with unequal costs are rounded as rules.
+#' @keywords internal
+#' @noRd
+.inverse_eligible_fixed_n <- function(alloc, cost_h, S_h, a_h) {
+  if (!alloc %in% c("neyman", "power", "optimal")) {
+    return(FALSE)
+  }
+  if (alloc == "optimal" && !all(cost_h == cost_h[1L])) {
+    return(FALSE)
+  }
+  if (!is.null(S_h) && !all(is.na(S_h)) && all(S_h == 0)) {
+    return(FALSE)
+  }
+  any(is.finite(a_h) & a_h > 0)
+}
+
+#' Exact whole allocation minimizing `sum(A / n)` at a fixed total
+#'
+#' Wright (2014), Algorithm III, within the whole bounds `[lo, hi]`.
+#' @keywords internal
+#' @noRd
+.whole_inverse <- function(A, lo, hi, total) {
+  T_val <- round(as.numeric(total))
+  lo_d <- as.double(lo)
+  hi_d <- as.double(pmin(hi, T_val))
+  if (sum(lo_d) > T_val || sum(hi_d) < T_val) {
+    stop(
+      sprintf(
+        "no integer allocation reaches total %.0f within the integer bounds (feasible totals: %.0f to %.0f)",
+        T_val,
+        sum(lo_d),
+        sum(hi_d)
+      ),
+      call. = FALSE
+    )
+  }
+  res <- .Call(C_whole_inverse, as.double(A), lo_d, hi_d, as.double(T_val))
+  .as_count(res, "the whole-unit allocation", "in a stratum")
+}
+
+#' Exact whole allocation under floors on disjoint domain totals
+#'
+#' Each domain is first filled to its floor at its own optimum. For a
+#' separable convex objective an optimum at a larger domain total lies above
+#' that fill, so the second pass takes it as the lower bound.
+#' @keywords internal
+#' @noRd
+.whole_inverse_floored <- function(A, lo, hi, total, dom, need) {
+  lo_d <- as.double(lo)
+  hi_d <- as.double(hi)
+  for (d in seq_along(need)) {
+    idx <- which(dom == d)
+    if (length(idx) == 0L) {
+      next
+    }
+    req <- round(need[d])
+    if (req > sum(lo_d[idx])) {
+      lo_d[idx] <- .whole_inverse(A[idx], lo_d[idx], hi_d[idx], req)
+    }
+  }
+  .whole_inverse(A, lo_d, hi_d, total)
+}
 
 #' Bounded allocation with a floor on each domain's total
 #'

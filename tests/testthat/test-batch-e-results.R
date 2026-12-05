@@ -83,7 +83,7 @@ test_that("the binding domain is the one furthest from its target", {
 test_that("the two-phase print counts phase-1 respondents among eligible units", {
   frame <- data.frame(
     stratum = paste0("s", 1:4),
-    N = c(4000, 3000, 2000, 1000),
+    share = c(0.4, 0.3, 0.2, 0.1),
     mean = c(50, 60, 70, 80),
     sd = c(10, 12, 15, 20),
     unit_cost = c(20, 25, 30, 40)

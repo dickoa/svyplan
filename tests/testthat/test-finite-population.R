@@ -265,7 +265,12 @@ test_that("independent draws reproduce the partial-retention change", {
 ## Two-phase sampling on ten units in two strata of five
 
 test_that("an exact between component gives the finite SRS variance", {
-  small <- data.frame(N = c(5, 5), sd = c(2, 2), mean = c(10, 20), nu = c(1, 1))
+  small <- data.frame(
+    share = c(0.5, 0.5),
+    sd = c(2, 2),
+    mean = c(10, 20),
+    nu = c(1, 1)
+  )
   S2 <- (sum(4 * small$sd^2) + sum(5 * (small$mean - 15)^2)) / 9
   got <- prec_twophase(
     small,

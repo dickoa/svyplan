@@ -35,10 +35,10 @@ reaches the target, and the planning assumptions.
 \examples{
 frame <- data.frame(
   stratum   = c("A", "B", "C", "D"),
-  N         = c(3500, 2500, 2500, 1500),
+  share     = c(0.35, 0.25, 0.25, 0.15),
   sd        = c(12, 25, 8, 40),
   mean      = c(40, 70, 35, 90),
-  unit_cost = c(2, 5, 1, 9)
+  unit_cost = c(20, 50, 10, 90)
 )
 plan <- n_twophase(frame, phase1_cost = 1, budget = 50000)
 plan

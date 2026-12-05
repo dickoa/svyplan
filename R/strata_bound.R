@@ -191,9 +191,11 @@
 #'   equalize stratum CVs. For a custom measure, first construct the strata,
 #'   then supply an `alloc_measure` column to [n_alloc()].
 #'
-#' With `n`, stratum allocations are rounded to integers using the ORIC
-#' method (Cont and Heidari, 2014), which preserves `sum(n) = n` while
-#' minimizing rounding distortion. With `cv` and `alloc = "neyman"`,
+#' With `n`, the whole allocation of `"neyman"`, `"power"` and equal-cost
+#' `"optimal"` minimizes the variance over whole counts that sum to `n`
+#' (Wright, 2014; Friedrich et al., 2015). `"proportional"` and `"optimal"`
+#' with unequal costs round the continuous allocation by ORIC (Cont and
+#' Heidari, 2014), which keeps `sum(n) = n`. With `cv` and `alloc = "neyman"`,
 #' `$strata$n` is the smallest whole allocation that meets the target at the
 #' chosen boundaries, and with `"optimal"` the cheapest one. Each sampled
 #' stratum keeps at least two units (one in a stratum of one unit), and a
@@ -245,8 +247,8 @@
 #' The top-level `n` of [n_alloc()] is a continuous optimum, so it differs
 #' from the total here by the passage to whole units, not by the model.
 #' Without a take-all stratum, and with `min_n_stratum = 2`, its whole
-#' allocation in `$detail$n_int` is the one found here for `"neyman"` and
-#' `"optimal"`.
+#' allocation in `$detail$n_int` matches the one found here for `"neyman"`,
+#' `"optimal"`, and fixed-`n` `"power"`.
 #'
 #' @family stratified design functions
 #' @seealso [predict.svyplan_strata] to assign new data to strata,
@@ -282,6 +284,15 @@
 #'
 #' Cont, R. and Heidari, M. (2014). Optimal rounding under integer
 #' constraints. \emph{arXiv preprint} arXiv:1501.00014.
+#'
+#' Friedrich, U., M\enc{ü}{u}nnich, R., de Vries, S., and Wagner, M. (2015).
+#' Fast integer-valued algorithms for optimal allocations under constraints in
+#' stratified sampling. \emph{Computational Statistics & Data Analysis}, 92,
+#' 1--12.
+#'
+#' Wright, T. (2014). A simple method of exact optimal sample allocation under
+#' stratification with any mixed constraint patterns. \emph{Research Report
+#' Series} (Statistics #2014-07), U.S. Census Bureau.
 #'
 #' @examples
 #' set.seed(867)
@@ -744,6 +755,15 @@ strata_bound <- function(
     whole$n_int
   } else if (has_cv) {
     as.integer(pmin(ceiling(alloc_res$n_h - 1e-9), alloc_res$N_h))
+  } else if (
+    .inverse_eligible_fixed_n(alloc, cost_h, alloc_res$S_h, alloc_res$a_h)
+  ) {
+    .whole_inverse(
+      .inverse_weights_sq(alloc_res$a_h),
+      lo_i,
+      hi_i,
+      total = round(sum(alloc_res$n_h))
+    )
   } else {
     .round_oric_bounded(alloc_res$n_h, lo_i, hi_i)
   }

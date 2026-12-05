@@ -92,7 +92,7 @@ scale_families <- list(
     n_twophase(
       data.frame(
         stratum = c("A", "B", "C", "D"),
-        N = c(3500, 2500, 2500, 1500),
+        share = c(0.35, 0.25, 0.25, 0.15),
         sd = c(12, 25, 8, 40),
         mean = c(40, 70, 35, 90),
         unit_cost = c(2, 5, 1, 9) * k

@@ -157,7 +157,9 @@ return the same continuous design.
 A budget spent where it lowers the objective most can leave a region with
 few interviews. `min_n_domain` sets a floor on the issued sample of each
 level of one domain column, and every budget, rule and `predict()`
-scenario keeps it.
+scenario keeps it. For bounds on individual strata rather than domains,
+supply `min_n_stratum` or `max_n_stratum` (element frames only) as a scalar,
+a per-stratum vector, or a column of `frame`.
 
 ```{r joint-floor}
 floored <- n_alloc_joint(

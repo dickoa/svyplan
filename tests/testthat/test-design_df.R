@@ -227,7 +227,7 @@ test_that("a stratification counts its allocation", {
 test_that("a two-phase allocation counts its phase-2 units", {
   frame <- data.frame(
     stratum = c("a", "b"),
-    N = c(1000, 2000),
+    share = c(1, 2) / 3,
     sd = c(5, 8),
     mean = c(10, 20),
     unit_cost = c(20, 20)
@@ -969,7 +969,7 @@ test_that("as.list and as.data.frame carry the method and the nominal count", {
 test_that("an empty stratum is unsampled, not a singleton", {
   f <- data.frame(
     stratum = c("A", "B"),
-    N = c(1, 99),
+    share = c(0.01, 0.99),
     sd = 10,
     mean = 50,
     unit_cost = 1

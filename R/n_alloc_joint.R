@@ -9,7 +9,8 @@
 #' @param frame For the default method, a stratum-level data frame describing
 #'   atomic allocation strata. Required columns are unique, non-missing
 #'   `stratum` and positive finite `N` (ultimate units). Optional columns
-#'   include `max_weight`, `min_n_stratum`, `deff`, `resp_rate`,
+#'   include `max_weight`, `min_n_stratum`, `max_n_stratum` (element frames
+#'   only), `deff`, `resp_rate`,
 #'   `eligibility_rate`, `eligible_per_unit`, and complete domain columns named
 #'   by `targets$domain` or `objective$domain`. Indicator values (`p`, `mean`,
 #'   `sd`, `var`) belong in `measures`, not `frame`.
@@ -101,8 +102,14 @@
 #'   Not available with `psu`.
 #' @param df Optional degrees of freedom for turning `moe` and `rmoe` targets
 #'   into variances with a `t` quantile.
-#' @param min_n_stratum Optional minimum sample size per stratum. Scalar,
-#'   length-`nrow(frame)` vector, or `frame$min_n_stratum`.
+#' @param min_n_stratum Optional minimum sample size per stratum, given as
+#'   one number for every stratum, one per `frame` row, or a vector named by
+#'   `frame$stratum` where an omitted stratum has no floor. Overrides
+#'   `frame$min_n_stratum`.
+#' @param max_n_stratum Optional maximum sample size per stratum, in the same
+#'   forms as `min_n_stratum`, overriding `frame$max_n_stratum`. Element
+#'   frames only. A ceiling below `N` on a `take_all` stratum is refused, so
+#'   give `NA` there.
 #' @param min_n_domain Optional sample floors on the levels of one domain
 #'   column of `frame`, as a data frame with columns `domain` (that
 #'   column's name), `level` and `min_n`. A floor counts issued units
@@ -354,6 +361,14 @@
 #' )
 #' floored$operational$domain_floors
 #'
+#' # Ceilings on two strata of an element frame
+#' capped <- n_alloc_joint(
+#'   frame, measures, targets = targets,
+#'   objective = "income", budget = 400,
+#'   max_n_stratum = c("North urban" = 100, "South urban" = 150)
+#' )
+#' capped$detail[c("stratum", "n_int", ".upper")]
+#'
 #' # Fixed and free takes for a two-stage coverage plan
 #' cluster <- data.frame(
 #'   stratum = c("A", "B"), N = c(20000, 8000), N_1 = c(400, 160),
@@ -411,6 +426,7 @@ n_alloc_joint.default <- function(
   eligible_per_unit = 1,
   df = NULL,
   min_n_stratum = NULL,
+  max_n_stratum = NULL,
   min_n_domain = NULL,
   take_2_min = NULL,
   take_2_max = NULL,
@@ -447,6 +463,7 @@ n_alloc_joint.default <- function(
     eligible_per_unit = eligible_per_unit
   )
   min_n_stratum <- .resolve_min_n_stratum(min_n_stratum, frame)
+  max_n_stratum <- .resolve_max_n_stratum(max_n_stratum, frame)
   fpc <- match.arg(fpc)
   objective_rule <- match.arg(objective_rule)
   .check_objective_rule(objective_rule, objective, control)
@@ -509,6 +526,10 @@ n_alloc_joint.default <- function(
 
   if (!is.null(min_n_domain) && (!is.null(psu) || isTRUE(ft_spec$active))) {
     stop("joint 'min_n_domain' is available for element frames", call. = FALSE)
+  }
+  has_max_n <- !is.null(max_n_stratum) && any(!is.na(max_n_stratum))
+  if (has_max_n && (!is.null(psu) || isTRUE(ft_spec$active))) {
+    stop("'max_n_stratum' applies to element frames only", call. = FALSE)
   }
   if (!is.null(psu)) {
     if (!identical(fpc, "unit")) {
@@ -580,6 +601,7 @@ n_alloc_joint.default <- function(
     eligible_per_unit = eligible_per_unit,
     eligibility_rate = eligibility_rate,
     min_n_stratum = min_n_stratum,
+    max_n_stratum = max_n_stratum,
     objective = objective,
     budget = budget,
     df = df,
@@ -690,6 +712,7 @@ n_alloc_joint.svyplan_prec <- function(frame, ...) {
     eligibility_rate = p[["eligibility_rate"]] %||% 1,
     df = p$df,
     min_n_stratum = p$min_n_stratum,
+    max_n_stratum = p[["max_n_stratum"]],
     min_n_domain = p$min_n_domain,
     fpc = p$fpc %||% "unit"
   )

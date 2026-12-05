@@ -695,6 +695,7 @@ summary.svyplan_prec <- function(object, ...) {
     feasibility_tolerance = p$feasibility_tolerance,
     fpc = p$fpc %||% "unit",
     min_n_stratum = p$min_n_stratum,
+    max_n_stratum = p[["max_n_stratum"]],
     free_take = isTRUE(p$free_take),
     fixed_takes = if (problem$stages > 1L) {
       ft <- data.frame(
@@ -793,6 +794,7 @@ summary.svyplan_prec <- function(object, ...) {
         df = object$params$df,
         fpc = object$params$fpc %||% "unit",
         min_n_stratum = object$params$min_n_stratum,
+        max_n_stratum = object$params[["max_n_stratum"]],
         alloc_q = object$params$alloc_q
       )
     ),

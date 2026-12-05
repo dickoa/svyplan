@@ -123,7 +123,7 @@ test_that("a CV target is planned on the magnitude of the mean", {
 
   two_phase <- data.frame(
     stratum = c("A", "B"),
-    N = c(600, 400),
+    share = c(0.6, 0.4),
     sd = c(10, 20),
     mean = c(-50, -70),
     unit_cost = 1

@@ -416,6 +416,7 @@ print.svyplan_strata <- function(x, ...) {
       cat(sprintf(", se = %.4f", x$se))
     }
     cat("\n")
+    .print_alloc_unspent(x)
   } else {
     cat(sprintf("n = %d", .whole_count(x$n)))
     if (cluster && "n_1_int" %in% names(detail)) {
@@ -438,6 +439,12 @@ print.svyplan_strata <- function(x, ...) {
     parts <- c(parts, sprintf("min_n_stratum = %g", p$min_n_stratum))
   } else if (length(p$min_n_stratum) > 1L && !all(is.na(p$min_n_stratum))) {
     parts <- c(parts, "min_n_stratum per stratum")
+  }
+  max_ns <- p[["max_n_stratum"]]
+  if (length(max_ns) == 1L && isTRUE(max_ns > 0)) {
+    parts <- c(parts, sprintf("max_n_stratum = %g", max_ns))
+  } else if (length(max_ns) > 1L && !all(is.na(max_ns))) {
+    parts <- c(parts, "max_n_stratum per stratum")
   }
   resp_rate <- p$resp_rate
   if (!is.null(p[["eligibility_rate"]])) {
@@ -479,6 +486,32 @@ print.svyplan_strata <- function(x, ...) {
   .print_psu_fraction_note(detail, fpc = p$fpc %||% "unit")
   .print_design_df(x)
   .print_domains_block(x$domains)
+}
+
+#' State the budget a stratum ceiling leaves unspent
+#'
+#' The continuous design spends the whole budget unless every stratum sits at
+#' its upper bound, which a ceiling makes possible below the census.
+#' @keywords internal
+#' @noRd
+.print_alloc_unspent <- function(x) {
+  p <- x$params
+  d <- x$detail
+  if (
+    !identical(p$mode, "budget") ||
+      is.null(p$budget) ||
+      !any(d[[".bound_source"]] %in% "max_n_stratum") ||
+      is.na(x$operational$cost)
+  ) {
+    return(invisible())
+  }
+  if (sum(d$n * p$cost_h) < p$budget * (1 - 1e-8)) {
+    cat(sprintf(
+      "the budget is not binding at the upper bounds, %s unspent\n",
+      format(p$budget - x$operational$cost, big.mark = ",")
+    ))
+  }
+  invisible()
 }
 
 #' Disclose an appreciable first-stage sampling fraction
@@ -1079,9 +1112,14 @@ print.svyplan_twophase <- function(x, ...) {
   print(.fmt_twophase_detail(x, brief = TRUE), row.names = FALSE)
   cat("\n")
   cat(.fmt_twophase_assured(x))
+  cat(.fmt_twophase_screening(x))
   cat(.fmt_twophase_search(x))
   cat(.fmt_twophase_single(x))
-  cat("# summary() for the continuous optimum and the comparator\n")
+  if (identical(x$continuous_status, "infeasible")) {
+    cat("# summary() for the sizing results and the comparator\n")
+  } else {
+    cat("# summary() for the continuous optimum and the comparator\n")
+  }
   invisible(x)
 }
 
@@ -1201,7 +1239,12 @@ print.svyplan_twophase <- function(x, ...) {
   nu <- if (brief) {
     r1 <- (x$params$resp_rate %||% 1) *
       (x$params[["eligibility_rate"]] %||% 1)
-    pool <- floor(r1 * d$share * shown$n[["n_phase1"]] + 1e-9)
+    pool <- if (is.null(d[["n_classified"]])) {
+      .twophase_pool(shown$n[["n_phase1"]], r1 * d$share)
+    } else {
+      r1 <- sum(d[["n_classified"]]) / shown$n[["n_phase1"]]
+      d[["n_classified"]]
+    }
     ifelse(pool > 0, r1 * shown$n_int / pool, 0)
   } else {
     d$nu
@@ -1211,6 +1254,14 @@ print.svyplan_twophase <- function(x, ...) {
     out$n_issued <- format(round(d$n_issued))
   }
   out$n_int <- format(shown$n_int)
+  if (!is.null(d[["n_classified"]])) {
+    out$n_classified <- format(d[["n_classified"]])
+  }
+  for (bound in c(".lower", ".upper")) {
+    if (any(!is.na(d[[bound]]))) {
+      out[[bound]] <- ifelse(is.na(d[[bound]]), "", format(d[[bound]]))
+    }
+  }
   if (show_resp) {
     out$n_resp <- format(round(shown$n_int * d$resp_rate))
   }
@@ -1233,11 +1284,31 @@ print.svyplan_twophase <- function(x, ...) {
     format(o$assured_phase1),
     format(sum(o$assured)),
     format(round(o$assured_cost)),
-    if (isFALSE(o$assured_feasible)) {
-      sprintf(", beyond the population of %s", .fmt_count_n(x$params$N))
+    if (o$assured_phase1 > x$params$N) {
+      sprintf("\n  beyond the population of %s", .fmt_count_n(x$params$N))
+    } else if (isFALSE(o$assured_feasible)) {
+      "\n  beyond the available capacity"
+    } else if (isFALSE(o$assured_in_budget)) {
+      "\n  over the budget"
     } else {
       ""
     }
+  )
+}
+
+#' The screening assurance line, only when it was requested
+#' @keywords internal
+#' @noRd
+.fmt_twophase_screening <- function(x) {
+  s <- x$operational$screening
+  if (is.null(s)) {
+    return("")
+  }
+  sprintf(
+    "screening assurance (%s): minimum phase 1 = %s, familywise lower bound %s\n",
+    s$model,
+    format(s$n_phase1_min),
+    .fmt_prob(s$familywise_lower)
   )
 }
 
@@ -1265,10 +1336,10 @@ print.svyplan_twophase <- function(x, ...) {
 #' @examples
 #' frame <- data.frame(
 #'   stratum   = c("A", "B", "C", "D"),
-#'   N         = c(3500, 2500, 2500, 1500),
+#'   share     = c(0.35, 0.25, 0.25, 0.15),
 #'   sd        = c(12, 25, 8, 40),
 #'   mean      = c(40, 70, 35, 90),
-#'   unit_cost = c(2, 5, 1, 9)
+#'   unit_cost = c(20, 50, 10, 90)
 #' )
 #' plan <- n_twophase(frame, phase1_cost = 1, budget = 50000)
 #' plan
@@ -1286,7 +1357,7 @@ summary.svyplan_twophase <- function(object, ...) {
     list(
       plan = object,
       n = object$n,
-      operational = .twophase_shown(object),
+      operational = object$operational %||% .twophase_shown(object),
       detail = .fmt_twophase_detail(object, brief = FALSE),
       single_phase = object$single_phase,
       params = object$params
@@ -1307,15 +1378,20 @@ print.summary.svyplan_twophase <- function(x, ...) {
   cat(.fmt_twophase_sizes(plan))
   cat(.fmt_twophase_responding(plan))
   cat(.fmt_twophase_cost(plan))
-  cat(sprintf(
-    "continuous optimum: n_phase1 = %s | n_phase2 = %s (cv %s, cost %s)\n",
-    format(round(x$n[["n_phase1"]])),
-    format(round(x$n[["n_phase2"]])),
-    if (is.na(plan$cv)) "NA" else formatC(plan$cv, format = "f", digits = 4),
-    format(round(plan$cost))
-  ))
+  if (identical(plan$continuous_status, "infeasible")) {
+    cat("continuous design: exceeds the budget at expected pool sizes\n")
+  } else {
+    cat(sprintf(
+      "continuous optimum: n_phase1 = %s | n_phase2 = %s (cv %s, cost %s)\n",
+      format(round(x$n[["n_phase1"]])),
+      format(round(x$n[["n_phase2"]])),
+      if (is.na(plan$cv)) "NA" else formatC(plan$cv, format = "f", digits = 4),
+      format(round(plan$cost))
+    ))
+  }
   cat(.fmt_twophase_deff(plan))
   cat(.fmt_twophase_assured(plan))
+  cat(.fmt_twophase_screening(plan))
   cat(.fmt_twophase_search(plan))
 
   cat("\nStrata\n")
@@ -1338,15 +1414,20 @@ print.summary.svyplan_twophase <- function(x, ...) {
       fmt_cv(s$cv),
       format(round(s$cost))
     ))
-    cat(sprintf(
-      "%s, and it %s the target\n",
-      if (isTRUE(s$better)) {
-        "It is the better design here"
-      } else {
-        "Two-phase is the better design here"
-      },
-      if (isTRUE(s$reaches_target)) "reaches" else "does not reach"
-    ))
+    verdict <- if (isTRUE(s$better)) {
+      "Single-phase is the better design here"
+    } else {
+      "Two-phase is the better design here"
+    }
+    if (identical(x$params$mode, "cv")) {
+      cat(sprintf(
+        "%s, and the comparator %s the target\n",
+        verdict,
+        if (isTRUE(s$reaches_target)) "reaches" else "does not reach"
+      ))
+    } else {
+      cat(verdict, "\n", sep = "")
+    }
   }
   invisible(x)
 }
@@ -1356,6 +1437,9 @@ print.summary.svyplan_twophase <- function(x, ...) {
 #' @noRd
 .fmt_twophase_search <- function(x) {
   search <- x$operational$search
+  if (identical(x$operational$status, "infeasible")) {
+    return("search: no feasible whole design\n")
+  }
   if (!identical(search$status, "limit")) {
     return("")
   }

@@ -29,7 +29,7 @@ test_that("prec_mean() solves the mean an rmoe target needs", {
 test_that("a two-phase fit coerces, reports its SE and takes overrides", {
   fr <- data.frame(
     stratum = c("A", "B"),
-    N = c(6000, 4000),
+    share = c(0.6, 0.4),
     sd = c(12, 25),
     mean = c(40, 70),
     unit_cost = c(2, 5)
@@ -47,7 +47,7 @@ test_that("a two-phase fit coerces, reports its SE and takes overrides", {
   q <- prec_twophase(x, n_phase1 = whole, alpha = 0.1)
   d <- x$detail
   ref <- prec_twophase(
-    d[c("stratum", "N", "sd", "unit_cost", "deff", "resp_rate", "nu")],
+    d[c("stratum", "share", "sd", "unit_cost", "deff", "resp_rate", "nu")],
     n_phase1 = whole,
     phase1_cost = 1,
     between = x$params$between,

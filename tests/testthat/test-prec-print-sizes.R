@@ -152,7 +152,7 @@ test_that("the change fit print keeps its whole sample to field", {
 test_that("the two-phase print shows both phases as evaluated", {
   frame <- data.frame(
     stratum = c("A", "B"),
-    N = c(6000, 4000),
+    share = c(0.6, 0.4),
     sd = c(12, 25),
     mean = c(40, 70),
     unit_cost = c(2, 5),

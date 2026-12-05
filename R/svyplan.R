@@ -13,7 +13,8 @@
 #'   `stage_cost`, `stage_n`, `icc`, `unit_relvar`, `var_ratio`, `fixed_cost`,
 #'   `unit_cost`,
 #'   `alternative`, `ratio`, `overlap`, `overlap_cor`, `overlap_draw`,
-#'   `alloc`, `min_n_stratum`, `min_n_domain`, `alloc_q`, `phase1_cost`.
+#'   `alloc`, `min_n_stratum`, `max_n_stratum`, `min_n_domain`, `alloc_q`,
+#'   `phase1_cost`.
 #'
 #' @return A `svyplan` object.
 #'
@@ -182,6 +183,7 @@ update.svyplan <- function(object, ...) {
     "overlap_draw",
     "alloc",
     "min_n_stratum",
+    "max_n_stratum",
     "min_n_domain",
     "alloc_q",
     "phase1_cost"
@@ -422,6 +424,9 @@ update.svyplan <- function(object, ...) {
   }
   if ("min_n_stratum" %in% nms) {
     check_scalar(defaults$min_n_stratum, "min_n_stratum")
+  }
+  if ("max_n_stratum" %in% nms) {
+    check_scalar(defaults$max_n_stratum, "max_n_stratum")
   }
   if ("min_n_domain" %in% nms) {
     check_scalar(defaults$min_n_domain, "min_n_domain")

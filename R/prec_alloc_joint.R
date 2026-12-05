@@ -37,7 +37,9 @@
 #'   the objective uses takes the value from a `measures` or `frame`
 #'   column, since the argument would be ignored.
 #' @param df Optional degrees of freedom for MOE and RMOE targets.
-#' @param min_n_stratum Optional minimum sample size per stratum.
+#' @param min_n_stratum,max_n_stratum Optional bounds on the sample size per
+#'   stratum, in the forms [n_alloc_joint()] accepts. Ceilings apply to
+#'   element frames only.
 #' @param min_n_domain Optional sample floors on the levels of one domain
 #'   column of `frame`, as in [n_alloc_joint()]. Element frames only.
 #' @param fpc Finite population correction (`"unit"`, `"stage"`, or `"none"`).
@@ -50,6 +52,9 @@
 #'   supplied whole design is checked against each floor rounded up.
 #'
 #' @details
+#' * An element design is assessed at counts that break a stratum bound, as
+#'   long as they lie within the population. `$bounds` reports each bound, and
+#'   the bounds do not enter the variance.
 #' * For an element or cluster fit, `prec_alloc_joint(fit)` assesses the
 #'   continuous design. Supply `n = fit$detail$n_int` to assess its whole
 #'   counts. A free-take fit uses its stored whole takes with explicit `n`.
@@ -134,6 +139,7 @@ prec_alloc_joint.default <- function(
   eligible_per_unit = 1,
   df = NULL,
   min_n_stratum = NULL,
+  max_n_stratum = NULL,
   min_n_domain = NULL,
   fpc = c("unit", "stage", "none"),
   plan = NULL
@@ -186,7 +192,11 @@ prec_alloc_joint.default <- function(
     check_scalar(budget, "budget")
   }
   min_n_stratum <- .resolve_min_n_stratum(min_n_stratum, frame)
+  max_n_stratum <- .resolve_max_n_stratum(max_n_stratum, frame)
   .alloc_refuse_step(frame, "joint constrained allocation")
+  if (!is.null(max_n_stratum) && any(!is.na(max_n_stratum)) && !is.null(psu)) {
+    stop("'max_n_stratum' applies to element frames only", call. = FALSE)
+  }
   if (!is.null(min_n_domain) && !is.null(psu)) {
     stop("joint 'min_n_domain' is available for element frames", call. = FALSE)
   }
@@ -233,6 +243,7 @@ prec_alloc_joint.default <- function(
     eligible_per_unit = eligible_per_unit,
     eligibility_rate = eligibility_rate,
     min_n_stratum = min_n_stratum,
+    max_n_stratum = max_n_stratum,
     df = df,
     fpc = fpc,
     .finite_prop_var = TRUE,
@@ -378,6 +389,7 @@ prec_alloc_joint.svyplan_alloc_joint <- function(frame, ...) {
     df = p$df,
     unit_cost = p$unit_cost,
     min_n_stratum = p$min_n_stratum,
+    max_n_stratum = p[["max_n_stratum"]],
     min_n_domain = p$min_n_domain,
     fpc = p$fpc %||% "unit",
     .allow_fractional_stages = !n_explicit,

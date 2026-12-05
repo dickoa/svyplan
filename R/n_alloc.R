@@ -43,6 +43,8 @@
 #'     \item{`max_weight`}{Maximum allowed gross sampling weight `N / n` per
 #'       stratum, `NA` for none.}
 #'     \item{`min_n_stratum`}{Minimum sample size per stratum, `NA` for none.}
+#'     \item{`max_n_stratum`}{Maximum sample size per stratum, `NA` for none.
+#'       Element frames only.}
 #'     \item{`n_step`}{Whole step size per stratum (`NA` or 1 for none) so
 #'       `n_int` is a multiple of `n_step`. Element frames only.}
 #'     \item{`take_all`}{Logical (or 0/1). If `TRUE`, every unit in the stratum
@@ -81,7 +83,8 @@
 #'   `mean` or `p` in `frame`. Specify exactly one of `n`, `cv`, `moe`, `rmoe`,
 #'   or `budget`.
 #' @param budget Total field budget. Caps the affordable allocation. Specify
-#'   exactly one of `n`, `cv`, `moe`, `rmoe`, or `budget`.
+#'   exactly one of `n`, `cv`, `moe`, `rmoe`, or `budget`. A binding
+#'   stratum ceiling can leave part of the budget unspent.
 #' @param alloc Allocation rule, one of `"neyman"` (default), `"optimal"`,
 #'   `"proportional"`, or `"power"`.
 #' @param unit_cost Optional scalar or length-`nrow(frame)` vector of
@@ -104,8 +107,15 @@
 #' @param df Degrees of freedom of the variance estimator for computing `moe`
 #'   and `rmoe` via the Student t quantile. `NULL` (default) uses the normal
 #'   quantile.
-#' @param min_n_stratum Optional minimum sample size per stratum. Scalar or
-#'   length-`nrow(frame)` vector overriding `frame$min_n_stratum`.
+#' @param min_n_stratum Optional minimum number of issued units per stratum,
+#'   given as one number for every stratum, one per `frame` row, or a vector
+#'   named by `frame$stratum` where an omitted stratum has no floor. Overrides
+#'   `frame$min_n_stratum`.
+#' @param max_n_stratum Optional maximum number of issued units per stratum,
+#'   in the same forms as `min_n_stratum`, overriding `frame$max_n_stratum`.
+#'   Element frames only. A ceiling caps the sample and leaves `N` unchanged
+#'   in weights and precision. A ceiling below `N` on a `take_all` stratum is
+#'   refused, so give `NA` there.
 #' @param min_n_domain Optional floor on each domain's total sample. Either a
 #'   single positive number applied to every domain, or a data frame with
 #'   columns `domain`, `level`, and `min_n`. Requires a single `domains`
@@ -163,10 +173,24 @@
 #'     where \eqn{X_h} is `alloc_measure` (default `N * abs(mean)`).
 #' }
 #'
-#' Bounds (`min_n_stratum`, `max_weight`, `take_all`, `N_1`) are enforced by
-#' recursive Neyman allocation (Wesolowski et al., 2022). Fixed-`n` integer
-#' rounding uses bounded largest-remainder / ORIC rounding (Cont and Heidari,
-#' 2014).
+#' Bounds (`min_n_stratum`, `max_n_stratum`, `max_weight`, `take_all`, `N_1`)
+#' are enforced by recursive Neyman allocation (Wesolowski et al., 2022).
+#' At a fixed `n` on an element frame, the whole allocation of `"neyman"`,
+#' `"power"` and equal-cost `"optimal"` minimizes the variance over whole
+#' counts within the bounds and any `min_n_domain` floors (Wright, 2014;
+#' Friedrich et al., 2015). With `n_step`, this holds when every stratum has
+#' the same step and `n` is a multiple of it. Other rules and cluster frames
+#' round the continuous allocation by bounded largest remainder (ORIC, Cont
+#' and Heidari, 2014).
+#'
+#' ## Updating an allocation after a wave
+#'
+#' For a later draw from the same element frame, set `n` to the cumulative
+#' target and keep `N` at the population sizes. Set `min_n_stratum` to the
+#' number already issued in each stratum, or to an existing floor where that
+#' is larger, and supply updated within-stratum SDs when available. The next
+#' draw takes `detail$n_int` minus the issued count in each stratum, from
+#' units not issued before.
 #'
 #' ## Cluster designs within strata
 #'
@@ -252,9 +276,17 @@
 #' Cont, R. and Heidari, M. (2014). Optimal rounding under integer
 #' constraints. *arXiv preprint* arXiv:1501.00014.
 #'
+#' Friedrich, U., M\enc{ü}{u}nnich, R., de Vries, S., and Wagner, M. (2015).
+#' Fast integer-valued algorithms for optimal allocations under constraints in
+#' stratified sampling. *Computational Statistics & Data Analysis*, 92, 1--12.
+#'
 #' Weso\enc{ł}{l}owski, J., Wieczorkowski, R., and W\enc{ó}{o}jciak, W.
 #' (2022). Optimality of the recursive Neyman allocation. *Journal of Survey
 #' Statistics and Methodology*, 10(5), 1263--1275.
+#'
+#' Wright, T. (2014). A simple method of exact optimal sample allocation under
+#' stratification with any mixed constraint patterns. *Research Report Series*
+#' (Statistics #2014-07), U.S. Census Bureau.
 #'
 #' @family stratified design functions
 #' @seealso [n_alloc_joint()] for joint multi-indicator, overlapping-domain,
@@ -281,6 +313,15 @@
 #'   take_all = c(FALSE, FALSE, TRUE)
 #' )
 #' n_alloc(frame_constraints, budget = 3500, alloc = "optimal", min_n_stratum = 40)
+#'
+#' # A ceiling on stratum B, whose N still enters weights and precision
+#' n_alloc(frame, n = 600, max_n_stratum = c(B = 200))
+#'
+#' # Add 40 units after issuing 80 in A and 20 in B
+#' pilot <- data.frame(stratum = c("A", "B"), N = 500, sd = 10)
+#' issued <- c(A = 80, B = 20)
+#' wave2 <- n_alloc(pilot, n = sum(issued) + 40, min_n_stratum = issued)
+#' wave2$detail$n_int - issued
 #'
 #' frame_domains <- data.frame(
 #'   province = c("North", "North", "South", "South"),
@@ -338,6 +379,7 @@ n_alloc.default <- function(
   eligible_per_unit = 1,
   df = NULL,
   min_n_stratum = NULL,
+  max_n_stratum = NULL,
   min_n_domain = NULL,
   alloc_q = 0.5,
   fpc = c("unit", "stage", "none"),
@@ -363,6 +405,14 @@ n_alloc.default <- function(
     eligible_per_unit = eligible_per_unit
   )
   min_n_stratum <- .resolve_min_n_stratum(min_n_stratum, frame)
+  max_n_stratum <- .resolve_max_n_stratum(max_n_stratum, frame)
+  if (
+    !is.null(max_n_stratum) &&
+      any(!is.na(max_n_stratum)) &&
+      .alloc_is_cluster(frame)
+  ) {
+    stop("'max_n_stratum' applies to element frames only", call. = FALSE)
+  }
   fpc <- match.arg(fpc)
   alloc <- match.arg(alloc)
   check_alpha(alpha)
@@ -481,9 +531,8 @@ n_alloc.default <- function(
   psu_cap <- NULL
   whole_cap <- rep(Inf, length(prep$N_h))
   if (!is.null(prep$N_psu_h)) {
-    P0 <- prep$take_prod_h
-    room <- ifelse(P0 > 1, (prep$N_h - prep$N_psu_h) / (P0 - 1), Inf)
-    psu_cap <- pmin(prep$N_psu_h, room) * P0
+    room <- .alloc_psu_room(prep)
+    psu_cap <- pmin(prep$N_psu_h, room) * prep$take_prod_h
     prep$psu_room_h <- room < prep$N_psu_h
     # A free take rises past N_1 under "optimal", up to its stage capacity.
     rise <- alloc == "optimal" && (searched || per_domain || mode == "n")
@@ -502,6 +551,7 @@ n_alloc.default <- function(
     max_weight = prep$max_weight,
     take_all = prep$take_all,
     min_n_stratum = min_n_stratum,
+    max_n_stratum = max_n_stratum,
     psu_cap = psu_cap,
     step = prep$step_h,
     stratum = prep$stratum
@@ -632,9 +682,15 @@ n_alloc.default <- function(
       )
     }
     if (n > hi + tol) {
+      bound_lbl <- if (any(prep$M_src %in% "max_n_stratum")) {
+        "stratum ceiling"
+      } else {
+        "census bound"
+      }
       stop(
         sprintf(
-          "'n' exceeds the maximum feasible total (census bound)%s",
+          "'n' exceeds the maximum feasible total (%s)%s",
+          bound_lbl,
           .alloc_psu_bound_note(prep)
         ),
         call. = FALSE
@@ -758,8 +814,22 @@ n_alloc.default <- function(
       refuse("'budget' is below the minimum feasible cost under constraints")
     }
     ## At the takes of a searched whole design, a budget above the census
-    ## leaves money unspent.
-    if (budget > cost_hi + btol && !at_whole_takes) {
+    ## leaves money unspent. Below the census, a ceiling may leave it unspent.
+    cost_census <- cost_hi
+    if (any(prep$M_src %in% "max_n_stratum")) {
+      census <- .alloc_bounds(
+        N_h = N_h,
+        max_weight = prep$max_weight,
+        take_all = prep$take_all,
+        min_n_stratum = min_n_stratum,
+        max_n_stratum = NULL,
+        psu_cap = psu_cap,
+        step = prep$step_h,
+        stratum = prep$stratum
+      )
+      cost_census <- cost_at(census$M_h)
+    }
+    if (budget > cost_census + btol && !at_whole_takes) {
       refuse(sprintf(
         "'budget' exceeds the maximum feasible cost (census bound)%s",
         .alloc_psu_bound_note(prep)
@@ -831,7 +901,9 @@ n_alloc.default <- function(
     budget = budget,
     lo_i = lo_i,
     hi_i = hi_i,
-    metrics = metrics
+    metrics = metrics,
+    alloc = alloc,
+    a_h = a_h
   )
   domain_summary <- .alloc_domain_summary(
     prep = prep,
@@ -851,6 +923,7 @@ n_alloc.default <- function(
     resp_rate = resp_rate_arg,
     cost_h = cost_h,
     min_n_stratum = min_n_stratum,
+    max_n_stratum = max_n_stratum,
     df = df,
     domain_cols = prep$domain_cols,
     domain_idx = prep$domain_idx,
@@ -984,45 +1057,77 @@ n_alloc.default <- function(
       a_lo <- ceiling(lo_i / step - 1e-9)
       a_hi <- floor(hi_i / step + 1e-9)
       need <- ceiling(floor_d - 1e-9)
-      a <- .alloc_floor_repair(
-        round(detail$n_int / step),
-        cont = n_h / step,
-        unit = step,
-        lo = a_lo,
-        hi = a_hi,
-        dom = dom,
-        need = need,
-        keep = switch(mode, n = "total", budget = "budget", "none"),
-        total = total,
-        cost_step = prep$cost_h * step,
-        budget = budget
-      )
-      if (identical(mode, "n") && sum(a * step) != total) {
-        # whole steps larger than the excess cannot give it back one at a
-        # time, so the total is reached by moving several strata together
-        closed <- .floor_close_total(a, step, a_lo, a_hi, dom, need, n_h, total)
-        if (length(closed) == 0L) {
-          reached <- attr(closed, "totals", exact = TRUE)
-          stop(
-            sprintf(
-              "no allocation in %s meets every 'min_n_domain' floor at the total %d. Within one %s of each stratum's floored design, the nearest totals are %s",
-              if (all(step == 1)) "whole units" else "steps of 'n_step'",
-              as.integer(total),
-              if (all(step == 1)) "unit" else "step",
-              paste(
-                c(
-                  if (any(reached < total)) max(reached[reached < total]),
-                  if (any(reached > total)) min(reached[reached > total])
-                ),
-                collapse = " and "
-              )
-            ),
-            call. = FALSE
+      uniform_step <- all(step == step[1L])
+      k_step <- step[1L]
+      need_k <- ceiling(floor_d / k_step - 1e-9)
+      if (
+        identical(mode, "n") &&
+          uniform_step &&
+          (round(total) %% k_step == 0) &&
+          sum(need_k) <= round(total) / k_step &&
+          .inverse_eligible_fixed_n(alloc, prep$cost_h, prep$S_h, a_h)
+      ) {
+        repaired <- as.integer(
+          .whole_inverse_floored(
+            .inverse_weights_sq(a_h),
+            a_lo,
+            a_hi,
+            total = round(total) / k_step,
+            dom = dom,
+            need = need_k
+          ) *
+            k_step
+        )
+      } else {
+        a <- .alloc_floor_repair(
+          round(detail$n_int / step),
+          cont = n_h / step,
+          unit = step,
+          lo = a_lo,
+          hi = a_hi,
+          dom = dom,
+          need = need,
+          keep = switch(mode, n = "total", budget = "budget", "none"),
+          total = total,
+          cost_step = prep$cost_h * step,
+          budget = budget
+        )
+        if (identical(mode, "n") && sum(a * step) != total) {
+          # whole steps larger than the excess cannot give it back one at a
+          # time, so the total is reached by moving several strata together
+          closed <- .floor_close_total(
+            a,
+            step,
+            a_lo,
+            a_hi,
+            dom,
+            need,
+            n_h,
+            total
           )
+          if (length(closed) == 0L) {
+            reached <- attr(closed, "totals", exact = TRUE)
+            stop(
+              sprintf(
+                "no allocation in %s meets every 'min_n_domain' floor at the total %d. Within one %s of each stratum's floored design, the nearest totals are %s",
+                if (all(step == 1)) "whole units" else "steps of 'n_step'",
+                as.integer(total),
+                if (all(step == 1)) "unit" else "step",
+                paste(
+                  c(
+                    if (any(reached < total)) max(reached[reached < total]),
+                    if (any(reached > total)) min(reached[reached > total])
+                  ),
+                  collapse = " and "
+                )
+              ),
+              call. = FALSE
+            )
+          }
+          a <- closed
         }
-        a <- closed
+        repaired <- as.integer(a * step)
       }
-      repaired <- as.integer(a * step)
       if (!is.null(whole$domains)) {
         whole$domains <- .whole_repaired(
           whole$domains,
@@ -1125,6 +1230,7 @@ n_alloc.svyplan_prec <- function(
     eligible_per_unit = p[["eligible_per_unit"]] %||% 1,
     df = p$df,
     min_n_stratum = p$min_n_stratum,
+    max_n_stratum = p[["max_n_stratum"]],
     min_n_domain = p[["min_n_domain"]],
     alloc_q = p$alloc_q %||% 0.5
   )
@@ -2574,11 +2680,24 @@ n_alloc.svyplan_prec <- function(
   )
 }
 
+#' PSUs a stratum can field at its takes
+#'
+#' A stratum of `N_h` units in `N_1` PSUs keeps at least one unit in every
+#' PSU left out, so at a take of `P0` units it fields at most
+#' `(N_h - N_1) / (P0 - 1)` PSUs.
+#' @keywords internal
+#' @noRd
+.alloc_psu_room <- function(prep) {
+  P0 <- prep$take_prod_h
+  ifelse(P0 > 1, (prep$N_h - prep$N_psu_h) / (P0 - 1), Inf)
+}
+
 .alloc_bounds <- function(
   N_h,
   max_weight,
   take_all,
   min_n_stratum = NULL,
+  max_n_stratum = NULL,
   psu_cap = NULL,
   step = NULL,
   stratum = NULL
@@ -2591,12 +2710,22 @@ n_alloc.svyplan_prec <- function(
   m_src <- rep(NA_character_, H)
   M_src <- rep("N", H)
 
+  floor_h <- rep(NA_real_, H)
   if (!is.null(min_n_stratum)) {
     floor_h <- rep_len(min_n_stratum, H)
-    floor_h[is.na(floor_h)] <- 0
-    hit <- floor_h > m_h
-    m_h <- pmax(m_h, floor_h)
+    has_floor <- !is.na(floor_h)
+    hit <- has_floor & floor_h > m_h
+    m_h[hit] <- floor_h[hit]
     m_src[hit] <- "min_n_stratum"
+  }
+
+  ceil_h <- rep(NA_real_, H)
+  if (!is.null(max_n_stratum)) {
+    ceil_h <- rep_len(max_n_stratum, H)
+    has_ceil <- !is.na(ceil_h)
+    hit <- has_ceil & ceil_h < M_h
+    M_h[hit] <- ceil_h[hit]
+    M_src[hit] <- "max_n_stratum"
   }
 
   has_wmax <- !is.na(max_weight)
@@ -2613,6 +2742,29 @@ n_alloc.svyplan_prec <- function(
   }
 
   if (any(take_all)) {
+    bad_ceil <- take_all & !is.na(ceil_h) & ceil_h < N_h - 1e-8
+    if (any(bad_ceil)) {
+      stop(
+        sprintf(
+          "constraints are infeasible: 'max_n_stratum' caps 'take_all' stratum %s below its population 'N'. Set 'max_n_stratum' to NA on 'take_all' strata or drop 'take_all'",
+          paste(sQuote(stratum[bad_ceil] %||% which(bad_ceil)), collapse = ", ")
+        ),
+        call. = FALSE
+      )
+    }
+    bad_floor <- take_all & !is.na(floor_h) & floor_h > N_h + 1e-8
+    if (any(bad_floor)) {
+      stop(
+        sprintf(
+          "constraints are infeasible: 'min_n_stratum' exceeds population 'N' on 'take_all' stratum %s. Set 'min_n_stratum' to NA on 'take_all' strata or lower it",
+          paste(
+            sQuote(stratum[bad_floor] %||% which(bad_floor)),
+            collapse = ", "
+          )
+        ),
+        call. = FALSE
+      )
+    }
     m_h[take_all] <- N_h[take_all]
     M_h[take_all] <- N_h[take_all]
     m_src[take_all] <- "take_all"
@@ -2642,6 +2794,12 @@ n_alloc.svyplan_prec <- function(
     if (any(infeasible & M_src == "N_1")) {
       stop(
         "constraints are infeasible: the PSU universe 'N_1' caps the stratum below its own lower bound. Raise 'N_1' or stage takes, or relax 'min_n_stratum' or 'max_weight'",
+        call. = FALSE
+      )
+    }
+    if (any(infeasible & M_src == "max_n_stratum")) {
+      stop(
+        "constraints are infeasible: lower bounds exceed 'max_n_stratum'. Relax 'min_n_stratum', 'max_weight', or 'max_n_stratum'",
         call. = FALSE
       )
     }
@@ -2819,7 +2977,9 @@ n_alloc.svyplan_prec <- function(
   budget = NULL,
   lo_i = NULL,
   hi_i = NULL,
-  metrics = NULL
+  metrics = NULL,
+  alloc = NULL,
+  a_h = NULL
 ) {
   if (sum(n_h) > .Machine$integer.max) {
     .stop_count_range("the whole-unit rounding of n_alloc()", "in total")
@@ -2832,6 +2992,11 @@ n_alloc.svyplan_prec <- function(
   }
   step <- prep$step_h %||% rep(1L, length(n_h))
   stepped <- any(step > 1L)
+  use_inverse <- identical(mode, "n") &&
+    !isTRUE(prep$cluster) &&
+    !is.null(alloc) &&
+    !is.null(a_h) &&
+    .inverse_eligible_fixed_n(alloc, prep$cost_h, prep$S_h, a_h)
   n_int <- switch(
     mode,
     cv = as.integer(pmin(
@@ -2851,7 +3016,28 @@ n_alloc.svyplan_prec <- function(
       step = step
     ),
     if (stepped) {
-      .round_steps(n_h, step, lo_i, hi_i)
+      total_n <- round(sum(n_h))
+      if (use_inverse && all(step == step[1L]) && (total_n %% step[1L] == 0)) {
+        k_step <- step[1L]
+        as.integer(
+          .whole_inverse(
+            .inverse_weights_sq(a_h),
+            lo_i / k_step,
+            hi_i / k_step,
+            total = total_n / k_step
+          ) *
+            k_step
+        )
+      } else {
+        .round_steps(n_h, step, lo_i, hi_i)
+      }
+    } else if (use_inverse) {
+      .whole_inverse(
+        .inverse_weights_sq(a_h),
+        lo_i,
+        hi_i,
+        total = round(sum(n_h))
+      )
     } else {
       .round_oric_bounded(n_h, lo_i, hi_i)
     }

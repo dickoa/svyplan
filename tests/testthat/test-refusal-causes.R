@@ -83,7 +83,7 @@ test_that("the panel guard reads every count the precision reads", {
 test_that("each refusal names the argument the caller gave", {
   fr <- data.frame(
     stratum = c("A", "B"),
-    N = c(600, 400),
+    share = c(0.6, 0.4),
     sd = c(12, 25),
     mean = c(40, 70),
     unit_cost = c(2, 5)

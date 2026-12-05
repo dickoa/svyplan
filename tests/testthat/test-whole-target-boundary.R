@@ -9,7 +9,7 @@ meets <- function(cv, target) cv^2 <= target^2 * (1 + 1e-12)
 
 twophase_frame <- data.frame(
   stratum = letters[1:3],
-  N = 6,
+  share = rep(1 / 3, 3),
   sd = c(0, 3, 1.5),
   mean = c(7, 12, 9),
   unit_cost = c(4, 3, 3),
@@ -20,7 +20,7 @@ twophase_frame <- data.frame(
 # units, then n_h of the pool floor(resp_rate * W_h * n1) in each stratum,
 # priced at phase1_cost per phase-1 unit and unit_cost per phase-2 unit.
 twophase_designs <- function(f, n1_max, resp_rate, N, phase1_cost) {
-  W <- f$N / sum(f$N)
+  W <- f$share / sum(f$share)
   rows <- list()
   for (n1 in seq_len(n1_max)) {
     cap <- floor(resp_rate * W * n1)

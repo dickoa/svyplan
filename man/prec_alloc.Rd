@@ -21,6 +21,8 @@ prec_alloc(frame, ...)
   eligible_per_unit = 1,
   df = NULL,
   unit_cost = NULL,
+  min_n_stratum = NULL,
+  max_n_stratum = NULL,
   fpc = c("unit", "stage", "none"),
   plan = NULL
 )
@@ -37,8 +39,9 @@ Assess a joint allocation from \code{\link[=n_alloc_joint]{n_alloc_joint()}} wit
 \item{...}{Additional arguments passed to methods. Unused arguments are
 rejected.}
 
-\item{n}{Numeric vector of stratum sample sizes in frame row order,
-counting issued units. No entry may exceed its stratum's \code{N}, or, when
+\item{n}{Numeric vector of stratum sample sizes counting issued units,
+in frame row order or named by \code{frame$stratum} (every stratum once).
+No entry may exceed its stratum's \code{N}, or, when
 the frame gives \code{N_1}, \code{N_1} times the product of the stratum's takes.
 This holds whatever \code{fpc} is.}
 
@@ -59,6 +62,10 @@ four combine with frame columns of the same name as in \code{\link[=n_alloc]{n_a
 
 \item{unit_cost}{Optional scalar or length-\code{nrow(frame)} per-unit cost.}
 
+\item{min_n_stratum, max_n_stratum}{Optional bounds on issued units per
+stratum, in the forms \code{\link[=n_alloc]{n_alloc()}} accepts. Ceilings apply to element
+frames only.}
+
 \item{fpc}{Finite population correction (\code{"unit"}, \code{"stage"}, or \code{"none"}).}
 
 \item{plan}{Optional \code{\link[=svyplan]{svyplan()}} object providing design defaults.}
@@ -76,6 +83,10 @@ Passing a fitted allocation assesses its continuous counts and takes by
 default. For a clustered field design, supply \code{n = fit$detail$n_int}
 and any changed whole takes as named \code{take_2}, ..., \code{take_S} arguments
 in \code{...}. The whole take columns are \code{take_2_int}, ..., \code{take_S_int}.
+When a stratum bound is set, by argument or by a \code{min_n_stratum},
+\code{max_n_stratum}, \code{max_weight} or \code{take_all} column, \code{detail$.within_bounds}
+reports whether each count lies within it. The precision uses the supplied
+counts and the population sizes either way.
 }
 \examples{
 frame <- data.frame(

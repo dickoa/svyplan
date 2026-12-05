@@ -390,6 +390,7 @@ tradeoff_alloc <- function(
         deff = p$deff,
         resp_rate = p$resp_rate,
         min_n_stratum = if (any(!is.na(lower))) lower else NULL,
+        max_n_stratum = p[["max_n_stratum"]],
         objective = objective,
         budget = p$budget,
         df = p$df,

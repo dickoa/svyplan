@@ -28,6 +28,7 @@ prec_alloc_joint(frame, ...)
   eligible_per_unit = 1,
   df = NULL,
   min_n_stratum = NULL,
+  max_n_stratum = NULL,
   min_n_domain = NULL,
   fpc = c("unit", "stage", "none"),
   plan = NULL
@@ -88,7 +89,9 @@ column, since the argument would be ignored.}
 
 \item{df}{Optional degrees of freedom for MOE and RMOE targets.}
 
-\item{min_n_stratum}{Optional minimum sample size per stratum.}
+\item{min_n_stratum, max_n_stratum}{Optional bounds on the sample size per
+stratum, in the forms \code{\link[=n_alloc_joint]{n_alloc_joint()}} accepts. Ceilings apply to
+element frames only.}
 
 \item{min_n_domain}{Optional sample floors on the levels of one domain
 column of \code{frame}, as in \code{\link[=n_alloc_joint]{n_alloc_joint()}}. Element frames only.}
@@ -110,6 +113,9 @@ a stratum allocation, or check a fitted \code{\link[=n_alloc_joint]{n_alloc_join
 }
 \details{
 \itemize{
+\item An element design is assessed at counts that break a stratum bound, as
+long as they lie within the population. \verb{$bounds} reports each bound, and
+the bounds do not enter the variance.
 \item For an element or cluster fit, \code{prec_alloc_joint(fit)} assesses the
 continuous design. Supply \code{n = fit$detail$n_int} to assess its whole
 counts. A free-take fit uses its stored whole takes with explicit \code{n}.

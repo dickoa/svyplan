@@ -1,6 +1,6 @@
 frame4 <- data.frame(
   stratum = c("A", "B", "C", "D"),
-  N = c(3500, 2500, 2500, 1500),
+  share = c(3500, 2500, 2500, 1500) / sum(c(3500, 2500, 2500, 1500)),
   sd = c(12, 25, 8, 40),
   mean = c(40, 70, 35, 90),
   unit_cost = c(2, 5, 1, 9)
@@ -27,7 +27,7 @@ vc_opt <- function(W, S, cost, c_a, A, pinned = rep(FALSE, length(W))) {
 }
 
 test_that("the closed form attains the constrained optimum", {
-  W <- frame4$N / sum(frame4$N)
+  W <- frame4$share
   A <- sum(W * (frame4$mean - sum(W * frame4$mean))^2)
   fit <- n_twophase(frame4, phase1_cost = 1, budget = 50000)
   ref <- vc_opt(W, frame4$sd, frame4$unit_cost, 1, A)
@@ -37,7 +37,7 @@ test_that("the closed form attains the constrained optimum", {
 test_that("weak stratification truncates strata one at a time", {
   # a batch-pinning implementation returns all ones here and is strictly worse
   flat <- transform(frame4, mean = c(55, 55.4, 55, 55.4))
-  W <- flat$N / sum(flat$N)
+  W <- flat$share
   A <- sum(W * (flat$mean - sum(W * flat$mean))^2)
   fit <- n_twophase(flat, phase1_cost = 1, budget = 50000)
   ref <- vc_opt(W, flat$sd, flat$unit_cost, 1, A)
@@ -50,7 +50,7 @@ test_that("no between-stratum component still gives an interior optimum", {
   # A = 0 makes the multiplier infinite on the first pass; the tie-break must
   # rank on sd/sqrt(unit_cost), not on nu
   flat <- frame4[, setdiff(names(frame4), "mean")]
-  W <- flat$N / sum(flat$N)
+  W <- flat$share
   fit <- n_twophase(flat, phase1_cost = 1, budget = 50000, mu = 50)
   ref <- vc_opt(W, flat$sd, flat$unit_cost, 1, 0)
   expect_equal(fit$detail$nu, ref, tolerance = 1e-5)
@@ -64,7 +64,7 @@ test_that("nonresponse follow-up reproduces the standard optimum", {
   )) {
     nrfu <- data.frame(
       stratum = c("respondents", "nonrespondents"),
-      N = c(p$th, 1 - p$th),
+      share = c(p$th, 1 - p$th),
       sd = c(1, 1),
       unit_cost = c(0, p$c2),
       take_all = c(TRUE, FALSE)
@@ -144,7 +144,7 @@ test_that("input validation is specific", {
     "exactly one of 'cv' or 'budget'"
   )
   expect_error(
-    n_twophase(frame4[, c("N", "mean")], phase1_cost = 1, budget = 1),
+    n_twophase(frame4[, c("share", "mean")], phase1_cost = 1, budget = 1),
     "must contain a 'sd', 'var', or 'p' column"
   )
   expect_error(
@@ -157,11 +157,41 @@ test_that("input validation is specific", {
   )
   expect_error(
     n_twophase(
-      transform(frame4, N = c(-1, 1, 1, 1)),
+      transform(frame4, share = c(-0.1, 0.4, 0.4, 0.3)),
       phase1_cost = 1,
       budget = 1
     ),
-    "'N' must contain positive finite values"
+    "'share' must contain positive finite values"
+  )
+  expect_error(
+    n_twophase(
+      transform(frame4, share = c(0.5, 0.5, 0.5, 0.5)),
+      phase1_cost = 1,
+      budget = 1
+    ),
+    "'share' values must sum to 1"
+  )
+  expect_error(
+    n_twophase(
+      data.frame(N = c(600, 400), sd = c(10, 20), mean = c(40, 60)),
+      phase1_cost = 1,
+      budget = 1000
+    ),
+    "must contain a 'share' column summing to 1, not 'N'"
+  )
+  beside <- data.frame(
+    share = c(0.6, 0.4),
+    N = c(600, 400),
+    sd = c(10, 20),
+    mean = c(40, 60)
+  )
+  expect_error(
+    n_twophase(beside, phase1_cost = 1, budget = 1000),
+    "must not carry an 'N' column beside 'share'"
+  )
+  expect_error(
+    prec_twophase(beside, n_phase1 = 500, n = c(50, 50)),
+    "must not carry an 'N' column beside 'share'"
   )
   no_mean <- frame4[, setdiff(names(frame4), "mean")]
   expect_error(
@@ -195,7 +225,7 @@ test_that("the two design effects enter their own components", {
 
 test_that("the closed form with deffs attains the constrained optimum", {
   fr <- transform(frame4, deff = c(1.2, 2.5, 0.8, 1.7))
-  W <- fr$N / sum(fr$N)
+  W <- fr$share
   A <- sum(W * (fr$mean - sum(W * fr$mean))^2)
   d1 <- 2.2
   fit <- n_twophase(fr, phase1_cost = 1, budget = 50000, phase1_deff = d1)
@@ -337,7 +367,7 @@ test_that("prec_twophase honours response and round trips", {
   # ignoring response would give a different answer
   no_r <- prec_twophase(
     transform(
-      fit$detail[, c("stratum", "N", "sd", "unit_cost", "deff", "nu")],
+      fit$detail[, c("stratum", "share", "sd", "unit_cost", "deff", "nu")],
       resp_rate = 1
     ),
     n_phase1 = fit$n[["n_phase1"]],
@@ -385,7 +415,7 @@ test_that("nonresponse follow-up is unaffected by the defaults", {
   theta <- 0.5
   nrfu <- data.frame(
     stratum = c("respondents", "nonrespondents"),
-    N = c(theta, 1 - theta),
+    share = c(theta, 1 - theta),
     sd = c(1, 1),
     unit_cost = c(0, 200),
     take_all = c(TRUE, FALSE)
@@ -528,13 +558,13 @@ test_that("assurance is validated", {
 test_that("the phase-1 correction applies component by component", {
   fr <- data.frame(
     stratum = c("A", "B"),
-    N = c(600, 400),
+    share = c(600, 400) / sum(c(600, 400)),
     sd = c(10, 20),
     mean = c(50, 70),
     unit_cost = 1,
     nu = c(0.3, 0.5)
   )
-  W <- fr$N / sum(fr$N)
+  W <- fr$share
   A <- sum(W * (fr$mean - sum(W * fr$mean))^2)
   mu <- sum(W * fr$mean)
   for (N in c(1000, 2000, 10000)) {
@@ -553,15 +583,16 @@ test_that("a phase-1 census keeps the variance phase 2 still has to measure", {
   # phase 1 fixes the stratum weights, phase 2 still sees half of each stratum
   fr <- data.frame(
     stratum = c("A", "B"),
-    N = c(60, 40),
+    share = c(60, 40) / sum(c(60, 40)),
     sd = c(10, 20),
     mean = c(50, 70),
     unit_cost = 1,
     nu = c(0.5, 0.5)
   )
-  W <- fr$N / sum(fr$N)
-  n2 <- fr$nu * fr$N
-  ref <- sum(W^2 * (1 - n2 / fr$N) * fr$sd^2 / n2)
+  W <- fr$share
+  N_h <- c(60, 40)
+  n2 <- fr$nu * N_h
+  ref <- sum(W^2 * (1 - n2 / N_h) * fr$sd^2 / n2)
   got <- prec_twophase(fr, n_phase1 = 100, N = 100)
   expect_equal(got$se, sqrt(ref), tolerance = 1e-10)
   expect_gt(got$cv, 0)
@@ -573,7 +604,7 @@ test_that("a phase-1 census keeps the variance phase 2 still has to measure", {
 test_that("fixed n_phase1 in budget mode pays for the take-all strata first", {
   fr <- data.frame(
     stratum = c("pin", "free"),
-    N = c(50, 50),
+    share = c(50, 50) / sum(c(50, 50)),
     sd = c(1, 1),
     mean = c(1, 2),
     unit_cost = c(100, 1),
@@ -594,7 +625,7 @@ test_that("fixed n_phase1 in budget mode pays for the take-all strata first", {
 test_that("fixed n_phase1 in cv mode counts the residual of pinned strata", {
   fr <- data.frame(
     stratum = c("pin", "free"),
-    N = c(50, 50),
+    share = c(50, 50) / sum(c(50, 50)),
     sd = c(100, 1),
     mean = c(1, 1),
     unit_cost = 1,
@@ -613,7 +644,7 @@ test_that("fixed n_phase1 in cv mode counts the residual of pinned strata", {
 test_that("integerization does not strand a stratum it can afford", {
   fr <- data.frame(
     stratum = c("bulk", "mid", "thin"),
-    N = c(600, 380, 20),
+    share = c(600, 380, 20) / sum(c(600, 380, 20)),
     sd = c(30, 15, 0.6),
     mean = c(50, 52, 60),
     unit_cost = c(1, 1, 3)
@@ -628,7 +659,7 @@ test_that("integerization does not strand a stratum it can afford", {
 test_that("a stratum the phase-1 pool cannot reach is reported, not hidden", {
   fr <- data.frame(
     stratum = c("large", "tiny"),
-    N = c(999, 1),
+    share = c(999, 1) / sum(c(999, 1)),
     sd = c(10, 10),
     mean = c(50, 80),
     unit_cost = 1
@@ -646,7 +677,7 @@ test_that("a stratum with no variance the pool cannot reach is reported", {
   # unestimable as it does for a stratum with variance.
   fr <- data.frame(
     stratum = c("a", "b"),
-    N = c(999, 1),
+    share = c(999, 1) / sum(c(999, 1)),
     sd = c(10, 0),
     mean = c(50, 80),
     unit_cost = 1
@@ -670,7 +701,7 @@ test_that("take_all rejects numbers that are not 0 or 1", {
   expect_error(n_alloc(legacy, n = 150, alloc = "neyman"), "must be logical")
   two_phase <- data.frame(
     stratum = c("A", "B"),
-    N = c(100, 100),
+    share = c(100, 100) / sum(c(100, 100)),
     sd = c(1, 2),
     mean = c(10, 10),
     unit_cost = 1,
@@ -690,7 +721,7 @@ test_that("take_all rejects numbers that are not 0 or 1", {
 test_that("the precision inverse rebuilds the same problem", {
   frame <- data.frame(
     stratum = c("A", "B"),
-    N = c(600, 400),
+    share = c(600, 400) / sum(c(600, 400)),
     sd = c(10, 20),
     mean = c(50, 70),
     unit_cost = c(2, 3)
@@ -740,7 +771,7 @@ test_that("the precision inverse rebuilds the same problem", {
 test_that("a fully pinned frame is priced but not allocated", {
   frame <- data.frame(
     stratum = c("A", "B"),
-    N = c(600, 400),
+    share = c(600, 400) / sum(c(600, 400)),
     sd = c(10, 20),
     mean = c(50, 70),
     unit_cost = c(2, 3),
@@ -759,7 +790,7 @@ test_that("a fully pinned frame is priced but not allocated", {
 test_that("assurance reports a phase-2 issue the phase-1 pool cannot supply", {
   frame <- data.frame(
     stratum = LETTERS[1:3],
-    N = c(100, 100, 100),
+    share = c(100, 100, 100) / sum(c(100, 100, 100)),
     sd = c(10, 12, 14),
     mean = c(50, 55, 60),
     unit_cost = 2,
@@ -795,7 +826,7 @@ test_that("svyplan can carry the two-phase screening cost", {
   plan <- svyplan(phase1_cost = 1, N = 1e5)
   frame <- data.frame(
     stratum = c("A", "B"),
-    N = c(600, 400),
+    share = c(600, 400) / sum(c(600, 400)),
     sd = c(10, 20),
     mean = c(50, 70),
     unit_cost = c(2, 3)
@@ -805,24 +836,29 @@ test_that("svyplan can carry the two-phase screening cost", {
   expect_error(svyplan(phase1_cost = -1), "phase1_cost")
 })
 
-test_that("no predict method is promised for the two-phase class", {
-  expect_false(exists("predict.svyplan_twophase", mode = "function"))
+test_that("a two-phase scenario equals a direct refit", {
+  f <- n_twophase(frame4, phase1_cost = 1, budget = 5000)
+  grid <- predict(f, data.frame(budget = c(5000, 6000)))
+  expect_equal(grid$n_int[[1]], f$operational$n_int)
+  direct <- n_twophase(frame4, phase1_cost = 1, budget = 6000)$operational
+  expect_equal(grid$n_int[[2]], direct$n_int)
+  expect_equal(grid$cv_int[2], direct$cv)
 })
 
 test_that("the census term carries design effects but not response", {
   # issuing phase 2 to everyone still leaves the variance nonresponse costs
   fr <- data.frame(
     stratum = c("A", "B"),
-    N = c(60, 40),
+    share = c(60, 40) / sum(c(60, 40)),
     sd = c(10, 20),
     mean = c(50, 70),
     unit_cost = 1,
     nu = 1,
     resp_rate = 0.8
   )
-  W <- fr$N / sum(fr$N)
+  W <- fr$share
   mu <- sum(W * fr$mean)
-  reference <- sum(W * fr$sd^2 * (1 / (fr$resp_rate * fr$nu) - 1)) / sum(fr$N)
+  reference <- sum(W * fr$sd^2 * (1 / (fr$resp_rate * fr$nu) - 1)) / 100
 
   got <- prec_twophase(fr, n_phase1 = 100, N = 100)
   expect_equal(got$se, sqrt(reference), tolerance = 1e-10)
@@ -855,12 +891,12 @@ test_that("the census term carries design effects but not response", {
 test_that("the single-phase comparator uses the same census correction", {
   fr <- data.frame(
     stratum = c("A", "B"),
-    N = c(60, 40),
+    share = c(60, 40) / sum(c(60, 40)),
     sd = c(10, 20),
     mean = c(50, 70),
     unit_cost = 1
   )
-  W <- fr$N / sum(fr$N)
+  W <- fr$share
   mu <- sum(W * fr$mean)
   total <- sum(W * (fr$mean - mu)^2) + sum(W * fr$sd^2)
 
@@ -899,7 +935,7 @@ test_that("the single-phase comparator uses the same census correction", {
 test_that("the corrected comparator can change the design verdict", {
   fr <- data.frame(
     stratum = c("A", "B"),
-    N = c(600, 400),
+    share = c(600, 400) / sum(c(600, 400)),
     sd = c(10, 20),
     mean = c(50, 52),
     unit_cost = 1
@@ -934,7 +970,7 @@ test_that("the two-phase variance is non-negative before it is clamped", {
     g <- grid[i, ]
     fr <- data.frame(
       stratum = c("A", "B"),
-      N = c(60, 40),
+      share = c(60, 40) / sum(c(60, 40)),
       sd = c(10, 20),
       mean = c(50, 70),
       unit_cost = 1,
@@ -949,7 +985,7 @@ test_that("the two-phase variance is non-negative before it is clamped", {
       resp_rate = g$r1,
       phase1_deff = g$d1
     )
-    W <- fr$N / sum(fr$N)
+    W <- fr$share
     A <- sum(W * (fr$mean - sum(W * fr$mean))^2)
     var_unit <- g$d1 * A / g$r1 + sum(g$d2 / g$r2 * W * fr$sd^2 / g$nu)
     var_pop <- g$d1 * A + sum(g$d2 * W * fr$sd^2)
@@ -962,7 +998,7 @@ test_that("the two-phase variance is non-negative before it is clamped", {
 test_that("prec_twophase refuses a phase-2 issue the pool cannot supply", {
   fr <- data.frame(
     stratum = c("A", "B"),
-    N = c(60, 40),
+    share = c(60, 40) / sum(c(60, 40)),
     sd = c(10, 20),
     mean = c(50, 70),
     unit_cost = 1,
@@ -988,7 +1024,7 @@ test_that("prec_twophase refuses a phase-2 issue the pool cannot supply", {
 test_that("take_all pins at the classification rate, not at one", {
   fr <- data.frame(
     stratum = c("pin", "free"),
-    N = c(60, 40),
+    share = c(60, 40) / sum(c(60, 40)),
     sd = c(10, 1),
     mean = c(50, 70),
     unit_cost = c(1, 100),
@@ -1004,7 +1040,7 @@ test_that("take_all pins at the classification rate, not at one", {
 test_that("two-phase stratum labels identify one stratum each", {
   fr <- data.frame(
     stratum = c("A", "A"),
-    N = c(60, 40),
+    share = c(60, 40) / sum(c(60, 40)),
     sd = c(10, 20),
     mean = c(50, 70),
     unit_cost = 1
@@ -1038,7 +1074,7 @@ test_that("two-phase stratum labels identify one stratum each", {
 test_that("stratum means that cancel do not pass for a usable 'mu'", {
   f <- data.frame(
     stratum = c("A", "B"),
-    N = c(5000, 5000),
+    share = c(5000, 5000) / sum(c(5000, 5000)),
     sd = c(2, 2),
     mean = c(0.1, -0.1),
     unit_cost = c(2, 2)
@@ -1056,7 +1092,7 @@ test_that("stratum means that cancel do not pass for a usable 'mu'", {
 
 test_that("a two-phase assurance level prints as itself", {
   fr <- data.frame(
-    N = c(1000, 2000),
+    share = c(1000, 2000) / sum(c(1000, 2000)),
     sd = c(10, 15),
     mean = c(5, 8),
     unit_cost = c(2, 3)
@@ -1073,7 +1109,7 @@ test_that("a two-phase assurance level prints as itself", {
 .tp_frame <- function() {
   data.frame(
     stratum = c("A", "B", "C", "D"),
-    N = c(3500, 2500, 2500, 1500),
+    share = c(3500, 2500, 2500, 1500) / sum(c(3500, 2500, 2500, 1500)),
     sd = c(12, 25, 8, 40),
     mean = c(40, 70, 35, 90),
     unit_cost = c(2, 5, 1, 9)
@@ -1157,6 +1193,31 @@ test_that("the conditional blocks all survive the cut", {
   expect_lt(max(nchar(out)), 80L)
 })
 
+test_that("summary keeps the whole operational record", {
+  f <- data.frame(
+    stratum = c("a", "b"),
+    share = c(0.4, 0.6),
+    sd = c(10, 4),
+    mean = c(5, 8),
+    unit_cost = c(3, 2),
+    resp_rate = c(0.7, 0.8)
+  )
+  plan <- suppressWarnings(n_twophase(
+    f,
+    phase1_cost = 1,
+    budget = 2000,
+    N = 10000,
+    assurance = 0.9,
+    min_n_stratum = c(20, 20),
+    screening_assurance = 0.9
+  ))
+  expect_identical(summary(plan)$operational, plan$operational)
+  expect_true(all(
+    c("status", "search", "assured_feasible", "screening") %in%
+      names(summary(plan)$operational)
+  ))
+})
+
 test_that("summary carries the continuous optimum and the comparator", {
   plan <- n_twophase(.tp_frame(), phase1_cost = 1, budget = 50000)
   sm <- summary(plan)
@@ -1182,7 +1243,19 @@ test_that("summary carries the continuous optimum and the comparator", {
   out <- capture.output(print(sm))
   expect_true(any(grepl("^continuous optimum: ", out)))
   expect_true(any(grepl("^Single-phase comparator: ", out)))
-  expect_true(any(grepl("reaches the target", out, fixed = TRUE)))
+  ## In budget mode the comparator spends the same budget, so no target
+  ## clause is printed. In cv mode it states whether the comparator meets it.
+  verdict <- grep("is the better design here", out, value = TRUE)
+  expect_length(verdict, 1L)
+  expect_false(grepl("target", verdict))
+  cv_out <- capture.output(
+    print(summary(n_twophase(.tp_frame(), phase1_cost = 1, cv = 0.02)))
+  )
+  expect_true(any(grepl(
+    "better design here, and the comparator reaches the target",
+    cv_out,
+    fixed = TRUE
+  )))
 })
 
 ## prec_twophase() returned $moe as a hardcoded NA while $se was finite, so
@@ -1191,7 +1264,7 @@ test_that("summary carries the continuous optimum and the comparator", {
 test_that("prec_twophase reports the half-width its own se implies", {
   frame <- data.frame(
     stratum = c("A", "B"),
-    N = c(6000, 4000),
+    share = c(6000, 4000) / sum(c(6000, 4000)),
     sd = c(12, 25),
     mean = c(40, 70),
     unit_cost = c(2, 5),
@@ -1210,7 +1283,7 @@ test_that("prec_twophase reports the half-width its own se implies", {
 test_that("prec_twophase alpha moves the margin and leaves the se alone", {
   frame <- data.frame(
     stratum = c("A", "B"),
-    N = c(6000, 4000),
+    share = c(6000, 4000) / sum(c(6000, 4000)),
     sd = c(12, 25),
     mean = c(40, 70),
     unit_cost = c(2, 5),
@@ -1281,7 +1354,7 @@ test_that("the fielded two-phase design reaches its cv target", {
   for (f in frames) {
     frame <- data.frame(
       stratum = seq_along(f$N),
-      N = f$N,
+      share = f$N / sum(f$N),
       mean = f$mean,
       sd = f$sd,
       unit_cost = f$unit_cost
@@ -1406,7 +1479,7 @@ test_that("the whole-unit design is the cheapest or most precise in whole units"
   for (x in cases) {
     fr <- data.frame(
       stratum = c("a", "b"),
-      N = x$N,
+      share = x$N / sum(x$N),
       sd = x$sd,
       mean = x$mean,
       unit_cost = x$cost
@@ -1497,7 +1570,7 @@ test_that("a cheap screener searches a wide phase-1 range quickly", {
 test_that("a take_all stratum takes its whole pool in the whole design", {
   frame <- data.frame(
     stratum = c("A", "B"),
-    N = c(50, 50),
+    share = c(50, 50) / sum(c(50, 50)),
     sd = c(1, 3),
     mean = c(10, 20),
     unit_cost = c(10, 1),
@@ -1523,27 +1596,34 @@ test_that("a take_all stratum takes its whole pool in the whole design", {
 
 test_that("pins hold with unequal response and a zero-variance pinned stratum", {
   frames <- list(
-    data.frame(
-      stratum = c("A", "B", "C"),
-      N = 40,
-      sd = c(1.6, 0.5, 0.3),
-      mean = c(16, 41, 20),
-      unit_cost = c(3, 3, 10),
-      resp_rate = c(0.8, 0.6, 0.6),
-      take_all = c(FALSE, TRUE, FALSE)
+    list(
+      N = 120,
+      frame = data.frame(
+        stratum = c("A", "B", "C"),
+        share = rep(1 / 3, 3),
+        sd = c(1.6, 0.5, 0.3),
+        mean = c(16, 41, 20),
+        unit_cost = c(3, 3, 10),
+        resp_rate = c(0.8, 0.6, 0.6),
+        take_all = c(FALSE, TRUE, FALSE)
+      )
     ),
-    data.frame(
-      stratum = c("A", "B"),
-      N = 40,
-      sd = c(0, 2),
-      mean = c(30, 12),
-      unit_cost = c(3, 1),
-      resp_rate = c(0.6, 1),
-      take_all = c(TRUE, FALSE)
+    list(
+      N = 80,
+      frame = data.frame(
+        stratum = c("A", "B"),
+        share = c(0.5, 0.5),
+        sd = c(0, 2),
+        mean = c(30, 12),
+        unit_cost = c(3, 1),
+        resp_rate = c(0.6, 1),
+        take_all = c(TRUE, FALSE)
+      )
     )
   )
-  for (frame in frames) {
-    N <- sum(frame$N)
+  for (item in frames) {
+    frame <- item$frame
+    N <- item$N
     for (args in list(list(budget = 120), list(cv = 0.08))) {
       fit <- do.call(n_twophase, c(list(frame, phase1_cost = 1, N = N), args))
       o <- fit$operational
@@ -1560,7 +1640,7 @@ test_that("pins hold with unequal response and a zero-variance pinned stratum", 
 test_that("a phase 1 capped at the census solves phase 2 again", {
   frame <- data.frame(
     stratum = c("A", "B"),
-    N = c(50, 50),
+    share = c(50, 50) / sum(c(50, 50)),
     sd = c(1, 3),
     mean = c(0, 100),
     unit_cost = 10
@@ -1615,7 +1695,7 @@ test_that("a phase 1 capped at the census solves phase 2 again", {
 test_that("the comparator's verdict is on the whole designs", {
   frame <- data.frame(
     stratum = c("A", "B"),
-    N = c(351, 87),
+    share = c(351, 87) / sum(c(351, 87)),
     sd = c(3.3, 2.1),
     mean = c(43, 29),
     unit_cost = c(2.1, 14.1)
@@ -1662,7 +1742,7 @@ test_that("the comparator's verdict is on the whole designs", {
 test_that("the printed fraction is the fielded take over its whole pool", {
   frame <- data.frame(
     stratum = c("A", "B"),
-    N = c(50, 50),
+    share = c(50, 50) / sum(c(50, 50)),
     sd = c(1, 3),
     mean = c(10, 20),
     unit_cost = c(10, 1),
@@ -1731,7 +1811,7 @@ test_that("a greedy start with an empty stratum does not stop the search", {
   # compared against Inf - Inf
   frame <- data.frame(
     stratum = c("A", "B"),
-    N = 40,
+    share = c(0.5, 0.5),
     sd = c(2.5, 0.2),
     mean = c(11.12535, 30.19312),
     unit_cost = c(1, 10),
@@ -1748,7 +1828,7 @@ test_that("a greedy start with an empty stratum does not stop the search", {
 test_that("a pinned stratum keeps its pool while the cv repair grows phase 1", {
   frame <- data.frame(
     stratum = c("A", "B"),
-    N = c(35, 43),
+    share = c(35, 43) / sum(c(35, 43)),
     sd = c(4.3, 3.6),
     mean = c(24, 18),
     unit_cost = c(12, 1),
@@ -1766,7 +1846,7 @@ test_that("a pinned stratum keeps its pool while the cv repair grows phase 1", {
 test_that("a frame with no variability returns its smallest design in both forms", {
   const <- data.frame(
     stratum = c("a", "b"),
-    N = c(50, 50),
+    share = c(50, 50) / sum(c(50, 50)),
     sd = 0,
     mean = 2,
     unit_cost = 3
@@ -1798,7 +1878,7 @@ test_that("a frame with no variability returns its smallest design in both forms
 test_that("strata without variance but different means take one unit each", {
   fr <- data.frame(
     stratum = c("a", "b"),
-    N = c(50, 50),
+    share = c(50, 50) / sum(c(50, 50)),
     sd = 0,
     mean = c(2, 5),
     unit_cost = 1
@@ -1828,7 +1908,7 @@ test_that("a mixed frame matches the brute-force oracle with the floor", {
   # the zero-variance stratum.
   fr <- data.frame(
     stratum = c("A", "B", "C"),
-    N = c(16, 12, 12),
+    share = c(16, 12, 12) / sum(c(16, 12, 12)),
     sd = c(2, 0, 1.2),
     mean = c(10, 20, 14),
     unit_cost = c(3, 5, 1)
@@ -1870,7 +1950,7 @@ test_that("the floor leaves the other strata's optimum unchanged", {
 test_that("a known level is a take_all stratum at no cost", {
   fr <- data.frame(
     stratum = c("screened_out", "eligible"),
-    N = c(600, 400),
+    share = c(600, 400) / sum(c(600, 400)),
     sd = c(0, 3),
     mean = c(0, 12),
     unit_cost = c(0, 4),
@@ -1901,7 +1981,7 @@ test_that("a budget too small for every stratum keeps the floored unit", {
   # code without the floor in the starting design.
   fr <- data.frame(
     stratum = c("a", "b"),
-    N = c(39, 14),
+    share = c(39, 14) / sum(c(39, 14)),
     sd = c(0, 2.671),
     mean = c(13.6, 3.72),
     unit_cost = 0.5
@@ -1918,7 +1998,7 @@ test_that("a budget too small for every stratum keeps the floored unit", {
 test_that("n_twophase() and prec_twophase() support var, p, and eligibility_rate", {
   fr_sd <- data.frame(
     stratum = c("A", "B"),
-    N = c(6000, 4000),
+    share = c(6000, 4000) / sum(c(6000, 4000)),
     sd = c(12, 25),
     mean = c(40, 70),
     unit_cost = c(2, 5)
@@ -1936,7 +2016,7 @@ test_that("n_twophase() and prec_twophase() support var, p, and eligibility_rate
   # Proportion frame derives sd = sqrt(p * (1 - p)), between, and mu
   fr_p <- data.frame(
     stratum = c("A", "B"),
-    N = c(6000, 4000),
+    share = c(6000, 4000) / sum(c(6000, 4000)),
     p = c(0.2, 0.5),
     unit_cost = c(2, 5)
   )
@@ -1985,7 +2065,7 @@ test_that("n_twophase() and prec_twophase() support var, p, and eligibility_rate
 test_that("a zero phase-2 cost keeps the stratum at the cap", {
   f <- data.frame(
     stratum = c("A", "B"),
-    N = c(500, 500),
+    share = c(500, 500) / sum(c(500, 500)),
     sd = c(10, 20),
     unit_cost = c(0, 5),
     mean = c(40, 60)
@@ -2026,7 +2106,7 @@ test_that("a zero phase-2 cost keeps the stratum at the cap", {
 test_that("a single-phase comparator at zero cost does not stop the fit", {
   f <- data.frame(
     stratum = c("A", "B"),
-    N = c(5000, 5000),
+    share = c(5000, 5000) / sum(c(5000, 5000)),
     sd = c(10, 20),
     unit_cost = c(10, 10),
     mean = c(40, 60)
@@ -2045,7 +2125,7 @@ test_that("a single-phase comparator at zero cost does not stop the fit", {
 test_that("a degenerate design never asks for more phase-1 units than N", {
   f <- data.frame(
     stratum = c("A", "B"),
-    N = c(1, 99),
+    share = c(1, 99) / sum(c(1, 99)),
     sd = 0,
     mean = 50,
     unit_cost = 1
@@ -2064,7 +2144,7 @@ test_that("a degenerate design never asks for more phase-1 units than N", {
 test_that("a two-phase precision result takes overrides and refuses bad costs", {
   f <- data.frame(
     stratum = c("A", "B"),
-    N = c(5000, 5000),
+    share = c(5000, 5000) / sum(c(5000, 5000)),
     sd = c(10, 20),
     unit_cost = c(10, 10),
     mean = c(40, 60)
@@ -2094,19 +2174,25 @@ test_that("the two-phase search gives one design at every scale", {
   mk <- function(s) {
     data.frame(
       stratum = c("A", "B"),
-      N = c(5000, 5000),
+      share = c(5000, 5000) / sum(c(5000, 5000)),
       sd = c(1, 2) * s,
       mean = c(10, 20) * s,
       unit_cost = c(2, 5)
     )
   }
+  ## In cv mode six designs tie at the least cost 312 by enumeration, so
+  ## the test asks for that cost and for one design at every scale.
+  picked <- list()
   for (s in c(1e-30, 1e-18, 1e-9, 1e9, 1e18)) {
     o <- n_twophase(mk(s), phase1_cost = 1, budget = 500)$operational
     expect_equal(unname(o$n), c(316, 50))
     expect_equal(o$cv, 0.02368233, tolerance = 1e-6)
     o <- n_twophase(mk(s), phase1_cost = 1, cv = 0.03)$operational
-    expect_equal(unname(o$n), c(197, 32))
+    expect_equal(o$cost, 312)
+    expect_lte(o$cv, 0.03)
+    picked[[length(picked) + 1L]] <- c(o$n[["n_phase1"]], o$n_int)
   }
+  expect_length(unique(picked), 1L)
 })
 
 test_that("assurance counts the planned respondents without rounding dust", {
@@ -2120,7 +2206,7 @@ test_that("assurance counts the planned respondents without rounding dust", {
 test_that("a two-phase design without a mean says its cv is undefined", {
   ft <- data.frame(
     stratum = c("A", "B"),
-    N = c(500, 500),
+    share = c(500, 500) / sum(c(500, 500)),
     sd = c(10, 20),
     unit_cost = c(2, 5)
   )
@@ -2141,7 +2227,7 @@ test_that("a two-phase design without a mean says its cv is undefined", {
 test_that("an assured phase 1 beyond a finite frame is flagged and capped", {
   fr <- data.frame(
     stratum = c("A", "B"),
-    N = c(600, 400),
+    share = c(600, 400) / sum(c(600, 400)),
     sd = c(12, 25),
     mean = c(40, 70),
     unit_cost = c(2, 5)
@@ -2184,7 +2270,7 @@ test_that("an assured phase 1 beyond a finite frame is flagged and capped", {
 test_that("the comparator breaks a precision tie on cost", {
   fr <- data.frame(
     stratum = c("A", "B"),
-    N = c(600, 400),
+    share = c(600, 400) / sum(c(600, 400)),
     sd = c(12, 25),
     mean = c(40, 70),
     unit_cost = c(2, 5)
@@ -2216,7 +2302,7 @@ test_that("the comparator breaks a precision tie on cost", {
 test_that("the comparator fields at least one unit per stratum", {
   fr <- data.frame(
     stratum = c("A", "B"),
-    N = c(600, 400),
+    share = c(600, 400) / sum(c(600, 400)),
     sd = 0,
     mean = 50,
     unit_cost = c(2, 5)
@@ -2236,7 +2322,7 @@ test_that("the comparator fields at least one unit per stratum", {
 test_that("an assured issue beyond the stratum frame is not feasible", {
   f <- data.frame(
     stratum = c("a", "b"),
-    N = c(100, 900),
+    share = c(100, 900) / sum(c(100, 900)),
     sd = c(5, 10),
     mean = c(10, 20),
     unit_cost = c(1, 3),
@@ -2258,7 +2344,8 @@ test_that("an assured issue beyond the stratum frame is not feasible", {
   )
   expect_identical(over$operational$assured[1], 102)
   expect_false(over$operational$assured_feasible)
+  ## Phase 1 is fixed at 800, so the pool of 80 in 'a' cannot hold 99.
   expect_warning(short <- plan(800), "unless phase 1 is enlarged")
   expect_identical(short$operational$assured[1], 99)
-  expect_true(short$operational$assured_feasible)
+  expect_false(short$operational$assured_feasible)
 })

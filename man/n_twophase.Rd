@@ -18,7 +18,12 @@ n_twophase(frame, ...)
   mu = NULL,
   N = Inf,
   n_phase1 = NULL,
+  min_n_stratum = NULL,
+  max_n_stratum = NULL,
+  n_classified = NULL,
   assurance = NULL,
+  screening_assurance = NULL,
+  screening_model = c("binomial", "hypergeometric"),
   phase1_deff = 1,
   resp_rate = 1,
   eligibility_rate = 1,
@@ -33,11 +38,13 @@ n_twophase(frame, ...)
 }
 \arguments{
 \item{frame}{For the default method, a data frame with one row per
-phase-2 stratum, using the \code{\link[=n_alloc]{n_alloc()}} column vocabulary (\code{N}, \code{sd},
-\code{var}, \code{mean}, \code{p}, \code{unit_cost}, \code{take_all}). Columns:
+phase-2 stratum, using the \code{\link[=n_alloc]{n_alloc()}} column vocabulary (\code{share},
+\code{sd}, \code{var}, \code{mean}, \code{p}, \code{unit_cost}, \code{take_all}). Columns:
 \describe{
-\item{\code{N}}{Stratum size (\strong{required}). Only relative size matters,
-since the stratum weights are \code{N / sum(N)}.}
+\item{\code{share}}{Expected share of the population in the stratum
+(\strong{required}), positive and summing to 1. The population size
+for the finite population correction is the \code{N} argument, so a
+frame \code{N} column is refused.}
 \item{\code{sd} or \code{var}}{Within-stratum spread of the variable of interest.
 Supply \code{sd}, \code{var}, or \code{p} (binary proportion in \verb{[0, 1]}). Do not
 supply both \code{sd} and \code{var}. When \code{p} is supplied without \code{sd} or
@@ -67,6 +74,9 @@ classification yield from the \code{resp_rate} and \code{eligibility_rate}
 arguments, and not 1. Among classified units the fraction is
 one. The two coincide only when phase 1 classifies every issued
 unit. Default \code{FALSE}.}
+\item{\code{min_n_stratum}, \code{max_n_stratum}}{Optional floor and ceiling
+on the phase-2 issue per stratum, \code{NA} for none. The arguments of
+the same names override them.}
 \item{\code{stratum}}{Optional label.}
 }
 For \code{svyplan_prec} objects: a precision result from \code{\link[=prec_twophase]{prec_twophase()}}.}
@@ -111,6 +121,28 @@ when phase 2 carries every classified unit through, the
 between-stratum component \verb{d_1 A / r_1} plus the phase-2 residual at
 \code{nu_h = r_1}, which no amount of subsampling can beat.}
 
+\item{min_n_stratum}{Optional minimum phase-2 issue per stratum, given as
+one number for every stratum, one per \code{frame} row, or a vector named by
+\code{frame$stratum} where an omitted stratum has no floor. Overrides
+\code{frame$min_n_stratum}. The continuous and the whole design both hold
+it. With \code{n_phase1} free, a floor can raise phase 1 until the expected
+classified pool holds it. A \code{\link[=svyplan]{svyplan()}} profile that sets it is
+refused unless the call gives \code{min_n_stratum} itself, since a
+profile's floors bound single-phase strata.}
+
+\item{max_n_stratum}{Optional maximum phase-2 issue per stratum, in the
+same forms as \code{min_n_stratum}, overriding \code{frame$max_n_stratum}. Each
+stratum takes at most the smaller of its classified pool and its
+ceiling. A ceiling on a \code{take_all} stratum is refused, as is one set by
+a profile unless the call gives \code{max_n_stratum} itself.}
+
+\item{n_classified}{Optional units phase 1 classified in each stratum,
+as a vector in frame order, a vector or one-way \code{\link[=table]{table()}} named by
+stratum, or a \code{frame$n_classified} column. It needs a fixed whole
+\code{n_phase1}, caps each stratum's phase-2 issue and sets the realized
+phase-1 shares. With \code{N} finite, the counts sum to at most
+\code{N * eligibility_rate}.}
+
 \item{assurance}{Probability in (0, 1), or \code{NULL} (default). Planning at
 the expected respondent count does not guarantee that the target will
 be reached. The shortfall probability depends on the response distribution
@@ -128,6 +160,19 @@ than its pool is reported in a warning, since the answer there is to
 enlarge phase 1 rather than to over-issue. Phase-1 composition is
 itself random unless phase 1 is a census, so the expected stratum
 shares behind that pool are not simultaneous lower bounds either.}
+
+\item{screening_assurance}{Optional probability in (0, 1) that phase 1
+classifies enough units for every floor set by \code{min_n_stratum}. The
+allowed shortfall is split equally across those strata (Bonferroni).
+With \code{n_phase1} free it raises phase 1 to the least size that meets
+the level, and with \code{n_phase1} fixed it refuses a size that does not.}
+
+\item{screening_model}{Distribution of the classified counts for
+\code{screening_assurance}. \code{"binomial"} (default) classifies each phase-1
+unit independently into a stratum with probability
+\code{share * resp_rate * eligibility_rate}. \code{"hypergeometric"} draws
+without replacement from a finite whole \code{N} with whole stratum counts
+\code{N * share}, and needs complete classification.}
 
 \item{phase1_deff}{Design effect of the phase-1 sample, default 1. It
 multiplies the between-stratum component, which is the part of the
@@ -182,7 +227,7 @@ two-phase design, because the two variance components carry
 different design effects.}
 \item{\code{cv}}{Coefficient of variation achieved.}
 \item{\code{cost}}{Total cost, including \code{fixed_cost}.}
-\item{\code{detail}}{Per-stratum table: \code{stratum}, \code{N}, \code{share}, \code{sd},
+\item{\code{detail}}{Per-stratum table: \code{stratum}, \code{share}, \code{sd},
 \code{unit_cost}, \code{deff}, \code{resp_rate}, \code{nu} (the subsampling fraction,
 as a share of the stratum's expected issued phase-1 units
 \code{W_h * n_phase1}. With \code{r_1} below 1 it is capped there, since
@@ -193,7 +238,8 @@ fraction taken among those classified units is \code{nu / r_1}),
 for strata that were supplied pinned \strong{and} for those the
 allocator truncated at \code{r_1}. Only a supplied stratum is held at its
 whole pool in \code{operational}, and a truncated one can be fielded
-below it.}
+below it. When a stratum bound is set, \code{.lower} and \code{.upper} give
+each stratum's whole floor and ceiling, \code{NA} where it has none.}
 \item{\code{single_phase}}{The design that skips phase 1 and measures the
 variable of interest directly, as \code{c(n = , cv = , cost = )}, its
 whole-unit form \code{n_int}, \code{cv_int} and \code{cost_int} (the units the
@@ -211,14 +257,15 @@ achieves. It is the cheapest whole design that meets the target in
 cv mode, and the most precise one the budget buys in budget mode,
 over every whole phase-1 size (or the one \code{n_phase1} fixes) and every
 whole phase-2 size its pool allows. A stratum supplied as \code{take_all}
-takes its whole pool at every phase-1 size. A greedy design, rounded and then
-repaired a unit at a time, starts a search that solves the phase-2
-sizes exactly at each phase-1 size its bound cannot rule out. The
-search stops after 2,000 phase-1 sizes, and each exact solve after
-5,000 nodes. \code{status} is then \code{"limit"} instead of \code{"optimal"}, the
-design is the best one found, and \code{search} records the solves used,
-which limit stopped it, and the gap to the least bound left
-unexplored. The print shows a line only in that case. Cv mode
+takes its whole pool at every phase-1 size. A greedy design, rounded
+and then repaired a unit at a time, starts a search over intervals of
+phase-1 sizes. A lower bound valid over the whole interval rules it
+out or splits it, and a single size left is solved exactly. The
+search stops after 2,000 exact solves, and each solve after 5,000
+nodes. \code{status} is then \code{"limit"} instead of \code{"optimal"}, the design
+is the best one found, and \code{search} records the solves used, which
+limit stopped it, and the gap to the least bound left unexplored
+when one is known. The print shows a line only in that case. Cv mode
 stops with an error when no unit can be added. In budget mode a
 stratum whose expected phase-1
 yield rounds below one unit is left unsampled with a warning, and the
@@ -227,17 +274,28 @@ operational \code{cv} is then \code{Inf}. With \code{assurance} set it also carr
 respondents arrive with that probability, \code{assured_phase1}, the
 phase-1 size at which the planned classified count \verb{r_1 n_phase1}
 arrives with that probability, \code{pool}, the expected classified units
-per stratum at that size, and \code{assured_cost}. \code{assured_feasible} is
-\code{FALSE}, with a warning, when \code{assured_phase1} exceeds a finite \code{N},
-and \code{pool} is then read at \code{N} units. It is also \code{FALSE} when a
-stratum's \code{assured} issue exceeds what a phase-1 census classifies
-in that stratum, since no phase-1 size reaches it.}
+per stratum at that size, \code{assured_capacity}, the pool capped at
+\code{max_n_stratum}, and \code{assured_cost}. \code{assured_feasible} is \code{FALSE},
+with a warning, when \code{assured_phase1} exceeds a finite \code{N} or a fixed
+\code{n_phase1}, or when a stratum's \code{assured} issue exceeds its capacity.
+\code{assured_in_budget} states whether \code{assured_cost} fits the budget, \code{NA}
+in cv mode. With \code{screening_assurance} set it carries \code{screening},
+with the least phase-1 size that meets the level, the probability
+per floored stratum, their familywise lower bound, and whether the
+design meets the level. With \code{n_classified} it carries \code{variance},
+the phase-1 and phase-2 terms of the variance.}
 \item{\code{params}}{Validated inputs, read back by \code{\link[=prec_twophase]{prec_twophase()}}. They
 include the design decisions a stratum table cannot express, so that
 \code{n_twophase(prec_twophase(fit))} rebuilds this problem rather than a
 new unconstrained one, namely the \code{take_all} set as \emph{supplied}, a fixed
-\code{n_phase1}, \code{assurance}, and the comparator settings. There is no
-\code{predict()} method for this class.}
+\code{n_phase1}, the stratum bounds, observed counts, both assurance
+settings, the stratum means, and the comparator settings.
+\code{\link[=predict]{predict()}} refits the design over a grid of scenarios.}
+\item{\code{continuous_status}}{\code{"optimal"} when the continuous design
+exists. In budget mode under stratum bounds, the expected pools can
+cost more than the budget while whole counts fit it. The status is
+then \code{"infeasible"}, and the top-level sizes, \code{cost} and \code{cv} are
+those of the whole design.}
 }
 }
 \description{
@@ -288,6 +346,17 @@ stratum is "take-all" once it keeps all of those, not all of \eqn{N_h}.
 Strata are pinned one at a time in decreasing \eqn{S_h/\sqrt{c_h}}{S_h/sqrt(c_h)},
 because pinning lowers the multiplier and can bring others back below
 the cap.
+\subsection{After screening}{
+
+Once phase 1 has run, \code{n_classified} gives the units classified in each
+stratum and \code{n_phase1} the phase-1 size. Phase 2 then draws from those
+pools, and a stratum phase 1 left empty takes no weight. A floor still
+needs enough classified units. The variance adds the phase-1 term, at the
+population shares and the classified total, to the phase-2 term at the
+realized shares with a correction within each pool, and
+\code{operational$variance} reports both.
+}
+
 \subsection{A stratum without variance}{
 
 The optimum sends \eqn{\nu_h}{nu_h} to zero as \eqn{S_h}{S_h} does, but
@@ -402,21 +471,31 @@ optimum reduces to
 # four groups, and the variable of interest is measured on a subsample.
 frame <- data.frame(
   stratum   = c("A", "B", "C", "D"),
-  N         = c(3500, 2500, 2500, 1500),
+  share     = c(0.35, 0.25, 0.25, 0.15),
   sd        = c(12, 25, 8, 40),
   mean      = c(40, 70, 35, 90),
-  unit_cost = c(2, 5, 1, 9)
+  unit_cost = c(20, 50, 10, 90)
 )
 n_twophase(frame, phase1_cost = 1, budget = 50000)
+
+# A floor of 300 in stratum D and a ceiling of 200 in stratum A
+n_twophase(frame, phase1_cost = 1, budget = 50000,
+           min_n_stratum = c(D = 300), max_n_stratum = c(A = 200))
+
+# Weak stratification pushes the fractions up, strata that reach 1 are
+# reported as take-all, and single-phase sampling wins.
+flat <- transform(frame, mean = c(55, 56, 55, 56))
+n_twophase(flat, phase1_cost = 1, budget = 50000)
 
 # A clustered design over 1,000 clusters, with an intraclass correlation
 # of 0.1 and of 0.03 within a phase-2 stratum. Each design effect is
 # evaluated at the take the plan returns, each stratum at its own, so the
 # plan is repeated until the takes settle.
+clustered <- transform(frame, unit_cost = c(2, 5, 1, 9))
 m1 <- m <- 10
-m2 <- rep(10, nrow(frame))
+m2 <- rep(10, nrow(clustered))
 for (i in 1:6) {
-  fit <- n_twophase(transform(frame, deff = 1 + (m2 - 1) * 0.03),
+  fit <- n_twophase(transform(clustered, deff = 1 + (m2 - 1) * 0.03),
                     phase1_cost = 1, budget = 50000,
                     phase1_deff = 1 + (m1 - 1) * 0.1,
                     single_deff = 1 + (m - 1) * 0.1)
@@ -427,17 +506,12 @@ for (i in 1:6) {
 rbind(stratum_take = m2, deff = fit$detail$deff)
 fit
 
-# Weak stratification pushes the fractions up, and strata that reach 1
-# are reported as take-all.
-flat <- transform(frame, mean = c(55, 56, 55, 56))
-n_twophase(flat, phase1_cost = 1, budget = 50000)
-
 # Nonresponse follow-up: respondents are already measured, so they cost
 # nothing more and are all kept. Only the nonrespondents are subsampled.
 theta <- 0.5
 nrfu <- data.frame(
   stratum   = c("respondents", "nonrespondents"),
-  N         = c(theta, 1 - theta),
+  share     = c(theta, 1 - theta),
   sd        = c(1, 1),
   unit_cost = c(0, 200),
   take_all  = c(TRUE, FALSE)

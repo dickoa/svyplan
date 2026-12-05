@@ -215,9 +215,11 @@ equalize stratum CVs. For a custom measure, first construct the strata,
 then supply an \code{alloc_measure} column to \code{\link[=n_alloc]{n_alloc()}}.
 }
 
-With \code{n}, stratum allocations are rounded to integers using the ORIC
-method (Cont and Heidari, 2014), which preserves \code{sum(n) = n} while
-minimizing rounding distortion. With \code{cv} and \code{alloc = "neyman"},
+With \code{n}, the whole allocation of \code{"neyman"}, \code{"power"} and equal-cost
+\code{"optimal"} minimizes the variance over whole counts that sum to \code{n}
+(Wright, 2014; Friedrich et al., 2015). \code{"proportional"} and \code{"optimal"}
+with unequal costs round the continuous allocation by ORIC (Cont and
+Heidari, 2014), which keeps \code{sum(n) = n}. With \code{cv} and \code{alloc = "neyman"},
 \verb{$strata$n} is the smallest whole allocation that meets the target at the
 chosen boundaries, and with \code{"optimal"} the cheapest one. Each sampled
 stratum keeps at least two units (one in a stratum of one unit), and a
@@ -271,8 +273,8 @@ The reported \verb{$cv} is that of the integer allocation in \verb{$strata$n}.
 The top-level \code{n} of \code{\link[=n_alloc]{n_alloc()}} is a continuous optimum, so it differs
 from the total here by the passage to whole units, not by the model.
 Without a take-all stratum, and with \code{min_n_stratum = 2}, its whole
-allocation in \verb{$detail$n_int} is the one found here for \code{"neyman"} and
-\code{"optimal"}.
+allocation in \verb{$detail$n_int} matches the one found here for \code{"neyman"},
+\code{"optimal"}, and fixed-\code{n} \code{"power"}.
 }
 }
 \examples{
@@ -333,6 +335,15 @@ subnational areas. \emph{The American Statistician}, 42(3), 174--177.
 
 Cont, R. and Heidari, M. (2014). Optimal rounding under integer
 constraints. \emph{arXiv preprint} arXiv:1501.00014.
+
+Friedrich, U., M\enc{ü}{u}nnich, R., de Vries, S., and Wagner, M. (2015).
+Fast integer-valued algorithms for optimal allocations under constraints in
+stratified sampling. \emph{Computational Statistics & Data Analysis}, 92,
+1--12.
+
+Wright, T. (2014). A simple method of exact optimal sample allocation under
+stratification with any mixed constraint patterns. \emph{Research Report
+Series} (Statistics #2014-07), U.S. Census Bureau.
 }
 \seealso{
 \link{predict.svyplan_strata} to assign new data to strata,

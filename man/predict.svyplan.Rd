@@ -4,6 +4,7 @@
 \alias{predict.svyplan}
 \alias{predict.svyplan_n}
 \alias{predict.svyplan_alloc}
+\alias{predict.svyplan_twophase}
 \alias{predict.svyplan_multi}
 \alias{predict.svyplan_alloc_joint}
 \alias{predict.svyplan_cluster}
@@ -14,6 +15,8 @@
 \method{predict}{svyplan_n}(object, newdata, ...)
 
 \method{predict}{svyplan_alloc}(object, newdata, ...)
+
+\method{predict}{svyplan_twophase}(object, newdata, ...)
 
 \method{predict}{svyplan_multi}(object, newdata, ...)
 
@@ -27,7 +30,7 @@
 }
 \arguments{
 \item{object}{A svyplan object (\code{svyplan_n}, \code{svyplan_multi},
-\code{svyplan_alloc}, \code{svyplan_alloc_joint}, \code{svyplan_cluster},
+\code{svyplan_alloc}, \code{svyplan_alloc_joint}, \code{svyplan_cluster}, \code{svyplan_twophase},
 \code{svyplan_power}, or \code{svyplan_prec}). For \code{svyplan_prec}, types
 \code{"proportion"}, \code{"mean"}, \code{"ratio"}, \code{"change"}, \code{"pooled"}, \code{"alloc"},
 and \code{"alloc_joint"} (including PSU register allocations) are supported.
@@ -56,6 +59,12 @@ columns. The result columns depend on the object type:
 columns described under Details
 \item \code{svyplan_multi}: \code{n} and \code{binding}, the name of the binding indicator
 \item \code{svyplan_cluster}: stage counts (\code{stage_1}, \code{stage_2}, ..., or custom stage names), \code{total_n}, \code{cv}, \code{cost}
+\item \code{svyplan_twophase}: \code{n_phase1_int}, \code{n_phase2_int}, \code{cost_int}, \code{cv_int},
+\code{status}, and list column \code{n_int}; adds \code{assured_phase1}, \code{assured_phase2},
+\code{assured_cost}, \code{assured_feasible}, and \code{assured_in_budget} when
+\code{assurance} is active or varied, and \code{screening_phase1_min},
+\code{screening_lower}, and \code{screening_meets} when \code{screening_assurance} is
+active or varied
 \item \code{svyplan_power}: \code{n}, \code{power}, \code{effect}
 \item \code{svyplan_prec}: \code{se}, \code{moe}, \code{cv}, \code{rmoe}, except for an allocation.
 A classic allocation reports \code{n} (the total), \code{se}, \code{moe}, \code{cv},
@@ -132,8 +141,16 @@ for objects with vector \code{n}.
 parameter). Not supported for objects with vector \code{n}.
 \item \strong{\code{n_alloc}} (classic modes): \code{n}, \code{cv}, \code{moe}, \code{rmoe}, \code{budget},
 \code{alpha}, \code{deff}, \code{resp_rate}, \code{eligibility_rate}, \code{eligible_per_unit},
-\code{df}, \code{min_n_stratum}, \code{alloc_q}. A joint
+\code{df}, \code{min_n_stratum}, \code{max_n_stratum}, \code{alloc_q}. A joint
 constrained allocation varies other controls, described below.
+\item \strong{\code{n_twophase}}: \code{cv} or \code{budget}, \code{n_phase1}, \code{phase1_cost},
+\code{fixed_cost}, \code{cost_mult} for both phases' variable costs,
+\code{resp_rate}, \code{eligibility_rate}, \code{phase1_deff}, \code{min_n_stratum},
+\code{max_n_stratum}, \code{share}, \code{assurance}, and \code{screening_assurance}.
+Use list columns to supply a vector of shares or bounds per scenario.
+Pass \code{NA_real_} to clear a fixed \code{n_phase1}, \code{assurance}, or
+\code{screening_assurance} for a row. Observed classified counts, when present,
+remain fixed.
 \item \strong{\code{power_did}}: \code{effect}, \code{n}, \code{power}, \code{alpha}, \code{N}, \code{deff},
 \code{resp_rate}, \code{eligibility_rate}, \code{eligible_per_unit}, \code{alternative},
 \code{overlap}, \code{overlap_cor}, \code{ratio} (excluding the solved-for parameter).

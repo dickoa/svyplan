@@ -6,8 +6,9 @@
 #' @param frame For the default method, a stratum-level data frame as in
 #'   [n_alloc()]. For `svyplan_alloc` objects, a result from [n_alloc()].
 #'   Assess a joint allocation from [n_alloc_joint()] with [prec_alloc_joint()].
-#' @param n Numeric vector of stratum sample sizes in frame row order,
-#'   counting issued units. No entry may exceed its stratum's `N`, or, when
+#' @param n Numeric vector of stratum sample sizes counting issued units,
+#'   in frame row order or named by `frame$stratum` (every stratum once).
+#'   No entry may exceed its stratum's `N`, or, when
 #'   the frame gives `N_1`, `N_1` times the product of the stratum's takes.
 #'   This holds whatever `fpc` is.
 #' @param ... Additional arguments passed to methods. Unused arguments are
@@ -21,6 +22,9 @@
 #'   four combine with frame columns of the same name as in [n_alloc()].
 #' @param df Optional degrees of freedom for interval quantiles.
 #' @param unit_cost Optional scalar or length-`nrow(frame)` per-unit cost.
+#' @param min_n_stratum,max_n_stratum Optional bounds on issued units per
+#'   stratum, in the forms [n_alloc()] accepts. Ceilings apply to element
+#'   frames only.
 #' @param fpc Finite population correction (`"unit"`, `"stage"`, or `"none"`).
 #' @param plan Optional [svyplan()] object providing design defaults.
 #'
@@ -32,6 +36,10 @@
 #' default. For a clustered field design, supply `n = fit$detail$n_int`
 #' and any changed whole takes as named `take_2`, ..., `take_S` arguments
 #' in `...`. The whole take columns are `take_2_int`, ..., `take_S_int`.
+#' When a stratum bound is set, by argument or by a `min_n_stratum`,
+#' `max_n_stratum`, `max_weight` or `take_all` column, `detail$.within_bounds`
+#' reports whether each count lies within it. The precision uses the supplied
+#' counts and the population sizes either way.
 #'
 #' @family stratified design functions
 #' @seealso [n_alloc()] for the inverse allocator and [prec_alloc_joint()] for
@@ -76,6 +84,8 @@ prec_alloc.default <- function(
   eligible_per_unit = 1,
   df = NULL,
   unit_cost = NULL,
+  min_n_stratum = NULL,
+  max_n_stratum = NULL,
   fpc = c("unit", "stage", "none"),
   plan = NULL
 ) {
@@ -116,7 +126,17 @@ prec_alloc.default <- function(
   deff <- prep$deff_h
   resp_rate <- prep$resp_rate_h
   H <- length(prep$N_h)
-
+  min_n_stratum <- .resolve_min_n_stratum(min_n_stratum, frame)
+  max_n_stratum <- .resolve_max_n_stratum(max_n_stratum, frame)
+  has_ceiling <- any(!is.na(max_n_stratum))
+  if (has_ceiling && isTRUE(prep$cluster)) {
+    stop("'max_n_stratum' applies to element frames only", call. = FALSE)
+  }
+  has_bounds <- has_ceiling ||
+    any(!is.na(min_n_stratum)) ||
+    any(!is.na(prep$max_weight)) ||
+    any(prep$take_all)
+  n <- .align_stratum_vector(n, prep$stratum, "n")
   if (!is.numeric(n) || anyNA(n) || any(!is.finite(n)) || length(n) != H) {
     stop(
       "'n' must be a finite numeric vector with length nrow(frame)",
@@ -150,6 +170,27 @@ prec_alloc.default <- function(
       )
     }
   }
+  psu_cap <- if (isTRUE(prep$cluster) && !is.null(prep$N_psu_h)) {
+    pmin(prep$N_psu_h, .alloc_psu_room(prep)) * prep$take_prod_h
+  }
+  lower <- rep(NA_real_, H)
+  upper <- pmin(prep$N_h, psu_cap %||% Inf)
+  if (has_bounds) {
+    bounds <- .alloc_bounds(
+      prep$N_h,
+      prep$max_weight,
+      prep$take_all,
+      min_n_stratum = min_n_stratum,
+      max_n_stratum = max_n_stratum,
+      psu_cap = psu_cap,
+      step = prep$step_h,
+      stratum = prep$stratum
+    )
+    lower <- bounds$m_h
+    upper <- bounds$M_h
+    prep$m_src <- bounds$m_src
+    prep$M_src <- bounds$M_src
+  }
 
   metrics <- .alloc_metrics(
     N_h = prep$N_h,
@@ -168,12 +209,17 @@ prec_alloc.default <- function(
   detail <- .alloc_detail(
     prep = prep,
     n_h = n,
-    m_h = rep(NA_real_, H),
-    M_h = prep$N_h,
+    m_h = lower,
+    M_h = upper,
     resp_rate = resp_rate,
     deff = deff,
+    lo_i = rep(0, H),
+    hi_i = floor(prep$N_h + 1e-9),
     metrics = metrics
   )
+  if (has_bounds) {
+    detail$.within_bounds <- n >= lower - 1e-8 & n <= upper + 1e-8
+  }
   .alloc_warn_psu_room(prep, detail)
   domain_summary <- .alloc_domain_summary(
     prep = prep,
@@ -206,6 +252,8 @@ prec_alloc.default <- function(
       },
       df = df,
       cost_h = prep$cost_h,
+      min_n_stratum = min_n_stratum,
+      max_n_stratum = max_n_stratum,
       domain_cols = prep$domain_cols,
       domain_idx = prep$domain_idx,
       strata_keys = carried$keys,
@@ -254,7 +302,9 @@ prec_alloc.svyplan_alloc <- function(frame, ...) {
     resp_rate = p$resp_rate,
     eligibility_rate = p[["eligibility_rate"]] %||% 1,
     eligible_per_unit = p[["eligible_per_unit"]] %||% 1,
-    df = p$df
+    df = p$df,
+    min_n_stratum = p[["min_n_stratum"]],
+    max_n_stratum = p[["max_n_stratum"]]
   )
   if (!.alloc_is_cluster(p$frame)) {
     args$unit_cost <- p$cost_h
@@ -266,7 +316,6 @@ prec_alloc.svyplan_alloc <- function(frame, ...) {
   )
   out$params$alloc <- p$alloc
   out$params$alloc_q <- p$alloc_q
-  out$params$min_n_stratum <- p$min_n_stratum
   out$params$min_n_domain <- p[["min_n_domain"]]
   out$params$control <- p[["control"]]
   if (!is.null(searched) && ncol(searched) > 0L) {

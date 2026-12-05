@@ -250,7 +250,7 @@ test_that("a joint cluster split buys no unit beyond the budget", {
 test_that("a two-phase design buys no unit beyond the budget", {
   frame <- data.frame(
     stratum = c("A", "B"),
-    N = 500,
+    share = c(0.5, 0.5),
     sd = c(0.01, 1),
     mean = 10,
     unit_cost = c(1e10, 1)

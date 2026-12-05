@@ -29,7 +29,7 @@ sample. Analysis of the realized sample belongs to
 
 ## Installation
 
-Version 0.27.0 is an unreleased snapshot. Install the development
+Version 0.30.0 is an unreleased snapshot. Install the development
 version from GitLab.
 
 ``` r

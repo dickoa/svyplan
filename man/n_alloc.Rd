@@ -26,6 +26,7 @@ n_alloc(frame, ...)
   eligible_per_unit = 1,
   df = NULL,
   min_n_stratum = NULL,
+  max_n_stratum = NULL,
   min_n_domain = NULL,
   alloc_q = 0.5,
   fpc = c("unit", "stage", "none"),
@@ -81,6 +82,8 @@ Defaults to 1. Not allowed in cluster mode, which uses stage costs.}
 \item{\code{max_weight}}{Maximum allowed gross sampling weight \code{N / n} per
 stratum, \code{NA} for none.}
 \item{\code{min_n_stratum}}{Minimum sample size per stratum, \code{NA} for none.}
+\item{\code{max_n_stratum}}{Maximum sample size per stratum, \code{NA} for none.
+Element frames only.}
 \item{\code{n_step}}{Whole step size per stratum (\code{NA} or 1 for none) so
 \code{n_int} is a multiple of \code{n_step}. Element frames only.}
 \item{\code{take_all}}{Logical (or 0/1). If \code{TRUE}, every unit in the stratum
@@ -126,7 +129,8 @@ or \code{budget}.}
 or \code{budget}.}
 
 \item{budget}{Total field budget. Caps the affordable allocation. Specify
-exactly one of \code{n}, \code{cv}, \code{moe}, \code{rmoe}, or \code{budget}.}
+exactly one of \code{n}, \code{cv}, \code{moe}, \code{rmoe}, or \code{budget}. A binding
+stratum ceiling can leave part of the budget unspent.}
 
 \item{alloc}{Allocation rule, one of \code{"neyman"} (default), \code{"optimal"},
 \code{"proportional"}, or \code{"power"}.}
@@ -158,8 +162,16 @@ and \code{resp_rate * eligibility_rate * eligible_per_unit}.}
 and \code{rmoe} via the Student t quantile. \code{NULL} (default) uses the normal
 quantile.}
 
-\item{min_n_stratum}{Optional minimum sample size per stratum. Scalar or
-length-\code{nrow(frame)} vector overriding \code{frame$min_n_stratum}.}
+\item{min_n_stratum}{Optional minimum number of issued units per stratum,
+given as one number for every stratum, one per \code{frame} row, or a vector
+named by \code{frame$stratum} where an omitted stratum has no floor. Overrides
+\code{frame$min_n_stratum}.}
+
+\item{max_n_stratum}{Optional maximum number of issued units per stratum,
+in the same forms as \code{min_n_stratum}, overriding \code{frame$max_n_stratum}.
+Element frames only. A ceiling caps the sample and leaves \code{N} unchanged
+in weights and precision. A ceiling below \code{N} on a \code{take_all} stratum is
+refused, so give \code{NA} there.}
 
 \item{min_n_domain}{Optional floor on each domain's total sample. Either a
 single positive number applied to every domain, or a data frame with
@@ -230,10 +242,25 @@ Allocation is controlled by \code{alloc} (matching \code{\link[=strata_bound]{st
 where \eqn{X_h} is \code{alloc_measure} (default \code{N * abs(mean)}).
 }
 
-Bounds (\code{min_n_stratum}, \code{max_weight}, \code{take_all}, \code{N_1}) are enforced by
-recursive Neyman allocation (Wesolowski et al., 2022). Fixed-\code{n} integer
-rounding uses bounded largest-remainder / ORIC rounding (Cont and Heidari,
-2014).
+Bounds (\code{min_n_stratum}, \code{max_n_stratum}, \code{max_weight}, \code{take_all}, \code{N_1})
+are enforced by recursive Neyman allocation (Wesolowski et al., 2022).
+At a fixed \code{n} on an element frame, the whole allocation of \code{"neyman"},
+\code{"power"} and equal-cost \code{"optimal"} minimizes the variance over whole
+counts within the bounds and any \code{min_n_domain} floors (Wright, 2014;
+Friedrich et al., 2015). With \code{n_step}, this holds when every stratum has
+the same step and \code{n} is a multiple of it. Other rules and cluster frames
+round the continuous allocation by bounded largest remainder (ORIC, Cont
+and Heidari, 2014).
+}
+
+\subsection{Updating an allocation after a wave}{
+
+For a later draw from the same element frame, set \code{n} to the cumulative
+target and keep \code{N} at the population sizes. Set \code{min_n_stratum} to the
+number already issued in each stratum, or to an existing floor where that
+is larger, and supply updated within-stratum SDs when available. The next
+draw takes \code{detail$n_int} minus the issued count in each stratum, from
+units not issued before.
 }
 
 \subsection{Cluster designs within strata}{
@@ -330,6 +357,15 @@ frame_constraints <- transform(
 )
 n_alloc(frame_constraints, budget = 3500, alloc = "optimal", min_n_stratum = 40)
 
+# A ceiling on stratum B, whose N still enters weights and precision
+n_alloc(frame, n = 600, max_n_stratum = c(B = 200))
+
+# Add 40 units after issuing 80 in A and 20 in B
+pilot <- data.frame(stratum = c("A", "B"), N = 500, sd = 10)
+issued <- c(A = 80, B = 20)
+wave2 <- n_alloc(pilot, n = sum(issued) + 40, min_n_stratum = issued)
+wave2$detail$n_int - issued
+
 frame_domains <- data.frame(
   province = c("North", "North", "South", "South"),
   stratum = c("Urban", "Rural", "Urban", "Rural"),
@@ -368,9 +404,17 @@ subnational areas. \emph{The American Statistician}, 42(3), 174--177.
 Cont, R. and Heidari, M. (2014). Optimal rounding under integer
 constraints. \emph{arXiv preprint} arXiv:1501.00014.
 
+Friedrich, U., M\enc{ü}{u}nnich, R., de Vries, S., and Wagner, M. (2015).
+Fast integer-valued algorithms for optimal allocations under constraints in
+stratified sampling. \emph{Computational Statistics & Data Analysis}, 92, 1--12.
+
 Weso\enc{ł}{l}owski, J., Wieczorkowski, R., and W\enc{ó}{o}jciak, W.
 (2022). Optimality of the recursive Neyman allocation. \emph{Journal of Survey
 Statistics and Methodology}, 10(5), 1263--1275.
+
+Wright, T. (2014). A simple method of exact optimal sample allocation under
+stratification with any mixed constraint patterns. \emph{Research Report Series}
+(Statistics #2014-07), U.S. Census Bureau.
 }
 \seealso{
 \code{\link[=n_alloc_joint]{n_alloc_joint()}} for joint multi-indicator, overlapping-domain,

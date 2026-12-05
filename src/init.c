@@ -19,6 +19,7 @@ extern SEXP C_stage_search(SEXP R_sexp, SEXP rates_sexp, SEXP M_sexp,
 extern SEXP C_menu_tree(SEXP cost_s, SEXP C_s, SEXP ends_s, SEXP lambda_s,
                         SEXP start_s, SEXP grain_s, SEXP max_nodes_s,
                         SEXP max_open_s, SEXP gap_s, SEXP exact_s);
+extern SEXP C_whole_inverse(SEXP A_s, SEXP lo_s, SEXP hi_s, SEXP total_s);
 
 static const R_CallMethodDef CallEntries[] = {
   {"C_psu_menu_part", (DL_FUNC) &C_psu_menu_part, 11},
@@ -27,6 +28,7 @@ static const R_CallMethodDef CallEntries[] = {
   {"C_menu_step_down", (DL_FUNC) &C_menu_step_down, 5},
   {"C_stage_search", (DL_FUNC) &C_stage_search, 11},
   {"C_menu_tree", (DL_FUNC) &C_menu_tree, 10},
+  {"C_whole_inverse", (DL_FUNC) &C_whole_inverse, 4},
   {NULL, NULL, 0}
 };
 

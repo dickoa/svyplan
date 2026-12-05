@@ -459,7 +459,7 @@ test_that("a small alpha prints as itself", {
 test_that("format() returns one string for every result class", {
   frame <- data.frame(
     stratum = c("A", "B", "C", "D"),
-    N = c(3500, 2500, 2500, 1500),
+    share = c(0.35, 0.25, 0.25, 0.15),
     sd = c(12, 25, 8, 40),
     mean = c(40, 70, 35, 90),
     unit_cost = c(2, 5, 1, 9)
@@ -494,7 +494,7 @@ test_that("format() returns one string for every result class", {
 test_that("a two-phase result and a two-occasion change convert to tables", {
   frame <- data.frame(
     stratum = c("A", "B", "C", "D"),
-    N = c(3500, 2500, 2500, 1500),
+    share = c(0.35, 0.25, 0.25, 0.15),
     sd = c(12, 25, 8, 40),
     mean = c(40, 70, 35, 90),
     unit_cost = c(2, 5, 1, 9)
@@ -524,7 +524,7 @@ test_that("cv() and SE() read every result class", {
   skip_if_not_installed("survey")
   frame <- data.frame(
     stratum = c("A", "B"),
-    N = c(3500, 2500),
+    share = c(3500, 2500) / 6000,
     sd = c(12, 25),
     mean = c(40, 70),
     unit_cost = c(2, 5)

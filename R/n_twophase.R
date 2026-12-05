@@ -17,11 +17,13 @@
 #' differ only in which strata are marked `take_all`.
 #'
 #' @param frame For the default method, a data frame with one row per
-#'   phase-2 stratum, using the [n_alloc()] column vocabulary (`N`, `sd`,
-#'   `var`, `mean`, `p`, `unit_cost`, `take_all`). Columns:
+#'   phase-2 stratum, using the [n_alloc()] column vocabulary (`share`,
+#'   `sd`, `var`, `mean`, `p`, `unit_cost`, `take_all`). Columns:
 #'   \describe{
-#'     \item{`N`}{Stratum size (**required**). Only relative size matters,
-#'       since the stratum weights are `N / sum(N)`.}
+#'     \item{`share`}{Expected share of the population in the stratum
+#'       (**required**), positive and summing to 1. The population size
+#'       for the finite population correction is the `N` argument, so a
+#'       frame `N` column is refused.}
 #'     \item{`sd` or `var`}{Within-stratum spread of the variable of interest.
 #'       Supply `sd`, `var`, or `p` (binary proportion in `[0, 1]`). Do not
 #'       supply both `sd` and `var`. When `p` is supplied without `sd` or
@@ -51,6 +53,9 @@
 #'       arguments, and not 1. Among classified units the fraction is
 #'       one. The two coincide only when phase 1 classifies every issued
 #'       unit. Default `FALSE`.}
+#'     \item{`min_n_stratum`, `max_n_stratum`}{Optional floor and ceiling
+#'       on the phase-2 issue per stratum, `NA` for none. The arguments of
+#'       the same names override them.}
 #'     \item{`stratum`}{Optional label.}
 #'   }
 #'   For `svyplan_prec` objects: a precision result from [prec_twophase()].
@@ -101,6 +106,36 @@
 #'   when phase 2 carries every classified unit through, the
 #'   between-stratum component `d_1 A / r_1` plus the phase-2 residual at
 #'   `nu_h = r_1`, which no amount of subsampling can beat.
+#' @param min_n_stratum Optional minimum phase-2 issue per stratum, given as
+#'   one number for every stratum, one per `frame` row, or a vector named by
+#'   `frame$stratum` where an omitted stratum has no floor. Overrides
+#'   `frame$min_n_stratum`. The continuous and the whole design both hold
+#'   it. With `n_phase1` free, a floor can raise phase 1 until the expected
+#'   classified pool holds it. A [svyplan()] profile that sets it is
+#'   refused unless the call gives `min_n_stratum` itself, since a
+#'   profile's floors bound single-phase strata.
+#' @param max_n_stratum Optional maximum phase-2 issue per stratum, in the
+#'   same forms as `min_n_stratum`, overriding `frame$max_n_stratum`. Each
+#'   stratum takes at most the smaller of its classified pool and its
+#'   ceiling. A ceiling on a `take_all` stratum is refused, as is one set by
+#'   a profile unless the call gives `max_n_stratum` itself.
+#' @param n_classified Optional units phase 1 classified in each stratum,
+#'   as a vector in frame order, a vector or one-way [table()] named by
+#'   stratum, or a `frame$n_classified` column. It needs a fixed whole
+#'   `n_phase1`, caps each stratum's phase-2 issue and sets the realized
+#'   phase-1 shares. With `N` finite, the counts sum to at most
+#'   `N * eligibility_rate`.
+#' @param screening_assurance Optional probability in (0, 1) that phase 1
+#'   classifies enough units for every floor set by `min_n_stratum`. The
+#'   allowed shortfall is split equally across those strata (Bonferroni).
+#'   With `n_phase1` free it raises phase 1 to the least size that meets
+#'   the level, and with `n_phase1` fixed it refuses a size that does not.
+#' @param screening_model Distribution of the classified counts for
+#'   `screening_assurance`. `"binomial"` (default) classifies each phase-1
+#'   unit independently into a stratum with probability
+#'   `share * resp_rate * eligibility_rate`. `"hypergeometric"` draws
+#'   without replacement from a finite whole `N` with whole stratum counts
+#'   `N * share`, and needs complete classification.
 #' @param assurance Probability in (0, 1), or `NULL` (default). Planning at
 #'   the expected respondent count does not guarantee that the target will
 #'   be reached. The shortfall probability depends on the response distribution
@@ -148,7 +183,7 @@
 #'     different design effects.}
 #'   \item{`cv`}{Coefficient of variation achieved.}
 #'   \item{`cost`}{Total cost, including `fixed_cost`.}
-#'   \item{`detail`}{Per-stratum table: `stratum`, `N`, `share`, `sd`,
+#'   \item{`detail`}{Per-stratum table: `stratum`, `share`, `sd`,
 #'     `unit_cost`, `deff`, `resp_rate`, `nu` (the subsampling fraction,
 #'     as a share of the stratum's expected issued phase-1 units
 #'     `W_h * n_phase1`. With `r_1` below 1 it is capped there, since
@@ -159,7 +194,8 @@
 #'     for strata that were supplied pinned **and** for those the
 #'     allocator truncated at `r_1`. Only a supplied stratum is held at its
 #'     whole pool in `operational`, and a truncated one can be fielded
-#'     below it.}
+#'     below it. When a stratum bound is set, `.lower` and `.upper` give
+#'     each stratum's whole floor and ceiling, `NA` where it has none.}
 #'   \item{`single_phase`}{The design that skips phase 1 and measures the
 #'     variable of interest directly, as `c(n = , cv = , cost = )`, its
 #'     whole-unit form `n_int`, `cv_int` and `cost_int` (the units the
@@ -177,14 +213,15 @@
 #'     cv mode, and the most precise one the budget buys in budget mode,
 #'     over every whole phase-1 size (or the one `n_phase1` fixes) and every
 #'     whole phase-2 size its pool allows. A stratum supplied as `take_all`
-#'     takes its whole pool at every phase-1 size. A greedy design, rounded and then
-#'     repaired a unit at a time, starts a search that solves the phase-2
-#'     sizes exactly at each phase-1 size its bound cannot rule out. The
-#'     search stops after 2,000 phase-1 sizes, and each exact solve after
-#'     5,000 nodes. `status` is then `"limit"` instead of `"optimal"`, the
-#'     design is the best one found, and `search` records the solves used,
-#'     which limit stopped it, and the gap to the least bound left
-#'     unexplored. The print shows a line only in that case. Cv mode
+#'     takes its whole pool at every phase-1 size. A greedy design, rounded
+#'     and then repaired a unit at a time, starts a search over intervals of
+#'     phase-1 sizes. A lower bound valid over the whole interval rules it
+#'     out or splits it, and a single size left is solved exactly. The
+#'     search stops after 2,000 exact solves, and each solve after 5,000
+#'     nodes. `status` is then `"limit"` instead of `"optimal"`, the design
+#'     is the best one found, and `search` records the solves used, which
+#'     limit stopped it, and the gap to the least bound left unexplored
+#'     when one is known. The print shows a line only in that case. Cv mode
 #'     stops with an error when no unit can be added. In budget mode a
 #'     stratum whose expected phase-1
 #'     yield rounds below one unit is left unsampled with a warning, and the
@@ -193,17 +230,28 @@
 #'     respondents arrive with that probability, `assured_phase1`, the
 #'     phase-1 size at which the planned classified count `r_1 n_phase1`
 #'     arrives with that probability, `pool`, the expected classified units
-#'     per stratum at that size, and `assured_cost`. `assured_feasible` is
-#'     `FALSE`, with a warning, when `assured_phase1` exceeds a finite `N`,
-#'     and `pool` is then read at `N` units. It is also `FALSE` when a
-#'     stratum's `assured` issue exceeds what a phase-1 census classifies
-#'     in that stratum, since no phase-1 size reaches it.}
+#'     per stratum at that size, `assured_capacity`, the pool capped at
+#'     `max_n_stratum`, and `assured_cost`. `assured_feasible` is `FALSE`,
+#'     with a warning, when `assured_phase1` exceeds a finite `N` or a fixed
+#'     `n_phase1`, or when a stratum's `assured` issue exceeds its capacity.
+#'     `assured_in_budget` states whether `assured_cost` fits the budget, `NA`
+#'     in cv mode. With `screening_assurance` set it carries `screening`,
+#'     with the least phase-1 size that meets the level, the probability
+#'     per floored stratum, their familywise lower bound, and whether the
+#'     design meets the level. With `n_classified` it carries `variance`,
+#'     the phase-1 and phase-2 terms of the variance.}
 #'   \item{`params`}{Validated inputs, read back by [prec_twophase()]. They
 #'     include the design decisions a stratum table cannot express, so that
 #'     `n_twophase(prec_twophase(fit))` rebuilds this problem rather than a
 #'     new unconstrained one, namely the `take_all` set as *supplied*, a fixed
-#'     `n_phase1`, `assurance`, and the comparator settings. There is no
-#'     `predict()` method for this class.}
+#'     `n_phase1`, the stratum bounds, observed counts, both assurance
+#'     settings, the stratum means, and the comparator settings.
+#'     [predict()] refits the design over a grid of scenarios.}
+#'   \item{`continuous_status`}{`"optimal"` when the continuous design
+#'     exists. In budget mode under stratum bounds, the expected pools can
+#'     cost more than the budget while whole counts fit it. The status is
+#'     then `"infeasible"`, and the top-level sizes, `cost` and `cv` are
+#'     those of the whole design.}
 #' }
 #'
 #' @details
@@ -237,6 +285,16 @@
 #' Strata are pinned one at a time in decreasing \eqn{S_h/\sqrt{c_h}}{S_h/sqrt(c_h)},
 #' because pinning lowers the multiplier and can bring others back below
 #' the cap.
+#'
+#' ## After screening
+#'
+#' Once phase 1 has run, `n_classified` gives the units classified in each
+#' stratum and `n_phase1` the phase-1 size. Phase 2 then draws from those
+#' pools, and a stratum phase 1 left empty takes no weight. A floor still
+#' needs enough classified units. The variance adds the phase-1 term, at the
+#' population shares and the classified total, to the phase-2 term at the
+#' realized shares with a correction within each pool, and
+#' `operational$variance` reports both.
 #'
 #' ## A stratum without variance
 #'
@@ -370,21 +428,31 @@
 #' # four groups, and the variable of interest is measured on a subsample.
 #' frame <- data.frame(
 #'   stratum   = c("A", "B", "C", "D"),
-#'   N         = c(3500, 2500, 2500, 1500),
+#'   share     = c(0.35, 0.25, 0.25, 0.15),
 #'   sd        = c(12, 25, 8, 40),
 #'   mean      = c(40, 70, 35, 90),
-#'   unit_cost = c(2, 5, 1, 9)
+#'   unit_cost = c(20, 50, 10, 90)
 #' )
 #' n_twophase(frame, phase1_cost = 1, budget = 50000)
+#'
+#' # A floor of 300 in stratum D and a ceiling of 200 in stratum A
+#' n_twophase(frame, phase1_cost = 1, budget = 50000,
+#'            min_n_stratum = c(D = 300), max_n_stratum = c(A = 200))
+#'
+#' # Weak stratification pushes the fractions up, strata that reach 1 are
+#' # reported as take-all, and single-phase sampling wins.
+#' flat <- transform(frame, mean = c(55, 56, 55, 56))
+#' n_twophase(flat, phase1_cost = 1, budget = 50000)
 #'
 #' # A clustered design over 1,000 clusters, with an intraclass correlation
 #' # of 0.1 and of 0.03 within a phase-2 stratum. Each design effect is
 #' # evaluated at the take the plan returns, each stratum at its own, so the
 #' # plan is repeated until the takes settle.
+#' clustered <- transform(frame, unit_cost = c(2, 5, 1, 9))
 #' m1 <- m <- 10
-#' m2 <- rep(10, nrow(frame))
+#' m2 <- rep(10, nrow(clustered))
 #' for (i in 1:6) {
-#'   fit <- n_twophase(transform(frame, deff = 1 + (m2 - 1) * 0.03),
+#'   fit <- n_twophase(transform(clustered, deff = 1 + (m2 - 1) * 0.03),
 #'                     phase1_cost = 1, budget = 50000,
 #'                     phase1_deff = 1 + (m1 - 1) * 0.1,
 #'                     single_deff = 1 + (m - 1) * 0.1)
@@ -395,17 +463,12 @@
 #' rbind(stratum_take = m2, deff = fit$detail$deff)
 #' fit
 #'
-#' # Weak stratification pushes the fractions up, and strata that reach 1
-#' # are reported as take-all.
-#' flat <- transform(frame, mean = c(55, 56, 55, 56))
-#' n_twophase(flat, phase1_cost = 1, budget = 50000)
-#'
 #' # Nonresponse follow-up: respondents are already measured, so they cost
 #' # nothing more and are all kept. Only the nonrespondents are subsampled.
 #' theta <- 0.5
 #' nrfu <- data.frame(
 #'   stratum   = c("respondents", "nonrespondents"),
-#'   N         = c(theta, 1 - theta),
+#'   share     = c(theta, 1 - theta),
 #'   sd        = c(1, 1),
 #'   unit_cost = c(0, 200),
 #'   take_all  = c(TRUE, FALSE)
@@ -437,7 +500,12 @@ n_twophase.default <- function(
   mu = NULL,
   N = Inf,
   n_phase1 = NULL,
+  min_n_stratum = NULL,
+  max_n_stratum = NULL,
+  n_classified = NULL,
   assurance = NULL,
+  screening_assurance = NULL,
+  screening_model = c("binomial", "hypergeometric"),
   phase1_deff = 1,
   resp_rate = 1,
   eligibility_rate = 1,
@@ -453,6 +521,7 @@ n_twophase.default <- function(
     "n_twophase",
     "'phase1_deff' and 'single_deff'"
   )
+  .twophase_refuse_profile_bounds(plan, "n_twophase", names(match.call()))
   merged <- .merge_plan_args(
     plan,
     n_twophase.default,
@@ -465,9 +534,16 @@ n_twophase.default <- function(
   .check_unused_dots(...)
 
   spec <- .twophase_frame(frame, between, mu)
+  screening_model <- match.arg(screening_model)
+  n_classified <- .twophase_classified(
+    n_classified,
+    frame,
+    spec$stratum,
+    n_phase1
+  )
   # an evaluation can price a fully pinned design; an allocation has nothing
   # left to choose
-  if (all(spec$pinned)) {
+  if (all(spec$pinned) && is.null(n_classified)) {
     stop(
       "every stratum is 'take_all'; nothing is left to subsample",
       call. = FALSE
@@ -493,6 +569,7 @@ n_twophase.default <- function(
       stop("'n_phase1' exceeds the population size 'N'", call. = FALSE)
     }
   }
+  .twophase_check_classified(n_classified, spec, N, eligibility_rate)
   if (!is.null(assurance)) {
     if (
       !is.numeric(assurance) ||
@@ -505,9 +582,126 @@ n_twophase.default <- function(
     }
   }
 
+  min_n_stratum <- .resolve_min_n_stratum(min_n_stratum, frame)
+  max_n_stratum <- .resolve_max_n_stratum(max_n_stratum, frame)
+  H <- length(spec$W)
+  min_raw <- if (is.null(min_n_stratum)) {
+    rep(NA_real_, H)
+  } else {
+    rep_len(min_n_stratum, H)
+  }
+  max_raw <- if (is.null(max_n_stratum)) {
+    rep(NA_real_, H)
+  } else {
+    rep_len(max_n_stratum, H)
+  }
+  has_min <- !is.na(min_raw)
+  has_max <- !is.na(max_raw)
+  has_bounds <- any(has_min) || any(has_max)
+  min_h <- ifelse(has_min, min_raw, 0)
+  max_h <- ifelse(has_max, max_raw, Inf)
+  if (any(has_min & has_max & min_h > max_h + 1e-8)) {
+    bad <- spec$stratum[has_min & has_max & min_h > max_h + 1e-8]
+    stop(
+      sprintf(
+        "constraints are infeasible: 'min_n_stratum' exceeds 'max_n_stratum' in %s",
+        paste(sQuote(bad), collapse = ", ")
+      ),
+      call. = FALSE
+    )
+  }
+  if (any(spec$pinned & has_max)) {
+    bad <- spec$stratum[spec$pinned & has_max]
+    stop(
+      sprintf(
+        "constraints are infeasible: 'max_n_stratum' cannot be set on 'take_all' stratum %s. Set 'max_n_stratum' to NA on 'take_all' strata or drop 'take_all'",
+        paste(sQuote(bad), collapse = ", ")
+      ),
+      call. = FALSE
+    )
+  }
+  lo_i <- pmax(1, ceiling(min_h - 1e-9))
+  hi_i <- ifelse(has_max, floor(max_h + 1e-9), Inf)
+  if (any(lo_i > hi_i)) {
+    bad <- spec$stratum[lo_i > hi_i]
+    stop(
+      sprintf(
+        "no integer phase-2 sample size satisfies 'min_n_stratum' and 'max_n_stratum' in %s",
+        paste(sQuote(bad), collapse = ", ")
+      ),
+      call. = FALSE
+    )
+  }
+
+  spec_input <- spec
   r1_eff <- resp_rate * eligibility_rate
+  if (!is.null(n_classified)) {
+    r1_eff <- sum(n_classified) / n_phase1
+    spec$W <- n_classified / sum(n_classified)
+    spec$pinned <- spec$pinned | n_classified == 0
+    spec$S[n_classified == 0] <- 0
+    spec$classified <- n_classified
+  }
+  screening <- .twophase_screening(
+    screening_assurance,
+    screening_model,
+    lo_i,
+    has_min,
+    spec_input$W,
+    r1_eff,
+    N,
+    n_phase1,
+    n_classified
+  )
+  screening_min <- screening$n_min %||% 1
+  n1_min_int <- 1
+  if (any(has_min)) {
+    yield_min <- r1_eff * spec$W[has_min]
+    n1_min_cont <- max(min_h[has_min] / yield_min)
+    n1_min_int <- .twophase_phase1_min(lo_i[has_min], yield_min)
+    if (!is.null(n_phase1)) {
+      if (any(yield_min * n_phase1 < min_h[has_min] - 1e-8)) {
+        bad <- spec$stratum[has_min & r1_eff * spec$W * n_phase1 < min_h - 1e-8]
+        stop(
+          sprintf(
+            "'min_n_stratum' exceeds the phase-1 classified pool at this 'n_phase1' in %s",
+            paste(sQuote(bad), collapse = ", ")
+          ),
+          call. = FALSE
+        )
+      }
+      n1_w <- min(
+        floor(N),
+        if (is.null(budget)) ceiling(n_phase1) else floor(n_phase1)
+      )
+      pool <- n_classified %||% .twophase_pool(n1_w, r1_eff * spec$W)
+      if (any(has_min & pool < lo_i)) {
+        bad <- spec$stratum[has_min & pool < lo_i]
+        stop(
+          sprintf(
+            "'min_n_stratum' exceeds the whole phase-1 classified pool at this 'n_phase1' in %s",
+            paste(sQuote(bad), collapse = ", ")
+          ),
+          call. = FALSE
+        )
+      }
+    } else if (is.finite(N)) {
+      if (n1_min_cont > N + 1e-8) {
+        stop(
+          "'min_n_stratum' exceeds what a phase-1 census of 'N' units can classify",
+          call. = FALSE
+        )
+      }
+      if (n1_min_int > floor(N)) {
+        stop(
+          "'min_n_stratum' exceeds what a phase-1 census of 'N' units can classify in whole units",
+          call. = FALSE
+        )
+      }
+    }
+  }
   d2_eff <- spec$d2 / spec$r2
-  a_eff <- phase1_deff * spec$A / r1_eff
+  a_eff <- phase1_deff * spec_input$A / r1_eff
   if (!is.null(budget)) {
     check_scalar(budget, "budget")
   }
@@ -523,8 +717,22 @@ n_twophase.default <- function(
 
   # Deff-inflated, response-unadjusted; divided by eligibility_rate so
   # var_pop / N equals the eligible-population census term over N * eligibility_rate.
-  var_pop <- (phase1_deff * spec$A + sum(spec$d2 * spec$W * spec$S^2)) /
+  var_pop <- (phase1_deff *
+    spec_input$A +
+    sum(spec_input$d2 * spec_input$W * spec_input$S^2)) /
     eligibility_rate
+  observed_variance <- NULL
+  if (!is.null(n_classified)) {
+    observed_variance <- .twophase_observed_variance(
+      spec,
+      n_classified,
+      N,
+      eligibility_rate,
+      var_pop
+    )
+    a_eff <- n_phase1 *
+      (observed_variance$phase1 - observed_variance$fpc_phase2 + var_pop / N)
+  }
   # at nu_max rather than 1, the floor no amount of subsampling can beat
   var_floor <- a_eff + sum(d2_eff * spec$W * spec$S^2 / r1_eff)
 
@@ -630,8 +838,7 @@ n_twophase.default <- function(
     )
   }
 
-  degenerate <- var_pop == 0
-  if (degenerate) {
+  if (var_pop == 0) {
     warning(
       paste(
         "every stratum has 'sd' = 0 and the strata share one",
@@ -641,43 +848,99 @@ n_twophase.default <- function(
       ),
       call. = FALSE
     )
+  }
+  degenerate <- var_pop == 0 && is.null(n_classified)
+  continuous_status <- "optimal"
+  if (degenerate) {
+    n1_floor <- if (any(has_min)) {
+      max(min_h[has_min] / (r1_eff * spec$W[has_min]))
+    } else {
+      0
+    }
     n1 <- n_phase1 %||%
-      min(N, max(1, ceiling(1 / (r1_eff * min(spec$W[zero])) - 1e-9)))
-    fit <- list(nu = ifelse(spec$pinned, r1_eff, 0), pinned = spec$pinned)
+      min(
+        N,
+        max(
+          1,
+          screening_min,
+          n1_floor,
+          if (any(zero)) ceiling(1 / (r1_eff * min(spec$W[zero])) - 1e-9) else 1
+        )
+      )
+    nu <- ifelse(spec$pinned, r1_eff, 0)
+    if (any(zero)) {
+      z_cnt <- pmax(
+        min_h[zero],
+        pmin(1, max_h[zero], r1_eff * spec$W[zero] * n1)
+      )
+      nu[zero] <- z_cnt / (spec$W[zero] * n1)
+    }
+    fit <- list(nu = nu, pinned = spec$pinned)
+  } else if (has_bounds || !is.null(n_classified)) {
+    solved <- .twophase_solve_bounded(
+      spec = spec,
+      phase1_cost = phase1_cost,
+      a_eff = a_eff,
+      d2_eff = d2_eff,
+      r1_eff = r1_eff,
+      var_pop = var_pop,
+      cv = cv,
+      budget = budget,
+      fixed_cost = fixed_cost,
+      N = N,
+      n_phase1 = n_phase1,
+      min_h = min_h,
+      max_h = max_h,
+      has_min = has_min,
+      screening_min = screening_min
+    )
+    if (is.null(solved)) {
+      continuous_status <- "infeasible"
+      n1 <- n_phase1 %||% max(screening_min, n1_min_int)
+      nu <- numeric(H)
+      fit <- list(pinned = spec$pinned)
+    } else {
+      n1 <- solved$n1
+      nu <- solved$nu
+      fit <- list(pinned = solved$pinned)
+    }
   } else {
     fit <- solve_nu(if (!is.null(n_phase1)) fixed_lambda(n_phase1))
     n1 <- n_phase1
-  }
-  if (is.null(n1)) {
-    u <- unit_terms(fit$nu)
-    n1 <- if (!is.null(budget)) {
-      room <- budget - fixed_cost
-      if (any(zero) && room > 0 && u$cost > 0) {
-        # Spend equals room where n1 * u$cost + floor_cost(n1) does, an
-        # increasing function of n1.
-        stats::uniroot(
-          function(m) m * u$cost + floor_cost(m) - room,
-          c(0, room / u$cost),
-          tol = 1e-10
-        )$root
+    if (is.null(n1)) {
+      u <- unit_terms(fit$nu)
+      n1 <- if (!is.null(budget)) {
+        room <- budget - fixed_cost
+        if (any(zero) && room > 0 && u$cost > 0) {
+          # Spend equals room where n1 * u$cost + floor_cost(n1) does, an
+          # increasing function of n1.
+          stats::uniroot(
+            function(m) m * u$cost + floor_cost(m) - room,
+            c(0, room / u$cost),
+            tol = 1e-10
+          )$root
+        } else {
+          room / u$cost
+        }
       } else {
-        room / u$cost
+        u$var / ((cv * spec$mu)^2 + var_pop / N)
       }
-    } else {
-      u$var / ((cv * spec$mu)^2 + var_pop / N)
+      if (!is.null(budget) && (!is.finite(n1) || n1 <= 0)) {
+        stop("'budget' does not cover a single phase-1 unit", call. = FALSE)
+      }
+      if (n1 > N) {
+        n1 <- N
+        fit <- solve_nu(fixed_lambda(N, census = TRUE))
+      }
     }
-    if (!is.null(budget) && (!is.finite(n1) || n1 <= 0)) {
-      stop("'budget' does not cover a single phase-1 unit", call. = FALSE)
-    }
-    if (n1 > N) {
-      n1 <- N
-      fit <- solve_nu(fixed_lambda(N, census = TRUE))
-    }
+    nu <- fit$nu
+    nu[zero] <- floor_count(n1) / (spec$W[zero] * n1)
   }
-  nu <- fit$nu
-  nu[zero] <- floor_count(n1) / (spec$W[zero] * n1)
   # any non-positive fraction means the constraints could not be met
-  if (any(!is.finite(nu)) || any(nu <= 0)) {
+  if (
+    identical(continuous_status, "optimal") &&
+      (any(!is.finite(nu)) || any(nu <= 0 & spec$W > 0))
+  ) {
     stop(
       paste(
         "the constraints imply a non-positive subsampling fraction, so",
@@ -691,7 +954,11 @@ n_twophase.default <- function(
   var_unit <- u$var
   cost_unit <- u$cost
   cost <- fixed_cost + n1 * cost_unit
-  if (!is.null(budget) && cost > budget * (1 + 1e-9)) {
+  if (
+    identical(continuous_status, "optimal") &&
+      !is.null(budget) &&
+      cost > budget * (1 + 1e-9)
+  ) {
     stop(
       sprintf(
         paste(
@@ -743,20 +1010,47 @@ n_twophase.default <- function(
     spec$mu,
     var_pop,
     target_cv = cv,
-    n1_fixed = !is.null(n_phase1)
+    n1_fixed = !is.null(n_phase1),
+    lo_i = lo_i,
+    hi_i = hi_i,
+    has_min = has_min,
+    screening_min = screening_min
   )
+  if (identical(continuous_status, "infeasible")) {
+    if (operational$status == "infeasible") {
+      stop(
+        if (is.null(n_phase1)) {
+          "the budget cannot fund 'min_n_stratum' and the phase-1 screening it requires"
+        } else {
+          "the budget cannot fund phase 1, 'take_all' strata, and 'min_n_stratum' at this 'n_phase1'"
+        },
+        call. = FALSE
+      )
+    }
+    if (any(spec$W > 0 & operational$n_int == 0)) {
+      stop(
+        "the search limit was reached before finding a feasible whole design",
+        call. = FALSE
+      )
+    }
+    n1 <- unname(operational$n["n_phase1"])
+    nu <- ifelse(spec$W > 0, operational$n_int / (spec$W * n1), 0)
+    cost <- operational$cost
+    cv_out <- operational$cv
+  }
   # Compare the whole designs. In cv mode a cheaper comparator that misses the
   # target is not an alternative, so it does not win on cost alone.
   single$better <- if (!is.null(budget)) {
     # Two designs at the same precision, a census on both sides included,
     # are told apart by what they cost.
     tied <- isTRUE(
-      abs(single$cv_int - operational$cv) <=
-        1e-9 * max(single$cv_int, operational$cv, 1)
+      is.finite(operational$cv) &&
+        abs(single$cv_int - operational$cv) <=
+          1e-9 * max(single$cv_int, operational$cv, 1)
     )
     isTRUE(
       is.finite(single$cv_int) &&
-        is.finite(operational$cv) &&
+        !is.na(operational$cv) &&
         if (tied) {
           single$cost_int < operational$cost
         } else {
@@ -771,67 +1065,35 @@ n_twophase.default <- function(
     )
   }
   if (!is.null(assurance)) {
-    # the design plans on r * issued respondents; assurance asks what to
-    # issue so that many actually arrive with probability `assurance`
-    operational$assured <- .assure_size(
-      operational$n_int * spec$r2,
-      spec$r2,
-      assurance
-    )
-    operational$assured_phase1 <- .assure_size(
-      operational$n[["n_phase1"]] * r1_eff,
+    operational <- .twophase_response_assurance(
+      operational,
+      spec,
       r1_eff,
-      assurance
+      hi_i,
+      n_phase1,
+      N,
+      assurance,
+      phase1_cost,
+      fixed_cost,
+      budget
     )
-    operational$assured_feasible <- operational$assured_phase1 <= N ||
-      .warn_assurance_beyond(operational$assured_phase1, N, "in phase 1")
-    operational$pool <- floor(
-      r1_eff * spec$W * min(operational$assured_phase1, N)
+  }
+  if (!is.null(screening)) {
+    probability <- screening$probability(operational$n[["n_phase1"]])
+    operational$screening <- list(
+      model = screening_model,
+      level = screening_assurance,
+      n_phase1_min = screening_min,
+      probability = stats::setNames(probability, spec$stratum[has_min]),
+      familywise_lower = max(0, 1 - sum(1 - probability)),
+      meets_level = operational$n[["n_phase1"]] >= screening_min
     )
-    operational$assured_cost <- fixed_cost +
-      phase1_cost * operational$assured_phase1 +
-      sum(spec$cost * operational$assured)
-    capacity <- floor(r1_eff * spec$W * N)
-    beyond <- operational$assured > capacity
-    if (any(beyond)) {
-      operational$assured_feasible <- FALSE
-      warning(
-        sprintf(
-          paste(
-            "the assured phase-2 issue exceeds what the stratum frame can",
-            "classify in %s (needs %s from %s), so the assurance level does",
-            "not hold there at any phase-1 size"
-          ),
-          paste(sprintf("'%s'", spec$stratum[beyond]), collapse = ", "),
-          paste(format(operational$assured[beyond]), collapse = ", "),
-          paste(format(capacity[beyond]), collapse = ", ")
-        ),
-        call. = FALSE
-      )
-    }
-    short <- operational$assured > operational$pool & !beyond
-    if (any(short)) {
-      warning(
-        sprintf(
-          paste(
-            "the assured phase-2 issue exceeds the pool phase 1 supplies in",
-            "%s (needs %s from %s); the assurance level does not hold there",
-            "unless phase 1 is enlarged"
-          ),
-          paste(sprintf("'%s'", spec$stratum[short]), collapse = ", "),
-          paste(format(operational$assured[short]), collapse = ", "),
-          paste(format(operational$pool[short]), collapse = ", ")
-        ),
-        call. = FALSE
-      )
-    }
   }
 
   detail <- data.frame(
     stratum = spec$stratum,
-    N = spec$N,
-    share = spec$W,
-    sd = spec$S,
+    share = spec_input$W,
+    sd = spec_input$S,
     unit_cost = spec$cost,
     deff = spec$d2,
     resp_rate = spec$r2,
@@ -839,11 +1101,28 @@ n_twophase.default <- function(
     n_issued = nu * spec$W * n1,
     n_int = operational$n_int,
     n_resp = spec$r2 * nu * spec$W * n1,
-    take_all = fit$pinned,
+    take_all = fit$pinned & spec$W > 0,
     stringsAsFactors = FALSE
   )
+  if (has_bounds) {
+    detail$.lower <- ifelse(has_min, lo_i, NA_real_)
+    detail$.upper <- ifelse(has_max, hi_i, NA_real_)
+  }
+  if (!is.null(n_classified)) {
+    detail$n_classified <- n_classified
+    detail$share_phase1 <- spec$W
+    operational$variance <- c(
+      phase1 = observed_variance$phase1,
+      phase2 = .twophase_conditional_variance(
+        spec,
+        d2_eff,
+        operational$n_int,
+        observed_variance$fpc_phase2
+      )
+    )
+  }
 
-  .new_svyplan_twophase(
+  out <- .new_svyplan_twophase(
     n = c(n_phase1 = n1, n_phase2 = sum(spec$W * nu) * n1),
     responding = c(
       n_phase1 = r1_eff * n1,
@@ -865,7 +1144,17 @@ n_twophase.default <- function(
         resp_rate = resp_rate,
         single_resp_rate = single_resp_rate,
         n_phase1_fixed = n_phase1,
+        min_n_stratum = min_n_stratum,
+        max_n_stratum = max_n_stratum,
+        n_classified = n_classified,
         assurance = assurance,
+        screening_assurance = screening_assurance,
+        screening_model = screening_model,
+        population_inputs = list(
+          mean_h = spec_input$mean_h,
+          between = between,
+          mu = mu
+        ),
         fixed_cost = fixed_cost,
         mode = mode,
         cv_target = cv,
@@ -873,11 +1162,340 @@ n_twophase.default <- function(
         single_cost = single_cost,
         # the strata the caller pinned, which is not the same set as the
         # `take_all` column: that also flags the ones the allocator truncated
-        take_all = spec$pinned
+        take_all = spec_input$pinned
       ),
       if (eligibility_rate != 1) list(eligibility_rate = eligibility_rate)
     )
   )
+  out$continuous_status <- continuous_status
+  out
+}
+
+#' Refuse stratum bounds from a profile
+#'
+#' A profile's floors and ceilings bound single-phase strata, so they would
+#' bound the phase-2 issue by accident.
+#' @keywords internal
+#' @noRd
+.twophase_refuse_profile_bounds <- function(plan, fn, explicit) {
+  inherited <- setdiff(c("min_n_stratum", "max_n_stratum"), explicit)
+  for (bound in inherited) {
+    if (inherits(plan, "svyplan") && !is.null(plan$defaults[[bound]])) {
+      stop(
+        sprintf(
+          "the profile sets '%s', a bound on single-phase strata. Give '%s' to %s() itself to bound the phase-2 issue, or '%s = NULL' for none",
+          bound,
+          bound,
+          fn,
+          bound
+        ),
+        call. = FALSE
+      )
+    }
+  }
+  invisible(NULL)
+}
+
+#' Whole part of a nonnegative count computed in floating point
+#'
+#' A value a few rounding steps below a whole number is that number, so a
+#' count rebuilt from rates, such as `N * (k / N)`, gives `k` back. The
+#' window is capped at 1e-3 units, which covers counts up to about 1e12.
+#' @keywords internal
+#' @noRd
+.twophase_whole <- function(x) {
+  out <- floor(x)
+  near <- is.finite(x) &
+    out + 1 - x <= pmin(1e-3, 8 * .Machine$double.eps * x)
+  out[near] <- out[near] + 1
+  out
+}
+
+#' Whole classified pools under the expected-share model
+#' @keywords internal
+#' @noRd
+.twophase_pool <- function(n1, yield) {
+  expected <- n1 * yield
+  expected[yield == 0 & is.nan(expected)] <- 0
+  .twophase_whole(expected)
+}
+
+#' Smallest whole phase-1 size whose pool can hold the requested takes
+#' @keywords internal
+#' @noRd
+.twophase_phase1_min <- function(lo, yield) {
+  if (length(lo) == 0L) {
+    return(1)
+  }
+  if (any(yield <= 0)) {
+    return(Inf)
+  }
+  n <- max(1, ceiling(lo / yield))
+  if (n > 2^53) {
+    return(Inf)
+  }
+  while (n > 1 && all(.twophase_pool(n - 1, yield) >= lo)) {
+    n <- n - 1
+  }
+  while (n < 2^53 && any(.twophase_pool(n, yield) < lo)) {
+    n <- n + 1
+  }
+  if (any(.twophase_pool(n, yield) < lo)) Inf else n
+}
+
+#' Size phase 1 to meet phase-2 issue floors with a probability guarantee
+#' @keywords internal
+#' @noRd
+.twophase_screening <- function(
+  level,
+  model,
+  lo,
+  has_min,
+  W,
+  yield,
+  N,
+  n1,
+  observed
+) {
+  if (is.null(level)) {
+    if (model != "binomial") {
+      stop("'screening_model' requires 'screening_assurance'", call. = FALSE)
+    }
+    return(NULL)
+  }
+  if (
+    !is.numeric(level) ||
+      length(level) != 1L ||
+      is.na(level) ||
+      level <= 0 ||
+      level >= 1
+  ) {
+    stop("'screening_assurance' must be a probability in (0, 1)", call. = FALSE)
+  }
+  if (!any(has_min) || !is.null(observed)) {
+    stop(
+      "'screening_assurance' requires phase-2 floors and a phase-1 sample yet to be screened",
+      call. = FALSE
+    )
+  }
+  target <- lo[has_min]
+  tail_limit <- (1 - level) / length(target)
+  if (model == "hypergeometric") {
+    counts <- N * W[has_min]
+    if (
+      !is.finite(N) ||
+        N != floor(N) ||
+        yield != 1 ||
+        any(
+          abs(counts - round(counts)) >
+            pmax(1e-8, 8 * .Machine$double.eps * counts)
+        )
+    ) {
+      stop(
+        "hypergeometric screening requires a finite whole 'N', whole stratum counts, and complete classification",
+        call. = FALSE
+      )
+    }
+    counts <- round(counts)
+    shortfall <- function(n) stats::phyper(target - 1, counts, N - counts, n)
+  } else {
+    probability <- yield * W[has_min]
+    shortfall <- function(n) stats::pbinom(target - 1, n, probability)
+  }
+  passes <- function(n) all(shortfall(n) <= tail_limit)
+  cap <- min(floor(N), 2^53)
+  if (!is.null(n1)) {
+    cap <- min(cap, floor(n1))
+  }
+  a <- 0
+  b <- min(cap, max(target))
+  while (b < cap && !passes(b)) {
+    b <- min(cap, 2 * b)
+  }
+  if (!passes(b)) {
+    stop(
+      "the phase-1 capacity cannot meet 'screening_assurance'",
+      call. = FALSE
+    )
+  }
+  while (b - a > 1) {
+    m <- a + floor((b - a) / 2)
+    if (passes(m)) b <- m else a <- m
+  }
+  list(n_min = b, probability = function(n) 1 - shortfall(n))
+}
+
+#' Response assurance conditional on phase-1 capacity
+#' @keywords internal
+#' @noRd
+.twophase_response_assurance <- function(
+  operational,
+  spec,
+  yield,
+  hi,
+  n_phase1,
+  N,
+  assurance,
+  phase1_cost,
+  fixed_cost,
+  budget
+) {
+  o <- operational
+  n1 <- o$n[["n_phase1"]]
+  need <- .assure_size(o$n_int * spec$r2, spec$r2, assurance)
+  proposed <- if (is.null(spec$classified)) {
+    .assure_size(n1 * yield, yield, assurance)
+  } else {
+    n1
+  }
+  available <- if (is.null(n_phase1)) min(N, proposed) else n1
+  pool <- spec$classified %||% .twophase_pool(available, yield * spec$W)
+  ceiling_pool <- spec$classified %||% .twophase_pool(N, yield * spec$W)
+  o$assured_phase1 <- proposed
+  o$pool <- pool
+  o$assured_capacity <- pmin(pool, hi)
+  o$assured <- ifelse(spec$pinned, pmax(pool, need), need)
+  o$assured_cost <- fixed_cost +
+    phase1_cost * proposed +
+    sum(spec$cost * o$assured)
+  o$assured_in_budget <- if (is.null(budget)) {
+    NA
+  } else {
+    o$assured_cost <= .budget_room(budget)
+  }
+
+  labels <- function(x) paste(sQuote(spec$stratum[x]), collapse = ", ")
+  beyond <- need > ceiling_pool
+  capped <- need > hi
+  short <- need > pool & !beyond & !capped
+  fixed_short <- !is.null(n_phase1) && proposed > n1
+  o$assured_feasible <- proposed <= N &&
+    !fixed_short &&
+    all(need <= o$assured_capacity)
+  if (proposed > N) {
+    .warn_assurance_beyond(proposed, N, "in phase 1")
+  } else if (any(beyond)) {
+    warning(
+      sprintf(
+        "the assured phase-2 issue exceeds what the stratum frame can classify in %s",
+        labels(beyond)
+      ),
+      call. = FALSE
+    )
+  } else if (any(capped)) {
+    warning(
+      sprintf(
+        "the assured phase-2 issue exceeds 'max_n_stratum' in %s",
+        labels(capped)
+      ),
+      call. = FALSE
+    )
+  } else if (any(short)) {
+    warning(
+      sprintf(
+        "the assured phase-2 issue exceeds the pool phase 1 supplies in %s, so the assurance level does not hold there unless phase 1 is enlarged",
+        labels(short)
+      ),
+      call. = FALSE
+    )
+  } else if (fixed_short) {
+    warning(
+      "the assured phase-1 issue exceeds the fixed 'n_phase1'",
+      call. = FALSE
+    )
+  }
+  o
+}
+
+#' Validate realized phase-1 stratum counts
+#' @keywords internal
+#' @noRd
+.twophase_classified <- function(n_classified, frame, stratum, n_phase1) {
+  x <- n_classified %||% frame[["n_classified"]]
+  if (is.null(x)) {
+    return(NULL)
+  }
+  if (
+    !is.numeric(x) ||
+      length(x) != length(stratum) ||
+      anyNA(x) ||
+      any(!is.finite(x) | x < 0 | x != floor(x))
+  ) {
+    stop(
+      "'n_classified' must give one nonnegative whole count per stratum",
+      call. = FALSE
+    )
+  }
+  x <- as.numeric(.align_stratum_vector(x, stratum, "n_classified"))
+  if (
+    is.null(n_phase1) ||
+      !is.numeric(n_phase1) ||
+      length(n_phase1) != 1L ||
+      !is.finite(n_phase1) ||
+      n_phase1 != floor(n_phase1) ||
+      n_phase1 < 1 ||
+      n_phase1 > 2^53
+  ) {
+    stop("'n_classified' requires a fixed whole 'n_phase1'", call. = FALSE)
+  }
+  total <- sum(x)
+  if (total <= 0 || total > n_phase1) {
+    stop(
+      "'n_classified' must sum to a positive count at most 'n_phase1'",
+      call. = FALSE
+    )
+  }
+  unname(x)
+}
+
+#' Refuse observed counts a finite population cannot hold
+#'
+#' With `N` finite, the counts sum to at most the eligible population
+#' `N * eligibility_rate`. A stratum may exceed `N * eligibility_rate *
+#' share`, since `share` is an expected share that phase 1 measures. The
+#' check compares rates, so a rate given as `k / N` holds exactly `k` units.
+#' @keywords internal
+#' @noRd
+.twophase_check_classified <- function(
+  n_classified,
+  spec,
+  N,
+  eligibility_rate
+) {
+  if (is.null(n_classified) || !is.finite(N)) {
+    return(invisible(NULL))
+  }
+  if (sum(n_classified) / N > eligibility_rate) {
+    stop(
+      "'n_classified' total exceeds the eligible population size ('N * eligibility_rate')",
+      call. = FALSE
+    )
+  }
+  invisible(NULL)
+}
+
+#' Variance terms when the classified phase-1 counts are known
+#' @keywords internal
+#' @noRd
+.twophase_observed_variance <- function(
+  spec,
+  n_classified,
+  N,
+  eligibility_rate,
+  var_pop
+) {
+  n_class <- sum(n_classified)
+  list(
+    phase1 = var_pop * max(eligibility_rate / n_class - 1 / N, 0),
+    fpc_phase2 = sum(spec$d2 * spec$W * spec$S^2) / n_class
+  )
+}
+
+#' @keywords internal
+#' @noRd
+.twophase_conditional_variance <- function(spec, d2_eff, n, fpc) {
+  on <- spec$W > 0 & spec$S > 0
+  max(0, sum(d2_eff[on] * (spec$W[on] * spec$S[on])^2 / n[on]) - fpc)
 }
 
 #' Validate and normalize the phase-2 stratum frame
@@ -893,13 +1511,30 @@ n_twophase.default <- function(
       call. = FALSE
     )
   }
-  if (!"N" %in% names(frame)) {
-    stop("'frame' must contain an 'N' column", call. = FALSE)
+  if ("N" %in% names(frame)) {
+    stop(
+      if ("share" %in% names(frame)) {
+        "'frame' must not carry an 'N' column beside 'share'. Give the population size in the 'N' argument"
+      } else {
+        "'frame' must contain a 'share' column summing to 1, not 'N'. Give the population size in the 'N' argument"
+      },
+      call. = FALSE
+    )
   }
-  N_h <- frame$N
-  if (!is.numeric(N_h) || anyNA(N_h) || any(!is.finite(N_h)) || any(N_h <= 0)) {
-    stop("'N' must contain positive finite values", call. = FALSE)
+  if (!"share" %in% names(frame)) {
+    stop("'frame' must contain a 'share' column", call. = FALSE)
   }
+  W <- frame$share
+  if (!is.numeric(W) || anyNA(W) || any(!is.finite(W)) || any(W <= 0)) {
+    stop("'share' must contain positive finite values", call. = FALSE)
+  }
+  if (abs(sum(W) - 1) > 1e-6) {
+    stop(
+      sprintf("'share' values must sum to 1, not %s", format(sum(W))),
+      call. = FALSE
+    )
+  }
+  W <- W / sum(W)
   has_sd <- "sd" %in% names(frame)
   has_var <- "var" %in% names(frame)
   has_p <- "p" %in% names(frame)
@@ -967,7 +1602,6 @@ n_twophase.default <- function(
     stop("the 'resp_rate' column must contain values in (0, 1]", call. = FALSE)
   }
   pinned <- .check_take_all(frame[["take_all"]], nrow(frame))
-  W <- N_h / sum(N_h)
 
   level_col <- if (has_mean) {
     m <- frame$mean
@@ -999,7 +1633,6 @@ n_twophase.default <- function(
   }
   list(
     stratum = .twophase_labels(frame),
-    N = N_h,
     W = W,
     S = S,
     cost = cost,
@@ -1007,6 +1640,7 @@ n_twophase.default <- function(
     r2 = r2,
     pinned = pinned,
     A = A,
+    mean_h = level_col,
     mu = if (is.null(mu)) NA_real_ else mu
   )
 }
@@ -1106,6 +1740,368 @@ n_twophase.default <- function(
   }
 }
 
+#' Continuous two-phase allocation with per-stratum phase-2 bounds
+#'
+#' Minimizes variance in budget mode or total cost in cv mode over the
+#' jointly convex set of `(n_phase1, n_2)` satisfying `min_h <= n_2h <= min(max_h, r1 W_h n_1)`.
+#' @keywords internal
+#' @noRd
+.twophase_solve_bounded <- function(
+  spec,
+  phase1_cost,
+  a_eff,
+  d2_eff,
+  r1_eff,
+  var_pop,
+  cv,
+  budget,
+  fixed_cost,
+  N,
+  n_phase1,
+  min_h,
+  max_h,
+  has_min,
+  screening_min = 1
+) {
+  W <- spec$W
+  cost <- spec$cost
+  term <- d2_eff * W^2 * spec$S^2
+  pinned <- spec$pinned
+  zero <- spec$S == 0 & !pinned
+  free_cost <- spec$S > 0 & !pinned & cost == 0
+  free <- spec$S > 0 & !pinned & cost > 0
+  H <- length(W)
+
+  zero_count <- function(n1) {
+    pmax(min_h[zero], pmin(1, max_h[zero], r1_eff * W[zero] * n1))
+  }
+
+  inner_budget <- function(n1) {
+    if (!is.finite(n1) || n1 <= 0) {
+      return(list(feasible = FALSE, obj = Inf))
+    }
+    pool <- spec$classified %||% (r1_eff * W * n1)
+    if (any(has_min & pool < min_h - 1e-8)) {
+      return(list(feasible = FALSE, obj = Inf))
+    }
+    L <- min_h
+    U <- pmax(L, pmin(max_h, pool))
+    n2 <- numeric(H)
+    n2[pinned] <- pool[pinned]
+    if (any(zero)) {
+      n2[zero] <- zero_count(n1)
+    }
+    n2[free_cost] <- U[free_cost]
+    c_fix <- fixed_cost +
+      phase1_cost * n1 +
+      sum(cost[pinned] * n2[pinned]) +
+      sum(cost[zero] * n2[zero])
+    B_free <- budget - c_fix
+    min_free <- sum(cost[free] * L[free])
+    if (
+      B_free < min_free - 1e-9 * max(1, budget) ||
+        (any(free & L == 0) && B_free <= min_free)
+    ) {
+      return(list(feasible = FALSE, obj = Inf))
+    }
+    if (any(free)) {
+      c_f <- cost[free]
+      t_f <- term[free]
+      max_free <- sum(c_f * U[free])
+      z_tot <- min(max(B_free, min_free), max_free)
+      z <- .rna_alloc(sqrt(t_f * c_f), z_tot, c_f * L[free], c_f * U[free])
+      n2[free] <- z / c_f
+    }
+    var_tot <- a_eff / n1 + sum(ifelse(term > 0, term / n2, 0))
+    list(
+      feasible = TRUE,
+      obj = var_tot,
+      n2 = n2,
+      cost = fixed_cost + phase1_cost * n1 + sum(cost * n2)
+    )
+  }
+
+  inner_cv <- function(n1, V_req) {
+    if (!is.finite(n1) || n1 <= 0) {
+      return(list(feasible = FALSE, obj = Inf))
+    }
+    pool <- spec$classified %||% (r1_eff * W * n1)
+    if (any(has_min & pool < min_h - 1e-8)) {
+      return(list(feasible = FALSE, obj = Inf))
+    }
+    L <- min_h
+    U <- pmax(L, pmin(max_h, pool))
+    n2 <- numeric(H)
+    n2[pinned] <- pool[pinned]
+    if (any(zero)) {
+      n2[zero] <- zero_count(n1)
+    }
+    n2[free_cost] <- U[free_cost]
+    V_fix <- a_eff /
+      n1 +
+      sum(ifelse(term[pinned] > 0, term[pinned] / n2[pinned], 0)) +
+      sum(term[free_cost] / n2[free_cost])
+    V_free <- V_req - V_fix
+    if (!any(free)) {
+      if (V_free < -1e-12 * max(1, V_req)) {
+        return(list(feasible = FALSE, obj = Inf))
+      }
+      return(list(
+        feasible = TRUE,
+        obj = fixed_cost + phase1_cost * n1 + sum(cost * n2),
+        n2 = n2
+      ))
+    }
+    t_f <- term[free]
+    c_f <- cost[free]
+    L_f <- L[free]
+    U_f <- U[free]
+    V_min_f <- sum(t_f / U_f)
+    if (V_free < V_min_f - 1e-12 * max(1, V_req)) {
+      return(list(feasible = FALSE, obj = Inf))
+    }
+    if (all(L_f > 0) && sum(t_f / L_f) <= V_free) {
+      n2[free] <- L_f
+    } else if (V_free <= V_min_f) {
+      n2[free] <- U_f
+    } else {
+      n2_at <- function(l) pmin(pmax(sqrt(exp(l) * t_f / c_f), L_f), U_f)
+      lam0 <- (sum(sqrt(t_f * c_f)) / V_free)^2
+      l_hi <- max(log(U_f^2 * c_f / t_f), log(lam0)) + 1
+      l_lo <- min(log(pmax(L_f, 1e-15)^2 * c_f / t_f), log(lam0)) - 1
+      while (sum(t_f / n2_at(l_lo)) < V_free && l_lo > -700) {
+        l_lo <- l_lo - 10
+      }
+      for (it in seq_len(100L)) {
+        mid <- 0.5 * (l_lo + l_hi)
+        if (sum(t_f / n2_at(mid)) > V_free) l_lo <- mid else l_hi <- mid
+      }
+      n2[free] <- n2_at(l_hi)
+    }
+    list(
+      feasible = TRUE,
+      obj = fixed_cost + phase1_cost * n1 + sum(cost * n2),
+      n2 = n2
+    )
+  }
+
+  opt_1d <- function(fn, lo, hi) {
+    best_n1 <- lo
+    best_val <- fn(lo)$obj
+    v_hi <- fn(hi)$obj
+    if (v_hi < best_val) {
+      best_n1 <- hi
+      best_val <- v_hi
+    }
+    if (hi - lo > 1e-10 * max(1, hi)) {
+      if (lo > 0 && hi / lo > 10) {
+        o1 <- stats::optimize(
+          function(u) fn(exp(u))$obj,
+          c(log(lo), log(hi)),
+          tol = 1e-10
+        )
+        c1 <- exp(o1$minimum)
+        if (o1$objective < best_val) {
+          best_n1 <- c1
+          best_val <- o1$objective
+        }
+        o2 <- stats::optimize(
+          function(m) fn(m)$obj,
+          c(max(lo, c1 * 0.5), min(hi, c1 * 2)),
+          tol = 1e-11 * max(1, c1)
+        )
+        if (o2$objective < best_val) {
+          best_n1 <- o2$minimum
+          best_val <- o2$objective
+        }
+      } else {
+        o <- stats::optimize(
+          function(m) fn(m)$obj,
+          c(lo, hi),
+          tol = 1e-11 * max(1, hi)
+        )
+        if (o$objective < best_val) {
+          best_n1 <- o$minimum
+          best_val <- o$objective
+        }
+      }
+    }
+    list(n1 = best_n1, res = fn(best_n1))
+  }
+
+  opt_pieces <- function(fn, lo, hi) {
+    cut <- 1 / (r1_eff * W[zero & min_h < 1])
+    cut <- sort(unique(c(lo, hi, cut[cut > lo & cut < hi])))
+    if (length(cut) == 1L) {
+      return(list(n1 = lo, res = fn(lo)))
+    }
+    fits <- lapply(seq_len(length(cut) - 1L), function(i) {
+      opt_1d(fn, cut[i], cut[i + 1L])
+    })
+    fits[[which.min(vapply(fits, function(x) x$res$obj, numeric(1)))]]
+  }
+
+  n1_floor <- max(screening_min, min_h[has_min] / (r1_eff * W[has_min]))
+
+  if (!is.null(budget)) {
+    if (!is.null(n_phase1)) {
+      res <- inner_budget(n_phase1)
+      if (!res$feasible) {
+        return(NULL)
+      }
+      n1 <- n_phase1
+      n2 <- res$n2
+    } else {
+      mand <- function(m) {
+        fixed_cost +
+          phase1_cost * m +
+          sum(cost[pinned] * r1_eff * W[pinned] * m) +
+          sum(cost[zero] * zero_count(m)) +
+          sum(cost[free] * min_h[free])
+      }
+      need_strict <- any(free & min_h == 0)
+      if (
+        (n1_floor > 0 && mand(n1_floor) > budget * (1 + 1e-9)) ||
+          (need_strict && mand(n1_floor) >= budget) ||
+          (n1_floor == 0 && mand(0) >= budget)
+      ) {
+        return(NULL)
+      }
+      hi_cap <- min(
+        N,
+        (budget - fixed_cost - sum(cost[free] * min_h[free])) / phase1_cost
+      )
+      if (!is.finite(hi_cap) || hi_cap <= 0 || hi_cap < n1_floor - 1e-9) {
+        return(NULL)
+      }
+      n1_hi <- if (mand(hi_cap) <= budget) {
+        hi_cap
+      } else {
+        stats::uniroot(
+          function(m) mand(m) - budget,
+          c(n1_floor, hi_cap),
+          tol = 1e-10
+        )$root
+      }
+      if (need_strict && mand(n1_hi) >= budget) {
+        n1_hi <- n1_hi * (1 - 1e-9)
+      }
+      n1_lo <- if (n1_floor > 0) n1_floor else max(1e-12, 1e-9 * n1_hi)
+      if (n1_hi <= n1_lo) {
+        n1 <- n1_lo
+        res <- inner_budget(n1)
+      } else {
+        out <- opt_pieces(inner_budget, n1_lo, n1_hi)
+        n1 <- out$n1
+        res <- out$res
+      }
+      if (!res$feasible) {
+        return(NULL)
+      }
+      n2 <- res$n2
+    }
+  } else {
+    V_req <- (cv * spec$mu)^2 + if (is.finite(N)) var_pop / N else 0
+    if (!is.null(n_phase1)) {
+      res <- inner_cv(n_phase1, V_req)
+      if (!res$feasible) {
+        stop(
+          "the target 'cv' is out of reach at this 'n_phase1' under the current stratum bounds",
+          call. = FALSE
+        )
+      }
+      n1 <- n_phase1
+      n2 <- res$n2
+    } else {
+      V_min <- function(m) {
+        pool <- r1_eff * W * m
+        U <- pmin(max_h, pool)
+        a_eff /
+          m +
+          sum(ifelse(term[pinned] > 0, term[pinned] / pool[pinned], 0)) +
+          sum(ifelse(term[!pinned] > 0, term[!pinned] / U[!pinned], 0))
+      }
+      if (is.infinite(N)) {
+        V_inf <- sum(ifelse(
+          term[!pinned] > 0 & is.finite(max_h[!pinned]),
+          term[!pinned] / max_h[!pinned],
+          0
+        ))
+        has_free_unbounded <- a_eff > 0 ||
+          any(term[pinned] > 0) ||
+          any(term[!pinned] > 0 & is.infinite(max_h[!pinned]))
+        if (
+          V_inf > V_req * (1 + 1e-12) ||
+            (has_free_unbounded && V_inf >= V_req * (1 - 1e-12))
+        ) {
+          stop(
+            "the target 'cv' is unattainable under 'max_n_stratum'",
+            call. = FALSE
+          )
+        }
+      } else if (V_min(N) > V_req * (1 + 1e-12)) {
+        stop(
+          "the target 'cv' is unattainable under 'max_n_stratum' and population size 'N'",
+          call. = FALSE
+        )
+      }
+      lo_start <- max(n1_floor, 1e-12)
+      if (V_min(lo_start) <= V_req) {
+        n1_lo <- lo_start
+      } else {
+        hi_try <- max(lo_start * 2, 1)
+        while (V_min(hi_try) > V_req) {
+          if (is.finite(N) && hi_try >= N) {
+            hi_try <- N
+            break
+          }
+          hi_try <- if (is.finite(N)) min(N, hi_try * 2) else hi_try * 2
+        }
+        if (V_min(hi_try) > V_req) {
+          n1_lo <- hi_try
+        } else {
+          n1_lo <- stats::uniroot(
+            function(m) V_min(m) - V_req,
+            c(lo_start, hi_try),
+            tol = 1e-12
+          )$root
+        }
+      }
+      probe <- if (is.finite(N)) {
+        min(N, max(n1_lo * 2, n1_lo + 1))
+      } else {
+        max(n1_lo * 2, n1_lo + 1)
+      }
+      probe_res <- inner_cv(probe, V_req)
+      n1_hi <- if (probe_res$feasible && is.finite(probe_res$obj)) {
+        min(N, (probe_res$obj - fixed_cost) / phase1_cost)
+      } else {
+        probe
+      }
+      n1_hi <- max(n1_lo, n1_hi)
+      if (n1_hi - n1_lo <= 1e-10 * max(1, n1_hi)) {
+        n1 <- n1_hi
+        res <- inner_cv(n1, V_req)
+      } else {
+        out <- opt_pieces(function(m) inner_cv(m, V_req), n1_lo, n1_hi)
+        n1 <- out$n1
+        res <- out$res
+      }
+      if (!res$feasible) {
+        stop(
+          "the target 'cv' is unattainable under the current stratum bounds",
+          call. = FALSE
+        )
+      }
+      n2 <- res$n2
+    }
+  }
+
+  nu <- ifelse(W > 0, n2 / (W * n1), 0)
+  pinned_out <- pinned | (abs(nu - r1_eff) <= 1e-9 * r1_eff)
+  list(n1 = n1, nu = nu, pinned = pinned_out)
+}
+
 #' Whole-unit field design
 #'
 #' Both respect the phase-2 pool, which is what stops either from reaching a
@@ -1127,23 +2123,59 @@ n_twophase.default <- function(
   mu,
   var_pop,
   target_cv = NULL,
-  n1_fixed = FALSE
+  n1_fixed = FALSE,
+  lo_i = rep(1, length(spec$W)),
+  hi_i = rep(Inf, length(spec$W)),
+  has_min = rep(FALSE, length(spec$W)),
+  screening_min = 1
 ) {
   W <- spec$W
   measured <- spec$S > 0
   # the strata the caller pinned take their whole pool at any phase-1 size
   pinned <- spec$pinned
-  # a stratum without variance takes one unit, its mean still to observe
+  # a stratum without variance takes one unit (or its floor), its mean still to observe
   zero <- !measured & !pinned
   needs <- measured | zero
+  lo_req <- ifelse(needs | (pinned & has_min), lo_i, 0)
+  yield <- nu_max * W
+  n1_min_bounds <- max(
+    screening_min,
+    .twophase_phase1_min(lo_i[has_min], yield[has_min])
+  )
+  pool_cap <- function(n1_int) {
+    pool <- spec$classified %||% .twophase_pool(n1_int, yield)
+    cap <- pmin(pool, hi_i)
+    cap[pinned] <- pool[pinned]
+    list(pool = pool, cap = cap)
+  }
   search <- NULL
   if (identical(mode, "budget")) {
     n1_int <- floor(min(n1, N))
-    cap <- floor(nu_max * W * n1_int)
-    n_int <- pmin(floor(nu * W * n1_int), cap)
-    n_int[pinned] <- cap[pinned]
-    n_int[zero] <- pmin(1, cap[zero])
+    if (!n1_fixed && n1_int < n1_min_bounds) {
+      n1_int <- min(floor(N), n1_min_bounds)
+    }
+    pc <- pool_cap(n1_int)
+    cap <- pc$cap
+    n_int <- pmin(pmax(floor(nu * W * n1_int), ifelse(has_min, lo_i, 0)), cap)
+    n_int[pinned] <- pc$pool[pinned]
+    n_int[zero] <- pmin(pmax(lo_i[zero], 1), cap[zero])
     spent <- fixed_cost + phase1_cost * n1_int + sum(spec$cost * n_int)
+    b_room <- .budget_room(budget)
+    # Trim excess above lower bounds if raising to floors overshot the budget.
+    while (spent > b_room) {
+      trim <- measured & !pinned & spec$cost > 0 & n_int > lo_i
+      if (!any(trim)) {
+        break
+      }
+      loss <- ifelse(
+        trim,
+        d2_eff * W^2 * spec$S^2 * (1 / (n_int - 1) - 1 / n_int) / spec$cost,
+        Inf
+      )
+      h <- which.min(loss)
+      n_int[h] <- n_int[h] - 1
+      spent <- spent - spec$cost[h]
+    }
     repeat {
       room <- n_int < cap &
         spec$cost > 0 &
@@ -1170,13 +2202,17 @@ n_twophase.default <- function(
       spent <- spent + spec$cost[h]
     }
     term <- d2_eff * W^2 * spec$S^2
-    held <- needs & n_int == 0
-    incumbent <- if (any(held)) {
+    held <- (needs & n_int == 0) | (has_min & n_int < lo_i)
+    incumbent <- if (any(held) || spent > b_room) {
       Inf
     } else {
       a_eff / n1_int + sum(term[measured] / n_int[measured])
     }
     room <- budget - fixed_cost
+    n1_hi_b <- floor(min(
+      N,
+      (room - sum(spec$cost[needs] * lo_i[needs])) / phase1_cost
+    ))
     found <- .twophase_search(
       "budget",
       term,
@@ -1188,10 +2224,14 @@ n_twophase.default <- function(
       budget = room,
       incumbent = incumbent,
       pinned = pinned,
+      lo = lo_i,
+      hi = hi_i,
+      lo_req = lo_req,
+      classified = spec$classified,
       n1_range = if (n1_fixed) {
         c(n1_int, n1_int)
       } else {
-        c(1, floor(min(N, (room - sum(spec$cost[needs])) / phase1_cost)))
+        c(n1_min_bounds, n1_hi_b)
       }
     )
     search <- found$search
@@ -1199,17 +2239,48 @@ n_twophase.default <- function(
     if (!is.null(found)) {
       n1_int <- found$n1
       n_int <- found$n_int
-      cap <- floor(nu_max * W * n1_int)
+      pc <- pool_cap(n1_int)
+      cap <- pc$cap
       spent <- fixed_cost + phase1_cost * n1_int + sum(spec$cost * n_int)
+    } else if (
+      any(has_min) &&
+        (spent > b_room || any(has_min & n_int < lo_i))
+    ) {
+      stop(
+        "the budget cannot fund 'min_n_stratum' in a whole-unit two-phase design",
+        call. = FALSE
+      )
     }
   } else {
-    n1_int <- ceiling(min(n1, N))
-    cap <- floor(nu_max * W * n1_int)
-    n_int <- pmin(ceiling(nu * W * n1_int), cap)
-    n_int[pinned] <- cap[pinned]
-    # Exactly one: the ceiling of an expected count of one can round past it.
-    n_int[zero] <- pmin(1, cap[zero])
+    n1_int <- min(ceiling(n1), floor(N))
+    if (!n1_fixed && n1_int < n1_min_bounds) {
+      n1_int <- min(floor(N), n1_min_bounds)
+    }
+    pc <- pool_cap(n1_int)
+    cap <- pc$cap
+    n_int <- pmin(pmax(ceiling(nu * W * n1_int), ifelse(has_min, lo_i, 0)), cap)
+    n_int[pinned] <- pc$pool[pinned]
+    # Exactly one (or the stratum floor): the ceiling of an expected count of one can round past it.
+    n_int[zero] <- pmin(pmax(lo_i[zero], 1), cap[zero])
     if (!is.null(target_cv)) {
+      if (!n1_fixed) {
+        required <- lo_req > 0
+        first <- .twophase_phase1_min(lo_req[required], yield[required])
+        if (first > floor(N) || !is.finite(first)) {
+          stop(
+            "the whole-unit design is short of the target: phase 1 cannot supply every required stratum",
+            call. = FALSE
+          )
+        }
+        if (n1_int < first) {
+          n1_int <- first
+          pc <- pool_cap(n1_int)
+          cap <- pc$cap
+          n_int <- pmin(pmax(ceiling(nu * W * n1_int), lo_req), cap)
+          n_int[pinned] <- pc$pool[pinned]
+          n_int[zero] <- lo_i[zero]
+        }
+      }
       term <- d2_eff * W^2 * spec$S^2
       cv_at <- function(n1_int, n_int) {
         contrib <- ifelse(
@@ -1219,9 +2290,33 @@ n_twophase.default <- function(
         )
         .twophase_cv(n1_int, a_eff + sum(contrib), mu, N, var_pop)
       }
+      if (!n1_fixed && cv_at(n1_int, cap) > target_cv * (1 + 1e-12)) {
+        low <- n1_int
+        high <- min(floor(N), 2^53)
+        if (cv_at(high, pool_cap(high)$cap) > target_cv * (1 + 1e-12)) {
+          stop(
+            "the whole-unit design is short of the target under the phase-2 bounds",
+            call. = FALSE
+          )
+        }
+        while (high - low > 1) {
+          middle <- low + floor((high - low) / 2)
+          if (cv_at(middle, pool_cap(middle)$cap) > target_cv * (1 + 1e-12)) {
+            low <- middle
+          } else {
+            high <- middle
+          }
+        }
+        n1_int <- high
+        pc <- pool_cap(n1_int)
+        cap <- pc$cap
+        n_int <- pmin(pmax(n_int, lo_req), cap)
+        n_int[pinned] <- pc$pool[pinned]
+      }
       repeat {
         now <- cv_at(n1_int, n_int)
-        if (is.finite(now) && now <= target_cv) {
+        floors_ok <- all(!has_min | n_int >= lo_i)
+        if (floors_ok && is.finite(now) && now <= target_cv * (1 + 1e-12)) {
           break
         }
         room <- measured & !pinned & n_int < cap
@@ -1231,7 +2326,7 @@ n_twophase.default <- function(
           -Inf
         )
         score <- gain / pmax(spec$cost, .Machine$double.eps)
-        grow_n1 <- !n1_fixed && n1_int < N
+        grow_n1 <- !n1_fixed && n1_int < min(floor(N), 2^53)
         n1_score <- if (grow_n1) {
           a_eff *
             (1 / n1_int - 1 / (n1_int + 1)) /
@@ -1249,32 +2344,40 @@ n_twophase.default <- function(
             call. = FALSE
           )
         }
-        if (any(room) && max(score) >= n1_score) {
+        if (floors_ok && any(room) && max(score) >= n1_score) {
           h <- which.max(score)
           n_int[h] <- n_int[h] + 1
         } else {
           n1_int <- n1_int + 1
-          cap <- floor(nu_max * W * n1_int)
-          n_int[pinned] <- cap[pinned]
-          n_int[zero] <- pmin(1, cap[zero])
+          pc <- pool_cap(n1_int)
+          cap <- pc$cap
+          n_int[pinned] <- pc$pool[pinned]
+          n_int[zero] <- pmin(pmax(lo_i[zero], 1), cap[zero])
+          bump <- has_min & !pinned & n_int < lo_i & cap >= lo_i
+          n_int[bump] <- lo_i[bump]
         }
       }
       target <- (target_cv * mu)^2 + if (is.finite(N)) var_pop / N else 0
       incumbent <- phase1_cost * n1_int + sum(spec$cost * n_int)
       # However large phase 1 is, phase 2 costs at least its continuous
       # least cost at the full target, so phase 1 is bounded above.
-      on <- term > 0
+      on <- term > 0 & !pinned
       tail <- if (any(on)) {
         .twophase_cost_bound(
           term[on],
           spec$cost[on],
           target,
-          matrix(.Machine$double.xmax, 1L, sum(on))
+          matrix(
+            pmin(hi_i[on], .Machine$double.xmax),
+            1L,
+            sum(on)
+          ),
+          lo = lo_i[on]
         )
       } else {
         0
       }
-      tail <- tail + sum(spec$cost[zero])
+      tail <- tail + sum(spec$cost[zero] * lo_i[zero])
       found <- .twophase_search(
         "cv",
         term,
@@ -1286,10 +2389,14 @@ n_twophase.default <- function(
         target = target,
         incumbent = incumbent,
         pinned = pinned,
+        lo = lo_i,
+        hi = hi_i,
+        lo_req = lo_req,
+        classified = spec$classified,
         n1_range = if (n1_fixed) {
           c(n1_int, n1_int)
         } else {
-          c(1, floor(min(N, (incumbent - tail) / phase1_cost)))
+          c(n1_min_bounds, floor(min(N, (incumbent - tail) / phase1_cost)))
         }
       )
       search <- found$search
@@ -1324,12 +2431,19 @@ n_twophase.default <- function(
     ifelse(needs, Inf, 0)
   )
   var_unit <- a_eff + sum(contrib)
+  status <- if (
+    any(starved) || (mode == "budget" && spent > .budget_room(budget))
+  ) {
+    if (identical(search$status, "limit")) "limit" else "infeasible"
+  } else {
+    search$status %||% "optimal"
+  }
   list(
     n = c(n_phase1 = n1_int, n_phase2 = sum(n_int)),
     n_int = n_int,
     cost = spent,
     cv = .twophase_cv(n1_int, var_unit, mu, N, var_pop),
-    status = search$status %||% "optimal",
+    status = status,
     search = search
   )
 }
@@ -1353,267 +2467,315 @@ n_twophase.default <- function(
   incumbent,
   n1_range,
   max_solves = 2000L,
-  chunk = 512L,
-  pinned = rep(FALSE, length(term))
+  pinned = rep(FALSE, length(term)),
+  lo = rep(1, length(term)),
+  hi = rep(Inf, length(term)),
+  lo_req = ifelse(term > 0 | !pinned, 1, 0),
+  classified = NULL
 ) {
   on <- term > 0 & !pinned
   t_on <- term[on]
   c_on <- cost[on]
-  W_on <- W[on]
+  lo_on <- lo[on]
+  hi_on <- hi[on]
   H <- length(term)
-  # A stratum without variance takes one unit at any phase-1 size that gives
-  # it a pool, so its cost is a constant of every candidate.
+  # A stratum without variance takes one unit (or its floor) at any phase-1
+  # size that gives it a pool, so its cost is a constant of every candidate.
   zero <- term == 0 & !pinned
-  z_cost <- sum(cost[zero])
-  # A pinned stratum takes its whole pool at every phase-1 size, so its cost
-  # and variance are known exactly per candidate and join the phase-1 terms.
-  t_pin <- term[pinned]
-  c_pin <- cost[pinned]
-  W_pin <- W[pinned]
-  pin_at <- function(n1s) {
-    cap <- floor(outer(n1s, nu_max * W_pin))
-    tm <- matrix(t_pin, nrow(cap), length(t_pin), byrow = TRUE)
-    list(
-      cap = cap,
-      cost = as.vector(cap %*% c_pin) + z_cost,
-      var = rowSums(ifelse(tm > 0, tm / cap, 0))
-    )
+  z_cost <- sum(cost[zero] * lo[zero])
+  # Over an interval, cost is read at its left end and variance and capacity
+  # at its right end, a relaxation every design in it satisfies.
+  pool_at <- function(n1, on) {
+    if (is.null(classified)) {
+      return(.twophase_pool(outer(n1, nu_max * W[on]), 1))
+    }
+    matrix(classified[on], length(n1), sum(on), byrow = TRUE)
   }
-  n1_lo <- max(n1_range[1L], ceiling(1 / (nu_max * W[term > 0 | zero]) - 1e-9))
-  n1_hi <- n1_range[2L]
-  # A node limit inside a solve leaves no valid bound, so none is reported.
-  record <- function() {
-    stopped <- is.finite(open_bound) || node_limit
-    list(
-      status = if (stopped) "limit" else "optimal",
-      solves = solves,
-      max_solves = max_solves,
-      limit = c(if (is.finite(open_bound)) "solves", if (node_limit) "nodes"),
-      bound = if (is.finite(open_bound) && !node_limit) {
-        open_bound
-      } else {
-        NA_real_
-      },
-      gap = if (is.finite(open_bound) && !node_limit && is.finite(best)) {
-        max(0, (best - open_bound) / max(abs(best), .Machine$double.eps))
-      } else {
-        NA_real_
-      }
-    )
+  pin_pool <- function(n1) pool_at(n1, pinned)
+  pin_cost <- function(n1) as.vector(pin_pool(n1) %*% cost[pinned]) + z_cost
+  pin_var <- function(n1) {
+    pool <- pin_pool(n1)
+    tp <- matrix(term[pinned], nrow(pool), ncol(pool), byrow = TRUE)
+    rowSums(ifelse(tp == 0, 0, tp / pool))
   }
-  open_bound <- Inf
-  node_limit <- FALSE
-  solves <- 0L
+  cap_at <- function(n1) {
+    pool <- pool_at(n1, on)
+    pmin(pool, matrix(hi_on, nrow(pool), ncol(pool), byrow = TRUE))
+  }
+  required <- lo_req > 0
+  n1_lo <- n1_range[1L]
+  if (is.null(classified)) {
+    n1_lo <- max(
+      n1_lo,
+      .twophase_phase1_min(lo_req[required], nu_max * W[required])
+    )
+  } else if (any(classified < lo_req)) {
+    n1_lo <- Inf
+  }
+  n1_hi <- min(n1_range[2L], 2^53)
   best <- incumbent
-  if (!is.finite(n1_hi) || n1_hi < n1_lo) {
-    return(list(found = NULL, search = record()))
-  }
-  bound_at <- function(n1s) {
-    pin <- pin_at(n1s)
+  out <- NULL
+  solves <- 0L
+  open_bound <- Inf
+  node_bound <- Inf
+
+  bound_at <- function(left, right) {
+    if (a_eff > 0) {
+      # Relax only the link between phase-1 size and phase-2 capacity.
+      # Keeping phase 1 in the box problem couples its cost and variance.
+      cap <- cbind(right, cap_at(right))
+      lower <- cbind(
+        left,
+        matrix(lo_on, length(left), length(lo_on), byrow = TRUE)
+      )
+      if (mode == "cv") {
+        return(
+          pin_cost(left) +
+            .twophase_cost_bound(
+              c(a_eff, t_on),
+              c(phase1_cost, c_on),
+              target - pin_var(right),
+              cap,
+              lower
+            )
+        )
+      }
+      return(
+        pin_var(right) +
+          .twophase_var_bound(
+            c(a_eff, t_on),
+            c(phase1_cost, c_on),
+            budget - pin_cost(left),
+            cap,
+            lower
+          )
+      )
+    }
+    fixed_cost <- phase1_cost * left + pin_cost(left)
+    fixed_var <- a_eff / right + pin_var(right)
     if (mode == "cv") {
-      room <- target - a_eff / n1s - pin$var
+      room <- target - fixed_var
       rest <- if (any(on)) {
-        .twophase_cost_bound(t_on, c_on, room, floor(outer(n1s, nu_max * W_on)))
+        .twophase_cost_bound(t_on, c_on, room, cap_at(right), lo = lo_on)
       } else {
         ifelse(room >= 0, 0, Inf)
       }
-      phase1_cost * n1s + pin$cost + rest
+      fixed_cost + rest
     } else {
-      left <- budget - phase1_cost * n1s - pin$cost
+      room <- budget - fixed_cost
       rest <- if (any(on)) {
-        .twophase_var_bound(t_on, c_on, left, floor(outer(n1s, nu_max * W_on)))
+        .twophase_var_bound(t_on, c_on, room, cap_at(right), lo = lo_on)
       } else {
-        ifelse(left >= 0, 0, Inf)
+        ifelse(room >= -.budget_slack(budget), 0, Inf)
       }
-      a_eff / n1s + pin$var + rest
+      fixed_var + rest
     }
   }
-  out <- NULL
   improves <- function(value) {
-    if (!is.finite(best)) {
-      return(is.finite(value))
-    }
-    ## Relative, since a variance can sit far below 1 at any scale.
-    value < best - 1e-9 * abs(best)
+    is.finite(value) && (!is.finite(best) || value < best - 1e-9 * abs(best))
   }
-  # Solve the candidates of one block in order of their bound, and report
-  # whether any bound in it could still beat the best design.
-  scan <- function(n1s) {
-    bound <- bound_at(n1s)
-    for (i in order(bound)) {
-      if (!is.finite(bound[i]) || !improves(bound[i])) {
-        break
-      }
-      if (solves >= max_solves) {
-        open_bound <<- min(open_bound, bound[i])
-        break
-      }
-      solves <<- solves + 1L
-      n1 <- n1s[i]
-      pin <- pin_at(n1)
-      cap_i <- floor(nu_max * W_on * n1)
-      r <- if (mode == "cv") {
-        .twophase_inner(t_on, c_on, cap_i, room = target - a_eff / n1 - pin$var)
-      } else {
-        .twophase_inner(
-          t_on,
-          c_on,
-          cap_i,
-          budget = budget - phase1_cost * n1 - pin$cost
-        )
-      }
-      if (identical(r$status, "limit")) {
-        node_limit <<- TRUE
-      }
-      x <- r$x
-      if (is.null(x)) {
+  solve_at <- function(n1, lower) {
+    solves <<- solves + 1L
+    cap <- as.numeric(cap_at(n1))
+    fixed_cost <- phase1_cost * n1 + pin_cost(n1)
+    fixed_var <- a_eff / n1 + pin_var(n1)
+    r <- if (mode == "cv") {
+      .twophase_inner(t_on, c_on, cap, room = target - fixed_var, lo = lo_on)
+    } else {
+      .twophase_inner(t_on, c_on, cap, budget = budget - fixed_cost, lo = lo_on)
+    }
+    if (identical(r$status, "limit")) {
+      node_bound <<- min(node_bound, lower)
+    }
+    if (is.null(r$x)) {
+      return(invisible(NULL))
+    }
+    cost_at <- fixed_cost + sum(c_on * r$x)
+    var_at <- fixed_var + sum(t_on / r$x)
+    valid <- if (mode == "cv") {
+      var_at <= target * (1 + 1e-12)
+    } else {
+      cost_at <= .budget_room(budget)
+    }
+    value <- if (mode == "cv") cost_at else var_at
+    if (valid && improves(value)) {
+      n_int <- numeric(H)
+      n_int[on] <- r$x
+      n_int[pinned] <- pin_pool(n1)
+      n_int[zero] <- lo[zero]
+      best <<- value
+      out <<- list(n1 = n1, n_int = n_int)
+    }
+    invisible(NULL)
+  }
+
+  if (is.finite(n1_lo) && is.finite(n1_hi) && n1_lo <= n1_hi) {
+    # Explore the better bound first, keeping the other interval on the stack.
+    # An interval can leave the stack only by pruning, splitting, or solving.
+    left <- n1_lo
+    right <- n1_hi
+    bounds <- bound_at(left, right)
+    while (length(bounds) > 0L) {
+      i <- length(bounds)
+      lower <- bounds[i]
+      l <- left[i]
+      r <- right[i]
+      left <- left[-i]
+      right <- right[-i]
+      bounds <- bounds[-i]
+      if (!improves(lower)) {
         next
       }
-      value <- if (mode == "cv") {
-        phase1_cost * n1 + pin$cost + sum(c_on * x)
+      if (solves >= max_solves) {
+        open_bound <- min(lower, bounds)
+        break
+      }
+      if (l == r) {
+        solve_at(l, lower)
       } else {
-        a_eff / n1 + pin$var + sum(t_on / x)
+        mid <- l + floor((r - l) / 2)
+        child_left <- c(l, mid + 1)
+        child_right <- c(mid, r)
+        child_bound <- pmax(lower, bound_at(child_left, child_right))
+        order <- order(child_bound, decreasing = TRUE)
+        left <- c(left, child_left[order])
+        right <- c(right, child_right[order])
+        bounds <- c(bounds, child_bound[order])
       }
-      if (improves(value)) {
-        best <<- value
-        n_int <- numeric(H)
-        n_int[on] <- x
-        n_int[pinned] <- pin$cap
-        n_int[zero] <- 1
-        out <<- list(n1 = n1, n_int = n_int)
-      }
-    }
-    any(is.finite(bound) & improves(bound))
-  }
-  # The bound falls then rises in n1, but whole caps add small steps. Widen in
-  # blocks and stop only when a whole block is beaten.
-  grid <- unique(round(exp(seq(log(n1_lo), log(n1_hi), length.out = 200L))))
-  grid_bound <- bound_at(grid)
-  if (!any(is.finite(grid_bound))) {
-    grid <- seq.int(n1_lo, min(n1_hi, n1_lo + chunk - 1L))
-    grid_bound <- bound_at(grid)
-    if (!any(is.finite(grid_bound))) {
-      return(list(found = NULL, search = record()))
     }
   }
-  center <- grid[which.min(grid_bound)]
-  up <- center
-  while (up <= n1_hi) {
-    block <- seq.int(up, min(n1_hi, up + chunk - 1L))
-    if (!scan(block) && up > center) {
-      break
+  bound <- min(open_bound, node_bound)
+  limited <- is.finite(bound)
+  search <- list(
+    status = if (limited) {
+      "limit"
+    } else if (is.finite(best)) {
+      "optimal"
+    } else {
+      "infeasible"
+    },
+    solves = solves,
+    max_solves = max_solves,
+    limit = c(
+      if (is.finite(open_bound)) "solves",
+      if (is.finite(node_bound)) "nodes"
+    ),
+    bound = if (limited) bound else NA_real_,
+    gap = if (limited && is.finite(best)) {
+      max(0, (best - bound) / max(abs(best), .Machine$double.eps))
+    } else {
+      NA_real_
     }
-    up <- up + chunk
-  }
-  down <- center - 1
-  while (down >= n1_lo) {
-    block <- seq.int(max(n1_lo, down - chunk + 1L), down)
-    if (!scan(block)) {
-      break
-    }
-    down <- down - chunk
-  }
-  list(found = out, search = record())
+  )
+  list(found = out, search = search)
 }
 
-#' Log-multiplier bracket for the bound bisections, one per candidate row
+#' Lower bounds for phase-2 cost or variance over a box
 #'
-#' A stratum moves from size 1 to its cap as the multiplier crosses the range
-#' its two arguments give in logs, so the union over strata, widened by one,
-#' holds the root at any scale of the variance and cost inputs. Rows with no
-#' finite range fall back to `[-80, 80]`.
+#' Evaluate the Lagrangian at a nonnegative multiplier. The minimizer over
+#' the box is a clipped square root, so a valid lower bound does not depend
+#' on solving for the multiplier exactly.
 #' @keywords internal
 #' @noRd
-.twophase_log_bracket <- function(l_lo, l_hi) {
-  lo <- apply(ifelse(is.finite(l_lo), l_lo, Inf), 1L, min) - 1
-  hi <- apply(ifelse(is.finite(l_hi), l_hi, -Inf), 1L, max) + 1
-  bad <- !is.finite(lo) | !is.finite(hi) | lo >= hi
-  lo[bad] <- -80
-  hi[bad] <- 80
-  list(lo = lo, hi = hi)
-}
-
-#' Continuous least phase-2 cost at each candidate, `Inf` where infeasible
-#'
-#' Least `sum(cost * n)` with `sum(term / n) <= room` and `1 <= n <= cap`,
-#' one row of `cap` per candidate, found by bisection on the multiplier for
-#' every candidate at once.
-#' @keywords internal
-#' @noRd
-.twophase_cost_bound <- function(term, cost, room, cap) {
-  K <- nrow(cap)
-  tm <- matrix(term, K, length(term), byrow = TRUE)
-  cm <- matrix(pmax(cost, 1e-300), K, length(cost), byrow = TRUE)
-  out <- rep(Inf, K)
-  feasible <- room > 0 &
-    apply(cap, 1L, min) >= 1 &
-    rowSums(tm / pmax(cap, 1)) <= room * (1 + 1e-12)
-  easy <- feasible & rowSums(tm) <= room
-  out[easy] <- sum(cost)
-  k <- which(feasible & !easy)
-  if (length(k) > 0L) {
-    size <- function(l) {
-      pmin(
-        pmax(sqrt(exp(l) * tm[k, , drop = FALSE] / cm[k, , drop = FALSE]), 1),
-        cap[k, , drop = FALSE]
-      )
+.twophase_bound <- function(term, cost, room, cap, lo, mode) {
+  out <- rep(Inf, nrow(cap))
+  lower <- if (is.matrix(lo)) {
+    lo
+  } else {
+    matrix(lo, nrow(cap), ncol(cap), byrow = TRUE)
+  }
+  ok <- which(rowSums(cap < lower) == 0L)
+  if (length(ok) == 0L) {
+    return(out)
+  }
+  paid <- cost > 0
+  free_var <- rowSums(sweep(
+    1 / cap[ok, !paid, drop = FALSE],
+    2L,
+    term[!paid],
+    "*"
+  ))
+  cap <- cap[ok, paid, drop = FALSE]
+  lmat <- lower[ok, paid, drop = FALSE]
+  term <- term[paid]
+  cost <- cost[paid]
+  cv_mode <- mode == "cv"
+  room <- room[ok] - if (cv_mode) free_var else 0
+  fixed_obj <- if (cv_mode) rep(0, length(ok)) else free_var
+  if (length(cost) == 0L) {
+    out[ok] <- ifelse(room >= 0, fixed_obj, Inf)
+    return(out)
+  }
+  rows <- length(ok)
+  tmat <- matrix(term, rows, length(term), byrow = TRUE)
+  cmat <- matrix(cost, rows, length(cost), byrow = TRUE)
+  objective <- if (cv_mode) {
+    function(x) rowSums(cmat * x)
+  } else {
+    function(x) rowSums(tmat / x)
+  }
+  constraint <- if (cv_mode) {
+    function(x) rowSums(tmat / x)
+  } else {
+    function(x) rowSums(cmat * x)
+  }
+  least <- constraint(if (cv_mode) cap else lmat)
+  feasible <- least <= room + 1e-12 * abs(least)
+  easy <- feasible & constraint(if (cv_mode) lmat else cap) <= room
+  out[ok[easy]] <- fixed_obj[easy] + objective(if (cv_mode) lmat else cap)[easy]
+  work <- feasible & !easy
+  if (any(work)) {
+    ratio <- log(tmat) - log(cmat)
+    base <- if (cv_mode) 2 * log(lmat) - ratio else ratio - 2 * log(cap)
+    top <- if (cv_mode) 2 * log(cap) - ratio else ratio - 2 * log(lmat)
+    lower <- apply(base, 1L, min) - 1
+    upper <- apply(top, 1L, max) + 1
+    size <- function(log_multiplier) {
+      exponent <- ratio + if (cv_mode) log_multiplier else -log_multiplier
+      pmin(pmax(exp(exponent / 2), lmat), cap)
     }
-    lt <- log(tm[k, , drop = FALSE]) - log(cm[k, , drop = FALSE])
-    br <- .twophase_log_bracket(-lt, 2 * log(cap[k, , drop = FALSE]) - lt)
-    lo <- br$lo
-    hi <- br$hi
-    for (it in seq_len(80L)) {
-      mid <- (lo + hi) / 2
-      over <- rowSums(tm[k, , drop = FALSE] / size(mid)) > room[k]
-      lo <- ifelse(over, mid, lo)
-      hi <- ifelse(over, hi, mid)
+    for (i in seq_len(32L)) {
+      mid <- (lower + upper) / 2
+      over <- constraint(size(mid)) > room
+      lower <- ifelse(over, mid, lower)
+      upper <- ifelse(over, upper, mid)
     }
-    out[k] <- rowSums(cm[k, , drop = FALSE] * size(hi))
+    x <- size(lower)
+    obj <- objective(x) + fixed_obj
+    load <- constraint(x)
+    multiplier <- exp(lower)
+    dual <- obj + multiplier * (load - room)
+    slack <- 1e-12 * (abs(obj) + multiplier * (abs(load) + abs(room)))
+    value <- dual - slack
+    # Zero is also a lower bound when the multiplier exceeds numeric range.
+    value[!is.finite(value)] <- 0
+    out[ok[work]] <- pmax(0, value[work])
   }
   out
 }
 
-#' Continuous least phase-2 variance at each candidate, `Inf` where
-#' infeasible
-#'
-#' Least `sum(term / n)` with `sum(cost * n) <= left` and `1 <= n <= cap`.
 #' @keywords internal
 #' @noRd
-.twophase_var_bound <- function(term, cost, left, cap) {
-  K <- nrow(cap)
-  tm <- matrix(term, K, length(term), byrow = TRUE)
-  cm <- matrix(cost, K, length(cost), byrow = TRUE)
-  out <- rep(Inf, K)
-  feasible <- apply(cap, 1L, min) >= 1 & left >= sum(cost) - 1e-9
-  full <- feasible & rowSums(cm * cap) <= left
-  out[full] <- rowSums(tm[full, , drop = FALSE] / cap[full, , drop = FALSE])
-  k <- which(feasible & !full)
-  if (length(k) > 0L) {
-    size <- function(l) {
-      pmin(
-        pmax(
-          sqrt(
-            tm[k, , drop = FALSE] /
-              (exp(l) * pmax(cm[k, , drop = FALSE], 1e-300))
-          ),
-          1
-        ),
-        cap[k, , drop = FALSE]
-      )
-    }
-    lt <- log(tm[k, , drop = FALSE]) - log(pmax(cm[k, , drop = FALSE], 1e-300))
-    br <- .twophase_log_bracket(lt - 2 * log(cap[k, , drop = FALSE]), lt)
-    lo <- br$lo
-    hi <- br$hi
-    for (it in seq_len(80L)) {
-      mid <- (lo + hi) / 2
-      over <- rowSums(cm[k, , drop = FALSE] * size(mid)) > left[k]
-      lo <- ifelse(over, mid, lo)
-      hi <- ifelse(over, hi, mid)
-    }
-    out[k] <- rowSums(tm[k, , drop = FALSE] / size(hi))
-  }
-  out
+.twophase_cost_bound <- function(
+  term,
+  cost,
+  room,
+  cap,
+  lo = rep(1, length(term))
+) {
+  .twophase_bound(term, cost, room, cap, lo, "cv")
+}
+
+#' @keywords internal
+#' @noRd
+.twophase_var_bound <- function(
+  term,
+  cost,
+  left,
+  cap,
+  lo = rep(1, length(term))
+) {
+  .twophase_bound(term, cost, left, cap, lo, "budget")
 }
 
 #' Exact whole phase-2 sizes at one phase-1 size, or `NULL`
@@ -1624,9 +2786,16 @@ n_twophase.default <- function(
 #' exact search, `"limit"` when its node limit stopped it.
 #' @keywords internal
 #' @noRd
-.twophase_inner <- function(term, cost, cap, room = NULL, budget = NULL) {
+.twophase_inner <- function(
+  term,
+  cost,
+  cap,
+  room = NULL,
+  budget = NULL,
+  lo = rep(1, length(term))
+) {
   none <- list(x = NULL, status = "infeasible")
-  if (any(cap < 1)) {
+  if (any(cap < lo)) {
     return(none)
   }
   free <- cost <= 0
@@ -1634,9 +2803,10 @@ n_twophase.default <- function(
   x[free] <- cap[free]
   t <- term[!free]
   c <- cost[!free]
+  lo_c <- lo[!free]
   hi <- cap[!free]
   if (length(t) == 0L) {
-    feasible <- is.null(room) || sum(term / x) <= room
+    feasible <- if (is.null(room)) budget >= 0 else sum(term / x) <= room
     return(if (feasible) list(x = x, status = "optimal") else none)
   }
   if (!is.null(room)) {
@@ -1649,24 +2819,25 @@ n_twophase.default <- function(
       0,
       0,
       t / room * .whole_target_scale(),
-      rep(1, length(t)),
+      lo_c,
       hi
     )
     r <- .whole_search(q, grain = .menu_grain(c), max_nodes = 5000L)
   } else {
-    if (budget < sum(c) * (1 - 1e-9)) {
+    min_cost <- sum(c * lo_c)
+    if (budget < min_cost * (1 - 1e-9)) {
       return(none)
     }
-    room <- .budget_room(budget, sum(c))
+    room <- .budget_room(budget, min_cost)
     q <- .whole_problem(
       0,
       t,
       .whole_budget_load(c, room),
       0,
-      rep(1, length(t)),
+      lo_c,
       hi
     )
-    r <- .whole_search(q, start = rep(1, length(t)), max_nodes = 5000L)
+    r <- .whole_search(q, start = lo_c, max_nodes = 5000L)
   }
   if (is.null(r$x)) {
     none$status <- r$status
@@ -1786,7 +2957,8 @@ n_twophase.default <- function(
 #'
 #' @param frame For the default method: the phase-2 stratum frame described
 #'   in [n_twophase()], with an extra `nu` column giving the subsampling
-#'   fraction actually used in each stratum. For `svyplan_twophase`
+#'   fraction actually used in each stratum, unless `n` gives the issue.
+#'   For `svyplan_twophase`
 #'   objects: a result from [n_twophase()].
 #' @param ... For a [n_twophase()] result, named arguments of the default
 #'   method that replace the fit's own, such as `n_phase1` to read the
@@ -1794,6 +2966,14 @@ n_twophase.default <- function(
 #' @param n_phase1 Phase-1 sample size, counted as units issued. `nu` is a
 #'   share of that same base, so with phase-1 nonresponse the largest
 #'   usable `nu` is `r_1 = resp_rate * eligibility_rate` rather than 1.
+#' @param n Optional phase-2 issue per stratum, in frame order or named by
+#'   `frame$stratum` (every stratum once), used in place of the `nu`
+#'   column. Zero is allowed for a stratum phase 1 left empty.
+#' @param min_n_stratum,max_n_stratum,n_classified As in [n_twophase()].
+#'   The issue is assessed whatever the bounds, and
+#'   `detail$.within_bounds` reports whether each stratum meets them, a
+#'   `take_all` stratum its whole pool. Issue above an observed pool is
+#'   refused.
 #' @param phase1_cost,between,mu,N,phase1_deff,resp_rate,eligibility_rate,fixed_cost,plan As
 #'   in [n_twophase()]. The per-stratum phase-2 design effect and response
 #'   rate travel in the frame's `deff` and `resp_rate` columns, as they do
@@ -1807,7 +2987,8 @@ n_twophase.default <- function(
 #' @return A `svyplan_prec` object with `type = "twophase"`, carrying
 #'   `$se`, `$moe`, `$rmoe`, `$cv`, and the per-stratum table in `$detail`.
 #'   `$moe` is the `alpha`-level half-width `z * $se`, and `$rmoe` states it
-#'   as a fraction of the population mean the design estimates.
+#'   as a fraction of the population mean the design estimates. With
+#'   `n_classified`, `$variance` holds the phase-1 and phase-2 terms.
 #'
 #'   The print shows both phase sizes as evaluated. A fit is read back at
 #'   its continuous optimum, as the print says, so `$cv` is the fit's
@@ -1824,7 +3005,7 @@ n_twophase.default <- function(
 #' @examples
 #' frame <- data.frame(
 #'   stratum   = c("A", "B"),
-#'   N         = c(6000, 4000),
+#'   share     = c(0.6, 0.4),
 #'   sd        = c(12, 25),
 #'   mean      = c(40, 70),
 #'   unit_cost = c(2, 5),
@@ -1843,7 +3024,7 @@ n_twophase.default <- function(
 #'
 #' # Ten units in two strata of five, all of the phase-1 sample measured:
 #' # an SRS of 4, whose variance S2 * (1/4 - 1/10) needs the exact 'between'
-#' small <- data.frame(N = c(5, 5), sd = c(2, 2), mean = c(10, 20),
+#' small <- data.frame(share = c(0.5, 0.5), sd = c(2, 2), mean = c(10, 20),
 #'                     nu = c(1, 1))
 #' S2 <- (sum(4 * small$sd^2) + sum(5 * (small$mean - 15)^2)) / 9
 #' prec_twophase(small, n_phase1 = 4, N = 10)$se^2
@@ -1866,6 +3047,7 @@ prec_twophase.default <- function(
   frame,
   ...,
   n_phase1,
+  n = NULL,
   phase1_cost = 1,
   between = NULL,
   mu = NULL,
@@ -1875,9 +3057,17 @@ prec_twophase.default <- function(
   resp_rate = 1,
   eligibility_rate = 1,
   fixed_cost = 0,
+  min_n_stratum = NULL,
+  max_n_stratum = NULL,
+  n_classified = NULL,
   plan = NULL
 ) {
   .plan_refuse_default(plan, "deff", "prec_twophase", "'phase1_deff'")
+  .twophase_refuse_profile_bounds(
+    plan,
+    "prec_twophase",
+    names(match.call())
+  )
   merged <- .merge_plan_args(
     plan,
     prec_twophase.default,
@@ -1890,38 +3080,79 @@ prec_twophase.default <- function(
   .check_unused_dots(...)
   check_scalar(phase1_cost, "phase1_cost")
   check_fixed_cost(fixed_cost)
-  if (!is.data.frame(frame) || !"nu" %in% names(frame)) {
-    stop(
-      "'frame' must contain a 'nu' column giving the subsampling fraction",
-      call. = FALSE
-    )
-  }
-  nu <- frame$nu
-  if (
-    !is.numeric(nu) ||
-      anyNA(nu) ||
-      any(!is.finite(nu)) ||
-      any(nu <= 0) ||
-      any(nu > 1)
-  ) {
-    stop("'nu' must contain values in (0, 1]", call. = FALSE)
-  }
-  spec <- .twophase_frame(frame, between, mu)
   if (missing(n_phase1)) {
     stop("'n_phase1' is required", call. = FALSE)
   }
   check_scalar(n_phase1, "n_phase1")
+  spec <- .twophase_frame(frame, between, mu)
+  classified <- .twophase_classified(
+    n_classified,
+    frame,
+    spec$stratum,
+    n_phase1
+  )
+  W <- if (is.null(classified)) spec$W else classified / sum(classified)
+  if (is.null(n) && !"nu" %in% names(frame)) {
+    stop(
+      "'frame' must contain a 'nu' column giving the subsampling fraction, or supply 'n'",
+      call. = FALSE
+    )
+  }
+  if (!is.null(n)) {
+    n <- .align_stratum_vector(n, spec$stratum, "n")
+    if (
+      !is.numeric(n) ||
+        length(n) != length(W) ||
+        anyNA(n) ||
+        any(!is.finite(n) | n < 0) ||
+        any(W == 0 & n != 0)
+    ) {
+      stop("'n' must give one issued count per stratum", call. = FALSE)
+    }
+    if (!is.null(classified) && any(n > classified)) {
+      stop(
+        "phase-2 issue exceeds the observed 'n_classified' pool",
+        call. = FALSE
+      )
+    }
+    nu <- ifelse(W > 0, n / (W * n_phase1), 0)
+  } else {
+    nu <- frame$nu
+  }
+  if (
+    !is.numeric(nu) ||
+      anyNA(nu) ||
+      any(!is.finite(nu)) ||
+      any(nu <= 0 & W > 0) ||
+      any(nu != 0 & W == 0) ||
+      any(nu > 1 + 8 * .Machine$double.eps)
+  ) {
+    stop(
+      "'nu' must contain values in (0, 1], and zero for a stratum phase 1 left empty",
+      call. = FALSE
+    )
+  }
   check_alpha(alpha)
   .check_twophase_deff(phase1_deff, "phase1_deff")
   check_resp_rate(resp_rate)
   check_resp_rate(eligibility_rate, "eligibility_rate")
-  r1_eff <- resp_rate * eligibility_rate
+  r1_eff <- if (is.null(classified)) {
+    resp_rate * eligibility_rate
+  } else {
+    sum(classified) / n_phase1
+  }
   if (any(nu > r1_eff + sqrt(.Machine$double.eps))) {
+    if (!is.null(classified)) {
+      stop(
+        "phase-2 issue exceeds the observed 'n_classified' pool",
+        call. = FALSE
+      )
+    }
     stop(
       sprintf(
         paste(
           "'nu' is a share of the phase-1 units issued, so it cannot exceed",
-          "the classified fraction %s; phase 2 has no one else",
+          "the classified fraction %s, since phase 2 has no one else",
           "to draw from"
         ),
         if (eligibility_rate == 1) {
@@ -1937,32 +3168,91 @@ prec_twophase.default <- function(
   if (n_phase1 > N) {
     stop("'n_phase1' exceeds the population size 'N'", call. = FALSE)
   }
+  .twophase_check_classified(classified, spec, N, eligibility_rate)
 
   a_eff <- phase1_deff * spec$A / r1_eff
   d2_eff <- spec$d2 / spec$r2
-  var_unit <- a_eff + sum(d2_eff * spec$W * spec$S^2 / nu)
+  issued <- n %||% (nu * W * n_phase1)
+  on <- W > 0
+  var_unit <- a_eff + sum(d2_eff[on] * W[on] * spec$S[on]^2 / nu[on])
   # design effects, but not the response divisors: see .twophase_var()
   var_pop <- (phase1_deff * spec$A + sum(spec$d2 * spec$W * spec$S^2)) /
     eligibility_rate
-  se <- sqrt(.twophase_var(n_phase1, var_unit, N, var_pop))
+  variance <- NULL
+  V <- .twophase_var(n_phase1, var_unit, N, var_pop)
+  if (!is.null(classified)) {
+    observed <- spec
+    observed$W <- W
+    obs <- .twophase_observed_variance(
+      observed,
+      classified,
+      N,
+      eligibility_rate,
+      var_pop
+    )
+    variance <- c(
+      phase1 = obs$phase1,
+      phase2 = .twophase_conditional_variance(
+        observed,
+        d2_eff,
+        issued,
+        obs$fpc_phase2
+      )
+    )
+    V <- sum(variance)
+  }
+  se <- sqrt(V)
   detail <- data.frame(
     stratum = spec$stratum,
-    N = spec$N,
     share = spec$W,
     sd = spec$S,
     unit_cost = spec$cost,
     deff = spec$d2,
     resp_rate = spec$r2,
     nu = nu,
-    n_issued = nu * spec$W * n_phase1,
-    n_resp = spec$r2 * nu * spec$W * n_phase1,
+    n_issued = issued,
+    n_resp = spec$r2 * issued,
     take_all = spec$pinned,
     stringsAsFactors = FALSE
   )
-  .new_svyplan_prec(
+  min_n_stratum <- .resolve_min_n_stratum(min_n_stratum, frame)
+  max_n_stratum <- .resolve_max_n_stratum(max_n_stratum, frame)
+  if (!is.null(classified)) {
+    detail$n_classified <- classified
+    detail$share_phase1 <- W
+  }
+  if (
+    !is.null(classified) ||
+      !is.null(min_n_stratum) ||
+      !is.null(max_n_stratum) ||
+      any(spec$pinned)
+  ) {
+    lower <- rep_len(min_n_stratum %||% NA_real_, length(W))
+    upper <- rep_len(max_n_stratum %||% NA_real_, length(W))
+    pool <- classified %||% (r1_eff * W * n_phase1)
+    whole_pool <- if (
+      is.null(classified) && abs(n_phase1 - round(n_phase1)) <= 1e-8
+    ) {
+      .twophase_pool(n_phase1, r1_eff * W)
+    } else {
+      pool
+    }
+    detail$.lower <- lower
+    detail$.upper <- upper
+    detail$.within_bounds <- issued >= ifelse(is.na(lower), 0, lower) - 1e-8 &
+      issued <= pmin(ifelse(is.na(upper), Inf, upper), pool) + 1e-8 &
+      (!spec$pinned |
+        abs(issued - pool) <= 1e-8 |
+        abs(issued - whole_pool) <= 1e-8)
+  }
+  out <- .new_svyplan_prec(
     se = se,
     moe = .q_alpha(alpha) * se,
-    cv = .twophase_cv(n_phase1, var_unit, spec$mu, N, var_pop),
+    cv = if (is.finite(spec$mu) && spec$mu != 0) {
+      se / abs(spec$mu)
+    } else {
+      NA_real_
+    },
     type = "twophase",
     params = c(
       list(
@@ -1975,14 +3265,26 @@ prec_twophase.default <- function(
         phase1_deff = phase1_deff,
         resp_rate = resp_rate,
         take_all = spec$pinned,
+        min_n_stratum = min_n_stratum,
+        max_n_stratum = max_n_stratum,
+        n_classified = classified,
+        n_phase1_fixed = if (!is.null(classified)) n_phase1,
+        population_inputs = list(
+          mean_h = spec$mean_h,
+          between = between,
+          mu = mu
+        ),
         fixed_cost = fixed_cost,
-        cost = fixed_cost +
-          n_phase1 * (phase1_cost + sum(spec$cost * spec$W * nu))
+        cost = fixed_cost + phase1_cost * n_phase1 + sum(spec$cost * issued)
       ),
       if (eligibility_rate != 1) list(eligibility_rate = eligibility_rate)
     ),
     detail = detail
   )
+  if (!is.null(variance)) {
+    out$variance <- variance
+  }
+  out
 }
 
 #' @rdname n_twophase
@@ -1997,42 +3299,62 @@ n_twophase.svyplan_prec <- function(frame, ..., cv = NULL, budget = NULL) {
       call. = FALSE
     )
   }
-  base <- frame$detail
-  if (is.null(base[["N"]])) {
-    base$N <- base$share
-  }
-  # the pinned set the design was built under, not the strata the allocator
-  # ended up truncating: feeding the latter back would over-constrain
-  base$take_all <- p$take_all %||% base[["take_all"]]
   # the achieved precision is the default target, but only when the caller
   # has not asked for the other mode
   if (is.null(budget)) {
     cv <- cv %||% frame$cv
   }
-  args <- list(
-    frame = base[,
-      setdiff(names(base), c("nu", "n", "n_issued", "n_resp")),
-      drop = FALSE
-    ],
+  args <- .twophase_refit_args(p, frame$detail, cv, budget)
+  do.call(
+    n_twophase.default,
+    .roundtrip_args(args, list(...), n_twophase.default)
+  )
+}
+
+#' The stratum inputs and design settings of a two-phase refit
+#'
+#' Stratum means are kept so that a refit at other shares recomputes the
+#' population mean and the between-stratum term. A `between` or `mu` the
+#' caller gave is carried as given.
+#' @keywords internal
+#' @noRd
+.twophase_refit_args <- function(p, detail, cv, budget) {
+  base <- detail[, c(
+    "stratum",
+    "share",
+    "sd",
+    "unit_cost",
+    "deff",
+    "resp_rate",
+    "take_all"
+  )]
+  # the pinned set the design was built under, not the strata the allocator
+  # ended up truncating: feeding the latter back would over-constrain
+  base$take_all <- p$take_all %||% base$take_all
+  inputs <- p[["population_inputs"]] %||% list(between = p$between, mu = p$mu)
+  base$mean <- inputs$mean_h
+  list(
+    frame = base,
     phase1_cost = p$phase1_cost,
     cv = cv,
     budget = budget,
-    between = p$between,
-    mu = p$mu,
+    between = inputs$between,
+    mu = inputs$mu,
     N = p$N,
     phase1_deff = p$phase1_deff,
     resp_rate = p$resp_rate,
     eligibility_rate = p[["eligibility_rate"]] %||% 1,
     fixed_cost = p$fixed_cost,
     n_phase1 = p$n_phase1_fixed,
+    min_n_stratum = p[["min_n_stratum"]],
+    max_n_stratum = p[["max_n_stratum"]],
+    n_classified = p[["n_classified"]],
     assurance = p$assurance,
+    screening_assurance = p[["screening_assurance"]],
+    screening_model = p[["screening_model"]] %||% "binomial",
     single_deff = p$single_deff %||% 1,
     single_resp_rate = p$single_resp_rate %||% 1,
     single_cost = p$single_cost
-  )
-  do.call(
-    n_twophase.default,
-    .roundtrip_args(args, list(...), n_twophase.default)
   )
 }
 
@@ -2040,28 +3362,11 @@ n_twophase.svyplan_prec <- function(frame, ..., cv = NULL, budget = NULL) {
 #' @export
 prec_twophase.svyplan_twophase <- function(frame, ...) {
   p <- frame$params
-  d <- frame$detail
-  args <- list(
-    frame = d[, c(
-      "stratum",
-      "N",
-      "sd",
-      "unit_cost",
-      "deff",
-      "resp_rate",
-      "nu"
-    )],
-    n_phase1 = frame$n[["n_phase1"]],
-    phase1_cost = p$phase1_cost,
-    between = p$between,
-    mu = p$mu,
-    N = p$N,
-    alpha = p$alpha %||% 0.05,
-    phase1_deff = p$phase1_deff,
-    resp_rate = p$resp_rate,
-    eligibility_rate = p[["eligibility_rate"]] %||% 1,
-    fixed_cost = p$fixed_cost
-  )
+  args <- .twophase_refit_args(p, frame$detail, cv = NULL, budget = NULL)
+  args <- args[intersect(names(args), names(formals(prec_twophase.default)))]
+  args$frame$nu <- frame$detail$nu
+  args$n_phase1 <- frame$n[["n_phase1"]]
+  args$alpha <- p$alpha %||% 0.05
   dots <- list(...)
   out <- do.call(
     prec_twophase.default,
@@ -2069,14 +3374,21 @@ prec_twophase.svyplan_twophase <- function(frame, ...) {
   )
   # the design decisions a stratum table cannot express, so that
   # n_twophase() rebuilds this problem rather than an unconstrained one
-  out$params$take_all <- p$take_all
-  out$params$n_phase1_fixed <- p$n_phase1_fixed
+  out$params$n_phase1_fixed <- if (!is.null(out$params[["n_classified"]])) {
+    out$params$n_phase1
+  } else {
+    p$n_phase1_fixed
+  }
   out$params$assurance <- p$assurance
+  out$params$screening_assurance <- p[["screening_assurance"]]
+  out$params$screening_model <- p[["screening_model"]]
   out$params$single_deff <- p$single_deff
   out$params$single_resp_rate <- p$single_resp_rate
   out$params$single_cost <- p$single_cost
-  out$detail$take_all <- p$take_all %||% d$take_all
-  .mark_continuous_optimum(out, dots, "n_phase1")
+  if (!identical(frame$continuous_status, "infeasible")) {
+    out <- .mark_continuous_optimum(out, dots, c("n_phase1", "n"))
+  }
+  out
 }
 
 #' Validate a scalar two-phase design effect

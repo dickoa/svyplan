@@ -1054,7 +1054,7 @@ test_that("randomized clustered operational invariants hold", {
   }
 })
 
-test_that("prec_alloc min_n_stratum matches the fitted path and is joint-only", {
+test_that("precision assessment reports when issued counts miss a stratum floor", {
   frame <- data.frame(
     stratum = c("A", "B", "C"),
     region = c("N", "N", "S"),
@@ -1106,14 +1106,12 @@ test_that("prec_alloc min_n_stratum matches the fitted path and is joint-only", 
   )
   expect_true(all(loose$bounds$.pass))
 
-  expect_error(
-    prec_alloc(
-      data.frame(N = c(100, 200), sd = c(1, 2)),
-      n = c(10, 20),
-      min_n_stratum = 5
-    ),
-    "unused argument: 'min_n_stratum'"
+  classic <- prec_alloc(
+    data.frame(N = c(100, 200), sd = c(1, 2)),
+    n = c(10, 20),
+    min_n_stratum = 15
   )
+  expect_identical(classic$detail$.within_bounds, c(FALSE, TRUE))
 })
 
 test_that("stratum means that cancel give an undefined CV, not a huge one", {

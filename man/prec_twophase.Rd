@@ -12,6 +12,7 @@ prec_twophase(frame, ...)
   frame,
   ...,
   n_phase1,
+  n = NULL,
   phase1_cost = 1,
   between = NULL,
   mu = NULL,
@@ -21,6 +22,9 @@ prec_twophase(frame, ...)
   resp_rate = 1,
   eligibility_rate = 1,
   fixed_cost = 0,
+  min_n_stratum = NULL,
+  max_n_stratum = NULL,
+  n_classified = NULL,
   plan = NULL
 )
 
@@ -29,7 +33,8 @@ prec_twophase(frame, ...)
 \arguments{
 \item{frame}{For the default method: the phase-2 stratum frame described
 in \code{\link[=n_twophase]{n_twophase()}}, with an extra \code{nu} column giving the subsampling
-fraction actually used in each stratum. For \code{svyplan_twophase}
+fraction actually used in each stratum, unless \code{n} gives the issue.
+For \code{svyplan_twophase}
 objects: a result from \code{\link[=n_twophase]{n_twophase()}}.}
 
 \item{...}{For a \code{\link[=n_twophase]{n_twophase()}} result, named arguments of the default
@@ -40,6 +45,10 @@ design at its whole phase-1 size. Unused arguments are rejected.}
 share of that same base, so with phase-1 nonresponse the largest
 usable \code{nu} is \code{r_1 = resp_rate * eligibility_rate} rather than 1.}
 
+\item{n}{Optional phase-2 issue per stratum, in frame order or named by
+\code{frame$stratum} (every stratum once), used in place of the \code{nu}
+column. Zero is allowed for a stratum phase 1 left empty.}
+
 \item{phase1_cost, between, mu, N, phase1_deff, resp_rate, eligibility_rate, fixed_cost, plan}{As
 in \code{\link[=n_twophase]{n_twophase()}}. The per-stratum phase-2 design effect and response
 rate travel in the frame's \code{deff} and \code{resp_rate} columns, as they do
@@ -49,12 +58,19 @@ there.}
 default is 0.05. A two-phase design is sized against a cv, but the
 half-width it achieves follows from the standard error either way, so
 \verb{$moe} is reported alongside \verb{$cv}.}
+
+\item{min_n_stratum, max_n_stratum, n_classified}{As in \code{\link[=n_twophase]{n_twophase()}}.
+The issue is assessed whatever the bounds, and
+\code{detail$.within_bounds} reports whether each stratum meets them, a
+\code{take_all} stratum its whole pool. Issue above an observed pool is
+refused.}
 }
 \value{
 A \code{svyplan_prec} object with \code{type = "twophase"}, carrying
 \verb{$se}, \verb{$moe}, \verb{$rmoe}, \verb{$cv}, and the per-stratum table in \verb{$detail}.
 \verb{$moe} is the \code{alpha}-level half-width \verb{z * $se}, and \verb{$rmoe} states it
-as a fraction of the population mean the design estimates.
+as a fraction of the population mean the design estimates. With
+\code{n_classified}, \verb{$variance} holds the phase-1 and phase-2 terms.
 
 The print shows both phase sizes as evaluated. A fit is read back at
 its continuous optimum, as the print says, so \verb{$cv} is the fit's
@@ -72,7 +88,7 @@ of \code{\link[=n_twophase]{n_twophase()}}.
 \examples{
 frame <- data.frame(
   stratum   = c("A", "B"),
-  N         = c(6000, 4000),
+  share     = c(0.6, 0.4),
   sd        = c(12, 25),
   mean      = c(40, 70),
   unit_cost = c(2, 5),
@@ -91,7 +107,7 @@ res$operational$cv
 
 # Ten units in two strata of five, all of the phase-1 sample measured:
 # an SRS of 4, whose variance S2 * (1/4 - 1/10) needs the exact 'between'
-small <- data.frame(N = c(5, 5), sd = c(2, 2), mean = c(10, 20),
+small <- data.frame(share = c(0.5, 0.5), sd = c(2, 2), mean = c(10, 20),
                     nu = c(1, 1))
 S2 <- (sum(4 * small$sd^2) + sum(5 * (small$mean - 15)^2)) / 9
 prec_twophase(small, n_phase1 = 4, N = 10)$se^2
