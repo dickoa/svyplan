@@ -2,8 +2,8 @@ test_that("print.svyplan_n outputs correctly", {
   result <- n_prop(p = 0.3, moe = 0.05, deff = 1.5)
   out <- capture.output(print(result))
   expect_match(out[1], "Sample size for proportion")
-  expect_match(out[2], "n = ")
-  expect_match(out[2], "deff = 1.50")
+  expect_match(out[2], "^  n +485$")
+  expect_true(any(grepl("deff = 1.5", out, fixed = TRUE)))
 })
 
 test_that("print.svyplan_cluster outputs correctly", {
@@ -14,10 +14,9 @@ test_that("print.svyplan_cluster outputs correctly", {
     unit_relvar = 1
   )
   out <- capture.output(print(result))
-  expect_match(out[1], "Optimal 2-stage allocation")
-  expect_match(out[2], "stage_1")
-  expect_match(out[2], "stage_2")
-  expect_match(out[3], "cv =")
+  expect_identical(out[1], "Optimal cluster allocation (2 stages, budget)")
+  expect_match(out[2], "^  field design +[0-9]+ x [0-9]+ \\([0-9]+ units\\)$")
+  expect_match(out[3], "^  cv +0\\.[0-9]+$")
 })
 
 test_that("print.svyplan_varcomp outputs correctly", {
@@ -29,7 +28,8 @@ test_that("print.svyplan_varcomp outputs correctly", {
   result <- varcomp(income ~ district, data = frame)
   out <- capture.output(print(result))
   expect_match(out[1], "Variance components")
-  expect_match(out[2], "varb =")
+  expect_identical(out[2], sprintf("  icc          %s", .fmt_sig(result$icc)))
+  expect_true(any(grepl("^  varb +[0-9.]+$", out)))
 })
 
 test_that("format methods return strings", {
@@ -96,7 +96,7 @@ test_that("print shows fixed_cost when > 0", {
     unit_relvar = 1
   )
   out <- capture.output(print(result))
-  expect_true(any(grepl("fixed: 5000", out)))
+  expect_true(any(grepl("fixed_cost = 5000", out, fixed = TRUE)))
 })
 
 test_that("print hides fixed_cost when 0", {
@@ -118,9 +118,12 @@ test_that("print shows field design and continuous optimum for cluster", {
     unit_relvar = 1
   )
   out <- capture.output(print(x))
-  expect_true(any(grepl("field design", out)))
-  expect_true(any(grepl("continuous optimum", out)))
-  expect_true(any(grepl(sprintf("total n = %d", x$operational$total_n), out)))
+  expect_true(any(grepl("^  field design ", out)))
+  expect_false(any(grepl("continuous", out)))
+  expect_true(any(grepl(
+    sprintf("\\(%d units\\)$", x$operational$total_n),
+    out
+  )))
 })
 
 test_that("as.double.svyplan_cluster returns the continuous stage vector", {
@@ -193,9 +196,9 @@ test_that("count printing does not coerce large finite sizes to integers", {
 test_that("print.svyplan_power shows vector n", {
   res <- power_prop(p1 = 0.30, p2 = 0.35, ratio = 2)
   out <- capture.output(print(res))
-  expect_true(any(grepl("n1 = ", out)))
-  expect_true(any(grepl("n2 = ", out)))
-  expect_true(any(grepl("total = ", out)))
+  expect_true(any(grepl("^  n1 +[0-9]+$", out)))
+  expect_true(any(grepl("^  n2 +[0-9]+$", out)))
+  expect_true(any(grepl("^  total n +[0-9]+$", out)))
 })
 
 test_that("print.svyplan_power shows method for arcsine", {
@@ -207,7 +210,7 @@ test_that("print.svyplan_power shows method for arcsine", {
 test_that("print.svyplan_power shows one-sided", {
   res <- power_prop(p1 = 0.30, p2 = 0.35, alternative = "one.sided")
   out <- capture.output(print(res))
-  expect_true(any(grepl("one-sided", out)))
+  expect_true(any(grepl("alternative = one.sided", out, fixed = TRUE)))
 })
 
 test_that("format.svyplan_power handles vector n", {
@@ -342,22 +345,27 @@ test_that("a single binding constraint prints on one line with the total", {
   expect_lt(sum(fit$constraints$.binding), nrow(fit$constraints))
 
   out <- capture.output(print(fit))
-  binding <- fit$constraints$constraint[fit$constraints$.binding]
-  expect_true(any(grepl(paste0("binding: ", binding), out, fixed = TRUE)))
-  # the constraint total is on the field-design line, so the reader can see
-  # that one of several is named without a separate see-also line
-  expect_true(any(grepl(
-    sprintf("%d targets, all pass", nrow(fit$constraints)),
-    out,
-    fixed = TRUE
-  )))
+  b <- fit$constraints[fit$constraints$.binding, ]
+  rows <- out[seq(
+    grep("^Binding in the continuous solve$", out) + 2L,
+    length(out)
+  )]
+  expect_length(rows, 1L)
+  expect_match(rows, paste0("^", b$name, " "))
+  # the total is on the targets line, so one named row of several is clear
+  total <- sprintf(
+    "%d of %d pass",
+    nrow(fit$constraints),
+    nrow(fit$constraints)
+  )
+  expect_true(any(grepl(paste0("^  targets +", total, "$"), out)))
   # confirmations that never vary are gone
-  expect_false(any(grepl("status: optimal", out, fixed = TRUE)))
-  expect_false(any(grepl("active bounds: 0 lower, 0 upper", out, fixed = TRUE)))
+  expect_false(any(grepl("optimal", out, fixed = TRUE)))
+  expect_false(any(grepl("bounds", out, fixed = TRUE)))
 
   prec_out <- capture.output(print(prec_alloc_joint(fit)))
-  expect_true(any(grepl("binding of", prec_out, fixed = TRUE)))
-  expect_true(any(grepl("see $detail", prec_out, fixed = TRUE)))
+  expect_true(any(grepl("^Binding$", prec_out)))
+  expect_true(any(grepl(paste0("^  targets +", total, "$"), prec_out)))
 })
 
 test_that("active bounds are reported only when some are active", {
@@ -369,9 +377,8 @@ test_that("active bounds are reported only when some are active", {
     min_n_stratum = min(z$frame$N)
   )
   expect_true(any(grepl(
-    "active bounds:",
-    capture.output(print(bounded)),
-    fixed = TRUE
+    "^  bounds +[0-9]+ active \\(",
+    capture.output(print(bounded))
   )))
 })
 
@@ -409,9 +416,8 @@ test_that("a response rate below 1 never prints as 1", {
   expect_true(any(grepl("resp_rate = 0.999", out, fixed = TRUE)))
   expect_false(any(grepl("resp_rate = 1.00", out, fixed = TRUE)))
   expect_true(any(grepl(
-    "resp_rate = 0.80",
-    capture.output(print(n_prop(0.3, moe = 0.05, resp_rate = 0.8))),
-    fixed = TRUE
+    "resp_rate = 0\\.8$",
+    capture.output(print(n_prop(0.3, moe = 0.05, resp_rate = 0.8)))
   )))
 })
 
@@ -433,9 +439,8 @@ test_that("allocation and stage response rates never round onto a bound", {
     n_alloc(frame, cv = 0.05, alloc = "neyman")
   )))
   expect_true(any(grepl(
-    "response rate: 0.004 to 0.999 by stratum",
-    out,
-    fixed = TRUE
+    "resp_rate +0.004 to 0.999 by stratum",
+    out
   )))
 
   out <- capture.output(print(n_cluster(
@@ -445,7 +450,7 @@ test_that("allocation and stage response rates never round onto a bound", {
     unit_relvar = 1,
     resp_rate = c(0.999, 0.004)
   )))
-  expect_true(any(grepl("(resp_rate = c(0.999, 0.004))", out, fixed = TRUE)))
+  expect_true(any(grepl("resp_rate = (0.999, 0.004)", out, fixed = TRUE)))
 })
 
 test_that("a small alpha prints as itself", {
@@ -481,9 +486,8 @@ test_that("format() returns one string for every result class", {
     expect_length(format(x), 1L)
     expect_false(grepl("NA", format(x)), info = class(x)[1L])
   }
-  # The pair is the smallest whole one meeting the target and the overlap
-  # bound, one unit below rounding each size up on its own.
-  expect_match(format(objects[[2L]]), "n=2835 then 1420")
+  # The pair is each size rounded up, which keeps the requested ratio.
+  expect_match(format(objects[[2L]]), "n=2839 then 1420")
   expect_match(format(objects[[5L]]), "cv=0.0539")
   expect_match(
     format(objects[[7L]]),

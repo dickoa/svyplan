@@ -28,8 +28,8 @@ joint result from \code{\link[=n_alloc_joint]{n_alloc_joint()}} or \code{\link[=
 }
 \value{
 For a classic allocation, \code{summary()} returns a
-\code{summary.svyplan_alloc} object with fields \code{kind}, \code{question}, \code{method},
-\code{mode}, \code{overall}, \code{continuous}, \code{allocation}, \code{precision}, \code{bounds},
+\code{summary.svyplan_alloc} object with fields \code{kind}, \code{question}, \code{basis},
+\code{method}, \code{mode}, \code{overall}, \code{continuous}, \code{allocation}, \code{precision}, \code{bounds},
 \code{domains}, and \code{assumptions}. For a joint allocation or assessment it
 returns a \code{summary.svyplan_bethel} object as described in Details.
 Numeric quantities remain unformatted. Formatting is applied by the summary print
@@ -52,7 +52,12 @@ For \code{n_alloc()}, \code{overall}, \code{allocation}, \code{precision}, and \
 describe \verb{$detail$n_int} and the operational cluster takes when present.
 The mathematical optimum remains in \code{continuous}. For \code{prec_alloc()}, the
 same fields describe \verb{$detail$n}, the allocation actually supplied to the
-precision calculation. \code{continuous} and \code{bounds} are \code{NULL}.
+precision calculation. \code{continuous} is \code{NULL}, and \code{bounds} is \code{NULL}
+unless bounds were given, then one row per stratum with \code{.within_bounds}.
+\code{basis} is
+\code{"field design"} for a fit and, for an assessment, \code{"continuous optimum"},
+\code{"continuous allocation from the original fit"} when other inputs were
+changed, \code{"stored field design"} or \code{"supplied allocation"}.
 
 Stratum standard errors, margins of error, and CVs do not add to their
 overall counterparts. \code{variance_share} is the stratum's contribution to
@@ -60,14 +65,17 @@ the overall variance and sums to one when that variance is positive.
 Domain rows are separate subpopulation assessments, not contributions to
 add to the overall row.
 
-A joint allocation summary has fields \code{kind}, \code{question}, \code{mode},
+A joint allocation summary has fields \code{kind}, \code{question}, \code{basis}, \code{mode},
 \code{stages}, \code{status}, \code{overall}, \code{continuous}, \code{allocation}, \code{constraints},
 \code{operational_constraints}, \code{objective}, \code{operational_objective}, \code{bounds},
 \code{optimization}, and \code{assumptions}, plus \code{sensitivity_note} in a budget
 fit and in a fit whose slopes are withheld. For a fitted design the headline and
 allocation describe the integer field recommendation, while \code{continuous}
 and \code{constraints} describe the continuous design. For a precision
-assessment they describe the supplied allocation exactly.
+assessment they describe the assessed allocation exactly. In \code{overall},
+\code{all_pass} is \code{TRUE} when every precision target and every
+\code{min_n_domain} floor is met. \code{feasible} also requires every stratum bound
+and the budget, and it is the verdict \code{predict()} reports as \code{.feasible}.
 
 Constraint rows are simultaneous requirements, not an additive
 decomposition. \code{.ratio} is achieved divided by target, \code{.residual} is that
@@ -78,9 +86,10 @@ fit the objective is held fixed for \code{.sensitivity}, and
 \code{.objective_sensitivity} is the local change in the objective per unit
 relaxation with the budget held fixed. \code{sensitivity_note} states both,
 and why slopes are missing when they are. A row with no slope shares its
-price with another active row. Objective
-\code{.contribution} and
-\code{.share} columns are genuinely additive across components.
+price with another active row. Under the sum rule the objective
+\code{.contribution} and \code{.share} columns add up across components. Under the
+worst rule there is no \code{.share}, and \code{.binding} marks the component that
+sets the objective.
 }
 \examples{
 frame <- data.frame(

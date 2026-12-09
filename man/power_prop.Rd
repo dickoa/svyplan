@@ -154,7 +154,7 @@ value under the null, using the pooled variance
 \eqn{\bar{p} = (p_1 + p_2) / 2}{pbar = (p_1 + p_2) / 2}. Both conventions are standard, and they
 differ by a few tenths of a percent in the resulting size:
 
-\if{html}{\out{<div class="sourceCode">}}\preformatted{power_prop(p1 = 0.3, p2 = 0.4, power = 0.8)$n   # 353.2
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{power_prop(p1 = 0.3, p2 = 0.4, power = 0.8)$n   # 353.2
 power.prop.test(p1 = 0.3, p2 = 0.4, power = 0.8)$n   # 355.9
 }\if{html}{\out{</div>}}
 
@@ -227,10 +227,13 @@ different procedure. Passing \code{df} is an error that says so.
 At positive overlap on a finite frame, the responding samples must obey
 \code{n1_net + n2_net - overlap * n1_net <= N}. This bound applies to supplied
 sizes and to the sample-size search, independently of \code{overlap_cor}.
-The whole sizes are the smallest whole pair that reaches the target and
-fits the frame, which can sit below the rounded-up sizes, and a target
-no such pair reaches is refused. A target requiring a larger union is
-unattainable at that overlap.
+The whole sizes round the solved pair up, which keeps the requested
+ratio, and add units only where the rounded pair misses the target. A
+frame that cannot hold the rounded pair lowers the larger size to what
+it holds, or lowers the smaller size and raises its partner, and a
+target no whole pair within the frame reaches is
+refused. A target requiring a larger union is unattainable at that
+overlap.
 Zero overlap retains the independent-samples convention.
 }
 }

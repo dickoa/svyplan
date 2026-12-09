@@ -112,8 +112,8 @@ Required in \code{cv} mode when no \code{mean} column is supplied.}
 \item{n_phase1}{Fixed phase-1 sample size, or \code{NULL} (default) to solve
 for it. Supply it when phase 1 has already run, when it is an existing
 survey or panel, or when its size is set by field capacity rather than
-by this design. The relative allocation across strata is
-\verb{S_h sqrt(d_2h / c_h)} in every mode and does not move. Only the
+by this design. The relative allocation across the strata no bound
+holds is \verb{S_h sqrt(d_2h / c_h)} in every mode and does not move. Only the
 overall scale does, pinned by the budget left after phase 1 or by what
 reaching \code{cv} requires at that size, so fixing \code{n_phase1} can only
 match or lose to leaving it free. It becomes infeasible in two ways.
@@ -142,8 +142,8 @@ a profile unless the call gives \code{max_n_stratum} itself.}
 as a vector in frame order, a vector or one-way \code{\link[=table]{table()}} named by
 stratum, or a \code{frame$n_classified} column. It needs a fixed whole
 \code{n_phase1}, caps each stratum's phase-2 issue and sets the realized
-phase-1 shares. With \code{N} finite, the counts sum to at most
-\code{N * eligibility_rate}.}
+phase-1 shares. With \code{N} finite, \code{N} is below \code{2^53} and the counts sum
+to at most \code{N * eligibility_rate}.}
 
 \item{assurance}{Probability in (0, 1), or \code{NULL} (default). Planning at
 the expected respondent count does not guarantee that the target will
@@ -173,8 +173,9 @@ the level, and with \code{n_phase1} fixed it refuses a size that does not.}
 \code{screening_assurance}. \code{"binomial"} (default) classifies each phase-1
 unit independently into a stratum with probability
 \code{share * resp_rate * eligibility_rate}. \code{"hypergeometric"} draws
-without replacement from a finite whole \code{N} with whole stratum counts
-\code{N * share}, and needs complete classification.}
+without replacement from a finite whole \code{N} of at most \code{2^40} (about
+1.1e12) with whole stratum counts \code{N * share}, and needs complete
+classification.}
 
 \item{phase1_deff}{Design effect of the phase-1 sample, default 1. It
 multiplies the between-stratum component, which is the part of the
@@ -459,6 +460,16 @@ removes nonresponse bias. Where that assumption is uncomfortable,
 modeling the nonresponse as a follow-up phase, as below, is the
 alternative the design itself offers.
 
+Nonresponse follow-up is the two-stratum case. Respondents take
+\code{unit_cost = 0} and \code{take_all = TRUE}, the nonrespondent stratum is left
+free to be subsampled, and there is no between-stratum component. The
+optimum reduces to
+\eqn{\nu = \sqrt{c_1/(c_2\theta)}}{nu = sqrt(c_1/(c_2 theta))} for a phase-1 response rate
+\eqn{\theta}, which is the standard result.
+}
+
+\subsection{The whole-unit search}{
+
 The whole design in \code{operational} comes from a search over phase-1 sizes
 that is exact unless a limit stops it. The search stops after 2,000 exact
 solves, and each solve after 5,000 nodes. \code{status} is then \code{"limit"}, the
@@ -470,13 +481,6 @@ search line only when \code{status} is not \code{"optimal"}. With \code{N = Inf}
 phase-1 cost far below the phase-2 costs, the range of phase-1 sizes is
 wide, and the search can take from seconds to minutes and stop at a
 limit. A finite \code{N} or a fixed \code{n_phase1} narrows it.
-
-Nonresponse follow-up is the two-stratum case. Respondents take
-\code{unit_cost = 0} and \code{take_all = TRUE}, the nonrespondent stratum is left
-free to be subsampled, and there is no between-stratum component. The
-optimum reduces to
-\eqn{\nu = \sqrt{c_1/(c_2\theta)}}{nu = sqrt(c_1/(c_2 theta))} for a phase-1 response rate
-\eqn{\theta}, which is the standard result.
 }
 }
 \examples{

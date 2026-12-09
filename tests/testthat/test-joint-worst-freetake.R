@@ -672,7 +672,7 @@ test_that("a free-take worst fit assesses, round trips and predicts", {
   on.exit(options(old))
   printed <- capture.output(print(fit), print(summary(fit)))
   expect_true(any(grepl(
-    "least worst weighted relative variance",
+    "minimum worst weighted relative variance",
     printed,
     fixed = TRUE
   )))
@@ -758,4 +758,99 @@ test_that("a budget just above the cheapest free-take cost buys the optimum", {
   expect_identical(cheap$optimization$classification, "optimal")
   expect_identical(dear$optimization$classification, "optimal")
   expect_equal(dear$objective_value, cheap$objective_value, tolerance = 1e-5)
+})
+
+## A component at its floor in the free-take second stage
+
+## y1 lives in stratum A, so the first stage drives A to all ten PSUs and y1
+## to its least value. The second stage then had no room under the y1 cap.
+## The continuous route aimed 2e-6 below that floor, returned (10, 100, 100)
+## at cost 53000 and kept its first stage, with 1432 of the 8000 budget
+## unspent. The whole route refused (10, 18, 2) by 2.5e-12 in y1 and kept
+## (10, 13, 7) at y2 CV 0.02133. Oracle (rung 2): every whole design within
+## the budget, scored by the closed-form relvariance of a two-stage mean,
+## which is first checked against prec_alloc_joint() on two designs.
+test_that("a free-take component at its floor leaves the second stage free", {
+  fr <- data.frame(
+    stratum = c("A", "B", "C"),
+    N = c(200, 2000, 2000),
+    N_1 = c(10, 100, 100),
+    cost_1 = 100,
+    cost_2 = 10,
+    resp_rate = c(0.8, 1, 1)
+  )
+  sd <- list(y1 = c(1000, 1e-4, 1e-4), y2 = c(1e-4, 50, 5))
+  ms <- rbind(
+    data.frame(stratum = fr$stratum, name = "y1", sd = sd$y1, mean = 100),
+    data.frame(stratum = fr$stratum, name = "y2", sd = sd$y2, mean = 100)
+  )
+  ms$icc_1 <- 0.05
+  tg <- data.frame(name = c("y1", "y2"), cv = c(0.5, 0.5))
+  fit_with <- function(...) {
+    n_alloc_joint(
+      fr,
+      ms,
+      targets = tg,
+      budget = 8000,
+      objective = c("y1", "y2"),
+      objective_rule = "worst",
+      take_2_min = c(20, 5, 5),
+      take_2_max = c(20, 15, 15),
+      ...
+    )
+  }
+  W <- fr$N / sum(fr$N)
+  relvar <- function(n1, take, s) {
+    n <- n1 * take * fr$resp_rate
+    v <- W^2 * s^2 / n * (1 + (take * fr$resp_rate - 1) * 0.05) * (1 - n / fr$N)
+    sum(v) / 100^2
+  }
+  fixed <- n_alloc_joint(
+    transform(fr, take_2 = c(20, 15, 15)),
+    ms,
+    targets = tg
+  )
+  for (d in list(c(10, 13, 7), c(10, 18, 2))) {
+    expect_equal(
+      prec_alloc_joint(fixed, n = d * c(20, 15, 15))$cv^2,
+      c(relvar(d, c(20, 15, 15), sd$y1), relvar(d, c(20, 15, 15), sd$y2)),
+      tolerance = 1e-12
+    )
+  }
+
+  ## Per-PSU cost is 100 + 10 take, so B and C share at most 5000 - 300 a.
+  side <- expand.grid(n1 = 1:50, take = 5:15)
+  side$cost <- side$n1 * (100 + 10 * side$take)
+  part <- function(h, s) {
+    n <- side$n1 * side$take
+    W[h]^2 * s^2 / n * (1 + (side$take - 1) * 0.05) * (1 - n / fr$N[h])
+  }
+  best <- c(worst = Inf, sum = Inf)
+  for (a in 1:10) {
+    a_part <- vapply(
+      sd,
+      function(s) relvar(c(a, 1e9, 1e9), c(20, 15, 15), s * c(1, 0, 0)),
+      numeric(1)
+    )
+    ok <- outer(side$cost, side$cost, "+") <= 8000 - 300 * a
+    v1 <- a_part[1] + outer(part(2, sd$y1[2]), part(3, sd$y1[3]), "+") / 1e4
+    v2 <- a_part[2] + outer(part(2, sd$y2[2]), part(3, sd$y2[3]), "+") / 1e4
+    worst <- pmax(v1, v2)[ok]
+    total <- (v1 + v2)[ok]
+    level <- min(worst)
+    if (level < best[["worst"]] * (1 - 1e-9)) {
+      best[["worst"]] <- level
+      best[["sum"]] <- Inf
+    }
+    near <- worst <= best[["worst"]] * (1 + 1e-9)
+    if (any(near)) best[["sum"]] <- min(best[["sum"]], total[near])
+  }
+
+  fits <- list(fit_with(), fit_with(min_n_stratum = c(A = 200, B = 5, C = 5)))
+  for (f in fits) {
+    got <- prec_alloc_joint(f, n = f$detail$n_int)$cv^2
+    expect_lte(max(got), best[["worst"]] * (1 + 1e-9))
+    expect_equal(sum(got), best[["sum"]], tolerance = 1e-9)
+    expect_equal(f$optimization$budget_residual, 0, tolerance = 1e-6)
+  }
 })

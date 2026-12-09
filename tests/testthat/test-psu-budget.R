@@ -533,10 +533,9 @@ test_that("a register fit prints its continuous solve as a relaxation", {
     psu = z$psu
   )
   out <- utils::capture.output(print(fit))
-  expect_true(any(grepl(
-    "^continuous relaxation: n = .*, cost = 33823 \\(field design -0.19%\\)$",
-    out
-  )))
+  expect_false(any(grepl("^continuous", out)))
+  s <- utils::capture.output(print(summary(fit)))
+  expect_true("Continuous relaxation" %in% s)
   expect_false(any(grepl("integerizing|one more unit|not binding", out)))
   expect_true(any(grepl(
     "budget sensitivity",

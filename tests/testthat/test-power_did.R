@@ -881,3 +881,17 @@ test_that("power_did refuses a change with no sampling variance, as power_mean d
     )$n
   ))
 })
+
+
+test_that("a zero contrast points to supplying both n and power", {
+  expect_error(
+    power_did(
+      treat = c(50, 55),
+      control = c(50, 55),
+      outcome = "mean",
+      var = 100
+    ),
+    "give both 'n' and 'power' to solve for the minimum detectable effect",
+    fixed = TRUE
+  )
+})

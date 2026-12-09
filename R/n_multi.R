@@ -119,6 +119,12 @@
 #'   }
 #'
 #' @details
+#' `n_multi()` computes sample size per indicator by delegating proportion
+#' rows to [n_prop()], mean rows to [n_mean()] and ratio rows to
+#' [n_ratio()], then takes the maximum per domain. Use `prop_method` or a
+#' `indicators$prop_method` column to choose `"wald"`, `"wilson"`,
+#' `"logodds"` or `"beta"` for proportion rows.
+#'
 #' ## Building the indicators data frame
 #'
 #' Each row of `indicators` represents one survey indicator. The two key
@@ -137,7 +143,7 @@
 #'
 #' A minimal example for three health indicators:
 #'
-#' ```
+#' ```r
 #' indicators <- data.frame(
 #'   name = c("stunting", "vaccination", "expenditure"),
 #'   p    = c(0.30, 0.70, NA),
@@ -253,25 +259,13 @@
 #'     `NA` takes the `eligibility_rate` argument.}
 #'   \item{`eligible_per_unit`}{Eligible units per sampled unit for the row's
 #'     estimate, such as married women or children aged 12 to 23 months per
-#'     household. The row is sized as [n_prop()] or [n_mean()] size it with
-#'     `eligible_per_unit`. Sizes stay in sampled units, and the variance reads
-#'     `N * eligibility_rate * eligible_per_unit` eligible units and
-#'     `resp_rate * eligibility_rate * eligible_per_unit` respondents per
-#'     sampled unit. Each row
-#'     can carry its own group.
-#'     Proportion and mean rows, so a ratio row takes 1. The
+#'     household. The row is sized as [n_prop()], [n_mean()] or [n_ratio()]
+#'     size it with `eligible_per_unit`. Sizes stay in sampled units, and the
+#'     variance reads `N * eligibility_rate * eligible_per_unit` eligible
+#'     units and `resp_rate * eligibility_rate * eligible_per_unit`
+#'     respondents per sampled unit. Each row can carry its own group. The
 #'     several-indicators mode of [n_cluster()] reads the same column.}
 #' }
-#'
-#' Domain columns are specified via the `domains` parameter. When domains
-#' are present, sizing runs independently for each domain combination, and
-#' `domain_sampling` decides how those requirements combine into the one
-#' number `n` reports. The two readings answer different questions and give
-#' different sizes, so the choice belongs to the design rather than to a
-#' default. Separate quotas need every requirement met and therefore their
-#' sum, while natural domains need a sample large enough that the rarest
-#' demanding domain turns up often enough. Neither is the largest single
-#' requirement, which `n_domain_max` reports separately.
 #'
 #' Columns beyond those listed are carried along and ignored, so the table
 #' can keep questionnaire modules, sources, or other bookkeeping. The
@@ -290,11 +284,17 @@
 #' in the same table is an error rather than a preference. `sd` is squared
 #' on the way in and everything downstream reads `var`.
 #'
-#' `n_multi()` computes sample size per indicator by delegating proportion
-#' rows to [n_prop()], mean rows to [n_mean()] and ratio rows to
-#' [n_ratio()], then takes the maximum per domain. Use `prop_method` or a
-#' `indicators$prop_method` column to choose `"wald"`, `"wilson"`,
-#' `"logodds"` or `"beta"` for proportion rows.
+#' ## Domains
+#'
+#' Domain columns are specified via the `domains` parameter. When domains
+#' are present, sizing runs independently for each domain combination, and
+#' `domain_sampling` decides how those requirements combine into the one
+#' number `n` reports. The two readings answer different questions and give
+#' different sizes, so the choice belongs to the design rather than to a
+#' default. Separate quotas need every requirement met and therefore their
+#' sum, while natural domains need a sample large enough that the rarest
+#' demanding domain turns up often enough. Neither is the largest single
+#' requirement, which `n_domain_max` reports separately.
 #'
 #' ## A domain that takes most of its PSUs
 #'
@@ -460,6 +460,7 @@ n_multi.default <- function(
     stop("'indicators' must be a non-empty data frame", call. = FALSE)
   }
   if (!is.null(min_n_domain)) {
+    .refuse_named_min_n_domain(min_n_domain)
     if (
       !is.numeric(min_n_domain) ||
         length(min_n_domain) != 1L ||
@@ -469,7 +470,7 @@ n_multi.default <- function(
       stop("'min_n_domain' must be a positive numeric scalar", call. = FALSE)
     }
   }
-  if (!is.null(min_n_domain) && is.null(domains)) {
+  if (!is.null(min_n_domain) && length(domains) == 0L) {
     stop("'min_n_domain' needs 'domains'", call. = FALSE)
   }
   check_resp_rate(resp_rate)
@@ -1248,9 +1249,9 @@ n_multi.default <- function(
             indicators$unit_relvar[i],
             n_eval,
             indicators$alpha[i],
-            indicators$N[i] * scope[i],
+            indicators$N[i] * scope[i] * elig[i],
             indicators$deff[i],
-            indicators$resp_rate[i] * scope[i],
+            indicators$resp_rate[i] * scope[i] * elig[i],
             .row_df(indicators, i)
           )
         } else if (has_p && !is.na(indicators$p[i])) {
@@ -1291,7 +1292,7 @@ n_multi.default <- function(
     .cv_field = if (.whole_count(n_max) == n_max) {
       cv_achieved
     } else {
-      .muffle_census(cv_at(.whole_count(n_max)))
+      .muffle_refit_warnings(cv_at(.whole_count(n_max)))
     },
     .binding = seq_len(nrow(indicators)) == idx,
     .constraint = constraint
@@ -1443,7 +1444,7 @@ n_multi.default <- function(
 #' population, but not to more.
 #' @keywords internal
 #' @noRd
-.domain_shares <- function(indicators, domain_levels, split_idx) {
+.domain_shares <- function(indicators, domain_levels, split_idx, domain_cols) {
   if (!"share" %in% names(indicators)) {
     stop(
       "domain_sampling = \"natural\" needs a 'share' column giving each domain's expected share of the population. Without it there is no one overall size to report, only the per-domain requirements in $domains",
@@ -1460,8 +1461,11 @@ n_multi.default <- function(
       if (diff(range(v)) > 1e-8) {
         stop(
           sprintf(
-            "'share' identifies a domain, so it must be constant within one; it varies within %s",
-            lev
+            "'share' identifies a domain, so it must be constant within one; it varies within '%s'",
+            .summary_domain_label(
+              indicators[split_idx[[lev]][1L], , drop = FALSE],
+              domain_cols
+            )
           ),
           call. = FALSE
         )
@@ -1529,7 +1533,12 @@ n_multi.default <- function(
   binding_domain <- which.max(domains$.n)
 
   if (identical(domain_sampling, "natural")) {
-    domains$.share <- .domain_shares(indicators, domain_levels, split_idx)
+    domains$.share <- .domain_shares(
+      indicators,
+      domain_levels,
+      split_idx,
+      domain_cols
+    )
     yields <- domains$.n / domains$.share
     n_overall <- max(yields)
     binding_domain <- which.max(yields)
@@ -1896,15 +1905,19 @@ n_multi.svyplan_prec <- function(indicators, ...) {
   do.call(n_multi.default, .roundtrip_args(args, dots, n_multi.default))
 }
 
-#' Evaluate a field size that rounding brought up to the census
+#' Evaluate a fit's field design again without repeating its notices
 #'
-#' The census is then the rounded size, not a request beyond the frame, so
-#' its notice is not raised again.
+#' A census reached by rounding up and a single PSU were reported when the
+#' fit was made, so a summary or a refit does not raise them again.
 #' @keywords internal
 #' @noRd
-.muffle_census <- function(expr) {
+.muffle_refit_warnings <- function(expr) {
   withCallingHandlers(expr, warning = function(w) {
-    if (grepl("FPC set to 0 (census)", conditionMessage(w), fixed = TRUE)) {
+    msg <- conditionMessage(w)
+    if (
+      grepl("FPC set to 0 (census)", msg, fixed = TRUE) ||
+        grepl("the design has a single PSU", msg, fixed = TRUE)
+    ) {
       invokeRestart("muffleWarning")
     }
   })

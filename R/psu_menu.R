@@ -627,6 +627,7 @@
     }
     grain <- 0
     start <- .psu_budget_start(ev, rows1, f_anchor, max_nodes, budget, gap)
+    cheapest <- attr(start, "cheapest")
     rows1 <- .psu_menu_rows(first, start)
     p1 <- problem_of(rows1)
     sg1 <- .menu_subgradient(
@@ -699,7 +700,8 @@
     nodes = sr$nodes,
     kept = sr$kept,
     states = length(p$cost),
-    max_nodes = max_nodes
+    max_nodes = max_nodes,
+    cheapest = if (!is.null(budget)) cheapest
   )
 }
 
@@ -738,7 +740,7 @@
     )
   }
   if (K == 0L) {
-    return(plan)
+    return(structure(plan, cheapest = cheapest))
   }
   p1 <- .psu_target_problem(rows1)
   sg <- .menu_subgradient(p1)

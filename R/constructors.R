@@ -21,6 +21,7 @@
   objective = NULL,
   objective_value = NULL
 ) {
+  .check_size_range(n)
   stopifnot(
     is.numeric(n),
     is.character(type),
@@ -131,6 +132,7 @@
   operational = NULL,
   optimization = NULL
 ) {
+  .check_size_range(n)
   stopifnot(
     is.numeric(n),
     is.numeric(stages),
@@ -186,6 +188,7 @@
   objective = NULL,
   objective_value = NULL
 ) {
+  .check_size_range(c(n, operational$n, operational$total_n))
   stopifnot(
     is.numeric(n),
     is.numeric(stages),
@@ -363,6 +366,7 @@
   domains = NULL,
   operational = NULL
 ) {
+  .check_size_range(c(total_n, operational$total_n))
   stopifnot(
     is.numeric(n),
     is.numeric(stages),
@@ -567,6 +571,9 @@
     length(solved) == 1L,
     is.list(params)
   )
+  if (identical(solved, "n")) {
+    .check_size_range(n)
+  }
 
   structure(
     list(
@@ -801,6 +808,9 @@
     out$solved <- solved
   }
   out$params <- params
+  if (!is.null(solved)) {
+    .check_size_range(unlist(out[grep("^n_", names(out))]))
+  }
 
   structure(out, class = c("svyplan_panel", "list"))
 }
@@ -828,6 +838,7 @@
     is.data.frame(detail),
     is.list(single_phase)
   )
+  .check_size_range(n)
   structure(
     list(
       n = n,

@@ -1,7 +1,8 @@
 #' Effective sample size
 #'
 #' Convert a planned sample size into the simple-random-sample size that would
-#' give the same precision, `n * resp_rate * eligibility_rate / deff`. This is
+#' give the same precision,
+#' `n * resp_rate * eligibility_rate * eligible_per_unit / deff`. This is
 #' the mirror of [design_effect()] and takes the same arguments.
 #'
 #' @param x A `svyplan_deff` from [design_effect()], a [n_cluster()] or
@@ -9,15 +10,16 @@
 #'   [prec_alloc()] allocation, or `NULL` (default) to build the design effect
 #'   from the component arguments. A [n_prop()] or [n_mean()] result is not one
 #'   of these, since its design effect is the `deff` you supplied rather than
-#'   something to be derived, so pass the two directly as
-#'   `effective_n(n = x$n, deff = x$params$deff)`.
+#'   something to be derived, so pass `n = x$n` with the `deff`,
+#'   `resp_rate`, `eligibility_rate` and `eligible_per_unit` stored in
+#'   `x$params`.
 #' @param ... Additional arguments passed to methods. Unused arguments are
 #'   rejected.
 #'
 #' @return A numeric scalar: the effective sample size,
-#'   `n * resp_rate * eligibility_rate / deff`. It is not rounded, and it can
-#'   exceed `n` when the design effect is below 1 (a stratification gain, for
-#'   instance).
+#'   `n * resp_rate * eligibility_rate * eligible_per_unit / deff`. It is not
+#'   rounded, and it can exceed `n` when the design effect is below 1 (a
+#'   stratification gain, for instance).
 #'
 #' @details
 #' The design effect is built exactly as in [design_effect()], from
@@ -29,9 +31,10 @@
 #'
 #' Sizes are counted as units **issued**, so nonresponse and units out of
 #' scope have to be taken off before the design effect is applied. A design
-#' that issues `n` and analyzes `n * resp_rate * eligibility_rate` of them
-#' carries the information of `n * resp_rate * eligibility_rate / deff`
-#' simple random draws. This is the identity the allocation and precision
+#' that issues `n` and analyzes `n * resp_rate * eligibility_rate` of them,
+#' times `eligible_per_unit` when a unit holds several eligible members,
+#' carries the information of that count divided by `deff` in simple random
+#' draws. This is the identity the allocation and precision
 #' functions plan on, and the one reported in the `n_eff` column of an
 #' [n_alloc()] table. Passing a plan as `x` picks up the response and
 #' eligibility rates it was built with, so `effective_n(plan)` and that
@@ -112,6 +115,10 @@ effective_n <- function(x = NULL, ...) {
 #'   own value is used unless you override it here. An override re-evaluates
 #'   the plan, so on an allocation the population weights and the population
 #'   variance follow it too.
+#' @param eligible_per_unit Expected eligible units per issued unit (> 0),
+#'   default 1, for the default, `svyplan_deff` and `svyplan_varcomp`
+#'   methods. It may exceed 1, as adults per household. A plan passed as `x`
+#'   carries its own.
 #' @param continuous For an [n_cluster()] result, `TRUE` reads the continuous
 #'   optimum, its total and design effect. The default `FALSE` reads the
 #'   field design.
@@ -127,6 +134,7 @@ effective_n.default <- function(
   deff = NULL,
   resp_rate = 1,
   eligibility_rate = 1,
+  eligible_per_unit = 1,
   icc = NULL,
   take = NULL,
   var_ratio = 1,
@@ -170,7 +178,8 @@ effective_n.default <- function(
     .effective_n_size(n, weights, strata),
     value,
     resp_rate,
-    eligibility_rate = eligibility_rate
+    eligibility_rate = eligibility_rate,
+    eligible_per_unit = eligible_per_unit
   )
 }
 
@@ -182,14 +191,16 @@ effective_n.svyplan_deff <- function(
   ...,
   n = NULL,
   resp_rate = 1,
-  eligibility_rate = 1
+  eligibility_rate = 1,
+  eligible_per_unit = 1
 ) {
   .check_unused_dots(...)
   .effective_n(
     .effective_n_size(n, NULL, NULL),
     as.double(x),
     resp_rate,
-    eligibility_rate = eligibility_rate
+    eligibility_rate = eligibility_rate,
+    eligible_per_unit = eligible_per_unit
   )
 }
 
@@ -276,6 +287,7 @@ effective_n.svyplan_varcomp <- function(
   n = NULL,
   resp_rate = 1,
   eligibility_rate = 1,
+  eligible_per_unit = 1,
   take = NULL,
   weights = NULL,
   strata = NULL,
@@ -293,7 +305,8 @@ effective_n.svyplan_varcomp <- function(
     .effective_n_size(n, weights, strata),
     as.double(deff),
     resp_rate,
-    eligibility_rate = eligibility_rate
+    eligibility_rate = eligibility_rate,
+    eligible_per_unit = eligible_per_unit
   )
 }
 
@@ -365,7 +378,12 @@ effective_n.svyplan_n <- function(
   size_only <- all(is.na(x$detail[["sd"]]))
   n_h <- if (size_only) x$detail[["n_int"]] %||% x$detail$n else x$detail$n
   total <- if (size_only) sum(n_h) else x[["n"]] %||% sum(n_h)
-  .effective_n(n %||% total, as.double(deff), sum(n_h * rate_h) / sum(n_h))
+  .effective_n(
+    n %||% total,
+    as.double(deff),
+    sum(n_h * rate_h) / sum(n_h),
+    check_rate = FALSE
+  )
 }
 
 #' The plan with overridden rates in place of its own
@@ -434,14 +452,16 @@ effective_n.svyplan_n <- function(
   deff,
   resp_rate = 1,
   check_rate = TRUE,
-  eligibility_rate = 1
+  eligibility_rate = 1,
+  eligible_per_unit = 1
 ) {
   check_scalar(n, "n")
   if (check_rate) {
     check_resp_rate(resp_rate)
   }
   check_resp_rate(eligibility_rate, "eligibility_rate")
-  n * resp_rate * eligibility_rate / deff
+  check_eligible_per_unit(eligible_per_unit)
+  n * resp_rate * eligibility_rate * eligible_per_unit / deff
 }
 
 #' Share of a cluster plan's drawn sample that responds and is in scope

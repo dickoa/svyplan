@@ -408,22 +408,7 @@ tradeoff_alloc <- function(
     )
   }
   status_of <- function(e) {
-    if (inherits(e, "svyplan_plan_unknown")) {
-      return("unknown")
-    }
-    msg <- conditionMessage(e)
-    proven <- c(
-      "infeasible",
-      "cannot fund",
-      "no integer allocation meets",
-      "no feasible integer allocation",
-      "exceeds"
-    )
-    if (any(vapply(proven, grepl, logical(1), x = msg, fixed = TRUE))) {
-      "infeasible"
-    } else {
-      "unknown"
-    }
+    if (inherits(e, "svyplan_alloc_infeasible")) "infeasible" else "unknown"
   }
   out <- list(continuous_status = "unknown", field_status = "unknown")
   cont <- run(FALSE)

@@ -190,15 +190,18 @@ test_that("$ reaches the fields and rejects unknown names", {
 
 test_that("print reports the life, the take and the spells", {
   out <- capture.output(print(design_overlap("4-8-4")))
-  expect_true(any(grepl("life: 16 periods", out)))
-  expect_true(any(grepl("8 in sample each period", out)))
+  expect_true(any(grepl("^  life +16 periods$", out)))
+  expect_true(any(grepl("^  in sample +8 each period$", out)))
   expect_true(any(grepl("4 in, 8 out, 4 in", out)))
   expect_true(any(grepl("0.75", out)))
 })
 
 test_that("print truncates a long lag profile and says so", {
   out <- capture.output(print(design_overlap("27")))
-  expect_true(any(grepl("further lag", out)))
+  expect_true(any(grepl(
+    "^16 of 26 rows shown, all in as.data.frame\\(\\)$",
+    out
+  )))
 })
 
 test_that("format is a one-line summary", {
@@ -541,7 +544,7 @@ test_that("visits are absent without a window and printed with one", {
   expect_false(any(grepl("window", capture.output(print(plain)))))
   expect_output(
     print(design_overlap("2-2-2", window = 4)),
-    "1.78 visits per unit over a window of 4 periods"
+    "visits +1.778 per unit over a window of 4 periods"
   )
   expect_identical(design_overlap("2-2-2", window = 4)$window, 4L)
 })

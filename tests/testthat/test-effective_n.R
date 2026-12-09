@@ -584,3 +584,51 @@ test_that("an eligibility override derives a p-based sd from the new scope", {
     by_hand(pq, none$detail$n)
   )
 })
+
+## B9. eligible_per_unit in the effective size
+## Oracle: closed form n * resp_rate * eligibility_rate * eligible_per_unit
+## / deff, and the size n_prop() planned for, which the stored rates return.
+
+test_that("eligible_per_unit multiplies the effective size", {
+  expect_equal(effective_n(n = 100, deff = 2, eligible_per_unit = 2), 100)
+  d <- design_effect(icc = 0.05, take = 10)
+  expect_equal(
+    effective_n(d, n = 100, eligible_per_unit = 2),
+    2 * effective_n(d, n = 100)
+  )
+  expect_error(
+    effective_n(n = 100, deff = 2, eligible_per_unit = 0),
+    "'eligible_per_unit' must be a positive finite number"
+  )
+  x <- n_prop(
+    p = 0.3,
+    moe = 0.05,
+    deff = 1.5,
+    resp_rate = 0.8,
+    eligibility_rate = 0.9,
+    eligible_per_unit = 2
+  )
+  rates <- x$params[c(
+    "deff",
+    "resp_rate",
+    "eligibility_rate",
+    "eligible_per_unit"
+  )]
+  expect_equal(
+    do.call(effective_n, c(list(n = x$n), rates)),
+    n_prop(p = 0.3, moe = 0.05)$n
+  )
+})
+
+test_that("an allocation with more than one eligible unit per unit is read", {
+  fr <- data.frame(
+    stratum = c("A", "B"),
+    N = c(1000, 2000),
+    sd = c(10, 20),
+    mean = c(50, 60)
+  )
+  one <- n_alloc(fr, n = 200)
+  two <- n_alloc(fr, n = 200, eligible_per_unit = 2)
+  expect_equal(two$detail$n, one$detail$n)
+  expect_equal(effective_n(two), 2 * effective_n(one))
+})

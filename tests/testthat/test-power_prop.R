@@ -508,9 +508,15 @@ test_that("print shows ratio when != 1", {
 
 test_that("print shows vector n", {
   res <- power_prop(p1 = 0.30, p2 = 0.35, ratio = 2)
-  expect_output(print(res), "n1 = ")
-  expect_output(print(res), "n2 = ")
-  expect_output(print(res), "total = ")
+  out <- capture.output(print(res))
+  whole <- as.integer(res)
+  expect_identical(
+    out[2:4],
+    sprintf(
+      c("  n1           %d", "  n2           %d", "  total n      %d"),
+      c(whole, sum(whole))
+    )
+  )
 })
 
 test_that("format handles vector n", {
@@ -942,4 +948,44 @@ test_that("the MDE is found however close a large sample puts it", {
       )
     }
   }
+})
+
+## A one-sided log-odds size below half power
+
+## The closed form squares z_a sqrt(V0) + z_b sqrt(VA). Below half power
+## z_b is negative, and with the alternative variance much larger than
+## the null one the sum is negative, so squaring it returned n = 43.77
+## (power 0.64) for a target of 0.10 that n = 2 already reaches. A
+## nonpositive sum now gives the least size. Rung 2: the whole size is
+## the first of n = 2, 3, ... whose power reaches the target.
+test_that("a one-sided log-odds size is the least that reaches the power", {
+  pw_at <- function(n) {
+    power_prop(
+      p1 = 0.001,
+      p2 = 0.05,
+      n = n,
+      power = NULL,
+      alternative = "one.sided",
+      method = "logodds"
+    )$power
+  }
+  seen <- 0L
+  floor_hit <- 0L
+  for (target in c(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8)) {
+    fit <- power_prop(
+      p1 = 0.001,
+      p2 = 0.05,
+      power = target,
+      alternative = "one.sided",
+      method = "logodds"
+    )
+    first <- 2
+    while (pw_at(first) < target - 1e-9) {
+      first <- first + 1
+    }
+    expect_identical(ceiling(fit$n - 1e-9), first, label = target)
+    floor_hit <- floor_hit + (first == 2)
+    seen <- seen + 1L
+  }
+  expect_identical(c(seen, floor_hit), c(7L, 3L))
 })

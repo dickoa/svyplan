@@ -105,7 +105,7 @@
 #' \eqn{\bar{p} = (p_1 + p_2) / 2}{pbar = (p_1 + p_2) / 2}. Both conventions are standard, and they
 #' differ by a few tenths of a percent in the resulting size:
 #'
-#' ```
+#' ```r
 #' power_prop(p1 = 0.3, p2 = 0.4, power = 0.8)$n   # 353.2
 #' power.prop.test(p1 = 0.3, p2 = 0.4, power = 0.8)$n   # 355.9
 #' ```
@@ -177,10 +177,13 @@
 #' At positive overlap on a finite frame, the responding samples must obey
 #' `n1_net + n2_net - overlap * n1_net <= N`. This bound applies to supplied
 #' sizes and to the sample-size search, independently of `overlap_cor`.
-#' The whole sizes are the smallest whole pair that reaches the target and
-#' fits the frame, which can sit below the rounded-up sizes, and a target
-#' no such pair reaches is refused. A target requiring a larger union is
-#' unattainable at that overlap.
+#' The whole sizes round the solved pair up, which keeps the requested
+#' ratio, and add units only where the rounded pair misses the target. A
+#' frame that cannot hold the rounded pair lowers the larger size to what
+#' it holds, or lowers the smaller size and raises its partner, and a
+#' target no whole pair within the frame reaches is
+#' refused. A target requiring a larger union is unattainable at that
+#' overlap.
 #' Zero overlap retains the independent-samples convention.
 #'
 #' @references
@@ -915,10 +918,9 @@ power_prop.default <- function(
   if (alternative == "one.sided" && all(is.infinite(N_pair))) {
     V0_coeff <- (1 / r + 1) / (p_bar * q_bar)
     VA_coeff <- 1 / (r * p1 * q1) + 1 / (p2 * q2)
-    n2 <- ((z_a * sqrt(V0_coeff) + z_b * sqrt(VA_coeff)) /
-      abs(diff_phi))^2 *
-      deff /
-      resp_rate
+    ## A nonpositive root means every size reaches the power.
+    root <- max(0, z_a * sqrt(V0_coeff) + z_b * sqrt(VA_coeff))
+    n2 <- (root / abs(diff_phi))^2 * deff / resp_rate
     n2 <- max(n2, 2, 2 / r)
   } else {
     n2 <- .solve_n2_from_power(

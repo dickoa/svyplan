@@ -51,6 +51,7 @@
           call. = FALSE
         )
       }
+      arg <- .align_stratum_vector(arg, .frame_stratum_ids(frame), col)
       rep_len(as.numeric(arg), H)
     } else if (col %in% frame_names) {
       v <- frame[[col]]
@@ -815,17 +816,7 @@
       call. = FALSE
     )
   }
-  max_weight <- if ("max_weight" %in% names(frame)) {
-    frame$max_weight
-  } else {
-    rep(NA_real_, H)
-  }
-  if (!is.numeric(max_weight)) {
-    stop("'max_weight' must be numeric", call. = FALSE)
-  }
-  if (any(!is.na(max_weight) & (!is.finite(max_weight) | max_weight < 1))) {
-    stop("'max_weight' must be >= 1 and finite when provided", call. = FALSE)
-  }
+  max_weight <- .check_weight_bounds(frame, H)$max_weight
   take_all <- .check_take_all(frame[["take_all"]], H)
   if (any(take_all)) {
     stop(
@@ -2292,9 +2283,11 @@
     lambda = lam_hint
   )
   if (identical(r$status, "infeasible")) {
-    bad <- prob$constraint_ids[
-      .whole_load(q, .whole_plan(q, q$hi)) > 1 + 1e-9
-    ]
+    ## Each constraint at its least load: every stratum on its best branch,
+    ## at that branch's largest size.
+    at_hi <- bt$g0 + bt$g2 / bt$hi
+    least <- apply(at_hi, 2L, function(col) sum(tapply(col, bt$owner, min)))
+    bad <- prob$constraint_ids[least > 1 + 1e-9]
     if (!length(bad)) {
       bad <- prob$constraint_ids
     }
@@ -2442,6 +2435,7 @@
   list(
     n_1_int = as.numeric(r$x),
     take_2_int = as.numeric(bt$m[r$branch]),
+    opening_cost = opening$cost,
     r = r,
     bt = bt
   )
@@ -2995,6 +2989,7 @@
     params$budget <- budget
     params$achieved$objective_value <- cont_eval$objective$value
     params$objective_rule <- objective_rule
+    params$cheapest_cost <- disc$opening_cost
   }
   params$feasibility_tolerance <- control$tolerance
   carried <- .alloc_carry_labels(detail, frame)
@@ -3064,11 +3059,7 @@
   stratum <- as.character(frame$stratum)
   N <- as.numeric(frame$N)
   N_1 <- as.numeric(round(frame$N_1))
-  max_weight <- if ("max_weight" %in% names(frame)) {
-    frame$max_weight
-  } else {
-    rep(NA_real_, nrow(frame))
-  }
+  max_weight <- .check_weight_bounds(frame)$max_weight
   ub <- .alloc_bounds(N, max_weight, rep(FALSE, nrow(frame)), min_n_stratum)
   lo <- pmax(ub$m_h, as.numeric(take_2))
   hi <- pmin(N, N_1 * as.numeric(take_2))

@@ -1,3 +1,10 @@
+#' Refuse a plan proven infeasible, with a class a caller can catch
+#' @keywords internal
+#' @noRd
+.stop_infeasible <- function(message) {
+  stop(errorCondition(message, class = "svyplan_alloc_infeasible"))
+}
+
 #' Internal controls for joint constrained allocation
 #' @keywords internal
 #' @noRd
@@ -41,6 +48,34 @@
   top <- vapply(seq_len(ncol(terms)), function(j) max(abs(terms[, j]), 0), 0)
   !is.finite(top) |
     (top > 0 & (top < 2^-1074 * 1e10 | top > .Machine$double.xmax * 1e-10))
+}
+
+#' Refuse an objective that no free stratum moves
+#'
+#' Its value is the same at every allocation, so the budget has nothing to
+#' minimize. A take-all stratum keeps its coefficients with equal bounds, and
+#' a stratum fixed by its bounds is folded into the constant part.
+#' @keywords internal
+#' @noRd
+.refuse_unmoved_objective <- function(problem) {
+  obj <- problem$objective
+  free <- problem$lower < problem$upper
+  if (any(obj$A[free, , drop = FALSE] > 0)) {
+    return(invisible(NULL))
+  }
+  fixed <- problem$stratum_ids[!free & rowSums(obj$A) > 0]
+  stop(
+    sprintf(
+      "the objective does not change with the allocation: every stratum where %s varies has a fixed count (take_all, or min_n_stratum equal to max_n_stratum)%s. Name an objective the budget can move, or leave out 'objective' to size to the targets alone",
+      paste0("'", obj$component, "'", collapse = ", "),
+      if (length(fixed)) {
+        paste0(", here ", paste0("'", fixed, "'", collapse = ", "))
+      } else {
+        ""
+      }
+    ),
+    call. = FALSE
+  )
 }
 
 #' Objective components whose relative variances leave 1e-150 to 1e150
@@ -618,7 +653,8 @@
   max_weight,
   take_all,
   min_n_stratum,
-  max_n_stratum = NULL
+  max_n_stratum = NULL,
+  min_weight = NULL
 ) {
   frame_names <- names(frame)
   measure_names <- if (is.data.frame(measures)) {
@@ -685,7 +721,8 @@
       take_all,
       min_n_stratum,
       max_n_stratum = max_n_stratum,
-      stratum = frame$stratum
+      stratum = frame$stratum,
+      min_weight = min_weight
     )
     return(list(
       stages = 1L,
@@ -699,6 +736,7 @@
   if (!is.null(max_n_stratum) && any(!is.na(max_n_stratum))) {
     stop("'max_n_stratum' applies to element frames only", call. = FALSE)
   }
+  .refuse_min_weight(frame)
 
   stages <- max(2L, max(stage_hits))
   N_cols <- paste0("N_", seq_len(stages - 1L))
@@ -834,9 +872,8 @@
   )
   out$lower <- pmax(1, ultimate_bounds$m_h / take)
   if (any(out$lower > out$upper + 1e-8)) {
-    stop(
-      "constraints are infeasible after converting ultimate-unit bounds to whole-PSU bounds",
-      call. = FALSE
+    .stop_infeasible(
+      "constraints are infeasible after converting ultimate-unit bounds to whole-PSU bounds"
     )
   }
   out
@@ -1635,19 +1672,8 @@
       call. = FALSE
     )
   }
-  max_weight <- if ("max_weight" %in% names(frame)) {
-    frame$max_weight
-  } else {
-    rep(NA_real_, nrow(frame))
-  }
-  if (!is.numeric(max_weight)) {
-    stop("'max_weight' must be numeric", call. = FALSE)
-  }
-  bad_weight <- !is.na(max_weight) &
-    (!is.finite(max_weight) | max_weight < 1)
-  if (any(bad_weight)) {
-    stop("'max_weight' must be >= 1 and finite when provided", call. = FALSE)
-  }
+  weight_bounds <- .check_weight_bounds(frame)
+  max_weight <- weight_bounds$max_weight
   take_all <- .check_take_all(frame[["take_all"]], nrow(frame))
   # A frame row has no indicator, so an indicator's value there has nothing
   # to attach to and would be dropped without a word.
@@ -1689,7 +1715,8 @@
     max_weight,
     take_all,
     min_n_stratum,
-    max_n_stratum = max_n_stratum
+    max_n_stratum = max_n_stratum,
+    min_weight = weight_bounds$min_weight
   )
   if (identical(fpc, "stage") && stage$stages > 1L) {
     .check_stage_take_caps(
@@ -1716,6 +1743,11 @@
         call. = FALSE
       )
     }
+    unit_cost <- .align_stratum_vector(
+      unit_cost,
+      .frame_stratum_ids(frame),
+      "unit_cost"
+    )
     cost <- rep_len(unit_cost, nrow(frame))
   } else if ("unit_cost" %in% names(frame)) {
     cost <- frame$unit_cost
@@ -2715,12 +2747,11 @@
     bad <- problem$constraint_ids[
       .whole_load(q, .whole_plan(q, q$hi)) > 1 + 1e-9
     ]
-    stop(
+    .stop_infeasible(
       sprintf(
         "no feasible integer allocation meets constraints: %s",
         paste(bad, collapse = ", ")
-      ),
-      call. = FALSE
+      )
     )
   }
   if (is.null(r$x)) {
@@ -3070,13 +3101,12 @@
   budget_tol <- control$tolerance * abs(budget)
   lowest <- sum(cost * problem$lower_int)
   if (lowest > budget + budget_tol) {
-    stop(
+    .stop_infeasible(
       sprintf(
         "no integer allocation fits the budget: the smallest allocation satisfying the stratum bounds costs %.6g against a budget of %.6g",
         lowest,
         budget
-      ),
-      call. = FALSE
+      )
     )
   }
   K <- ncol(problem$A)
@@ -3094,7 +3124,7 @@
         } else {
           "the precision targets"
         }
-        stop(
+        .stop_infeasible(
           sprintf(
             paste0(
               "no integer allocation meets %s within the ",
@@ -3109,8 +3139,7 @@
             cheapest$cost,
             budget,
             ceiling(cheapest$cost * 100) / 100
-          ),
-          call. = FALSE
+          )
         )
       }
       stop(structure(
@@ -3282,6 +3311,9 @@
   }
   worst <- identical(objective_rule, "worst")
   mode <- if (is.null(objective)) "targets" else "budget_objective"
+  if (mode == "budget_objective") {
+    .refuse_unmoved_objective(problem)
+  }
   if (mode == "targets") {
     solved <- .bethel_solve(
       problem$A,
@@ -3295,12 +3327,11 @@
       floors = problem$floors
     )
     if (solved$classification == "infeasible") {
-      stop(
+      .stop_infeasible(
         sprintf(
           "precision targets are infeasible: %s",
           paste(solved$infeasible, collapse = ", ")
-        ),
-        call. = FALSE
+        )
       )
     }
     if (solved$classification != "optimal") {
@@ -3324,12 +3355,11 @@
       .bethel_budget_solve(problem, budget, control)
     }
     if (identical(fit$status, "infeasible_targets")) {
-      stop(
+      .stop_infeasible(
         sprintf(
           "precision targets are infeasible: %s",
           paste(fit$infeasible, collapse = ", ")
-        ),
-        call. = FALSE
+        )
       )
     }
     if (identical(fit$status, "unaffordable")) {
@@ -3340,14 +3370,13 @@
       } else {
         "the precision targets and regional sample floors: the cheapest design meeting them"
       }
-      stop(
+      .stop_infeasible(
         sprintf(
           "'budget' cannot fund %s costs %.6g, short by %.6g",
           what,
           fit$cost_min,
           fit$shortfall
-        ),
-        call. = FALSE
+        )
       )
     }
     if (!identical(fit$status, "optimal")) {

@@ -65,7 +65,145 @@
 #'   design object, and `strata` and `weights` override what is extracted.
 #'   Requires the survey package. For a PPS first stage, also pass the PSU
 #'   selection probabilities via `prob`. Which designs can supply their own
-#'   weights is set out under Details.
+#'   weights is set out below.
+#'
+#' ## Component estimands
+#'
+#' For two-stage SRS, let \eqn{M} be the number of PSUs, \eqn{N_i} the
+#' ultimate-unit count in PSU \eqn{i}, \eqn{t_i} its outcome total, and
+#' \eqn{S_i^2} its within-PSU variance. With
+#' \eqn{t_U=M\bar t}{t_U=M tbar}, the complete-frame components returned are
+#' \deqn{V_b=s^2(t_i)/\bar t^2, \qquad
+#'       V_w=M\sum_iN_i^2S_i^2/t_U^2.}{V_b=s^2(t_i)/tbar^2, V_w=M sum_iN_i^2S_i^2/t_U^2.}
+#' For PPS with one-draw probabilities \eqn{p_i}, they are
+#' \deqn{V_b=\sum_i p_i(t_i/p_i-t_U)^2/t_U^2, \qquad
+#'       V_w=\sum_iN_i^2S_i^2/(p_it_U^2).}{V_b=sum_i p_i(t_i/p_i-t_U)^2/t_U^2, V_w=sum_iN_i^2S_i^2/(p_it_U^2).}
+#' In both cases `unit_relvar` is the ultimate-unit variance divided by the
+#' squared ultimate-unit mean, `icc = varb / (varb + varw)`, and
+#' `var_ratio = (varb + varw) / unit_relvar`.
+#'
+#' When `prob` is `NULL`, SRS first-stage is assumed. When provided, PPS
+#' variance estimation is used. `prob` must sum to 1 across the PSUs
+#' present in the data. On a complete frame these are the one-draw
+#' selection probabilities themselves, and the frame formulas apply. A
+#' sample, marked by `weights` or by the survey.design method, is read as
+#' \eqn{m} draws with replacement. With \eqn{z_i = \hat t_i / q_i}{z_i =
+#' t_i / q_i}, the between component is estimated by the variance of the
+#' \eqn{z_i} less the mean of their estimation variances over
+#' \eqn{q_i^2}{q_i^2}, the within component by the mean of
+#' \eqn{\hat N_i^2 s_i^2 / q_i^2}{N_i^2 s_i^2 / q_i^2}, and the total by
+#' the mean of the \eqn{z_i}. Renormalize over the draws,
+#' `prob = pp[drawn] / sum(pp[drawn])`, and give each draw its own PSU
+#' label, so that a PSU drawn twice enters twice. The common factor cancels
+#' from every component. A PPS design without replacement is read as one
+#' with replacement, which is close when few PSUs are taken from many. In a
+#' three-stage sample `prob` describes the first stage only. For a fixed-size PPS design
+#' the stage-1 inclusion probabilities are proportional to the one-draw
+#' probabilities, so shares derived from inverse stage-1 weights,
+#' `pi1 / sum(pi1)`, are identical and can be used when the frame is
+#' not at hand. Certainty (take-all) PSUs have no place in the PPS
+#' path, contributing no between-PSU variance and needing to be treated
+#' as separate strata, with `prob` renormalized over the remaining
+#' PSUs.
+#'
+#' Planning from a complete PSU register, as [n_alloc_joint()] does with `psu`, is
+#' the exception. The certainty PSUs are not known until the allocation is,
+#' so use every PSU of the stratum, with `prob` equal to each PSU's share of
+#' the stratum's units. The `icc` returned is then the size-weighted
+#' homogeneity that the allocation's remainder model assumes. The SRS value
+#' measures the spread of PSU totals, which carries the spread of PSU sizes,
+#' so with unequal sizes it is not the homogeneity that model needs.
+#'
+#' From a sample of PSUs, `unit_relvar` is a ratio of two estimates, and
+#' both bias it by terms of the order of the relvariance of the sample mean
+#' \eqn{v}. The weighted variance \eqn{s^2} drops \eqn{v \bar y^2}{v ybar^2},
+#' and dividing by \eqn{\bar y^2}{ybar^2} adds a second bias. The estimate
+#' corrects both to first order,
+#' \deqn{\frac{s^2 + v \bar y^2}{\bar y^2 (1 + 3 v - 2 c)},}{(s^2 + v ybar^2)
+#' / (ybar^2 (1 + 3 v - 2 c)),}
+#' with \eqn{v} and \eqn{c}, the covariance of \eqn{s^2} and \eqn{\bar y}{ybar}
+#' over \eqn{\bar y (s^2 + v \bar y^2)}{ybar (s^2 + v ybar^2)}, estimated from
+#' the spread of the PSU totals. A proportion gains most, since its variance
+#' moves with its mean. The other components keep \eqn{\bar y^2}{ybar^2},
+#' so the last identity holds for the uncorrected `unit_relvar`, and `icc`
+#' and `var_ratio`, which do not involve the mean, are not affected. The
+#' PSUs are taken as drawn with replacement. A survey design that holds the
+#' first-stage `fpc` scales \eqn{v} and \eqn{c} by one minus the sampling
+#' fraction, and a census of PSUs then gives the frame formula.
+#'
+#' These are the components of the expansion estimator, which divides an
+#' estimated total by a known population size. A mean or a proportion is
+#' usually estimated as a ratio instead, the estimated total over the
+#' estimated number of units, and with PSUs of unequal size drawn by SRS
+#' its variance can be much smaller. The PSU totals of the expansion
+#' estimator vary with the PSU sizes as well as with their content, and the
+#' ratio estimator removes the part due to size. `estimator = "ratio"`
+#' returns its components, the same expressions with each total \eqn{t_i}
+#' replaced by \eqn{t_i - N_i\bar y}{t_i - N_i ybar} for the overall mean
+#' \eqn{\bar y}{ybar}, at every stage. The within-PSU variances and
+#' `unit_relvar` are unchanged. A stage gives the same components under
+#' both estimators when its units are of equal size, or when they are drawn
+#' with probability proportional to their true size. Each stage is judged
+#' on its own, so households of unequal size drawn with equal probability
+#' inside PPS-drawn PSUs still differ at the household stage. A stale
+#' measure of size leaves part of the size effect in the PSU totals. The
+#' within components assume that units are subsampled. A stage that takes
+#' every unit adds no variance under `fpc = "stage"` in [n_cluster()] and
+#' [prec_cluster()]. Use `"ratio"` when planning a mean or a proportion from
+#' PSUs of unequal size drawn with equal probability, and the default when
+#' planning a total.
+#'
+#' For three stages, `varb` uses the between-PSU expression above that
+#' matches the first stage, the SRS one without `prob` and the PPS one with
+#' it. `varw_1` scales the variance of SSU totals within each PSU by the
+#' inverse draw probability \eqn{1/p_i}, which is \eqn{M} without `prob`, and `varw_2` aggregates the within-SSU ultimate-unit
+#' variances. The returned PSU homogeneity compares the between-PSU component
+#' with the element-level variance aggregated within PSUs. The SSU
+#' homogeneity is `varw_1 / (varw_1 + varw_2)`. This distinction is why
+#' the first `icc` is not generally `varb / sum(c(varb, varw))` for a
+#' three-stage result.
+#'
+#' The two `var_ratio` values are estimated from their own stage
+#' decompositions, and `var_ratio_2` depends on how SSUs are drawn. By
+#' default SSUs are taken by simple random sampling within each PSU and
+#' their totals are expanded by the number of SSUs. When SSU sizes vary,
+#' those totals vary with size as well as with content, so `var_ratio_2`
+#' rises above the `var_ratio_1 * (1 - icc_1)` that planning functions
+#' derive when it is not supplied, and the more so the smaller the unit
+#' relvariance. A second-stage `prob`
+#' (one-draw probabilities of the SSUs within their PSU, usually their size
+#' share) describes selection proportional to size instead. The size effect
+#' then cancels, and `var_ratio_2` comes close to the derived value.
+#' Use the `prob` that matches the design being planned. Passing a
+#' `svyplan_varcomp` to a planning function uses the estimated pair as
+#' given.
+#'
+#' When weights are supplied, \eqn{N_i}, totals, means, and variances in these
+#' expressions are their weighted estimates. The code subtracts the stated
+#' SRS-without-replacement estimation variance of estimated cluster totals and
+#' truncates negative corrected components to zero. These corrections are
+#' planning approximations, not exact variance estimators for arbitrary
+#' informative multistage samples.
+#'
+#' On a complete frame a cluster holding a single unit has no
+#' within-cluster spread, so its variance is 0. In a weighted sample the
+#' same holds for a cluster whose weights sum to 1, which the sample
+#' observes in full. Any other cluster with one sampled observation says
+#' nothing about that spread, so it takes the mean variance of the clusters
+#' that have one.
+#'
+#' With `strata`, components are estimated separately within each
+#' stratum and returned as a per-stratum table in `$strata` (also via
+#' `as.data.frame()`). The pooled fields (`varb`, `icc`, ...) are not
+#' filled. The table's columns (`sd`, `mean`, `icc_1`, `var_ratio_1`)
+#' match the [n_alloc()] frame contract, so after adding stratum `N`
+#' it feeds a stratified two-stage allocation directly. On a sample, `mean`
+#' is the weighted stratum mean and `sd` is set so that `sd^2 / mean^2`
+#' equals the stratum's `unit_relvar`. When `prob` is
+#' combined with `strata`, supply one value per observation, summing
+#' to 1 within each stratum.
+#'
+#' ## Components from a sample
 #'
 #' The formula and vector interfaces compute frame components: `data`
 #' is treated as a complete population. To estimate components from a
@@ -75,10 +213,9 @@
 #' summed weights, and the estimation variance of the weighted cluster
 #' totals is subtracted from the between-stage variance terms, so
 #' unequal-probability samples from a previous round give approximately
-#' design-unbiased components. With an SRS first stage, unit weights
-#' recover the frame formulas exactly. With `prob`, supplied weights, unit
-#' ones included, mark the PSUs as a PPS sample, and the components are
-#' the Hansen-Hurwitz estimates described with `prob` below. The weight
+#' design-unbiased components. Supplied weights, unit ones included, mark
+#' the PSUs as a sample. With `prob` the components are then the
+#' Hansen-Hurwitz estimates described with `prob` above. The weight
 #' *scale* matters. Within each cluster the summed
 #' weights should estimate the cluster population size, since the
 #' implied sampling fraction drives the correction. For a multistage
@@ -95,7 +232,6 @@
 #' within-cluster column cannot separate the two stages, so that term stays
 #' in the between-PSU component, and when few SSUs are sampled per PSU the
 #' component (and `icc_1`) is conservative: biased upward, never downward.
-#' At 3 of 20 SSUs per PSU the excess can be half the component.
 #'
 #' The element-stage noise in a 3-stage sample depends on the share of
 #' each SSU's elements that was sampled, \eqn{f_3 = n_{ij} / N_{ij}}{f3 =
@@ -120,8 +256,7 @@
 #'
 #' From a sample each component's moment estimate is unbiased, but `icc`
 #' and the relvariances are ratios of such estimates and carry a bias that
-#' falls quickly with the number of PSUs. On one PPS frame it was 4% of
-#' `icc` from 10 PSU draws and under 1% from 30.
+#' falls quickly with the number of PSUs.
 #'
 #' ## When a sample does not identify a between component
 #'
@@ -171,7 +306,9 @@
 #' columns included. One combined design weight says neither, so the last
 #' ID is then read as a stage and a warning names the ambiguity.
 #'
-#' Unit weights describe a frame and pass straight through. Any other
+#' Unit weights pass straight through, since they hold no within-PSU factor
+#' to divide out. The PSUs are still read as a sample, and only a census
+#' `fpc` gives the frame formula. Any other
 #' single-column weight is refused rather than guessed at, because a design
 #' declared as `ids = ~psu` carrying a full design weight is equally
 #' consistent with a census inside each selected cluster and with a
@@ -179,52 +316,6 @@
 #' give materially different components. Supply the conditional weights
 #' through `weights=` in that case, as a one-sided formula naming a design
 #' variable or as a numeric vector.
-#'
-#' When `prob` is `NULL`, SRS first-stage is assumed. When provided, PPS
-#' variance estimation is used. `prob` must sum to 1 across the PSUs
-#' present in the data. On a complete frame these are the one-draw
-#' selection probabilities themselves, and the frame formulas apply. A
-#' sample, marked by `weights` or by the survey.design method, is read as
-#' \eqn{m} draws with replacement. With \eqn{z_i = \hat t_i / q_i}{z_i =
-#' t_i / q_i}, the between component is estimated by the variance of the
-#' \eqn{z_i} less the mean of their estimation variances over
-#' \eqn{q_i^2}{q_i^2}, the within component by the mean of
-#' \eqn{\hat N_i^2 s_i^2 / q_i^2}{N_i^2 s_i^2 / q_i^2}, and the total by
-#' the mean of the \eqn{z_i}. Renormalize over the draws,
-#' `prob = pp[drawn] / sum(pp[drawn])`, and give each draw its own PSU
-#' label, so that a PSU drawn twice enters twice. The common factor cancels
-#' from every component. A PPS design without replacement is read as one
-#' with replacement, which is close when few PSUs are taken from many. In a
-#' three-stage sample `prob` describes the first stage only. For a fixed-size PPS design
-#' the stage-1 inclusion probabilities are proportional to the one-draw
-#' probabilities, so shares derived from inverse stage-1 weights,
-#' `pi1 / sum(pi1)`, are identical and can be used when the frame is
-#' not at hand. Certainty (take-all) PSUs have no place in the PPS
-#' path, contributing no between-PSU variance and needing to be treated
-#' as separate strata, with `prob` renormalized over the remaining
-#' PSUs.
-#'
-#' Planning from a complete PSU register, as [n_alloc_joint()] does with `psu`, is
-#' the exception. The certainty PSUs are not known until the allocation is,
-#' so use every PSU of the stratum, with `prob` equal to each PSU's share of
-#' the stratum's units. The `icc` returned is then the size-weighted
-#' homogeneity that the allocation's remainder model assumes. The SRS value
-#' measures the spread of PSU totals, which carries the spread of PSU sizes,
-#' so with unequal sizes it is not the homogeneity that model needs.
-#'
-#' For two-stage designs, `icc` represents the measure of homogeneity
-#' \eqn{\delta = V_b / (V_b + V_w)}{icc = Vb / (Vb + Vw)}, written
-#' \eqn{\delta} in Valliant, Dever, and Kreuter (2018, Ch. 9), in the
-#' multistage sampling variance decomposition. It lies in \eqn{[0, 1]}
-#' when the components are nonnegative and their sum is positive.
-#' It is related to conventional intraclass correlation measures, including
-#' Kish's rate of homogeneity (\emph{roh}), but is not generally numerically
-#' identical to them. Survey ICC estimates such as \emph{roh} can be negative.
-#' A random-intercept ICC formed from nonnegative variance components cannot.
-#' When using an ICC from another source, check its definition and the
-#' associated design-effect formula. Here the two-stage approximation is
-#' \eqn{k[1 + (b - 1)\delta]}, with `var_ratio` supplying \eqn{k}.
-#' The three-stage component definitions are given below.
 #'
 #' ## From a published design effect
 #'
@@ -328,91 +419,16 @@
 #' design effect and divide, `deff = se^2 / (p * (1 - p) / n) / kish`,
 #' rather than passing `se`.
 #'
-#' ## Component estimands
-#'
-#' For two-stage SRS, let \eqn{M} be the number of PSUs, \eqn{N_i} the
-#' ultimate-unit count in PSU \eqn{i}, \eqn{t_i} its outcome total, and
-#' \eqn{S_i^2} its within-PSU variance. With
-#' \eqn{t_U=M\bar t}{t_U=M tbar}, the complete-frame components returned are
-#' \deqn{V_b=s^2(t_i)/\bar t^2, \qquad
-#'       V_w=M\sum_iN_i^2S_i^2/t_U^2.}{V_b=s^2(t_i)/tbar^2, V_w=M sum_iN_i^2S_i^2/t_U^2.}
-#' For PPS with one-draw probabilities \eqn{p_i}, they are
-#' \deqn{V_b=\sum_i p_i(t_i/p_i-t_U)^2/t_U^2, \qquad
-#'       V_w=\sum_iN_i^2S_i^2/(p_it_U^2).}{V_b=sum_i p_i(t_i/p_i-t_U)^2/t_U^2, V_w=sum_iN_i^2S_i^2/(p_it_U^2).}
-#' In both cases `unit_relvar` is the ultimate-unit variance divided by the
-#' squared ultimate-unit mean, `icc = varb / (varb + varw)`, and
-#' `var_ratio = (varb + varw) / unit_relvar`. From a weighted sample the
-#' variance adds back the with-replacement variance of the sample mean,
-#' which a pooled variance drops, so it reads slightly high when a large
-#' share of the PSUs is drawn without replacement.
-#'
-#' These are the components of the expansion estimator, which divides an
-#' estimated total by a known population size. A mean or a proportion is
-#' usually estimated as a ratio instead, the estimated total over the
-#' estimated number of units, and with PSUs of unequal size drawn by SRS
-#' its variance can be much smaller. The PSU totals of the expansion
-#' estimator vary with the PSU sizes as well as with their content, and the
-#' ratio estimator removes the part due to size. `estimator = "ratio"`
-#' returns its components, the same expressions with each total \eqn{t_i}
-#' replaced by \eqn{t_i - N_i\bar y}{t_i - N_i ybar} for the overall mean
-#' \eqn{\bar y}{ybar}, at every stage. The within-PSU variances and
-#' `unit_relvar` are unchanged. With PSUs of equal size, or a first stage
-#' drawn with probability proportional to size, the two estimators give the
-#' same components. Use `"ratio"` when planning a mean or a proportion from
-#' PSUs of unequal size drawn with equal probability, and the default when
-#' planning a total.
-#'
-#' For three stages, `varb` uses the between-PSU expression above that
-#' matches the first stage, the SRS one without `prob` and the PPS one with
-#' it. `varw_1` scales the variance of SSU totals within each PSU by the
-#' inverse draw probability \eqn{1/p_i}, which is \eqn{M} without `prob`, and `varw_2` aggregates the within-SSU ultimate-unit
-#' variances. The returned PSU homogeneity compares the between-PSU component
-#' with the element-level variance aggregated within PSUs. The SSU
-#' homogeneity is `varw_1 / (varw_1 + varw_2)`. This distinction is why
-#' the first `icc` is not generally `varb / sum(c(varb, varw))` for a
-#' three-stage result.
-#'
-#' The two `var_ratio` values are estimated from their own stage
-#' decompositions, and `var_ratio_2` depends on how SSUs are drawn. By
-#' default SSUs are taken by simple random sampling within each PSU and
-#' their totals are expanded by the number of SSUs. When SSU sizes vary,
-#' those totals vary with size as well as with content, so `var_ratio_2`
-#' rises above the `var_ratio_1 * (1 - icc_1)` that planning functions
-#' derive when it is not supplied, and the more so the smaller the unit
-#' relvariance. A second-stage `prob`
-#' (one-draw probabilities of the SSUs within their PSU, usually their size
-#' share) describes selection proportional to size instead. The size effect
-#' then cancels, and `var_ratio_2` comes close to the derived value.
-#' Use the `prob` that matches the design being planned. Passing a
-#' `svyplan_varcomp` to a planning function uses the estimated pair as
-#' given.
-#'
-#' When weights are supplied, \eqn{N_i}, totals, means, and variances in these
-#' expressions are their weighted estimates. The code subtracts the stated
-#' SRS-without-replacement estimation variance of estimated cluster totals and
-#' truncates negative corrected components to zero. These corrections are
-#' planning approximations, not exact variance estimators for arbitrary
-#' informative multistage samples.
-#'
-#' On a complete frame a cluster holding a single unit has no
-#' within-cluster spread, so its variance is 0. In a weighted sample the
-#' same holds for a cluster whose weights sum to 1, which the sample
-#' observes in full. Any other cluster with one sampled observation says
-#' nothing about that spread, so it takes the mean variance of the clusters
-#' that have one.
-#'
-#' With `strata`, components are estimated separately within each
-#' stratum and returned as a per-stratum table in `$strata` (also via
-#' `as.data.frame()`). The pooled fields (`varb`, `icc`, ...) are not
-#' filled. The table's columns (`sd`, `mean`, `icc_1`, `var_ratio_1`)
-#' match the [n_alloc()] frame contract, so after adding stratum `N`
-#' it feeds a stratified two-stage allocation directly. On a sample, `sd`
-#' and `mean` estimate the stratum population under the same weights as
-#' `unit_relvar`, so `sd^2 / mean^2` equals it. When `prob` is
-#' combined with `strata`, supply one value per observation, summing
-#' to 1 within each stratum.
-#'
 #' ## icc and the intraclass correlation
+#'
+#' For two-stage designs, `icc` is the measure of homogeneity
+#' \eqn{\delta = V_b / (V_b + V_w)}{icc = Vb / (Vb + Vw)}, written
+#' \eqn{\delta} in Valliant, Dever, and Kreuter (2018, Ch. 9). It is related
+#' to conventional intraclass correlation measures, including Kish's rate of
+#' homogeneity (\emph{roh}), but is not generally numerically identical to
+#' them. When using an ICC from another source, check its definition and the
+#' associated design-effect formula. Here the two-stage approximation is
+#' \eqn{k[1 + (b - 1)\delta]}, with `var_ratio` supplying \eqn{k}.
 #'
 #' `icc` is the between-PSU share of the two components, so it is never
 #' negative. The intraclass correlation of single-stage cluster sampling,
@@ -891,6 +907,7 @@ varcomp.survey.design <- function(
   }
 
   stage_id <- lapply(seq_len(n_stages), function(j) cl[[j]])
+  pop <- x$fpc$popsize
   .varcomp_dispatch(
     y,
     stage_id,
@@ -899,7 +916,8 @@ varcomp.survey.design <- function(
     strata,
     estimator,
     sw$w3,
-    sample = TRUE
+    sample = TRUE,
+    psu_fraction = if (is.null(pop)) 0 else x$fpc$sampsize[, 1L] / pop[, 1L]
   )
 }
 
@@ -1412,7 +1430,8 @@ varcomp.survey.design <- function(
   w3 = NULL,
   sample = !is.null(w),
   moments = FALSE,
-  warn = TRUE
+  warn = TRUE,
+  psu_fraction = 0
 ) {
   if (!is.numeric(y) || length(y) == 0L) {
     stop("'y' must be a non-empty numeric vector", call. = FALSE)
@@ -1460,9 +1479,9 @@ varcomp.survey.design <- function(
   n_boundaries <- length(stage_id)
   stages <- n_boundaries + 1L
 
-  if (stages > 3L && !is.null(w)) {
+  if (stages > 3L && sample) {
     stop(
-      "weighted sample varcomp() supports up to 3 stages; drop 'weights' to compute frame-level components for 4+ stages",
+      "sample varcomp() supports up to 3 stages, with weights or a survey design; drop 'weights' to compute frame-level components for 4+ stages",
       call. = FALSE
     )
   }
@@ -1476,14 +1495,35 @@ varcomp.survey.design <- function(
   }
 
   center <- identical(estimator, "ratio")
+  if (is.null(strata) && length(psu_fraction) > 1L) {
+    psu_fraction <- mean(psu_fraction[!duplicated(stage_id[[1L]])])
+  }
   vc <- if (!is.null(strata)) {
-    .varcomp_strata(y, stage_id, prob, w, strata, estimator, w3, sample)
-  } else if (is.null(w) && stages > 3L) {
+    .varcomp_strata(
+      y,
+      stage_id,
+      prob,
+      w,
+      strata,
+      estimator,
+      w3,
+      sample,
+      psu_fraction
+    )
+  } else if (stages > 3L) {
     .varcomp_multistage_frame(y, stage_id, prob, center = center)
   } else if (stages == 2L && is.null(prob[[1L]])) {
-    .varcomp_2stage_srs(y, stage_id[[1L]], w, center)
+    .varcomp_2stage_srs(y, stage_id[[1L]], w, center, sample, psu_fraction)
   } else if (stages == 2L) {
-    .varcomp_2stage_pps(y, stage_id[[1L]], prob[[1L]], w, center, sample)
+    .varcomp_2stage_pps(
+      y,
+      stage_id[[1L]],
+      prob[[1L]],
+      w,
+      center,
+      sample,
+      psu_fraction
+    )
   } else {
     psu_pp <- prob[[1L]]
     if (is.null(psu_pp)) {
@@ -1500,7 +1540,8 @@ varcomp.survey.design <- function(
       psu_srs = is.null(prob[[1L]]),
       center = center,
       w3 = w3,
-      sample = sample
+      sample = sample,
+      psu_fraction = psu_fraction
     )
   }
   sel <- vapply(
@@ -1614,7 +1655,8 @@ varcomp.survey.design <- function(
   strata,
   estimator = "expansion",
   w3 = NULL,
-  sample = !is.null(w)
+  sample = !is.null(w),
+  psu_fraction = 0
 ) {
   if (length(strata) != length(y)) {
     stop("'strata' must have the same length as the outcome", call. = FALSE)
@@ -1647,7 +1689,12 @@ varcomp.survey.design <- function(
         w3 = if (!is.null(w3)) w3[idx],
         sample = sample,
         moments = TRUE,
-        warn = FALSE
+        warn = FALSE,
+        psu_fraction = if (length(psu_fraction) > 1L) {
+          psu_fraction[idx]
+        } else {
+          psu_fraction
+        }
       ),
       error = function(e) {
         # A register plan needs no estimate here, and collapsing would merge
@@ -1657,10 +1704,9 @@ varcomp.survey.design <- function(
         } else {
           ""
         }
-        stop(
-          sprintf("stratum '%s': %s%s", s, conditionMessage(e), hint),
-          call. = FALSE
-        )
+        e$message <- sprintf("stratum '%s': %s%s", s, conditionMessage(e), hint)
+        e$call <- NULL
+        stop(e)
       }
     )
     mom <- attr(vc, "moments")
@@ -2073,20 +2119,37 @@ varcomp.survey.design <- function(
 #'
 #' The square is set to zero when the total is negligible next to the
 #' dispersion, so the relvariances are infinite on every platform.
+#'
+#' From a sample of PSUs (`psu_index` given) the unit relvariance, a ratio of
+#' sample moments, is corrected to first order in the variance of the mean
+#' `v`. The weighted variance gains `v`, and its ratio to `ybar^2` is divided
+#' by `1 + 3 v / ybar^2 - 2 c / (ybar s2)`, with `c` the covariance of the
+#' variance and the mean, both ultimate-cluster estimates scaled by `1 - f1`.
+#' The other components keep the plain denominator `den`, and `icc` and
+#' `var_ratio` are formed from numerators. `n / (n - f1)` estimates
+#' `N / (N - 1)`, which makes a census (`f1 = 1`) give the frame formula.
 #' @keywords internal
 #' @noRd
-.vc_unit_relvar <- function(y, w, psu_index = NULL) {
+.vc_unit_relvar <- function(y, w, psu_index = NULL, psu_fraction = 0) {
   center <- if (is.null(w)) mean(y) else sum(w * y) / sum(w)
   total_w <- if (is.null(w)) length(y) else sum(w)
-  spread <- if (is.null(w)) {
+  drift <- c(var = 0, cov = 0)
+  spread <- if (!is.null(psu_index)) {
+    wu <- w %||% rep(1, length(y))
+    dev <- y - center
+    s2 <- sum(wu * dev^2) / total_w
+    t_mean <- vapply(split(wu * dev, psu_index), sum, numeric(1L))
+    t_var <- vapply(split(wu * (dev^2 - s2), psu_index), sum, numeric(1L))
+    scale <- (1 - psu_fraction) * length(t_mean) / total_w^2
+    drift <- c(
+      var = scale * var(t_mean),
+      cov = scale * stats::cov(t_var, t_mean)
+    )
+    (s2 + drift[["var"]]) * length(y) / (length(y) - psu_fraction)
+  } else if (is.null(w)) {
     var(y)
-  } else if (is.null(psu_index)) {
-    .wtdvar(y, w)
   } else {
-    # The squared sample mean overstates the squared population mean by the
-    # variance of the mean, here its ultimate-cluster estimate.
-    t_psu <- vapply(split(w * (y - center), psu_index), sum, numeric(1L))
-    sum(w * (y - center)^2) / total_w + length(t_psu) * var(t_psu) / total_w^2
+    .wtdvar(y, w)
   }
   eps <- .vc_eps()
   scale <- max(abs(y))
@@ -2094,15 +2157,25 @@ varcomp.survey.design <- function(
   if (spread <= (eps * scale)^2) {
     spread <- 0
   }
+  bias <- 1
   den <- if (abs(center) <= eps * sqrt(spread)) {
     0
   } else {
+    if (spread > 0) {
+      bias <- 1 +
+        3 * drift[["var"]] / center^2 -
+        2 * drift[["cov"]] / (center * spread)
+    }
+    # A factor at or below zero lies outside the first-order expansion.
+    if (!is.finite(bias) || bias <= 0) {
+      bias <- 1
+    }
     (center * total_w)^2
   }
   list(
     den = den,
-    unit = .vc_component(spread * total_w^2, den),
-    moments = c(mean = center, var = spread)
+    unit = .vc_component(spread * total_w^2, den * bias),
+    moments = c(mean = center, var = spread / bias)
   )
 }
 
@@ -2168,7 +2241,8 @@ varcomp.survey.design <- function(
   w,
   levels,
   center = FALSE,
-  sample = !is.null(w)
+  sample = !is.null(w),
+  psu_fraction = 0
 ) {
   psu <- .vc_group(psu_id, levels)
   .check_min_psu(psu$count)
@@ -2186,7 +2260,7 @@ varcomp.survey.design <- function(
     correction <- .vc_total_var(summary$observed, summary$size, summary$var)
   }
 
-  relvar <- .vc_unit_relvar(y, w_unit, if (!is.null(w)) psu$index)
+  relvar <- .vc_unit_relvar(y, w_unit, if (sample) psu$index, psu_fraction)
   unit <- relvar$unit
 
   if (hh) {
@@ -2247,8 +2321,24 @@ varcomp.survey.design <- function(
 #' 2-stage SRS variance components
 #' @keywords internal
 #' @noRd
-.varcomp_2stage_srs <- function(y, psu_id, w = NULL, center = FALSE) {
-  .varcomp_2stage(y, psu_id, NULL, w, unique(psu_id), center)
+.varcomp_2stage_srs <- function(
+  y,
+  psu_id,
+  w = NULL,
+  center = FALSE,
+  sample = !is.null(w),
+  psu_fraction = 0
+) {
+  .varcomp_2stage(
+    y,
+    psu_id,
+    NULL,
+    w,
+    unique(psu_id),
+    center,
+    sample,
+    psu_fraction
+  )
 }
 
 #' 2-stage PPS variance components
@@ -2260,14 +2350,15 @@ varcomp.survey.design <- function(
   pp,
   w = NULL,
   center = FALSE,
-  sample = !is.null(w)
+  sample = !is.null(w),
+  psu_fraction = 0
 ) {
   levels <- sort(unique(psu_id))
   # A lone PSU has prob 1, which the range check would report first and
   # hide the single-PSU condition the stratum hint keys on.
   .check_min_psu(length(levels))
   draw_prob <- .varcomp_map_pp(pp, y, psu_id, levels)
-  .varcomp_2stage(y, psu_id, draw_prob, w, levels, center, sample)
+  .varcomp_2stage(y, psu_id, draw_prob, w, levels, center, sample, psu_fraction)
 }
 
 #' 3-stage PPS variance components
@@ -2286,7 +2377,8 @@ varcomp.survey.design <- function(
   psu_srs = FALSE,
   center = FALSE,
   w3 = NULL,
-  sample = !is.null(w)
+  sample = !is.null(w),
+  psu_fraction = 0
 ) {
   psu_levels <- sort(unique(psu_id))
   psu <- .vc_group(psu_id, psu_levels)
@@ -2338,16 +2430,18 @@ varcomp.survey.design <- function(
     size = scope
   )
 
-  ssu_total_var <- .vc_fill_singletons(
-    vapply(
-      split(by_ssu$total, psu_of_ssu),
-      var,
-      numeric(1L),
-      USE.NAMES = FALSE
-    ),
-    frame = is.null(w),
-    size = ssu_count
-  )
+  ## Weighted SSU totals spread as (M_i / m_i)^2, so a lone SSU's PSU takes
+  ## the others' spread on the unit scale, rescaled by its own factor.
+  ssu_scale <- if (is.null(ssu_count)) 1 else (ssu_count / ssu_per_psu)^2
+  ssu_raw <- vapply(
+    split(by_ssu$total, psu_of_ssu),
+    var,
+    numeric(1L),
+    USE.NAMES = FALSE
+  ) /
+    ssu_scale
+  ssu_total_var <- ssu_scale *
+    .vc_fill_singletons(ssu_raw, frame = is.null(w), size = ssu_count)
 
   psu_adjustment <- 0
   psu_noise <- 0
@@ -2361,6 +2455,16 @@ varcomp.survey.design <- function(
       numeric(1L),
       USE.NAMES = FALSE
     )
+    ## A PSU with one drawn SSU takes its noise from where its spread came.
+    ssu_noise_mean <- if (all(is.na(ssu_raw))) {
+      0 * ssu_noise_mean
+    } else {
+      ssu_scale *
+        .vc_fill_singletons(
+          ifelse(is.na(ssu_raw), NA_real_, ssu_noise_mean / ssu_scale),
+          size = ssu_count
+        )
+    }
     ssu_total_var <- pmax(ssu_total_var - ssu_noise_mean, 0)
     psu_noise <- vapply(grouped_noise, sum, numeric(1L), USE.NAMES = FALSE)
     # PSU totals carry SSU-stage noise, m_i (1 - m_i / M_i) times the spread of
@@ -2385,7 +2489,7 @@ varcomp.survey.design <- function(
     )
   }
 
-  relvar <- .vc_unit_relvar(y, w_unit, if (!is.null(w)) psu$index)
+  relvar <- .vc_unit_relvar(y, w_unit, if (sample) psu$index, psu_fraction)
   unit <- relvar$unit
   den <- relvar$den
   ## A within term sums over the frame's PSUs. From a sample of them it is

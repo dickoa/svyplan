@@ -14,8 +14,8 @@
 #' @param ... Additional arguments are not supported.
 #'
 #' @return For a classic allocation, `summary()` returns a
-#'   `summary.svyplan_alloc` object with fields `kind`, `question`, `method`,
-#'   `mode`, `overall`, `continuous`, `allocation`, `precision`, `bounds`,
+#'   `summary.svyplan_alloc` object with fields `kind`, `question`, `basis`,
+#'   `method`, `mode`, `overall`, `continuous`, `allocation`, `precision`, `bounds`,
 #'   `domains`, and `assumptions`. For a joint allocation or assessment it
 #'   returns a `summary.svyplan_bethel` object as described in Details.
 #'   Numeric quantities remain unformatted. Formatting is applied by the summary print
@@ -29,7 +29,12 @@
 #' describe `$detail$n_int` and the operational cluster takes when present.
 #' The mathematical optimum remains in `continuous`. For `prec_alloc()`, the
 #' same fields describe `$detail$n`, the allocation actually supplied to the
-#' precision calculation. `continuous` and `bounds` are `NULL`.
+#' precision calculation. `continuous` is `NULL`, and `bounds` is `NULL`
+#' unless bounds were given, then one row per stratum with `.within_bounds`.
+#' `basis` is
+#' `"field design"` for a fit and, for an assessment, `"continuous optimum"`,
+#' `"continuous allocation from the original fit"` when other inputs were
+#' changed, `"stored field design"` or `"supplied allocation"`.
 #'
 #' Stratum standard errors, margins of error, and CVs do not add to their
 #' overall counterparts. `variance_share` is the stratum's contribution to
@@ -37,14 +42,17 @@
 #' Domain rows are separate subpopulation assessments, not contributions to
 #' add to the overall row.
 #'
-#' A joint allocation summary has fields `kind`, `question`, `mode`,
+#' A joint allocation summary has fields `kind`, `question`, `basis`, `mode`,
 #' `stages`, `status`, `overall`, `continuous`, `allocation`, `constraints`,
 #' `operational_constraints`, `objective`, `operational_objective`, `bounds`,
 #' `optimization`, and `assumptions`, plus `sensitivity_note` in a budget
 #' fit and in a fit whose slopes are withheld. For a fitted design the headline and
 #' allocation describe the integer field recommendation, while `continuous`
 #' and `constraints` describe the continuous design. For a precision
-#' assessment they describe the supplied allocation exactly.
+#' assessment they describe the assessed allocation exactly. In `overall`,
+#' `all_pass` is `TRUE` when every precision target and every
+#' `min_n_domain` floor is met. `feasible` also requires every stratum bound
+#' and the budget, and it is the verdict `predict()` reports as `.feasible`.
 #'
 #' Constraint rows are simultaneous requirements, not an additive
 #' decomposition. `.ratio` is achieved divided by target, `.residual` is that
@@ -55,9 +63,10 @@
 #' `.objective_sensitivity` is the local change in the objective per unit
 #' relaxation with the budget held fixed. `sensitivity_note` states both,
 #' and why slopes are missing when they are. A row with no slope shares its
-#' price with another active row. Objective
-#' `.contribution` and
-#' `.share` columns are genuinely additive across components.
+#' price with another active row. Under the sum rule the objective
+#' `.contribution` and `.share` columns add up across components. Under the
+#' worst rule there is no `.share`, and `.binding` marks the component that
+#' sets the objective.
 #'
 #' @examples
 #' frame <- data.frame(
@@ -163,7 +172,8 @@ summary.svyplan_prec <- function(object, ...) {
       object$operational$budget_residual
     } else {
       budget_residual
-    }
+    },
+    bounds_pass = if (!design) object$bounds$.pass
   )
   continuous <- if (design) {
     .bethel_summary_overall(
@@ -189,8 +199,10 @@ summary.svyplan_prec <- function(object, ...) {
       mode,
       kind,
       budget,
-      p$objective_rule %||% "sum"
+      p$objective_rule %||% "sum",
+      .assessed_basis(p)
     ),
+    basis = if (design) "field design" else .assessed_basis(p),
     mode = mode,
     stages = .bethel_plan_stages(object, problem),
     status = if (design) object$optimization$classification else "assessed",
@@ -249,6 +261,7 @@ summary.svyplan_prec <- function(object, ...) {
     stratum = detail$stratum,
     certainty = detail$n_psu_certain,
     remainder = detail$n_psu_rest,
+    draw = detail$n_psu_draw,
     threshold = detail$threshold,
     stringsAsFactors = FALSE
   )
@@ -264,7 +277,29 @@ summary.svyplan_prec <- function(object, ...) {
   out
 }
 
+#' Whether a joint design meets every condition a field plan must meet
+#'
+#' Every precision target, every domain floor, every stratum bound and the
+#' budget. `predict()` reports this verdict as `.feasible`.
+#' @keywords internal
+#' @noRd
+.bethel_feasible <- function(
+  constraints_pass,
+  bounds_pass,
+  floors_pass,
+  cost,
+  budget
+) {
+  all(constraints_pass, na.rm = TRUE) &&
+    all(bounds_pass, na.rm = TRUE) &&
+    all(floors_pass, na.rm = TRUE) &&
+    (is.null(budget) || cost <= .budget_room(budget))
+}
+
 #' Headline values for one numerical version of a generalized allocation
+#'
+#' `bounds_pass` is the assessment's own bound check when it has one, so
+#' `feasible` matches `predict()`. A design is checked from `bounds`.
 #' @keywords internal
 #' @noRd
 .bethel_summary_overall <- function(
@@ -276,7 +311,8 @@ summary.svyplan_prec <- function(object, ...) {
   objective,
   objective_value,
   budget = NULL,
-  budget_residual = NULL
+  budget_residual = NULL,
+  bounds_pass = NULL
 ) {
   n_constraints <- if (is.null(constraints)) 0L else nrow(constraints)
   n_pass <- if (n_constraints == 0L) 0L else sum(constraints$.pass)
@@ -298,6 +334,13 @@ summary.svyplan_prec <- function(object, ...) {
     n_violated = n_constraints - n_pass,
     all_pass = (n_constraints == 0L || n_pass == n_constraints) &&
       (is.null(floors) || all(floors$.pass)),
+    feasible = .bethel_feasible(
+      constraints$.pass,
+      bounds_pass %||% (n_bounds_bad == 0L),
+      floors$.pass,
+      cost,
+      budget
+    ),
     n_floors = if (is.null(floors)) 0L else nrow(floors),
     n_floors_pass = if (is.null(floors)) 0L else sum(floors$.pass),
     n_bound_violations = n_bounds_bad,
@@ -320,16 +363,16 @@ summary.svyplan_prec <- function(object, ...) {
   held <- if (budget_mode) {
     sprintf(
       paste(
-        "Sens. is the change in minimum cost per unit relaxation of a target,",
-        "the objective held fixed. Obj. sens. is the change in the %s",
-        "relative variance per unit relaxation, the budget held at %.6g."
+        "Each change is per unit relaxation of the target. The cost change",
+        "holds the objective fixed, and the objective change, in the %s",
+        "relative variance, holds the budget at %.6g."
       ),
       if (identical(rule, "worst")) "worst weighted" else "weighted",
       budget
     )
   }
   refit <- "Refit with the changed target to measure its effect."
-  slopes <- if (budget_mode) "The slopes are" else "Sens. is"
+  slopes <- if (budget_mode) "The changes are" else "The cost change is"
   reason <- switch(
     status,
     available = NULL,
@@ -338,17 +381,17 @@ summary.svyplan_prec <- function(object, ...) {
       "unchanged."
     ),
     budget_at_minimum = paste(
-      "The slopes are not defined for active targets because the budget",
+      "The changes are not defined for active targets because the budget",
       "equals the cheapest cost that meets them.",
       refit
     ),
     objective_multiplier_not_positive = paste(
-      "Obj. sens. is not defined for active targets because the objective",
+      "The objective change is not defined for active targets because the objective",
       "has no positive price at this budget.",
       refit
     ),
     not_identifiable = paste(
-      "Obj. sens. is not defined for active targets because the objective",
+      "The objective change is not defined for active targets because the objective",
       "shares its price with them.",
       refit
     ),
@@ -378,24 +421,31 @@ summary.svyplan_prec <- function(object, ...) {
 #' State which generalized allocation question was answered
 #' @keywords internal
 #' @noRd
-.bethel_summary_question <- function(mode, kind, budget, rule = "sum") {
+.bethel_summary_question <- function(
+  mode,
+  kind,
+  budget,
+  rule = "sum",
+  basis = "supplied allocation"
+) {
   if (identical(kind, "assessment")) {
+    what <- .assessed_subject(basis, "joint")
     if (identical(rule, "worst")) {
-      return(
-        "assess a supplied joint allocation's precision and worst weighted objective"
-      )
+      return(sprintf(
+        "assess the precision and worst weighted objective of %s",
+        what
+      ))
     }
     if (identical(mode, "budget_objective")) {
-      return(
-        "assess a supplied joint allocation against its targets, objective, and budget"
-      )
+      return(sprintf(
+        "assess %s against its targets, objective, and budget",
+        what
+      ))
     }
     if (identical(mode, "objective")) {
-      return(
-        "assess a supplied joint allocation's precision and weighted objective"
-      )
+      return(sprintf("assess the precision and weighted objective of %s", what))
     }
-    return("assess a supplied joint allocation against every precision target")
+    return(sprintf("assess %s against every precision target", what))
   }
   if (identical(mode, "budget_objective") && identical(rule, "worst")) {
     return(sprintf(
@@ -638,13 +688,6 @@ summary.svyplan_prec <- function(object, ...) {
   c(ids, extra)[seq_len(n)]
 }
 
-#' Label a component by its name, or its full key inside a domain
-#' @keywords internal
-#' @noRd
-.bethel_component_label <- function(tab) {
-  ifelse(tab$domain == ".overall", tab$name, tab$component)
-}
-
 #' Resolved numerical assumptions behind each target-stratum contribution
 #' @keywords internal
 #' @noRd
@@ -768,6 +811,7 @@ summary.svyplan_prec <- function(object, ...) {
     list(
       kind = kind,
       question = .alloc_summary_question(object, kind),
+      basis = if (design) "field design" else .assessed_basis(object$params),
       method = method,
       mode = mode,
       overall = overall,
@@ -781,7 +825,11 @@ summary.svyplan_prec <- function(object, ...) {
       precision = if (!.alloc_size_only(object)) {
         .alloc_summary_precision(state, n_used)
       },
-      bounds = if (design) .alloc_summary_bounds(detail, n_used) else NULL,
+      bounds = if (design) {
+        .alloc_summary_bounds(detail, n_used)
+      } else if (!is.null(detail$.within_bounds)) {
+        .alloc_assessed_bounds(detail, n_used)
+      },
       domains = domains,
       assumptions = list(
         alpha = object$params$alpha,
@@ -1009,18 +1057,35 @@ summary.svyplan_prec <- function(object, ...) {
   )
 }
 
+#' The allocation an assessment summary names in its question
+#' @keywords internal
+#' @noRd
+.assessed_subject <- function(basis, kind) {
+  switch(
+    basis,
+    `continuous optimum` = sprintf("the continuous optimum of a %s fit", kind),
+    `continuous allocation from the original fit` = sprintf(
+      "the continuous allocation of a %s fit under changed inputs",
+      kind
+    ),
+    `stored field design` = sprintf(
+      "the stored field design of a %s fit",
+      kind
+    ),
+    sprintf("a supplied %s allocation", kind)
+  )
+}
+
 #' State the allocation question rather than only its algorithm
 #' @keywords internal
 #' @noRd
 .alloc_summary_question <- function(object, kind) {
   if (identical(kind, "assessment")) {
-    return("assess a supplied stratified allocation")
+    what <- .assessed_subject(.assessed_basis(object$params), "stratified")
+    return(paste("assess", what))
   }
   p <- object$params
-  method <- paste0(
-    toupper(substr(object$method, 1L, 1L)),
-    substring(object$method, 2L)
-  )
+  method <- if (identical(object$method, "neyman")) "Neyman" else object$method
   switch(
     p$mode,
     n = sprintf(
@@ -1141,6 +1206,21 @@ summary.svyplan_prec <- function(object, ...) {
   )
 }
 
+#' Bound table of an assessment, with whether each stratum meets its bounds
+#' @keywords internal
+#' @noRd
+.alloc_assessed_bounds <- function(detail, n_h) {
+  data.frame(
+    stratum = detail$stratum,
+    lower = detail$.lower,
+    n = n_h,
+    upper = detail$.upper,
+    .within_bounds = detail$.within_bounds,
+    .bound_source = detail$.bound_source,
+    stringsAsFactors = FALSE
+  )
+}
+
 #' Recompute domains on the same basis as the headline
 #' @keywords internal
 #' @noRd
@@ -1195,936 +1275,14 @@ summary.svyplan_prec <- function(object, ...) {
 #' @export
 print.summary.svyplan_bethel <- function(x, ...) {
   .check_unused_dots(...)
-  design <- identical(x$kind, "design")
-  cat(
-    if (design) {
-      "Generalized Bethel allocation summary\n\n"
-    } else {
-      "Generalized Bethel precision summary\n\n"
-    }
-  )
-  cat(sprintf("Question: %s\n", x$question))
-  cat(sprintf("Status: %s\n", x$status))
-  cat(sprintf("Stages: %d\n\n", x$stages))
-
-  .print_bethel_overall(
-    x$overall,
-    if (design) "Operational field design" else "Supplied allocation"
-  )
-  if (!is.null(x$continuous)) {
-    diag <- x$optimization$diagnostics
-    gap_note <- .bethel_gap_note(
-      x$status,
-      diag$value[diag$diagnostic %in% "relative_duality_gap"]
-    )
-    cat(
-      if (is.null(gap_note)) {
-        "\nContinuous optimum\n"
-      } else {
-        sprintf("\nContinuous design, feasible, %s\n", gap_note)
-      }
-    )
-    .print_bethel_overall(x$continuous, title = NULL)
-  }
-
-  cat("\nAllocation by stratum\n\n")
-  main <- intersect(
-    c(
-      "stratum",
-      "population",
-      "n_continuous",
-      "n_field",
-      "n_supplied",
-      "weight",
-      "cost"
-    ),
-    names(x$allocation)
-  )
-  .print_bethel_table(x$allocation[main])
-  stage_pat <- paste0(
-    "^(N_[0-9]+|n_1_(continuous|field|supplied)|",
-    "take_[0-9]+(_continuous|_field)?)$"
-  )
-  stages <- c("stratum", grep(stage_pat, names(x$allocation), value = TRUE))
-  if (length(stages) > 1L) {
-    cat("\nStage decisions by stratum\n\n")
-    .print_bethel_table(x$allocation[stages])
-  }
-
-  .print_bethel_constraints(
-    x$constraints,
-    if (design) {
-      "Continuous precision constraints"
-    } else {
-      "Assessed precision constraints"
-    },
-    note = x$sensitivity_note
-  )
-  if (design) {
-    .print_bethel_constraints(
-      x$operational_constraints,
-      "Operational precision constraints"
-    )
-  }
-
-  .print_bethel_floors(
-    x$domain_floors,
-    if (design) "Continuous sample floors" else "Assessed sample floors"
-  )
-  if (design) {
-    .print_bethel_floors(
-      x$operational_domain_floors,
-      "Operational sample floors"
-    )
-  }
-
-  .print_bethel_objective(
-    x$objective,
-    if (design) {
-      "Continuous objective components"
-    } else {
-      "Assessed objective components"
-    }
-  )
-  if (design) {
-    .print_bethel_objective(
-      x$operational_objective,
-      "Operational objective components"
-    )
-  }
-
-  cat("\nAllocation bounds\n\n")
-  .print_bethel_table(x$bounds)
-  if (x$overall$n_bound_violations == 0L) {
-    cat("\nNo allocation bounds are violated.\n")
-  }
-
-  if (!is.null(x$optimization)) {
-    .print_bethel_optimization(x$optimization)
-  }
-
-  cat("\nAssumptions\n")
-  cat(sprintf("  variance model: %s\n", x$assumptions$variance_model))
-  cat(sprintf("  alpha: %s\n", .fmt_prob(x$assumptions$alpha)))
-  cat(sprintf(
-    "  feasibility tolerance: %.3g\n",
-    x$assumptions$feasibility_tolerance
-  ))
-  .print_alloc_fpc(x$assumptions$fpc)
-  if (!is.null(x$assumptions$df) && any(is.finite(x$assumptions$df))) {
-    cat(sprintf(
-      "  interval df: %s\n",
-      paste(
-        unique(x$assumptions$df[is.finite(x$assumptions$df)]),
-        collapse = ", "
-      )
-    ))
-  }
-  if (!is.null(x$assumptions$fixed_takes)) {
-    cat(
-      if (isTRUE(x$assumptions$free_take)) {
-        "\nOptimized later-stage takes\n\n"
-      } else {
-        "\nFixed later-stage takes\n\n"
-      }
-    )
-    .print_bethel_table(x$assumptions$fixed_takes)
-  }
-  if (!is.null(x$certainty)) {
-    cat("\nCertainty split by stratum\n")
-    by_source <- x$certainty_sources[x$certainty_sources > 0L]
-    if (length(by_source)) {
-      cat(sprintf(
-        "certainty PSUs by source: %s\n",
-        paste(names(by_source), by_source, collapse = ", ")
-      ))
-    }
-    tab <- x$certainty
-    if (nrow(tab) > 0L) {
-      cat("\n")
-      if (is.numeric(tab$threshold)) {
-        tab$threshold <- round(tab$threshold)
-      }
-      .print_bethel_table(tab)
-    }
-  }
-  if (!is.null(x$assumptions$model) && nrow(x$assumptions$model) > 0L) {
-    cat("\nResolved target-stratum planning inputs\n\n")
-    .print_bethel_table(x$assumptions$model)
-  }
+  cat(.lines_summary_bethel(x), sep = "\n")
   invisible(x)
-}
-
-#' Print generalized allocation headline values
-#' @keywords internal
-#' @noRd
-.print_bethel_overall <- function(values, title) {
-  if (!is.null(title)) {
-    cat(title, "\n", sep = "")
-  }
-  rows <- list(
-    Sample = .fmt_continuous_n(values$n),
-    Cost = sprintf("%.2f", values$cost)
-  )
-  rows[["Hard targets"]] <- if (values$n_constraints == 0L) {
-    "none"
-  } else {
-    sprintf(
-      "%d of %d pass%s",
-      values$n_pass,
-      values$n_constraints,
-      if (values$n_violated == 0L) {
-        ""
-      } else {
-        sprintf(", %d violated", values$n_violated)
-      }
-    )
-  }
-  if (isTRUE(values$n_floors > 0L)) {
-    rows[["Sample floors"]] <- sprintf(
-      "%d of %d met",
-      values$n_floors_pass,
-      values$n_floors
-    )
-  }
-  if (!is.null(values$objective_value)) {
-    rows[[
-      if (isTRUE(values$objective_worst)) {
-        "Worst weighted rel. var."
-      } else {
-        "Weighted rel. variance"
-      }
-    ]] <- sprintf(
-      "%.6g (%d component%s)",
-      values$objective_value,
-      values$objective_components,
-      if (values$objective_components == 1L) "" else "s"
-    )
-  }
-  if (!is.null(values$budget)) {
-    rows[["Budget"]] <- sprintf("%.6g", values$budget)
-    if (!is.null(values$budget_residual)) {
-      rows[["Residual"]] <- sprintf("%.6g", values$budget_residual)
-    }
-  }
-  width <- max(nchar(names(rows)))
-  for (name in names(rows)) {
-    cat(sprintf("  %-*s  %s\n", width, name, rows[[name]]))
-  }
-  invisible(NULL)
-}
-
-#' Print the regional sample floors, required against achieved
-#' @keywords internal
-#' @noRd
-.print_bethel_floors <- function(tab, title) {
-  if (is.null(tab) || nrow(tab) == 0L) {
-    return(invisible(NULL))
-  }
-  cat("\n", title, "\n\n", sep = "")
-  .print_bethel_table(tab[c(
-    "domain",
-    "level",
-    "required",
-    "achieved",
-    ".pass"
-  )])
-  invisible(NULL)
-}
-
-#' Print both the result and numerical diagnostics for every hard target
-#' @keywords internal
-#' @noRd
-.print_bethel_constraints <- function(tab, title, note = NULL) {
-  cat("\n", title, "\n\n", sep = "")
-  if (is.null(tab) || nrow(tab) == 0L) {
-    cat("No hard precision constraints.\n")
-    return(invisible(NULL))
-  }
-  result <- intersect(
-    c(
-      "constraint",
-      ".metric",
-      ".target",
-      ".achieved",
-      ".ratio",
-      ".pass",
-      ".binding"
-    ),
-    names(tab)
-  )
-  .print_bethel_table(tab[result])
-  diagnostics <- intersect(
-    c(
-      "constraint",
-      ".residual",
-      ".tolerance",
-      ".multiplier",
-      ".sensitivity",
-      ".objective_sensitivity"
-    ),
-    names(tab)
-  )
-  if (length(diagnostics) > 1L) {
-    cat("\nConstraint diagnostics\n\n")
-    .print_bethel_table(tab[diagnostics])
-    if (length(note) > 0L) {
-      cat("\n")
-      cat(strwrap(paste(note, collapse = " "), width = 78), sep = "\n")
-    }
-  }
-  invisible(NULL)
-}
-
-#' Print a genuinely additive generalized-allocation objective
-#' @keywords internal
-#' @noRd
-.print_bethel_objective <- function(tab, title) {
-  if (is.null(tab) || nrow(tab) == 0L) {
-    return(invisible(NULL))
-  }
-  worst <- ".binding" %in% names(tab)
-  cat(
-    "\n",
-    title,
-    if (worst) {
-      " (the largest contribution is the objective)"
-    } else {
-      " (contributions are additive)"
-    },
-    "\n\n",
-    sep = ""
-  )
-  cols <- intersect(
-    c(
-      "component",
-      "priority",
-      ".relvar",
-      ".cv",
-      ".contribution",
-      ".share",
-      ".binding"
-    ),
-    names(tab)
-  )
-  .print_bethel_table(tab[cols])
-  invisible(NULL)
-}
-
-#' Print solver certification and local sensitivity
-#' @keywords internal
-#' @noRd
-.print_bethel_optimization <- function(opt) {
-  cat("\nOptimization diagnostics\n")
-  cat(sprintf("  classification: %s\n", opt$classification))
-  cat(sprintf("  converged: %s\n", if (isTRUE(opt$converged)) "yes" else "no"))
-  if (!is.null(opt$iterations)) {
-    cat(sprintf("  solver iterations: %d\n", opt$iterations))
-  }
-  if (length(opt$active_precision) > 0L) {
-    cat(sprintf(
-      "  active precision: %s\n",
-      paste(opt$active_precision, collapse = ", ")
-    ))
-  }
-  cat(sprintf(
-    "  active bounds: %d lower, %d upper\n",
-    length(opt$active_lower),
-    length(opt$active_upper)
-  ))
-  if (!is.null(opt$search)) {
-    sr <- opt$search
-    cat(sprintf(
-      "  %s: %s after %s node%s of %s, bound %s (gap %.3g%%)\n",
-      if (identical(sr$family, "whole units")) {
-        "whole-unit search"
-      } else {
-        "field design search"
-      },
-      sr$status,
-      format(sr$nodes, big.mark = ","),
-      if (sr$nodes == 1) "" else "s",
-      format(sr$max_nodes, big.mark = ","),
-      format(signif(sr$bound, 6), big.mark = ","),
-      100 * sr$gap
-    ))
-    if (!is.na(sr$states %||% NA)) {
-      cat(sprintf(
-        "  states: %s listed, %s kept by the bound\n",
-        format(sr$states, big.mark = ","),
-        format(sr$kept, big.mark = ",")
-      ))
-    }
-    if (!is.null(sr$trials)) {
-      cat(sprintf(
-        "  worst-level bisection: %d trial%s, second stage %s\n",
-        sr$trials,
-        if (sr$trials == 1L) "" else "s",
-        sr$second_stage
-      ))
-    }
-  }
-  if (!is.null(opt$second_stage)) {
-    cat(sprintf("  continuous second stage: %s\n", opt$second_stage))
-  }
-  if (!is.null(opt$objective_weights) && !anyNA(opt$objective_weights)) {
-    cat("  sum-rule priorities giving the same continuous design:\n")
-    cat(
-      sprintf(
-        "    %s %.4g\n",
-        names(opt$objective_weights),
-        opt$objective_weights
-      ),
-      sep = ""
-    )
-  }
-  if (!is.null(opt$budget_binding)) {
-    cat(sprintf(
-      "  budget binding: %s\n",
-      if (isTRUE(opt$budget_binding)) "yes" else "no"
-    ))
-  }
-  if (!is.null(opt$budget_sensitivity) && is.finite(opt$budget_sensitivity)) {
-    cat(sprintf("  budget sensitivity: %.6g\n", opt$budget_sensitivity))
-  } else if (isTRUE(opt$budget_binding) && !is.null(opt$slopes)) {
-    cat(sprintf("  budget sensitivity: not reported (%s)\n", opt$slopes))
-  }
-  if (nrow(opt$diagnostics) > 0L) {
-    cat("\nKKT certification\n\n")
-    .print_bethel_table(opt$diagnostics)
-  }
-  invisible(NULL)
-}
-
-#' Format and print one bounded-width diagnostic table
-#' @keywords internal
-#' @noRd
-.print_bethel_table <- function(tab, max_rows = 20L) {
-  total <- nrow(tab)
-  shown <- utils::head(tab, max_rows)
-  print(
-    .fmt_bethel_summary_table(shown),
-    row.names = FALSE,
-    quote = FALSE,
-    right = TRUE
-  )
-  if (total > nrow(shown)) {
-    cat(sprintf(
-      "... %d of %d rows shown (all rows retained in the object)\n",
-      nrow(shown),
-      total
-    ))
-  }
-  invisible(NULL)
-}
-
-#' Format generalized diagnostic tables without changing stored values
-#' @keywords internal
-#' @noRd
-.fmt_bethel_summary_table <- function(tab) {
-  out <- tab
-  id_cols <- intersect(c("constraint", "component"), names(out))
-  for (name in id_cols) {
-    out[[name]] <- vapply(out[[name]], .abbrev_bethel_id, character(1L))
-  }
-  count_cols <- union(
-    intersect(c("population", "n_field", "field"), names(out)),
-    grep("^N_[0-9]+$", names(out), value = TRUE)
-  )
-  for (name in count_cols) {
-    out[[name]] <- vapply(out[[name]], .fmt_count_n, character(1L))
-  }
-  two_cols <- intersect(
-    c(
-      "n_continuous",
-      "n_supplied",
-      "continuous",
-      "supplied",
-      "lower",
-      "upper",
-      "n_1_continuous",
-      "n_1_supplied",
-      "cost"
-    ),
-    names(out)
-  )
-  for (name in two_cols) {
-    out[[name]] <- sprintf("%.2f", out[[name]])
-  }
-  if ("weight" %in% names(out)) {
-    out$weight <- sprintf("%.3f", out$weight)
-  }
-  number_cols <- intersect(
-    c(
-      "mean",
-      "variance",
-      "deff",
-      "response_rate",
-      "priority",
-      ".metric",
-      ".target",
-      ".achieved",
-      ".ratio",
-      ".residual",
-      ".tolerance",
-      ".multiplier",
-      ".sensitivity",
-      ".objective_sensitivity",
-      ".relvar",
-      ".cv",
-      ".contribution",
-      ".share",
-      "value",
-      "tolerance"
-    ),
-    names(out)
-  )
-  number_cols <- setdiff(number_cols, ".metric")
-  for (name in number_cols) {
-    out[[name]] <- ifelse(is.na(out[[name]]), "", sprintf("%.4g", out[[name]]))
-  }
-  logical_cols <- names(out)[vapply(out, is.logical, logical(1L))]
-  for (name in logical_cols) {
-    out[[name]] <- ifelse(
-      is.na(out[[name]]),
-      "",
-      ifelse(out[[name]], "yes", "no")
-    )
-  }
-  labels <- c(
-    stratum = "Stratum",
-    population = "Pop.",
-    n_continuous = "Cont.",
-    n_field = "Field",
-    n_supplied = "Supplied",
-    weight = "Weight",
-    cost = "Cost",
-    n_1_continuous = "n_1 cont.",
-    n_1_field = "n_1 field",
-    n_1_supplied = "n_1 supplied",
-    constraint = "Constraint",
-    component = "Component",
-    .metric = "Metric",
-    .target = "Target",
-    .achieved = "Ach.",
-    .ratio = "Ratio",
-    .pass = "Pass",
-    .binding = "Bind",
-    .residual = "Residual",
-    .tolerance = "Tol.",
-    .multiplier = "Mult.",
-    .sensitivity = "Sens.",
-    .objective_sensitivity = "Obj. sens.",
-    priority = "Priority",
-    .relvar = "Rel. var.",
-    .cv = "CV",
-    .contribution = "Contribution",
-    .share = "Share",
-    lower = "Lower",
-    continuous = "Cont.",
-    field = "Field",
-    supplied = "Supplied",
-    upper = "Upper",
-    continuous_status = "Cont. status",
-    field_status = "Field status",
-    lower_violation = "Lower bad",
-    upper_violation = "Upper bad",
-    status = "Status",
-    pass = "Pass",
-    mean = "Mean",
-    variance = "Variance",
-    deff = "Deff",
-    response_rate = "Resp.",
-    eligibility_rate = "Scope",
-    eligible_per_unit = "Elig.",
-    diagnostic = "Diagnostic",
-    value = "Value",
-    tolerance = "Tolerance"
-  )
-  hit <- names(out) %in% names(labels)
-  names(out)[hit] <- unname(labels[names(out)[hit]])
-  names(out) <- .alloc_take_labels(names(out))
-  out
-}
-
-#' Labels for planned and fielded takes at every stage
-#' @keywords internal
-#' @noRd
-.alloc_take_labels <- function(cols) {
-  cols <- sub("^take_([0-9]+)_continuous$", "take_\\1 cont.", cols)
-  sub("^take_([0-9]+)_field$", "take_\\1 field", cols)
-}
-
-#' Keep identifier columns from determining console width
-#' @keywords internal
-#' @noRd
-.abbrev_bethel_id <- function(x, width = 20L) {
-  x <- as.character(x)
-  if (is.na(x) || nchar(x) <= width) {
-    return(x)
-  }
-  paste0(substr(x, 1L, width - 3L), "...")
 }
 
 #' @rdname summary.svyplan_alloc
 #' @export
 print.summary.svyplan_alloc <- function(x, ...) {
   .check_unused_dots(...)
-  cluster <- any(grepl("^n_1($|_)", names(x$allocation)))
-  cat(
-    if (identical(x$kind, "design")) {
-      if (cluster) {
-        "Stratified cluster allocation summary\n\n"
-      } else {
-        "Stratified allocation summary\n\n"
-      }
-    } else {
-      if (cluster) {
-        "Cluster allocation precision summary\n\n"
-      } else {
-        "Allocation precision summary\n\n"
-      }
-    }
-  )
-  cat(sprintf("Question: %s\n\n", x$question))
-
-  .print_alloc_summary_overall(
-    x$overall,
-    if (identical(x$kind, "design")) {
-      "Overall field design"
-    } else {
-      "Overall precision"
-    },
-    show_response = any(x$assumptions$response_rate < 1) ||
-      !is.null(x$assumptions$eligibility_rate)
-  )
-  .print_search_skipped(x$search, indent = "  ")
-  if (!is.null(x$continuous)) {
-    cat("\nContinuous design\n")
-    .print_alloc_summary_values(
-      x$continuous,
-      show_response = any(x$assumptions$response_rate < 1) ||
-        !is.null(x$assumptions$eligibility_rate),
-      indent = "  "
-    )
-  }
-
-  cat("\nAllocation by stratum\n\n")
-  alloc_main <- intersect(
-    c(
-      "stratum",
-      "population",
-      "response_rate",
-      "eligibility_rate",
-      "n_continuous",
-      "n_field",
-      "n_supplied",
-      "expected_respondents"
-    ),
-    names(x$allocation)
-  )
-  print(
-    .fmt_alloc_summary_table(x$allocation[alloc_main]),
-    row.names = FALSE,
-    quote = FALSE,
-    right = TRUE
-  )
-
-  stage_cols <- c(
-    "stratum",
-    grep(
-      "^(n_1|take_[0-9]+)($|_continuous|_field)",
-      names(x$allocation),
-      value = TRUE
-    )
-  )
-  if (length(stage_cols) > 1L) {
-    cat("\nCluster stages by stratum\n\n")
-    print(
-      .fmt_alloc_summary_table(x$allocation[stage_cols]),
-      row.names = FALSE,
-      quote = FALSE,
-      right = TRUE
-    )
-  }
-
-  fieldwork_cols <- intersect(
-    c("stratum", "unit_cost", "weight", "cost"),
-    names(x$allocation)
-  )
-  if (length(fieldwork_cols) > 1L) {
-    cat("\nCost and weights by stratum\n\n")
-    print(
-      .fmt_alloc_summary_table(x$allocation[fieldwork_cols]),
-      row.names = FALSE,
-      quote = FALSE,
-      right = TRUE
-    )
-  }
-
-  if (is.null(x$precision)) {
-    cat("\nPrecision not assessed (no 'sd', 'var' or 'p' in frame)\n")
-  } else {
-    cat("\nAchieved precision by stratum\n\n")
-    print(
-      .fmt_alloc_summary_table(x$precision),
-      row.names = FALSE,
-      quote = FALSE,
-      right = TRUE
-    )
-  }
-
-  if (!is.null(x$bounds)) {
-    cat("\nAllocation bounds\n\n")
-    print(
-      .fmt_alloc_summary_table(x$bounds),
-      row.names = FALSE,
-      quote = FALSE,
-      right = TRUE
-    )
-    active <- sum(x$bounds$binding, na.rm = TRUE)
-    cat(sprintf(
-      "\n%s\n",
-      if (active == 0L) {
-        "No allocation bounds are active."
-      } else {
-        sprintf(
-          "%d allocation bound%s active.",
-          active,
-          if (active == 1L) " is" else "s are"
-        )
-      }
-    ))
-  }
-
-  if (!is.null(x$domains)) {
-    measures <- c(
-      ".domain",
-      "population",
-      "n",
-      "expected_respondents",
-      "se",
-      "moe",
-      "rmoe",
-      "cv",
-      "cost"
-    )
-    ids <- setdiff(names(x$domains), measures)
-    key <- if (length(ids) > 0L) ids else ".domain"
-    allocation_cols <- intersect(
-      c(key, "population", "n", "expected_respondents", "cost"),
-      names(x$domains)
-    )
-    precision_cols <- intersect(
-      c(key, "se", "moe", "rmoe", "cv"),
-      names(x$domains)
-    )
-    cat("\nDomain allocation (not additive to the overall row)\n\n")
-    print(
-      .fmt_alloc_summary_table(x$domains[allocation_cols]),
-      row.names = FALSE,
-      quote = FALSE,
-      right = TRUE
-    )
-    cat("\nDomain precision\n\n")
-    print(
-      .fmt_alloc_summary_table(x$domains[precision_cols]),
-      row.names = FALSE,
-      quote = FALSE,
-      right = TRUE
-    )
-  }
-
-  cat("\nAssumptions\n")
-  cat(sprintf("  alpha: %s\n", .fmt_prob(x$assumptions$alpha)))
-  cat(sprintf(
-    "  design effect: %s\n",
-    .fmt_by_stratum(x$assumptions$deff, function(v) sprintf("%.2f", v))
-  ))
-  cat(sprintf(
-    "  response rate: %s\n",
-    .fmt_by_stratum(x$assumptions$response_rate, .fmt_prob)
-  ))
-  if (!is.null(x$assumptions$eligibility_rate)) {
-    cat(sprintf(
-      "  eligibility rate: %s\n",
-      .fmt_by_stratum(x$assumptions$eligibility_rate, .fmt_prob)
-    ))
-  }
-  if (!is.null(x$assumptions$eligible_per_unit)) {
-    cat(sprintf(
-      "  eligible per unit: %s\n",
-      .fmt_by_stratum(x$assumptions$eligible_per_unit, function(v) {
-        sprintf("%.4g", v)
-      })
-    ))
-  }
-  if (!is.null(x$assumptions$df)) {
-    cat(sprintf("  interval df: %g\n", x$assumptions$df))
-  }
-  .print_alloc_fpc(x$assumptions$fpc)
+  cat(.lines_summary_alloc(x), sep = "\n")
   invisible(x)
-}
-
-#' The finite population correction line of an allocation summary
-#'
-#' Printed only away from the default `"unit"`.
-#' @keywords internal
-#' @noRd
-.print_alloc_fpc <- function(fpc) {
-  if (!is.null(fpc) && !identical(fpc, "unit")) {
-    cat(sprintf(
-      "  finite population correction: %s\n",
-      if (identical(fpc, "none")) "none" else "by stage"
-    ))
-  }
-}
-
-#' Print named overall allocation values
-#' @keywords internal
-#' @noRd
-.print_alloc_summary_overall <- function(values, title, show_response) {
-  cat(title, "\n", sep = "")
-  .print_alloc_summary_values(values, show_response, indent = "  ")
-}
-
-#' @keywords internal
-#' @noRd
-.print_alloc_summary_values <- function(values, show_response, indent) {
-  labels <- c(
-    n = "Sample",
-    expected_respondents = "Expected respondents",
-    cost = "Cost",
-    se = "SE",
-    moe = "MOE",
-    rmoe = "Relative MOE",
-    cv = "CV",
-    worst_domain_cv = "Worst domain CV",
-    design_df = "Design df"
-  )
-  keep <- names(values)
-  keep <- keep[keep %in% names(labels)]
-  if (!show_response) {
-    keep <- setdiff(keep, "expected_respondents")
-  }
-  keep <- keep[vapply(
-    values[keep],
-    function(v) {
-      length(v) == 1L && !is.null(v) && !is.na(v)
-    },
-    logical(1L)
-  )]
-  width <- max(nchar(labels[keep]))
-  for (name in keep) {
-    value <- values[[name]]
-    shown <- switch(
-      name,
-      n = .fmt_continuous_n(value),
-      expected_respondents = sprintf("%.1f", value),
-      cost = sprintf("%.1f", value),
-      design_df = sprintf("%g", value),
-      sprintf("%.4f", value)
-    )
-    cat(sprintf("%s%-*s  %s\n", indent, width, labels[[name]], shown))
-  }
-  invisible(NULL)
-}
-
-#' Format allocation summary tables without changing stored values
-#' @keywords internal
-#' @noRd
-.fmt_alloc_summary_table <- function(tab) {
-  out <- tab
-  count_cols <- union(
-    intersect(c("population", "n_field", "n_1_field", "field"), names(out)),
-    grep("^take_[0-9]+_field$", names(out), value = TRUE)
-  )
-  for (name in count_cols) {
-    out[[name]] <- vapply(out[[name]], .fmt_count_n, character(1L))
-  }
-  two_cols <- union(
-    intersect(
-      c(
-        "unit_cost",
-        "n_continuous",
-        "n_supplied",
-        "n_1_continuous",
-        "n_1",
-        "expected_respondents",
-        "weight",
-        "cost",
-        "n"
-      ),
-      names(out)
-    ),
-    grep("^take_[0-9]+($|_continuous$)", names(out), value = TRUE)
-  )
-  for (name in two_cols) {
-    out[[name]] <- ifelse(is.na(out[[name]]), "", sprintf("%.2f", out[[name]]))
-  }
-  for (name in intersect(c("lower", "upper"), names(out))) {
-    out[[name]] <- ifelse(
-      is.na(out[[name]]),
-      "",
-      vapply(out[[name]], .fmt_continuous_n, character(1L))
-    )
-  }
-  if ("response_rate" %in% names(out)) {
-    out$response_rate <- sprintf("%.3g", out$response_rate)
-  }
-  four_cols <- intersect(
-    c("effective_n", "se", "moe", "rmoe", "cv"),
-    names(out)
-  )
-  for (name in four_cols) {
-    out[[name]] <- ifelse(is.na(out[[name]]), "", sprintf("%.4f", out[[name]]))
-  }
-  if ("variance_share" %in% names(out)) {
-    out$variance_share <- ifelse(
-      is.na(out$variance_share),
-      "",
-      sprintf("%.3f", out$variance_share)
-    )
-  }
-  if ("binding" %in% names(out)) {
-    out$binding <- ifelse(is.na(out$binding), "", ifelse(out$binding, "*", ""))
-  }
-  if ("source" %in% names(out)) {
-    out$source[is.na(out$source)] <- ""
-  }
-
-  labels <- c(
-    stratum = "Stratum",
-    population = "Pop.",
-    response_rate = "Resp.",
-    eligibility_rate = "Scope",
-    eligible_per_unit = "Elig.",
-    unit_cost = "Cost/unit",
-    n_continuous = "Cont.",
-    n_field = "Field",
-    n_supplied = "Supplied",
-    n_1_continuous = "n_1 cont.",
-    n_1_field = "n_1 field",
-    n_1 = "n_1",
-    expected_respondents = "Exp. resp.",
-    weight = "Weight",
-    cost = "Cost",
-    effective_n = "Eff. n",
-    se = "SE",
-    moe = "MOE",
-    rmoe = "Rel. MOE",
-    cv = "CV",
-    variance_share = "Var. share",
-    lower = "Lower",
-    field = "Field",
-    upper = "Upper",
-    binding = "Binding",
-    source = "Source",
-    .domain = "Domain",
-    n = "Sample"
-  )
-  hit <- names(out) %in% names(labels)
-  names(out)[hit] <- unname(labels[names(out)[hit]])
-  names(out) <- .alloc_take_labels(names(out))
-  out
 }

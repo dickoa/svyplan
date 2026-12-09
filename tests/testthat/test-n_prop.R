@@ -525,15 +525,15 @@ test_that("predict varies the case floor", {
 
 test_that("proportion results print their expected cases", {
   out <- capture.output(print(n_prop(p = 0.3, moe = 0.05)))
-  expect_match(out[3], "^expected cases = ")
-  expect_false(grepl("binding", out[3]))
+  expect_true("  expected cases  96.9" %in% out)
+  expect_false(any(grepl("binding", out)))
 
   bound <- capture.output(print(n_prop(p = 0.02, moe = 0.02, min_cases = 30)))
-  expect_match(bound[3], "expected cases = 30.0")
-  expect_match(bound[3], "min_cases = 30, binding: min_cases")
+  expect_true("  expected cases  30.0" %in% bound)
+  expect_true("  binding         min_cases = 30" %in% bound)
 
   prec <- capture.output(print(prec_prop(p = 0.02, n = 900)))
-  expect_match(prec[4], "expected cases = 18.0")
+  expect_true("  expected cases  18.0" %in% prec)
 })
 
 test_that("a margin only a census meets gives the census under every method", {

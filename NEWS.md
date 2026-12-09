@@ -1,4 +1,4 @@
-# svyplan 0.30.0
+# svyplan 0.31.0
 
 Initial release of the package.
 
@@ -8,9 +8,10 @@ Initial release of the package.
 - Plan stratified and multistage cluster designs. Allocate a fixed total,
   seek a precision target, or work within a budget, with stratum floors,
   and stratum ceilings on element frames, given in frame order or by
-  stratum name. At a fixed total, Neyman and equal-cost optimal allocations
-  give the whole design of least variance, and power allocation the whole
-  design that is best for its own criterion. Cluster designs support
+  stratum name, and with frame bounds on the stratum weight. At a fixed
+  total, Neyman and equal-cost optimal allocations give the whole design
+  of least variance, and power allocation the whole design that is best
+  for its own criterion. Cluster designs support
   stage-specific costs, response rates, and finite population corrections.
 - Use `n_alloc_joint()` and `prec_alloc_joint()` for joint indicator and
   domain requirements, budget objectives that minimize a weighted sum of

@@ -23,6 +23,58 @@
   )
 }
 
+#' Caps that no allocation in the box can push above the level
+#'
+#' A component held at the level by fixed strata has a constant part at the
+#' level and a cap bound at or below zero. Its cap can never bind within the
+#' acceptance window, so the second stage leaves it out.
+#' @keywords internal
+#' @noRd
+.bethel_worst_unbinding <- function(problem, caps, level) {
+  per <- ifelse(caps$A > 0, caps$A / problem$lower, 0)
+  caps$B + colSums(per) <= level * (1 + 1e-9)
+}
+
+#' Hold the strata that keep a component at its floor
+#'
+#' A component whose least value over the box reaches `reach`, the value the
+#' solver holds a cap to, is met only with every stratum that moves it at the
+#' top of its range. Those strata keep their first-stage size as a lower
+#' bound, so that the cap can no longer bind and `.bethel_worst_unbinding()`
+#' leaves it out.
+#' @keywords internal
+#' @noRd
+.bethel_worst_pin <- function(problem, caps, reach, level, allocation) {
+  least <- caps$B + colSums(ifelse(caps$A > 0, caps$A / problem$upper, 0))
+  at_floor <- least >= reach / (1 + 1e-9)
+  if (!any(at_floor)) {
+    return(problem)
+  }
+  span <- caps$A[, at_floor, drop = FALSE] *
+    pmax(0, 1 / problem$lower - 1 / problem$upper)
+  moves <- .worst_pin_strata(span, level)
+  problem$lower[moves] <- pmax(problem$lower[moves], allocation[moves])
+  problem
+}
+
+#' Strata to hold so that the others move each component by under half the
+#' window
+#'
+#' `span` holds, for each stratum and each component at its floor, how far
+#' the stratum can move the component over its box. The strata with the
+#' smallest spans stay free while their sum is below `level / 2e9`.
+#' @keywords internal
+#' @noRd
+.worst_pin_strata <- function(span, level) {
+  held <- rep(FALSE, nrow(span))
+  for (j in seq_len(ncol(span))) {
+    o <- order(span[, j])
+    free <- o[cumsum(span[o, j]) <= 0.5e-9 * level]
+    held[setdiff(seq_len(nrow(span)), free)] <- TRUE
+  }
+  held
+}
+
 #' The least worst weighted relative variance within a budget, continuous
 #'
 #' `objective_multiplier` is `-dC/dt`, so the slopes of a budget fit keep their
@@ -132,7 +184,14 @@
       if (sum(cost * snapped) <= b_eff) snapped else n
     }
     first <- snap(first)
-    second <- .bethel_worst_second(problem, caps, t_star, budget, control)
+    second <- .bethel_worst_second(
+      problem,
+      caps,
+      t_star,
+      budget,
+      control,
+      first
+    )
     allocation <- first
     if (!is.null(second$allocation)) {
       candidate <- snap(second$allocation)
@@ -320,18 +379,27 @@
 #' `"failed"`.
 #' @keywords internal
 #' @noRd
-.bethel_worst_second <- function(problem, caps, t_star, budget, control) {
-  held <- problem
-  held$A <- cbind(problem$A, caps$A)
-  held$B <- c(problem$B, caps$B)
+.bethel_worst_second <- function(
+  problem,
+  caps,
+  t_star,
+  budget,
+  control,
+  first
+) {
   ## The solve accepts a column at Vmax (1 + tol)^2, so this cap accepts a
   ## component at most at `t_star`, and the second stage never worsens it.
   vmax <- t_star / (1 + control$tolerance)^2
-  if (!all(vmax - caps$B > 0)) {
+  problem <- .bethel_worst_pin(problem, caps, vmax, t_star, first)
+  keep <- !.bethel_worst_unbinding(problem, caps, t_star)
+  held <- problem
+  held$A <- cbind(problem$A, caps$A[, keep, drop = FALSE])
+  held$B <- c(problem$B, caps$B[keep])
+  if (!all(vmax - caps$B[keep] > 0)) {
     return(list(allocation = NULL, status = "unchanged"))
   }
-  held$bound <- c(problem$bound, vmax - caps$B)
-  held$constraint_ids <- c(problem$constraint_ids, caps$ids)
+  held$bound <- c(problem$bound, vmax - caps$B[keep])
+  held$constraint_ids <- c(problem$constraint_ids, caps$ids[keep])
   fit <- tryCatch(
     .bethel_budget_solve(held, budget, control),
     error = function(e) NULL
@@ -483,7 +551,7 @@
   if (
     !is.null(second$allocation) &&
       sum(cost * second$allocation) <= limit &&
-      caps$level(second$allocation) <= best$level
+      caps$level(second$allocation) <= best$level * (1 + 1e-9)
   ) {
     allocation <- second$allocation
   }
@@ -598,14 +666,19 @@
   max_nodes,
   start
 ) {
+  problem <- .bethel_worst_pin(problem, caps, level, level, start)
+  keep <- !.bethel_worst_unbinding(problem, caps, level)
   held <- problem
-  held$A <- cbind(problem$A, caps$A)
-  held$B <- c(problem$B, caps$B)
+  held$A <- cbind(problem$A, caps$A[, keep, drop = FALSE])
+  held$B <- c(problem$B, caps$B[keep])
   ## The search accepts a column at Vmax (1 + tol)^2, so a cap of
   ## level / (1 + tol)^2 accepts exactly the components at `level`.
   vmax <- level / (1 + control$tolerance)^2
-  held$bound <- c(problem$bound, vmax - caps$B)
-  held$constraint_ids <- c(problem$constraint_ids, caps$ids)
+  if (!all(vmax - caps$B[keep] > 0)) {
+    return(list(allocation = NULL, status = "unchanged", nodes = 0))
+  }
+  held$bound <- c(problem$bound, vmax - caps$B[keep])
+  held$constraint_ids <- c(problem$constraint_ids, caps$ids[keep])
   ## The search starts from the design found, which meets every cap at its
   ## own level, so it never searches for a starting design.
   H <- length(problem$cost)

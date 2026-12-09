@@ -108,12 +108,21 @@
 
 #' Whole sizes of an unequal two-occasion pair
 #'
-#' The smallest small size, then the smallest partner, that meets the target
-#' within the frame. `fits` stops on a pair the frame refuses, and `N` caps
-#' each occasion, which can hold the small size below its ceiling.
+#' The smallest small size, then the smallest partner that meets the target
+#' within the frame. The partner search starts at the partner's own size
+#' rounded up, so the pair keeps the requested ratio and only rounds. It
+#' goes below that size only when `fits` refuses it. `fits` stops on a pair
+#' the frame refuses, and `N` caps each occasion, which can hold the small
+#' size below its ceiling. When no small size from the ceiling up gives a
+#' pair, a frame that refused one is scanned downward, a smaller small size
+#' taking a larger partner, until the partner reaches its cap (2^50 without
+#' one) and misses.
+#' The variance is `a / small + b / partner`, so `meets` is monotone in the
+#' partner and the bisection is exact.
 #' @keywords internal
 #' @noRd
 .whole_pair <- function(n, overlap, meets, fits, unit = "", N = c(Inf, Inf)) {
+  .check_size_range(n)
   whole <- .whole_count(n)
   if (length(n) != 2L || n[1L] == n[2L]) {
     return(whole)
@@ -139,41 +148,97 @@
       }
     )
   }
-  cap <- .whole_floor(rep_len(N, 2L))
-  first <- min(whole[s], cap[s])
-  for (small in seq.int(first, max(first, whole[l]))) {
-    if (!fits_at(small, small)) {
-      break
-    }
-    lo <- small
-    hi <- if (small < whole[s]) cap[l] else max(whole[l], small)
-    if (!is.finite(hi)) {
-      hi <- max(whole[l], small)
-      while (
-        hi < 2^50 && fits_at(small, 2 * hi) && !meets(pair_at(small, hi))
-      ) {
-        hi <- 2 * hi
-      }
-    }
-    if (!fits_at(small, hi)) {
-      while (hi - lo > 1) {
-        mid <- (lo + hi) %/% 2
-        if (fits_at(small, mid)) lo <- mid else hi <- mid
-      }
-      hi <- lo
-    }
-    if (meets(pair_at(small, small))) {
-      return(pair_at(small, small))
-    }
-    if (hi == small || !meets(pair_at(small, hi))) {
-      next
-    }
-    lo <- small
+  ## The largest partner in [lo, hi) the frame takes, given it takes lo.
+  largest_fit <- function(small, lo, hi) {
     while (hi - lo > 1) {
-      mid <- (lo + hi) %/% 2
+      mid <- lo + (hi - lo) %/% 2
+      if (fits_at(small, mid)) lo <- mid else hi <- mid
+    }
+    lo
+  }
+  ## A frame past 2^53 holds no more whole sizes than 2^53 itself.
+  cap <- .whole_floor(rep_len(N, 2L))
+  cap[is.finite(cap)] <- pmin(cap[is.finite(cap)], 2^53)
+  past_range <- FALSE
+  first <- min(whole[s], cap[s])
+  at_cap <- FALSE
+  ## The pair at one small size, NULL when no partner meets the target, or
+  ## FALSE when the frame refuses the small size itself.
+  at_small <- function(small) {
+    if (!fits_at(small, small)) {
+      return(FALSE)
+    }
+    base <- max(small, min(whole[l], cap[l]))
+    if (!fits_at(small, base)) {
+      base <- largest_fit(small, small, base)
+      hi <- base
+    } else if (is.finite(cap[l])) {
+      hi <- cap[l]
+      if (!fits_at(small, hi)) hi <- largest_fit(small, base, hi)
+    } else {
+      hi <- base
+      while (hi < 2^50 && !meets(pair_at(small, hi))) {
+        step <- min(2 * hi, 2^50)
+        if (!fits_at(small, step)) {
+          hi <- largest_fit(small, hi, step)
+          break
+        }
+        hi <- step
+      }
+    }
+    if (meets(pair_at(small, base))) {
+      return(pair_at(small, base))
+    }
+    if (hi == base || !meets(pair_at(small, hi))) {
+      at_cap <<- hi >= min(cap[l], 2^50)
+      past_range <<- past_range || hi >= 2^53
+      return(NULL)
+    }
+    lo <- base
+    while (hi - lo > 1) {
+      mid <- lo + (hi - lo) %/% 2
       if (meets(pair_at(small, mid))) hi <- mid else lo <- mid
     }
-    return(pair_at(small, hi))
+    pair_at(small, hi)
+  }
+  small <- first
+  while (small <= max(first, whole[l])) {
+    got <- at_small(small)
+    if (isFALSE(got)) {
+      break
+    }
+    if (!is.null(got)) {
+      return(got)
+    }
+    if (small >= 2^53) {
+      break
+    }
+    small <- small + 1
+  }
+  ## A frame that stops the pair may take a smaller small size with a larger
+  ## partner. The scan ends where the partner reaches its cap and still misses.
+  if (!is.null(refusal) && any(is.finite(cap))) {
+    small <- first - 1
+    while (small >= 1) {
+      at_cap <- FALSE
+      got <- at_small(small)
+      if (is.numeric(got)) {
+        return(got)
+      }
+      if (at_cap) {
+        break
+      }
+      small <- small - 1
+    }
+  }
+  if (past_range) {
+    stop(structure(
+      list(
+        message = "the target needs a whole size above 2^53 (about 9.0e15), where whole counts stop being exact. Relax the target",
+        call = NULL
+      ),
+      class = c("svyplan_count_range", "error", "condition")
+    ))
   }
   stop(
     sprintf(
@@ -208,16 +273,15 @@
     return(invisible(NULL))
   }
   tryCatch(check(whole), error = function(e) {
-    stop(
-      sprintf(
-        "the target needs n = %s%s, which the frame holds only before rounding up. At the whole size %s, %s",
-        paste(format(signif(n, 7)), collapse = " and "),
-        unit,
-        paste(whole, collapse = " and "),
-        conditionMessage(e)
-      ),
-      call. = FALSE
+    e$message <- sprintf(
+      "the target needs n = %s%s, which the frame holds only before rounding up. At the whole size %s, %s",
+      paste(format(signif(n, 7)), collapse = " and "),
+      unit,
+      paste(whole, collapse = " and "),
+      conditionMessage(e)
     )
+    e$call <- NULL
+    stop(e)
   })
   invisible(NULL)
 }

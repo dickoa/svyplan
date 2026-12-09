@@ -37,8 +37,9 @@
 #' and any changed whole takes as named `take_2`, ..., `take_S` arguments
 #' in `...`. The whole take columns are `take_2_int`, ..., `take_S_int`.
 #' When a stratum bound is set, by argument or by a `min_n_stratum`,
-#' `max_n_stratum`, `max_weight` or `take_all` column, `detail$.within_bounds`
-#' reports whether each count lies within it, and the precision uses the
+#' `max_n_stratum`, `max_weight`, `min_weight` or `take_all` column, `detail$.within_bounds`
+#' reports whether each count lies within it, `.bound_source` names the bound
+#' a count misses, and the precision uses the
 #' supplied counts and the population sizes either way. A bound that no count
 #' could satisfy, such as a floor above the stratum population, is refused as
 #' in [n_alloc()]. On a frame with `n_step`, `n_int` follows the steps when
@@ -136,9 +137,13 @@ prec_alloc.default <- function(
   if (has_ceiling && isTRUE(prep$cluster)) {
     stop("'max_n_stratum' applies to element frames only", call. = FALSE)
   }
+  if (isTRUE(prep$cluster)) {
+    .refuse_min_weight(frame)
+  }
   has_bounds <- has_ceiling ||
     any(!is.na(min_n_stratum)) ||
     any(!is.na(prep$max_weight)) ||
+    any(!is.na(prep$min_weight)) ||
     any(prep$take_all)
   n <- .align_stratum_vector(n, prep$stratum, "n")
   if (!is.numeric(n) || anyNA(n) || any(!is.finite(n)) || length(n) != H) {
@@ -188,7 +193,8 @@ prec_alloc.default <- function(
       max_n_stratum = max_n_stratum,
       psu_cap = psu_cap,
       step = prep$step_h,
-      stratum = prep$stratum
+      stratum = prep$stratum,
+      min_weight = prep$min_weight
     )
     lower <- bounds$m_h
     upper <- bounds$M_h
@@ -224,6 +230,12 @@ prec_alloc.default <- function(
   )
   if (has_bounds) {
     detail$.within_bounds <- n >= lower - 1e-8 & n <= upper + 1e-8
+    out_of <- !detail$.within_bounds
+    detail$.bound_source[out_of] <- ifelse(
+      n[out_of] < lower[out_of],
+      prep$m_src[out_of],
+      prep$M_src[out_of]
+    )
   }
   .alloc_warn_psu_room(prep, detail)
   domain_summary <- .alloc_domain_summary(

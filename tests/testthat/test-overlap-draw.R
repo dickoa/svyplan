@@ -525,7 +525,12 @@ test_that("a plan profile carries the draw and validates it", {
 ## T7. Printing
 
 test_that("print names the independent draw only where it moves the result", {
-  shows <- function(x) any(grepl("independent draws", capture.output(print(x))))
+  shows <- function(x) {
+    any(grepl(
+      "independent draws|overlap_draw = independent",
+      capture.output(print(x))
+    ))
+  }
   args <- list(var = 100, n = 40, overlap = 0.5, overlap_cor = 0.8)
   expect_true(shows(do.call(
     prec_change,

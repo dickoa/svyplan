@@ -1206,18 +1206,12 @@ test_that("prec_cluster reads the indicators under the stage correction", {
   back <- n_cluster(prec)
   expect_equal(back$n, fit$n, tolerance = 1e-7)
   expect_identical(back$params$N, c(60, 3000))
-  expect_output(
-    print(fit),
-    "corrected by stage for stage_1 = 60 \\| stage_2 = 3000"
-  )
-  expect_output(
-    print(prec),
-    "corrected by stage for stage_1 = 60 \\| stage_2 = 3000"
-  )
+  expect_output(print(fit), "N = \\(60, 3000\\)")
+  expect_output(print(prec), "N = \\(60, 3000\\)")
   three <- do.call(n_cluster, c(.st3_args, list(cv = 0.06)))
   expect_output(
     print(three),
-    "corrected by stage for stage_1 = 40 \\| stage_2 = 400 \\| stage_3 = 12000"
+    "N = \\(40, 400, 12000\\)"
   )
 })
 
@@ -1266,7 +1260,7 @@ test_that("the whole-unit three-stage indicators design is the best affordable",
     cv <- vapply(
       seq_len(nrow(g)),
       function(i) {
-        prec_cluster(
+        prec_cluster_candidate(
           n = c(g$a[i], g$m[i], g$q[i]),
           icc = c(rows$icc_1[j], rows$icc_2[j]),
           unit_relvar = (1 - rows$p[j]) / rows$p[j],
@@ -1480,7 +1474,7 @@ test_that("precision with domains reads each domain's population", {
     fit$domains[, dom_cols],
     tolerance = 1e-8
   )
-  expect_output(print(fit), "corrected by stage for each domain's population")
+  expect_output(print(fit), "fpc = stage, N from the indicators")
   budgeted <- n_cluster(
     .dm_table(),
     stage_cost = c(120, 10),
@@ -1488,7 +1482,7 @@ test_that("precision with domains reads each domain's population", {
     fpc = "stage",
     budget = 20000
   )
-  expect_output(print(budgeted), "budget = 20000 for each domain")
+  expect_output(print(budgeted), "budget = 20000 per domain")
   expect_equal(budgeted$cost, 40000)
 })
 

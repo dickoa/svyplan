@@ -197,6 +197,9 @@ prec_alloc_joint.default <- function(
   if (!is.null(max_n_stratum) && any(!is.na(max_n_stratum)) && !is.null(psu)) {
     stop("'max_n_stratum' applies to element frames only", call. = FALSE)
   }
+  if (!is.null(psu)) {
+    .refuse_min_weight(frame)
+  }
   if (!is.null(min_n_domain) && !is.null(psu)) {
     stop("joint 'min_n_domain' is available for element frames", call. = FALSE)
   }
@@ -289,7 +292,7 @@ prec_alloc_joint.svyplan_alloc_joint <- function(frame, ...) {
     stored_n <- "n" %in%
       dot_names &&
       identical(
-        unname(as.numeric(dots$n)),
+        as.numeric(.align_stratum_vector(dots$n, obj$detail$stratum, "n")),
         unname(as.numeric(obj$detail$n_int))
       )
     if (
@@ -298,7 +301,9 @@ prec_alloc_joint.svyplan_alloc_joint <- function(frame, ...) {
     ) {
       rest <- dots[setdiff(dot_names, "n")]
       .roundtrip_args(list(), rest, .prec_alloc_psu)
-      return(.prec_alloc_psu_design(obj, rest))
+      out <- .prec_alloc_psu_design(obj, rest)
+      out$params$stored_field <- TRUE
+      return(out)
     }
     if (isTRUE(p$free_take) && !("frame" %in% dot_names)) {
       p$frame$take_2 <- obj$detail$take_2_int
@@ -336,6 +341,8 @@ prec_alloc_joint.svyplan_alloc_joint <- function(frame, ...) {
       out$params$psu <- p$psu
     }
     out$params$control <- p[["control"]]
+    out$params$continuous_optimum <- if (!n_explicit) TRUE
+    out$params$inputs_changed <- if (!n_explicit && length(dots) > 0L) TRUE
     return(out)
   }
   if (isTRUE(p$free_take) && !take_overridden && !("frame" %in% dot_names)) {
@@ -366,6 +373,8 @@ prec_alloc_joint.svyplan_alloc_joint <- function(frame, ...) {
         .roundtrip_args(args_ft, dots, .prec_alloc_freetake)
       )
       out$params$control <- p[["control"]]
+      out$params$continuous_optimum <- TRUE
+      out$params$inputs_changed <- if (length(dots) > 0L) TRUE
       return(out)
     }
     p$frame$take_2 <- obj$detail$take_2_int
@@ -401,5 +410,11 @@ prec_alloc_joint.svyplan_alloc_joint <- function(frame, ...) {
     .roundtrip_args(args, dots, .prec_alloc_bethel)
   )
   out$params$control <- p[["control"]]
+  out$params$continuous_optimum <- if (!n_explicit && !take_overridden) TRUE
+  out$params$inputs_changed <- if (
+    !n_explicit && !take_overridden && length(dots) > 0L
+  ) {
+    TRUE
+  }
   out
 }

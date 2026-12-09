@@ -578,7 +578,7 @@ test_that("a two-phase precision prints the classified units as its net phase 1"
   )
   net_line <- function(fit, ...) {
     p <- prec_twophase(fit, n = fit$operational$n_int, ...)
-    grep("^n_phase1 = ", capture.output(print(p)), value = TRUE)
+    grep("respondents +", capture.output(print(p)), value = TRUE)
   }
   both <- n_twophase(
     f,
@@ -591,7 +591,7 @@ test_that("a two-phase precision prints the classified units as its net phase 1"
   n1 <- both$operational$n[["n_phase1"]]
   expect_match(
     net_line(both, n_phase1 = n1),
-    sprintf("(net: %d | ", round(n1 * 0.8 * 0.5)),
+    sprintf("  %.1f in phase 1, ", n1 * 0.8 * 0.5),
     fixed = TRUE
   )
   eligible <- n_twophase(
@@ -604,7 +604,7 @@ test_that("a two-phase precision prints the classified units as its net phase 1"
   n1 <- eligible$operational$n[["n_phase1"]]
   expect_match(
     net_line(eligible, n_phase1 = n1),
-    sprintf("(net: %d | ", round(n1 * 0.5)),
+    sprintf("  %.1f in phase 1, ", n1 * 0.5),
     fixed = TRUE
   )
   observed <- n_twophase(
@@ -614,5 +614,5 @@ test_that("a two-phase precision prints the classified units as its net phase 1"
     n_phase1 = 60,
     n_classified = c(20, 20, 10)
   )
-  expect_match(net_line(observed), "(net: 50 | ", fixed = TRUE)
+  expect_match(net_line(observed), "  50 classified in phase 1, ", fixed = TRUE)
 })

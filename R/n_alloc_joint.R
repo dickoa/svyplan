@@ -9,8 +9,8 @@
 #' @param frame For the default method, a stratum-level data frame describing
 #'   atomic allocation strata. Required columns are unique, non-missing
 #'   `stratum` and positive finite `N` (ultimate units). Optional columns
-#'   include `max_weight`, `min_n_stratum`, `max_n_stratum` (element frames
-#'   only), `deff`, `resp_rate`,
+#'   include `max_weight`, `min_n_stratum`, `max_n_stratum` and `min_weight`
+#'   (element frames only), `deff`, `resp_rate`,
 #'   `eligibility_rate`, `eligible_per_unit`, and complete domain columns named
 #'   by `targets$domain` or `objective$domain`. Indicator values (`p`, `mean`,
 #'   `sd`, `var`) belong in `measures`, not `frame`.
@@ -60,7 +60,8 @@
 #'   (overall domain, equal priority) or a data frame with `name` and optional
 #'   `domain`, `level`, `priority`, and `component` columns. Requires `budget`.
 #'   A component whose mean is negligible against its sd, or the reverse, so
-#'   that its relative variance falls outside `1e-150` to `1e150`, is refused.
+#'   that its relative variance falls outside `1e-150` to `1e150`, is refused,
+#'   as is an objective that varies only in strata with fixed counts.
 #' @param budget Optional positive field budget. Must be supplied with
 #'   `objective`.
 #' @param objective_rule How `objective` combines its components. `"sum"`
@@ -90,10 +91,11 @@
 #' @param control Optional list with `max_nodes` (default `5000L`) and `gap`
 #'   (default `0`) controlling the whole-unit search.
 #' @param unit_cost Optional scalar or length-`nrow(frame)` vector of per-unit
-#'   stratum costs, overriding `frame$unit_cost`. Not used with stage costs.
+#'   stratum costs, overriding `frame$unit_cost`, or a vector named by
+#'   `frame$stratum`. Not used with stage costs.
 #' @param alpha Significance level, default `0.05`.
-#' @param deff Default design effect multiplier (`> 0`), scalar or length
-#'   `nrow(frame)`.
+#' @param deff Default design effect multiplier (`> 0`), a scalar. A
+#'   per-stratum value goes in a `deff` column of `frame` or `measures`.
 #' @param resp_rate Default expected response rate among eligible units in
 #'   `(0, 1]`.
 #' @param eligibility_rate Default share of issued units in scope in `(0, 1]`.
@@ -213,7 +215,7 @@
 #' Under the sum rule one estimate can lose precision while the others gain.
 #' With `objective_rule = "worst"`, the budget buys the smallest level `t`
 #' with `priority * relvar <= t` for every component, the weighted
-#' Chebyshev allocation of Willems and Münnich (2026). `$objective_value`
+#' Chebyshev allocation of Willems and M\enc{ü}{u}nnich (2026). `$objective_value`
 #' is that level, `.contribution` in `$objective` is each component's
 #' `priority * relvar`, and `.binding` marks the components at the level.
 #' A second stage then minimizes the priority-weighted sum within the
@@ -303,7 +305,7 @@
 #' Valliant, R., Dever, J. A., and Kreuter, F. (2018). *Practical Tools for
 #' Designing and Weighting Survey Samples*, 2nd ed. Springer. Chapter 5.
 #'
-#' Willems, F. and Münnich, R. (2026). Sensitivity analysis for
+#' Willems, F. and M\enc{ü}{u}nnich, R. (2026). Sensitivity analysis for
 #' multivariate optimal sample allocation. *arXiv preprint*
 #' arXiv:2610.26093.
 #'
@@ -530,6 +532,9 @@ n_alloc_joint.default <- function(
   has_max_n <- !is.null(max_n_stratum) && any(!is.na(max_n_stratum))
   if (has_max_n && (!is.null(psu) || isTRUE(ft_spec$active))) {
     stop("'max_n_stratum' applies to element frames only", call. = FALSE)
+  }
+  if (!is.null(psu) || isTRUE(ft_spec$active)) {
+    .refuse_min_weight(frame)
   }
   if (!is.null(psu)) {
     if (!identical(fpc, "unit")) {

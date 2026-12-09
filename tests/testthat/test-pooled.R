@@ -765,20 +765,27 @@ test_that("print reports the estimand, the horizon and the profile", {
     overlap = 0.75,
     cor_decay = 0.8
   )
-  out <- paste(capture.output(print(res)), collapse = "\n")
-  expect_match(out, "pooled estimate")
-  expect_match(out, "4 occasions")
-  expect_match(out, "shared out to lag 3")
+  out <- paste(trimws(capture.output(print(res))), collapse = " ")
+  expect_match(out, "^Sampling precision for pooled estimate \\(mean\\)")
+  expect_match(out, "occasions = 4,")
+  expect_match(out, "overlap_cor = 0.8 at lag 1, shared out to lag 3")
+  expect_match(out, "cor_decay = 0.8")
   flat <- prec_pooled(var = 100, n = 500, occasions = 4)
-  expect_match(
-    paste(capture.output(print(flat)), collapse = "\n"),
-    "No between-occasion covariance"
+  expect_true(
+    "  covariance      none (overlap x overlap_cor = 0)" %in%
+      capture.output(print(flat))
   )
 })
 
 test_that("print reports the net size when response is below full", {
   res <- n_pooled(var = 100, moe = 1, occasions = 4, resp_rate = 0.5)
-  expect_match(paste(capture.output(print(res)), collapse = "\n"), "net:")
+  expect_true(
+    sprintf(
+      "  expected respondents  %.1f per occasion",
+      ceiling(res$n) * 0.5
+    ) %in%
+      capture.output(print(res))
+  )
 })
 
 test_that("confint centres on the level and refuses without one", {
@@ -1422,14 +1429,15 @@ test_that("a rotation that shares no unit in its window prints its covariance", 
     (2 * 1.75 * (2 / 3) - 2 * 0.6 * 3.5 / 6) / 4,
     tolerance = 1e-12
   )
-  line <- "overlap = 0 at every lag, overlap_cor = 0.6 at lag 1, disjoint cohorts"
+  line <- "covariance overlap = 0 at every lag, overlap_cor = 0.6 at lag 1, disjoint cohorts"
+  flat <- function(lines) gsub(" +", " ", paste(trimws(lines), collapse = " "))
   seen <- character(0)
   for (obj in list(precision = x, size = n_pooled(x))) {
     kind <- class(obj)[1L]
     expect_no_warning(out <- capture.output(print(obj)))
-    expect_true(line %in% out, label = kind)
+    expect_true(grepl(line, flat(out), fixed = TRUE), label = kind)
     expect_no_warning(sout <- capture.output(print(summary(obj))))
-    expect_true(line %in% sout, label = kind)
+    expect_true(grepl(line, flat(sout), fixed = TRUE), label = kind)
     expect_lte(max(nchar(c(out, sout))), 80L)
     seen <- c(seen, kind)
   }

@@ -244,15 +244,15 @@ test_that("print reports the size per occasion and the overlap", {
     overlap = 0.5,
     overlap_cor = 0.6
   )))
-  expect_match(out[1L], "Sample size for change \\(mean scale\\)")
-  expect_match(out[2L], "per occasion")
-  expect_true(any(grepl("overlap = 0.5", out)))
+  expect_identical(out[1L], "Sample size for change (mean)")
+  expect_match(out[2L], "^  n per occasion +[0-9]+$")
+  expect_true(any(grepl("covariance +overlap = 0.5, overlap_cor = 0.6", out)))
 
   pair <- capture.output(print(n_change(var = 100, moe = 2, ratio = 2)))
-  expect_match(pair[2L], "then")
+  expect_match(pair[2L], "^  n +[0-9]+ then [0-9]+$")
 
   net <- capture.output(print(n_change(var = 100, moe = 2, resp_rate = 0.8)))
-  expect_match(net[2L], "net:")
+  expect_match(net[3L], "^  expected respondents +[0-9.]+ per occasion$")
 })
 
 test_that("a plan supplies overlap defaults", {

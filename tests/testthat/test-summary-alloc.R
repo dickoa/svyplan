@@ -1,13 +1,28 @@
-test_that("allocation summary formatters label take columns at every stage", {
+test_that("the stage table labels take columns at every stage", {
   allocation <- data.frame(
+    stratum = "A",
+    n_1_continuous = 2.4,
+    n_1_field = 3,
     take_2_continuous = 3.5,
     take_2_field = 4,
     take_3_continuous = 9.2,
     take_3_field = 9
   )
-  labels <- c("take_2 cont.", "take_2 field", "take_3 cont.", "take_3 field")
-  expect_identical(names(.fmt_alloc_summary_table(allocation)), labels)
-  expect_identical(names(.fmt_bethel_summary_table(allocation)), labels)
+  expect_identical(
+    names(.stage_rows(allocation)),
+    c(
+      "stratum",
+      "n_1 continuous",
+      "n_1",
+      "take_2 continuous",
+      "take_2",
+      "take_3 continuous",
+      "take_3"
+    )
+  )
+  supplied <- data.frame(stratum = "A", n_1 = 3, take_2 = 4)
+  expect_identical(names(.stage_rows(supplied)), c("stratum", "n_1", "take_2"))
+  expect_null(.stage_rows(data.frame(stratum = "A", n = 3)))
 })
 
 summary_alloc_frame <- function() {
@@ -50,6 +65,7 @@ test_that("n_alloc summary evaluates the operational field design", {
     c(
       "kind",
       "question",
+      "basis",
       "method",
       "mode",
       "overall",
@@ -91,22 +107,30 @@ test_that("n_alloc summary evaluates the operational field design", {
   expect_error(summary(x, digits = 3), "unused argument")
 
   compact <- capture.output(print(x))
-  expect_true(any(grepl("expected respondents = 960.4", compact, fixed = TRUE)))
+  expect_true(any(grepl("^  expected respondents +960.4$", compact)))
 })
 
 test_that("n_alloc summary print is sectioned and fits an ordinary console", {
   x <- n_alloc(summary_alloc_frame(), n = 1200, deff = 1.4)
+  old <- options(width = 60)
+  on.exit(options(old), add = TRUE)
   out <- capture.output(expect_invisible(print(summary(x))))
 
-  expect_match(out[1L], "Stratified allocation summary")
-  expect_true(any(grepl("Overall field design", out, fixed = TRUE)))
-  expect_true(any(grepl("Continuous design", out, fixed = TRUE)))
-  expect_true(any(grepl("Allocation by stratum", out, fixed = TRUE)))
-  expect_true(any(grepl("Cost and weights by stratum", out, fixed = TRUE)))
-  expect_true(any(grepl("Achieved precision by stratum", out, fixed = TRUE)))
-  expect_true(any(grepl("Allocation bounds", out, fixed = TRUE)))
-  expect_true(any(grepl("Expected respondents", out, fixed = TRUE)))
-  expect_true(all(nchar(out) <= 80L))
+  expect_identical(out[1L], "Stratified allocation (Neyman, 3 strata)")
+  headings <- c(
+    "Field design",
+    "Continuous design",
+    "Allocation",
+    "Precision by stratum",
+    "Assumptions",
+    "Planning inputs"
+  )
+  expect_true(all(headings %in% out))
+  expect_true(any(grepl("^  bounds +none active$", out)))
+  expect_false(any(grepl("^Bounds", out)))
+  allocation <- out[which(out == "Allocation") + 1L]
+  expect_match(allocation, "respondents +weight +cost$")
+  expect_true(all(nchar(out) <= 60L))
 })
 
 test_that("prec_alloc summary evaluates the supplied allocation exactly", {
@@ -130,15 +154,18 @@ test_that("prec_alloc summary evaluates the supplied allocation exactly", {
   expect_equal(s$precision$variance_share, x$detail$.share)
 
   compact <- capture.output(print(x))
-  expect_true(any(grepl("n = 1200.5 (3 strata)", compact, fixed = TRUE)))
-  expect_true(any(grepl("expected respondents = 960.7", compact, fixed = TRUE)))
+  expect_identical(compact[1L], "Stratified allocation precision (3 strata)")
+  expect_true(any(grepl("^  n +1200.5$", compact)))
+  expect_true(any(grepl("^  expected respondents +960.7$", compact)))
 
+  old <- options(width = 60)
+  on.exit(options(old), add = TRUE)
   out <- capture.output(print(s))
-  expect_match(out[1L], "Allocation precision summary")
+  expect_identical(out[1L], "Stratified allocation precision (3 strata)")
   expect_false(any(grepl("Continuous design", out, fixed = TRUE)))
-  expect_false(any(grepl("Allocation bounds", out, fixed = TRUE)))
-  expect_true(any(grepl("Supplied", out, fixed = TRUE)))
-  expect_true(all(nchar(out) <= 80L))
+  expect_false(any(grepl("^Bounds", out)))
+  expect_true("Supplied allocation" %in% out)
+  expect_true(all(nchar(out) <= 60L))
 })
 
 test_that("cluster summaries use whole operational stages and stage costs", {
@@ -160,12 +187,17 @@ test_that("cluster summaries use whole operational stages and stage costs", {
   expect_equal(sum(s$allocation$cost), x$operational$cost)
   expect_equal(s$assumptions$response_rate, c(0.855, 0.72))
 
+  old <- options(width = 60)
+  on.exit(options(old), add = TRUE)
   out <- capture.output(print(s))
-  expect_match(out[1L], "Stratified cluster allocation summary")
-  expect_true(any(grepl("Cluster stages by stratum", out, fixed = TRUE)))
-  expect_true(any(grepl("n_1 field", out, fixed = TRUE)))
-  expect_true(any(grepl("take_2 field", out, fixed = TRUE)))
-  expect_true(all(nchar(out) <= 80L))
+  expect_match(out[1L], "^Stratified allocation \\(.*, 2 stages, 2 strata\\)$")
+  stages <- out[which(out == "Stage decisions") + 1L]
+  expect_match(stages, "n_1 continuous +n_1 +take_2 continuous +take_2$")
+  expect_true(any(grepl(
+    sprintf("^  n_1 +%d$", sum(x$detail$n_1_int)),
+    out
+  )))
+  expect_true(all(nchar(out) <= 60L))
 })
 
 test_that("domain summaries are recomputed on the field design", {
@@ -179,7 +211,7 @@ test_that("domain summaries are recomputed on the field design", {
   expect_equal(s$continuous$worst_domain_cv, max(x$domains$.cv))
 
   out <- capture.output(print(s))
-  expect_true(any(grepl("Worst domain CV", out, fixed = TRUE)))
+  expect_true(any(grepl("^  worst domain cv +", out)))
   expect_true(any(grepl("Domain allocation", out, fixed = TRUE)))
   expect_true(any(grepl("not additive", out, fixed = TRUE)))
   expect_true(any(grepl("Domain precision", out, fixed = TRUE)))
@@ -200,7 +232,8 @@ test_that("active allocation bounds are named in the summary", {
   expect_true(s$bounds$binding[s$bounds$stratum == "Small"])
   expect_identical(s$bounds$source[s$bounds$stratum == "Small"], "take_all")
   out <- capture.output(print(s))
-  expect_true(any(grepl("1 allocation bound is active", out, fixed = TRUE)))
+  expect_true("Bounds (1 of 2 strata at a bound)" %in% out)
+  expect_true(any(grepl("^  bounds +1 active \\(1 take_all\\)$", out)))
   expect_true(any(grepl("take_all", out, fixed = TRUE)))
 })
 
@@ -223,16 +256,26 @@ test_that("a classic allocation shows the scope rate and the yield apart", {
   a <- n_alloc(f, n = 300, eligible_per_unit = 1.5)
   s <- capture.output(summary(a))
   expect_false(any(grepl("eligibility rate", s)))
-  expect_true(any(grepl("eligible per unit: 1.5", s)))
+  expect_true(any(grepl("^  eligible_per_unit +1.5$", s)))
   expect_false(any(grepl("eligibility_rate", s)))
   b <- n_alloc(f, n = 300, eligibility_rate = 0.8, eligible_per_unit = 1.5)
   s <- capture.output(summary(b))
-  expect_true(any(grepl("eligibility rate: 0.80", s)))
-  expect_true(any(grepl("Scope", s)))
-  expect_match(capture.output(print(a))[4], "eligible_per_unit = 1.5")
+  expect_true(any(grepl("^  eligibility_rate +0.8$", s)))
+  expect_true(any(grepl("^  eligible_per_unit +1.5$", s)))
+  assumed <- function(x) {
+    out <- capture.output(print(x))
+    paste(
+      trimws(out[seq(grep("^  assumptions", out), length(out))]),
+      collapse = " "
+    )
+  }
+  expect_match(assumed(a), "eligible_per_unit = 1.5")
   col <- n_alloc(transform(f, eligible_per_unit = c(1.5, 2)), n = 300)
-  expect_match(capture.output(print(col))[4], "eligible_per_unit = 1.5 to 2")
-  expect_match(capture.output(print(a))[2], "expected respondents = 450.0")
+  expect_match(assumed(col), "eligible_per_unit = 1.5 to 2 by stratum")
+  expect_true(any(grepl(
+    "^  expected respondents +450.0$",
+    capture.output(print(a))
+  )))
 })
 
 test_that("the summary names a moe or rmoe target", {

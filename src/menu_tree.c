@@ -699,6 +699,9 @@ SEXP C_menu_tree(SEXP cost_s, SEXP C_s, SEXP ends_s, SEXP lambda_s,
     ? (best_init - (grain - tol > tol ? grain - tol : tol))
     : ceiling_cost;
 
+  /* Allocated before any malloc(), so an R allocation error leaks nothing. */
+  SEXP pick_buf = PROTECT(Rf_allocVector(INTSXP, H));
+
   /* Root Lagrangian + reduced-cost filtering + dominance */
   double *r_orig = (double *) malloc((size_t) (N_orig > 0 ? N_orig : 1) * sizeof(double));
   double *rmin_grp = (double *) malloc((size_t) H * sizeof(double));
@@ -738,6 +741,7 @@ SEXP C_menu_tree(SEXP cost_s, SEXP C_s, SEXP ends_s, SEXP lambda_s,
 
   int n_kept = 0;
   int any_empty = 0;
+  int root_iter = 0;
   for (int h = 0; h < H; h++) {
     grp_off[h] = n_kept;
     int lo = (h == 0) ? 0 : ends[h - 1];
@@ -759,6 +763,11 @@ SEXP C_menu_tree(SEXP cost_s, SEXP C_s, SEXP ends_s, SEXP lambda_s,
     }
     int g_start = n_kept;
     for (int a = 0; a < cnt; a++) {
+      if ((++root_iter & 255) == 0 && check_interrupted()) {
+        free(r_orig); free(rmin_grp); free(orig_to_new);
+        free(kept_orig); free(grp_off); free(sbuf);
+        Rf_error("the whole-unit search was interrupted");
+      }
       int i = sbuf[a].orig;
       int dom = 0;
       for (int b = g_start; b < n_kept && !dom; b++) {
@@ -1030,7 +1039,7 @@ SEXP C_menu_tree(SEXP cost_s, SEXP C_s, SEXP ends_s, SEXP lambda_s,
       out_bound = min_left;
     }
   } else {
-    pick_sexp = PROTECT(Rf_allocVector(INTSXP, H));
+    pick_sexp = pick_buf;
     int *pp = INTEGER(pick_sexp);
     if (ctx.has_plan) {
       for (int h = 0; h < H; h++) pp[h] = ctx.orig_idx[ctx.best_plan[h]];
@@ -1044,7 +1053,6 @@ SEXP C_menu_tree(SEXP cost_s, SEXP C_s, SEXP ends_s, SEXP lambda_s,
     status_str = (n_left == 0) ? "optimal" : (near ? "gap" : "limit");
   }
 
-  int n_prot = R_FINITE(ctx.best) ? 1 : 0;
   int kept_final = ctx.kept_total;
   free_ctx(&ctx);
 
@@ -1065,6 +1073,6 @@ SEXP C_menu_tree(SEXP cost_s, SEXP C_s, SEXP ends_s, SEXP lambda_s,
   SET_STRING_ELT(nms, 5, Rf_mkChar("kept"));
   Rf_setAttrib(out, R_NamesSymbol, nms);
 
-  UNPROTECT(n_prot + 2);
+  UNPROTECT(3);
   return out;
 }

@@ -104,10 +104,9 @@ test_that("the reviewer's tight frames field the size they came from", {
   )
   fit <- n_pooled(p)
   expect_identical(as.integer(fit), 4L)
-  expect_match(
-    capture.output(print(fit))[2],
-    "^n = 4 per occasion, 2 occasions \\(var = 3.5, moe = "
-  )
+  out <- capture.output(print(fit))
+  expect_identical(out[2], "  n per occasion  4")
+  expect_match(out[length(out)], "occasions = 2, var = 3.5,")
   ch <- prec_change(var = 100, n = 20, N = 30, overlap = 0.5, overlap_cor = 0.8)
   fit <- n_change(ch)
   expect_identical(as.integer(fit), 20L)
@@ -136,9 +135,9 @@ test_that("the summary and print of a round trip read the same whole size", {
   for (k in c(7L, 29L, 361L)) {
     fit <- n_prop(prec_prop(p = 0.3, n = k, N = 5000))
     expect_identical(summary(fit)$sizes[["field"]], as.double(k))
-    expect_true(any(startsWith(
-      capture.output(print(fit)),
-      sprintf("n = %d (", k)
+    expect_true(any(grepl(
+      sprintf("^  n +%d$", k),
+      capture.output(print(fit))
     )))
   }
 })

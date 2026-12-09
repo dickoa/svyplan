@@ -134,14 +134,17 @@
 #'
 #' A repeated survey publishes three things, and each is sized by its own
 #' function. The level at one occasion is [n_mean()] or [n_prop()] and is a
-#' function of that occasion's size alone. The change between two occasions
-#' is this function, which overlap improves while the covariance it induces
-#' is positive (see the finite population case below). The average of
-#' several
+#' function of that occasion's size alone. A fresh sample each round does
+#' nothing for it either, and the two designs give the same single-occasion
+#' precision at the same size. The change between two occasions is this
+#' function, which overlap improves while the covariance it induces is
+#' positive (see the finite population case below). The average of several
 #' occasions is [n_pooled()], which overlap works against, because the
-#' covariance it induces is subtracted in a difference and added in a sum. A
-#' design serving more than one of the three takes the largest of the three
-#' requirements, since none dominates.
+#' covariance it induces is subtracted in a difference and added in a sum.
+#' With a finite `N` that holds while the overlap exceeds the sampling
+#' fraction, and [prec_pooled()] gives the boundary. A design serving more
+#' than one of the three takes the largest of the three requirements, since
+#' none dominates.
 #'
 #' The estimate of change is the difference of the two occasion estimates,
 #' each from its own occasion's sample. Composite estimators, which also
@@ -194,10 +197,13 @@
 #' At positive overlap, the two responding samples must fit their shared
 #' finite population. A target whose required sizes violate
 #' `n1_net + n2_net - overlap * n1_net <= N` is unattainable at the stated
-#' overlap, even if each individual sample fits. The whole sizes are the
-#' smallest whole pair that reaches the target and fits the frame, which
-#' can sit below the rounded-up sizes, and a target no such pair reaches
-#' is unattainable too. Increase overlap or relax the precision target.
+#' overlap, even if each individual sample fits. The whole sizes round the
+#' solved pair up, which keeps the requested ratio, and add units only where
+#' the rounded pair misses the target. A frame that cannot hold the rounded
+#' pair lowers the larger size to what it holds, or lowers the smaller size
+#' and raises its partner, and a target no whole pair
+#' within the frame reaches is unattainable too. Increase overlap or relax
+#' the precision target.
 #' See [prec_change()] for the variance and bound.
 #'
 #' Two boundaries are worth knowing before reading a result. Full overlap
@@ -214,22 +220,6 @@
 #' occasions or a response rate below 1 remove the guarantee at any
 #' overlap, since the size released is then larger than the sample carrying
 #' the precision, and a target beyond reach is reported as unattainable.
-#'
-#' ## Sizing for a change, a level, or an average
-#'
-#' Overlap improves a change and does nothing for the level at a single
-#' occasion, which is a function of that occasion's size alone. A fresh
-#' sample each round is not the reverse of this. It does nothing for the
-#' level either, and the two designs give the same single-occasion
-#' precision at the same size. What overlap does work against is an
-#' estimate pooled across occasions, an annual average of quarterly rounds
-#' say, because the covariance it induces is subtracted in a difference and
-#' added in a sum. That holds while the covariance is positive, which needs
-#' the overlap to exceed the sampling fraction when `N` is finite. See
-#' [prec_pooled()] for the boundary. A design serving more than one of the
-#' three is sized by
-#' taking the largest of `n_change()`, [n_pooled()] and the corresponding
-#' [n_mean()] or [n_prop()] requirement, since none dominates.
 #'
 #' @references
 #' Kish, L. (1965). *Survey Sampling*. Wiley. Chapter 12.

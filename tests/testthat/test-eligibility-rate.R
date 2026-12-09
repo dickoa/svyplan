@@ -630,7 +630,7 @@ test_that("allocation output reads the population in scope", {
   )
   expect_gt(g$se[1L], g$se[2L])
   out <- capture.output(summary(a))
-  expect_true(any(grepl("eligibility rate: 0.75 to 0.95", out)))
+  expect_true(any(grepl("eligibility_rate +0.75 to 0.95 by stratum", out)))
 })
 
 ## Display and storage
@@ -644,7 +644,7 @@ test_that("eligibility_rate is printed and stored only when it is set", {
   expect_false(any(grepl("eligibility_rate", capture.output(y))))
   expect_equal(x$expected_cases, x$n * 0.9 * 0.95 * 0.3)
   pw <- power_prop(p1 = 0.3, p2 = 0.4, resp_rate = 0.9, eligibility_rate = 0.9)
-  expect_true(any(grepl("\\beligibility_rate = 0.90", capture.output(pw))))
+  expect_true(any(grepl("\\beligibility_rate = 0.9\\b", capture.output(pw))))
   g <- predict(x, data.frame(eligibility_rate = c(0.9, 1)))
   expect_equal(g$n[2L], n_prop(p = 0.3, moe = 0.03, resp_rate = 0.9)$n)
 })

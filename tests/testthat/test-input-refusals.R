@@ -88,13 +88,14 @@ test_that("an argument beside a frame column of the same name is refused", {
     "column 'resp_rate' has a value on every row"
   )
   expect_error(n_alloc(fc, n = 400, deff = 3), "column 'deff' has a value")
-  expect_error(
-    n_alloc(fc, n = 400, plan = svyplan(resp_rate = 0.8)),
-    "column 'resp_rate' has a value"
+  ## A profile default yields to the column instead.
+  expect_equal(
+    n_alloc(fc, n = 400, plan = svyplan(resp_rate = 0.8))$detail$n,
+    n_alloc(fc, n = 400)$detail$n
   )
-  expect_error(
-    svyplan(deff = 3) |> n_alloc(fc, n = 400),
-    "column 'deff' has a value"
+  expect_equal(
+    (svyplan(deff = 3) |> n_alloc(fc, n = 400))$detail$n,
+    n_alloc(fc, n = 400)$detail$n
   )
   expect_error(
     prec_alloc(fc, n = c(150, 250), resp_rate = 0.8),

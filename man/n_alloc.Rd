@@ -82,6 +82,9 @@ Defaults to 1. Not allowed in cluster mode, which uses stage costs.}
 \item{\code{max_weight}}{Maximum allowed gross sampling weight \code{N / n} per
 stratum, \code{NA} for none. A minimum sampling fraction \code{f} is
 \code{1 / f}.}
+\item{\code{min_weight}}{Minimum allowed gross sampling weight \code{N / n} per
+stratum, \code{NA} for none. A maximum sampling fraction \code{f} is \code{1 / f}.
+Element frames only.}
 \item{\code{min_n_stratum}}{Minimum sample size per stratum, \code{NA} for none.}
 \item{\code{max_n_stratum}}{Maximum sample size per stratum, \code{NA} for none.
 Element frames only.}
@@ -175,8 +178,8 @@ named by \code{frame$stratum} where an omitted stratum has no floor. Overrides
 in the same forms as \code{min_n_stratum}, overriding \code{frame$max_n_stratum}.
 Element frames only. A ceiling caps the sample and leaves \code{N} unchanged
 in weights and precision. A maximum sampling fraction \code{f} is \code{f * N},
-which need not be whole. A ceiling below \code{N} on a \code{take_all} stratum is
-refused, so give \code{NA} there.}
+which need not be whole, or a \code{min_weight} column of \code{1 / f}. A ceiling
+below \code{N} on a \code{take_all} stratum is refused, so give \code{NA} there.}
 
 \item{min_n_domain}{Optional floor on each domain's total sample. Either a
 single positive number applied to every domain, or a data frame with
@@ -247,7 +250,11 @@ Allocation is controlled by \code{alloc} (matching \code{\link[=strata_bound]{st
 where \eqn{X_h} is \code{alloc_measure} (default \code{N * abs(mean)}).
 }
 
-Bounds (\code{min_n_stratum}, \code{max_n_stratum}, \code{max_weight}, \code{take_all}, \code{N_1})
+A stratum vector of \code{unit_cost}, \code{deff} or a rate may be named by
+\code{frame$stratum}, and then names every stratum once.
+
+Bounds (\code{min_n_stratum}, \code{max_n_stratum}, \code{max_weight}, \code{min_weight},
+\code{take_all}, \code{N_1})
 are enforced by recursive Neyman allocation (Wesolowski et al., 2022).
 At a fixed \code{n} on an element frame, the whole allocation of \code{"neyman"}
 and equal-cost \code{"optimal"} has the least variance among whole counts
@@ -288,6 +295,8 @@ fixed take above it is refused, and so is a total that every PSU at those
 takes cannot hold. The ratios describe balanced stages, so a design that
 takes more from its larger parent units needs capacity data the frame does
 not carry. A ratio whose sizes are not both given leaves its take uncapped.
+Under \code{fpc = "unit"} without \code{N_1}, a small stratum can then be drawn
+mostly or fully through one PSU, so give \code{N_1} and \code{N_2} for such strata.
 Every PSU counted in \code{N_1} is taken to contain at least one of the units
 counted in \code{N}. The sampled PSUs of a stratum then hold at most \code{N - N_1}
 units more than their count, under every \code{fpc}. A design within known

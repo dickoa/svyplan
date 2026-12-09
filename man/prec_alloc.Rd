@@ -84,8 +84,9 @@ default. For a clustered field design, supply \code{n = fit$detail$n_int}
 and any changed whole takes as named \code{take_2}, ..., \code{take_S} arguments
 in \code{...}. The whole take columns are \code{take_2_int}, ..., \code{take_S_int}.
 When a stratum bound is set, by argument or by a \code{min_n_stratum},
-\code{max_n_stratum}, \code{max_weight} or \code{take_all} column, \code{detail$.within_bounds}
-reports whether each count lies within it, and the precision uses the
+\code{max_n_stratum}, \code{max_weight}, \code{min_weight} or \code{take_all} column, \code{detail$.within_bounds}
+reports whether each count lies within it, \code{.bound_source} names the bound
+a count misses, and the precision uses the
 supplied counts and the population sizes either way. A bound that no count
 could satisfy, such as a floor above the stratum population, is refused as
 in \code{\link[=n_alloc]{n_alloc()}}. On a frame with \code{n_step}, \code{n_int} follows the steps when

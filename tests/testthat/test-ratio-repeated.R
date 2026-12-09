@@ -269,7 +269,7 @@ test_that("a ratio change prints and centers its interval on r[2] - r[1]", {
   )
   out <- capture.output(print(fit))
   expect_match(out[1L], "ratio of totals")
-  expect_true(any(grepl("r = 0.06 to 0.07", out, fixed = TRUE)))
+  expect_true(any(grepl("r = (0.06, 0.07)", out, fixed = TRUE)))
   ci <- confint(prec_change(fit))
   expect_equal(mean(ci), 0.01, tolerance = 1e-10)
 })

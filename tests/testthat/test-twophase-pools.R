@@ -706,3 +706,313 @@ test_that("a census classified from exact counts is accepted", {
   W <- cnt / sum(cnt)
   expect_equal(fit$se^2, sum(W^2 / 100) - 1 / sum(cnt), tolerance = 1e-12)
 })
+
+## The single-phase comparator reads the population
+
+## Given n_classified, the strata shares of the spec became the classified
+## shares, and the single-phase comparator, which draws from the
+## population, read them too. Its unit cost fell from 55 to 19 and its n
+## rose from 90.9 to 263.2 only because the phase-1 counts were given.
+## With the population shares (0.5, 0.5) and costs (10, 100) the unit
+## cost is 55, so a budget of 5000 buys 5000 / 55 units.
+test_that("n_classified leaves the single-phase comparator unchanged", {
+  fr <- data.frame(
+    stratum = c("A", "B"),
+    share = c(0.5, 0.5),
+    sd = c(10, 50),
+    unit_cost = c(10, 100)
+  )
+  base <- n_twophase(
+    fr,
+    phase1_cost = 1,
+    budget = 5000,
+    mu = 100,
+    n_phase1 = 100
+  )
+  cls <- n_twophase(
+    fr,
+    phase1_cost = 1,
+    budget = 5000,
+    mu = 100,
+    n_phase1 = 100,
+    n_classified = c(90, 10)
+  )
+  expect_equal(cls$single_phase$n, 5000 / 55)
+  expect_identical(cls$single_phase, base$single_phase)
+  k <- c("n", "cv", "cost", "n_int", "cv_int", "cost_int")
+  cv_base <- n_twophase(
+    fr,
+    phase1_cost = 1,
+    cv = 0.05,
+    mu = 100,
+    n_phase1 = 400
+  )
+  cv_cls <- n_twophase(
+    fr,
+    phase1_cost = 1,
+    cv = 0.05,
+    mu = 100,
+    n_phase1 = 400,
+    n_classified = c(300, 100)
+  )
+  expect_identical(cv_cls$single_phase[k], cv_base$single_phase[k])
+})
+
+## A rate that issues more than the observed pool
+
+## Counts above n_classified were refused, but a rate was compared with the
+## classified fraction within sqrt(eps), which spans whole units on a large
+## pool. nu = 0.50000001 on a pool of 5e7 issued one unit above it. Oracle:
+## the count route, which refuses an issue above the pool exactly.
+test_that("a rate and a count agree on the observed pool", {
+  frame <- data.frame(share = 1, sd = 1, mean = 10)
+  issued <- function(n, pool, rate) {
+    n1 <- 2 * pool
+    fit <- tryCatch(
+      if (rate) {
+        prec_twophase(
+          transform(frame, nu = n / n1),
+          n_phase1 = n1,
+          n_classified = pool
+        )
+      } else {
+        prec_twophase(frame, n = n, n_phase1 = n1, n_classified = pool)
+      },
+      error = function(e) NULL
+    )
+    if (is.null(fit)) NA_real_ else fit$detail$n_issued
+  }
+  for (pool in 10^(3:12)) {
+    for (d in -1:1) {
+      by_count <- issued(pool + d, pool, FALSE)
+      by_rate <- issued(pool + d, pool, TRUE)
+      info <- paste(pool, d)
+      expect_identical(is.na(by_rate), d > 0, info = info)
+      expect_identical(is.na(by_count), d > 0, info = info)
+      if (d <= 0) expect_equal(by_rate, by_count, info = info)
+    }
+  }
+
+  set.seed(7)
+  frame2 <- data.frame(share = c(0.5, 0.5), sd = 1, mean = 10)
+  checked <- 0L
+  for (i in seq_len(200)) {
+    n1 <- round(10^runif(1, 2, 12))
+    cls <- c(
+      max(2, round(n1 * runif(1, 0.05, 0.95))),
+      max(1, round(n1 * runif(1, 0.01, 0.04)))
+    )
+    W <- cls / sum(cls)
+    for (d in 0:1) {
+      nu <- c((cls[1] + d) / (W[1] * n1), 0.5 * cls[2] / (W[2] * n1))
+      fit <- tryCatch(
+        prec_twophase(
+          transform(frame2, nu = nu),
+          n_phase1 = n1,
+          n_classified = cls
+        ),
+        error = function(e) conditionMessage(e)
+      )
+      if (d == 0) {
+        expect_false(is.character(fit), info = paste(n1, cls[1]))
+      } else {
+        expect_identical(
+          fit,
+          "phase-2 issue exceeds the observed 'n_classified' pool"
+        )
+      }
+      checked <- checked + 1L
+    }
+  }
+  expect_identical(checked, 400L)
+})
+
+## A floor equal to the eligible pool of a census
+
+## Both floor prechecks allowed an absolute 1e-8, below the rounding of
+## N * (k / N) once N passes 1e9. At N = 2.2e9 the fixed-phase-1 route
+## refused an exact floor of k units, and at 1e9 the free route did. Oracle
+## (rung 2): the eligible pool k is the capacity of a census, so a floor of k
+## is met and a floor of k + 1 is not, on both routes.
+test_that("a census holds a floor of exactly its eligible pool", {
+  frame <- data.frame(share = 1, sd = 10, mean = 50)
+  at_floor <- function(N, eligible, floor, n_phase1 = NULL) {
+    tryCatch(
+      {
+        n_twophase(
+          frame,
+          N = N,
+          eligibility_rate = eligible / N,
+          n_phase1 = n_phase1,
+          min_n_stratum = floor,
+          phase1_cost = 1,
+          budget = 3 * N
+        )
+        "met"
+      },
+      error = function(e) "refused"
+    )
+  }
+  expect_identical(at_floor(2.2e9, 1760000054, 1760000054, 2.2e9), "met")
+  expect_identical(at_floor(1e9, 800000019, 800000019), "met")
+  set.seed(3)
+  checked <- 0L
+  for (i in seq_len(200)) {
+    N <- round(10^runif(1, 2, 12))
+    k <- max(1, round(N * runif(1, 0.3, 0.95)))
+    for (n_phase1 in list(NULL, N)) {
+      info <- paste(N, k, is.null(n_phase1))
+      expect_identical(at_floor(N, k, k, n_phase1), "met", info = info)
+      expect_identical(at_floor(N, k, k + 1, n_phase1), "refused", info = info)
+      checked <- checked + 1L
+    }
+  }
+  expect_identical(checked, 400L)
+})
+
+## The stratum counts of hypergeometric screening
+
+## Only the strata with a floor were checked for whole counts, and nothing
+## checked that the counts make up N. Shares of (20, 40.5, 40.5) / 101 with a
+## floor on the first stratum were screened, and so were two halves of
+## 1e15 + 1, which round to 1e15. Halves that round one up and one down kept
+## the total, and passed near 1e15 where the window spanned 0.89 units.
+## Oracle (rung 2): a partition built from known whole counts is accepted up
+## to 2^40, and one with a fractional count or a total other than N is
+## refused.
+test_that("hypergeometric screening reads a whole partition of N", {
+  screen <- function(counts, N, floors, n_phase1 = NULL) {
+    n_twophase(
+      data.frame(share = counts / N, sd = 2, mean = 10),
+      N = N,
+      phase1_cost = 1,
+      budget = 1e6,
+      n_phase1 = n_phase1,
+      min_n_stratum = floors,
+      screening_assurance = 0.8,
+      screening_model = "hypergeometric"
+    )
+  }
+  partition <- "requires a finite whole 'N', whole stratum counts"
+  expect_error(screen(c(20, 40.5, 40.5), 101, c(1, NA, NA)), partition)
+  expect_error(screen(c(20.5, 40, 40.5), 101, c(1, NA, NA)), partition)
+  expect_error(screen(c(20, 40.4, 40.6), 101, c(1, NA, NA)), partition)
+  N <- 1e12
+  halves <- c(N / 2 + 0.5, N / 2 - 0.5)
+  expect_identical(sum(round(halves)), N)
+  expect_error(screen(halves, N, c(1, 1), n_phase1 = 20), partition)
+  expect_error(screen(rev(halves), N, c(1, 1), n_phase1 = 20), partition)
+  range <- "at most 2\\^40"
+  N <- 1e15 + 1
+  expect_error(screen(rep(N / 2, 2), N, c(1, 1), n_phase1 = 20), range)
+  expect_error(screen(c(2^52, 2^52), 2^53, c(1, 1)), range)
+  expect_error(screen(c(2^39, 2^39 + 1), 2^40 + 1, c(1, 1)), range)
+  fit <- screen(c(2^39 - 7, 2^39 + 7), 2^40, c(1, 1), n_phase1 = 20)
+  expect_true(fit$operational$screening$meets_level)
+
+  set.seed(11)
+  checked <- 0L
+  for (i in seq_len(100)) {
+    N <- round(10^runif(1, 2, 12))
+    H <- sample(2:5, 1)
+    counts <- diff(c(0, round(sort(runif(H - 1, 1, N - 1))), N))
+    fit <- screen(counts, N, c(1, rep(NA, H - 1)))
+    expect_true(fit$operational$screening$meets_level, info = N)
+    checked <- checked + 1L
+  }
+  expect_identical(checked, 100L)
+})
+
+## Observed counts at 2^53
+
+## Above 2^53 a sum of counts can round down onto n_phase1, so c(2^53, 1)
+## passed as at most n_phase1 = 2^53. Below that limit sums of whole counts
+## are exact, and the limit check is exact too.
+test_that("observed counts are refused from 2^53", {
+  frame <- data.frame(share = c(0.5, 0.5), sd = 2, mean = c(10, 20))
+  below <- "must be below 2\\^53"
+  expect_error(
+    prec_twophase(
+      frame,
+      n_phase1 = 2^53,
+      n_classified = c(2^53, 1),
+      n = c(1, 1)
+    ),
+    below
+  )
+  expect_error(
+    prec_twophase(frame, n_phase1 = 2^53, n_classified = c(5, 1), n = c(1, 1)),
+    below
+  )
+  fit <- prec_twophase(
+    frame,
+    n_phase1 = 2^53 - 1,
+    n_classified = c(2^53 - 2, 1),
+    n = c(1, 1)
+  )
+  expect_identical(fit$detail$n_classified, c(2^53 - 2, 1))
+  expect_error(
+    prec_twophase(
+      frame,
+      n_phase1 = 2^53 - 1,
+      n_classified = c(2^53 - 1, 1),
+      n = c(1, 1)
+    ),
+    "must sum to a positive count at most 'n_phase1'"
+  )
+})
+
+## A finite N past 2^53 with observed counts
+
+## At N = 1e16 the rates of k and k + 1 eligible units are one number, so
+## k + 1 counts passed the eligible total k / N. Below 2^53 the rate check
+## is exact.
+test_that("a finite N with observed counts is refused from 2^53", {
+  frame <- data.frame(share = 1, sd = 1, mean = 10)
+  k <- 8000000000000001
+  past <- "finite 'N' with 'n_classified' must be below 2\\^53"
+  expect_error(
+    prec_twophase(
+      frame,
+      N = 1e16,
+      eligibility_rate = k / 1e16,
+      n_phase1 = k + 1,
+      n_classified = k + 1,
+      n = 10
+    ),
+    past
+  )
+  expect_error(
+    n_twophase(
+      frame,
+      N = 2^53,
+      n_phase1 = 100,
+      n_classified = 90,
+      phase1_cost = 1,
+      budget = 1000
+    ),
+    past
+  )
+  N <- 2^53 - 1
+  k <- 2^52
+  fit <- prec_twophase(
+    frame,
+    N = N,
+    eligibility_rate = k / N,
+    n_phase1 = k,
+    n_classified = k,
+    n = 10
+  )
+  expect_identical(fit$detail$n_classified, k)
+  expect_error(
+    prec_twophase(
+      frame,
+      N = N,
+      eligibility_rate = k / N,
+      n_phase1 = k + 1,
+      n_classified = k + 1,
+      n = 10
+    ),
+    "exceeds the eligible population size"
+  )
+})

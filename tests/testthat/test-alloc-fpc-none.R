@@ -166,16 +166,15 @@ test_that("summary names the correction away from the default", {
   fr <- .none_frame
   measures <- data.frame(stratum = fr$stratum, name = "x", p = fr$p)
   targets <- data.frame(name = "x", domain = ".overall", cv = 0.03)
-  line <- "finite population correction: none"
+  line <- "^  fpc +none$"
   expect_true(any(grepl(
     line,
     capture.output(
       summary(n_alloc(fr, cv = 0.03, fpc = "none"))
-    ),
-    fixed = TRUE
+    )
   )))
   expect_true(any(grepl(
-    line,
+    "^  fpc +none$",
     capture.output(summary(
       n_alloc_joint(
         fr[, c("stratum", "N")],
@@ -183,8 +182,7 @@ test_that("summary names the correction away from the default", {
         targets = targets,
         fpc = "none"
       )
-    )),
-    fixed = TRUE
+    ))
   )))
   expect_false(any(grepl(
     "finite population correction",

@@ -277,9 +277,10 @@ design_overlap <- function(rotation, max_lag = NULL, window = NULL) {
       length(max_lag) != 1L ||
       anyNA(max_lag) ||
       max_lag < 1 ||
+      max_lag > .Machine$integer.max ||
       max_lag != trunc(max_lag)
   ) {
-    stop("'max_lag' must be a whole number >= 1", call. = FALSE)
+    stop("'max_lag' must be a finite whole number >= 1", call. = FALSE)
   }
   max_lag <- as.integer(max_lag)
 

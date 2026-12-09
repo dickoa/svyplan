@@ -1039,8 +1039,8 @@ test_that("print.svyplan_n works for multi type", {
     moe = c(0.05, 0.05)
   )
   res <- nm(df)
-  expect_output(print(res), "Multi-indicator sample size")
-  expect_output(print(res), "binding")
+  expect_output(print(res), "Multi-indicator sample size \\(2 indicators\\)")
+  expect_output(print(res), "\nBinding\n")
 })
 
 test_that("print.svyplan_n works for multi type with domains", {
@@ -1062,8 +1062,11 @@ test_that("print.svyplan_cluster works for multi type", {
     icc_1 = c(0.02, 0.05)
   )
   res <- nm(df, stage_cost = c(500, 50))
-  expect_output(print(res), "Multi-indicator optimal allocation")
-  expect_output(print(res), "binding")
+  expect_output(
+    print(res),
+    "Optimal cluster allocation \\(2 stages, 2 indicators"
+  )
+  expect_output(print(res), "\nBinding\n")
 })
 
 test_that("print.svyplan_cluster works for multi type with domains", {
@@ -1074,8 +1077,8 @@ test_that("print.svyplan_cluster works for multi type with domains", {
     region = c("A", "B")
   )
   res <- nm(df, stage_cost = c(500, 50), domains = "region")
-  expect_output(print(res), "Multi-indicator optimal allocation")
-  expect_output(print(res), "domains")
+  expect_output(print(res), "Optimal cluster allocation \\(2 stages, 2 domains")
+  expect_output(print(res), "\nDomains\n")
 })
 
 
@@ -3111,4 +3114,38 @@ test_that("an all-NA column is absent and a non-numeric one is refused", {
     n_multi(data.frame(name = "a", p = 0.3, moe = 0.05, df = 0.5)),
     "'df' values must be numbers >= 1"
   )
+})
+
+## min_n_domain on a refit without domains
+
+## A prec_multi() result without domains stores domain_cols as
+## character(0), which passed the is.null() test, so n_multi(<prec>,
+## min_n_domain = 500) returned n = 300 and dropped the floor without a
+## word. A zero-length domains is now absent, on both refit routes.
+test_that("a refit without domains refuses min_n_domain", {
+  pm <- prec_multi(data.frame(name = c("a", "b"), p = c(0.3, 0.4), n = 300))
+  expect_error(
+    n_multi(pm, min_n_domain = 500),
+    "'min_n_domain' needs 'domains'"
+  )
+  pc <- prec_cluster(
+    data.frame(
+      name = c("a", "b"),
+      p = c(0.3, 0.4),
+      icc_1 = 0.05,
+      var_ratio_1 = 1,
+      n_1 = 30,
+      take_2 = 10
+    ),
+    stage_cost = c(500, 50)
+  )
+  expect_error(
+    n_cluster(pc, min_n_domain = 500),
+    "'min_n_domain' needs 'domains'"
+  )
+  pmd <- prec_multi(
+    data.frame(name = "a", region = c("N", "S"), p = c(0.3, 0.4), n = 300),
+    domains = "region"
+  )
+  expect_equal(n_multi(pmd, min_n_domain = 500)$domains$.n, c(500, 500))
 })

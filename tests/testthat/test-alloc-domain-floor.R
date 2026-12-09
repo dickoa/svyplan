@@ -308,7 +308,7 @@ test_that("a domain its floor sets is not reported as searched", {
       c("heuristic:floor", "heuristic:floor"),
       info = route
     )
-    expect_output(print(fit), "search: not run", info = route)
+    expect_output(print(fit), "search +not run", info = route)
     routes <- c(routes, route)
   }
   expect_setequal(routes, c("three-stage", "two-stage", "element"))
@@ -380,7 +380,128 @@ test_that("a floor repair after the search is reported as such", {
     capture.output(print(summary(floored)))
   )) {
     txt <- paste(trimws(out), collapse = " ")
-    expect_match(txt, "search: ran, then the floor repair raised", fixed = TRUE)
-    expect_no_match(txt, "search: not run", fixed = TRUE)
+    expect_match(txt, "search +ran, then the floor repair raised")
+    expect_no_match(txt, "search +not run")
   }
+})
+
+## Domain floors under a budget with unequal unit costs
+
+## The floor repair trimmed by fractional part alone, so with unit cost 100
+## in one stratum and 10 elsewhere it refused a budget of 1485 that 118,280
+## whole designs meet, the cheapest at 620. Oracle (rung 2): the domains are
+## independent in cost, so enumerating the whole sizes of each domain's two
+## strata gives the cheapest design that meets every floor. The repair may
+## refuse only when that design is over the budget. The budgets sit just
+## above the least one the continuous stage accepts, where rounding needs
+## the repair.
+test_that("domain floors are refused under a budget only when no design fits", {
+  skip_on_cran()
+  fit_at <- function(fr, md, budget) {
+    tryCatch(
+      n_alloc(
+        fr,
+        domains = "dom",
+        budget = budget,
+        min_n_domain = md,
+        alloc = "neyman",
+        min_n_stratum = 2
+      ),
+      error = function(e) conditionMessage(e)
+    )
+  }
+  cheapest_of <- function(fr, need) {
+    total <- 0
+    for (d in 1:2) {
+      h <- 2 * d - c(1, 0)
+      g <- expand.grid(a = 2:80, b = 2:80)
+      g <- g[g$a + g$b >= need[d], ]
+      total <- total + min(fr$unit_cost[h[1]] * g$a + fr$unit_cost[h[2]] * g$b)
+    }
+    total
+  }
+  repair <- "no whole design meets every 'min_n_domain' floor"
+  check <- function(fr, need, budget) {
+    md <- data.frame(domain = "dom", level = c("D1", "D2"), min_n = need)
+    fit <- fit_at(fr, md, budget)
+    info <- paste(round(budget, 4), paste(need, collapse = "/"))
+    if (is.character(fit)) {
+      if (grepl(repair, fit, fixed = TRUE)) {
+        expect_gt(cheapest_of(fr, need), budget)
+      }
+      return(0L)
+    }
+    n <- fit$detail$n_int
+    expect_lte(sum(fr$unit_cost * n), budget * (1 + 1e-9))
+    expect_true(all(c(sum(n[1:2]), sum(n[3:4])) >= need), info = info)
+    1L
+  }
+  fr <- data.frame(
+    dom = c("D1", "D1", "D2", "D2"),
+    stratum = c("A", "B", "C", "D"),
+    N = c(1060, 1040, 1000, 1000),
+    sd = c(10, 10, 100, 100),
+    unit_cost = c(100, 10, 10, 10)
+  )
+  fitted <- 0L
+  for (budget in seq(1300, 1700, by = 5)) {
+    fitted <- fitted + check(fr, c(21, 32), budget)
+  }
+  expect_identical(check(fr, c(21, 32), 1485), 1L)
+
+  set.seed(31)
+  for (i in seq_len(20)) {
+    fr$N <- sample(800:1200, 4)
+    fr$unit_cost <- sample(c(100, 10, 10, 10))
+    fr$sd <- sample(c(10, 10, 100, 100))
+    need <- sample(15:40, 2)
+    md <- data.frame(domain = "dom", level = c("D1", "D2"), min_n = need)
+    lo <- 100
+    hi <- 20000
+    for (k in seq_len(30)) {
+      mid <- (lo + hi) / 2
+      r <- fit_at(fr, md, mid)
+      if (is.character(r) && !grepl(repair, r, fixed = TRUE)) {
+        lo <- mid
+      } else {
+        hi <- mid
+      }
+    }
+    for (u in c(0, 0.01, 0.03, 0.1)) {
+      fitted <- fitted + check(fr, need, hi * (1 + u))
+    }
+  }
+  expect_gt(fitted, 100L)
+})
+
+## Cluster domain floors past n
+
+## Floors that the whole clusters meet only by fielding more than n plus
+## half a take were returned without a message: floors of 46 and 46 at a
+## take of 15 fielded 120 units for n = 100. The total is now checked after
+## the floors are restored. Oracle (rung 1): each domain needs 4 PSUs of 15
+## units to reach 46, so 120 units, while floors of 60 and 30 fit in 105.
+test_that("cluster floors that push the total past n are refused", {
+  fr <- data.frame(
+    dom = c("D1", "D1", "D2", "D2"),
+    stratum = c("A", "B", "C", "D"),
+    N = 1000,
+    N_1 = 50,
+    sd = 10,
+    mean = 50,
+    icc_1 = 0.05,
+    take_2 = 15
+  )
+  fit_floors <- function(fl) {
+    md <- data.frame(domain = "dom", level = c("D1", "D2"), min_n = fl)
+    suppressWarnings(n_alloc(fr, n = 100, domains = "dom", min_n_domain = md))
+  }
+  expect_error(
+    fit_floors(c(46, 46)),
+    "meets the 'min_n_domain' floors holds 120 units, more than n = 100"
+  )
+  fit <- fit_floors(c(60, 30))
+  expect_equal(fit$operational$n, 105)
+  n <- fit$detail$n_1_int * 15
+  expect_true(sum(n[1:2]) >= 60 && sum(n[3:4]) >= 30)
 })

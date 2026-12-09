@@ -508,11 +508,11 @@ test_that("the print shows the whole domain designs and their cost", {
     fpc = "stage"
   )
   out <- capture.output(print(fit))
-  expect_true(any(grepl("Total n = 4, cost = ", out, fixed = TRUE)))
+  expect_true("  n            4" %in% out)
   expect_false(any(grepl("unrounded", out, fixed = TRUE)))
-  rows <- grep("^ [AB] ", out, value = TRUE)
+  rows <- grep("^[AB] ", out, value = TRUE)
   expect_length(rows, 2L)
-  expect_true(all(grepl("^ [AB] +2 +1 +2 +1\\.0795 +220 ", rows)))
+  expect_true(all(grepl("^[AB] +2 x 1 +2 +1\\.08 +220 ", rows)))
   expect_match(format(fit), "total_n=4 (unrounded: 5)", fixed = TRUE)
 
   sep <- n_cluster(
@@ -523,11 +523,9 @@ test_that("the print shows the whole domain designs and their cost", {
     stage_n = c(2, NA),
     fpc = "stage"
   )
-  expect_true(any(grepl(
-    "budget = 450 for each domain, total cost = 880",
-    capture.output(print(sep)),
-    fixed = TRUE
-  )))
+  out <- capture.output(print(sep))
+  expect_true(any(grepl("budget = 450 per domain", out, fixed = TRUE)))
+  expect_true(any(grepl("^  cost +880$", out)))
 })
 
 test_that("joint domain shares reserve the cost of a whole design at the floor", {

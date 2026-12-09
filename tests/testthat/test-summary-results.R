@@ -36,10 +36,10 @@ test_that("a proportion summary reads sizes and precision at the field size", {
   expect_null(s$interval)
 
   out <- capture.output(print(s))
-  expect_true("Question: the n that gives moe = 0.05 for p = 0.30" %in% out)
-  expect_true(any(grepl("^  Field +578$", out)))
-  expect_true(any(grepl("^  Expected respondents +462\\.4$", out)))
-  expect_true("  population size: 10000" %in% out)
+  expect_true("  moe   0.04996 at 95% (target 0.05)" %in% out)
+  expect_true(any(grepl("^  n +578$", out)))
+  expect_true(any(grepl("^  expected respondents +462\\.4$", out)))
+  expect_true("  N          10000" %in% out)
 })
 
 test_that("a field moe never exceeds the target, over methods and rates", {
@@ -78,7 +78,10 @@ test_that("an interval is read at the level the size was planned for", {
   half <- z / (1 + z^2 / n) * sqrt(0.1 * 0.9 / n + z^2 / (4 * n^2))
   expect_equal(s$level, 0.90)
   expect_equal(s$interval, c(centre - half, centre + half), tolerance = 1e-8)
-  expect_true(any(grepl("\\(90%\\)$", capture.output(print(s)))))
+  expect_true(any(grepl(
+    "^  interval .* at 90%$",
+    capture.output(print(s))
+  )))
 
   logodds <- summary(n_prop(
     p = 0.1,
@@ -98,13 +101,12 @@ test_that("a scalar summary states the case floor and the absent scales", {
   rare <- summary(n_prop(p = 0.02, moe = 0.02, min_cases = 30))
   expect_identical(rare$binding, "min_cases")
   expect_true(
-    "binding: min_cases (min_cases = 30)" %in%
-      capture.output(print(rare))
+    "  binding         min_cases = 30" %in% capture.output(print(rare))
   )
 
   mean_moe <- summary(n_mean(var = 100, moe = 2))
   expect_true(is.na(mean_moe$precision[["cv"]]))
-  expect_false(any(grepl("^  CV", capture.output(print(mean_moe)))))
+  expect_false(any(grepl("^  cv", capture.output(print(mean_moe)))))
 
   ratio <- summary(n_ratio(
     r = 420,
@@ -115,7 +117,10 @@ test_that("a scalar summary states the case floor and the absent scales", {
   ))
   expect_identical(ratio$target$scale, "rmoe")
   expect_lte(ratio$precision[["rmoe"]], 0.05 + 1e-12)
-  expect_true("  component_cor: 0.65" %in% capture.output(print(ratio)))
+  expect_true(any(grepl(
+    "^  component_cor +0.65$",
+    capture.output(print(ratio))
+  )))
 
   epu <- summary(n_prop(
     p = 0.28,
@@ -220,9 +225,8 @@ test_that("the design effect under stage correction is the planning one", {
     x$operational$cv^2 / srs_cv2
   )))
   expect_true(any(grepl(
-    "Design effect (no FPC)",
-    capture.output(print(s)),
-    fixed = TRUE
+    "^  deff \\(no fpc\\) +[0-9.]+$",
+    capture.output(print(s))
   )))
 })
 
@@ -347,8 +351,8 @@ test_that("row-specific rates are reported per row, common ones once", {
     varied$sizes[["field"]] * c(0.9, 0.7)
   )
   out <- capture.output(print(varied))
-  expect_true(any(grepl("Resp\\.", out)))
-  expect_true(any(grepl("Deff", out)))
+  header <- out[which(out == "Precision") + 1L]
+  expect_match(header, "^name +target +field +deff +needs +respondents$")
 })
 
 ## S4 Multi-indicator cluster
@@ -374,10 +378,14 @@ test_that("a multi-indicator cluster summary reports worst cv and binding apart"
   )
   expect_null(s$field)
   out <- capture.output(print(s))
-  expect_true(sprintf("worst cv: %.4f (a)", cv[1L]) %in% out)
-  expect_true("binding: b (precision)" %in% out)
-  expect_true("short of target: b" %in% out)
-  expect_false(any(grepl("Design effect", out)))
+  expect_true(any(grepl(
+    sprintf("^  worst cv +%s \\(a\\)$", .fmt_sig(cv[1L])),
+    out
+  )))
+  expect_true(any(grepl("^  binding +b \\(precision\\)$", out)))
+  expect_true(any(grepl("^  targets +1 of 2 pass$", out)))
+  expect_true(any(grepl("^b +cv 0\\.03 +.* no$", out)))
+  expect_false(any(grepl("deff", out)))
 })
 
 test_that("moe targets read moe at the field design", {
@@ -530,9 +538,10 @@ test_that("every new print and summary fits 80 columns", {
 test_that("prints carry field counts, field cvs and the summary pointer", {
   x <- n_prop(p = 0.3, moe = 0.05, deff = 1.5, resp_rate = 0.8, N = 10000)
   out <- capture.output(print(x))
-  expect_true(any(grepl("n = 578 gross (net: 463)", out, fixed = TRUE)))
-  expect_true("expected cases = 138.7" %in% out)
-  expect_match(out[length(out)], "^# summary\\(\\) for ")
+  expect_true("  n                     578" %in% out)
+  expect_true("  expected respondents  462.4" %in% out)
+  expect_true("  expected cases        138.7" %in% out)
+  expect_false(any(grepl("summary()", out, fixed = TRUE)))
 
   m <- n_multi(
     data.frame(
@@ -543,11 +552,12 @@ test_that("prints carry field counts, field cvs and the summary pointer", {
     ),
     resp_rate = 0.9
   )
-  out <- capture.output(print(m))
-  anemia <- strsplit(trimws(grep("^ anemia", out, value = TRUE)), " +")[[1]]
-  expect_identical(anemia[4L], sprintf("%.4f", m$detail$.cv_field[3L]))
-  expect_identical(anemia[4L], "0.1530")
-  expect_identical(out[length(out) - 1L], "")
+  out <- capture.output(print(summary(m)))
+  anemia <- strsplit(grep("^anemia ", out, value = TRUE), " +")[[1]]
+  field_moe <- stats::qnorm(0.975) * m$detail$.cv_field[3L] * 0.1
+  expect_identical(anemia[4L], .fmt_versus(field_moe, 0.03))
+  expect_identical(anemia[4L], "0.02999")
+  expect_false(any(grepl("summary()", capture.output(print(m)), fixed = TRUE)))
 
   for (fit in list(
     n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05, unit_relvar = 1),
@@ -563,8 +573,8 @@ test_that("prints carry field counts, field cvs and the summary pointer", {
     )
   )) {
     out <- capture.output(print(fit))
-    expect_false(any(grepl("^continuous optimum:", out)))
-    expect_match(out[length(out)], "^# summary\\(\\) for ")
+    expect_false(any(grepl("continuous", out)))
+    expect_false(any(grepl("^# summary\\(\\)", out)))
   }
 })
 
@@ -584,7 +594,10 @@ test_that("the summary names the field binding, not the continuous one", {
   s <- summary(x)
   expect_identical(s$binding, "b")
   expect_identical(s$indicators$binding, c(FALSE, TRUE))
-  expect_true("binding: b (precision)" %in% capture.output(print(s)))
+  expect_true(any(grepl(
+    "^  binding +b \\(precision\\)$",
+    capture.output(print(s))
+  )))
 })
 
 test_that("each cluster domain keeps its continuous and its field binding", {
@@ -633,7 +646,10 @@ test_that("the field precision carries the eligibility rate of the fit", {
     wald_moe(0.22, n_resp, deff = 1.5),
     tolerance = 1e-10
   )
-  expect_true("  eligibility rate: 0.96" %in% capture.output(print(s)))
+  expect_true(any(grepl(
+    "^  eligibility_rate +0.96$",
+    capture.output(print(s))
+  )))
 })
 
 ## Unnamed indicators across interleaved domains
@@ -805,7 +821,10 @@ test_that("the headline binding of cluster domains is the field one", {
     expect_identical(s$binding, od$.binding[which.max(od$.cv)], label = mode)
     expect_identical(s$binding, "b", label = mode)
     expect_identical(s$binding_cause, "precision", label = mode)
-    expect_true("binding: b (precision)" %in% capture.output(print(s)))
+    expect_true(any(grepl(
+      "^  binding +b \\(precision\\)$",
+      capture.output(print(s))
+    )))
     seen <- c(seen, mode)
   }
   expect_setequal(seen, c("cv", "budget"))
@@ -888,14 +907,9 @@ test_that("domains whose pasted values collide print apart", {
       label = nm
     )
     out <- capture.output(print(s))
-    heads <- grep("^Indicators in ", out, value = TRUE)
-    expect_identical(
-      heads,
-      c("Indicators in r1=x/y, r2=z", "Indicators in r1=x, r2=y/z"),
-      label = nm
-    )
-    expect_identical(sum(grepl("^ a ", out)), 2L, label = nm)
-    expect_true(any(grepl("^ r1 +r2 ", out)), label = nm)
+    expect_true(any(grepl("^a +r1=x/y, r2=z ", out)), label = nm)
+    expect_true(any(grepl("^a +r1=x, r2=y/z ", out)), label = nm)
+    expect_true(any(grepl("^r1 +r2 ", out)), label = nm)
     expect_lte(max(nchar(out, type = "width")), 80L)
     seen <- c(seen, nm)
   }
@@ -933,11 +947,9 @@ test_that("long domain values keep their sections apart", {
     rows,
     domains = c("region", "area")
   ))))
-  heads <- grep("^Indicators in ", out, value = TRUE)
-  expect_identical(
-    heads,
-    paste0("Indicators in region=", rows$region, ", area=urban")
-  )
+  domains <- grep("^a +region=", out, value = TRUE)
+  expect_length(domains, 2L)
+  expect_identical(length(unique(domains)), 2L)
   expect_lte(max(nchar(out, type = "width")), 80L)
 })
 
@@ -967,12 +979,12 @@ test_that("per-row design quantities follow the inputs", {
   expect_identical(a$eligibility_rate, 0.8)
   expect_identical(a$prop_method, "wald")
   out <- capture.output(print(s))
-  at <- match("Assumptions by indicator", out)
+  at <- match("Planning inputs", out)
   expect_false(is.na(at))
-  expect_true(any(grepl("^ Indicator +icc_1 +unit_relvar$", out)))
-  expect_true(any(grepl("^ a +0\\.099 +2\\.03$", out)))
-  expect_true("  var_ratio_1: 1" %in% out)
-  expect_true("  eligibility rate: 0.8" %in% out)
+  expect_match(out[at + 1L], "^name +icc_1 +unit_relvar$")
+  expect_true(any(grepl("^a +0\\.099 +2\\.0303$", out)))
+  expect_true(any(grepl("^  var_ratio_1 +1$", out)))
+  expect_true(any(grepl("^  eligibility_rate +0\\.8$", out)))
 })
 
 test_that("a three-stage table of varying quantities wraps within 80 columns", {
@@ -1006,16 +1018,18 @@ test_that("a three-stage table of varying quantities wraps within 80 columns", {
     rows$var_ratio_1 * (1 - rows$icc_1),
     tolerance = 1e-12
   )
+  old <- options(width = 60)
+  on.exit(options(old), add = TRUE)
   out <- capture.output(print(s))
-  expect_lte(max(nchar(out, type = "width")), 80L)
-  tail_out <- out[seq(match("Assumptions by indicator", out), length(out))]
-  expect_identical(sum(grepl("^ Indicator ", tail_out)), 2L)
+  expect_lte(max(nchar(out, type = "width")), 60L)
+  tail_out <- out[seq(match("Planning inputs", out), length(out))]
+  expect_gte(sum(grepl("^name ", tail_out)), 2L)
   shown <- unlist(strsplit(
-    trimws(grep("^ Indicator ", tail_out, value = TRUE)),
+    trimws(grep("^name ", tail_out, value = TRUE)),
     " +"
   ))
   expect_setequal(
-    setdiff(shown, "Indicator"),
+    setdiff(shown, "name"),
     c(
       "icc_1",
       "icc_2",
@@ -1048,8 +1062,8 @@ test_that("design quantities follow their rows across domains", {
     tolerance = 1e-12
   )
   out <- capture.output(print(s))
-  expect_true(any(grepl("^ Domain +Indicator +icc_1 +unit_relvar$", out)))
-  expect_true(any(grepl("^ S +a +0\\.08 ", out)))
+  expect_true(any(grepl("^name +domain +icc_1 +unit_relvar$", out)))
+  expect_true(any(grepl("^a +S +0\\.08 ", out)))
 })
 
 test_that("design quantities of unnamed rows are read from their input rows", {
@@ -1122,7 +1136,7 @@ test_that("summary() produces structured summaries for n_change() and n_pooled()
   expect_lte(sch$precision[["moe"]], 0.03 + 1e-9)
   out_ch <- capture.output(print(sch))
   expect_true(any(grepl("change between two occasions", out_ch)))
-  expect_true(any(grepl("Precision at the field size", out_ch)))
+  expect_true(sprintf("Precision at n = %d", ceiling(ch$n)) %in% out_ch)
 
   pl <- n_pooled(
     p = 0.30,
@@ -1140,7 +1154,13 @@ test_that("summary() produces structured summaries for n_change() and n_pooled()
   expect_lte(spl$precision[["moe"]], 0.02 + 1e-9)
   out_pl <- capture.output(print(spl))
   expect_true(any(grepl("pooled estimate \\(4 occasions\\)", out_pl)))
-  expect_true(any(grepl("Total field", out_pl)))
+  expect_true(
+    sprintf(
+      "  total n               %d over 4 occasions",
+      ceiling(pl$n) * 4
+    ) %in%
+      out_pl
+  )
 })
 
 ## Multi-indicator summaries carry the yields
@@ -1152,14 +1172,17 @@ test_that("multi-indicator summaries show eligibility and eligible units", {
     eligibility_rate = 0.8,
     eligible_per_unit = 2
   )))
-  expect_true(any(grepl("eligibility rate: 0.8", s)))
-  expect_true(any(grepl("eligible per unit: 2", s)))
+  expect_true(any(grepl("^  eligibility_rate +0\\.8$", s)))
+  expect_true(any(grepl("^  eligible_per_unit +2$", s)))
   cl <- n_cluster(
     transform(ind, icc_1 = 0.05),
     stage_cost = c(100, 10),
     eligible_per_unit = 2
   )
-  expect_true(any(grepl("eligible per unit: 2", capture.output(summary(cl)))))
+  expect_true(any(grepl(
+    "^  eligible_per_unit +2$",
+    capture.output(summary(cl))
+  )))
 })
 
 test_that("a domain fit's respondents are the survey-wide field at the rate", {

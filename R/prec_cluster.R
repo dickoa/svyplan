@@ -316,6 +316,12 @@ prec_cluster.default <- function(
     params$var_ratio_input <- var_ratio_input
   }
 
+  if (n[[1L]] <= 1) {
+    warning(
+      "the design has a single PSU, so no between-PSU variance can be estimated",
+      call. = FALSE
+    )
+  }
   .new_svyplan_prec(
     se = NA_real_,
     moe = NA_real_,

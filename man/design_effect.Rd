@@ -276,7 +276,7 @@ computed from the stratum sizes, takes, standard deviations, means and
 any per-stratum cluster factors, rather than a product of separate
 weighting and stratification approximations. An allocation from stratum
 sizes alone has no variance to compare, and returns Kish's weighting
-loss of its whole takes that respond,
+loss of its takes that respond,
 \eqn{\sum_h n_hc_h \sum_h W_h^2 / (n_hc_h)}{sum(n_h c_h) sum(W_h^2 / (n_h c_h))},
 the ratio when every stratum has the same variance. Supply \code{weights} only for
 an \emph{additional} anticipated adjustment. See the \code{weights} argument.

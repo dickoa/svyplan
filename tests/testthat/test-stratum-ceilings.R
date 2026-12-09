@@ -244,7 +244,7 @@ test_that("a binding ceiling leaves the budget unspent and the print says so", {
   expect_equal(fit$params$achieved$cost, 150)
   expect_output(
     print(fit),
-    "the budget is not binding at the upper bounds, 25 unspent",
+    "175 (not binding at the upper bounds, 25 unspent)",
     fixed = TRUE
   )
   expect_error(n_alloc(f, budget = 500), "census bound")
@@ -806,4 +806,653 @@ test_that("a joint target taken at the ceilings returns the ceilings", {
     checked <- checked + 1L
   }
   expect_identical(checked, 40L)
+})
+
+## C16. A minimum weight caps the stratum at N / min_weight
+##
+## Oracle: closed form (rung 1). Neyman at n = 120 gives stratum 3 a share
+## 120 * 800 / 3400 = 28.2, above its cap 100 / 5 = 20. The remaining 100
+## split by N * sd over strata 1 and 2 gives 100 * 1000 / 2600 and
+## 100 * 1600 / 2600.
+test_that("min_weight caps a stratum at N / min_weight", {
+  fr <- data.frame(
+    stratum = c("A", "B", "C"),
+    N = c(1000, 400, 100),
+    sd = c(1, 4, 8),
+    min_weight = c(NA, NA, 5)
+  )
+  fit <- n_alloc(fr, n = 120, alloc = "neyman")
+  expect_equal(
+    fit$detail$n,
+    c(100 * 1000 / 2600, 100 * 1600 / 2600, 20),
+    tolerance = 1e-10
+  )
+  expect_equal(fit$detail$.upper, c(1000, 400, 20))
+  expect_identical(fit$detail$.bound_source[3], "min_weight")
+  expect_true(fit$detail$.binding[3])
+  expect_identical(sum(fit$detail$n_int), 120L)
+  expect_true(fit$detail$n_int[3] <= 20L)
+
+  ## A fractional cap 100 / 4.5 = 22.2 with steps of 5 rounds down to 20.
+  st <- transform(fr, min_weight = c(NA, NA, 4.5), n_step = 5)
+  fit_st <- n_alloc(st, n = 120, alloc = "neyman")
+  expect_equal(fit_st$detail$.upper[3], 20)
+  expect_identical(fit_st$detail$.bound_source[3], "min_weight")
+  expect_true(fit_st$detail$n_int[3] <= 20L)
+  expect_true(all(fit_st$detail$n_int %% 5L == 0L))
+  expect_identical(sum(fit_st$detail$n_int), 120L)
+})
+
+## C17. The weight columns are validated together
+
+test_that("min_weight is validated and refused against max_weight or take_all", {
+  fr <- data.frame(
+    stratum = c("A", "B", "C"),
+    N = c(100, 200, 300),
+    sd = c(10, 15, 12),
+    mean = c(40, 50, 45)
+  )
+  for (bad in list(c(0.5, NA, NA), c(Inf, NA, NA))) {
+    expect_error(
+      n_alloc(transform(fr, min_weight = bad), n = 100),
+      "'min_weight' must be >= 1 and finite when provided",
+      fixed = TRUE
+    )
+  }
+  expect_error(
+    n_alloc(transform(fr, min_weight = "a"), n = 100),
+    "'min_weight' must be numeric",
+    fixed = TRUE
+  )
+
+  cross <- transform(fr, min_weight = c(3, NA, NA), max_weight = c(2, NA, NA))
+  crossing <- "'min_weight' exceeds 'max_weight' in stratum 'A'"
+  expect_error(n_alloc(cross, n = 100), crossing, fixed = TRUE)
+  expect_error(prec_alloc(cross, n = c(40, 30, 30)), crossing, fixed = TRUE)
+  meas <- data.frame(
+    stratum = fr$stratum,
+    name = "y",
+    mean = fr$mean,
+    sd = fr$sd
+  )
+  expect_error(
+    n_alloc_joint(
+      cross[c("stratum", "N", "min_weight", "max_weight")],
+      meas,
+      targets = data.frame(name = "y", cv = 0.05)
+    ),
+    crossing,
+    fixed = TRUE
+  )
+
+  take <- transform(fr, take_all = c(TRUE, FALSE, FALSE))
+  expect_error(
+    n_alloc(transform(take, min_weight = c(2, NA, NA)), n = 180),
+    "'min_weight' caps 'take_all' stratum 'A' below its population 'N'",
+    fixed = TRUE
+  )
+  ## A minimum weight of 1 allows the census and changes nothing.
+  same <- n_alloc(transform(take, min_weight = c(1, NA, NA)), n = 180)
+  expect_identical(same$detail$n_int, n_alloc(take, n = 180)$detail$n_int)
+  expect_identical(
+    n_alloc(transform(fr, min_weight = NA), n = 100)$detail$n_int,
+    n_alloc(fr, n = 100)$detail$n_int
+  )
+
+  expect_error(
+    n_alloc(
+      transform(fr, min_weight = c(4, NA, NA)),
+      n = 180,
+      min_n_stratum = c(A = 30)
+    ),
+    "lower bounds exceed N / 'min_weight'",
+    fixed = TRUE
+  )
+})
+
+## C18. Element frames only
+
+test_that("min_weight is refused wherever the sample is not counted in elements", {
+  msg <- "'min_weight' applies to element frames only"
+  refused <- character(0)
+  check <- function(label, expr) {
+    expect_error(expr, msg, fixed = TRUE, info = label)
+    refused <<- c(refused, label)
+  }
+  fr <- data.frame(
+    stratum = c("A", "B", "C"),
+    N = c(100, 200, 300),
+    sd = c(10, 15, 12),
+    mean = c(40, 50, 45),
+    icc_1 = 0.05,
+    cost_1 = 200,
+    cost_2 = 20,
+    min_weight = c(2, NA, NA)
+  )
+  check("n_alloc cluster", n_alloc(fr, cv = 0.05))
+  check("prec_alloc cluster", prec_alloc(fr, n = c(20, 20, 20)))
+
+  ms <- data.frame(
+    stratum = c("A", "B"),
+    N = c(2000, 3000),
+    N_1 = c(100, 150),
+    take_2 = c(10, 10),
+    cost_1 = 100,
+    cost_2 = 10,
+    min_weight = c(5, NA)
+  )
+  ms_meas <- data.frame(
+    stratum = c("A", "B"),
+    name = "y",
+    mean = c(50, 60),
+    sd = c(10, 12),
+    icc_1 = 0.05
+  )
+  ms_tg <- data.frame(name = "y", cv = 0.05)
+  check("n_alloc_joint stages", n_alloc_joint(ms, ms_meas, targets = ms_tg))
+  check(
+    "prec_alloc_joint stages",
+    prec_alloc_joint(ms, n = c(200, 300), measures = ms_meas, targets = ms_tg)
+  )
+
+  reg <- data.frame(
+    stratum = c("A", "B"),
+    N = 1000,
+    take_2 = 10,
+    min_weight = c(5, NA)
+  )
+  psu <- data.frame(
+    stratum = rep(c("A", "B"), each = 20),
+    psu_id = 1:40,
+    N = 50
+  )
+  reg_meas <- data.frame(
+    stratum = c("A", "B"),
+    name = "y",
+    p = 0.3,
+    icc_1 = 0.08
+  )
+  reg_tg <- data.frame(name = "y", cv = 0.2)
+  check(
+    "n_alloc_joint register",
+    n_alloc_joint(reg, reg_meas, targets = reg_tg, psu = psu)
+  )
+  check(
+    "prec_alloc_joint register",
+    prec_alloc_joint(
+      reg,
+      n = c(100, 100),
+      measures = reg_meas,
+      targets = reg_tg,
+      psu = psu
+    )
+  )
+
+  ft <- data.frame(
+    stratum = c("A", "B"),
+    N = c(18, 24),
+    N_1 = c(6, 6),
+    cost_1 = c(12, 8),
+    cost_2 = c(2, 3),
+    min_weight = c(2, NA)
+  )
+  ft_meas <- data.frame(
+    stratum = c("A", "B"),
+    name = "y",
+    p = c(0.35, 0.45),
+    icc_1 = c(0.34, 0.08)
+  )
+  check(
+    "n_alloc_joint free take",
+    n_alloc_joint(
+      ft,
+      ft_meas,
+      targets = data.frame(name = "y", cv = 0.3),
+      take_2_min = 1,
+      take_2_max = c(3, 4)
+    )
+  )
+  expect_setequal(
+    refused,
+    c(
+      "n_alloc cluster",
+      "prec_alloc cluster",
+      "n_alloc_joint stages",
+      "prec_alloc_joint stages",
+      "n_alloc_joint register",
+      "prec_alloc_joint register",
+      "n_alloc_joint free take"
+    )
+  )
+
+  ## A column of NA is no bound and passes on every path.
+  expect_no_error(n_alloc(transform(fr, min_weight = NA), cv = 0.02))
+  expect_no_error(
+    n_alloc_joint(
+      transform(reg, min_weight = NA),
+      reg_meas,
+      targets = reg_tg,
+      psu = psu
+    )
+  )
+})
+
+## C19. A minimum weight is a ceiling wherever a ceiling is named
+
+test_that("a binding min_weight cap leaves the budget unspent and the print says so", {
+  f <- data.frame(
+    stratum = c("A", "B"),
+    N = c(100, 100),
+    sd = c(10, 20),
+    min_weight = c(2, NA)
+  )
+  fit <- n_alloc(f, budget = 175)
+  expect_identical(fit$detail$n_int, c(50L, 100L))
+  expect_identical(fit$detail$.bound_source[1], "min_weight")
+  expect_equal(fit$params$achieved$cost, 150)
+  expect_output(
+    print(fit),
+    "175 (not binding at the upper bounds, 25 unspent)",
+    fixed = TRUE
+  )
+})
+
+## Census cost 200. The cap of A is 100 / 1.25 = 80, so a budget of 185
+## buys 180 and leaves 5 unspent, while 500 exceeds the census.
+test_that("a budget above the census is refused under a min_weight cap", {
+  f <- data.frame(N = c(100, 100), sd = c(10, 10), unit_cost = 1)
+  capped <- transform(f, min_weight = c(1.25, NA))
+  expect_error(n_alloc(capped, budget = 500), "census bound")
+  short <- n_alloc(capped, budget = 185)
+  expect_identical(short$detail$n_int, c(80L, 100L))
+  expect_equal(short$params$achieved$cost, 180)
+})
+
+test_that("n above the total min_weight allows is refused as a stratum ceiling", {
+  fr <- data.frame(N = c(100, 200, 300), sd = c(10, 15, 12), min_weight = 2)
+  expect_error(
+    n_alloc(fr, n = 301),
+    "maximum feasible total (stratum ceiling)",
+    fixed = TRUE
+  )
+  expect_identical(sum(n_alloc(fr, n = 300)$detail$n_int), 300L)
+})
+
+## The standard error is the closed form sqrt(sum(W_h^2 S_h^2 (1 / n_h -
+## 1 / N_h))), read at the counts given, whatever the bounds.
+test_that("prec_alloc() flags a count above N / min_weight and keeps the precision", {
+  f <- data.frame(
+    stratum = c("A", "B"),
+    N = c(100, 100),
+    mean = c(40, 60),
+    sd = c(10, 20)
+  )
+  n <- c(70, 30)
+  W <- c(0.5, 0.5)
+  se <- sqrt(sum(W^2 * f$sd^2 * (1 / n - 1 / f$N)))
+  out <- prec_alloc(transform(f, min_weight = c(2, NA)), n = n)
+  expect_identical(out$detail$.within_bounds, c(FALSE, TRUE))
+  expect_equal(out$detail$.upper, c(50, 100))
+  expect_equal(out$se, se, tolerance = 1e-12)
+  expect_identical(out$se, prec_alloc(f, n = n)$se)
+})
+
+test_that("n_alloc_joint() honors a min_weight column", {
+  fr <- data.frame(
+    stratum = c("A", "B", "C"),
+    N = c(200, 300, 500),
+    unit_cost = c(1, 2, 1.5),
+    min_weight = c(2.5, NA, 2)
+  )
+  meas <- data.frame(
+    stratum = rep(c("A", "B", "C"), 2),
+    name = rep(c("y1", "y2"), each = 3),
+    mean = c(50, 60, 55, 20, 30, 25),
+    sd = c(20, 12, 10, 10, 6, 8)
+  )
+  tg <- data.frame(name = c("y1", "y2"), cv = c(0.012, 0.016))
+  fit <- n_alloc_joint(fr, meas, targets = tg)
+  expect_equal(fit$detail$.upper, c(80, 300, 250))
+  expect_equal(fit$detail$n[1], 80, tolerance = 1e-8)
+  expect_lte(fit$detail$n_int[1], 80)
+  expect_true(fit$detail$.binding[1])
+  expect_identical(fit$operational$status, "optimal")
+
+  back <- n_alloc_joint(prec_alloc_joint(fit))
+  expect_equal(back$detail$n, fit$detail$n, tolerance = 1e-6)
+  expect_equal(back$detail$.upper, fit$detail$.upper)
+  over <- prec_alloc_joint(
+    fr,
+    n = c(90, 100, 200),
+    measures = meas,
+    targets = tg
+  )
+  expect_identical(over$bounds$.upper_violation, c(TRUE, FALSE, FALSE))
+})
+
+## C20. Fractional and stepped caps from min_weight
+
+test_that("whole counts stay inside a fractional min_weight cap with steps", {
+  fr <- data.frame(
+    stratum = c("A", "B", "C"),
+    N = c(400, 300, 90),
+    sd = c(10, 20, 5),
+    mean = c(50, 80, 20)
+  )
+  frac <- n_alloc(transform(fr, min_weight = c(38, NA, NA)), n = 100)
+  expect_equal(frac$detail$n[1], 400 / 38)
+  expect_identical(frac$detail$n_int[1], 10L)
+  expect_identical(sum(frac$detail$n_int), 100L)
+
+  ## The cap 400 / 8.7 = 45.98 holds 44 in steps of 4.
+  stepped <- n_alloc(
+    transform(fr, n_step = 4, min_weight = c(8.7, NA, NA)),
+    n = 120
+  )
+  expect_equal(stepped$detail$.upper[1], 44)
+  expect_true(all(stepped$detail$n_int %% 4L == 0L))
+  expect_lte(stepped$detail$n_int[1], 44L)
+  expect_identical(sum(stepped$detail$n_int), 120L)
+})
+
+## Oracle: the closed form of the stratified cv, as in C12. The cap of each
+## stratum is N / min_weight, a fraction of a unit above its whole part.
+test_that("a fractional min_weight cap keeps the whole design at its cv target", {
+  cv_of <- function(f, n) {
+    W <- f$N / sum(f$N)
+    sqrt(sum(W^2 * f$sd^2 * (1 / n - 1 / f$N))) / sum(W * f$mean)
+  }
+  f <- data.frame(
+    stratum = c("A", "B", "C"),
+    N = c(500, 300, 200),
+    sd = c(10, 20, 5),
+    mean = c(50, 60, 40)
+  )
+  grid <- expand.grid(
+    rate = c(0.135, 0.11, 0.27),
+    slack = c(1.02, 1.1, 1.3),
+    alloc = c("power", "proportional"),
+    sd_b = c(20, 6),
+    stringsAsFactors = FALSE
+  )
+  checked <- 0L
+  above <- 0L
+  for (i in seq_len(nrow(grid))) {
+    f$sd[2] <- grid$sd_b[i]
+    cap <- grid$rate[i] * f$N
+    target <- cv_of(f, floor(cap)) * grid$slack[i]
+    fit <- n_alloc(
+      transform(f, min_weight = 1 / grid$rate[i]),
+      cv = target,
+      alloc = grid$alloc[i]
+    )
+    label <- paste(grid[i, ], collapse = " ")
+    expect_lte(cv_of(f, fit$detail$n_int), target * (1 + 1e-12), label = label)
+    expect_true(all(fit$detail$n_int <= cap + 1e-9), info = label)
+    checked <- checked + 1L
+    above <- above + any(fit$detail$n > floor(cap) + 1e-9)
+  }
+  expect_identical(checked, 36L)
+  expect_gt(above, 0L)
+})
+
+test_that("a target only the fractional part of a min_weight cap reaches is refused", {
+  f <- data.frame(
+    stratum = c("A", "B"),
+    N = c(100, 100),
+    sd = c(10, 10),
+    mean = c(50, 50),
+    min_weight = 100 / 10.5
+  )
+  W <- c(0.5, 0.5)
+  cv_at <- function(n) sqrt(sum(W^2 * 100 * (1 / n - 1 / 100))) / 50
+  target <- (cv_at(c(10.5, 10.5)) + cv_at(c(10, 10))) / 2
+  expect_error(
+    n_alloc(f, cv = target, alloc = "proportional"),
+    "unattainable in whole units under the stratum ceilings"
+  )
+})
+
+## Oracle: closed form, as in C15, with the caps 400 / 10 and 300 / 15.
+test_that("a joint target reached only at the min_weight caps holds its strata there", {
+  fr <- data.frame(
+    stratum = c("A", "B", "C"),
+    N = c(400, 300, 300),
+    min_weight = c(10, 15, NA)
+  )
+  W <- fr$N / sum(fr$N)
+  cap <- c(40, 20)
+  s1 <- c(12, 9, 0)
+  s2 <- c(10, 15, 20)
+  m1 <- c(50, 40, 45)
+  m2 <- c(30, 35, 25)
+  meas <- data.frame(
+    stratum = rep(fr$stratum, 2),
+    name = rep(c("y1", "y2"), each = 3),
+    mean = c(m1, m2),
+    sd = c(s1, s2)
+  )
+  v1 <- sum(W[1:2]^2 * s1[1:2]^2 * (1 / cap - 1 / fr$N[1:2]))
+  cv1 <- sqrt(v1) / sum(W * m1)
+  n_c <- 60
+  v2 <- sum(W[1:2]^2 * s2[1:2]^2 * (1 / cap - 1 / fr$N[1:2])) +
+    W[3]^2 * s2[3]^2 * (1 / n_c - 1 / fr$N[3])
+  cv2 <- sqrt(v2) / sum(W * m2)
+  fit <- n_alloc_joint(
+    fr,
+    meas,
+    targets = data.frame(name = c("y1", "y2"), cv = c(cv1, cv2))
+  )
+  expect_equal(fit$detail$n, c(cap, n_c), tolerance = 1e-6)
+  expect_equal(fit$detail$n_int, c(cap, n_c))
+  expect_error(
+    n_alloc_joint(
+      fr,
+      meas,
+      targets = data.frame(name = c("y1", "y2"), cv = c(cv1 * (1 - 1e-4), cv2))
+    ),
+    "precision targets are infeasible"
+  )
+})
+
+test_that("a joint target taken at the min_weight caps returns the caps", {
+  tg0 <- data.frame(name = "y", domain = ".overall", level = NA, moe = 1e6)
+  checked <- 0L
+  for (i in 1:40) {
+    H <- 2L + i %% 3L
+    h <- seq_len(H)
+    fr <- data.frame(stratum = letters[h], N = 20 + (7 * i * h) %% 180)
+    meas <- data.frame(
+      stratum = fr$stratum,
+      name = "y",
+      mean = 20 + (11 * i + 5 * h) %% 40,
+      sd = 5 + (3 * i + 7 * h) %% 20
+    )
+    cap <- pmin(fr$N, 3 + (5 * i + 2 * h) %% 12)
+    tg <- tg0
+    tg$moe <- prec_alloc_joint(fr, meas, targets = tg0, n = cap)$detail$.moe[1]
+    fit <- n_alloc_joint(
+      transform(fr, min_weight = fr$N / cap),
+      meas,
+      targets = tg
+    )
+    expect_equal(fit$detail$n_int, cap, info = paste("case", i))
+    checked <- checked + 1L
+  }
+  expect_identical(checked, 40L)
+})
+
+## C21. Invariant sweep: whole counts respect min_weight beside the other
+## caps, on every mode and rule, and refits keep the column.
+
+test_that("whole counts respect min_weight, max_n_stratum and max_weight", {
+  skip_on_cran()
+  set.seed(20261207)
+  rules <- c("neyman", "optimal", "proportional", "power")
+  modes <- c("n", "cv", "budget")
+  reached <- character(0)
+  bind_wmin <- 0L
+  bind_maxn <- 0L
+  refits <- 0L
+  for (i in 1:144) {
+    H <- sample(3:7, 1)
+    N <- sample(12:5000, H)
+    f <- data.frame(
+      stratum = letters[seq_len(H)],
+      N = N,
+      sd = stats::runif(H, 1, 30),
+      mean = stats::runif(H, 20, 80),
+      unit_cost = stats::runif(H, 1, 5)
+    )
+    wmin <- ifelse(stats::runif(H) < 0.6, stats::runif(H, 1, 25), NA)
+    f$min_weight <- wmin
+    with_maxn <- i %% 3L == 1L
+    with_maxw <- i %% 3L == 2L
+    maxn <- if (with_maxn) {
+      ifelse(stats::runif(H) < 0.5, stats::runif(H, 5, N), NA)
+    }
+    if (with_maxw) {
+      f$max_weight <- ifelse(
+        stats::runif(H) < 0.7,
+        pmax(wmin, 1, na.rm = TRUE) * stats::runif(H, 1.5, 6),
+        NA
+      )
+    }
+    rule <- rules[(i - 1L) %% 4L + 1L]
+    mode <- modes[((i - 1L) %/% 4L) %% 3L + 1L]
+    upper <- pmin(N, maxn %||% Inf, N / wmin, na.rm = TRUE)
+    lower <- if (with_maxw) pmax(1, N / f$max_weight, na.rm = TRUE) else 1
+    lower <- pmax(lower, 1)
+    n_mid <- round(
+      sum(lower) + stats::runif(1, 0.2, 0.9) * (sum(upper) - sum(lower))
+    )
+    base <- tryCatch(
+      n_alloc(f, n = n_mid, alloc = rule, max_n_stratum = maxn),
+      error = function(e) NULL
+    )
+    if (is.null(base)) {
+      next
+    }
+    fit <- switch(
+      mode,
+      n = base,
+      cv = tryCatch(
+        n_alloc(f, cv = base$cv * 1.01, alloc = rule, max_n_stratum = maxn),
+        error = function(e) NULL
+      ),
+      budget = tryCatch(
+        n_alloc(
+          f,
+          budget = sum(base$detail$n * f$unit_cost),
+          alloc = rule,
+          max_n_stratum = maxn
+        ),
+        error = function(e) NULL
+      )
+    )
+    if (is.null(fit)) {
+      next
+    }
+    label <- paste(mode, rule)
+    d <- fit$detail
+    has_w <- !is.na(wmin)
+    expect_true(
+      all(d$n_int[has_w] <= floor(N[has_w] / wmin[has_w] + 1e-9)),
+      info = paste(i, label)
+    )
+    if (with_maxn) {
+      has_m <- !is.na(maxn)
+      expect_true(
+        all(d$n_int[has_m] <= floor(maxn[has_m] + 1e-9)),
+        info = paste(i, label)
+      )
+    }
+    if (with_maxw) {
+      has_x <- !is.na(f$max_weight)
+      expect_true(
+        all(N[has_x] / d$n_int[has_x] <= f$max_weight[has_x] * (1 + 1e-12)),
+        info = paste(i, label)
+      )
+    }
+    ## The source of a binding upper bound is the tightest cap.
+    cap_m <- if (with_maxn) ifelse(is.na(maxn), Inf, maxn) else rep(Inf, H)
+    cap_w <- ifelse(is.na(wmin), Inf, N / wmin)
+    expect_src <- ifelse(
+      cap_w < pmin(N, cap_m),
+      "min_weight",
+      ifelse(cap_m < N, "max_n_stratum", "N")
+    )
+    on_upper <- d$.binding &
+      abs(d$n - d$.upper) < 1e-6 &
+      abs(d$n - d$.lower) >= 1e-6
+    expect_identical(
+      d$.bound_source[on_upper],
+      expect_src[on_upper],
+      info = paste(i, label)
+    )
+    expect_equal(d$.upper, pmin(N, cap_m, cap_w), info = paste(i, label))
+    bind_wmin <- bind_wmin + sum(d$.bound_source %in% "min_weight")
+    bind_maxn <- bind_maxn + sum(d$.bound_source %in% "max_n_stratum")
+    reached <- union(reached, label)
+
+    ## Refits read the stored frame, which keeps the column.
+    expect_identical(summary(fit)$bounds$upper, d$.upper)
+    if (mode == "n") {
+      again <- predict(fit, data.frame(n = n_mid))
+      expect_equal(again$se, fit$se, tolerance = 1e-10, info = paste(i, label))
+      refits <- refits + 1L
+    }
+  }
+  expect_setequal(reached, as.vector(outer(modes, rules, paste)))
+  expect_gt(bind_wmin, 20L)
+  expect_gt(bind_maxn, 5L)
+  expect_gt(refits, 20L)
+})
+
+## A fractional ceiling in a domain
+
+## With domains, the re-solve under the whole ceilings did not run, so
+## the capped stratum lost its fraction and nothing made it up: domain D1
+## was fielded at (16, 22) with cv 0.0507 against 0.05. It now runs per
+## domain. Rung 1: the domain cv is the stratified closed form
+## sqrt(sum W^2 S^2 / n (1 - n / N)) / mean with W = 1 / 2, and A2 = 59
+## is the least whole size that meets it beside A1 = 16. At a ceiling
+## of 15.9 only the fraction reaches the target, so it is refused.
+test_that("a fractional ceiling in a domain is met at the whole counts", {
+  fr <- data.frame(
+    stratum = c("A1", "A2", "B1", "B2"),
+    domain = c("D1", "D1", "D2", "D2"),
+    N = 1000,
+    sd = c(40, 10, 10, 10),
+    mean = 100
+  )
+  cap <- function(a1) c(A1 = a1, A2 = 1000, B1 = 1000, B2 = 1000)
+  fit <- n_alloc(
+    fr,
+    cv = 0.05,
+    alloc = "proportional",
+    domains = "domain",
+    max_n_stratum = cap(16.5)
+  )
+  expect_identical(fit$detail$n_int, c(16L, 59L, 2L, 2L))
+  cv_d1 <- function(n) {
+    sqrt(sum(0.25 * c(40, 10)^2 / n * (1 - n / 1000))) / 100
+  }
+  expect_lte(cv_d1(c(16, 59)), 0.05)
+  expect_gt(cv_d1(c(16, 58)), 0.05)
+  field <- prec_alloc(fr, n = fit$detail$n_int, domains = "domain")
+  expect_equal(field$domains$.cv[1], cv_d1(c(16, 59)))
+  expect_true(all(field$domains$.cv <= 0.05))
+  for (a1 in c(15.9, 15)) {
+    expect_error(
+      n_alloc(
+        fr,
+        cv = 0.05,
+        alloc = "proportional",
+        domains = "domain",
+        max_n_stratum = cap(a1)
+      ),
+      "target 'cv' is unattainable in domain 'D1'"
+    )
+  }
 })

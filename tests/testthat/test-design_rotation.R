@@ -110,8 +110,8 @@ test_that("as.data.frame lays one panel's life out at its stages", {
 
 test_that("print and format name the spells", {
   out <- capture.output(print(design_rotation("4-8-4")))
-  expect_true(any(grepl("life: 16 periods", out)))
-  expect_true(any(grepl("8 in sample each period", out)))
+  expect_true(any(grepl("^  life +16 periods$", out)))
+  expect_true(any(grepl("^  in sample +8 each period$", out)))
   expect_true(any(grepl("4 in, 8 out, 4 in", out)))
   expect_match(format(design_rotation("4-8-4")), "^svyplan_rotation \\[")
 })

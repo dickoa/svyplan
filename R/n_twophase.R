@@ -98,8 +98,8 @@
 #' @param n_phase1 Fixed phase-1 sample size, or `NULL` (default) to solve
 #'   for it. Supply it when phase 1 has already run, when it is an existing
 #'   survey or panel, or when its size is set by field capacity rather than
-#'   by this design. The relative allocation across strata is
-#'   `S_h sqrt(d_2h / c_h)` in every mode and does not move. Only the
+#'   by this design. The relative allocation across the strata no bound
+#'   holds is `S_h sqrt(d_2h / c_h)` in every mode and does not move. Only the
 #'   overall scale does, pinned by the budget left after phase 1 or by what
 #'   reaching `cv` requires at that size, so fixing `n_phase1` can only
 #'   match or lose to leaving it free. It becomes infeasible in two ways.
@@ -125,8 +125,8 @@
 #'   as a vector in frame order, a vector or one-way [table()] named by
 #'   stratum, or a `frame$n_classified` column. It needs a fixed whole
 #'   `n_phase1`, caps each stratum's phase-2 issue and sets the realized
-#'   phase-1 shares. With `N` finite, the counts sum to at most
-#'   `N * eligibility_rate`.
+#'   phase-1 shares. With `N` finite, `N` is below `2^53` and the counts sum
+#'   to at most `N * eligibility_rate`.
 #' @param screening_assurance Optional probability in (0, 1) that phase 1
 #'   classifies enough units for every floor set by `min_n_stratum`. The
 #'   allowed shortfall is split equally across those strata (Bonferroni).
@@ -136,8 +136,9 @@
 #'   `screening_assurance`. `"binomial"` (default) classifies each phase-1
 #'   unit independently into a stratum with probability
 #'   `share * resp_rate * eligibility_rate`. `"hypergeometric"` draws
-#'   without replacement from a finite whole `N` with whole stratum counts
-#'   `N * share`, and needs complete classification.
+#'   without replacement from a finite whole `N` of at most `2^40` (about
+#'   1.1e12) with whole stratum counts `N * share`, and needs complete
+#'   classification.
 #' @param assurance Probability in (0, 1), or `NULL` (default). Planning at
 #'   the expected respondent count does not guarantee that the target will
 #'   be reached. The shortfall probability depends on the response distribution
@@ -395,6 +396,15 @@
 #' modeling the nonresponse as a follow-up phase, as below, is the
 #' alternative the design itself offers.
 #'
+#' Nonresponse follow-up is the two-stratum case. Respondents take
+#' `unit_cost = 0` and `take_all = TRUE`, the nonrespondent stratum is left
+#' free to be subsampled, and there is no between-stratum component. The
+#' optimum reduces to
+#' \eqn{\nu = \sqrt{c_1/(c_2\theta)}}{nu = sqrt(c_1/(c_2 theta))} for a phase-1 response rate
+#' \eqn{\theta}, which is the standard result.
+#'
+#' ## The whole-unit search
+#'
 #' The whole design in `operational` comes from a search over phase-1 sizes
 #' that is exact unless a limit stops it. The search stops after 2,000 exact
 #' solves, and each solve after 5,000 nodes. `status` is then `"limit"`, the
@@ -406,13 +416,6 @@
 #' phase-1 cost far below the phase-2 costs, the range of phase-1 sizes is
 #' wide, and the search can take from seconds to minutes and stop at a
 #' limit. A finite `N` or a fixed `n_phase1` narrows it.
-#'
-#' Nonresponse follow-up is the two-stratum case. Respondents take
-#' `unit_cost = 0` and `take_all = TRUE`, the nonrespondent stratum is left
-#' free to be subsampled, and there is no between-stratum component. The
-#' optimum reduces to
-#' \eqn{\nu = \sqrt{c_1/(c_2\theta)}}{nu = sqrt(c_1/(c_2 theta))} for a phase-1 response rate
-#' \eqn{\theta}, which is the standard result.
 #'
 #' @references
 #' Cochran, W. G. (1977). *Sampling Techniques*, 3rd ed. Wiley. Sections
@@ -673,8 +676,11 @@ n_twophase.default <- function(
     n1_min_cont <- max(min_h[has_min] / yield_min)
     n1_min_int <- .twophase_phase1_min(lo_i[has_min], yield_min)
     if (!is.null(n_phase1)) {
-      if (any(yield_min * n_phase1 < min_h[has_min] - 1e-8)) {
-        bad <- spec$stratum[has_min & r1_eff * spec$W * n_phase1 < min_h - 1e-8]
+      short <- has_min &
+        r1_eff * spec$W * n_phase1 <
+          min_h - pmin(1e-3, 8 * .Machine$double.eps * min_h)
+      if (any(short)) {
+        bad <- spec$stratum[short]
         stop(
           sprintf(
             "'min_n_stratum' exceeds the phase-1 classified pool at this 'n_phase1' in %s",
@@ -699,7 +705,7 @@ n_twophase.default <- function(
         )
       }
     } else if (is.finite(N)) {
-      if (n1_min_cont > N + 1e-8) {
+      if (n1_min_cont > N + pmin(1e-3, 8 * .Machine$double.eps * N)) {
         stop(
           "'min_n_stratum' exceeds what a phase-1 census of 'N' units can classify",
           call. = FALSE
@@ -720,11 +726,14 @@ n_twophase.default <- function(
   }
   if (!is.null(cv)) {
     check_scalar(cv, "cv")
-    if (!is.finite(spec$mu) || spec$mu == 0) {
+    if (!is.finite(spec$mu)) {
       stop(
         "'mu' is required in cv mode; supply it or a 'mean' or 'p' column",
         call. = FALSE
       )
+    }
+    if (spec$mu == 0) {
+      stop("'cv' is undefined at 'mu' = 0", call. = FALSE)
     }
   }
 
@@ -919,7 +928,7 @@ n_twophase.default <- function(
       min_h = min_h,
       max_h = max_h,
       has_min = has_min,
-      screening_min = screening_min
+      screening_min = screening$n_min %||% 0
     )
     if (is.null(solved)) {
       continuous_status <- "infeasible"
@@ -1012,7 +1021,7 @@ n_twophase.default <- function(
     )
   }
   single <- .twophase_single(
-    spec,
+    spec_input,
     cv,
     budget,
     N,
@@ -1310,22 +1319,29 @@ n_twophase.default <- function(
   target <- lo[has_min]
   tail_limit <- (1 - level) / length(target)
   if (model == "hypergeometric") {
-    counts <- N * W[has_min]
+    if (is.finite(N) && N > 2^40) {
+      stop(
+        "hypergeometric screening requires 'N' at most 2^40 (about 1.1e12), where stratum counts rebuilt from shares are whole. The binomial model approximates it when 'n_phase1' is a small fraction of 'N'",
+        call. = FALSE
+      )
+    }
+    counts <- N * W
+    whole <- round(counts)
     if (
       !is.finite(N) ||
         N != floor(N) ||
         yield != 1 ||
         any(
-          abs(counts - round(counts)) >
-            pmax(1e-8, 8 * .Machine$double.eps * counts)
-        )
+          abs(counts - whole) > pmin(1e-3, 8 * .Machine$double.eps * counts)
+        ) ||
+        sum(whole) != N
     ) {
       stop(
         "hypergeometric screening requires a finite whole 'N', whole stratum counts, and complete classification",
         call. = FALSE
       )
     }
-    counts <- round(counts)
+    counts <- whole[has_min]
     shortfall <- function(n) stats::phyper(target - 1, counts, N - counts, n)
   } else {
     probability <- yield * W[has_min]
@@ -1462,10 +1478,15 @@ n_twophase.default <- function(
       length(n_phase1) != 1L ||
       !is.finite(n_phase1) ||
       n_phase1 != floor(n_phase1) ||
-      n_phase1 < 1 ||
-      n_phase1 > 2^53
+      n_phase1 < 1
   ) {
     stop("'n_classified' requires a fixed whole 'n_phase1'", call. = FALSE)
+  }
+  if (n_phase1 >= 2^53 || any(x >= 2^53)) {
+    stop(
+      "'n_classified' and 'n_phase1' must be below 2^53, where whole counts are exact",
+      call. = FALSE
+    )
   }
   total <- sum(x)
   if (total <= 0 || total > n_phase1) {
@@ -1493,6 +1514,12 @@ n_twophase.default <- function(
 ) {
   if (is.null(n_classified) || !is.finite(N)) {
     return(invisible(NULL))
+  }
+  if (N >= 2^53) {
+    stop(
+      "a finite 'N' with 'n_classified' must be below 2^53, where whole counts are exact",
+      call. = FALSE
+    )
   }
   if (sum(n_classified) / N > eligibility_rate) {
     stop(
@@ -1533,6 +1560,9 @@ n_twophase.default <- function(
 .twophase_frame <- function(frame, between, mu) {
   if (!is.data.frame(frame) || nrow(frame) == 0L) {
     stop("'frame' must be a non-empty data frame", call. = FALSE)
+  }
+  if (!is.null(mu)) {
+    check_scalar(mu, "mu", positive = FALSE)
   }
   if ("cost" %in% names(frame)) {
     stop(
@@ -2024,6 +2054,8 @@ n_twophase.default <- function(
       }
       n1_hi <- if (mand(hi_cap) <= budget) {
         hi_cap
+      } else if (mand(n1_floor) >= budget) {
+        n1_floor
       } else {
         stats::uniroot(
           function(m) mand(m) - budget,
@@ -2087,6 +2119,8 @@ n_twophase.default <- function(
             call. = FALSE
           )
         }
+        ## A target accepted within tolerance of the floor is solved at it.
+        V_req <- max(V_req, V_inf)
       } else if (V_min(N) > V_req * (1 + 1e-12)) {
         stop(
           "the target 'cv' is unattainable under 'max_n_stratum' and population size 'N'",
@@ -2104,15 +2138,28 @@ n_twophase.default <- function(
             break
           }
           hi_try <- if (is.finite(N)) min(N, hi_try * 2) else hi_try * 2
+          if (!is.finite(hi_try)) {
+            stop(
+              "internal error: the phase-1 search found no size that meets the target",
+              call. = FALSE
+            )
+          }
         }
         if (V_min(hi_try) > V_req) {
           n1_lo <- hi_try
         } else {
-          n1_lo <- stats::uniroot(
-            function(m) V_min(m) - V_req,
-            c(lo_start, hi_try),
-            tol = 1e-12
-          )$root
+          ## The least size that meets the target, also where V_min is flat
+          ## at the target, which a root finder may end anywhere on.
+          lo <- lo_start
+          hi <- hi_try
+          for (iter in seq_len(200L)) {
+            if (hi - lo <= 1e-12 * max(1, hi)) {
+              break
+            }
+            mid <- (lo + hi) / 2
+            if (V_min(mid) <= V_req) hi <- mid else lo <- mid
+          }
+          n1_lo <- hi
         }
       }
       probe <- if (is.finite(N)) {
@@ -2183,7 +2230,7 @@ n_twophase.default <- function(
   pinned <- spec$pinned
   # a stratum without variance takes one unit (or its floor), its mean still to observe
   zero <- !measured & !pinned
-  needs <- measured | zero
+  needs <- W > 0
   lo_req <- ifelse(needs | (pinned & has_min), lo_i, 0)
   yield <- nu_max * W
   n1_min_bounds <- max(
@@ -3055,8 +3102,8 @@ n_twophase.default <- function(
 #' @param min_n_stratum,max_n_stratum,n_classified As in [n_twophase()].
 #'   The issue is assessed whatever the bounds, and
 #'   `detail$.within_bounds` reports whether each stratum meets them, a
-#'   `take_all` stratum its whole pool. Issue above an observed pool is
-#'   refused.
+#'   `take_all` stratum its whole pool, and `.bound_source` names the bound a
+#'   stratum misses. Issue above an observed pool is refused.
 #' @param phase1_cost,between,mu,N,phase1_deff,resp_rate,eligibility_rate,fixed_cost,plan As
 #'   in [n_twophase()]. The per-stratum phase-2 design effect and response
 #'   rate travel in the frame's `deff` and `resp_rate` columns, as they do
@@ -3198,7 +3245,27 @@ prec_twophase.default <- function(
         call. = FALSE
       )
     }
+    empty <- W > 0 & n == 0
+    if (any(empty)) {
+      stop(
+        sprintf(
+          "'n' is 0 for %s, whose phase-1 share is positive. A stratum that phase 1 reaches needs a positive phase-2 issue",
+          paste0("'", spec$stratum[empty], "'", collapse = ", ")
+        ),
+        call. = FALSE
+      )
+    }
     nu <- ifelse(W > 0, n / (W * n_phase1), 0)
+    over <- nu > 1 + 8 * .Machine$double.eps
+    if (any(over)) {
+      stop(
+        sprintf(
+          "'n' exceeds the phase-1 count of %s",
+          paste0("'", spec$stratum[over], "'", collapse = ", ")
+        ),
+        call. = FALSE
+      )
+    }
   } else {
     nu <- frame$nu
   }
@@ -3224,7 +3291,20 @@ prec_twophase.default <- function(
   } else {
     sum(classified) / n_phase1
   }
-  if (any(nu > r1_eff + sqrt(.Machine$double.eps))) {
+  ## Issue from the pool itself, so a rate at the observed yield issues it whole.
+  pool_issue <- if (is.null(n) && !is.null(classified)) {
+    issue <- classified * (nu / r1_eff)
+    near <- abs(issue - classified) <=
+      pmin(1e-3, 8 * .Machine$double.eps * classified)
+    issue[near] <- classified[near]
+    issue
+  }
+  over_pool <- if (is.null(classified)) {
+    any(nu > r1_eff + sqrt(.Machine$double.eps))
+  } else {
+    any(pool_issue > classified)
+  }
+  if (over_pool) {
     if (!is.null(classified)) {
       stop(
         "phase-2 issue exceeds the observed 'n_classified' pool",
@@ -3255,7 +3335,7 @@ prec_twophase.default <- function(
 
   a_eff <- phase1_deff * spec$A / r1_eff
   d2_eff <- spec$d2 / spec$r2
-  issued <- n %||% (nu * W * n_phase1)
+  issued <- n %||% pool_issue %||% (nu * W * n_phase1)
   on <- W > 0
   var_unit <- a_eff + sum(d2_eff[on] * W[on] * spec$S[on]^2 / nu[on])
   # design effects, but not the response divisors: see .twophase_var()
@@ -3322,11 +3402,26 @@ prec_twophase.default <- function(
     }
     detail$.lower <- lower
     detail$.upper <- upper
+    misses_pool <- spec$pinned &
+      abs(issued - pool) > 1e-8 &
+      abs(issued - whole_pool) > 1e-8
     detail$.within_bounds <- issued >= ifelse(is.na(lower), 0, lower) - 1e-8 &
       issued <= pmin(ifelse(is.na(upper), Inf, upper), pool) + 1e-8 &
-      (!spec$pinned |
-        abs(issued - pool) <= 1e-8 |
-        abs(issued - whole_pool) <= 1e-8)
+      !misses_pool
+    detail$.bound_source <- NA_character_
+    detail$.bound_source[!detail$.within_bounds] <- ifelse(
+      misses_pool,
+      "take_all",
+      ifelse(
+        issued < ifelse(is.na(lower), 0, lower) - 1e-8,
+        "min_n_stratum",
+        ifelse(
+          issued > ifelse(is.na(upper), Inf, upper) + 1e-8,
+          "max_n_stratum",
+          "phase-1 pool"
+        )
+      )
+    )[!detail$.within_bounds]
   }
   out <- .new_svyplan_prec(
     se = se,
@@ -3388,10 +3483,30 @@ n_twophase.svyplan_prec <- function(frame, ..., cv = NULL, budget = NULL) {
     cv <- cv %||% frame$cv
   }
   args <- .twophase_refit_args(p, frame$detail, cv, budget)
+  args <- .twophase_unset_screening(args, list(...))
   do.call(
     n_twophase.default,
     .roundtrip_args(args, list(...), n_twophase.default)
   )
+}
+
+#' Drop the stored screening model when a refit unsets its assurance
+#'
+#' The model applies only with `screening_assurance`, so a refit that sets
+#' the assurance to `NULL` without naming a model returns to the default.
+#' @keywords internal
+#' @noRd
+.twophase_unset_screening <- function(args, dots) {
+  if (
+    "screening_assurance" %in%
+      names(dots) &&
+      is.null(dots[["screening_assurance"]]) &&
+      !"screening_model" %in% names(dots) &&
+      "screening_model" %in% names(args)
+  ) {
+    args[["screening_model"]] <- "binomial"
+  }
+  args
 }
 
 #' The stratum inputs and design settings of a two-phase refit

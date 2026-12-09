@@ -8,6 +8,7 @@
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
+#include "aligned_alloc.h"
 
 /* Rounds a product before it is added to, so no compiler fuses the two
  * into one multiply-add. Fusing changes the last bit on some platforms. */
@@ -122,15 +123,6 @@ typedef struct {
   int n_sets, cap_sets;
   int *bits;           /* n x cap_sets */
 } out_t;
-
-/* R_alloc() memory is aligned for double only, and long double needs 16
- * bytes on x86_64, so its arrays are over-allocated and aligned here. */
-static void *aligned_alloc_r(size_t count, size_t size, size_t align) {
-  char *raw = R_alloc(count * size + align, 1);
-  uintptr_t at = (uintptr_t) raw;
-  at = (at + align - 1) & ~(uintptr_t) (align - 1);
-  return (void *) at;
-}
 
 static void *grow(void *old, size_t used, size_t cap, size_t size) {
   void *v = R_alloc(cap, (int) size);

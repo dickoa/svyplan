@@ -300,16 +300,16 @@ test_that("print reports the scale, the size and the overlap", {
     overlap = 0.75,
     overlap_cor = 0.5
   )))
-  expect_match(out[1L], "proportion scale")
-  expect_match(out[2L], "n = 2000 per occasion")
-  expect_true(any(grepl("overlap = 0.75", out)))
+  expect_identical(out[1L], "Sampling precision for change (proportion)")
+  expect_identical(out[2L], "  n per occasion  2000")
+  expect_true(any(grepl("covariance +overlap = 0.75, overlap_cor = 0.5", out)))
 
   flat <- capture.output(print(prec_change(var = 100, n = 500)))
-  expect_match(flat[1L], "mean scale")
-  expect_true(any(grepl("No between-occasion covariance", flat)))
+  expect_identical(flat[1L], "Sampling precision for change (mean)")
+  expect_true("  covariance      none (overlap x overlap_cor = 0)" %in% flat)
 
   pair <- capture.output(print(prec_change(var = 100, n = c(800, 400))))
-  expect_match(pair[2L], "n = 800 then 400")
+  expect_identical(pair[2L], "  n            800 then 400")
 })
 
 test_that("a plan supplies overlap defaults", {
@@ -426,7 +426,10 @@ test_that("print names the absent covariance without calling it disjoint", {
     overlap = 1,
     overlap_cor = 0
   )))
-  expect_true(any(grepl("No between-occasion covariance", out)))
+  expect_true(any(grepl(
+    "covariance +none \\(overlap x overlap_cor = 0\\)",
+    out
+  )))
   expect_false(any(grepl("independent", out)))
 })
 

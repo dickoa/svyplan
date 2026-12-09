@@ -154,9 +154,9 @@ test_that("a search stopped at its node limit reports a valid bound", {
   expect_lte(sr$bound, best + 1e-9)
   expect_true(all(fit$operational$constraints$.pass))
   out <- utils::capture.output(print(fit))
-  expect_true(any(grepl("^search: stopped at the node limit, gap ", out)))
+  expect_true(any(grepl("^  search +stopped at the node limit, gap ", out)))
   expect_true(any(grepl(
-    "whole-unit search: limit after",
+    "^  search +stopped at the node limit \\(1 of 1 nodes\\)",
     utils::capture.output(summary(fit))
   )))
   expect_false(any(grepl(

@@ -149,10 +149,13 @@ With a finite \code{N} the overlap covariance carries a single \eqn{1/N}, as
 At positive overlap on a finite frame, the responding samples must obey
 \code{n1_net + n2_net - overlap * n1_net <= N}. This bound applies to supplied
 sizes and to the sample-size search, independently of \code{overlap_cor}.
-The whole sizes are the smallest whole pair that reaches the target and
-fits the frame, which can sit below the rounded-up sizes, and a target
-no such pair reaches is refused. A target requiring a larger union is
-unattainable at that overlap.
+The whole sizes round the solved pair up, which keeps the requested
+ratio, and add units only where the rounded pair misses the target. A
+frame that cannot hold the rounded pair lowers the larger size to what
+it holds, or lowers the smaller size and raises its partner, and a
+target no whole pair within the frame reaches is
+refused. A target requiring a larger union is unattainable at that
+overlap.
 Zero overlap retains the independent-samples convention.
 \subsection{Normal approximation}{
 

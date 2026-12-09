@@ -290,7 +290,7 @@ test_that("the steps reach the detail, the print and the round trips", {
   f$region <- NULL
   x <- n_alloc(f, n = 552)
   expect_identical(x$detail$n_step, as.integer(f$n_step))
-  expect_output(print(x), "field sizes in steps of 4, 8")
+  expect_output(print(x), "size steps +4, 8")
   expect_equal(prec_alloc(x, n = x$detail$n_int)$cv, x$operational$cv)
   again <- n_alloc(prec_alloc(x), n = 552)
   expect_identical(again$detail$n_int, x$detail$n_int)

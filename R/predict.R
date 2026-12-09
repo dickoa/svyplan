@@ -29,9 +29,12 @@
 #'   - `svyplan_alloc_joint` from [n_alloc_joint()]: the design and cost
 #'     columns described under Details
 #'   - `svyplan_multi`: `n` and `binding`, the name of the binding indicator
-#'   - `svyplan_cluster`: stage counts (`stage_1`, `stage_2`, ..., or custom stage names), `total_n`, `cv`, `cost`
+#'   - `svyplan_cluster`: stage counts (`stage_1`, `stage_2`, ..., or custom
+#'     stage names), `total_n`, `cv`, `cost`, `.status` and `.nodes`. With
+#'     several indicators, `binding` names the binding indicator in place of
+#'     `cv`
 #'   - `svyplan_twophase`: `n_phase1_int`, `n_phase2_int`, `cost_int`, `cv_int`,
-#'     `status`, and list column `n_int`. It adds `assured_phase1`,
+#'     `.status`, and list column `n_int`. It adds `assured_phase1`,
 #'     `assured_phase2`,
 #'     `assured_cost`, `assured_feasible`, and `assured_in_budget` when
 #'     `assurance` is active or varied, and `screening_phase1_min`,
@@ -76,11 +79,12 @@
 #'   is what prices a rotation against a fresh sample each round.
 #' - **`n_pooled`**: `moe`, `rmoe`, `cv`, `alpha`, `N`, `deff`, `resp_rate`,
 #'   `eligibility_rate`, `eligible_per_unit`, `df`, `mu` on the mean scale, `r`, `cv_num`,
-#'   `cv_den` and `component_cor` on the ratio scale, and `occasions` only where
-#'   the overlap and correlation are flat across lags, a shaped profile being
+#'   `cv_den` and `component_cor` on the ratio scale. Where the overlap is
+#'   the same at every lag, also `overlap`. Where the correlation is, also
+#'   `overlap_cor`. Where both are, also `occasions`, a shaped profile being
 #'   a statement about a horizon that changing the horizon would contradict.
-#'   The lag profiles themselves cannot be varied, a grid row having nowhere
-#'   to hold a vector. `cor_decay` can, being one number that replaces the
+#'   A shaped profile cannot be varied, a grid row having nowhere to hold a
+#'   vector. `cor_decay` can, being one number that replaces the
 #'   correlation profile, whatever the overlap's shape.
 #' - **`n_multi`**: `target_mult` (multiplier on all `cv`, `moe`, `rmoe`
 #'   targets), `deff`, `resp_rate`, `eligibility_rate`, `eligible_per_unit`,
@@ -113,13 +117,13 @@
 #'   `fixed_cost`, `cost_mult` for both phases' variable costs,
 #'   `resp_rate`, `eligibility_rate`, `phase1_deff`, `min_n_stratum`,
 #'   `max_n_stratum`, `share`, `assurance`, and `screening_assurance`.
-#'   Use list columns to supply a vector of shares or bounds per scenario.
-#'   Pass `NA_real_` to clear a fixed `n_phase1`, `assurance`, or
+#'   Use list columns to supply a vector of shares or bounds per scenario,
+#'   named by stratum or in frame order. Pass `NA_real_` to clear a fixed `n_phase1`, `assurance`, or
 #'   `screening_assurance` for a row. Observed classified counts, when present,
 #'   remain fixed, so `n_phase1` cannot be cleared on such a fit.
 #' - **`power_did`**: `effect`, `n`, `power`, `alpha`, `N`, `deff`,
 #'   `resp_rate`, `eligibility_rate`, `eligible_per_unit`, `alternative`,
-#'   `overlap`, `overlap_cor`, `ratio` (excluding the solved-for parameter).
+#'   `overlap`, `overlap_cor` (excluding the solved-for parameter).
 #' - **`prec_prop`**: `p`, `n`, `alpha`, `N`, `deff`, `resp_rate`,
 #'   `eligibility_rate`, `eligible_per_unit`, `df`. A result that solved for
 #'   `p` varies the target it solved from, `cv` or `rmoe`, in place of `p`.
@@ -189,8 +193,8 @@
 #' The result reports the continuous `n` and `cost`, the operational `n_int`
 #' and `cost_int`, `.status` and `.feasible`. A multistage fit adds the PSU counts
 #' `n_1` and `n_1_int`, and budget mode adds `objective_value`, its
-#' equivalent `cv`, the field design's `objective_value_int`, and whether
-#' the budget binds. Under `objective_rule = "worst"`, `cv` is the largest
+#' equivalent `cv`, the field design's `objective_value_int`, and
+#' `.binding`, whether the budget binds. Under `objective_rule = "worst"`, `cv` is the largest
 #' component CV when every priority is 1, and otherwise the largest
 #' `sqrt(priority)` times a component CV. A fit with `min_n_domain` keeps
 #' its floors in every scenario. `.status` reads `"optimal"`, `"gap"` or
@@ -544,8 +548,8 @@ predict.svyplan_n <- function(object, newdata, ...) {
     base <- object$params
     # An issued profile is a respondent one only at full response. The
     # stored rotation carries that basis, so each row is checked on its own.
-    flat <- length(unique(base$overlap)) == 1L &&
-      length(unique(base$overlap_cor)) == 1L
+    flat_ov <- length(unique(base$overlap)) == 1L
+    flat_cor <- length(unique(base$overlap_cor)) == 1L
     allowed <- c(
       "moe",
       "cv",
@@ -558,26 +562,25 @@ predict.svyplan_n <- function(object, newdata, ...) {
       "eligible_per_unit",
       "df",
       "cor_decay",
-      if (flat) "occasions",
+      if (flat_ov && (flat_cor || !is.null(base$cor_decay))) "occasions",
+      if (flat_ov) "overlap",
+      if (flat_cor || !is.null(base$cor_decay)) "overlap_cor",
       if (.repeated_free_level(base)) "mu",
       if (!is.null(base[["r"]])) c("r", "cv_num", "cv_den", "component_cor")
     )
 
     .validate_newdata(newdata, allowed)
     base <- .resolve_exclusive(newdata, base, "moe", "cv", "rmoe")
-    if (flat) {
+    if (flat_ov) {
       base$overlap <- base$overlap[1L]
+    }
+    if (flat_cor) {
       base$overlap_cor <- base$overlap_cor[1L]
     }
     ## The grid varies the expanded lags, not the inputs a round trip reads.
     base$overlap_input <- NULL
     base$overlap_cor_input <- NULL
-    if (!"cor_decay" %in% names(newdata)) {
-      base$cor_decay <- NULL
-    }
-    if ("cor_decay" %in% names(newdata)) {
-      base$overlap_cor <- NULL
-    }
+    base <- .predict_pooled_correlation(base, newdata)
 
     .predict_grid(newdata, base, function(p) {
       res <- do.call(
@@ -600,7 +603,7 @@ predict.svyplan_n <- function(object, newdata, ...) {
             overlap_draw = p$overlap_draw,
             df = p$df
           ),
-          .stored_overlap_args(p)
+          .stored_overlap_args(p, "overlap" %in% names(newdata))
         )
       )
       data.frame(
@@ -796,7 +799,11 @@ predict.svyplan_twophase <- function(object, newdata, ...) {
         stop("'share' must give one value per stratum", call. = FALSE)
       }
       args["share"] <- NULL
-      args$frame$share <- share
+      args$frame$share <- .align_stratum_vector(
+        share,
+        .twophase_labels(args$frame),
+        "share"
+      )
     }
     if ("cost_mult" %in% names(args)) {
       mult <- args[["cost_mult"]]
@@ -815,7 +822,7 @@ predict.svyplan_twophase <- function(object, newdata, ...) {
       n_phase2_int = op$n[["n_phase2"]],
       cost_int = op$cost,
       cv_int = op$cv,
-      status = op$status,
+      .status = op$status,
       n_int = I(list(op$n_int)),
       stringsAsFactors = FALSE
     )
@@ -1219,8 +1226,7 @@ predict.svyplan_power <- function(object, newdata, ...) {
       "eligible_per_unit",
       "alternative",
       "overlap",
-      "overlap_cor",
-      "ratio"
+      "overlap_cor"
     )
     excluded <- switch(solved, n = "n", power = "power", mde = "effect")
     allowed <- setdiff(all_params, excluded)
@@ -1449,6 +1455,30 @@ predict.svyplan_prec <- function(object, newdata, ...) {
   stored
 }
 
+#' The lag correlation a pooled grid passes on
+#'
+#' A fit sized from `cor_decay` keeps the decay, so a new number of
+#' occasions extends it, unless `newdata` gives `overlap_cor`.
+#' @keywords internal
+#' @noRd
+.predict_pooled_correlation <- function(base, newdata) {
+  given <- intersect(c("overlap_cor", "cor_decay"), names(newdata))
+  if (length(given) == 2L) {
+    stop(
+      "newdata cannot contain both 'overlap_cor' and 'cor_decay'",
+      call. = FALSE
+    )
+  }
+  decay <- identical(given, "cor_decay") ||
+    (length(given) == 0L && !is.null(base$cor_decay))
+  if (decay) {
+    base$overlap_cor <- NULL
+  } else {
+    base$cor_decay <- NULL
+  }
+  base
+}
+
 #' Grid exploration for a pooled precision
 #'
 #' A flat lag profile is one number, so it can be varied, along with the
@@ -1473,9 +1503,9 @@ predict.svyplan_prec <- function(object, newdata, ...) {
     if (.repeated_free_level(base)) "mu",
     if (!is.null(base[["r"]])) c("r", "cv_num", "cv_den", "component_cor"),
     "cor_decay",
-    if (flat_ov && flat_cor) "occasions",
+    if (flat_ov && (flat_cor || !is.null(base$cor_decay))) "occasions",
     if (flat_ov) "overlap",
-    if (flat_cor) "overlap_cor"
+    if (flat_cor || !is.null(base$cor_decay)) "overlap_cor"
   )
   .validate_newdata(newdata, allowed)
   if (flat_ov) {
@@ -1487,18 +1517,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
   ## The grid varies the expanded lags, not the inputs a round trip reads.
   base$overlap_input <- NULL
   base$overlap_cor_input <- NULL
-  if (!"cor_decay" %in% names(newdata)) {
-    base$cor_decay <- NULL
-  }
-  if ("cor_decay" %in% names(newdata)) {
-    if ("overlap_cor" %in% names(newdata)) {
-      stop(
-        "newdata cannot contain both 'overlap_cor' and 'cor_decay'",
-        call. = FALSE
-      )
-    }
-    base$overlap_cor <- NULL
-  }
+  base <- .predict_pooled_correlation(base, newdata)
 
   .predict_grid(newdata, base, function(p) {
     res <- do.call(
@@ -1889,24 +1908,25 @@ predict.svyplan_prec <- function(object, newdata, ...) {
       out$objective_value <- res$objective_value
       out$cv <- sqrt(res$objective_value)
     }
-    floors_pass <- all(res$domain_floors$.pass)
     if (nrow(res$detail) > 0L) {
       out$.max_ratio <- max(res$detail$.ratio, na.rm = TRUE)
       out$.n_fail <- sum(!res$detail$.pass, na.rm = TRUE)
-      out$.feasible <- all(res$detail$.pass, na.rm = TRUE) &&
-        all(res$bounds$.pass, na.rm = TRUE) &&
-        floors_pass
     } else {
       out$.max_ratio <- NA_real_
       out$.n_fail <- 0L
-      out$.feasible <- all(res$bounds$.pass, na.rm = TRUE) && floors_pass
     }
     out$.within_budget <- if (is.null(p$budget)) {
       NA
     } else {
       res$params$achieved$cost <= .budget_room(p$budget)
     }
-    out$.feasible <- out$.feasible && !isFALSE(out$.within_budget)
+    out$.feasible <- .bethel_feasible(
+      res$detail$.pass,
+      res$bounds$.pass,
+      res$domain_floors$.pass,
+      res$params$achieved$cost,
+      p$budget
+    )
     if (list_n) {
       names(out)[1L] <- "total_n"
     }
@@ -1970,10 +1990,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
     logical(1)
   )
   non_numeric <- names(newdata)[
-    !vapply(newdata, is.numeric, logical(1)) &
-      !(unset &
-        names(newdata) %in%
-          c("df", "min_cases"))
+    !vapply(newdata, is.numeric, logical(1)) & !unset
   ]
   non_numeric <- setdiff(
     non_numeric,
@@ -2046,6 +2063,9 @@ predict.svyplan_prec <- function(object, newdata, ...) {
       }
       if (is.list(val)) {
         val <- val[[1L]]
+      }
+      if (is.logical(val) && length(val) == 1L && is.na(val)) {
+        val <- NA_real_
       }
       if (nm %in% c("df", "min_cases") && length(val) == 1L && is.na(val)) {
         params[nm] <- list(NULL)

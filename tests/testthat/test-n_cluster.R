@@ -582,7 +582,7 @@ test_that("cluster display totals come from the operational design", {
   expect_equal(op$total_n, prod(op$n))
   expect_match(format(x), as.character(op$total_n))
   out <- capture.output(print(x))
-  expect_true(any(grepl(sprintf("total n = %d", op$total_n), out)))
+  expect_true(any(grepl(sprintf("\\(%d units\\)$", op$total_n), out)))
 })
 
 test_that("n_cluster accepts named icc vector in correct order", {
@@ -843,7 +843,11 @@ test_that("n_cluster 3-stage fixed stage_2 CV mode", {
 
   # And no other final take reaches that CV more cheaply.
   cost_at <- function(q) {
-    p <- prec_cluster(n = c(1, 10, q), icc = c(0.01, 0.05), unit_relvar = 1)
+    p <- prec_cluster_candidate(
+      n = c(1, 10, q),
+      icc = c(0.01, 0.05),
+      unit_relvar = 1
+    )
     (p$cv / 0.05)^2 * (500 + 100 * 10 + 50 * 10 * q)
   }
   expect_equal(
@@ -1291,7 +1295,7 @@ test_that("operational budget designs never exceed the budget", {
     expect_true(all(op$n >= 1))
     expect_equal(
       op$cv,
-      prec_cluster(n = op$n, icc = g$icc, unit_relvar = 1)$cv,
+      prec_cluster_candidate(n = op$n, icc = g$icc, unit_relvar = 1)$cv,
       tolerance = 1e-10
     )
   }
@@ -2106,4 +2110,95 @@ test_that("a joint minimax search stops at a census it can reach", {
   expect_equal(r$ratio, 0)
   expect_identical(r$status, "optimal")
   expect_equal(r$trials, 1L)
+})
+
+## Korn-Graubard targets that cycle under a budget
+
+## A Korn-Graubard target depends on the net size, so the budget solve
+## repeats at each design found. On this table the designs alternated
+## between 20 x 13 and 22 x 10 and the call stopped with an internal error.
+## With domains the cycle check had no design key and no achieved cv, so it
+## never fired. Oracle (rung 2): every whole design within the budget,
+## scored by the worst ratio of its prec_cluster() margin to the requested
+## one. Each domain repeats the table under its own budget.
+test_that("a Korn-Graubard cycle under a budget returns the design nearest its targets", {
+  ind <- data.frame(
+    name = c("a", "b"),
+    p = c(0.08, 0.50),
+    moe = c(0.05, 0.05),
+    icc_1 = c(0.15, 0.005),
+    prop_method = c("beta", "wald"),
+    df = c(10, NA)
+  )
+  fit <- n_cluster(ind, stage_cost = c(500, 20), budget = 15500)
+  best <- c(Inf, NA, NA)
+  for (n1 in 1:31) {
+    for (take in seq_len(floor((15500 / n1 - 500) / 20))) {
+      moe <- prec_cluster(
+        transform(ind, n_1 = n1, take_2 = take),
+        stage_cost = c(500, 20)
+      )$detail$.moe
+      if (max(moe / 0.05) < best[1]) best <- c(max(moe / 0.05), n1, take)
+    }
+  }
+  expect_equal(unname(fit$operational$n), best[2:3])
+  expect_lte(fit$operational$cost, 15500)
+
+  by_dom <- n_cluster(
+    rbind(cbind(dom = "D1", ind), cbind(dom = "D2", ind)),
+    stage_cost = c(500, 20),
+    budget = 15500,
+    domains = "dom"
+  )
+  op <- by_dom$operational$domains
+  expect_equal(op$stage_1, rep(best[2], 2))
+  expect_equal(op$stage_2, rep(best[3], 2))
+  expect_true(all(op$.cost <= 15500))
+})
+
+## A cycling domain beside a domain that settles was returned at the first
+## pass, solved before any Korn-Graubard adjustment: the worst ratio pooled
+## both domains, so the settled one tied every visited design. Oracle
+## (rung 2): each domain's whole designs within its budget, scored by the
+## worst ratio of its prec_cluster() margin to the requested one.
+test_that("each domain settles its own Korn-Graubard cycle", {
+  skip_on_cran()
+  ind <- data.frame(
+    dom = c("D1", "D1", "D2", "D2"),
+    name = c("a", "b", "a", "b"),
+    p = c(0.08, 0.50, 0.15, 0.45),
+    moe = c(0.05, 0.05, 0.04, 0.05),
+    icc_1 = c(0.15, 0.005, 0.08, 0.01),
+    prop_method = c("beta", "wald", "beta", "wald"),
+    df = c(10, NA, 8, NA)
+  )
+  fit <- n_cluster(
+    ind,
+    stage_cost = c(500, 20),
+    budget = 15500,
+    domains = "dom"
+  )
+  for (d in c("D1", "D2")) {
+    rows <- ind[ind$dom == d, -1]
+    best <- c(Inf, NA, NA)
+    for (n1 in 1:31) {
+      for (take in seq_len(floor((15500 / n1 - 500) / 20))) {
+        moe <- prec_cluster(
+          transform(rows, n_1 = n1, take_2 = take),
+          stage_cost = c(500, 20)
+        )$detail$.moe
+        if (max(moe / rows$moe) < best[1]) {
+          best <- c(max(moe / rows$moe), n1, take)
+        }
+      }
+    }
+    op <- fit$operational$domains[fit$operational$domains$dom == d, ]
+    expect_equal(c(op$stage_1, op$stage_2), best[2:3], info = d)
+    alone <- n_cluster(rows, stage_cost = c(500, 20), budget = 15500)
+    expect_equal(
+      fit$detail$.cv_target[fit$detail$dom == d],
+      alone$detail$.cv_target,
+      info = d
+    )
+  }
 })

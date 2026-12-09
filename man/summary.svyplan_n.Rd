@@ -41,7 +41,8 @@ and the fields \code{stages}, \code{question}, \code{design}, \code{domains},
 \code{indicators}, \code{cost} and \code{assumptions}. A change summary has
 \code{kind = "change"} and sizes in \code{n}. A pooled summary has
 \code{kind = "pooled"} and sizes in \code{sizes}. Both report the
-target, precision at the whole size, and assumptions.
+target, precision at the whole size, and assumptions, and add an
+\code{eligible} size when \code{eligible_per_unit} is set.
 }
 \description{
 \code{print()} gives the answer of \code{\link[=n_prop]{n_prop()}}, \code{\link[=n_mean]{n_mean()}}, \code{\link[=n_ratio]{n_ratio()}},
@@ -51,6 +52,8 @@ read at the design that is fielded: the whole sample size or the whole
 stage sizes in \verb{$operational}, beside the continuous solution they round.
 }
 \details{
+Results of \code{\link[=n_alloc]{n_alloc()}} have their own summary, described in
+\link{summary.svyplan_alloc}.
 \subsection{Field size}{
 
 A one-stage size is fielded as \code{ceiling(n)}. Separate domain quotas are
@@ -112,9 +115,6 @@ The \code{indicators} table carries each row's design quantities:
 states a \code{moe} or \code{rmoe}. A quantity equal on every row is also
 listed in \code{assumptions}, and the print shows the ones that vary in a
 table of their own.
-
-Results of \code{\link[=n_alloc]{n_alloc()}} have their own summary, described in
-\link{summary.svyplan_alloc}.
 }
 }
 \examples{

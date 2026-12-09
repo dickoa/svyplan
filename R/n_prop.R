@@ -143,6 +143,13 @@
 #' most for the beta method at a rare outcome, where the upper arm can be
 #' several times the lower one.
 #'
+#' When called on a `svyplan_prec` object, parameters are extracted from the
+#' stored result. Any argument of the default method (e.g. `method`, `deff`,
+#' `N`) can be overridden through `...`. Unknown argument names are an
+#' error. Passing a different `method` evaluates the stored precision
+#' target under that formula. The round-trip will not be exact because the
+#' precision was computed under the original method.
+#'
 #' ## Choosing a method
 #'
 #' Reach for Wald unless you have a reason not to. It is the only method
@@ -320,13 +327,6 @@
 #' quantile is a normal deviate for an alternative rather than an interval
 #' half-width, and a t-based power calculation is a different procedure,
 #' not a substituted quantile.
-#'
-#' When called on a `svyplan_prec` object, parameters are extracted from the
-#' stored result. Any argument of the default method (e.g. `method`, `deff`,
-#' `N`) can be overridden through `...`. Unknown argument names are an
-#' error. Passing a different `method` evaluates the stored precision
-#' target under that formula. The round-trip will not be exact because the
-#' precision was computed under the original method.
 #'
 #' @references
 #' Cochran, W. G. (1977). *Sampling Techniques*, 3rd ed. Wiley.

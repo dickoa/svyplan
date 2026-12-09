@@ -715,7 +715,8 @@
 #' @noRd
 .strata_cumrootf <- function(x, L, n_class = NULL, warn = TRUE) {
   if (is.null(n_class)) {
-    n_class <- nclass.FD(x)
+    ## hist() caps the breaks at 1e6 itself, with a warning.
+    n_class <- min(nclass.FD(x), 1e6)
   }
   n_class <- max(n_class, L)
   h <- hist(x, breaks = n_class, plot = FALSE)
@@ -808,8 +809,15 @@
 
   quant_p <- seq(0, 1, length.out = L + 1L)[2:L]
   bk <- unname(quantile(x_sort, probs = quant_p))
-  bk <- pmin(bk, x_uniq[nu - 1L])
-  bk <- pmax(bk, x_uniq[2L])
+  ## Distinct values of x, so no starting stratum is empty on discrete data.
+  r <- pmin(
+    pmax(findInterval(bk, x_uniq), seq_len(L - 1L)),
+    nu - L + seq_len(L - 1L)
+  )
+  for (h in seq_len(L - 1L)[-1L]) {
+    r[h] <- max(r[h], r[h - 1L] + 1L)
+  }
+  bk <- x_uniq[r]
 
   pre <- .strata_precompute(x_sort)
 
@@ -877,7 +885,8 @@
   }
   key_of <- function(bk_) paste0(findInterval(bk_, x_sort), collapse = ",")
 
-  tol <- diff(range(x_sort)) * 1e-6
+  ## Below every gap between distinct values, so no boundary is held still.
+  tol <- min(diff(range(x_sort)) * 1e-6, min(diff(x_uniq)) / 2)
   rank_of <- seq_len(nu)
 
   # optimize() scales its tolerance with the coordinate's size, so each

@@ -38,7 +38,7 @@ Analysis of the realized sample belongs to
 
 ## Installation
 
-Version 0.30.0 is an unreleased snapshot. Install the development version
+Version 0.31.0 is an unreleased snapshot. Install the development version
 from GitLab.
 
 ```r

@@ -255,7 +255,7 @@ test_that("a search stopped at its node limit reports the gap", {
   old <- options(width = 80)
   on.exit(options(old), add = TRUE)
   out <- capture.output(print(fit))
-  expect_true(any(grepl("^search: stopped at the node limit, gap ", out)))
+  expect_true(any(grepl("^  search +stopped at the node limit, gap ", out)))
   expect_lte(max(nchar(out)), 80L)
   optimal <- n_alloc_joint(
     z$frame,
@@ -684,30 +684,22 @@ test_that("print reports the certainty split and stays terse", {
   on.exit(options(old), add = TRUE)
   out <- capture.output(print(fit))
 
-  expect_true(any(grepl(
-    "^Joint constrained allocation \\(Bethel, PSU register\\)$",
-    out
-  )))
-  expect_true(any(grepl(
-    "^PSUs: \\d+ certainty, \\d+ to draw from \\d+ in the remainder$",
-    out
-  )))
-  expect_true(any(grepl("^# summary\\(\\) for the certainty split", out)))
+  expect_match(out[1L], "^Joint allocation \\(Bethel, PSU register, ")
   expect_lte(max(nchar(out)), 80L)
-  expect_lte(length(out), 8L)
+  expect_lte(length(out), 10L)
 
   # The counts on the block are the plan's own, and together they are the
   # register: the split is the design decision, not a derived figure.
   n_certain <- sum(fit$psu$certainty)
-  expect_true(any(grepl(
+  expect_true(sprintf("  certainty PSUs  %d", n_certain) %in% out)
+  expect_true(
     sprintf(
-      "^PSUs: %d certainty, %d to draw from %d in the remainder$",
-      n_certain,
+      "  PSUs to draw    %d of %d",
       fit$operational$n_psu_draw,
       nrow(z$psu) - n_certain
-    ),
-    out
-  )))
+    ) %in%
+      out
+  )
 })
 
 test_that("supplied certainty is reported as supplied, never as planned", {
@@ -744,7 +736,7 @@ test_that("supplied certainty is reported as supplied, never as planned", {
   on.exit(options(old), add = TRUE)
   out <- capture.output(print(fit))
   expect_true(any(grepl(
-    sprintf("certainty \\(%d supplied\\),", n_supplied),
+    sprintf("^  certainty PSUs +[0-9]+ \\(%d supplied\\)$", n_supplied),
     out
   )))
   expect_false(any(grepl("supplied", capture.output(print(bare)))))
@@ -755,8 +747,8 @@ test_that("an allocation with no register prints exactly as before", {
   out <- capture.output(print(
     n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
   ))
-  expect_true(any(grepl("^Joint constrained allocation \\(Bethel\\)$", out)))
-  expect_false(any(grepl("PSU register|PSUs:|certainty", out)))
+  expect_match(out[1L], "^Joint allocation \\(Bethel, [0-9]+ strata\\)$")
+  expect_false(any(grepl("PSU register|PSUs|certainty", out)))
 })
 
 test_that("summary carries the split by stratum and how the search ended", {
@@ -772,8 +764,9 @@ test_that("summary carries the split by stratum and how the search ended", {
   expect_equal(nrow(s$certainty), nrow(z$frame))
   expect_identical(
     names(s$certainty),
-    c("stratum", "certainty", "remainder", "threshold")
+    c("stratum", "certainty", "remainder", "draw", "threshold")
   )
+  expect_equal(sum(s$certainty$draw), fit$operational$n_psu_draw)
   expect_equal(s$certainty$certainty, fit$detail$n_psu_certain)
   expect_equal(
     s$certainty$certainty + s$certainty$remainder,
@@ -782,18 +775,14 @@ test_that("summary carries the split by stratum and how the search ended", {
   )
 
   out <- capture.output(print(s))
-  expect_true(any(grepl("^Certainty split by stratum$", out)))
+  expect_true(any(grepl("^Certainty split$", out)))
   expect_true(any(grepl(
-    "^  field design search: optimal after \\d+ nodes? of 5,000, bound ",
-    out
-  )))
-  expect_true(any(grepl(
-    "^  states: [0-9,]+ listed, [0-9,]+ kept by the bound$",
+    "^  search +proven optimal after [0-9,]+ of 5,000 nodes$",
     out
   )))
 
   # The solver saw a one-stage problem, but the plan is not one.
-  expect_true(any(grepl("variance model: two_part_certainty_wald", out)))
+  expect_true(any(grepl("^  variance model +two_part_certainty_wald$", out)))
 })
 
 
@@ -810,7 +799,10 @@ test_that("summary reports the two stages of the plan, not the solve", {
   expect_identical(summary(fit)$stages, 2L)
   expect_identical(summary(fit)$assumptions$stages, 2L)
   expect_identical(summary(prec_alloc_joint(fit))$stages, 2L)
-  expect_true(any(grepl("^Stages: 2$", capture.output(print(summary(fit))))))
+  expect_true(any(grepl(
+    "two_part_certainty_wald",
+    capture.output(print(summary(fit)))
+  )))
   expect_identical(n_alloc_joint(prec_alloc_joint(fit))$stages, 2L)
 
   plain <- n_alloc_joint(
@@ -920,14 +912,10 @@ test_that("every figure on the operational block comes from one design", {
   expect_equal(fit$operational$n_psu_draw, sum(fit$detail$n_psu_draw))
 
   out <- capture.output(print(fit))
-  expect_true(any(grepl(
-    sprintf(
-      "field design: n = %d, cost = %d",
-      fit$operational$n,
-      round(fit$operational$cost)
-    ),
-    out
-  )))
+  expect_true(sprintf("  n               %d", fit$operational$n) %in% out)
+  expect_true(
+    sprintf("  cost            %s", .fmt_amount(fit$operational$cost)) %in% out
+  )
 })
 
 ## Stage costs, and pricing the take as a grid
@@ -1466,7 +1454,7 @@ test_that("summary counts the certainty PSUs by source", {
   expect_gt(s$certainty_sources[["operational"]], 0L)
   out <- capture.output(print(s))
   expect_true(any(grepl(
-    "^certainty PSUs by source: threshold \\d+, operational \\d+$",
+    "^  certainty PSUs +\\d+ \\(\\d+ threshold, \\d+ operational\\)$",
     out
   )))
   # The print line stays as it was: the breakdown is summary detail.

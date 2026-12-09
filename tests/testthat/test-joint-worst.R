@@ -230,7 +230,7 @@ test_that("the worst-rule slope matches centered refits", {
       " ",
       paste(capture.output(print(summary(fit))), collapse = " ")
     ),
-    "change in the worst weighted relative variance",
+    "the objective change, in the worst weighted relative variance",
     fixed = TRUE
   )
 })
@@ -664,36 +664,29 @@ test_that("a worst-rule fit prints its rule at width 80", {
   on.exit(options(old))
   fit <- worst_fit(rownames(bethel_reference()$d_qh))
   printed <- capture.output(print(fit))
+  expect_true(any(grepl("^  budget +241$", printed)))
   expect_true(any(grepl(
-    "question: least worst weighted relative variance within a budget of 241",
-    printed,
-    fixed = TRUE
+    "^  objective +worst weighted relative variance ",
+    printed
   )))
-  expect_true(any(grepl("^worst weighted rel. variance: ", printed)))
-  expect_true(any(grepl("^worst cv = 0\\.0600 \\(", printed)))
-  expect_true(any(grepl("\\*", printed)))
-  expect_false(any(grepl(".share", printed, fixed = TRUE)))
+  field <- fit$operational$objective
+  worst <- field$name[field$.binding]
+  expect_true(any(grepl(
+    sprintf("^  worst cv +0\\.06[0-9]* \\(%s\\)$", worst),
+    printed
+  )))
+  binding <- printed[grepl("  yes$", printed)]
+  expect_length(binding, 1L)
+  expect_match(binding, paste0("^", worst, " "))
+  expect_false(any(grepl("share", printed, fixed = TRUE)))
   summarized <- capture.output(print(summary(fit)))
   expect_true(any(grepl(
-    "Question: minimize the worst weighted relative variance within budget = 241",
-    summarized,
-    fixed = TRUE
+    "^  objective +minimum worst weighted relative variance$",
+    summarized
   )))
-  expect_true(any(grepl(
-    "the largest contribution is the objective",
-    summarized,
-    fixed = TRUE
-  )))
-  expect_true(any(grepl(
-    "worst: Floorspace@.overall",
-    summarized,
-    fixed = TRUE
-  )))
-  expect_true(any(grepl(
-    "sum-rule priorities giving the same continuous",
-    summarized,
-    fixed = TRUE
-  )))
+  expect_true(any(grepl("^Objective$", summarized)))
+  expect_true(any(grepl(paste0("^", worst, " .*  yes$"), summarized)))
+  expect_true(any(grepl("^Equivalent sum-rule priorities$", summarized)))
   long <- c(printed, summarized)
   long <- long[nchar(long) > 80]
   expect_true(all(grepl("whole-unit search", long, fixed = TRUE)))
@@ -1045,4 +1038,169 @@ test_that("a trial that fits the budget but fails certification keeps the search
   )
   expect_gt(flipped, 0L)
   expect_equal(fit$objective_value, continuous, tolerance = 1e-6)
+})
+
+## A component held at the level by fixed strata
+
+## Stratum A is fixed at 10 and carries all of y1, so y1 sits at the level
+## whatever B and C take. Its cap then had a bound below zero: the continuous
+## second stage gave up and left 485 of the 500 budget unspent, and the whole
+## second stage stopped after two nodes on (10, 264, 226). Oracle (rung 2):
+## with A = 10, every whole split of the remaining 490 units between B and C,
+## scored by the summed relative variance of the two estimates.
+test_that("a component fixed at the level leaves the second stage free", {
+  fr <- data.frame(stratum = c("A", "B", "C"), N = c(1000, 1000, 1000))
+  ms <- rbind(
+    data.frame(
+      stratum = c("A", "B", "C"),
+      name = "y1",
+      sd = c(100, 1e-4, 1e-4),
+      mean = 100
+    ),
+    data.frame(
+      stratum = c("A", "B", "C"),
+      name = "y2",
+      sd = c(1e-4, 50, 5),
+      mean = 100
+    )
+  )
+  tg <- data.frame(name = c("y1", "y2"), cv = c(0.5, 0.5))
+  fit <- n_alloc_joint(
+    fr,
+    measures = ms,
+    targets = tg,
+    budget = 500,
+    min_n_stratum = c(A = 10, B = 2, C = 2),
+    max_n_stratum = c(A = 10, B = 1000, C = 1000),
+    objective = c("y1", "y2"),
+    objective_rule = "worst"
+  )
+  expect_equal(sum(fit$detail$n), 500, tolerance = 1e-8)
+  relvar <- function(n) {
+    sum(prec_alloc_joint(fr, measures = ms, targets = tg, n = n)$cv^2)
+  }
+  b <- 2:488
+  scores <- vapply(b, function(x) relvar(c(10, x, 490 - x)), numeric(1))
+  expect_identical(
+    fit$detail$n_int,
+    c(10, b[which.min(scores)], 490 - b[which.min(scores)])
+  )
+  expect_equal(relvar(fit$detail$n_int), min(scores))
+})
+
+## A component at its floor, reached by the first stage
+
+## y1 lives in stratum A, so the first stage takes all of A and y1 sits at
+## its least value. The continuous second stage aimed 2e-6 below that floor,
+## kept its first stage and spent 4198 of the 6000 budget. The whole second
+## stage kept (200, 324, 76) where (200, 364, 36) has the same y1 and a lower
+## y2. Oracle (rung 2): every whole design that spends the budget, since each
+## relative variance falls as any stratum grows, scored by the closed-form
+## relvariance of a stratified mean, first checked against
+## prec_alloc_joint() on two designs.
+test_that("a component at its floor leaves the second stage free", {
+  fr <- data.frame(
+    stratum = c("A", "B", "C"),
+    N = c(200, 2000, 2000),
+    unit_cost = 10,
+    resp_rate = c(0.8, 1, 1)
+  )
+  sd <- list(y1 = c(1000, 1e-4, 1e-4), y2 = c(1e-4, 50, 5))
+  ms <- rbind(
+    data.frame(stratum = fr$stratum, name = "y1", sd = sd$y1, mean = 100),
+    data.frame(stratum = fr$stratum, name = "y2", sd = sd$y2, mean = 100)
+  )
+  fit <- n_alloc_joint(
+    fr,
+    ms,
+    budget = 6000,
+    objective = c("y1", "y2"),
+    objective_rule = "worst"
+  )
+  W <- fr$N / sum(fr$N)
+  relvar <- function(n, s) {
+    r <- n * fr$resp_rate
+    sum(W^2 * s^2 / r * (1 - r / fr$N)) / 100^2
+  }
+  for (d in list(c(200, 324, 76), c(200, 364, 36))) {
+    expect_equal(
+      prec_alloc_joint(fit, n = d)$objective$.relvar,
+      c(relvar(d, sd$y1), relvar(d, sd$y2)),
+      tolerance = 1e-12
+    )
+  }
+
+  g <- expand.grid(a = 2:200, b = 2:596)
+  g$c <- 600 - g$a - g$b
+  g <- g[g$c >= 2, ]
+  rv <- function(s) {
+    r <- cbind(g$a, g$b, g$c) * rep(fr$resp_rate, each = nrow(g))
+    drop(((1 - sweep(r, 2L, fr$N, "/")) / r) %*% (W^2 * s^2)) / 100^2
+  }
+  v1 <- rv(sd$y1)
+  v2 <- rv(sd$y2)
+  worst <- pmax(v1, v2)
+  near <- worst <= min(worst) * (1 + 1e-9)
+  got <- prec_alloc_joint(fit, n = fit$detail$n_int)$objective$.relvar
+  expect_lte(max(got), min(worst) * (1 + 1e-9))
+  expect_equal(sum(got), min((v1 + v2)[near]), tolerance = 1e-9)
+  expect_equal(sum(10 * fit$detail$n), 6000, tolerance = 1e-9)
+})
+
+## The same with a fixed take per stratum. The continuous second stage kept
+## (10, 12.97, 1.36) with budget left, and the whole one kept (10, 16, 4)
+## where (10, 18, 2) has the same y1 and a lower y2. Oracle (rung 2): every
+## whole PSU count within the budget, scored by the closed-form relvariance
+## of a two-stage mean, first checked against prec_alloc_joint().
+test_that("a fixed-take component at its floor leaves the second stage free", {
+  fr <- data.frame(
+    stratum = c("A", "B", "C"),
+    N = c(200, 2000, 2000),
+    N_1 = c(10, 100, 100),
+    cost_1 = 100,
+    cost_2 = 10,
+    resp_rate = c(0.8, 1, 1),
+    take_2 = c(20, 15, 15)
+  )
+  sd <- list(y1 = c(1000, 1e-4, 1e-4), y2 = c(1e-4, 50, 5))
+  ms <- rbind(
+    data.frame(stratum = fr$stratum, name = "y1", sd = sd$y1, mean = 100),
+    data.frame(stratum = fr$stratum, name = "y2", sd = sd$y2, mean = 100)
+  )
+  ms$icc_1 <- 0.05
+  fit <- n_alloc_joint(
+    fr,
+    ms,
+    budget = 8000,
+    objective = c("y1", "y2"),
+    objective_rule = "worst"
+  )
+  W <- fr$N / sum(fr$N)
+  relvar <- function(n1, s) {
+    n <- n1 * fr$take_2 * fr$resp_rate
+    v <- W^2 *
+      s^2 /
+      n *
+      (1 + (fr$take_2 * fr$resp_rate - 1) * 0.05) *
+      (1 - n / fr$N)
+    sum(v) / 100^2
+  }
+  for (d in list(c(10, 16, 4), c(10, 18, 2))) {
+    expect_equal(
+      prec_alloc_joint(fit, n = d * fr$take_2)$objective$.relvar,
+      c(relvar(d, sd$y1), relvar(d, sd$y2)),
+      tolerance = 1e-12
+    )
+  }
+
+  g <- expand.grid(a = 1:10, b = 1:30, c = 1:30)
+  g <- g[300 * g$a + 250 * (g$b + g$c) <= 8000, ]
+  v1 <- apply(g, 1L, relvar, s = sd$y1)
+  v2 <- apply(g, 1L, relvar, s = sd$y2)
+  worst <- pmax(v1, v2)
+  near <- worst <= min(worst) * (1 + 1e-9)
+  got <- prec_alloc_joint(fit, n = fit$detail$n_int)$objective$.relvar
+  expect_lte(max(got), min(worst) * (1 + 1e-9))
+  expect_equal(sum(got), min((v1 + v2)[near]), tolerance = 1e-9)
+  expect_equal(fit$optimization$budget_residual, 0, tolerance = 1e-6)
 })

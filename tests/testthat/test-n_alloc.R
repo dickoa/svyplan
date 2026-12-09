@@ -195,8 +195,7 @@ test_that("n_alloc: print output", {
   )
   res <- n_alloc(frame, n = 600)
   out <- capture.output(print(res))
-  expect_true(any(grepl("Stratum allocation", out)))
-  expect_true(any(grepl("neyman", out)))
+  expect_identical(out[1L], "Stratified allocation (Neyman, 3 strata)")
 })
 
 test_that("n_alloc: format output", {
@@ -1623,7 +1622,7 @@ test_that("min_n_stratum takes one floor per stratum, as a vector or column", {
   expect_equal(over$detail$n, plain$detail$n)
 
   expect_equal(predict(vec, data.frame(n = 200))$n, 200)
-  expect_output(print(vec), "min_n_stratum per stratum")
+  expect_output(print(vec), "min_n_stratum = per stratum")
 })
 
 test_that("per-stratum floors are validated", {
@@ -1782,7 +1781,7 @@ test_that("a one-stratum NA floor means no floor, classic and joint", {
   one <- data.frame(stratum = "A", N = 1000, min_n_stratum = NA_real_)
   classic <- n_alloc(one, n = 100, alloc = "proportional")
   expect_equal(classic$detail$n, 100)
-  expect_output(print(classic), "continuous design")
+  expect_output(print(classic), "\n  n +100\n")
   m <- data.frame(stratum = "A", name = "p", p = 0.5)
   t <- data.frame(name = "p", cv = 0.1)
   expect_equal(
@@ -1877,7 +1876,7 @@ test_that("every rule and target accepts p alone", {
   )
   prop <- n_alloc(f, n = 600, alloc = "proportional")
   expect_false(is.na(prop$cv))
-  expect_output(print(prop), "cv = ")
+  expect_output(print(prop), "\n  cv +0\\.[0-9]")
 })
 
 test_that("p alone needs more than one unit per stratum at one stage", {
@@ -2036,4 +2035,106 @@ test_that("classic n_alloc(), n_alloc_joint(), and n_multi() accept strict data.
   expect_no_warning(
     expect_equal(n_multi(.strict_df(ind_df))$n, n_multi(ind_df)$n)
   )
+})
+
+## A precision target in any unit
+
+## A margin or standard error was compared with its goal plus an absolute
+## 1e-8. With sd scaled by 1e-9 and the margin with it, every allocation
+## stopped at n = 2, and the whole design was sized apart from it. Oracle
+## (rung 1, invariance): scaling sd and moe by one factor leaves every size
+## unchanged, and at scale 1 the proportional n is the closed-form SRS size.
+test_that("a margin of error sizes the same design in any unit", {
+  base <- data.frame(
+    stratum = c("A", "B"),
+    N = c(50000, 50000),
+    sd = c(1, 3),
+    region = c("N", "S")
+  )
+  cl <- transform(
+    base,
+    N = c(20000, 30000),
+    icc_1 = 0.05,
+    take_2 = 10,
+    cost_1 = 100,
+    cost_2 = 5
+  )
+  free <- transform(cl, N_1 = c(400, 500), take_2 = NULL)
+  size <- function(fr, s, ...) {
+    r <- suppressWarnings(
+      n_alloc(transform(fr, sd = sd * s), moe = 0.1 * s, ...)
+    )
+    c(r$n, r$operational$n, r$detail$n_int)
+  }
+  cases <- list(
+    proportional = list(base, alloc = "proportional"),
+    ceiling = list(
+      base,
+      alloc = "proportional",
+      max_n_stratum = c(A = 2000, B = 900.5)
+    ),
+    domains = list(base, alloc = "neyman", domains = "region"),
+    cluster = list(cl, alloc = "optimal"),
+    cluster_domains = list(cl, alloc = "optimal", domains = "region"),
+    free_take_domains = list(
+      free,
+      alloc = "proportional",
+      domains = "region",
+      fpc = "stage"
+    )
+  )
+  n0 <- (qnorm(0.975) / 0.1)^2 * mean(base$sd^2)
+  expect_equal(
+    size(base, 1, alloc = "proportional")[1],
+    n0 / (1 + n0 / sum(base$N))
+  )
+  checked <- character(0)
+  for (k in names(cases)) {
+    ref <- do.call(size, c(cases[[k]][1], s = 1, cases[[k]][-1]))
+    for (s in 10^seq(-12, 12, by = 3)) {
+      got <- do.call(size, c(cases[[k]][1], s = s, cases[[k]][-1]))
+      expect_equal(got, ref, tolerance = 1e-6, info = paste(k, s))
+    }
+    checked <- c(checked, k)
+  }
+  expect_identical(checked, names(cases))
+
+  ## Targets out of reach, continuously, in whole units under fractional
+  ## ceilings, and in one domain.
+  z <- qnorm(0.975)
+  moe_at <- function(n) z * sqrt(sum(0.25 * base$sd^2 / n * (1 - n / base$N)))
+  between <- (moe_at(c(1000.5, 1000.5)) + moe_at(c(1000, 1000))) / 2
+  short <- list(
+    list(
+      "unattainable under current",
+      0.1,
+      alloc = "neyman",
+      max_n_stratum = c(A = 2000, B = 400)
+    ),
+    list(
+      "in whole units under the stratum ceilings",
+      between,
+      alloc = "proportional",
+      max_n_stratum = c(A = 1000.5, B = 1000.5)
+    ),
+    list(
+      "in domain 'S'",
+      0.1,
+      alloc = "proportional",
+      domains = "region",
+      max_n_stratum = c(A = 2000, B = 400)
+    )
+  )
+  for (k in short) {
+    for (s in c(1, 1e-9)) {
+      expect_error(
+        do.call(
+          n_alloc,
+          c(list(transform(base, sd = sd * s), moe = k[[2]] * s), k[-(1:2)])
+        ),
+        k[[1]],
+        fixed = TRUE
+      )
+    }
+  }
 })

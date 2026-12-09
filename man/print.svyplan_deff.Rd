@@ -91,9 +91,9 @@ transformations return ordinary numeric results.
 }
 \description{
 Display and coercion methods for the composed design effect that
-\code{\link[=design_effect]{design_effect()}} returns. \code{print()} gives the overall value, while
-\code{summary()} gives an ANOVA-style decomposition and the assumptions behind
-each component. The coercion and arithmetic methods let the object stand
+\code{\link[=design_effect]{design_effect()}} returns. \code{print()} gives the overall value, its
+components when there are several, and its basis, while \code{summary()} gives
+the decomposition as a table and the assumptions behind each component. The coercion and arithmetic methods let the object stand
 in for the overall value wherever a plain number is expected.
 }
 \details{

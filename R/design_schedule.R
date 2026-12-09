@@ -930,13 +930,14 @@ design_schedule <- function(
   out
 }
 
-#' Periods where every stage of a life is held exactly once
+#' Periods where every interview stage of a life is held exactly once
 #'
 #' That is equilibrium in the sense of Lynn (2012): one panel at each
 #' interview of the life, so response and precision stop changing.
 #' @keywords internal
 #' @noRd
-.schedule_equilibrium <- function(schedule, life_length) {
+.schedule_equilibrium <- function(schedule, w) {
+  life_length <- length(w)
   vapply(
     seq_len(max(schedule$period)),
     function(period) {
@@ -950,7 +951,8 @@ design_schedule <- function(
         by_stage <- tapply(at$relative_take, at$.cstage, sum)
         totals[as.integer(names(by_stage))] <- as.numeric(by_stage)
       }
-      isTRUE(all.equal(totals, rep(1, life_length), tolerance = 1e-12))
+      on <- w > 0
+      isTRUE(all.equal(totals[on], rep(1, sum(on)), tolerance = 1e-12))
     },
     logical(1L)
   )
@@ -971,7 +973,7 @@ design_schedule <- function(
   catalog <- .schedule_panel_catalog(plan, start, w, horizon, policy, retain)
   grid <- .schedule_dense_grid(catalog, horizon, w)
   tail <- .schedule_tail(catalog, horizon, policy, w)
-  equilibrium <- .schedule_equilibrium(grid, length(w))
+  equilibrium <- .schedule_equilibrium(grid, w)
   grid$equilibrium <- equilibrium[grid$period]
   grid <- grid[.schedule_columns()]
   if (subrounds == 1L) {
@@ -1723,125 +1725,8 @@ NULL
 #' @export
 print.svyplan_schedule <- function(x, ...) {
   .check_unused_dots(...)
-  cat(sprintf(
-    "Longitudinal design schedule (%s start, %s)\n",
-    x$start,
-    x$horizon_policy
-  ))
-  cat(.fmt_schedule_life(x))
-  cat(.fmt_schedule_psu(x))
-  cat(sprintf(
-    "rounding: %s at %s level\n",
-    x$rounding$rule,
-    gsub("_", " ", x$rounding$level, fixed = TRUE)
-  ))
-  cat(sprintf("issue: %s\n", .fmt_schedule_issue(x)))
-  cat(.fmt_schedule_tail(x))
-  cat("# summary() for the period-by-period profile and the overlap\n")
+  cat(.lines_schedule(x), sep = "\n")
   invisible(x)
-}
-
-#' The life, the window, and the period the interview mix settles
-#' @keywords internal
-#' @noRd
-.fmt_schedule_life <- function(x) {
-  settled <- if (is.na(x$equilibrium_from)) {
-    "equilibrium not reached in the window"
-  } else {
-    sprintf("equilibrium from period %d", x$equilibrium_from)
-  }
-  paste0(
-    sprintf(
-      "life: %d periods, %s in sample each period\n",
-      x$life_length,
-      format(sum(x$life_spec))
-    ),
-    .fmt_schedule_rotation(x),
-    sprintf("horizon: %d periods, %s\n", x$horizon, settled),
-    if (x$subrounds > 1L) sprintf("subrounds: %d per period\n", x$subrounds)
-  )
-}
-
-#' The PSU take and the PSU stay, where either was declared
-#' @keywords internal
-#' @noRd
-.fmt_schedule_psu <- function(x) {
-  paste0(
-    if (!is.na(x$take)) {
-      sprintf("take: %s units per PSU per cohort\n", format(x$take))
-    },
-    if (x$retain_psus) {
-      "PSUs: retained through the horizon, a new cohort at each return\n"
-    }
-  )
-}
-
-#' The rotation of a life with a gap
-#' @keywords internal
-#' @noRd
-.fmt_schedule_rotation <- function(x) {
-  if (all(x$life_spec > 0)) {
-    return("")
-  }
-  sprintf("rotation: %s\n", .fmt_rotation(x$life_spec))
-}
-
-#' The issue profile as the runs it is made of
-#'
-#' A run of zeros is a period with no new cohort, not a gap in the schedule.
-#' @keywords internal
-#' @noRd
-.fmt_schedule_issue <- function(x) {
-  v <- as.vector(tapply(x$issue$operational_issue, x$issue$period, sum))
-  unit <- "period"
-  psu <- if (is.na(x$take)) "" else " PSUs"
-  closed <- if (x$retain_psus) {
-    "no new PSUs from"
-  } else {
-    "no new cohort from"
-  }
-  parts <- sprintf("%s%s at start-up", format(v[[1L]]), psu)
-  if (length(v) > 1L) {
-    runs <- rle(v[-1L])
-    at <- 2L
-    for (j in seq_along(runs$lengths)) {
-      lo <- at
-      hi <- at + runs$lengths[[j]] - 1L
-      at <- hi + 1L
-      parts <- c(
-        parts,
-        if (runs$values[[j]] == 0) {
-          sprintf("%s %s %d", closed, unit, lo)
-        } else {
-          sprintf(
-            "%s%s per %s (%s)",
-            format(runs$values[[j]]),
-            psu,
-            unit,
-            if (lo == hi) {
-              sprintf("%s %d", unit, lo)
-            } else {
-              sprintf("%ss %d-%d", unit, lo, hi)
-            }
-          )
-        }
-      )
-    }
-  }
-  paste(parts, collapse = ", ")
-}
-
-#' @keywords internal
-#' @noRd
-.fmt_schedule_tail <- function(x) {
-  if (nrow(x$tail_commitments) == 0L) {
-    return("tail commitments: none\n")
-  }
-  sprintf(
-    "tail commitments: %d panel-interviews after period %d\n",
-    nrow(x$tail_commitments),
-    x$horizon
-  )
 }
 
 #' Drop the selection columns that carry no distinction
@@ -1882,56 +1767,7 @@ summary.svyplan_schedule <- function(object, ...) {
 #' @export
 print.summary.svyplan_schedule <- function(x, ...) {
   .check_unused_dots(...)
-  s <- x$schedule
-  cat(sprintf(
-    "Analysis of a longitudinal design schedule (%s start, %s)\n\n",
-    s$start,
-    s$horizon_policy
-  ))
-  cat(.fmt_schedule_life(s))
-  cat(.fmt_schedule_psu(s))
-  # From the rounded panels, which ceiling(n_entrants) understates.
-  entrants <- s$selections$panel_issue[[1L]] *
-    .schedule_unit(s$take) *
-    s$subrounds
-  cat(sprintf(
-    "rounding: %s at %s level, %s entrants per period against the plan's %s (+%.1f%%)\n",
-    s$rounding$rule,
-    gsub("_", " ", s$rounding$level, fixed = TRUE),
-    format(entrants),
-    format(signif(s$n_entrants, 4)),
-    100 * (entrants / s$n_entrants - 1)
-  ))
-  cat(sprintf(
-    "entrants: %s per period%s, %s in sample across %d cohorts\n",
-    format(entrants),
-    if (identical(s$entrant_basis, "assured")) " (assured count)" else "",
-    format(entrants * s$n_cohorts),
-    s$n_cohorts
-  ))
-  if (s$life_length > s$n_cohorts) {
-    cat(sprintf(
-      "held: %s across %d cohorts, %d of them out of sample\n",
-      format(entrants * s$life_length),
-      s$life_length,
-      s$life_length - s$n_cohorts
-    ))
-  }
-  cat(sprintf("refreshment: %s\n", s$refreshment))
-
-  cat("\nIssue profile\n")
-  print(x$issue, row.names = FALSE, right = TRUE)
-
-  cat("\nSelections\n")
-  print(.fmt_schedule_selections(x$selections), row.names = FALSE, right = TRUE)
-
-  cat("\nOverlap the rotation produces\n")
-  print(as.data.frame(x$overlap), row.names = FALSE, right = TRUE)
-
-  cat(.fmt_schedule_tail(s))
-  cat(
-    "# $activity for the panel-level schedule, $tail_commitments for the tail\n"
-  )
+  cat(.lines_summary_schedule(x), sep = "\n")
   invisible(x)
 }
 

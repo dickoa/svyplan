@@ -25,7 +25,7 @@
 #'   May be negative, but not zero.
 #'   For `svyplan_n` objects: a sample size result from [n_ratio()].
 #' @param n Sample size to evaluate, gross of nonresponse. The responding
-#'   sample is `n * resp_rate * eligibility_rate`.
+#'   sample is `n * resp_rate * eligibility_rate * eligible_per_unit`.
 #' @param ... Additional arguments passed to methods. Unused arguments are rejected.
 #' @param cv_num Coefficient of variation of the numerator variable,
 #'   strictly positive.
@@ -77,9 +77,10 @@
 #'
 #' @details
 #'
-#' At a gross sample `n`, with `n_net = n * resp_rate * eligibility_rate`,
-#' `n_eff = n_net / deff`, and \eqn{N} the population in scope,
-#' `N * eligibility_rate`,
+#' At a gross sample `n`, with
+#' `n_net = n * resp_rate * eligibility_rate * eligible_per_unit`,
+#' `n_eff = n_net / deff`, and \eqn{N} the eligible population,
+#' `N * eligibility_rate * eligible_per_unit`,
 #'
 #' \deqn{SE(\hat{R}) = |R| \sqrt{L_R (1 - n_{net}/N) / n_{eff}}}{SE(Rhat) = abs(R) * sqrt(L_R * (1 - n_net/N) / n_eff)}
 #'

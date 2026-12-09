@@ -193,10 +193,10 @@ test_that("a response rate the panel does not use is reported, once named", {
   # it. print() does not: the plan itself is correct.
   sm <- capture.output(print(summary(plan)))
   expect_true(any(grepl(
-    "^target: response 0.5 removed, requirement [0-9]+ responding$",
+    "^  target +response 0.5 removed, requirement [0-9]+ responding$",
     sm
   )))
-  expect_false(any(grepl("^target:", capture.output(print(plan)))))
+  expect_false(any(grepl("^  target ", capture.output(print(plan)))))
 })
 
 test_that("a target's eligibility rate is named apart from its response", {
@@ -213,7 +213,7 @@ test_that("a target's eligibility rate is named apart from its response", {
   )
   sm <- capture.output(print(summary(plan)))
   expect_true(any(grepl(
-    "^target: response 0.8 times eligibility 0.5 \\(0.4\\) removed",
+    "^  target +response 0.8 times eligibility 0.5 \\(0.4\\) removed",
     sm
   )))
   expect_no_warning(n_panel(
@@ -757,11 +757,11 @@ test_that("a level that rounds towards 1 prints as itself", {
     assurance = 0.999
   )
   out <- capture.output(print(plan))
-  expect_true(any(grepl("assured (0.999)", out, fixed = TRUE)))
-  expect_false(any(grepl("assured (1.00)", out, fixed = TRUE)))
+  expect_true(any(grepl("^  assurance +0.999: ", out)))
+  expect_false(any(grepl("assurance +1: ", out)))
   # An ordinary level is unchanged.
   expect_true(any(grepl(
-    "assured (0.95)",
+    "assurance             0.95: ",
     capture.output(print(n_panel(
       prec_mean(var = 100, n = 100),
       retention = 0.9,
@@ -837,9 +837,15 @@ test_that("print leads with the recruitment and what it holds", {
   )
   out <- capture.output(print(plan))
   expect_match(out[1L], "fixed, 5-wave life")
-  expect_match(out[2L], "^issued: 1816 -> 1000 responding at wave 5$")
-  expect_true(any(grepl("assured \\(0.95\\)", out)))
-  expect_length(grep("^ *[1-5] ", out), 5L)
+  expect_identical(
+    out[2:3],
+    c(
+      "  issued                1816",
+      "  expected respondents  1000 at wave 5"
+    )
+  )
+  expect_true(any(grepl("^  assurance +0.95: ", out)))
+  expect_length(grep("^ +[1-5] ", out), 5L)
 })
 
 test_that("print carries the answer and nothing that is derived from it", {
@@ -854,17 +860,16 @@ test_that("print carries the answer and nothing that is derived from it", {
     start = "immediate"
   )
   out <- capture.output(print(plan))
-  # Two blank lines set the wave table off from the header and the pointer.
-  expect_length(out, 12L)
+  expect_length(out, 14L)
   expect_false(any(grepl("loss at wave 1", out, fixed = TRUE)))
-  expect_false(any(grepl("in sample:", out, fixed = TRUE)))
-  expect_false(any(grepl("start-up (immediate)", out, fixed = TRUE)))
+  expect_false(any(grepl("in sample", out, fixed = TRUE)))
+  expect_false(any(grepl("By period", out, fixed = TRUE)))
   # The brief table drops the cumulative rate and the cv it implies.
-  expect_match(out[5L], "^ wave retention n_resp se +moe *$")
   expect_identical(
-    out[length(out)],
-    "# summary() for the start-up, the loss and per-wave cv"
+    out[which(out == "Waves alive at one period") + 1L],
+    "wave  retention  n_resp      se    moe"
   )
+  expect_false(any(grepl("summary()", out, fixed = TRUE)))
 })
 
 test_that("print names the entrants and summary the standing sample", {
@@ -875,14 +880,18 @@ test_that("print names the entrants and summary the standing sample", {
     design = "rotating"
   )
   out <- capture.output(print(rot))
+  expect_identical(out[2L], "  entrants              322 per period")
   expect_match(
-    out[2L],
-    "^entrants: 322 per period -> .* pooled over 5 cohorts$"
+    out[3L],
+    "^  expected respondents  [0-9]+ pooled over 5 cohorts$"
   )
   sm <- capture.output(print(summary(rot)))
-  expect_true(any(grepl("^in sample: 1610 across 5 live cohorts$", sm)))
+  expect_true(any(grepl("^  units in sample +1610 across 5 live cohorts$", sm)))
   expect_true(any(grepl("Waves alive at one period", sm, fixed = TRUE)))
-  expect_true(any(grepl("61% of the loss at wave 1", sm, fixed = TRUE)))
+  expect_true(any(grepl(
+    "^  loss at wave 1 +61% of the loss over the life$",
+    sm
+  )))
 })
 
 test_that("summary carries the start-up and the cohort composition", {
@@ -923,10 +932,6 @@ test_that("summary counts agree with the counts print shows", {
     expect_identical(sm$recruit, ceiling(as.double(plan)))
     brief <- svyplan:::.panel_waves_table(plan, brief = TRUE)
     expect_identical(sm$waves[names(brief)], brief)
-    expect_identical(
-      svyplan:::.fmt_panel_columns(brief),
-      svyplan:::.fmt_panel_waves(plan, brief = TRUE)
-    )
   }
   # The expected cases sit on that same path, not on the continuous one, and
   # only a proportion has them at all.
@@ -952,7 +957,10 @@ test_that("a recruitment short of the target says so", {
   out <- capture.output(print(
     prec_panel(1500, lfs_target, retention = lfs_ret, resp_rate = lfs_rr)
   ))
-  expect_match(out[2L], "short of the 1000 the target needs")
+  expect_match(
+    paste(out, collapse = " "),
+    "  expected respondents  [0-9]+ at wave 5, +short of the 1000 the target needs"
+  )
 })
 
 test_that("the coercions return the recruitment, not the analysis sample", {
@@ -1510,16 +1518,15 @@ test_that("print names a rotation with a gap, and summary the units held", {
   )
   out <- capture.output(print(gap))
   expect_true(any(grepl(
-    "life: 6 periods (2 in, 2 out, 2 in)",
+    "  life                  6 periods (2 in, 2 out, 2 in)",
     out,
     fixed = TRUE
   )))
-  expect_false(any(grepl("life:", capture.output(print(plain)))))
+  expect_false(any(grepl("^  life ", capture.output(print(plain)))))
   s <- capture.output(print(summary(gap)))
   expect_true(any(grepl(
-    "held: 2388 across 6 cohorts, 2 of them out of sample",
-    s,
-    fixed = TRUE
+    "^  held +2388 across 6 cohorts, 2 of them out of",
+    s
   )))
   expect_false(any(grepl("held:", capture.output(print(summary(plain))))))
 })
@@ -1609,9 +1616,11 @@ test_that("print() shows the precision of the whole-unit recruitment", {
   )
   expect_equal(plan$se, sqrt(1 / 2.1))
   out <- capture.output(print(plan))
-  expect_true(any(grepl("^entrants: 2 per period -> 4 responding", out)))
-  expect_true(any(grepl("^mean: se = 0.5, moe = 0.98", out)))
-  expect_true(any(grepl("^ 1 +2 +0.7071", out)))
+  expect_true(any(grepl("^  entrants +2 per period$", out)))
+  expect_true(any(grepl("^  expected respondents +4 pooled", out)))
+  expect_true(any(grepl("^  se +0.5$", out)))
+  expect_true(any(grepl("^  moe +0.98 at 95%$", out)))
+  expect_true(any(grepl("^ +1 +2 +0.7071", out)))
   # a whole recruitment prints the plan itself
   whole <- prec_panel(
     3,
@@ -1621,7 +1630,7 @@ test_that("print() shows the precision of the whole-unit recruitment", {
     rotation = "2"
   )
   expect_true(any(grepl(
-    sprintf("se = %.4g", whole$se),
+    sprintf("^  se +%s$", .fmt_sig(whole$se)),
     capture.output(print(whole))
   )))
 })
@@ -1637,8 +1646,9 @@ test_that("summary() reports the complete histories of a rotating plan", {
   expect_equal(plan$n_entrants * plan$waves$q[4], 211.9802, tolerance = 1e-6)
   out <- capture.output(print(summary(plan)))
   expect_true(any(grepl(
-    "^complete histories: 212 per period, the cohort at wave 4 with all 4 responses$",
-    out
+    "complete histories 212 per period, the cohort at wave 4 with all 4 responses",
+    gsub(" +", " ", paste(out, collapse = " ")),
+    fixed = TRUE
   )))
   fixed <- n_panel(prec_mean(var = 1, n = 100), retention = 0.9)
   expect_false(any(grepl(
@@ -1658,22 +1668,21 @@ test_that("a whole design beyond the frame prints the continuous one throughout"
     "102 units in sample against a population of 101"
   )
   out <- capture.output(print(summary(plan)))
-  expect_true(any(grepl("^entrants: 33.33 per period -> 100 responding", out)))
-  expect_true(any(grepl(
-    "^whole units: 34 per period hold 102, above N = 101, so these are continuous$",
-    out
-  )))
-  expect_true(any(grepl("^in sample: 100 across 3 live cohorts$", out)))
-  expect_true(any(grepl("^ 1 +1 +33 +1.418", out)))
-  expect_true(any(grepl("^ 3 +33 +100 +100 +0.0995", out)))
-  expect_false(any(grepl("102 responding|^ 1 +34 ", out)))
+  expect_true(any(grepl("^  entrants +33.33 per period$", out)))
+  expect_true(any(grepl("^  expected respondents +100 pooled", out)))
+  expect_true(any(grepl("^  whole units +34 per period hold 102,$", out)))
+  expect_true(any(grepl("^ +above N = 101, so these are continuous$", out)))
+  expect_true(any(grepl("^  units in sample +100 across 3 live cohorts$", out)))
+  expect_true(any(grepl("^ +1 +1 +33 +1.418", out)))
+  expect_true(any(grepl("^ +3 +33 +100 +100 +0.0995", out)))
+  expect_false(any(grepl("102 pooled|^ +1 +34 ", out)))
   # a plan whose whole units fit carries no status line
   fits <- n_panel(
     prec_mean(var = 100, n = 90, N = 101),
     retention = c(1, 1),
     design = "rotating"
   )
-  expect_false(any(grepl("^whole units:", capture.output(print(fits)))))
+  expect_false(any(grepl("^  whole units", capture.output(print(fits)))))
 })
 
 ## Assurance and a yield per sampled unit
@@ -1723,14 +1732,18 @@ test_that("the eligibility rate route carries the Bernoulli yield", {
   expect_equal(p$n_assured, smallest)
 })
 
+panel_yield <- function(x) {
+  paste(.panel_yield_row(x)[[1L]], collapse = ", ")
+}
+
 test_that("a panel with a yield per unit names its eligible count", {
   tgt <- prec_prop(n = 200, p = 0.5, eligible_per_unit = 0.5)
   p <- n_panel(tgt, retention = c(0.8, 0.9))
   expect_equal(p$n_target, 200)
   expect_equal(p$se, tgt$se)
   expect_match(
-    .fmt_panel_headline(p),
-    "200 responding (100 eligible) at wave 3",
+    panel_yield(p),
+    "200 (100 eligible) at wave 3",
     fixed = TRUE
   )
   out <- capture.output(summary(p))
@@ -1742,12 +1755,12 @@ test_that("a panel with a yield per unit names its eligible count", {
   )
   shown <- .panel_shown(r)$head
   expect_match(
-    .fmt_panel_headline(r),
-    sprintf("(%d eligible), pooled", round(shown * 1.8)),
+    panel_yield(r),
+    sprintf("(%d eligible) pooled", round(shown * 1.8)),
     fixed = TRUE
   )
   plain <- n_panel(prec_prop(n = 200, p = 0.5), retention = c(0.8, 0.9))
-  expect_no_match(.fmt_panel_headline(plain), "eligible")
+  expect_no_match(panel_yield(plain), "eligible")
 })
 
 ## The headline shortfall is read on the unrounded counts
@@ -1755,22 +1768,22 @@ test_that("a panel with a yield per unit names its eligible count", {
 test_that("a plan that meets its target is never printed short", {
   a <- n_panel(prec_mean(var = 100, mu = 50, n = 100.1), retention = 0.7)
   expect_equal(.panel_shown(a)$head, a$n_target)
-  expect_no_match(.fmt_panel_headline(a), "short of")
+  expect_no_match(panel_yield(a), "short of")
   b <- n_panel(
     n_mean(var = 100, moe = 1.958),
     retention = 0.75,
     resp_rate = 0.935
   )
   expect_gte(.panel_shown(b)$head, b$n_target)
-  expect_no_match(.fmt_panel_headline(b), "short of")
+  expect_no_match(panel_yield(b), "short of")
 })
 
 test_that("a plan below its target is printed short with distinct figures", {
   tgt <- prec_mean(var = 100, mu = 50, n = 100.1)
   low <- prec_panel(tgt, n_recruit = 100, retention = 1)
   expect_match(
-    .fmt_panel_headline(low),
-    "100 responding at wave 2, short of the 101 the target needs",
+    panel_yield(low),
+    "100 at wave 2, short of the 101 the target needs",
     fixed = TRUE
   )
   # 503 * 0.2 = 100.6 against 100.8: both round to 101, so one decimal.
@@ -1780,8 +1793,8 @@ test_that("a plan below its target is printed short with distinct figures", {
     retention = 0.2
   )
   expect_match(
-    .fmt_panel_headline(near),
-    "100.6 responding at wave 2, short of the 100.8 the target needs",
+    panel_yield(near),
+    "100.6 at wave 2, short of the 100.8 the target needs",
     fixed = TRUE
   )
   # 504 * 0.2 = 100.8 against 100.81: two decimals tell them apart.
@@ -1791,12 +1804,12 @@ test_that("a plan below its target is printed short with distinct figures", {
     retention = 0.2
   )
   expect_match(
-    .fmt_panel_headline(close),
-    "100.80 responding at wave 2, short of the 100.81 the target needs",
+    panel_yield(close),
+    "100.80 at wave 2, short of the 100.81 the target needs",
     fixed = TRUE
   )
   exact <- prec_panel(tgt, n_recruit = 1001, retention = 0.1)
-  expect_no_match(.fmt_panel_headline(exact), "short of")
+  expect_no_match(panel_yield(exact), "short of")
 })
 
 ## Panel eligibility above the target's

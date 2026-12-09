@@ -7,6 +7,7 @@
 #include <Rinternals.h>
 #include <math.h>
 #include <stdint.h>
+#include "aligned_alloc.h"
 
 static inline long double marg_gain(long double A, int64_t n) {
   return A / ((long double) n * (long double) (n + 1));
@@ -53,7 +54,7 @@ static int64_t n_at_threshold(long double A, int64_t lo, int64_t hi,
 }
 
 static long double next_mid(long double t_lo, long double t_hi) {
-  if (t_hi / t_lo > 2.0L) {
+  if (t_lo > 0.0L && t_hi / t_lo > 2.0L) {
     return expl(0.5L * (logl(t_lo) + logl(t_hi)));
   }
   return 0.5L * (t_lo + t_hi);
@@ -202,7 +203,7 @@ SEXP C_whole_inverse(SEXP A_s, SEXP lo_s, SEXP hi_s, SEXP total_s) {
     int64_t rem = target_pos - placed;
     if (rem > 0) {
       int *heap_idx = (int *) R_alloc((size_t) H, sizeof(int));
-      long double *heap_gain = (long double *) R_alloc((size_t) H, sizeof(long double));
+      long double *heap_gain = aligned_alloc_r((size_t) H, sizeof(long double), _Alignof(long double));
       int hsize = 0;
       for (int h = 0; h < H; h++) {
         if (pA[h] > 0.0 && n[h] < hi[h]) {

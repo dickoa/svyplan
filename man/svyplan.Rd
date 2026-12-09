@@ -37,7 +37,7 @@ The profile stores design parameters that are shared across multiple
 functions. Each default fills in only arguments not explicitly provided
 by the caller. Explicit arguments always take precedence:
 
-\if{html}{\out{<div class="sourceCode">}}\preformatted{plan <- svyplan(deff = 1.8, resp_rate = 0.85)
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{plan <- svyplan(deff = 1.8, resp_rate = 0.85)
 n_prop(p = 0.3, moe = 0.05, plan = plan)           # uses plan defaults
 n_prop(p = 0.3, moe = 0.05, plan = plan, deff = 2)  # deff = 2 wins
 }\if{html}{\out{</div>}}
@@ -47,7 +47,11 @@ Defaults fill the called function's arguments. The indicator tables of
 some inputs as columns, and there a default fills a column the table
 lacks while a column the table has wins: \code{alpha}, \code{N}, \code{deff} and \code{df}
 for \code{\link[=n_multi]{n_multi()}} and \code{\link[=prec_multi]{prec_multi()}}, and \code{alpha}, \code{df} and \code{prop_method}
-for a cluster table. A default outside a function's model is ignored,
+for a cluster table. The columns of an allocation frame win the same
+way, and a \code{deff} or rate default fills only the rows where its column
+is \code{NA}. A default is also unused beside its alternative in the call,
+\code{cor_decay} for \code{overlap_cor} or \code{n} for \code{ratio}. A default outside a
+function's model is ignored,
 such as \code{deff} for a cluster table, whose clustering comes from \code{icc}.
 Three defaults stop a function that has no single place for them.
 \code{\link[=n_twophase]{n_twophase()}} and \code{\link[=prec_twophase]{prec_twophase()}} take a design effect per phase

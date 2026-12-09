@@ -6,6 +6,14 @@
 \alias{plot.svyplan_power}
 \alias{plot.svyplan_n}
 \alias{plot.svyplan_alloc}
+\alias{plot.svyplan_cluster}
+\alias{plot.svyplan_prec}
+\alias{plot.svyplan_twophase}
+\alias{plot.svyplan_varcomp}
+\alias{plot.svyplan_deff}
+\alias{plot.svyplan_df}
+\alias{plot.svyplan_panel}
+\alias{plot.svyplan_schedule}
 \alias{plot.svyplan_alloc_joint}
 \title{Plot svyplan objects}
 \usage{
@@ -16,6 +24,22 @@
 \method{plot}{svyplan_n}(x, ...)
 
 \method{plot}{svyplan_alloc}(x, ...)
+
+\method{plot}{svyplan_cluster}(x, ...)
+
+\method{plot}{svyplan_prec}(x, ...)
+
+\method{plot}{svyplan_twophase}(x, ...)
+
+\method{plot}{svyplan_varcomp}(x, ...)
+
+\method{plot}{svyplan_deff}(x, ...)
+
+\method{plot}{svyplan_df}(x, ...)
+
+\method{plot}{svyplan_panel}(x, ...)
+
+\method{plot}{svyplan_schedule}(x, ...)
 
 \method{plot}{svyplan_alloc_joint}(x, npoints = 25L, newdata = NULL, ...)
 }
@@ -63,9 +87,8 @@ The curve is the same one \code{\link[=predict]{predict()}} returns as a table, 
 numbers there. Its shape is the point, since the objective falls as
 \code{1 / cost}, so the marginal return on budget flattens, and the plot
 shows where. A fit with a \code{psu} register draws its field designs, their
-cost and objective, as its grid reports them. Other allocation and sample
-size results have no frontier to draw and produce an error naming what is
-plottable.
+cost and objective, as its grid reports them. Other results have nothing to
+draw and produce an error naming what is plottable.
 }
 \examples{
 # Sampling fraction per stratum

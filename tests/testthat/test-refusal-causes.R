@@ -108,7 +108,7 @@ test_that("each refusal names the argument the caller gave", {
     data.frame(stratum = c("A", "B"), name = "y", mean = 50, sd = c(10, 12)),
     targets = data.frame(name = "y", cv = 0.05)
   )
-  expect_error(confint(joint), "back with prec_alloc_joint\\(\\)")
+  expect_error(confint(joint), "summary\\(x\\)\\$constraints")
   expect_error(design_rotation("Inf"), "'Inf' is not a rotation spec")
   vc <- varcomp(
     y ~ g,

@@ -1000,6 +1000,7 @@
     # The continuous solve saw the budget less the certainty visits, or a
     # larger one when the targets needed it.
     fit$params$budget <- x$budget
+    fit$params$cheapest_cost <- x$plan$cheapest
     fit$optimization$budget <- x$budget
     fit$optimization$budget_residual <- x$budget - fit$params$achieved$cost
   }
@@ -1318,7 +1319,7 @@
       call. = FALSE
     )
   }
-  n_h <- as.numeric(n)
+  n_h <- as.numeric(.align_stratum_vector(n, stratum, "n"))
   cutoff <- .psu_cutoff(certainty_cutoff, frame)
   zone_m <- .psu_zone_m(n_psu_per_zone)
   zone_key <- .psu_zone_key(psu, zone_m)

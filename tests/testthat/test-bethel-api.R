@@ -89,9 +89,12 @@ test_that("joint allocation print and predict methods are deliberate", {
   z <- .bethel_fixture()
   fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
   output <- capture.output(print(fit))
-  expect_true(any(grepl("Joint constrained allocation", output)))
-  expect_true(any(grepl("continuous optimum", output)))
-  expect_true(any(grepl("field design", output)))
+  expect_match(output[1L], "^Joint allocation \\(Bethel, ")
+  expect_identical(
+    grep("continuous", output, value = TRUE),
+    "Binding in the continuous solve"
+  )
+  expect_true(any(grepl("^  n +[0-9]+$", output)))
   expect_error(
     predict(fit, data.frame(cv = 0.1)),
     "unknown parameter"
@@ -123,7 +126,7 @@ test_that("adopted allocations report planning-bound violations", {
   expect_true(any(!assessed$bounds$.pass))
   expect_true(all(assessed$bounds$.lower_violation))
   expect_true(any(grepl(
-    "allocation bounds: 4 violated",
+    "  bounds   4 violated",
     capture.output(print(assessed)),
     fixed = TRUE
   )))

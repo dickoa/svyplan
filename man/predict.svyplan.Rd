@@ -58,9 +58,12 @@ columns. The result columns depend on the object type:
 \item \code{svyplan_alloc_joint} from \code{\link[=n_alloc_joint]{n_alloc_joint()}}: the design and cost
 columns described under Details
 \item \code{svyplan_multi}: \code{n} and \code{binding}, the name of the binding indicator
-\item \code{svyplan_cluster}: stage counts (\code{stage_1}, \code{stage_2}, ..., or custom stage names), \code{total_n}, \code{cv}, \code{cost}
+\item \code{svyplan_cluster}: stage counts (\code{stage_1}, \code{stage_2}, ..., or custom
+stage names), \code{total_n}, \code{cv}, \code{cost}, \code{.status} and \code{.nodes}. With
+several indicators, \code{binding} names the binding indicator in place of
+\code{cv}
 \item \code{svyplan_twophase}: \code{n_phase1_int}, \code{n_phase2_int}, \code{cost_int}, \code{cv_int},
-\code{status}, and list column \code{n_int}. It adds \code{assured_phase1},
+\code{.status}, and list column \code{n_int}. It adds \code{assured_phase1},
 \code{assured_phase2},
 \code{assured_cost}, \code{assured_feasible}, and \code{assured_in_budget} when
 \code{assurance} is active or varied, and \code{screening_phase1_min},
@@ -111,11 +114,12 @@ estimand. Sweeping \code{overlap} and \code{overlap_cor}
 is what prices a rotation against a fresh sample each round.
 \item \strong{\code{n_pooled}}: \code{moe}, \code{rmoe}, \code{cv}, \code{alpha}, \code{N}, \code{deff}, \code{resp_rate},
 \code{eligibility_rate}, \code{eligible_per_unit}, \code{df}, \code{mu} on the mean scale, \code{r}, \code{cv_num},
-\code{cv_den} and \code{component_cor} on the ratio scale, and \code{occasions} only where
-the overlap and correlation are flat across lags, a shaped profile being
+\code{cv_den} and \code{component_cor} on the ratio scale. Where the overlap is
+the same at every lag, also \code{overlap}. Where the correlation is, also
+\code{overlap_cor}. Where both are, also \code{occasions}, a shaped profile being
 a statement about a horizon that changing the horizon would contradict.
-The lag profiles themselves cannot be varied, a grid row having nowhere
-to hold a vector. \code{cor_decay} can, being one number that replaces the
+A shaped profile cannot be varied, a grid row having nowhere to hold a
+vector. \code{cor_decay} can, being one number that replaces the
 correlation profile, whatever the overlap's shape.
 \item \strong{\code{n_multi}}: \code{target_mult} (multiplier on all \code{cv}, \code{moe}, \code{rmoe}
 targets), \code{deff}, \code{resp_rate}, \code{eligibility_rate}, \code{eligible_per_unit},
@@ -148,13 +152,13 @@ constrained allocation varies other controls, described below.
 \code{fixed_cost}, \code{cost_mult} for both phases' variable costs,
 \code{resp_rate}, \code{eligibility_rate}, \code{phase1_deff}, \code{min_n_stratum},
 \code{max_n_stratum}, \code{share}, \code{assurance}, and \code{screening_assurance}.
-Use list columns to supply a vector of shares or bounds per scenario.
-Pass \code{NA_real_} to clear a fixed \code{n_phase1}, \code{assurance}, or
+Use list columns to supply a vector of shares or bounds per scenario,
+named by stratum or in frame order. Pass \code{NA_real_} to clear a fixed \code{n_phase1}, \code{assurance}, or
 \code{screening_assurance} for a row. Observed classified counts, when present,
 remain fixed, so \code{n_phase1} cannot be cleared on such a fit.
 \item \strong{\code{power_did}}: \code{effect}, \code{n}, \code{power}, \code{alpha}, \code{N}, \code{deff},
 \code{resp_rate}, \code{eligibility_rate}, \code{eligible_per_unit}, \code{alternative},
-\code{overlap}, \code{overlap_cor}, \code{ratio} (excluding the solved-for parameter).
+\code{overlap}, \code{overlap_cor} (excluding the solved-for parameter).
 \item \strong{\code{prec_prop}}: \code{p}, \code{n}, \code{alpha}, \code{N}, \code{deff}, \code{resp_rate},
 \code{eligibility_rate}, \code{eligible_per_unit}, \code{df}. A result that solved for
 \code{p} varies the target it solved from, \code{cv} or \code{rmoe}, in place of \code{p}.
@@ -225,8 +229,8 @@ precision at the continuous and whole designs.
 The result reports the continuous \code{n} and \code{cost}, the operational \code{n_int}
 and \code{cost_int}, \code{.status} and \code{.feasible}. A multistage fit adds the PSU counts
 \code{n_1} and \code{n_1_int}, and budget mode adds \code{objective_value}, its
-equivalent \code{cv}, the field design's \code{objective_value_int}, and whether
-the budget binds. Under \code{objective_rule = "worst"}, \code{cv} is the largest
+equivalent \code{cv}, the field design's \code{objective_value_int}, and
+\code{.binding}, whether the budget binds. Under \code{objective_rule = "worst"}, \code{cv} is the largest
 component CV when every priority is 1, and otherwise the largest
 \code{sqrt(priority)} times a component CV. A fit with \code{min_n_domain} keeps
 its floors in every scenario. \code{.status} reads \code{"optimal"}, \code{"gap"} or

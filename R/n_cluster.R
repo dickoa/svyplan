@@ -972,7 +972,13 @@ n_cluster.svyplan_prec <- function(x, ..., cv = NULL, budget = NULL) {
             "'%s' must be constant within %s",
             pop_cols[s],
             if (length(domain_cols) > 0L) {
-              sprintf("each domain, and varies in domain %s", sQuote(k))
+              sprintf(
+                "each domain, and varies in domain '%s'",
+                .summary_domain_label(
+                  indicators[rows[1L], , drop = FALSE],
+                  domain_cols
+                )
+              )
             } else {
               "the table, which has no domains"
             }

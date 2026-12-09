@@ -380,7 +380,7 @@ test_that("a small but positive df is reported, never warned about", {
   alloc <- n_alloc(frame, n = 300)
   expect_silent(d <- design_df(alloc))
   expect_lt(as.double(d), 20)
-  expect_match(paste(capture.output(print(d)), collapse = " "), "df = ")
+  expect_match(capture.output(print(d))[2], "^  df  [0-9]+ \\(")
 })
 
 ## T4. The object behaves as the number it is
@@ -447,13 +447,12 @@ test_that("summary replaces the meaningless scalar numeric summary", {
   expect_match(s$basis, "PSUs minus contributing strata")
 
   out <- capture.output(expect_invisible(print(s)))
-  expect_match(out[1L], "Analysis of design degrees of freedom")
-  expect_true(any(grepl("Overall", out, fixed = TRUE)))
-  expect_true(any(grepl("Counted stage: PSU", out, fixed = TRUE)))
+  expect_match(out[1L], "Design degrees of freedom summary")
+  expect_true(any(grepl("^overall +300 +20 +280$", out)))
+  expect_true(any(grepl("^  stage +PSU$", out)))
   expect_true(any(grepl(
-    "Per-stratum counts were not supplied",
-    out,
-    fixed = TRUE
+    "^  note +per-stratum counts were not supplied$",
+    out
   )))
   expect_false(any(grepl("Min.", out, fixed = TRUE)))
   expect_error(summary(d, digits = 2), "unused argument")
@@ -470,11 +469,12 @@ test_that("summary prints additive strata and separate domain detail", {
   expect_equal(sum(s$strata$df), s$df)
 
   out <- capture.output(print(s))
-  expect_true(any(grepl("Stratum", out, fixed = TRUE)))
-  expect_true(any(grepl("Constraints", out, fixed = TRUE)))
-  expect_true(any(grepl("Design df", out, fixed = TRUE)))
-  expect_true(any(grepl("Overall", out, fixed = TRUE)))
-  expect_true(any(grepl("Domain degrees of freedom", out, fixed = TRUE)))
+  expect_true(any(grepl("^stratum +units +constraints +design df$", out)))
+  expect_true(any(grepl(
+    sprintf("^overall .* %g$", s$df),
+    out
+  )))
+  expect_true(any(grepl("^Domains ", out)))
   expect_true(any(grepl("not additive to the overall row", out, fixed = TRUE)))
   expect_true(any(grepl("province", out, fixed = TRUE)))
 })
@@ -490,8 +490,7 @@ test_that("summary distinguishes sampled and counted units for a census", {
   s <- summary(design_df(n_alloc(frame, n = 400)))
   out <- capture.output(print(s))
 
-  expect_true(any(grepl("Sampled", out, fixed = TRUE)))
-  expect_true(any(grepl("Counted", out, fixed = TRUE)))
+  expect_true(any(grepl("^stratum +sampled +counted +constraints", out)))
   expect_true(any(grepl("census", out, fixed = TRUE)))
 })
 
@@ -712,9 +711,9 @@ test_that("per-domain df feeds an indicators table row by row", {
 test_that("the cluster and allocation prints report their design df", {
   alloc <- n_alloc(alloc_cluster_frame(), n = 3000)
   out <- capture.output(print(alloc))
-  expect_true(any(grepl("^design df = ", out)))
+  expect_true(any(grepl("^  design df +", out)))
   expect_true(any(grepl(
-    sprintf("design df = %g", as.double(design_df(alloc))),
+    sprintf("^  design df +%g$", as.double(design_df(alloc))),
     out
   )))
 
@@ -724,7 +723,7 @@ test_that("the cluster and allocation prints report their design df", {
     cv = 0.05,
     unit_relvar = 1
   )
-  expect_true(any(grepl("^design df = ", capture.output(print(plan)))))
+  expect_true(any(grepl("^  design df +[0-9]+$", capture.output(print(plan)))))
 })
 
 test_that("design degrees of freedom cannot be modified in place", {
@@ -784,7 +783,8 @@ test_that("a cluster allocation counts PSUs in each stratum's df", {
 test_that("satterthwaite prints beside its nominal count", {
   fit <- n_alloc(.sat_frame, n = 600, alloc = "proportional")
   out <- capture.output(print(design_df(fit, method = "satterthwaite")))
-  expect_true(any(grepl("Satterthwaite, nominal 597", out, fixed = TRUE)))
+  expect_true(any(grepl("^  df +[0-9.]+ \\(Satterthwaite\\)$", out)))
+  expect_true(any(grepl("^  nominal +597 \\(", out)))
 })
 
 test_that("satterthwaite is refused without one share per stratum", {
@@ -813,8 +813,8 @@ test_that("the summary of a Satterthwaite df names it and its nominal count", {
   s <- summary(d)
   expect_identical(s$method, "satterthwaite")
   expect_equal(s$nominal, 398)
-  expect_output(print(s), "Basis: Satterthwaite")
-  expect_output(print(s), "Variance share")
+  expect_output(print(s), "basis  Satterthwaite")
+  expect_output(print(s), "variance share")
   nominal <- summary(design_df(n_alloc(f, n = 400, alloc = "proportional")))
   expect_output(print(nominal), "counted units minus contributing strata")
 })
@@ -1025,4 +1025,26 @@ test_that("a stratum drawing every PSU is a first-stage census", {
     expect_identical(tab$.status, c("census", "ok"))
     expect_identical(tab$df, c(0, a[2] - 1))
   }
+})
+
+## A single PSU given to prec_cluster() warns as the sizing route does,
+## and a summary of a single-PSU fit does not repeat the fit's warning.
+
+test_that("a given design on a single PSU warns, and its summary stays quiet", {
+  expect_warning(
+    p <- prec_cluster(c(1, 20), icc = 0.05, unit_relvar = 1),
+    "single PSU, so no between-PSU variance can be estimated"
+  )
+  expect_true(is.finite(p$cv))
+  expect_no_warning(prec_cluster(c(2, 20), icc = 0.05, unit_relvar = 1))
+
+  fit <- suppressWarnings(n_cluster(
+    stage_cost = c(5000, 50),
+    icc = 0.05,
+    budget = 9000,
+    unit_relvar = 1
+  ))
+  expect_equal(fit$operational$n[[1L]], 1)
+  expect_no_warning(summary(fit))
+  expect_warning(prec_cluster(fit, n = as.integer(fit)), "single PSU")
 })

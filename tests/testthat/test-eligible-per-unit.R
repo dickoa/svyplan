@@ -248,12 +248,11 @@ test_that("the print counts eligible respondents", {
     eligible_per_unit = 0.41
   )
   out <- capture.output(print(x))
-  expect_match(out[2], "eligible respondents: 2572")
-  expect_match(out[2], "eligible_per_unit = 0.41")
-  expect_match(
-    capture.output(print(prec_prop(x)))[2],
-    "eligible respondents: 2571.429, eligible_per_unit = 0.41"
-  )
+  expect_true("  eligible respondents  2571.6" %in% out)
+  expect_true(any(grepl("eligible_per_unit = 0.41", out, fixed = TRUE)))
+  out <- capture.output(print(prec_prop(x)))
+  expect_true("  eligible respondents  2571.4" %in% out)
+  expect_true(any(grepl("eligible_per_unit = 0.41", out, fixed = TRUE)))
   expect_false(any(grepl(
     "eligible",
     capture.output(print(n_prop(p = 0.3, moe = 0.05)))
@@ -668,11 +667,13 @@ test_that("the cluster print counts eligible respondents", {
     unit_relvar = 1
   )
   out <- capture.output(print(x))
-  expect_match(out[2], "eligible respondents: 558")
-  expect_match(out[3], "resp_rate = 0.90, eligible_per_unit = 0.41")
+  expect_true("  eligible respondents  557.9" %in% out)
   expect_match(
-    capture.output(print(prec_cluster(x)))[2],
-    "eligible respondents: 547.4634, eligible_per_unit = 0.41"
+    paste(trimws(out), collapse = " "),
+    "resp_rate = 0.9, eligible_per_unit = 0.41"
+  )
+  expect_true(
+    "  eligible respondents  547.5" %in% capture.output(print(prec_cluster(x)))
   )
   plain <- capture.output(print(n_cluster(
     stage_cost = c(500, 50),
@@ -889,7 +890,7 @@ test_that("joint round trips, predict() and the summary keep the rate", {
   expect_equal(swept$n, sum(xs$detail$n_int), tolerance = 0.02)
 
   summarized <- capture.output(summary(x))
-  expect_true(any(grepl("Elig\\.", summarized)))
+  expect_true(any(grepl("eligible_per_unit", summarized, fixed = TRUE)))
   plain <- n_alloc_joint(
     z$frame,
     measures = transform(z$measures, eligible_per_unit = NULL),
@@ -1359,4 +1360,35 @@ test_that("an unattainable size names the eligible units per unit", {
     ),
     "about 80 respondents at resp_rate = 0.4 with eligible_per_unit = 2"
   )
+})
+
+## The cv n_multi() reports for a ratio row
+
+## The size of a ratio row read eligible_per_unit, but the cv reported at
+## that size did not, so `.cv_achieved` was 0.0707 against a target of
+## 0.05 at two eligible units per sampled unit. The ratio's relvar of
+## the linearized variable is cv_num^2 + cv_den^2 - 2 rho cv_num cv_den,
+## and with N infinite and no nonresponse cv = sqrt(relvar / (n * epu)).
+test_that("a ratio row's achieved cv reads eligible_per_unit", {
+  ind <- data.frame(
+    name = "cons_pc",
+    r = 420,
+    cv_num = 1.2,
+    cv_den = 0.45,
+    component_cor = 0.65,
+    cv = 0.05,
+    eligible_per_unit = 2
+  )
+  res <- n_multi(ind)
+  relvar <- 1.2^2 + 0.45^2 - 2 * 0.65 * 1.2 * 0.45
+  expect_equal(res$detail$.cv_achieved, sqrt(relvar / (res$n * 2)))
+  expect_equal(res$detail$.cv_achieved, 0.05)
+  expect_equal(res$detail$.cv_achieved, prec_multi(res)$detail$.cv)
+  res2 <- n_multi(transform(
+    ind,
+    eligibility_rate = 0.8,
+    N = 5000,
+    resp_rate = 0.7
+  ))
+  expect_equal(res2$detail$.cv_achieved, prec_multi(res2)$detail$.cv)
 })

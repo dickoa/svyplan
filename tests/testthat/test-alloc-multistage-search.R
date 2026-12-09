@@ -345,7 +345,7 @@ test_that("a three-stage design with too many states keeps the greedy one, label
   expect_lte(fit$operational$cv, 0.02 + 1e-8)
   expect_output(
     print(fit),
-    "search: not run \\(too many take vectors to list\\)"
+    "search +not run \\(too many take vectors to list\\)"
   )
 })
 
@@ -829,7 +829,7 @@ test_that("an empty frontier preserves a validated design with an incomplete sea
   )
   expect_identical(fit$operational$status, "heuristic")
   expect_equal(fit$operational$n, 96)
-  expect_output(print(fit), "search: incomplete")
+  expect_output(print(fit), "search +incomplete")
 
   local_mocked_bindings(.ms_incumbent = function(...) NULL)
   expect_error(

@@ -1078,7 +1078,18 @@ test_that("predict() varies a pooled precision within its lag profile", {
       cor_decay = 0.6
     )$se
   )
-  expect_error(predict(decay, data.frame(occasions = 3)), "unknown parameter")
+  ## A decay fit extends its decay to another number of occasions.
+  expect_equal(
+    predict(decay, data.frame(occasions = 3))$se,
+    prec_pooled(
+      var = 100,
+      mu = 20,
+      n = 500,
+      occasions = 3,
+      overlap = 0.75,
+      cor_decay = 0.8
+    )$se
+  )
   expect_error(
     predict(flat, data.frame(overlap_cor = 0.5, cor_decay = 0.8)),
     "both 'overlap_cor' and 'cor_decay'"
@@ -1247,7 +1258,7 @@ test_that("a joint assessment grid is feasible only within its budget", {
   expect_identical(out$.feasible, c(TRUE, FALSE, TRUE))
   expect_output(
     print(prec_alloc_joint(fit, n = c(20, 20, 20))),
-    "residual -30, the design costs more than the budget"
+    "budget +50 \\(exceeded by 30\\)"
   )
   goal <- n_alloc_joint(
     frame,
@@ -1268,4 +1279,65 @@ test_that("a negative sd fails its row in the mean grids", {
     expect_true(all(is.na(out[1, setdiff(names(out), "sd")])))
     expect_false(anyNA(out$se[2]))
   }
+})
+
+
+## A flat overlap or correlation varied on a pooled size
+
+## predict() on an n_pooled() fit refused overlap and overlap_cor, which
+## predict() on a pooled precision accepts. Oracle (rung 1): each row is the
+## refit with that argument.
+test_that("predict() varies a flat overlap and correlation of an n_pooled() fit", {
+  fit <- n_pooled(
+    var = 100,
+    occasions = 3,
+    overlap = 0.5,
+    overlap_cor = 0.6,
+    moe = 2
+  )
+  refit <- function(overlap = 0.5, overlap_cor = 0.6, occasions = 3) {
+    n_pooled(
+      var = 100,
+      occasions = occasions,
+      overlap = overlap,
+      overlap_cor = overlap_cor,
+      moe = 2
+    )$n
+  }
+  g <- predict(fit, data.frame(overlap = c(0.25, 0.75)))
+  expect_equal(g$n, c(refit(overlap = 0.25), refit(overlap = 0.75)))
+  g <- predict(fit, data.frame(overlap_cor = c(0.2, 0.9)))
+  expect_equal(g$n, c(refit(overlap_cor = 0.2), refit(overlap_cor = 0.9)))
+  g <- predict(fit, expand.grid(overlap = c(0.3, 0.8), occasions = c(2, 4)))
+  expect_equal(
+    g$n,
+    mapply(
+      function(o, k) refit(overlap = o, occasions = k),
+      g$overlap,
+      g$occasions
+    )
+  )
+  rotated <- n_pooled(
+    var = 100,
+    occasions = 2,
+    overlap = design_overlap("2-2-2", max_lag = 1),
+    overlap_cor = 0.6,
+    moe = 2
+  )
+  g <- predict(rotated, data.frame(overlap = c(0.25, 0.75)))
+  expect_equal(
+    g$n,
+    c(refit(0.25, occasions = 2), refit(0.75, occasions = 2))
+  )
+  shaped <- n_pooled(
+    var = 100,
+    occasions = 3,
+    overlap = c(0.5, 0.3),
+    overlap_cor = 0.6,
+    moe = 2
+  )
+  expect_error(
+    predict(shaped, data.frame(overlap = 0.4)),
+    "unknown parameter"
+  )
 })

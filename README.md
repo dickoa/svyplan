@@ -29,7 +29,7 @@ sample. Analysis of the realized sample belongs to
 
 ## Installation
 
-Version 0.30.0 is an unreleased snapshot. Install the development
+Version 0.31.0 is an unreleased snapshot. Install the development
 version from GitLab.
 
 ``` r
@@ -53,10 +53,12 @@ coverage <- n_prop(
   resp_rate = 0.85
 )
 coverage
-#> Sample size for proportion (wald)
-#> n = 570 gross (net: 485) (p = 0.70, moe = 0.050, deff = 1.50, resp_rate = 0.85)
-#> expected cases = 339.1
-#> # summary() for the precision at the field size and the derived sizes
+#> Sample size for proportion (Wald)
+#>   n                     570
+#>   expected respondents  484.5
+#>   expected cases        339.1
+#>   moe                   0.05 at 95%
+#>   assumptions           p = 0.7, deff = 1.5, resp_rate = 0.85
 ```
 
 The reported sample is the number of eligible people to approach. The
@@ -70,10 +72,15 @@ function checks the unrounded plan of about 569.44 units. Call
 
 ``` r
 prec_prop(coverage)
-#> Sampling precision for proportion (wald, continuous optimum)
-#> n = 569.4398 (net: 484.0238)
-#> se = 0.0255, moe = 0.0500, cv = 0.0364, rmoe = 0.0714
-#> expected cases = 338.8
+#> Sampling precision for proportion (Wald)
+#>   n                     569.4398 (continuous optimum)
+#>   expected respondents  484.0
+#>   se                    0.02551
+#>   moe                   0.05 at 95%
+#>   cv                    0.03644
+#>   rmoe                  0.07143 at 95%
+#>   expected cases        338.8
+#>   assumptions           p = 0.7, deff = 1.5, resp_rate = 0.85
 confint(coverage)
 #>  2.5 % 97.5 %
 #>   0.65   0.75

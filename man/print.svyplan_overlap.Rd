@@ -56,7 +56,8 @@
 
 \item{i}{Lag to extract, by position or by its name, so \code{x[12]} and
 \code{x[["12"]]} are both the twelve-period overlap. The result is a bare
-number, carrying neither the class nor the lag as a name.}
+number, carrying neither the class nor the lag as a name. A field name
+in \code{[[} reads that field, as \code{$} does.}
 
 \item{e1, e2}{Operands. Arithmetic and comparison return bare numerics,
 the counts and the rotation describing the profile as computed and not

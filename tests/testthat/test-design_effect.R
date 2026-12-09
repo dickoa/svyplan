@@ -476,20 +476,31 @@ test_that("display and export methods are explicit", {
       mean = c(5, 8)
     )
   )
-  expect_output(print(deff), "^Planning design effect: [0-9.]+$")
-  expect_output(print(deff), "Clustering", fixed = TRUE, negate = TRUE)
+  out <- capture.output(print(deff))
+  expect_identical(
+    out[1:2],
+    c(
+      "Design effect (planning)",
+      sprintf("  deff        %s", .fmt_sig(as.double(deff)))
+    )
+  )
+  expect_match(
+    paste(out, collapse = " "),
+    "clustering [0-9.]+, weighting [0-9.]+,"
+  )
+  expect_false(any(grepl("icc = ", out, fixed = TRUE)))
 
   s <- summary(deff)
   expect_s3_class(s, "summary.svyplan_deff")
   expect_equal(s$deff, as.double(deff))
   expect_identical(s$components, attr(deff, "components"))
   expect_identical(s$notes, attr(deff, "notes"))
-  expect_output(print(s), "Analysis of design effects")
-  expect_output(print(s), "Clustering")
-  expect_output(print(s), "Weighting")
-  expect_output(print(s), "Stratification")
-  expect_output(print(s), "Overall")
-  expect_output(print(s), "Components combine multiplicatively")
+  expect_output(print(s), "Design effect summary")
+  expect_output(print(s), "clustering")
+  expect_output(print(s), "weighting")
+  expect_output(print(s), "stratification")
+  expect_output(print(s), "overall")
+  expect_output(print(s), "the components multiply")
   expect_output(print(s), "approximate multiplicative decomposition")
   expect_match(format(deff), "^svyplan_deff \\[")
 
@@ -504,11 +515,11 @@ test_that("a one-component summary names its model without a product note", {
   deff <- design_effect(icc = 0.05, take = 25, var_ratio = 1.4)
   shown <- capture.output(summary(deff))
 
-  expect_match(paste(shown, collapse = "\n"), "Clustering\\s+3\\.0800")
-  expect_match(paste(shown, collapse = "\n"), "Overall\\s+3\\.0800")
-  expect_true(any(grepl("Basis: cluster variance model", shown, fixed = TRUE)))
+  expect_match(paste(shown, collapse = "\n"), "clustering\\s+3\\.08\n")
+  expect_match(paste(shown, collapse = "\n"), "overall\\s+3\\.08\n")
+  expect_true(any(grepl("^  basis +cluster variance model$", shown)))
   expect_true(any(grepl("var_ratio = 1.4", shown, fixed = TRUE)))
-  expect_false(any(grepl("combine multiplicatively", shown, fixed = TRUE)))
+  expect_false(any(grepl("components multiply", shown, fixed = TRUE)))
 })
 
 test_that("three-stage summary discloses both ICCs, takes, and variance ratios", {
@@ -521,7 +532,7 @@ test_that("three-stage summary discloses both ICCs, takes, and variance ratios",
 
   expect_match(shown, "icc = \\(0.01, 0.05\\)")
   expect_match(shown, "take = \\(10, 4\\)")
-  expect_match(shown, "var_ratio = \\(1.2, 1.1\\)")
+  expect_match(gsub("\n +", " ", shown), "var_ratio = \\(1.2, 1.1\\)")
 })
 
 test_that("allocation summaries distinguish direct and adjusted ratios", {
@@ -544,13 +555,13 @@ test_that("allocation summaries distinguish direct and adjusted ratios", {
     collapse = "\n"
   )
 
-  expect_match(direct, "Basis: direct allocation variance ratio")
+  expect_match(direct, "basis  direct allocation variance ratio\n")
   expect_match(direct, "per-stratum clustering")
   expect_match(
     adjusted,
     "direct allocation variance ratio with a Kish weighting adjustment"
   )
-  expect_match(adjusted, "Components combine multiplicatively")
+  expect_match(adjusted, "the components multiply")
 })
 
 test_that("unused arguments are rejected", {
@@ -937,4 +948,20 @@ test_that("a free-take allocation reports the design effect of its field design"
     cv = 0.03
   ))
   expect_equal(as.double(design_effect(fixed)), 1.471326, tolerance = 1e-6)
+})
+
+## A size-only allocation read continuously
+
+## continuous = TRUE was ignored on an allocation from stratum sizes
+## alone, which kept its whole counts (17, 34, 50 of 101) and returned
+## 1.000098. Under proportional allocation the continuous takes give every
+## unit the same weight, so Kish's loss is exactly 1.
+test_that("a size-only allocation reads its continuous takes when asked", {
+  fr <- data.frame(stratum = c("A", "B", "C"), N = c(1000, 2000, 3000))
+  a <- n_alloc(fr, n = 101, alloc = "proportional")
+  expect_equal(as.numeric(design_effect(a, continuous = TRUE)), 1)
+  W <- fr$N / sum(fr$N)
+  n_int <- a$detail$n_int
+  expect_equal(as.numeric(design_effect(a)), sum(n_int) * sum(W^2 / n_int))
+  expect_gt(as.numeric(design_effect(a)), 1 + 1e-5)
 })

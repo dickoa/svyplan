@@ -14,7 +14,7 @@
   d <- weighted(obj$d_mat)
   e <- weighted(obj$e_mat)
   ft <- prob$ft_spec
-  floors <- vapply(
+  least <- vapply(
     seq_len(ncol(a)),
     function(j) {
       pts <- lapply(seq_len(prob$H), function(h) {
@@ -38,10 +38,11 @@
         numeric(prob$H)
       )
       obj$priority[j] *
-        .relative_to(sum(apply(matrix(at, prob$H), 1L, min)), obj$total[j])
+        .relative_to(apply(matrix(at, prob$H), 1L, min), obj$total[j])
     },
-    numeric(1)
+    numeric(prob$H)
   )
+  least <- matrix(least, prob$H)
   level <- function(x, y) {
     max(
       obj$priority *
@@ -54,7 +55,8 @@
     d = d,
     e = e,
     J = ncol(a),
-    floor = max(0, floors),
+    least = least,
+    floor = max(0, colSums(least)),
     level = level,
     ids = paste0(".worst:", obj$component)
   )
@@ -73,6 +75,67 @@
   out$K <- prob$K + caps$J
   out$constraint_ids <- c(prob$constraint_ids, caps$ids)
   out
+}
+
+#' An upper bound on each stratum's cap term over its box
+#'
+#' The term is bounded over the take range at the stratum's fewest PSUs.
+#' @keywords internal
+#' @noRd
+.freetake_worst_top <- function(prob, caps) {
+  m_lo <- prob$ft_spec$take_2_min
+  m_hi <- prob$ft_spec$take_2_max_cont
+  x_min <- pmax(1, prob$L_ult / m_hi)
+  first <- pmax(0, caps$a + caps$b / m_lo, caps$a + caps$b / m_hi) / x_min
+  first + pmax(-caps$d * m_lo, -caps$d * m_hi) - caps$e
+}
+
+#' Caps that no free-take design in the box can push above the level
+#'
+#' The free-take form of `.bethel_worst_unbinding()`.
+#' @keywords internal
+#' @noRd
+.freetake_worst_unbinding <- function(prob, caps, level) {
+  colSums(.freetake_worst_top(prob, caps)) <= level * (1 + 1e-9)
+}
+
+#' Hold the strata that keep a component at its floor, free takes
+#'
+#' The free-take form of `.bethel_worst_pin()`. A stratum that moves a
+#' component at its floor keeps its first-stage take, and its first-stage PSU
+#' count as a lower bound.
+#' @keywords internal
+#' @noRd
+.freetake_worst_pin <- function(prob, caps, reach, level, x, take) {
+  at_floor <- colSums(caps$least) >= reach / (1 + 1e-9)
+  if (!any(at_floor)) {
+    return(prob)
+  }
+  span <- (.freetake_worst_top(prob, caps) - caps$least)[,
+    at_floor,
+    drop = FALSE
+  ]
+  for (h in which(.worst_pin_strata(span, level))) {
+    prob$ft_spec$take_2_min[h] <- take[h]
+    prob$ft_spec$take_2_max_cont[h] <- take[h]
+    prob$L_ult[h] <- max(prob$L_ult[h], x[h] * take[h])
+    if (!is.null(prob$ft_spec$cand_takes)) {
+      prob$ft_spec$cand_takes[[h]] <- take[h]
+    }
+  }
+  prob
+}
+
+#' The worst-rule caps restricted to the components in `keep`
+#' @keywords internal
+#' @noRd
+.freetake_caps_keep <- function(caps, keep) {
+  for (v in c("a", "b", "d", "e")) {
+    caps[[v]] <- caps[[v]][, keep, drop = FALSE]
+  }
+  caps$J <- sum(keep)
+  caps$ids <- caps$ids[keep]
+  caps
 }
 
 #' The least worst weighted relative variance within a budget, free takes
@@ -142,7 +205,14 @@
     NA_real_
   }
   finish <- function(s, t0, binding, at_minimum, iterations = 0L) {
-    second <- .freetake_worst_second(prob, caps, t0, budget, control)
+    second <- .freetake_worst_second(
+      prob,
+      caps,
+      t0,
+      budget,
+      control,
+      list(x = s$x, y = s$y)
+    )
     x <- s$x
     y <- s$y
     first_value <- caps$level(x, y)
@@ -298,11 +368,28 @@
 #' `t_star / (1 + tol)^2` and accept a component at most at `t_star`.
 #' @keywords internal
 #' @noRd
-.freetake_worst_second <- function(prob, caps, t_star, budget, control) {
+.freetake_worst_second <- function(
+  prob,
+  caps,
+  t_star,
+  budget,
+  control,
+  first
+) {
   if (!(t_star > 0)) {
     return(list(x = NULL, status = "unchanged"))
   }
-  held <- .freetake_with_caps(prob, caps, t_star / (1 + control$tolerance)^2)
+  vmax <- t_star / (1 + control$tolerance)^2
+  prob <- .freetake_worst_pin(
+    prob,
+    caps,
+    vmax,
+    t_star,
+    first$x,
+    first$y / first$x
+  )
+  keep <- !.freetake_worst_unbinding(prob, caps, t_star)
+  held <- .freetake_with_caps(prob, .freetake_caps_keep(caps, keep), vmax)
   fit <- tryCatch(
     .freetake_budget_solve_continuous(held, budget, control),
     error = function(e) NULL
@@ -441,7 +528,20 @@
   ## The second stage starts from the design found, which meets every cap
   ## at its own level, so it never searches for a starting design.
   if (max_nodes - used >= 1 && best$level > 0) {
-    held <- .freetake_with_caps(prob, caps, best$level / (1 + tolerance)^2)
+    pinned <- .freetake_worst_pin(
+      prob,
+      caps,
+      best$level,
+      best$level,
+      best$x,
+      best$take
+    )
+    keep <- !.freetake_worst_unbinding(pinned, caps, best$level)
+    held <- .freetake_with_caps(
+      pinned,
+      .freetake_caps_keep(caps, keep),
+      best$level / (1 + tolerance)^2
+    )
     bt <- .freetake_branch_table(held, tolerance)
     B <- length(bt$owner)
     q <- .whole_problem(
@@ -484,6 +584,7 @@
   list(
     n_1_int = final$x,
     take_2_int = final$take,
+    opening_cost = opening$cost,
     r = list(status = status),
     search = list(
       family = "whole units (free take)",

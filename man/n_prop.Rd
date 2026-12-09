@@ -188,6 +188,13 @@ either limit sits at. For the limits themselves, use \code{\link[=confint]{confi
 returns the interval the chosen method actually produces. The gap matters
 most for the beta method at a rare outcome, where the upper arm can be
 several times the lower one.
+
+When called on a \code{svyplan_prec} object, parameters are extracted from the
+stored result. Any argument of the default method (e.g. \code{method}, \code{deff},
+\code{N}) can be overridden through \code{...}. Unknown argument names are an
+error. Passing a different \code{method} evaluates the stored precision
+target under that formula. The round-trip will not be exact because the
+precision was computed under the original method.
 \subsection{Choosing a method}{
 
 Reach for Wald unless you have a reason not to. It is the only method
@@ -369,13 +376,6 @@ are asymmetric, so their half-length has no universal \code{q * se} identity.
 quantile is a normal deviate for an alternative rather than an interval
 half-width, and a t-based power calculation is a different procedure,
 not a substituted quantile.
-
-When called on a \code{svyplan_prec} object, parameters are extracted from the
-stored result. Any argument of the default method (e.g. \code{method}, \code{deff},
-\code{N}) can be overridden through \code{...}. Unknown argument names are an
-error. Passing a different \code{method} evaluates the stored precision
-target under that formula. The round-trip will not be exact because the
-precision was computed under the original method.
 }
 }
 \examples{

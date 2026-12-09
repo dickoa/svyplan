@@ -58,3 +58,31 @@ test_that("both searches preserve designs under translation", {
     expect_equal(d$strata$n, c$strata$n, info = method)
   }
 })
+
+## A frame spanning nine orders of magnitude
+
+## The LH search kept boundaries diff(range(x)) * 1e-6 apart, which is
+## 1,100 on a frame from 1 to 1.1e9 and wider than every gap below 100.
+## Every coordinate search was skipped, and the start came back as
+## converged at a cv 9% above Kozak's. The gap now stays below the
+## smallest gap between distinct values. On the same frame the
+## Freedman-Diaconis rule asked hist() for 6.5e7 classes, which it caps
+## at 1e6 with a warning. The cap is now taken first, with the same
+## breaks.
+test_that("LH and cumrootf handle a frame spanning nine orders of magnitude", {
+  x <- c(seq(1, 100, length.out = 200), 1e9, 1.1e9)
+  lh <- strata_bound(x, n_strata = 4, method = "lh", n = 60)
+  kz <- strata_bound(x, n_strata = 4, method = "kozak", n = 60)
+  expect_true(lh$converged)
+  expect_lte(lh$cv, kz$cv * (1 + 1e-6))
+  msgs <- character(0)
+  cr <- withCallingHandlers(
+    strata_bound(x, n_strata = 4, method = "cumrootf", n = 60),
+    warning = function(w) {
+      msgs <<- c(msgs, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  expect_false(any(grepl("too large", msgs)))
+  expect_equal(cr$boundaries, c(25.62563, 50.99749, 75.87186), tolerance = 1e-6)
+})

@@ -457,6 +457,7 @@ n_cluster.data.frame <- function(
       call. = FALSE
     )
   }
+  .refuse_named_min_n_domain(min_n_domain)
   if (
     !is.null(min_n_domain) &&
       (!is.numeric(min_n_domain) ||
@@ -466,7 +467,7 @@ n_cluster.data.frame <- function(
   ) {
     stop("'min_n_domain' must be a positive numeric scalar", call. = FALSE)
   }
-  if (!is.null(min_n_domain) && is.null(domains)) {
+  if (!is.null(min_n_domain) && length(domains) == 0L) {
     stop("'min_n_domain' needs 'domains'", call. = FALSE)
   }
 
@@ -578,15 +579,69 @@ n_cluster.data.frame <- function(
     }
   }
   res <- solve_at(indicators)
-  # A Korn-Graubard cv target tightens as the net size grows, so the solve
-  # repeats at each design found and converges from below.
+  # A Korn-Graubard cv target depends on the net size, so the solve repeats
+  # at each design found. It converges from below in cv mode.
   kg <- .kg_cluster_rows(indicators_moe)
-  if (any(kg) && !identical(mode, "budget")) {
+  budget_mode <- identical(mode, "budget")
+  if (any(kg)) {
+    ## Separate domains settle on their own, a joint or single design as one.
+    by_domain <- length(domain_cols) > 0L && !joint
+    dkey <- function(d) {
+      do.call(paste, c(unname(as.list(d[domain_cols])), sep = "\r"))
+    }
+    group <- if (by_domain) {
+      match(dkey(indicators), unique(dkey(indicators)))
+    } else {
+      rep(1L, nrow(indicators))
+    }
+    seen <- vector("list", max(group))
+    settled <- logical(max(group))
     for (iter in seq_len(25L)) {
       n_net <- .kg_design_net(res, indicators, domain_cols, stages)
       again <- .convert_moe_to_cv(indicators_moe, n_net)$cv
-      tighter <- kg & again < indicators$cv * (1 - 1e-12)
-      if (!any(tighter)) {
+      tighter <- if (budget_mode) {
+        kg & abs(again - indicators$cv) > 1e-9 * indicators$cv
+      } else {
+        kg & again < indicators$cv * (1 - 1e-12)
+      }
+      tighter <- tighter & !settled[group]
+      restored <- FALSE
+      ## A budget design that comes back keeps the visited one nearest its
+      ## targets. The first pass, solved before any adjustment, is not one.
+      if (budget_mode && iter > 1L) {
+        op <- res$operational
+        key_row <- if (by_domain) {
+          sizes <- op$domains[
+            match(dkey(indicators), dkey(op$domains)),
+            names(op$n),
+            drop = FALSE
+          ]
+          do.call(paste, c(unname(as.list(sizes)), sep = ","))
+        } else {
+          rep(
+            paste(c(op$n, unlist(op$domains[names(op$n)])), collapse = ","),
+            nrow(indicators)
+          )
+        }
+        ratio <- op$cv_by_target / ifelse(kg, again, indicators$cv)
+        for (g in unique(group[tighter])) {
+          rows <- group == g
+          key <- key_row[rows][1L]
+          if (key %in% names(seen[[g]])) {
+            best <- seen[[g]][[which.min(vapply(seen[[g]], `[[`, 1, "worst"))]]
+            indicators$cv[rows] <- best$cv
+            settled[g] <- TRUE
+            tighter[rows] <- FALSE
+            restored <- TRUE
+          } else {
+            seen[[g]][[key]] <- list(
+              cv = indicators$cv[rows],
+              worst = max(ratio[rows])
+            )
+          }
+        }
+      }
+      if (!any(tighter) && !restored) {
         break
       }
       if (iter == 25L) {
@@ -1507,6 +1562,7 @@ n_cluster.data.frame <- function(
   detail_list <- vector("list", nd)
   cont_ratio <- numeric(nd)
   op_ratio <- numeric(nd)
+  op_cv_rows <- rep(NA_real_, nrow(indicators))
 
   for (d in seq_len(nd)) {
     lev <- domain_levels[d]
@@ -1539,6 +1595,7 @@ n_cluster.data.frame <- function(
     det <- fit$detail
     cont_ratio[d] <- max(det$.cv_achieved / det$.cv_target)
     op_ratio[d] <- max(fit$operational$cv_by_target / det$.cv_target)
+    op_cv_rows[rows] <- fit$operational$cv_by_target
     det <- cbind(indicators[rows, domain_cols, drop = FALSE], det)
     detail_list[[d]] <- det
   }
@@ -1578,6 +1635,7 @@ n_cluster.data.frame <- function(
     total_n = sum(op_dom_df$.total_n),
     cost = sum(op_dom_df$.cost),
     cv = max(op_dom_df$.cv),
+    cv_by_target = op_cv_rows,
     binding = op_dom_df$.binding[which.max(op_ratio)],
     domains = op_dom_df,
     search = .stage_search_domains(searches, search_labels)

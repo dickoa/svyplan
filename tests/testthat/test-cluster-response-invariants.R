@@ -353,7 +353,11 @@ test_that("a fixed middle take gets the conditional final-stage optimum", {
       unit_relvar = 1
     )
     cost_at <- function(q) {
-      p <- prec_cluster(n = c(1, ps, q), icc = c(0.02, 0.05), unit_relvar = 1)
+      p <- prec_cluster_candidate(
+        n = c(1, ps, q),
+        icc = c(0.02, 0.05),
+        unit_relvar = 1
+      )
       (p$cv / 0.10)^2 * (500 + 100 * ps + 50 * ps * q)
     }
     expect_equal(
@@ -498,5 +502,5 @@ test_that("a cluster summary prints with named stage rates", {
   )
   expect_equal(s$field[["net_take"]], 14 * 0.8)
   out <- capture.output(print(s))
-  expect_true(any(grepl("response rate: 0.9, 0.8", out, fixed = TRUE)))
+  expect_true(any(grepl("^  resp_rate +0\\.9, 0\\.8$", out)))
 })

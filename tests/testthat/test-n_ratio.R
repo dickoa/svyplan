@@ -328,7 +328,8 @@ test_that("printing reports r and the derived coefficient, not the moments", {
   )
   old <- options(width = 80)
   on.exit(options(old), add = TRUE)
-  line <- capture.output(print(res))[2L]
+  out <- capture.output(print(res))
+  line <- grep("^  assumptions", out, value = TRUE)
 
   expect_match(line, "r = 2")
   expect_match(line, "unit_relvar = 0.646")

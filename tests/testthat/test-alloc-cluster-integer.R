@@ -244,6 +244,11 @@ test_that("the take_2 override is honoured and validated", {
     prec_alloc_joint(joint, take_2 = 40)$detail$.achieved,
     same
   )))
+  expect_identical(summary(prec_alloc_joint(joint))$basis, "continuous optimum")
+  expect_identical(
+    summary(prec_alloc_joint(joint, take_2 = 40))$basis,
+    "supplied allocation"
+  )
 })
 
 test_that("a PSU register keeps its own takes", {
@@ -255,4 +260,38 @@ test_that("a PSU register keeps its own takes", {
     psu = z$psu
   )
   expect_error(prec_alloc_joint(fit, take_2 = 10), "PSU register")
+})
+
+## A free take at a stage size just below a whole number
+
+## The 2-stage search capped a free take at floor(N / N_1 + 1e-9) while
+## prec_alloc() validates against floor(N / N_1). At N / N_1 = 2.999999999
+## the search took 3 units per PSU and the assessment of that design
+## refused it. Oracle: prec_alloc() on the returned design, the package's
+## own validation, for ratios just below and above whole numbers.
+test_that("a searched take passes the take cap prec_alloc() applies", {
+  checked <- 0L
+  for (ratio in c(2.999999999, 3, 3.000000001, 4.9999999999, 5)) {
+    f <- data.frame(
+      stratum = c("A", "B"),
+      N = c(ratio * 1e9, 300),
+      N_1 = c(1e9, 100),
+      sd = 10,
+      mean = 50,
+      icc_1 = 0.05,
+      cost_1 = 100,
+      cost_2 = 10
+    )
+    fit <- suppressWarnings(n_alloc(f, budget = 6000, alloc = "optimal"))
+    take <- fit$detail$take_2_int
+    expect_true(all(take <= floor(f$N / f$N_1)), info = ratio)
+    expect_no_error(
+      suppressWarnings(
+        prec_alloc(transform(f, take_2 = take), n = fit$detail$n_int)
+      ),
+      message = paste(ratio)
+    )
+    checked <- checked + 1L
+  }
+  expect_identical(checked, 5L)
 })

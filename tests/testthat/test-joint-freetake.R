@@ -914,10 +914,13 @@ test_that("a free-take budget is refused only below the dual bound", {
   expect_lt(low, high)
   expect_output(
     print(base),
-    "continuous: feasible, within 0.582% of the dual bound"
+    "continuous solve +feasible, within 0.582% of the dual bound"
   )
-  expect_output(print(base), "continuous design: n = ")
-  expect_output(print(summary(base)), "Continuous design, feasible, within")
+  expect_false(any(grepl("continuous design", capture.output(print(base)))))
+  expect_output(
+    print(summary(base)),
+    "continuous solve +feasible, within 0.582% of the dual bound"
+  )
 
   run <- function(budget) {
     n_alloc_joint(
@@ -1280,7 +1283,7 @@ test_that("free-take cost slopes need a certified fit with verified multipliers"
   expect_identical(feasible$optimization$classification, "feasible")
   expect_identical(feasible$optimization$slopes, "not_optimal")
   expect_true(all(is.na(feasible$constraints$.sensitivity)))
-  expect_output(print(summary(feasible)), "Sens. is not reported")
+  expect_output(print(summary(feasible)), "The cost change is not reported")
 })
 
 test_that("a free-take design that zeroes one component is fitted and assessed", {
@@ -1367,5 +1370,43 @@ test_that("a free-take design that zeroes one component is fitted and assessed",
       fpc = "stage"
     ),
     "no positive variance: y@.overall"
+  )
+})
+
+## The continuous free-take design exists (M_bar = 7.5) but no whole design
+## reaches cv 0.01. Naming the binding constraint read a plan with one size
+## per branch as one per stratum and failed with a dimension error. Each
+## constraint is now named from its least load over the branches.
+test_that("an infeasible whole free-take design names the constraint", {
+  fr <- data.frame(
+    stratum = c("A", "B"),
+    N = c(15, 15),
+    N_1 = c(2, 2),
+    cost_1 = c(50, 50),
+    cost_2 = c(5, 5)
+  )
+  ms <- data.frame(
+    stratum = c("A", "B"),
+    name = "y",
+    sd = c(20, 20),
+    mean = c(100, 100),
+    icc_1 = c(0.1, 0.1)
+  )
+  expect_error(
+    n_alloc_joint(
+      fr,
+      measures = ms,
+      targets = data.frame(name = "y", cv = 0.01)
+    ),
+    "no feasible integer allocation meets constraints: y@.overall:cv$"
+  )
+  ms2 <- rbind(ms, transform(ms, name = "z", sd = 1))
+  expect_error(
+    n_alloc_joint(
+      fr,
+      measures = ms2,
+      targets = data.frame(name = c("y", "z"), cv = c(0.01, 0.5))
+    ),
+    "no feasible integer allocation meets constraints: y@.overall:cv$"
   )
 })

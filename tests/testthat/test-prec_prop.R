@@ -47,9 +47,9 @@ test_that("prec_prop validates inputs", {
 test_that("prec_prop prints correctly", {
   result <- prec_prop(p = 0.3, n = 400)
   out <- capture.output(print(result))
-  expect_match(out[1], "Sampling precision for proportion")
-  expect_match(out[2], "n = 400")
-  expect_match(out[3], "se =")
+  expect_identical(out[1], "Sampling precision for proportion (Wald)")
+  expect_match(out[2], "^  n +400$")
+  expect_match(out[3], sprintf("^  se +%s$", .fmt_sig(result$se)))
 })
 
 test_that("prec_prop format returns string", {

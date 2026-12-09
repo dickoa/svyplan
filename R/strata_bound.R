@@ -36,7 +36,8 @@
 #'   data could satisfy is refused rather than met with a stratum that carries
 #'   no within-stratum variance. A take-all stratum is enumerated instead of
 #'   sampled, so one unit is enough there.
-#' @param ... Unused. Present so that every optional argument must be named.
+#' @param ... Arguments passed to the default method. Unused arguments are
+#'   rejected, and every argument after `n_strata` must be named.
 #'   Unused arguments are rejected.
 #' @param n Target total sample size, supplied as a whole number. Specify at
 #'   most one of `n` or `cv`. Required for methods `"lh"` and `"kozak"`.
@@ -174,8 +175,11 @@
 #' small problems. Use `"cumrootf"` or `"geo"` when you do not yet have `n`
 #' or `cv`.
 #'
+#' ## Allocation rules
+#'
 #' Allocation is controlled by the `alloc` parameter. Four methods are
 #' available:
+#'
 #' - **proportional**: \eqn{n_h \propto N_h}{n_h ~ N_h}.
 #' - **neyman**: \eqn{n_h \propto N_h S_h}{n_h ~ N_h * S_h}.
 #'   Minimizes the national CV when unit costs are equal.
@@ -326,7 +330,17 @@
 #'
 #' @encoding UTF-8
 #' @export
-strata_bound <- function(
+strata_bound <- function(x, ...) {
+  if (!missing(x)) {
+    .res <- .dispatch_plan(x, "x", strata_bound.default, ...)
+    if (!is.null(.res)) return(.res)
+  }
+  UseMethod("strata_bound")
+}
+
+#' @rdname strata_bound
+#' @export
+strata_bound.default <- function(
   x,
   n_strata,
   ...,
@@ -347,12 +361,12 @@ strata_bound <- function(
 ) {
   .plan <- .merge_plan_args(
     .strata_plan_defaults(plan),
-    strata_bound,
+    strata_bound.default,
     match.call(),
     environment()
   )
   if (!is.null(.plan)) {
-    return(do.call(strata_bound, .plan))
+    return(do.call(strata_bound.default, .plan))
   }
   .check_unused_dots(...)
   if (!is.numeric(x) || length(x) < 2L) {
@@ -506,6 +520,12 @@ strata_bound <- function(
     length(x) / 2
   }
   search_target_V <- NULL
+  if (has_cv && mean(x) == 0) {
+    stop(
+      "a 'cv' target is undefined when 'x' has mean zero; supply 'n' instead",
+      call. = FALSE
+    )
+  }
   if (has_cv && !is.null(take_all_above)) {
     N_full <- length(x)
     N_work <- length(x_work)
@@ -517,12 +537,6 @@ strata_bound <- function(
         (length(x_ta) * resp_rate / deff_v)
     } else {
       0
-    }
-    if (mean(x) == 0) {
-      stop(
-        "a 'cv' target is undefined when 'x' has mean zero; supply 'n' instead",
-        call. = FALSE
-      )
     }
     room <- (cv * abs(mean(x)))^2 - V_ta
     if (!(room > 0)) {

@@ -124,3 +124,33 @@ test_that("each domain's design reads its own net size", {
     expect_lte(pc$detail$.moe, 0.1 * (1 + 1e-9))
   }
 })
+
+## A Korn-Graubard row in a budget cluster solve
+
+## The budget solve converted the beta row's moe to a cv target once, at
+## the factor of an infinite design, so the minimax balanced both rows at
+## 1.087 of targets that were wrong for the beta row. It now repeats the
+## conversion at each design found, as cv mode does. Here the beta row
+## binds, so the continuous take is the one that minimizes that row's
+## variance at fixed cost, sqrt(c1 (1 - icc) / (c2 icc)) = sqrt(230), and
+## the PSU count spends the budget. The old solve took 21 units per PSU.
+test_that("a beta row in a budget cluster solve reads its target at the design", {
+  ind <- data.frame(
+    name = c("rare", "common"),
+    p = c(0.02, 0.30),
+    moe = c(0.025, 0.065),
+    icc_1 = c(0.08, 0.01),
+    prop_method = c("beta", "wald"),
+    df = c(5, 5)
+  )
+  cl <- n_cluster(ind, stage_cost = c(1000, 50), budget = 35000)
+  m_star <- sqrt(1000 * 0.92 / (50 * 0.08))
+  expect_equal(unname(cl$n[2]), m_star, tolerance = 1e-6)
+  expect_equal(unname(cl$n[1]), 35000 / (1000 + 50 * m_star), tolerance = 1e-6)
+  at_field <- svyplan:::.convert_moe_to_cv(
+    transform(ind, alpha = 0.05),
+    rep(cl$operational$total_n, 2)
+  )$cv
+  expect_equal(cl$detail$.cv_target, at_field)
+  expect_true(cl$detail$.binding[1])
+})

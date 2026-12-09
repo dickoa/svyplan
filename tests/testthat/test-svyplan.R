@@ -139,21 +139,22 @@ test_that("svyplan rejects duplicate names", {
 test_that("print.svyplan produces output", {
   plan <- svyplan(deff = 1.5, N = 10000)
   out <- capture.output(print(plan))
-  expect_true(any(grepl("svyplan profile", out)))
-  expect_true(any(grepl("deff", out)))
-  expect_true(any(grepl("10000", out)))
+  expect_identical(
+    out,
+    c("Planning profile (2 defaults)", "  deff  1.5", "  N     10000")
+  )
 })
 
 test_that("print.svyplan empty plan", {
   plan <- svyplan()
   out <- capture.output(print(plan))
-  expect_true(any(grepl("no defaults", out)))
+  expect_identical(out, "Planning profile (empty)")
 })
 
 test_that("print.svyplan formats vector values", {
   plan <- svyplan(stage_cost = c(500, 50))
   out <- capture.output(print(plan))
-  expect_true(any(grepl("c\\(500, 50\\)", out)))
+  expect_identical(out[2L], "  stage_cost  500, 50")
 })
 
 test_that("update.svyplan modifies parameters", {
@@ -1002,9 +1003,26 @@ test_that("a profile refuses empty and non-numeric values and unnamed updates", 
     )
   )
   out <- capture.output(print(svyplan(icc = v)))
-  expect_match(out[2], "icc = svyplan_varcomp")
+  expect_identical(out[2], "  icc  0.9375 (from varcomp(), 2 stages)")
   expect_equal(
     n_prop(p = 0.3, moe = 0.05, plan = svyplan(N = NULL))$n,
     n_prop(p = 0.3, moe = 0.05)$n
   )
+})
+
+## format() of a profile is a one-line identity like the result classes',
+## where it returned the bare default values.
+
+test_that("format() of a profile counts its defaults on one line", {
+  expect_identical(
+    format(svyplan(deff = 1.5, resp_rate = 0.8)),
+    "svyplan [2 defaults]"
+  )
+  expect_identical(format(svyplan(deff = 1.5)), "svyplan [1 default]")
+  expect_identical(format(svyplan()), "svyplan [0 defaults]")
+  expect_identical(
+    format(svyplan(deff = 1.5, resp_rate = NULL)),
+    "svyplan [1 default]"
+  )
+  expect_error(format(svyplan(), width = 20), "width")
 })

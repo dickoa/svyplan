@@ -131,7 +131,7 @@ test_that("a classic search at its node limit keeps its limit everywhere", {
   expect_identical(fit$operational$status, "limit")
   expect_lte(fit$optimization$search$bound, fit$operational$cost)
   expect_true(any(grepl(
-    "^search: stopped at the node limit",
+    "^  search +stopped at the node limit",
     utils::capture.output(print(fit))
   )))
   again <- n_alloc(prec_alloc(fit), cv = 0.02)
@@ -710,7 +710,7 @@ test_that("the n mode raises a free take, so the round trip holds", {
   expect_identical(at$detail$n_1_int, 5L)
   expect_identical(at$detail$take_2_int, 80L)
   expect_true(any(grepl(
-    "^continuous design: n = ",
+    "^  n +400$",
     utils::capture.output(print(at))
   )))
   out <- utils::capture.output(print(summary(at)))
@@ -759,7 +759,7 @@ test_that("a stop within 1e-6 of the bound reads gap, a wider one limit", {
   expect_identical(s$status, "gap")
   expect_lte(s$gap, 1e-6)
   expect_identical(near$operational$status, "gap")
-  expect_output(print(near), "search: within")
+  expect_output(print(near), "search +within")
   far <- n_alloc(
     .gap_frame(),
     cv = 0.005,

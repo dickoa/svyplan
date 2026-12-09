@@ -20,6 +20,7 @@ effective_n(x = NULL, ...)
   deff = NULL,
   resp_rate = 1,
   eligibility_rate = 1,
+  eligible_per_unit = 1,
   icc = NULL,
   take = NULL,
   var_ratio = 1,
@@ -28,7 +29,14 @@ effective_n(x = NULL, ...)
   aux_r2 = NULL
 )
 
-\method{effective_n}{svyplan_deff}(x, ..., n = NULL, resp_rate = 1, eligibility_rate = 1)
+\method{effective_n}{svyplan_deff}(
+  x,
+  ...,
+  n = NULL,
+  resp_rate = 1,
+  eligibility_rate = 1,
+  eligible_per_unit = 1
+)
 
 \method{effective_n}{svyplan_cluster}(
   x,
@@ -59,6 +67,7 @@ effective_n(x = NULL, ...)
   n = NULL,
   resp_rate = 1,
   eligibility_rate = 1,
+  eligible_per_unit = 1,
   take = NULL,
   weights = NULL,
   strata = NULL,
@@ -92,8 +101,9 @@ effective_n(x = NULL, ...)
 \code{\link[=prec_alloc]{prec_alloc()}} allocation, or \code{NULL} (default) to build the design effect
 from the component arguments. A \code{\link[=n_prop]{n_prop()}} or \code{\link[=n_mean]{n_mean()}} result is not one
 of these, since its design effect is the \code{deff} you supplied rather than
-something to be derived, so pass the two directly as
-\code{effective_n(n = x$n, deff = x$params$deff)}.}
+something to be derived, so pass \code{n = x$n} with the \code{deff},
+\code{resp_rate}, \code{eligibility_rate} and \code{eligible_per_unit} stored in
+\code{x$params}.}
 
 \item{...}{Additional arguments passed to methods. Unused arguments are
 rejected.}
@@ -121,6 +131,11 @@ own value is used unless you override it here. An override re-evaluates
 the plan, so on an allocation the population weights and the population
 variance follow it too.}
 
+\item{eligible_per_unit}{Expected eligible units per issued unit (> 0),
+default 1, for the default, \code{svyplan_deff} and \code{svyplan_varcomp}
+methods. It may exceed 1, as adults per household. A plan passed as \code{x}
+carries its own.}
+
 \item{icc, take, var_ratio, weights, strata, aux_r2}{Design components, with
 the same meaning as in \code{\link[=design_effect]{design_effect()}}. \code{aux_r2} is refused beside
 \code{deff}, which already carries any calibration gain.}
@@ -131,13 +146,14 @@ field design.}
 }
 \value{
 A numeric scalar: the effective sample size,
-\code{n * resp_rate * eligibility_rate / deff}. It is not rounded, and it can
-exceed \code{n} when the design effect is below 1 (a stratification gain, for
-instance).
+\code{n * resp_rate * eligibility_rate * eligible_per_unit / deff}. It is not
+rounded, and it can exceed \code{n} when the design effect is below 1 (a
+stratification gain, for instance).
 }
 \description{
 Convert a planned sample size into the simple-random-sample size that would
-give the same precision, \code{n * resp_rate * eligibility_rate / deff}. This is
+give the same precision,
+\code{n * resp_rate * eligibility_rate * eligible_per_unit / deff}. This is
 the mirror of \code{\link[=design_effect]{design_effect()}} and takes the same arguments.
 }
 \details{
@@ -150,9 +166,10 @@ explicitly otherwise.
 
 Sizes are counted as units \strong{issued}, so nonresponse and units out of
 scope have to be taken off before the design effect is applied. A design
-that issues \code{n} and analyzes \code{n * resp_rate * eligibility_rate} of them
-carries the information of \code{n * resp_rate * eligibility_rate / deff}
-simple random draws. This is the identity the allocation and precision
+that issues \code{n} and analyzes \code{n * resp_rate * eligibility_rate} of them,
+times \code{eligible_per_unit} when a unit holds several eligible members,
+carries the information of that count divided by \code{deff} in simple random
+draws. This is the identity the allocation and precision
 functions plan on, and the one reported in the \code{n_eff} column of an
 \code{\link[=n_alloc]{n_alloc()}} table. Passing a plan as \code{x} picks up the response and
 eligibility rates it was built with, so \code{effective_n(plan)} and that

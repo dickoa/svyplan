@@ -9,6 +9,7 @@ test_that("minimum-cost Bethel summary separates field and continuous designs", 
     c(
       "kind",
       "question",
+      "basis",
       "mode",
       "stages",
       "status",
@@ -144,18 +145,19 @@ test_that("Bethel summary print is sectioned, bounded, and explicit", {
   )
   out <- capture.output(expect_invisible(print(summary(x))))
 
-  expect_match(out[1L], "Generalized Bethel allocation summary")
-  expect_true(any(grepl("Operational field design", out, fixed = TRUE)))
-  expect_true(any(grepl("Continuous precision constraints", out, fixed = TRUE)))
-  expect_true(any(grepl(
-    "Operational precision constraints",
-    out,
-    fixed = TRUE
-  )))
-  expect_true(any(grepl("contributions are additive", out, fixed = TRUE)))
-  expect_true(any(grepl("Allocation bounds", out, fixed = TRUE)))
-  expect_true(any(grepl("Optimization diagnostics", out, fixed = TRUE)))
-  expect_true(any(grepl("KKT certification", out, fixed = TRUE)))
-  expect_true(any(grepl("Resolved target-stratum", out, fixed = TRUE)))
+  expect_match(out[1L], "^Joint allocation \\(Bethel, [0-9]+ strata\\)$")
+  headings <- c(
+    "Field design",
+    "Continuous optimum",
+    "Allocation",
+    "Precision",
+    "Objective",
+    "Assumptions"
+  )
+  expect_identical(intersect(out, headings), headings)
+  # Shown only when the solve is not certified, and here it is.
+  expect_identical(x$optimization$classification, "optimal")
+  expect_false(any(c("Optimization", "KKT certification") %in% out))
+  expect_true(any(grepl("^  bounds +none active$", out)))
   expect_true(all(nchar(out) <= 80L))
 })

@@ -19,13 +19,16 @@ diverge <- data.frame(
   icc_1 = 0.05
 )
 
-table_rows <- function(out, names) {
-  rows <- out[seq(which(grepl("^ name", out)) + 1L, length(out))]
-  fields <- strsplit(trimws(rows), " +")
+## The rows of a printed table under its title, keyed by their first field
+table_rows <- function(out, title, names) {
+  start <- which(out == title) + 2L
+  end <- which(out == "" & seq_along(out) > start)
+  end <- if (length(end)) end[1L] - 1L else length(out)
+  fields <- strsplit(trimws(out[start:end]), " +")
   stats::setNames(fields, vapply(fields, `[`, "", 1L))[names]
 }
 
-test_that("the indicator table reads every cv at the field design", {
+test_that("the summary reads every cv at the field design", {
   fit <- n_cluster(coincide, stage_cost = c(500, 50), budget = 1e5)
   n <- fit$operational$n
   expected <- cv_two_stage(
@@ -35,12 +38,11 @@ test_that("the indicator table reads every cv at the field design", {
     n[["stage_2"]]
   )
   expect_equal(fit$operational$cv_by_target, expected, tolerance = 1e-10)
-  out <- capture.output(print(fit))
-  rows <- table_rows(out, coincide$name)
-  expect_identical(
-    vapply(rows, `[`, "", 4L),
-    stats::setNames(sprintf("%.4f", expected), coincide$name)
-  )
+  out <- capture.output(print(summary(fit)))
+  rows <- table_rows(out, "Precision", coincide$name)
+  # name, target scale, target, field, cv, needs
+  shown <- as.numeric(vapply(rows, `[`, "", 5L))
+  expect_equal(shown, expected, tolerance = 1e-3)
   expect_false(isTRUE(all.equal(fit$detail$.cv_achieved, expected)))
 })
 
@@ -53,27 +55,48 @@ test_that("worst cv and binding indicator are reported apart", {
   expect_identical(fit$operational$binding, "b")
 
   out <- capture.output(print(fit))
-  expect_true(sprintf("worst cv = %.4f (a), cost = 100000", cv[1L]) %in% out)
-  expect_true("binding: b" %in% out)
-  expect_true("short of target: b" %in% out)
-  rows <- table_rows(out, diverge$name)
-  expect_identical(rows$b[length(rows$b)], "*")
-  expect_identical(length(rows$a), 4L)
+  expect_true("  targets       1 of 2 pass" %in% out)
+  violated <- table_rows(out, "Violated", c("a", "b"))
+  expect_null(violated$a)
+  expect_equal(as.numeric(violated$b[4L]), cv[2L], tolerance = 1e-3)
+
+  out <- capture.output(print(summary(fit)))
+  expect_true(any(grepl(
+    sprintf("^  worst cv +%s \\(a\\)$", .fmt_sig(cv[1L])),
+    out
+  )))
+  expect_true(any(grepl("^  binding +b \\(precision\\)$", out)))
+  rows <- table_rows(out, "Precision", diverge$name)
+  expect_identical(rows$b[length(rows$b)], "no")
+  expect_identical(rows$a[length(rows$a)], "yes")
 })
 
 test_that("a design that meets every target names no shortfall", {
   fit <- n_cluster(coincide, stage_cost = c(500, 50), budget = 1e5)
   out <- capture.output(print(fit))
-  expect_true(any(grepl("^worst cv = [0-9.]+ \\(anemia\\)", out)))
-  expect_true("binding: anemia" %in% out)
-  expect_false(any(grepl("^short of target", out)))
+  expect_true("  targets       2 of 2 pass" %in% out)
+  expect_false("Violated" %in% out)
+  expect_identical(
+    names(Filter(
+      Negate(is.null),
+      table_rows(
+        out,
+        "Binding",
+        coincide$name
+      )
+    )),
+    "anemia"
+  )
+  out <- capture.output(print(summary(fit)))
+  expect_true(any(grepl("^  worst cv +[0-9.]+ \\(anemia\\)$", out)))
+  expect_true(any(grepl("^  binding +anemia \\(precision\\)$", out)))
 
   cv_mode <- n_cluster(
     transform(coincide, moe = NULL, cv = c(0.08, 0.15)),
     stage_cost = c(500, 50)
   )
   expect_true(all(cv_mode$operational$cv_by_target <= c(0.08, 0.15)))
-  expect_false(any(grepl("^short of target", capture.output(print(cv_mode)))))
+  expect_false("Violated" %in% capture.output(print(cv_mode)))
 })
 
 test_that("every no-domain cluster route stores the field binding", {
@@ -125,7 +148,10 @@ test_that("the separate-quota total is the sum of the ceiled quotas", {
   expect_identical(as.integer(fit), as.integer(field))
   expect_identical(format(fit), sprintf("svyplan_n [n=%d, multi]", field))
   out <- capture.output(print(fit))
-  expect_true(sprintf("n = %d (sum of domain quotas)", field) %in% out)
+  expect_true(any(grepl(
+    sprintf("^  n +%d \\(sum of domain quotas\\)$", field),
+    out
+  )))
 
   natural <- n_multi(
     transform(dom, share = ifelse(region == "N", 0.4, 0.6)),

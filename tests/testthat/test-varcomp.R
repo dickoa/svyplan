@@ -455,23 +455,33 @@ test_that("3-stage SRS works with vector interface", {
   expect_equal(vc_vec$var_ratio, vc_frm$var_ratio, tolerance = 1e-10)
 })
 
-test_that("survey.design method with unit weights matches frame", {
+test_that("survey.design census of PSUs matches frame", {
   skip_if_not_installed("survey")
   set.seed(1051)
   frame <- data.frame(
     income = rnorm(200, 50000, 10000),
-    district = rep(1:20, each = 10)
+    district = rep(1:20, each = 10),
+    N = 20
   )
   ref <- varcomp(income ~ district, data = frame)
   dsgn <- survey::svydesign(
     ids = ~district,
     data = frame,
-    weights = rep(1, 200)
+    weights = rep(1, 200),
+    fpc = ~N
   )
   result <- varcomp(dsgn, ~income)
   expect_equal(result$varb, ref$varb, tolerance = 1e-12)
   expect_equal(result$varw, ref$varw, tolerance = 1e-12)
   expect_equal(result$icc, ref$icc, tolerance = 1e-12)
+  expect_equal(result$unit_relvar, ref$unit_relvar, tolerance = 1e-12)
+  ## Without fpc the same PSUs are a with-replacement sample.
+  wr <- varcomp(
+    survey::svydesign(ids = ~district, data = frame, weights = rep(1, 200)),
+    ~income
+  )
+  expect_equal(wr$icc, ref$icc, tolerance = 1e-12)
+  expect_false(isTRUE(all.equal(wr$unit_relvar, ref$unit_relvar)))
 })
 
 test_that(
@@ -569,24 +579,27 @@ test_that("per-stratum weighted results do not depend on other strata", {
   }
 })
 
-test_that("3-stage survey.design with unit weights matches frame", {
+test_that("3-stage survey.design census of PSUs matches frame", {
   skip_if_not_installed("survey")
   set.seed(11)
   M <- 30
   frame <- data.frame(
     psu = rep(1:M, each = 60),
-    ssu = rep(rep(1:6, each = 10), times = M)
+    ssu = rep(rep(1:6, each = 10), times = M),
+    N1 = M,
+    N2 = 6
   )
   frame$y <- rnorm(nrow(frame), rnorm(M, 100, 12)[frame$psu], 15)
   ref <- varcomp(y ~ psu / ssu, data = frame)
   dsgn <- survey::svydesign(
     ids = ~ psu + ssu,
     data = frame,
-    weights = rep(1, nrow(frame))
+    fpc = ~ N1 + N2
   )
   result <- varcomp(dsgn, ~y)
   expect_equal(result$icc, ref$icc, tolerance = 1e-12)
   expect_equal(result$varw, ref$varw, tolerance = 1e-12)
+  expect_equal(result$unit_relvar, ref$unit_relvar, tolerance = 1e-12)
 })
 
 test_that("3-stage weighted components stay finite and bounded", {
@@ -643,7 +656,7 @@ test_that("strata gives per-stratum components matching manual splits", {
   }
 
   expect_identical(as.data.frame(vc), vc$strata)
-  expect_output(print(vc), "2-stage, 2 strata")
+  expect_output(print(vc), "(2 stages, 2 strata)", fixed = TRUE)
 })
 
 test_that("strata works for 3-stage and the vector interface", {
@@ -672,7 +685,7 @@ test_that("strata works on survey.design objects", {
   )
   dsgn <- survey::svydesign(ids = ~ea, data = d, weights = rep(1, 600))
   vc <- varcomp(dsgn, ~y, strata = ~region)
-  ref <- varcomp(y ~ ea, data = d, strata = ~region)
+  ref <- varcomp(y ~ ea, data = d, weights = rep(1, 600), strata = ~region)
   expect_equal(vc$strata, ref$strata)
 })
 
@@ -741,6 +754,17 @@ test_that("single-PSU data is rejected with a clear message", {
   expect_error(
     varcomp(y ~ psu, data = d, strata = ~region),
     "n_alloc_joint\\(psu =\\), leave its icc_1 NA"
+  )
+  ## The stratum's error kept its message and lost its class, so a caller
+  ## catching svyplan_single_psu missed it only when the data had strata.
+  expect_error(
+    varcomp(y ~ psu, data = d, strata = ~region),
+    "stratum 'Solo'",
+    class = "svyplan_single_psu"
+  )
+  expect_error(
+    varcomp(y, stage_id = list(rep(1, 20))),
+    class = "svyplan_single_psu"
   )
   # The register hint is for strata only. An unstratified call has no
   # stratum to leave out.
@@ -860,7 +884,7 @@ test_that("'weights' works with a PPS first stage and with strata", {
   expect_equal(frm_s$strata$sd, ref_s$strata$sd, tolerance = 1e-12)
 })
 
-test_that("unit 'weights' collapse to the exact frame formulas", {
+test_that("unit 'weights' keep the frame icc and mark a sample", {
   set.seed(13)
   frame <- data.frame(
     y = rnorm(100, 50, 10),
@@ -868,8 +892,9 @@ test_that("unit 'weights' collapse to the exact frame formulas", {
   )
   ref <- varcomp(y ~ psu, data = frame)
   wtd <- varcomp(y ~ psu, data = frame, weights = rep(1, 100))
-  expect_identical(wtd$varb, ref$varb)
-  expect_identical(wtd$icc, ref$icc)
+  expect_equal(wtd$icc, ref$icc, tolerance = 1e-12)
+  expect_identical(wtd$input, "weighted")
+  expect_false(isTRUE(all.equal(wtd$unit_relvar, ref$unit_relvar)))
 })
 
 test_that("'weights' argument is validated", {
@@ -1291,7 +1316,7 @@ test_that("an estimated varcomp refuses a supplied unit relvariance", {
       budget = 1e5,
       unit_relvar = 99
     ),
-    "'unit_relvar' is estimated by the varcomp\\(\\) result"
+    "'unit_relvar' is set by the varcomp\\(\\) result"
   )
   expect_error(
     prec_cluster(n = c(40, 20), icc = vc, unit_relvar = 99),
@@ -1366,9 +1391,9 @@ test_that("a backed-out varcomp prints and exports its provenance", {
   vc <- varcomp(deff = 1.8, take = 20, cv_take = 0.3)
   out <- capture.output(print(vc))
   expect_match(out[1], "from a design effect")
-  expect_match(out[4], "deff = 1.8000 at take = 21.8")
+  expect_match(out[4], "^  basis +deff = 1.8 at take = 21.8")
   expect_match(out[4], "nominal 20")
-  expect_match(out[5], "not identified by a design effect")
+  expect_match(out[5], "^  note +varb, varw and unit_relvar are not identified")
   expect_match(format(vc), "from deff")
 
   df <- as.data.frame(vc)
@@ -1598,7 +1623,8 @@ test_that("print names the selection of each stage", {
   out <- capture.output(
     print(varcomp(y ~ psu / ssu, data = fr, prob = list(NULL, ~ssu_share)))
   )
-  expect_match(out[1], "3-stage, SRS stage 1, PPS stage 2, frame", fixed = TRUE)
+  expect_match(out[1], "(3 stages)", fixed = TRUE)
+  expect_match(out, "^  design +SRS stage 1, PPS stage 2, frame$", all = FALSE)
 })
 
 ## A second-stage prob describes SSUs drawn proportional to size
@@ -2167,8 +2193,8 @@ test_that("a standard error of a proportion identifies unit_relvar", {
   vc <- varcomp(se = 0.02, p = 0.3, n = 1000, take = 20)
   expect_equal(vc$unit_relvar, 0.7 / 0.3)
   out <- capture.output(print(vc))
-  expect_match(out, "unit_relvar = 2.3333, from p", all = FALSE)
-  expect_match(out, "^varb and varw are not identified", all = FALSE)
+  expect_match(out, "^  unit_relvar +2.333 \\(from p\\)$", all = FALSE)
+  expect_match(out, "^  note +varb and varw are not identified", all = FALSE)
   # A mean comes without its own mean, so nothing identifies it there.
   expect_warning(
     mean_vc <- varcomp(se = 2, var = 100, n = 1000, take = 20),
@@ -2201,4 +2227,295 @@ test_that("a frame's singleton PSU adds no within variance", {
   vc3 <- suppressWarnings(varcomp(y ~ psu / ssu, data = fr3))
   e_psu <- 6 * sum(n_i^2 * s2_i)
   expect_equal(unname(vc3$icc[1]), b / (b + e_psu), tolerance = 1e-12)
+})
+
+## A back-out from a proportion carries its unit relvariance
+
+## varcomp(se = , p = ) sets unit_relvar = (1 - p) / p from p, but the
+## check assumed no back-out carries one. An explicit unit_relvar = 10 was
+## then accepted and replaced by 2.333 without a word. It is now refused,
+## and a profile value is dropped, as for an estimated varcomp. A back-out
+## without p still takes an explicit unit_relvar.
+test_that("a back-out from p refuses a supplied unit relvariance", {
+  vc <- varcomp(se = 0.021, p = 0.30, n = 1200, take = 20)
+  expect_equal(vc$unit_relvar, 0.7 / 0.3)
+  msg <- "'unit_relvar' is set by the varcomp\\(\\) result"
+  expect_error(
+    n_cluster(c(500, 50), icc = vc, unit_relvar = 10, cv = 0.05),
+    msg
+  )
+  expect_error(prec_cluster(c(30, 20), icc = vc, unit_relvar = 10), msg)
+  prof <- svyplan(stage_cost = c(500, 50), unit_relvar = 10)
+  expect_equal(
+    n_cluster(icc = vc, cv = 0.05, plan = prof)$n,
+    n_cluster(c(500, 50), icc = vc, cv = 0.05)$n
+  )
+  vd <- varcomp(deff = 2.52, take = 20)
+  expect_equal(
+    n_cluster(
+      c(500, 50),
+      icc = vd,
+      unit_relvar = 10,
+      cv = 0.05
+    )$params$unit_relvar,
+    10
+  )
+})
+
+## Weights of exactly 1 on a PPS sample of PSUs
+
+## All-one weights collapse to no weights, and the ultimate-cluster
+## correction of the unit relvariance keyed on the weights, so a PPS
+## sample that takes every element of its sampled PSUs skipped it.
+## unit_relvar jumped from 0.1446 at w = 1 to 0.1645 at w = 1.0001. With
+## prob, unit weights mark a PPS sample, so the correction keys on that.
+## The weight 1.0001 is above the 1e-8 at which weights collapse. The SRS
+## check was added with the sample estimator of the unit relvariance.
+test_that("unit_relvar of a PPS sample is continuous as the weights reach 1", {
+  set.seed(1)
+  df <- data.frame(
+    psu = rep(1:10, each = 20),
+    y = rep(100 + rnorm(10, 0, 50), each = 20) + rnorm(200, 0, 5),
+    q = rep((1:10) / sum(1:10), each = 20)
+  )
+  at <- function(w, ...) {
+    varcomp(y ~ psu, data = transform(df, ww = w), weights = ~ww, ...)
+  }
+  expect_equal(
+    at(1, prob = ~q)$unit_relvar,
+    at(1.0001, prob = ~q)$unit_relvar,
+    tolerance = 1e-8
+  )
+  expect_equal(at(1)$unit_relvar, at(1.0001)$unit_relvar, tolerance = 1e-10)
+  set.seed(2)
+  d3 <- expand.grid(k = 1:4, ssu = 1:5, psu = 1:8)
+  d3$y <- 50 +
+    rnorm(8, 0, 10)[d3$psu] +
+    rnorm(40, 0, 5)[(d3$psu - 1) * 5 + d3$ssu] +
+    rnorm(160)
+  d3$q <- (d3$psu + 2) / sum(unique(d3$psu) + 2)
+  three <- function(w3) {
+    suppressWarnings(varcomp(
+      y ~ psu / ssu,
+      data = transform(d3, w2 = 1, w3 = w3),
+      weights = ~ w2 + w3,
+      prob = ~q
+    ))$unit_relvar
+  }
+  expect_equal(three(1), three(1.0001), tolerance = 1e-8)
+})
+
+## A PSU with one sampled SSU in a three-stage weighted sample
+
+## The PSU's between-SSU variance is filled from the other PSUs, whose
+## variances of weighted SSU totals scale as (M / m)^2 = 16, and it then
+## enters at its own m^2 = 1 where its factor is (20 / 1)^2. Its share of
+## varw_1 fell by 1/25 (ratio 0.904). The fixture gives every PSU the same
+## unit-scale spread of SSU totals, so a lone SSU must leave varw_1 as it
+## is with five (rung 1).
+test_that("a lone SSU's PSU takes the others' spread on its own scale", {
+  mk <- function(m1) {
+    do.call(
+      rbind,
+      lapply(1:10, function(i) {
+        m <- if (i == 1) m1 else 5
+        vals <- if (m == 1) 30 else seq(10, 50, length.out = m)
+        do.call(
+          rbind,
+          lapply(seq_len(m), function(j) {
+            data.frame(
+              psu = i,
+              ssu = j,
+              y = rep(vals[j], 4),
+              w2 = 20 / m,
+              w3 = 2
+            )
+          })
+        )
+      })
+    )
+  }
+  fit <- function(m1) {
+    suppressWarnings(varcomp(y ~ psu / ssu, data = mk(m1), weights = ~ w2 + w3))
+  }
+  expect_equal(
+    unname(fit(1)$varw[1] / fit(5)$varw[1]),
+    1,
+    tolerance = 1e-12
+  )
+})
+
+## Unit relvariance from a sample of PSUs
+
+## The unit relvariance of a sample is a ratio of sample moments. The
+## weighted variance understates S^2 by the variance of the mean, and
+## dividing by the squared sample mean adds a bias of the same order, large
+## for a proportion. The frame formula was used at unit weights with an
+## SRS first stage and the variance add-back otherwise, so the estimate
+## jumped at w = 1 (0.1206 to 0.1332) and neither form corrected the mean.
+## Any call with weights, or a survey design, is now a sample of PSUs.
+## relvar_delta() restates the estimator of the help page independently of
+## the package code. Its merit is checked by exact enumeration (rung 1).
+relvar_delta <- function(y, w, psu, f1 = 0) {
+  n <- length(y)
+  w <- rep_len(w, n)
+  yb <- sum(w * y) / sum(w)
+  dev <- y - yb
+  s2 <- sum(w * dev^2) / sum(w)
+  tb <- tapply(w * dev, psu, sum)
+  ta <- tapply(w * (dev^2 - s2), psu, sum)
+  k <- (1 - f1) * length(tb) / sum(w)^2
+  v <- k * var(tb)
+  cv <- k * cov(ta, tb)
+  a <- (s2 + v) * n / (n - f1)
+  a / yb^2 / (1 + 3 * v / yb^2 - 2 * cv / (yb * a))
+}
+
+test_that("the unit relvariance of a sample follows the stated estimator", {
+  set.seed(41)
+  s <- data.frame(psu = rep(1:12, each = 8), w = rep(c(2, 3, 5), each = 32))
+  s$y <- rbinom(96, 1, plogis(-0.8 + rep(rnorm(12, 0, 0.9), each = 8)))
+  s$q <- rep(seq(1, 3, length.out = 12), each = 8)
+  s$q <- s$q / sum(unique(s$q))
+  s$st <- rep(c("a", "b"), each = 48)
+  srs <- varcomp(y ~ psu, data = s, weights = ~w)
+  expect_equal(
+    srs$unit_relvar,
+    relvar_delta(s$y, s$w, s$psu),
+    tolerance = 1e-12
+  )
+  pps <- varcomp(y ~ psu, data = s, weights = ~w, prob = ~q)
+  expect_equal(
+    pps$unit_relvar,
+    relvar_delta(s$y, s$w / s$q, s$psu),
+    tolerance = 1e-12
+  )
+  unit <- varcomp(y ~ psu, data = s, weights = rep(1, 96))
+  expect_equal(unit$unit_relvar, relvar_delta(s$y, 1, s$psu), tolerance = 1e-12)
+  by_st <- varcomp(y ~ psu, data = s, weights = ~w, strata = ~st)$strata
+  for (h in c("a", "b")) {
+    r <- s[s$st == h, ]
+    i <- by_st$stratum == h
+    expect_equal(
+      by_st$sd[i]^2 / by_st$mean[i]^2,
+      relvar_delta(r$y, r$w, r$psu),
+      tolerance = 1e-12
+    )
+  }
+  ## icc and var_ratio do not involve the mean, and keep the values they
+  ## had before the estimator changed.
+  expect_equal(srs$icc, 0.31737390454345299, tolerance = 1e-12)
+  expect_equal(srs$var_ratio, 1.24794731601708730, tolerance = 1e-12)
+  expect_equal(pps$icc, 0.29064773896348056, tolerance = 1e-12)
+  expect_equal(pps$var_ratio, 1.10059251981085637, tolerance = 1e-12)
+  expect_equal(
+    by_st$icc_1,
+    c(0.35604252549359944, 0.31807488998976008),
+    tolerance = 1e-12
+  )
+  ## varb and varw keep the plain squared mean, so the identity holds for
+  ## the uncorrected unit relvariance.
+  plain <- with(s, sum(w * (y - weighted.mean(y, w))^2) / sum(w))
+  tb <- with(s, tapply(w * (y - weighted.mean(y, w)), psu, sum))
+  plain <- (plain + 12 * var(tb) / sum(s$w)^2) / weighted.mean(s$y, s$w)^2
+  expect_equal((srs$varb + srs$varw) / plain, srs$var_ratio, tolerance = 1e-12)
+})
+
+test_that("a survey design's first-stage fraction scales the correction", {
+  skip_if_not_installed("survey")
+  set.seed(42)
+  d <- data.frame(psu = rep(1:10, each = 6), N = 40)
+  d$y <- rexp(60) * rep(runif(10, 1, 3), each = 6)
+  half <- varcomp(
+    survey::svydesign(ids = ~psu, data = d, weights = rep(1, 60), fpc = ~N),
+    ~y
+  )
+  expect_equal(
+    half$unit_relvar,
+    relvar_delta(d$y, 1, d$psu, f1 = 10 / 40),
+    tolerance = 1e-12
+  )
+  d$st <- rep(1:2, each = 30)
+  d$N <- rep(c(5, 50), each = 30)
+  strat <- varcomp(
+    survey::svydesign(
+      ids = ~psu,
+      strata = ~st,
+      data = d,
+      weights = rep(1, 60),
+      fpc = ~N
+    ),
+    ~y
+  )$strata
+  expect_equal(
+    strat$sd^2 / strat$mean^2,
+    c(
+      relvar_delta(d$y[1:30], 1, d$psu[1:30], f1 = 1),
+      relvar_delta(d$y[31:60], 1, d$psu[31:60], f1 = 5 / 50)
+    ),
+    tolerance = 1e-12
+  )
+  expect_equal(
+    strat$sd[1]^2 / strat$mean[1]^2,
+    var(d$y[1:30]) / mean(d$y[1:30])^2,
+    tolerance = 1e-12
+  )
+})
+
+test_that("the sample estimator has less bias than the frame formula", {
+  skip_on_cran()
+  ## All 6^4 ordered with-replacement draws of 4 PSUs, every element taken.
+  add_back <- function(y, psu) {
+    tb <- tapply(y - mean(y), psu, sum)
+    (mean((y - mean(y))^2) + length(tb) * var(tb) / length(y)^2) / mean(y)^2
+  }
+  frame <- function(y, psu) var(y) / mean(y)^2
+  delta <- function(y, psu) relvar_delta(y, 1, psu)
+  bias <- function(pop, f) {
+    draws <- expand.grid(rep(list(seq_along(pop)), 4))
+    est <- apply(draws, 1, function(i) {
+      f(unlist(pop[i]), rep(1:4, lengths(pop[i])))
+    })
+    mean(est) / frame(unlist(pop)) - 1
+  }
+  sizes <- c(3, 5, 4, 7, 6, 4)
+  set.seed(3)
+  cont <- lapply(1:3, function(k) {
+    lapply(sizes, function(s) 50 + rnorm(1, 0, 15) + rnorm(s, 0, 8))
+  })
+  prev <- list(
+    c(.2, .5, .3, .6, .4, .3),
+    c(.4, .3, .5, .2, .7, .4),
+    c(.5, .3, .6, .4, .2, .5)
+  )
+  bin <- lapply(prev, function(p) {
+    Map(function(s, q) as.numeric(seq_len(s) <= round(s * q)), sizes, p)
+  })
+  pops <- c(cont, bin)
+  mean_abs <- function(f) mean(abs(vapply(pops, bias, numeric(1L), f = f)))
+  ## A sampled PSU with no positive value leaves the ratio undefined.
+  expect_true(all(vapply(
+    bin,
+    function(p) min(lengths(p) * vapply(p, mean, 0)) >= 1,
+    TRUE
+  )))
+  expect_lt(mean_abs(delta), 0.5 * mean_abs(add_back))
+  expect_lt(mean_abs(delta), 0.5 * mean_abs(frame))
+  ## The package returns the stated estimator on one of these draws.
+  y <- unlist(bin[[1]][c(1, 4, 4, 6)])
+  psu <- rep(1:4, sizes[c(1, 4, 4, 6)])
+  expect_equal(
+    varcomp(y, stage_id = list(psu), weights = rep(1, length(y)))$unit_relvar,
+    relvar_delta(y, 1, psu),
+    tolerance = 1e-12
+  )
+})
+
+test_that("a sample of four or more stages is refused, unit weights included", {
+  d <- expand.grid(e = 1:2, c = 1:2, b = 1:2, a = 1:3)
+  d$y <- seq_len(nrow(d))
+  expect_error(
+    varcomp(y ~ a / b / c, data = d, weights = rep(1, nrow(d))),
+    "supports up to 3 stages"
+  )
 })

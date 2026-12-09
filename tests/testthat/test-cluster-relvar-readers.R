@@ -33,7 +33,7 @@ test_that("a budget plans without unit_relvar and reports no cv", {
   expect_null(bare$params$unit_relvar)
   expect_match(
     capture.output(print(bare)),
-    "cv needs 'unit_relvar'",
+    "^  cv +needs unit_relvar$",
     all = FALSE
   )
   expect_no_error(capture.output(summary(bare)))
@@ -43,7 +43,11 @@ test_that("a budget plans without unit_relvar and reports no cv", {
   ))
   pc <- prec_cluster(c(20, 10), icc = 0.05, stage_cost = c(500, 50))
   expect_true(is.na(pc$cv))
-  expect_match(capture.output(print(pc)), "cv needs 'unit_relvar'", all = FALSE)
+  expect_match(
+    capture.output(print(pc)),
+    "^  cv +needs unit_relvar$",
+    all = FALSE
+  )
   expect_equal(prec_cluster(bare)$cv, NA_real_)
 })
 
@@ -67,7 +71,7 @@ test_that("design_effect() and effective_n() read the field design", {
       expect_identical(as.double(design_df(fit)), op[[1]] - 1)
       expect_match(
         capture.output(print(fit))[2],
-        sprintf("stage_1 = %d \\| stage_2 = %d", op[[1]], op[[2]])
+        sprintf("^  field design +%d x %d ", op[[1]], op[[2]])
       )
       cont <- 1 + icc * (fit$n[[2]] * rr - 1)
       expect_equal(as.double(design_effect(fit, continuous = TRUE)), cont)

@@ -16,10 +16,9 @@ test_that("the whole pair of n_change() round-trips at the overlap bound", {
       back <- prec_change(fit, n = as.numeric(whole))
       expect_lte(back$moe, moe * (1 + 1e-9))
       expect_identical(summary(fit)$n$field, as.numeric(whole))
-      expect_match(
+      expect_identical(
         capture.output(print(fit))[2],
-        sprintf("n = %d then %d", whole[1], whole[2]),
-        fixed = TRUE
+        sprintf("  n            %d then %d", whole[1], whole[2])
       )
       seen <- seen + 1L
     }
@@ -69,10 +68,9 @@ test_that("the whole pair of the power functions round-trips at the bound", {
           )
         }
         expect_gte(back$power, 0.8 - 1e-9)
-        expect_match(
-          capture.output(print(fit))[2],
-          sprintf("= %d, .* = %d ", whole[1], whole[2])
-        )
+        out <- capture.output(print(fit))
+        expect_match(out[2L], sprintf("^  n1 +%d$", whole[1L]))
+        expect_match(out[3L], sprintf("^  n2 +%d$", whole[2L]))
         seen <- c(seen, paste(fit$type, ratio, d))
       }
     }
@@ -86,7 +84,10 @@ test_that("an equal pair and a single size round as before", {
   expect_null(fit$n_int)
 })
 
-test_that("a frame-bound pair is the smallest whole pair that fits", {
+## The continuous pair is (2.76, 5.52). The partner's whole size 6 needs
+## 8.25 distinct units of a frame of 8, so the pair takes the largest
+## partner the frame holds, and keeps as much of the ratio as it can.
+test_that("a frame-bound pair takes the largest partner the frame holds", {
   fit <- n_change(
     var = c(1, 0.25),
     N = 8,
@@ -94,17 +95,20 @@ test_that("a frame-bound pair is the smallest whole pair that fits", {
     ratio = 0.5,
     moe = 0.982
   )
-  expect_identical(as.numeric(fit$n_int), c(3, 4))
+  expect_identical(as.numeric(fit$n_int), c(3, 5))
   moe <- function(n) {
     prec_change(var = c(1, 0.25), n = n, N = 8, overlap = 0.25)$moe
   }
-  expect_lte(moe(c(3, 4)), 0.982)
-  expect_gt(moe(c(3, 3)), 0.982)
+  expect_lte(moe(c(3, 5)), 0.982)
+  expect_error(moe(c(3, 6)), "finite population overlap is infeasible")
 })
 
 test_that("the whole pair near the frame bound matches enumeration", {
   ## Rung 2: every whole pair of a frame of N units. The rule is the
-  ## smallest small size from its ceiling up, then the smallest partner.
+  ## smallest small size from its ceiling up, then the smallest partner
+  ## from its own size rounded up, or the largest the frame takes below
+  ## it. When no such pair meets the target, the largest small size below
+  ## the ceiling with any partner the frame takes.
   grid <- expand.grid(
     N = c(8, 20),
     ratio = c(0.5, 2),
@@ -138,7 +142,10 @@ test_that("the whole pair near the frame bound matches enumeration", {
         do.call(n_change, c(a, list(moe = tgt, ratio = g$ratio)))
       }
       meets <- function(p) {
-        do.call(prec_change, c(a, list(n = p)))$moe <= tgt * (1 + 1e-9)
+        isTRUE(tryCatch(
+          do.call(prec_change, c(a, list(n = p)))$moe <= tgt * (1 + 1e-9),
+          error = function(e) FALSE
+        ))
       }
     } else {
       a <- if (g$fun == "power_mean") {
@@ -165,7 +172,10 @@ test_that("the whole pair near the frame bound matches enumeration", {
       }
       solve <- function() do.call(f, c(a, list(power = tgt, ratio = g$ratio)))
       meets <- function(p) {
-        do.call(f, c(a, list(n = p, power = NULL)))$power >= tgt - 1e-9
+        isTRUE(tryCatch(
+          do.call(f, c(a, list(n = p, power = NULL)))$power >= tgt - 1e-9,
+          error = function(e) FALSE
+        ))
       }
     }
     fit <- tryCatch(solve(), error = identity)
@@ -173,17 +183,40 @@ test_that("the whole pair near the frame bound matches enumeration", {
     w <- ceiling(n - 1e-9)
     s <- which.min(n)
     l <- 3L - s
+    at <- function(sm, bg) {
+      p <- numeric(2)
+      p[c(s, l)] <- c(sm, bg)
+      p
+    }
     oracle <- NULL
     for (sm in seq.int(w[s], w[l])) {
-      for (bg in seq.int(sm, max(w[l], sm))) {
-        p <- numeric(2)
-        p[c(s, l)] <- c(sm, bg)
+      if (!fits(at(sm, sm), g$N, g$overlap)) {
+        break
+      }
+      base <- max(sm, min(w[l], floor(g$N)))
+      while (!fits(at(sm, base), g$N, g$overlap)) {
+        base <- base - 1
+      }
+      for (bg in seq.int(base, max(base, floor(g$N)))) {
+        p <- at(sm, bg)
         if (fits(p, g$N, g$overlap) && meets(p)) {
           oracle <- p
           break
         }
       }
       if (!is.null(oracle)) break
+    }
+    for (sm in rev(seq_len(w[s] - 1))) {
+      if (!is.null(oracle)) {
+        break
+      }
+      for (bg in seq.int(sm, floor(g$N))) {
+        p <- at(sm, bg)
+        if (fits(p, g$N, g$overlap) && meets(p)) {
+          oracle <- p
+          break
+        }
+      }
     }
     label <- paste(g, collapse = " ")
     if (is.null(oracle)) {
@@ -202,7 +235,7 @@ test_that("the whole pair near the frame bound matches enumeration", {
     seen <- c(seen, label)
   }
   expect_length(unique(seen), 152L)
-  expect_identical(c(bound, none), c(49L, 5L))
+  expect_identical(c(bound, none), c(49L, 3L))
 })
 
 test_that("a power target from a whole first-occasion size keeps that size", {
@@ -376,4 +409,456 @@ test_that("a whole size within rounding of the frame's whole count is kept", {
     }
   }
   expect_identical(seen, 72L)
+})
+
+## Whole pairs with no frame cap, and power_did()
+
+## With N infinite the partner search stopped at the partner's ceiling
+## whenever the small size sat at its own, so n_change(var = c(1000, 10),
+## ratio = 2) was refused while (802, 401) meets the target. The pair also
+## dropped the requested ratio for an equal pair when that pair met the
+## target, as (922, 922) for a continuous (921.95, 1843.90). power_did()
+## rounded each size up on its own and failed on a fractional frame.
+## Rung 2: the rule of the enumeration above, with fits and meets read
+## through the public precision and power functions.
+test_that("a whole pair with no frame cap matches enumeration", {
+  grid <- expand.grid(
+    fun = c("n_change", "power_mean", "power_prop", "power_did"),
+    N = c(Inf, 300),
+    ratio = c(0.5, 1.5, 2),
+    overlap = c(0, 0.5),
+    rho = c(0.5, 0.9),
+    vr = c(0.01, 1),
+    stringsAsFactors = FALSE
+  )
+  grid <- grid[is.infinite(grid$N) | grid$fun == "power_did", ]
+  seen <- character()
+  kept <- 0L
+  for (i in seq_len(nrow(grid))) {
+    g <- grid[i, ]
+    n2 <- if (is.finite(g$N)) 60.37 else 400.49
+    cont <- c(g$ratio * n2, n2)
+    if (g$fun == "n_change") {
+      a <- list(
+        var = c(1000, 1000 * g$vr),
+        N = g$N,
+        overlap = g$overlap,
+        overlap_cor = g$rho
+      )
+      tgt <- do.call(prec_change, c(a, list(n = cont)))$moe
+      solve <- function() {
+        do.call(n_change, c(a, list(moe = tgt, ratio = g$ratio)))
+      }
+      value <- function(p) do.call(prec_change, c(a, list(n = p)))$moe
+      meets <- function(p) value(p) <= tgt * (1 + 1e-9)
+    } else {
+      a <- switch(
+        g$fun,
+        power_mean = list(
+          var = c(100, 100 * g$vr),
+          effect = 2,
+          N = g$N,
+          overlap = g$overlap,
+          overlap_cor = g$rho
+        ),
+        power_prop = list(
+          p1 = 0.3,
+          p2 = 0.3 + 0.12 * sqrt(g$vr),
+          N = g$N,
+          overlap = g$overlap,
+          overlap_cor = g$rho / 2
+        ),
+        power_did = list(
+          treat = c(50, 53),
+          control = c(50, 50),
+          var = 100,
+          N = g$N,
+          overlap = g$overlap,
+          overlap_cor = g$rho
+        )
+      )
+      f <- match.fun(g$fun)
+      tgt <- do.call(f, c(a, list(n = cont, power = NULL)))$power
+      if (tgt > 0.999 || tgt < 0.1) {
+        next
+      }
+      solve <- function() do.call(f, c(a, list(power = tgt, ratio = g$ratio)))
+      value <- function(p) do.call(f, c(a, list(n = p, power = NULL)))$power
+      meets <- function(p) value(p) >= tgt - 1e-9
+    }
+    fits <- function(p) {
+      all(p <= floor(g$N)) &&
+        !inherits(try(value(p), silent = TRUE), "try-error")
+    }
+    fit <- solve()
+    n <- fit$n
+    w <- ceiling(n - 1e-9)
+    s <- which.min(n)
+    l <- 3L - s
+    at <- function(sm, bg) {
+      p <- numeric(2)
+      p[c(s, l)] <- c(sm, bg)
+      p
+    }
+    oracle <- NULL
+    for (sm in seq.int(w[s], w[l])) {
+      if (!fits(at(sm, sm))) {
+        break
+      }
+      base <- max(sm, min(w[l], floor(g$N)))
+      while (!fits(at(sm, base))) {
+        base <- base - 1
+      }
+      top <- if (is.finite(g$N)) floor(g$N) else 4 * base
+      for (bg in seq.int(base, max(base, top))) {
+        p <- at(sm, bg)
+        if (fits(p) && meets(p)) {
+          oracle <- p
+          break
+        }
+      }
+      if (!is.null(oracle)) break
+    }
+    label <- paste(g, collapse = " ")
+    expect_identical(as.numeric(fit$n_int), oracle, label = label)
+    kept <- kept + all(oracle == w)
+    seen <- c(seen, label)
+  }
+  expect_length(unique(seen), 101L)
+  expect_identical(kept, 99L)
+})
+
+test_that("the reported pairs keep the ratio and reach the target", {
+  target <- qnorm(0.975) * sqrt(420 / 400.49)
+  fit <- n_change(
+    var = c(1000, 10),
+    moe = target,
+    overlap = 0.5,
+    overlap_cor = 0.9,
+    ratio = 2
+  )
+  expect_identical(as.numeric(fit$n_int), c(802, 401))
+  ch <- n_change(
+    var = c(1000, 10),
+    moe = 2,
+    overlap = 0.5,
+    overlap_cor = 0.9,
+    ratio = 0.5
+  )
+  expect_identical(as.numeric(ch$n_int), c(922, 1844))
+  did <- power_did(
+    treat = c(50, 55.35),
+    control = c(50, 50),
+    var = 100,
+    N = 100,
+    ratio = 1.5,
+    overlap = 0.5,
+    overlap_cor = 0.5
+  )
+  expect_identical(as.numeric(did$n_int), c(66, 45))
+  expect_equal(
+    did$power_int,
+    power_did(
+      treat = c(50, 55.35),
+      control = c(50, 50),
+      var = 100,
+      N = 100,
+      n = c(66, 45),
+      power = NULL,
+      overlap = 0.5,
+      overlap_cor = 0.5
+    )$power
+  )
+  expect_error(
+    power_did(treat = c(50, 50.05), control = c(50, 50), var = 100, N = 100.4),
+    "which the frame holds only before rounding up"
+  )
+})
+
+## Whole pairs under a frame cap
+
+## The pair search started at the rounded-up small size and stopped there
+## when the frame refused it, although a smaller small size with a larger
+## partner fits. power_did() refused a target that (133, 270) reaches, and
+## power_mean() one that (146, 111) reaches. Oracle (rung 2): every small
+## size ranked above the returned one, from the rounded-up size up to the
+## partner's, then down to the returned one, has no partner the frame takes
+## that meets the target, and the returned partner is the least that does.
+test_that("a frame that refuses the rounded pair takes a smaller small size", {
+  skip_on_cran()
+  ranked_first <- function(eval_pair, n, got, cap) {
+    s <- which.min(n)
+    l <- 3L - s
+    pair <- function(small, big) {
+      out <- numeric(2L)
+      out[s] <- small
+      out[l] <- big
+      out
+    }
+    status <- function(small, big) eval_pair(pair(small, big))
+    largest <- function(small) {
+      lo <- small
+      hi <- cap + 1
+      if (!status(small, lo)$fits) {
+        return(NA)
+      }
+      while (hi - lo > 1) {
+        mid <- (lo + hi) %/% 2
+        if (status(small, mid)$fits) lo <- mid else hi <- mid
+      }
+      lo
+    }
+    first <- ceiling(n[s])
+    above <- c(seq.int(first, ceiling(n[l])), rev(seq_len(first - 1)))
+    above <- above[seq_len(match(got[s], above) - 1L)]
+    for (small in above) {
+      big <- largest(small)
+      if (!is.na(big)) {
+        expect_false(status(small, big)$meets, info = small)
+      }
+    }
+    expect_true(status(got[s], got[l])$fits)
+    expect_true(status(got[s], got[l])$meets)
+    expect_false(status(got[s], got[l] - 1)$meets)
+  }
+  outcome <- function(f, target) {
+    function(n) {
+      r <- tryCatch(f(n), error = function(e) NULL)
+      list(fits = !is.null(r), meets = !is.null(r) && r$power >= target)
+    }
+  }
+
+  did <- function(n, power = NULL, ratio = 1) {
+    power_did(
+      treat = c(50, 55),
+      control = c(50, 50),
+      sd = 20,
+      n = n,
+      power = power,
+      ratio = ratio,
+      N = c(200, 1000),
+      overlap = 0.5,
+      overlap_cor = 0.5
+    )
+  }
+  target <- did(c(133.2, 266.4))$power
+  fit <- did(NULL, power = target, ratio = 0.5)
+  expect_identical(fit$n_int, c(133, 268))
+  ranked_first(outcome(did, target), fit$n, fit$n_int, 200)
+
+  ## Only the small group's frame is finite, so the partner has no cap.
+  did_open <- function(n, power = NULL, ratio = 1) {
+    power_did(
+      treat = c(50, 55),
+      control = c(50, 50),
+      sd = 20,
+      n = n,
+      power = power,
+      ratio = ratio,
+      N = c(200, Inf),
+      overlap = 0.5,
+      overlap_cor = 0.5
+    )
+  }
+  target <- did_open(c(133.2, 266.4))$power
+  fit <- did_open(NULL, power = target, ratio = 0.5)
+  expect_identical(fit$n_int, c(133, 268))
+  ranked_first(outcome(did_open, target), fit$n, fit$n_int, 2^20)
+
+  mean_pair <- function(n, power = NULL, ratio = 1) {
+    power_mean(
+      effect = 10,
+      var = c(2000, 200),
+      n = n,
+      power = power,
+      ratio = ratio,
+      N = 184,
+      overlap = 0.5,
+      overlap_cor = 0.5
+    )
+  }
+  target <- mean_pair(c(144.365, 111.05))$power
+  fit <- mean_pair(NULL, power = target, ratio = 1.3)
+  expect_identical(fit$n_int, c(145, 111))
+  ranked_first(outcome(mean_pair, target), fit$n, fit$n_int, 184)
+})
+
+test_that("the downward pair scan stops once the partner is at its cap", {
+  ## With the partner at its cap and the target missed, a smaller small size
+  ## only raises the variance, so no smaller size is examined.
+  smallest <- Inf
+  meets <- function(p) {
+    smallest <<- min(smallest, p[1])
+    1 / p[1] + 1 / p[2] <= 0.0266
+  }
+  fits <- function(p) {
+    smallest <<- min(smallest, p[1])
+    if (p[1] + p[2] > 150.6) stop("the frame holds 150 units")
+  }
+  expect_error(
+    .whole_pair(c(50.5, 100.2), 0, meets, fits, N = c(Inf, 100)),
+    "the frame holds 150 units"
+  )
+  expect_identical(smallest, 50)
+})
+
+test_that("the downward pair scan stops when a partner without a cap misses", {
+  ## The small size alone misses the target, so no partner meets it and a
+  ## smaller small size only raises the variance.
+  smallest <- Inf
+  meets <- function(p) {
+    smallest <<- min(smallest, p[1])
+    1 / p[1] + 1 / p[2] <= 0.0099
+  }
+  fits <- function(p) {
+    smallest <<- min(smallest, p[1])
+    if (p[1] > 100) stop("the frame holds 100 units")
+  }
+  expect_error(
+    .whole_pair(c(101.5, 300), 0, meets, fits, N = c(100, Inf)),
+    "the frame holds 100 units"
+  )
+  expect_identical(smallest, 99)
+})
+
+## The rounded-up size check rewrapped the frame's refusal as a new error,
+## so a class the refusal carried was lost.
+test_that("a whole size the frame refuses keeps the class of its refusal", {
+  refuse <- function(n) {
+    stop(errorCondition("the frame holds 10 units", class = "frame_full"))
+  }
+  expect_error(
+    .check_whole_size(9.5, refuse, " units"),
+    "At the whole size 10, the frame holds 10 units",
+    class = "frame_full"
+  )
+})
+
+## The partner search without a cap doubled past 2^50 on its last step and
+## returned 1.2e15. Its steps beyond the partner's own size now stop at
+## 2^50, and a target that needs more than that is refused.
+test_that("the search for a partner without a cap stops at 2^50", {
+  arm_one <- function(n) {
+    if (n[1] > 50.75) stop("first arm exceeds its frame")
+  }
+  expect_error(
+    .whole_pair(
+      c(50.5, 100),
+      overlap = 0,
+      meets = function(n) 1 / n[1] + 1 / n[2] <= 1 / 50 + 1 / (1.1 * 2^50),
+      fits = arm_one,
+      N = c(50.75, Inf)
+    ),
+    "first arm exceeds its frame"
+  )
+  pair <- .whole_pair(
+    c(50.5, 100),
+    overlap = 0,
+    meets = function(n) 1 / n[1] + 1 / n[2] <= 1 / 50 + 1 / (0.9 * 2^50),
+    fits = arm_one,
+    N = c(50.75, Inf)
+  )
+  expect_identical(pair[1], 50)
+  expect_lte(pair[2], 2^50)
+  expect_gt(pair[2], 2^49)
+})
+
+## The downward scan built every smaller size in reverse before checking the
+## first, two vectors of 4 MB at a first arm of one million.
+test_that("the pair scans allocate nothing in proportion to the sizes", {
+  skip_if_not(capabilities("profmem"))
+  fit <- function(n, power, ratio = 1) {
+    power_did(
+      treat = c(0, 1e-6),
+      control = c(0, 0),
+      var = c(1, 1e-8),
+      n = n,
+      power = power,
+      ratio = ratio,
+      N = c(1000000.75, Inf)
+    )
+  }
+  n <- c(1000000.5, 3000000)
+  goal <- fit(n, NULL)$power
+  log <- tempfile()
+  on.exit(unlink(log), add = TRUE)
+  utils::Rprofmem(log, threshold = 1e6)
+  expect_error(fit(NULL, goal, n[1] / n[2]), "no whole pair")
+  utils::Rprofmem(NULL)
+  ## Page records ("new page:") carry no size and depend on the heap.
+  large <- grep(
+    "^[0-9]+[[:space:]]*:.*[.]whole_pair",
+    readLines(log),
+    value = TRUE
+  )
+  expect_identical(large, character(0))
+})
+
+## At 2^53, small + 1 == small, so the scan over the small size evaluated the
+## same size forever when no pair met the target. It now stops there, and a
+## pair past 2^53 is refused before the search. A partner of 2^53 that
+## misses is a range refusal.
+test_that("the pair scan ends at 2^53", {
+  steps <- numeric()
+  meets <- function(n) {
+    steps <<- c(steps, n[1] - 2^53)
+    if (length(steps) > 10L) {
+      stop("repeated size")
+    }
+    FALSE
+  }
+  expect_error(
+    .whole_pair(c(2^53 - 2, 2^53), 0, meets, fits = function(n) NULL),
+    "above 2\\^53",
+    class = "svyplan_count_range"
+  )
+  expect_identical(steps, c(-2, -1, 0))
+  expect_error(
+    .whole_pair(c(2^53, 2^53 + 4), 0, meets, fits = function(n) NULL),
+    class = "svyplan_count_range"
+  )
+})
+
+## A frame of 2^54 put the partner bisection above 2^53, where doubles are
+## two apart, so the midpoint rounded onto an endpoint and power_did()
+## evaluated one partner forever. A frame past 2^53 now holds 2^53, and a
+## target that a partner of 2^53 misses is a range refusal.
+test_that("a frame past 2^53 bounds the partner search at 2^53", {
+  seen <- numeric()
+  meets <- function(n) {
+    seen <<- c(seen, n[2])
+    if (length(seen) > 200L) {
+      stop("repeated partner")
+    }
+    1 / n[1] + 1 / n[2] <= 1 / 50 + 1 / (2^53 + 2^52)
+  }
+  arm_one <- function(n) {
+    if (n[1] > 50.75) stop("first arm exceeds its frame")
+  }
+  expect_error(
+    .whole_pair(c(50.5, 2^53 - 1e9), 0, meets, arm_one, N = c(50.75, 2^54)),
+    "above 2\\^53",
+    class = "svyplan_count_range"
+  )
+  expect_true(all(seen <= 2^53))
+
+  did <- function(n, power, ratio = 1, N) {
+    power_did(
+      treat = c(0, 3e-7),
+      control = c(0, 0),
+      var = c(1, 1),
+      n = n,
+      power = power,
+      ratio = ratio,
+      alternative = "one.sided",
+      N = N
+    )
+  }
+  n <- c(1e14, 2^51)
+  goal <- did(n, NULL, N = c(2e14, Inf))$power
+  open <- did(NULL, goal, n[1] / n[2], N = c(2e14, Inf))
+  framed <- did(NULL, goal, n[1] / n[2], N = c(2e14, 2^54))
+  expect_identical(open$n_int[2], 2^51)
+  expect_lte(framed$n_int[2], 2^53)
+  expect_gt(framed$n_int[2], 2^50)
 })

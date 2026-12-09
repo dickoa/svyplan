@@ -35,7 +35,7 @@ For \code{svyplan_n} objects: a sample size result from \code{\link[=n_ratio]{n_
 \item{...}{Additional arguments passed to methods. Unused arguments are rejected.}
 
 \item{n}{Sample size to evaluate, gross of nonresponse. The responding
-sample is \code{n * resp_rate * eligibility_rate}.}
+sample is \code{n * resp_rate * eligibility_rate * eligible_per_unit}.}
 
 \item{cv_num}{Coefficient of variation of the numerator variable,
 strictly positive.}
@@ -101,9 +101,10 @@ Evaluate the standard error, margin of error, and coefficient of variation
 a planned design achieves for a ratio of two population totals.
 }
 \details{
-At a gross sample \code{n}, with \code{n_net = n * resp_rate * eligibility_rate},
-\code{n_eff = n_net / deff}, and \eqn{N} the population in scope,
-\code{N * eligibility_rate},
+At a gross sample \code{n}, with
+\code{n_net = n * resp_rate * eligibility_rate * eligible_per_unit},
+\code{n_eff = n_net / deff}, and \eqn{N} the eligible population,
+\code{N * eligibility_rate * eligible_per_unit},
 
 \deqn{SE(\hat{R}) = |R| \sqrt{L_R (1 - n_{net}/N) / n_{eff}}}{SE(Rhat) = abs(R) * sqrt(L_R * (1 - n_net/N) / n_eff)}
 

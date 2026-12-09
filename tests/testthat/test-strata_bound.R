@@ -728,7 +728,7 @@ test_that("print shows allocation label", {
     alloc = "neyman"
   )
   out_ney <- capture.output(print(res_ney))
-  expect_true(any(grepl("allocation: neyman", out_ney)))
+  expect_true(any(grepl("^  allocation +neyman$", out_ney)))
 
   res_pow <- strata_bound(
     x_lnorm,
@@ -739,22 +739,21 @@ test_that("print shows allocation label", {
     alloc_q = 0.3
   )
   out_pow <- capture.output(print(res_pow))
-  expect_true(any(grepl("power \\(alloc_q = 0\\.30\\)", out_pow)))
+  expect_true(any(grepl("^  allocation +power, alloc_q = 0\\.3$", out_pow)))
 })
 
 test_that("print is the header the table does not already carry", {
   res <- strata_bound(x_lnorm, n_strata = 4, n = 100)
   out <- capture.output(print(res))
-  # Two header lines, the blank that sets the table off, and one row per
-  # stratum, plus the column names.
-  expect_length(out, 2L + 1L + 1L + 4L)
+  expect_length(out, 4L + 3L + 1L + 4L)
   expect_lt(max(nchar(out)), 80L)
   # The cut points are the lower/upper columns; naming them again above the
   # table invites a reader to look for a difference that is not there.
   expect_false(any(grepl("^Boundaries:", out)))
   expect_false(any(grepl("^---$", out)))
   # Convergence reads as part of the method that searched for the boundaries.
-  expect_match(out[1L], "coordinate search, 4 strata, converged\\)$")
+  expect_identical(out[1L], "Strata boundaries (4 strata)")
+  expect_match(out[2L], "coordinate search, converged$")
   expect_false(any(grepl("^Converged:", out)))
 })
 
@@ -764,7 +763,7 @@ test_that("a non-iterative method claims no convergence either way", {
   res <- strata_bound(x_lnorm, n_strata = 4, method = "cumrootf", n = 100)
   expect_true(is.na(res$converged))
   out <- capture.output(print(res))
-  expect_match(out[1L], "\\(Dalenius-Hodges, 4 strata\\)$")
+  expect_match(out[2L], "^  method +Dalenius-Hodges$")
   expect_false(any(grepl("converged", out, ignore.case = TRUE)))
 })
 
@@ -1043,9 +1042,8 @@ test_that("a strata search at its node limit says so in print", {
   fit$search$status <- "limit"
   fit$search$gap <- 0.01
   expect_true(any(grepl(
-    "search: stopped at the node limit, gap 1%",
-    capture.output(print(fit)),
-    fixed = TRUE
+    "^  search +stopped at the node limit, gap 1%",
+    capture.output(print(fit))
   )))
 })
 
@@ -1550,4 +1548,87 @@ test_that("lh needs no more than cumrootf on skewed frames", {
     }
   }
   expect_length(unique(seen), 6L)
+})
+
+## LH on discrete data
+
+## The start was clamped to the second distinct value, and quantiles tied on
+## discrete data gave equal starting boundaries, so a stratum began empty
+## and no single move could fill it. x = (1 x 50, 2 x 50, 1e9 x 10) was
+## refused although
+## (1, 2) is a partition with no variance. Oracle: every frame here has a
+## valid partition, since each distinct value appears at least 3 times.
+test_that("lh partitions discrete data at every range", {
+  x <- c(rep(1, 50), rep(2, 50), rep(1e9, 10))
+  fit <- strata_bound(x, n_strata = 3, n = 20, method = "lh")
+  expect_equal(unname(fit$boundaries), c(1, 2))
+  expect_equal(fit$strata$sd, c(0, 0, 0))
+
+  set.seed(5)
+  checked <- 0L
+  for (i in seq_len(120)) {
+    top <- 10^sample(3:12, 1)
+    L <- sample(3:4, 1)
+    xu <- sort(unique(c(
+      1,
+      2,
+      round(10^runif(sample(2:5, 1), 0.5, log10(top) - 0.5)),
+      top
+    )))
+    x <- rep(xu, sample(3:40, length(xu), replace = TRUE))
+    fit <- tryCatch(
+      strata_bound(x, n_strata = L, n = 20, method = "lh"),
+      error = function(e) conditionMessage(e)
+    )
+    expect_false(is.character(fit), info = paste(i, top))
+    if (!is.character(fit)) {
+      expect_true(all(fit$boundaries %in% xu), info = i)
+      expect_false(anyDuplicated(fit$boundaries) > 0, info = i)
+    }
+    checked <- checked + 1L
+  }
+  expect_identical(checked, 120L)
+})
+
+## Interval labels of close boundaries
+
+## Labels were formatted at 3 significant digits, so boundaries 1000.15 and
+## 1000.30 both read 1e+03, and equal labels merge two strata in a factor.
+## Oracle: findInterval() on the boundaries, which predict() labels.
+test_that("predict() labels every stratum apart", {
+  set.seed(1)
+  x <- c(1000 + runif(400, 0, 0.4), 2000 + runif(40))
+  fit <- strata_bound(x, n_strata = 4, n = 40, method = "cumrootf")
+  checked <- 0L
+  for (base in 10^(0:9)) {
+    for (off in 10^(-3:0)) {
+      fit$boundaries <- base + off * c(1, 2, 4)
+      y <- base + off * c(0, 1.5, 3, 6)
+      p <- predict(fit, y)
+      info <- paste(base, off)
+      expect_identical(nlevels(p), 4L, info = info)
+      expect_false(anyDuplicated(levels(p)) > 0, info = info)
+      expect_identical(
+        as.integer(p),
+        findInterval(y, fit$boundaries, left.open = TRUE) + 1L,
+        info = info
+      )
+      checked <- checked + 1L
+    }
+  }
+  expect_identical(checked, 40L)
+})
+
+## A cv target at mean zero
+
+## The refusal sat inside the take_all_above branch, so without it the call
+## returned a census with cv Inf.
+test_that("a cv target at mean zero is refused with or without a take-all", {
+  x <- c(-10, -5, -1, 1, 5, 10)
+  msg <- "a 'cv' target is undefined when 'x' has mean zero"
+  expect_error(strata_bound(x, n_strata = 2, cv = 0.05, method = "lh"), msg)
+  expect_error(
+    strata_bound(x, n_strata = 2, cv = 0.05, method = "lh", take_all_above = 9),
+    msg
+  )
 })

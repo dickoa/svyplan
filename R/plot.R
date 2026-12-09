@@ -38,9 +38,8 @@
 #' numbers there. Its shape is the point, since the objective falls as
 #' `1 / cost`, so the marginal return on budget flattens, and the plot
 #' shows where. A fit with a `psu` register draws its field designs, their
-#' cost and objective, as its grid reports them. Other allocation and sample
-#' size results have no frontier to draw and produce an error naming what is
-#' plottable.
+#' cost and objective, as its grid reports them. Other results have nothing to
+#' draw and produce an error naming what is plottable.
 #'
 #' @examples
 #' # Sampling fraction per stratum
@@ -170,26 +169,88 @@ plot.svyplan_power <- function(x, npoints = 101L, ...) {
 #' @rdname plot.svyplan
 #' @export
 plot.svyplan_n <- function(x, ...) {
-  stop(
-    paste0(
-      "plot() is available for fixed-budget joint allocations ",
-      "(n_alloc_joint() with 'objective' and 'budget'), which have a budget ",
-      "frontier to draw. Use plot() on a strata_bound() or power_*() ",
-      "result, or predict() for a sensitivity table on this one."
-    ),
-    call. = FALSE
-  )
+  .refuse_plot(x)
 }
 
 #' @rdname plot.svyplan
 #' @export
 plot.svyplan_alloc <- function(x, ...) {
+  .refuse_plot(x)
+}
+
+#' @rdname plot.svyplan
+#' @export
+plot.svyplan_cluster <- function(x, ...) {
+  .refuse_plot(x)
+}
+
+#' @rdname plot.svyplan
+#' @export
+plot.svyplan_prec <- function(x, ...) {
+  .refuse_plot(x)
+}
+
+#' @rdname plot.svyplan
+#' @export
+plot.svyplan_twophase <- function(x, ...) {
+  .refuse_plot(x)
+}
+
+#' @rdname plot.svyplan
+#' @export
+plot.svyplan_varcomp <- function(x, ...) {
+  .refuse_plot(x)
+}
+
+#' @rdname plot.svyplan
+#' @export
+plot.svyplan_deff <- function(x, ...) {
+  .refuse_plot(x)
+}
+
+#' @rdname plot.svyplan
+#' @export
+plot.svyplan_df <- function(x, ...) {
+  .refuse_plot(x)
+}
+
+#' @rdname plot.svyplan
+#' @export
+plot.svyplan_panel <- function(x, ...) {
+  .refuse_plot(x)
+}
+
+#' @rdname plot.svyplan
+#' @export
+plot.svyplan_schedule <- function(x, ...) {
+  .refuse_plot(x)
+}
+
+#' The refusal of plot() on a result with nothing to draw
+#' @keywords internal
+#' @noRd
+.refuse_plot <- function(x) {
+  what <- sub("^svyplan_", "", class(x)[1L])
+  predictable <- inherits(
+    x,
+    c(
+      "svyplan_n",
+      "svyplan_alloc",
+      "svyplan_alloc_joint",
+      "svyplan_cluster",
+      "svyplan_prec",
+      "svyplan_twophase"
+    )
+  )
   stop(
-    paste0(
-      "plot() is available for fixed-budget joint allocations ",
-      "(n_alloc_joint() with 'objective' and 'budget'), which have a budget ",
-      "frontier to draw. Use plot() on a strata_bound() or power_*() ",
-      "result, or predict() for a sensitivity table on this one."
+    sprintf(
+      "there is no plot for a '%s' result. plot() draws strata_bound(), power_*(), design_overlap() and design_rotation() results, and the budget frontier of n_alloc_joint() with 'objective' and 'budget'%s",
+      what,
+      if (predictable) {
+        ". predict() gives a sensitivity table for this one"
+      } else {
+        ""
+      }
     ),
     call. = FALSE
   )
@@ -199,15 +260,7 @@ plot.svyplan_alloc <- function(x, ...) {
 #' @export
 plot.svyplan_alloc_joint <- function(x, npoints = 25L, newdata = NULL, ...) {
   if (!identical(x$params$mode, "budget_objective")) {
-    stop(
-      paste0(
-        "plot() is available for fixed-budget joint allocations ",
-        "(n_alloc_joint() with 'objective' and 'budget'), which have a budget ",
-        "frontier to draw. Use plot() on a strata_bound() or power_*() ",
-        "result, or predict() for a sensitivity table on this one."
-      ),
-      call. = FALSE
-    )
+    .refuse_plot(x)
   }
   .check_npoints(npoints)
 
@@ -893,9 +946,13 @@ plot.svyplan_overlap <- function(x, ...) {
       length(value) != 1L ||
       is.na(value) ||
       value < 1 ||
+      value > .Machine$integer.max ||
       value != trunc(value)
   ) {
-    stop(sprintf("'%s' must be a whole number >= 1", name), call. = FALSE)
+    stop(
+      sprintf("'%s' must be a finite whole number >= 1", name),
+      call. = FALSE
+    )
   }
   as.integer(value)
 }
@@ -915,17 +972,17 @@ plot.svyplan_overlap <- function(x, ...) {
 #' @keywords internal
 #' @noRd
 .frontier_xy <- function(x, fr) {
-  if (is.null(x$params$psu)) {
-    return(list(
-      cost = fr$cost,
-      cv = fr$cv,
-      fitted = c(x$params$achieved$cost, sqrt(x$objective_value))
-    ))
-  }
+  register <- !is.null(x$params$psu)
+  cost <- if (register) fr$cost_int else fr$cost
+  by_cost <- order(cost)
   list(
-    cost = fr$cost_int,
-    cv = fr$cv,
-    fitted = c(x$operational$cost, sqrt(x$operational$objective_value))
+    cost = cost[by_cost],
+    cv = fr$cv[by_cost],
+    fitted = if (register) {
+      c(x$operational$cost, sqrt(x$operational$objective_value))
+    } else {
+      c(x$params$achieved$cost, sqrt(x$objective_value))
+    }
   )
 }
 
@@ -961,7 +1018,9 @@ plot.svyplan_overlap <- function(x, ...) {
     p$targets
   }
   lo <- NULL
-  if (!is.null(targets)) {
+  if (is.null(targets) && !is.null(p$cheapest_cost)) {
+    lo <- p$cheapest_cost
+  } else if (!is.null(targets)) {
     floor_fit <- tryCatch(
       n_alloc_joint.default(
         frame = p$frame,
@@ -991,9 +1050,9 @@ plot.svyplan_overlap <- function(x, ...) {
     # the integer design is the true floor: the continuous optimum is not
     # itself affordable in whole units
     if (!is.null(floor_fit)) lo <- floor_fit$operational$cost
-  } else if (!is.null(p$problem$floors)) {
+  } else if (!is.null(p$problem)) {
     # the cheapest whole design meeting the floors, which a fractional
-    # floor rounds up
+    # floor rounds up, or every stratum at its lower bound
     lo <- tryCatch(
       .bethel_whole_targets(
         p$problem,

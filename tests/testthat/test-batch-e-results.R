@@ -97,10 +97,10 @@ test_that("the two-phase print counts phase-1 respondents among eligible units",
   )
   rate <- fit$responding[["n_phase1"]] / fit$n[["n_phase1"]]
   expect_equal(rate, 0.72)
-  expected <- round(fit$operational$n[["n_phase1"]] * rate)
+  expected <- fit$operational$n[["n_phase1"]] * rate
   expect_output(
     print(fit),
-    sprintf("expected responding: n_phase1 = %d ", expected)
+    sprintf("expected respondents  %.1f in phase 1", expected)
   )
 })
 
@@ -115,18 +115,26 @@ test_that("a cluster n_alloc() print names its stages and its PSU total", {
     cost_2 = c(50, 40)
   )
   two <- n_alloc(frame, cv = 0.03, alloc = "optimal")
-  expect_output(
-    print(two),
-    "Stratum allocation \\(optimal, two-stage, 2 strata\\)"
+  out <- capture.output(print(two))
+  expect_identical(
+    out[1L],
+    "Stratified allocation (optimal, 2 stages, 2 strata)"
   )
-  expect_output(print(two), sprintf("n_1 = %d", sum(two$detail$n_1_int)))
+  expect_true(any(grepl(sprintf("^  n_1 +%d$", sum(two$detail$n_1_int)), out)))
   three <- n_alloc(
     transform(frame, icc_2 = 0.1, cost_3 = 5),
     cv = 0.03,
     alloc = "optimal"
   )
-  expect_output(print(three), "three-stage, 2 strata")
-  expect_output(print(three), sprintf("n_1 = %d", sum(three$detail$n_1_int)))
+  out <- capture.output(print(three))
+  expect_identical(
+    out[1L],
+    "Stratified allocation (optimal, 3 stages, 2 strata)"
+  )
+  expect_true(any(grepl(
+    sprintf("^  n_1 +%d$", sum(three$detail$n_1_int)),
+    out
+  )))
 })
 
 test_that("prec_cluster() on an indicator table prints the precision columns", {
@@ -140,11 +148,11 @@ test_that("prec_cluster() on an indicator table prints the precision columns", {
   fit <- n_cluster(tab, stage_cost = c(500, 50), domains = "region")
   p <- prec_cluster(fit)
   out <- capture.output(print(p))
-  header <- out[grepl("\\.se", out)]
+  header <- out[which(out == "Precision") + 1L]
   expect_length(header, 1L)
   expect_identical(
     strsplit(trimws(header), " +")[[1]],
-    c("region", "name", ".se", ".moe", ".rmoe", ".cv")
+    c("name", "region", "se", "moe", "rmoe", "cv")
   )
   expect_true(all(c("icc_1", "n_1", "take_2") %in% names(p$detail)))
 })
@@ -169,21 +177,20 @@ test_that("a free-take summary shows both takes and calls them optimized", {
     targets = data.frame(name = "y", cv = 0.06)
   )
   out <- capture.output(print(summary(fit)))
-  expect_true(any(grepl("Optimized later-stage takes", out)))
-  expect_false(any(grepl("Fixed later-stage takes", out)))
-  stage <- out[grep("Stage decisions", out) + 2L]
-  expect_match(stage, "take_2 cont\\.")
-  expect_match(stage, "take_2 field")
+  expect_true(any(grepl("two_stage_free_take_wald", out, fixed = TRUE)))
+  stage <- out[grep("^Stage decisions$", out) + 1L]
+  expect_match(stage, "take_2 continuous  take_2$")
   fixed <- transform(frame, take_2 = c(12, 10))
   fit_f <- n_alloc_joint(
     fixed,
     measures,
     targets = data.frame(name = "y", cv = 0.06)
   )
-  expect_true(any(grepl(
-    "Fixed later-stage takes",
-    capture.output(print(summary(fit_f)))
-  )))
+  out_f <- capture.output(print(summary(fit_f)))
+  expect_true(any(grepl("two_stage_fixed_take_wald", out_f, fixed = TRUE)))
+  stage_f <- out_f[grep("^Stage decisions$", out_f) + 1L]
+  expect_match(stage_f, "  take_2$")
+  expect_no_match(stage_f, "take_2 continuous")
 })
 
 test_that("prec_cluster() of a fit at an explicit n is not called the continuous optimum", {
@@ -202,8 +209,11 @@ test_that("stage labels read as words and population sizes carry stage names", {
     N = c(200, 20000),
     unit_relvar = 1
   )
-  expect_output(print(fit), "corrected by stage for ea = 200 \\| hh = 20000")
-  expect_output(print(summary(fit)), "population size: ea = 200, hh = 20000")
+  out <- capture.output(print(fit))
+  expect_true("  stages        ea x hh" %in% out)
+  expect_match(paste(out, collapse = " "), "N = (200, 20000)", fixed = TRUE)
+  expect_output(print(summary(fit)), "N +200, 20000")
+  expect_output(print(summary(fit)), "\nea +[0-9]+ +[0-9.]+\n")
   plain <- n_cluster(
     c(500, 50),
     icc = 0.05,
@@ -211,10 +221,10 @@ test_that("stage labels read as words and population sizes carry stage names", {
     N = c(200, 20000),
     unit_relvar = 1
   )
-  expect_output(
-    print(plain),
-    "corrected by stage for stage_1 = 200 \\| stage_2 = 20000"
-  )
+  out <- capture.output(print(plain))
+  expect_false(any(grepl("^  stages ", out)))
+  expect_match(paste(out, collapse = " "), "N = (200, 20000)", fixed = TRUE)
+
   set.seed(1)
   dat <- data.frame(cl = rep(1:40, each = 6), y = rnorm(240))
   dat$y <- dat$y + rnorm(40)[dat$cl]
@@ -335,7 +345,10 @@ test_that("the summary of a register precision assessment prints", {
     class = "svyplan_single_draw"
   )
   out <- expect_no_error(capture.output(print(summary(prec_alloc_joint(fit)))))
-  expect_true(any(grepl("Certainty split by stratum", out)))
+  expect_true(any(grepl(
+    sprintf("^  certainty PSUs +%d \\(", sum(fit$psu$certainty)),
+    out
+  )))
 })
 
 test_that("the precision functions and confint() refuse an allocation", {
@@ -367,8 +380,11 @@ test_that("the precision functions and confint() refuse an allocation", {
   }
   expect_error(
     confint(fit),
-    "confint not supported for this type.*prec_alloc\\(\\)"
+    "confint not supported for an allocation.*summary\\(x\\)\\$overall"
   )
+  ## The hint named prec_alloc(), whose result confint() refuses as well.
+  expect_error(confint(prec_alloc(fit)), "not supported")
+  expect_false(is.null(summary(fit)$overall$cv))
 })
 
 test_that("effective_n() takes aux_r2 wherever it builds a design effect", {

@@ -640,12 +640,14 @@ test_that("print states the issue profile as runs, not one row per period", {
   }
   # A schedule's length is set by the reporting window, not by the design, so
   # the block must be the same size at every horizon.
+  sizes <- integer(0)
   for (h in c(6L, 12L, 24L, 52L)) {
     out <- capture.output(print(mk(h)))
-    expect_length(out, 7L)
+    sizes <- c(sizes, length(out))
     expect_lt(max(nchar(out)), 80L)
-    expect_true(any(grepl(sprintf("periods 2-%d\\)", h), out)))
+    expect_true(any(grepl(sprintf("periods 2 to %d\\)$", h), out)))
   }
+  expect_identical(unique(sizes), 8L)
   # The periods are gone from print and whole in summary.
   out <- capture.output(print(mk(24L)))
   expect_false(any(grepl("period_7", out, fixed = TRUE)))
@@ -665,12 +667,11 @@ test_that("each horizon policy states its own profile", {
   # Taking no new cohort is a fact about the schedule, not a gap in the report.
   closed <- capture.output(print(mk(10L, "complete_lives")))
   expect_true(any(grepl("no new cohort from period 8", closed, fixed = TRUE)))
-  expect_true(any(grepl("periods 2-7", closed, fixed = TRUE)))
-  expect_length(closed, 7L)
+  expect_true(any(grepl("periods 2 to 7", closed, fixed = TRUE)))
   for (policy in c("continuing", "truncate_lives")) {
     out <- capture.output(print(mk(12L, policy)))
     expect_false(any(grepl("no new cohort", out, fixed = TRUE)))
-    expect_length(out, 7L)
+    expect_length(out, 8L)
   }
 })
 
@@ -684,10 +685,14 @@ test_that("the life line keeps the branch where equilibrium is not reached", {
   )
   expect_true(is.na(short$equilibrium_from))
   out <- capture.output(print(short))
-  expect_identical(out[2L], "life: 4 periods, 4 in sample each period")
   expect_identical(
-    out[3L],
-    "horizon: 2 periods, equilibrium not reached in the window"
+    out[2:5],
+    c(
+      "  life              4 periods",
+      "  in sample         4 each period",
+      "  horizon           2 periods",
+      "  equilibrium       not reached in the window"
+    )
   )
 })
 
@@ -710,13 +715,11 @@ test_that("summary carries every table print no longer shows", {
   expect_true(any(grepl("Overlap the rotation produces", out, fixed = TRUE)))
   # Whole units, and the same ones the issue profile shows: the standing
   # sample is the cohorts times the take each was rounded to.
-  expect_true(any(grepl(
-    sprintf("in sample across %d cohorts", x$n_cohorts),
-    out,
-    fixed = TRUE
-  )))
   shown <- ceiling(x$n_entrants) * x$n_cohorts
-  expect_true(any(grepl(sprintf("%d in sample", shown), out)))
+  expect_true(any(grepl(
+    sprintf("^  units in sample +%d across %d cohorts$", shown, x$n_cohorts),
+    out
+  )))
   expect_identical(shown, x$issue$operational_issue[[1L]])
 })
 
@@ -994,15 +997,14 @@ test_that("the version-3 validator refuses each broken rule", {
 test_that("print names a gapped rotation and summary the units held", {
   x <- .gapped_schedule()
   out <- capture.output(print(x))
-  expect_true(any(out == "rotation: 2 in, 2 out, 2 in"))
+  expect_true(any(grepl("^  rotation +2 in, 2 out, 2 in$", out)))
   s <- capture.output(print(summary(x)))
   expect_true(any(grepl(
     sprintf(
-      "held: %d across 6 cohorts, 2 of them out of sample",
+      "^  held +%d across 6 cohorts, 2 of them out of",
       6L * x$selections$panel_issue[[1L]]
     ),
-    s,
-    fixed = TRUE
+    s
   )))
   plain <- design_schedule(
     schedule_panel_plan(),
@@ -1012,7 +1014,7 @@ test_that("print names a gapped rotation and summary the units held", {
     rounding = "ceiling"
   )
   expect_false(any(grepl(
-    "rotation:|held:",
+    "^  (rotation|held) ",
     capture.output(print(summary(plain)))
   )))
 })
@@ -1057,11 +1059,14 @@ test_that("summary counts the units the rounded panels issue", {
     expect_false(e == ceiling(x$n_entrants), info = nm)
     s <- capture.output(print(summary(x)))
     expect_true(
+      any(grepl(sprintf("^  entrants +%d per period \\(plan ", e), s)),
+      info = nm
+    )
+    expect_true(
       any(
         s ==
           sprintf(
-            "entrants: %d per period, %d in sample across %d cohorts",
-            e,
+            "  units in sample   %d across %d cohorts",
             e * x$n_cohorts,
             x$n_cohorts
           )
@@ -1073,7 +1078,7 @@ test_that("summary counts the units the rounded panels issue", {
         any(startsWith(
           s,
           sprintf(
-            "held: %d across",
+            "  held              %d across",
             e *
               x$life_length
           )
@@ -1083,9 +1088,8 @@ test_that("summary counts the units the rounded panels issue", {
     }
   }
   s <- capture.output(print(summary(cases$both)))
-  expect_true(any(
-    s == paste("entrants: 1344 per period, 6720 in sample", "across 5 cohorts")
-  ))
+  expect_true(any(grepl("^  entrants +1344 per period \\(plan ", s)))
+  expect_true(any(s == "  units in sample   6720 across 5 cohorts"))
 })
 
 test_that("the overlap check runs at the mature origins of a gapped life", {
@@ -1329,13 +1333,12 @@ test_that("a quarterly design with monthly fieldwork and kept PSUs runs as in sa
   expect_identical(psu, ceiling(e / (14 * 3)))
   expect_lt(psu * 14 * 3 - e, 14 * 3)
   out <- capture.output(print(x))
-  expect_true(any(out == "take: 14 units per PSU per cohort"))
-  expect_true(any(
-    out == "PSUs: retained through the horizon, a new cohort at each return"
-  ))
-  expect_true(any(out == "life: 5 periods, 5 in sample each period"))
-  expect_true(any(grepl("^horizon: 4 periods, ", out)))
-  expect_true(any(out == "subrounds: 3 per period"))
+  expect_true(any(grepl("^  take +14 units per PSU per cohort$", out)))
+  expect_true(any(grepl("^  PSUs +retained through the horizon, a new", out)))
+  expect_true(any(grepl("^  life +5 periods$", out)))
+  expect_true(any(grepl("^  in sample +5 each period$", out)))
+  expect_true(any(grepl("^  horizon +4 periods$", out)))
+  expect_true(any(grepl("^  subrounds +3 per period$", out)))
   expect_true(any(grepl("no new PSUs from period 2", out, fixed = TRUE)))
 })
 
@@ -1711,7 +1714,11 @@ test_that("summary() reports the inflation rounding adds", {
   )
   out <- capture.output(print(summary(x)))
   expect_true(any(grepl(
-    "^rounding: ceiling at subround level, 60 entrants per period against the plan's 39.76 \\(\\+50.9%\\)$",
+    "^  rounding +ceiling at subround level$",
+    out
+  )))
+  expect_true(any(grepl(
+    "^  entrants +60 per period \\(plan 39.76, \\+50.9%\\)$",
     out
   )))
 })
@@ -1753,7 +1760,7 @@ test_that("a plan with an assurance declares which count it fields", {
   expect_equal(expected$selections$operational_issue[[2L]], 63)
   expect_equal(assured$n_in_sample, 136)
   expect_true(any(grepl(
-    "^entrants: 68 per period \\(assured count\\)",
+    "^  entrants +68 per period, assured count \\(plan 68,",
     capture.output(print(summary(assured)))
   )))
   # the assured count reaches 100 respondents with probability 0.95
@@ -1785,4 +1792,53 @@ test_that("a plan with an assurance declares which count it fields", {
     )$entrant_basis,
     "expected"
   )
+})
+
+## Equilibrium under truncate_lives with a gapped rotation
+
+## Equilibrium asked every stage of the life to be held once, the stages
+## out of sample included. Under truncate_lives a late panel's life ends
+## at its last interview inside the horizon, so it no longer holds the
+## gap stages after it, and a 2-2-2 schedule left equilibrium at periods
+## 9 and 10 while holding the same interviews as period 8. A 4-8-4
+## schedule never reached it. Only the interview stages count now, so
+## truncate_lives agrees with the continuing schedule and n_panel().
+test_that("equilibrium under truncate_lives counts the interview stages", {
+  cases <- list(
+    list(rotation = "2-2-2", retention = rep(0.9, 3), horizons = c(6, 10)),
+    list(rotation = "4-8-4", retention = rep(0.9, 7), horizons = 20)
+  )
+  seen <- 0L
+  for (cs in cases) {
+    for (start in c("gradual", "immediate")) {
+      pp <- n_panel(
+        n_prop(p = 0.5, moe = 0.05),
+        retention = cs$retention,
+        resp_rate = 0.8,
+        design = "rotating",
+        start = start,
+        rotation = cs$rotation
+      )
+      first <- which(pp$periods$equilibrium)[1L]
+      for (h in cs$horizons) {
+        sched <- function(policy) {
+          design_schedule(
+            pp,
+            horizon = h,
+            horizon_policy = policy,
+            refreshment = "entrant_register"
+          )
+        }
+        tr <- sched("truncate_lives")
+        expect_identical(
+          tr$issue$equilibrium,
+          sched("continuing")$issue$equilibrium
+        )
+        expect_identical(tr$equilibrium_from, as.integer(first))
+        expect_identical(tr$issue$equilibrium, seq_len(h) >= first)
+        seen <- seen + 1L
+      }
+    }
+  }
+  expect_identical(seen, 6L)
 })

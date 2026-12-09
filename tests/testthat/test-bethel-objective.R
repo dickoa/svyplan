@@ -543,16 +543,13 @@ test_that("print names the question each mode answers", {
     objective = "income",
     budget = 5000
   )))
-  expect_true(any(grepl("best design affordable within a budget", budgeted)))
+  expect_true(any(grepl("^  budget +5000$", budgeted)))
   expect_true(any(grepl("weighted relative variance", budgeted)))
 
   cheapest <- capture.output(print(
     n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
   ))
-  expect_true(any(grepl(
-    "cheapest design meeting every precision target",
-    cheapest
-  )))
+  expect_false(any(grepl("budget", cheapest)))
   expect_false(any(grepl("weighted relative variance", cheapest)))
 })
 
@@ -685,4 +682,97 @@ test_that("a tiny yield does not make the objective's total negligible", {
     ),
     "zero or negligible total"
   )
+})
+
+
+## The frontier grid without targets or floors
+
+## With an objective and no targets or floors, the grid started at half the
+## fitted budget, below the cheapest design. Oracle (rung 1): every stratum
+## at one unit costs 4 + 4.
+test_that("the default frontier starts at the cheapest design", {
+  frame <- data.frame(stratum = c("A", "B"), N = c(10, 12), unit_cost = 4)
+  measures <- data.frame(
+    stratum = rep(frame$stratum, 2),
+    name = rep(c("a", "b"), each = 2),
+    sd = c(3, 10, 5, 4),
+    mean = 5
+  )
+  fit <- n_alloc_joint(frame, measures, objective = c("a", "b"), budget = 9)
+  expect_equal(.budget_grid(fit, 6), seq(8, 18, length.out = 6))
+  pdf(NULL)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  expect_no_warning(plot(fit, npoints = 6))
+  floored <- n_alloc_joint(
+    frame,
+    measures,
+    objective = c("a", "b"),
+    budget = 30,
+    min_n_stratum = 3
+  )
+  expect_equal(.budget_grid(floored, 4)[1L], 24)
+})
+
+## The free-take routes kept a reporting problem with no targets, so the
+## grid priced a fractional PSU and started at 3 for a design costing 21,
+## and at 10 for a register design costing 420. Oracle (rung 1): one PSU per
+## stratum at the smallest take, priced by hand.
+test_that("the default frontier of a free-take fit starts at one PSU per stratum", {
+  frame <- data.frame(
+    stratum = "a",
+    N = 1000,
+    N_1 = 100,
+    cost_1 = 20,
+    cost_2 = 1
+  )
+  measures <- data.frame(
+    stratum = "a",
+    name = "y",
+    mean = 1,
+    sd = 1,
+    icc_1 = .1
+  )
+  for (rule in c("sum", "worst")) {
+    fit <- n_alloc_joint(
+      frame,
+      measures,
+      objective = "y",
+      budget = 100,
+      take_2_min = 1,
+      take_2_max = 10,
+      objective_rule = rule
+    )
+    expect_no_warning(grid <- .budget_grid(fit, 6))
+    expect_equal(grid, seq(20 + 1, 200, length.out = 6), info = rule)
+    pdf(NULL)
+    expect_no_warning(plot(fit, npoints = 6))
+    dev.off()
+  }
+
+  frame <- data.frame(
+    stratum = c("A", "B"),
+    N = c(2000, 1600),
+    cost_1 = 200,
+    cost_2 = 5
+  )
+  psu <- data.frame(
+    stratum = rep(frame$stratum, each = 8),
+    N = c(600, rep(200, 7), 450, 220, 165, rep(153, 5))
+  )
+  measures <- data.frame(
+    stratum = frame$stratum,
+    name = "y",
+    p = c(0.5, 0.4),
+    icc_1 = 0.05
+  )
+  fit <- n_alloc_joint(
+    frame,
+    measures,
+    objective = "y",
+    psu = psu,
+    budget = 8000,
+    take_2_min = 2,
+    take_2_max = 20
+  )
+  expect_equal(.budget_grid(fit, 4)[1L], 2 * (200 + 2 * 5))
 })

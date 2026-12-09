@@ -330,3 +330,58 @@ test_that("an overriding register is the one the result keeps", {
   kept <- prec_alloc_joint(fit)
   expect_identical(kept$params$psu$psu_id, psu1$psu_id)
 })
+
+## A named n on a PSU register
+
+## The register route read n by position, so a named n in another order
+## gave the cv of the swapped design (0.116 for 0.053). Reassessing a fit
+## then compared the given n with the stored one without its names, so
+## c(A = 26, B = 122) given as c(B = 26, A = 122) passed as the stored
+## design and returned the fit's cv. Names now match the frame strata,
+## as for the element route.
+test_that("a named n on a PSU register matches the strata by name", {
+  reg <- data.frame(
+    stratum = rep(c("A", "B"), each = 20),
+    psu = paste0("p", 1:40),
+    N = c(300, rep(50, 19), 600, rep(100, 19))
+  )
+  fr <- data.frame(
+    stratum = c("A", "B"),
+    N = c(1250, 2500),
+    take_2 = c(10, 10),
+    cost_1 = c(100, 150),
+    cost_2 = c(10, 15)
+  )
+  ms <- data.frame(
+    stratum = c("A", "B"),
+    name = "y",
+    sd = c(15, 35),
+    mean = c(50, 60),
+    icc_1 = c(0.05, 0.12)
+  )
+  tg <- data.frame(name = "y", cv = 0.05)
+  fp <- n_alloc_joint(fr, measures = ms, targets = tg, psu = reg)
+  n_fit <- setNames(fp$detail$n_int, fp$detail$stratum)
+  cold <- function(n) {
+    prec_alloc_joint(fr, measures = ms, targets = tg, n = n, psu = reg)$cv
+  }
+  expect_identical(cold(rev(n_fit)), cold(n_fit))
+  swapped <- c(A = unname(n_fit["B"]), B = unname(n_fit["A"]))
+  expect_false(isTRUE(all.equal(cold(swapped), cold(n_fit))))
+  expect_identical(cold(rev(swapped)), cold(unname(swapped)))
+  expect_identical(
+    prec_alloc_joint(fp, n = rev(swapped))$cv,
+    prec_alloc_joint(fp, n = swapped)$cv
+  )
+  expect_false(isTRUE(all.equal(
+    prec_alloc_joint(fp, n = rev(swapped))$cv,
+    prec_alloc_joint(fp)$cv
+  )))
+  expect_identical(
+    prec_alloc_joint(fp, n = rev(n_fit))$cv,
+    prec_alloc_joint(fp)$cv
+  )
+  msg <- "named 'n' must match every frame stratum exactly.*unname"
+  expect_error(cold(c(A = 26, C = 122)), msg)
+  expect_error(prec_alloc_joint(fp, n = c(A = 26, C = 122)), msg)
+})

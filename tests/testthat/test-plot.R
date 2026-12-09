@@ -82,6 +82,26 @@ test_that("plot.svyplan_n draws the budget frontier", {
   expect_identical(plot(fit, npoints = 6L), fit)
 })
 
+## A frontier from newdata in any row order
+
+## The frontier was drawn in the row order of newdata, so budgets given out
+## of order drew a zigzag. It is now drawn in order of cost.
+test_that("the budget frontier is drawn in order of cost", {
+  z <- .bethel_fixture()
+  fit <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    objective = "income",
+    budget = 700
+  )
+  fr <- predict(fit, data.frame(budget = c(900, 700, 1200, 800)))
+  expect_true(is.unsorted(fr$cost))
+  drawn <- .frontier_xy(fit, fr)
+  expect_false(is.unsorted(drawn$cost))
+  expect_equal(drawn$cv, fr$cv[order(fr$cost)])
+})
+
 test_that("the default frontier grid contains no infeasible budgets", {
   z <- .bethel_fixture()
   fit <- n_alloc_joint(
@@ -103,12 +123,55 @@ test_that("the default frontier grid contains no infeasible budgets", {
 test_that("plot.svyplan_n rejects results with no frontier", {
   expect_error(
     plot(n_prop(p = 0.3, moe = 0.05)),
-    "fixed-budget joint allocations"
+    "budget frontier of n_alloc_joint"
   )
 
   z <- .bethel_fixture()
   min_cost <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
-  expect_error(plot(min_cost), "fixed-budget joint allocations")
+  expect_error(plot(min_cost), "budget frontier of n_alloc_joint")
+})
+
+## Results with nothing to draw
+
+## varcomp() and n_twophase() results had no plot method and fell through
+## to plot.default(), which failed in xy.coords(). A design effect, a
+## numeric, drew one point. Every result class without a plot now gets
+## the same refusal, which names what plot() draws.
+test_that("plot() refuses every result with nothing to draw by name", {
+  fr <- data.frame(
+    stratum = c("A", "B"),
+    share = c(0.4, 0.6),
+    mean = c(10, 12),
+    sd = c(3, 4),
+    unit_cost = c(2, 3)
+  )
+  al <- n_alloc(
+    data.frame(stratum = c("A", "B"), N = c(500, 800), mean = 10, sd = c(3, 5)),
+    cv = 0.05
+  )
+  results <- list(
+    varcomp = varcomp(
+      y ~ g,
+      data = data.frame(y = c(1:20, 2 * (1:20)), g = rep(1:8, each = 5))
+    ),
+    twophase = n_twophase(fr, phase1_cost = 1, cv = 0.05),
+    prec = prec_alloc(al),
+    deff = design_effect(al),
+    cluster = n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 1e5),
+    panel = n_panel(n_prop(p = 0.5, moe = 0.05), retention = rep(0.9, 3))
+  )
+  for (nm in names(results)) {
+    expect_error(
+      plot(results[[nm]]),
+      sprintf("no plot for a '%s' result", nm),
+      info = nm
+    )
+  }
+  expect_error(plot(results$twophase), "predict\\(\\) gives a sensitivity")
+  expect_no_match(
+    tryCatch(plot(results$varcomp), error = conditionMessage),
+    "predict"
+  )
 })
 
 test_that("plot.svyplan_n accepts an explicit budget grid", {
@@ -230,10 +293,10 @@ test_that("the chart's entrant count is the one print reports", {
   take <- .chart_take(rot, rep(1, 5))
   expect_equal(take, ceiling(rot$n_entrants))
   out <- capture.output(print(rot))
-  expect_true(any(grepl(sprintf("^entrants: %d per period", take), out)))
+  expect_true(any(grepl(sprintf("^  entrants +%d per period$", take), out)))
   # and the full-sample total the chart draws is the one summary() names
   expect_true(any(grepl(
-    sprintf("^in sample: %d ", take * rot$n_cohorts),
+    sprintf("^  units in sample +%d across ", take * rot$n_cohorts),
     capture.output(print(summary(rot)))
   )))
 })

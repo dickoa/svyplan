@@ -99,8 +99,10 @@
 #' and unequal treatment/control sizes are allowed. The allocation ratio
 #' does not constrain the within-arm overlap. Supplied sizes must fit these
 #' bounds, and sample-size searches stop at the most restrictive arm bound.
-#' A solved size is refused when its whole size `ceiling(n)` breaks an arm's
-#' bound.
+#' A solved pair is rounded up, which keeps the requested ratio. An arm
+#' bound the rounded pair breaks lowers the larger size to what the bound
+#' holds, or lowers the smaller size and raises its partner, and a target
+#' no whole pair within the bounds reaches is refused.
 #' Zero overlap retains the independent-wave convention.
 #'
 #' The DiD estimand is
@@ -294,7 +296,7 @@ power_did.default <- function(
   if (null_count == 2L && is.null(effect)) {
     if (abs(effect_implied) <= 0) {
       stop(
-        "'treat' and 'control' imply a difference-in-differences of 0; supply 'effect', or leave both 'n' and 'power' to solve for the minimum detectable effect",
+        "'treat' and 'control' imply a difference-in-differences of 0; supply 'effect', or give both 'n' and 'power' to solve for the minimum detectable effect",
         call. = FALSE
       )
     }
@@ -435,19 +437,38 @@ power_did.default <- function(
       )
     }
     n0 <- if (r == 1) n2 else c(r * n2, n2)
-    .check_whole_size(
-      n0,
-      function(whole) {
-        net <- rep_len(whole, 2L) * rate
-        .check_overlap_frame(
-          net,
-          net,
-          N_pair,
-          .frame_overlap(overlap, overlap_draw)
-        )
-      },
-      " per group"
-    )
+    power_of <- function(pair) {
+      tryCatch(
+        .power_did_power_core(
+          effect = effect,
+          n_eff = rep_len(pair, 2L) * rate,
+          var_terms = var_terms,
+          alpha = alpha,
+          N_pair = N_pair,
+          deff = deff,
+          alternative = alternative
+        ),
+        error = function(e) NA_real_
+      )
+    }
+    meets <- function(pair) isTRUE(power_of(pair) >= power - 1e-9)
+    fits <- function(whole) {
+      .check_gross_n(
+        whole,
+        N_frame,
+        label = c("group 1", "group 2"),
+        whole = TRUE
+      )
+      net <- rep_len(whole, 2L) * rate
+      .check_overlap_frame(
+        net,
+        net,
+        N_pair,
+        .frame_overlap(overlap, overlap_draw)
+      )
+    }
+    whole <- .whole_pair(n0, overlap, meets, fits, " per group", N_frame)
+    .check_whole_size(n0, fits, " per group", whole = whole)
     achieved_power <- power_n2(n2)
 
     out <- .new_svyplan_power(
@@ -458,15 +479,10 @@ power_did.default <- function(
       solved = "n",
       params = params
     )
-    out$power_int <- .power_did_power_core(
-      effect = effect,
-      n_eff = rep_len(.whole_count(n0), 2L) * rate,
-      var_terms = var_terms,
-      alpha = alpha,
-      N_pair = N_pair,
-      deff = deff,
-      alternative = alternative
-    )
+    if (length(n0) == 2L) {
+      out$n_int <- whole
+    }
+    out$power_int <- power_of(whole)
     out
   } else if (is.null(power)) {
     params$effect <- effect

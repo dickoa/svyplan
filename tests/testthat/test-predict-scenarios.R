@@ -746,3 +746,36 @@ test_that("a joint fit varies eligible_per_unit", {
     sum(n_alloc_joint(fr, me, targets = tg, eligible_per_unit = 2)$detail$n)
   )
 })
+
+## A named share scenario of a two-phase fit
+
+## The share column of a scenario was copied in frame order, so the same
+## shares named in reverse order gave another design (n_phase1 130 instead
+## of 113). Oracle (rung 2): n_twophase() refitted on the frame with that
+## share column.
+test_that("a named share scenario is read by stratum", {
+  frame <- data.frame(
+    stratum = c("rare", "common"),
+    share = c(0.2, 0.8),
+    sd = c(2, 12),
+    mean = c(40, 10)
+  )
+  fit <- n_twophase(frame, phase1_cost = 1, budget = 180, N = 200)
+  s <- c(rare = 0.35, common = 0.65)
+  refit <- n_twophase(
+    transform(frame, share = unname(s)),
+    phase1_cost = 1,
+    budget = 180,
+    N = 200
+  )$operational
+  out <- predict(fit, data.frame(share = I(list(s, rev(s), unname(s)))))
+  expect_identical(out$n_phase1_int, rep(refit$n[["n_phase1"]], 3))
+  expect_equal(out$cv_int, rep(refit$cv, 3))
+  expect_error(
+    expect_warning(
+      predict(fit, data.frame(share = I(list(c(rare = 0.35, other = 0.65))))),
+      "named 'share' must match every frame stratum exactly"
+    ),
+    "all rows failed evaluation"
+  )
+})

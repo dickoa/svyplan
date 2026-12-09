@@ -607,6 +607,26 @@
   round(as.numeric(x))
 }
 
+#' Refuse a solved size past 2^53, where whole counts stop being exact
+#' @keywords internal
+#' @noRd
+.check_size_range <- function(n) {
+  n <- n[!is.na(n)]
+  if (any(n > 2^53)) {
+    stop(structure(
+      list(
+        message = sprintf(
+          "the solved size %s exceeds 2^53 (about 9.0e15), where whole counts stop being exact. Relax the target",
+          format(max(n), digits = 4)
+        ),
+        call = NULL
+      ),
+      class = c("svyplan_count_range", "error", "condition")
+    ))
+  }
+  invisible(NULL)
+}
+
 #' Refuse counts past the integer range of a search that counts in integers
 #' @keywords internal
 #' @noRd

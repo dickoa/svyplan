@@ -95,7 +95,8 @@
 #'   `method = "linearization"`:
 #' \describe{
 #'   \item{`n`}{Required sample size, continuous and gross. It carries `deff`
-#'     and the `1 / (resp_rate * eligibility_rate)` inflation, so it counts
+#'     and the `1 / (resp_rate * eligibility_rate * eligible_per_unit)`
+#'     inflation, so it counts
 #'     units to release rather than completed interviews. `print()` and
 #'     `as.integer()` round it up, and a target whose rounded-up size
 #'     exceeds a finite `N` is refused.}
@@ -122,8 +123,9 @@
 #'
 #' \deqn{n = \frac{\mathrm{deff} \cdot L_R}{c^2 + \mathrm{deff} \cdot L_R / N}}{n = deff * L_R / (c^2 + deff * L_R / N)}
 #'
-#' and the gross sample is that divided by `resp_rate * eligibility_rate`.
-#' Here \eqn{N} is the population in scope, `N * eligibility_rate`. A
+#' and the gross sample is that divided by
+#' `resp_rate * eligibility_rate * eligible_per_unit`. Here \eqn{N} is the
+#' eligible population, `N * eligibility_rate * eligible_per_unit`. A
 #' margin of error converts to \eqn{c} exactly, as
 #' \eqn{c = \mathrm{moe} / (q |R|)}{c = moe / (q * abs(R))}.
 #'

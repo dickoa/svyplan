@@ -43,6 +43,9 @@
 #'     \item{`max_weight`}{Maximum allowed gross sampling weight `N / n` per
 #'       stratum, `NA` for none. A minimum sampling fraction `f` is
 #'       `1 / f`.}
+#'     \item{`min_weight`}{Minimum allowed gross sampling weight `N / n` per
+#'       stratum, `NA` for none. A maximum sampling fraction `f` is `1 / f`.
+#'       Element frames only.}
 #'     \item{`min_n_stratum`}{Minimum sample size per stratum, `NA` for none.}
 #'     \item{`max_n_stratum`}{Maximum sample size per stratum, `NA` for none.
 #'       Element frames only.}
@@ -119,8 +122,8 @@
 #'   in the same forms as `min_n_stratum`, overriding `frame$max_n_stratum`.
 #'   Element frames only. A ceiling caps the sample and leaves `N` unchanged
 #'   in weights and precision. A maximum sampling fraction `f` is `f * N`,
-#'   which need not be whole. A ceiling below `N` on a `take_all` stratum is
-#'   refused, so give `NA` there.
+#'   which need not be whole, or a `min_weight` column of `1 / f`. A ceiling
+#'   below `N` on a `take_all` stratum is refused, so give `NA` there.
 #' @param min_n_domain Optional floor on each domain's total sample. Either a
 #'   single positive number applied to every domain, or a data frame with
 #'   columns `domain`, `level`, and `min_n`. Requires a single `domains`
@@ -178,7 +181,11 @@
 #'     where \eqn{X_h} is `alloc_measure` (default `N * abs(mean)`).
 #' }
 #'
-#' Bounds (`min_n_stratum`, `max_n_stratum`, `max_weight`, `take_all`, `N_1`)
+#' A stratum vector of `unit_cost`, `deff` or a rate may be named by
+#' `frame$stratum`, and then names every stratum once.
+#'
+#' Bounds (`min_n_stratum`, `max_n_stratum`, `max_weight`, `min_weight`,
+#' `take_all`, `N_1`)
 #' are enforced by recursive Neyman allocation (Wesolowski et al., 2022).
 #' At a fixed `n` on an element frame, the whole allocation of `"neyman"`
 #' and equal-cost `"optimal"` has the least variance among whole counts
@@ -218,6 +225,8 @@
 #' takes cannot hold. The ratios describe balanced stages, so a design that
 #' takes more from its larger parent units needs capacity data the frame does
 #' not carry. A ratio whose sizes are not both given leaves its take uncapped.
+#' Under `fpc = "unit"` without `N_1`, a small stratum can then be drawn
+#' mostly or fully through one PSU, so give `N_1` and `N_2` for such strata.
 #' Every PSU counted in `N_1` is taken to contain at least one of the units
 #' counted in `N`. The sampled PSUs of a stratum then hold at most `N - N_1`
 #' units more than their count, under every `fpc`. A design within known
@@ -420,6 +429,9 @@ n_alloc.default <- function(
   ) {
     stop("'max_n_stratum' applies to element frames only", call. = FALSE)
   }
+  if (.alloc_is_cluster(frame)) {
+    .refuse_min_weight(frame)
+  }
   fpc <- match.arg(fpc)
   alloc <- match.arg(alloc)
   check_alpha(alpha)
@@ -561,7 +573,8 @@ n_alloc.default <- function(
     max_n_stratum = max_n_stratum,
     psu_cap = psu_cap,
     step = prep$step_h,
-    stratum = prep$stratum
+    stratum = prep$stratum,
+    min_weight = prep$min_weight
   )
   m_h <- bounds$m_h
   M_h <- bounds$M_h
@@ -690,7 +703,7 @@ n_alloc.default <- function(
       )
     }
     if (n > hi + tol) {
-      bound_lbl <- if (any(prep$M_src %in% "max_n_stratum")) {
+      bound_lbl <- if (any(prep$M_src %in% c("max_n_stratum", "min_weight"))) {
         "stratum ceiling"
       } else {
         "census bound"
@@ -747,6 +760,24 @@ n_alloc.default <- function(
       target_mode = target_mode
     )
     target_total <- sum(domain_n_h)
+    ## A size above its whole ceiling is solved again under that ceiling.
+    if (!isTRUE(prep$cluster) && !searched && any(domain_n_h > hi_i + 1e-9)) {
+      whole_cv <- as.numeric(.alloc_domain_minimum(
+        prep,
+        a_h,
+        m_h,
+        pmin(M_h, hi_i),
+        cv,
+        alpha,
+        deff,
+        resp_rate,
+        floor_d = if (!is.null(floors)) floor_d,
+        tol = tol,
+        target_se = target_se,
+        target_mode = target_mode,
+        whole = TRUE
+      ))
+    }
   } else if (mode == "cv") {
     if (is.null(target_se)) {
       check_scalar(cv, "cv")
@@ -783,11 +814,11 @@ n_alloc.default <- function(
     }
 
     val_lo <- metric_for_total(lo)
-    if (val_lo <= goal + tol) {
+    if (val_lo <= goal * (1 + tol)) {
       target_total <- lo
     } else {
       val_hi <- metric_for_total(hi)
-      if (!is.finite(val_hi) || val_hi > goal + tol) {
+      if (!is.finite(val_hi) || val_hi > goal * (1 + tol)) {
         refuse(sprintf(
           "target '%s' is unattainable under current constraints%s",
           target_mode,
@@ -818,13 +849,13 @@ n_alloc.default <- function(
         function(total) .rna_alloc_floored(a_h, total, m_h, M_w, dom, floor_d)
       }
       hi_w <- sum(M_w)
-      if (metric_for_total(hi_w, at_w) > goal + tol) {
+      if (metric_for_total(hi_w, at_w) > goal * (1 + tol)) {
         refuse(sprintf(
           "target '%s' is unattainable in whole units under the stratum ceilings",
           target_mode
         ))
       }
-      total_w <- if (metric_for_total(lo, at_w) <= goal + tol) {
+      total_w <- if (metric_for_total(lo, at_w) <= goal * (1 + tol)) {
         lo
       } else if (metric_for_total(hi_w, at_w) >= goal) {
         hi_w
@@ -857,7 +888,7 @@ n_alloc.default <- function(
     ## At the takes of a searched whole design, a budget above the census
     ## leaves money unspent. Below the census, a ceiling may leave it unspent.
     cost_census <- cost_hi
-    if (any(prep$M_src %in% "max_n_stratum")) {
+    if (any(prep$M_src %in% c("max_n_stratum", "min_weight"))) {
       census <- .alloc_bounds(
         N_h = N_h,
         max_weight = prep$max_weight,
@@ -1219,7 +1250,19 @@ n_alloc.default <- function(
     domains = domain_summary,
     operational = operational,
     optimization = if (!is.null(whole)) {
-      list(search = whole$search, domains = whole$domains)
+      list(
+        search = whole$search,
+        domains = whole$domains,
+        domain_labels = if (!is.null(prep$domain_values)) {
+          stats::setNames(
+            .summary_domain_label(
+              prep$domain_values,
+              names(prep$domain_values)
+            ),
+            names(prep$domain_idx)
+          )
+        }
+      )
     }
   )
 
@@ -1409,6 +1452,11 @@ n_alloc.svyplan_prec <- function(
     ) {
       stop("'unit_cost' must contain positive finite values", call. = FALSE)
     }
+    unit_cost <- .align_stratum_vector(
+      unit_cost,
+      .frame_stratum_ids(frame),
+      "unit_cost"
+    )
     if (length(unit_cost) == 1L) {
       cost_h <- rep(unit_cost, nrow(frame))
     } else if (length(unit_cost) == nrow(frame)) {
@@ -1440,22 +1488,11 @@ n_alloc.svyplan_prec <- function(
   )
   resp_rate_h <- resp_given_h * yield_h
 
-  max_weight <- rep(NA_real_, nrow(frame))
-  if ("max_weight" %in% names(frame)) {
-    max_weight <- frame$max_weight
-    bad <- !is.na(max_weight) & (!is.finite(max_weight) | max_weight < 1)
-    if (any(bad)) {
-      stop("'max_weight' must be >= 1 and finite when provided", call. = FALSE)
-    }
-  }
+  weight_bounds <- .check_weight_bounds(frame)
 
   take_all <- .check_take_all(frame[["take_all"]], nrow(frame))
 
-  stratum <- if ("stratum" %in% names(frame)) {
-    as.character(frame$stratum)
-  } else {
-    as.character(seq_len(nrow(frame)))
-  }
+  stratum <- .frame_stratum_ids(frame)
 
   if (!is.null(domains)) {
     if (!is.character(domains) || anyNA(domains)) {
@@ -1528,7 +1565,8 @@ n_alloc.svyplan_prec <- function(
     deff_h = deff_h,
     resp_rate_h = resp_rate_h,
     resp_given_h = resp_given_h,
-    max_weight = as.numeric(max_weight),
+    max_weight = weight_bounds$max_weight,
+    min_weight = weight_bounds$min_weight,
     take_all = as.logical(take_all),
     stratum = stratum,
     domain_cols = domain_cols,
@@ -2748,7 +2786,8 @@ n_alloc.svyplan_prec <- function(
   max_n_stratum = NULL,
   psu_cap = NULL,
   step = NULL,
-  stratum = NULL
+  stratum = NULL,
+  min_weight = NULL
 ) {
   H <- length(N_h)
   m_h <- pmin(rep(1, H), N_h)
@@ -2776,6 +2815,15 @@ n_alloc.svyplan_prec <- function(
     M_src[hit] <- "max_n_stratum"
   }
 
+  wmin_h <- rep(NA_real_, H)
+  if (!is.null(min_weight)) {
+    wmin_h <- rep_len(min_weight, H)
+    wcap <- N_h / wmin_h
+    hit <- !is.na(wcap) & wcap < M_h
+    M_h[hit] <- wcap[hit]
+    M_src[hit] <- "min_weight"
+  }
+
   has_wmax <- !is.na(max_weight)
   if (any(has_wmax)) {
     idx <- which(has_wmax)
@@ -2792,25 +2840,32 @@ n_alloc.svyplan_prec <- function(
   if (any(take_all)) {
     bad_ceil <- take_all & !is.na(ceil_h) & ceil_h < N_h - 1e-8
     if (any(bad_ceil)) {
-      stop(
+      .stop_infeasible(
         sprintf(
           "constraints are infeasible: 'max_n_stratum' caps 'take_all' stratum %s below its population 'N'. Set 'max_n_stratum' to NA on 'take_all' strata or drop 'take_all'",
           paste(sQuote(stratum[bad_ceil] %||% which(bad_ceil)), collapse = ", ")
-        ),
-        call. = FALSE
+        )
+      )
+    }
+    bad_wmin <- take_all & !is.na(wmin_h) & wmin_h > 1
+    if (any(bad_wmin)) {
+      .stop_infeasible(
+        sprintf(
+          "constraints are infeasible: 'min_weight' caps 'take_all' stratum %s below its population 'N'. Set 'min_weight' to NA on 'take_all' strata or drop 'take_all'",
+          paste(sQuote(stratum[bad_wmin] %||% which(bad_wmin)), collapse = ", ")
+        )
       )
     }
     bad_floor <- take_all & !is.na(floor_h) & floor_h > N_h + 1e-8
     if (any(bad_floor)) {
-      stop(
+      .stop_infeasible(
         sprintf(
           "constraints are infeasible: 'min_n_stratum' exceeds population 'N' on 'take_all' stratum %s. Set 'min_n_stratum' to NA on 'take_all' strata or lower it",
           paste(
             sQuote(stratum[bad_floor] %||% which(bad_floor)),
             collapse = ", "
           )
-        ),
-        call. = FALSE
+        )
       )
     }
     m_h[take_all] <- N_h[take_all]
@@ -2840,23 +2895,25 @@ n_alloc.svyplan_prec <- function(
   infeasible <- m_h > M_h + 1e-8
   if (any(infeasible)) {
     if (any(infeasible & M_src == "N_1")) {
-      stop(
-        "constraints are infeasible: the PSU universe 'N_1' caps the stratum below its own lower bound. Raise 'N_1' or stage takes, or relax 'min_n_stratum' or 'max_weight'",
-        call. = FALSE
+      .stop_infeasible(
+        "constraints are infeasible: the PSU universe 'N_1' caps the stratum below its own lower bound. Raise 'N_1' or stage takes, or relax 'min_n_stratum' or 'max_weight'"
       )
     }
     if (any(infeasible & M_src == "max_n_stratum")) {
-      stop(
-        "constraints are infeasible: lower bounds exceed 'max_n_stratum'. Relax 'min_n_stratum', 'max_weight', or 'max_n_stratum'",
-        call. = FALSE
+      .stop_infeasible(
+        "constraints are infeasible: lower bounds exceed 'max_n_stratum'. Relax 'min_n_stratum', 'max_weight', or 'max_n_stratum'"
       )
     }
-    stop(
+    if (any(infeasible & M_src == "min_weight")) {
+      .stop_infeasible(
+        "constraints are infeasible: lower bounds exceed N / 'min_weight'. Relax 'min_n_stratum', 'max_weight', or 'min_weight'"
+      )
+    }
+    .stop_infeasible(
       sprintf(
         "constraints are infeasible: lower bounds exceed stratum population for stratum: %s",
         paste(stratum[infeasible] %||% which(infeasible), collapse = ", ")
-      ),
-      call. = FALSE
+      )
     )
   }
 
@@ -3457,7 +3514,17 @@ n_alloc.svyplan_prec <- function(
   free <- costed & !prep$n_per_psu_fixed_h & is.finite(N_psu)
   b_max <- ifelse(
     free,
-    pmin(hi_i, pmax(1, floor(prep$N_h / N_psu + 1e-9))),
+    pmin(
+      hi_i,
+      pmax(
+        1,
+        vapply(
+          seq_len(H),
+          function(h) .whole_caps(.cluster_take_caps(prep, h))[1L],
+          numeric(1L)
+        )
+      )
+    ),
     b_rule
   )
   b_min <- pmin(.cluster_take_floor(prep)[, 1L], b_max)
@@ -3844,6 +3911,7 @@ n_alloc.svyplan_prec <- function(
     floor_d[match(lev, levels_d)] <- value
   } else {
     value <- min_n_domain
+    .refuse_named_min_n_domain(value)
     if (!is.numeric(value) || length(value) != 1L) {
       stop(
         "'min_n_domain' must be one number or a table of domain floors",
@@ -3927,6 +3995,11 @@ n_alloc.svyplan_prec <- function(
     cand <- which(room)
     if (length(cand) == 0L) {
       if (keep == "budget") {
+        swap <- .floor_cost_swap(x, unit, lo, hi, dom, cost_step)
+        if (!is.null(swap)) {
+          x <- swap
+          next
+        }
         stop(
           "no whole design meets every 'min_n_domain' floor within the budget",
           call. = FALSE
@@ -3937,6 +4010,37 @@ n_alloc.svyplan_prec <- function(
     h <- cand[which.min(cont[cand] - x[cand])]
     x[h] <- x[h] - 1
   }
+  x
+}
+
+#' Move one step to a cheaper stratum of the same domain, or NULL
+#'
+#' The step leaves the costliest stratum that can give one for the cheapest
+#' stratum of its domain with room, and the domain total does not fall.
+#' Each move lowers the cost, so repeated moves fill every domain from its
+#' cheapest strata.
+#' @keywords internal
+#' @noRd
+.floor_cost_swap <- function(x, unit, lo, hi, dom, cost_step) {
+  best <- NULL
+  for (h in which(x > lo)) {
+    to <- which(
+      dom == dom[h] & x < hi & unit >= unit[h] & cost_step < cost_step[h]
+    )
+    if (length(to) == 0L) {
+      next
+    }
+    l <- to[which.min(cost_step[to])]
+    gain <- cost_step[h] - cost_step[l]
+    if (is.null(best) || gain > best$gain) {
+      best <- list(h = h, l = l, gain = gain)
+    }
+  }
+  if (is.null(best)) {
+    return(NULL)
+  }
+  x[best$h] <- x[best$h] - 1
+  x[best$l] <- x[best$l] + 1
   x
 }
 
@@ -4473,6 +4577,17 @@ n_alloc.svyplan_prec <- function(
         prep$domain_idx,
         before,
         a_h
+      )
+    }
+    if (mode == "n" && sum(a_h * b_h) - need > max(b_h) / 2) {
+      stop(
+        sprintf(
+          "the whole-cluster design that meets the 'min_n_domain' floors holds %d units, more than n = %d within half a take. Raise 'n' to %d or lower the floors",
+          as.integer(sum(a_h * b_h)),
+          as.integer(need),
+          as.integer(sum(a_h * b_h))
+        ),
+        call. = FALSE
       )
     }
   }
@@ -5781,7 +5896,7 @@ n_alloc.svyplan_prec <- function(
   }
   repeat {
     now <- metric_at(a_h)
-    miss <- !is.finite(now) | now > goal + 1e-8
+    miss <- !is.finite(now) | now > goal * (1 + 1e-8)
     if (!any(miss)) {
       return(list(a = a_h, ok = TRUE))
     }
@@ -5883,7 +5998,8 @@ n_alloc.svyplan_prec <- function(
   floor_d = NULL,
   tol = 1e-8,
   target_se = NULL,
-  target_mode = "cv"
+  target_mode = "cv",
+  whole = FALSE
 ) {
   n_h <- m_h
   floored <- rep(FALSE, length(prep$domain_idx))
@@ -5902,16 +6018,21 @@ n_alloc.svyplan_prec <- function(
     }
     lo <- sum(m_h[idx])
     hi <- sum(M_h[idx])
-    t <- if (val_at(lo) <= goal + tol) {
+    t <- if (val_at(lo) <= goal * (1 + tol)) {
       lo
     } else {
       val_hi <- val_at(hi)
-      if (!is.finite(val_hi) || val_hi > goal + tol) {
+      if (!is.finite(val_hi) || val_hi > goal * (1 + tol)) {
         stop(
           sprintf(
-            "target '%s' is unattainable in domain '%s' under current constraints%s",
+            "target '%s' is unattainable in domain '%s' %s%s",
             target_mode,
-            names(prep$domain_idx)[d] %||% d,
+            .alloc_domain_label(prep, d),
+            if (whole) {
+              "in whole units under the stratum ceilings"
+            } else {
+              "under current constraints"
+            },
             .alloc_psu_bound_note(prep)
           ),
           call. = FALSE
@@ -5934,6 +6055,17 @@ n_alloc.svyplan_prec <- function(
     n_h[idx] <- .rna_alloc(a_h[idx], t, m_h[idx], M_h[idx])
   }
   structure(n_h, floored = floored)
+}
+
+#' A domain's values as a label, its key when it has none
+#' @keywords internal
+#' @noRd
+.alloc_domain_label <- function(prep, d) {
+  vals <- prep$domain_values
+  if (is.null(vals) || d > nrow(vals)) {
+    return(names(prep$domain_idx)[d] %||% as.character(d))
+  }
+  paste(unlist(lapply(vals[d, , drop = FALSE], as.character)), collapse = ":")
 }
 
 #' @keywords internal

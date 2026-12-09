@@ -556,21 +556,24 @@ test_that("a stopped cluster search does not claim optimality anywhere", {
     unit_relvar = 1
   )
   out <- capture.output(print(f))
-  expect_identical(out[1], "2-stage allocation")
+  expect_identical(out[1], "Cluster allocation (2 stages, budget)")
   expect_match(paste(trimws(out), collapse = " "), "not proven most precise")
   expect_true(all(nchar(out) <= 80))
   sm <- capture.output(print(summary(f)))
-  expect_identical(sm[1], "2-stage allocation")
-  expect_true(any(grepl("search: stopped at the node limit", sm)))
+  expect_identical(sm[1], "Cluster allocation (2 stages, budget)")
+  expect_true(any(grepl("^  search +stopped at the node limit", sm)))
   grid <- predict(f, data.frame(budget = c(1e3, 1e8)))
   expect_identical(grid$.status[2], "limit")
   expect_equal(grid$.nodes[2], 1)
 
   g <- n_cluster(stage_cost = c(500, 50), icc = .05, cv = .05, unit_relvar = 1)
-  expect_identical(capture.output(print(g))[1], "Optimal 2-stage allocation")
+  expect_identical(
+    capture.output(print(g))[1],
+    "Optimal cluster allocation (2 stages, cv)"
+  )
   expect_identical(
     capture.output(print(summary(g)))[1],
-    "Optimal 2-stage allocation"
+    "Optimal cluster allocation (2 stages, cv)"
   )
   expect_identical(
     predict(g, data.frame(cv = c(.05, .1)))$.status,
@@ -593,7 +596,7 @@ test_that("a target search stopped at its limit is not proven cheapest", {
   )
   out <- capture.output(print(fit))
   expect_identical(fit$operational$search$status, "limit")
-  expect_match(out[1], "^Multi-indicator allocation")
+  expect_identical(out[1], "Cluster allocation (3 stages, 2 indicators, cv)")
   expect_match(paste(trimws(out), collapse = " "), "not proven cheapest")
 })
 

@@ -18,7 +18,8 @@ test_that("calculation methods place dots after required arguments", {
     prec_panel.default = 4L,
     power_prop.default = 2L,
     power_mean.default = 2L,
-    power_did.default = 3L
+    power_did.default = 3L,
+    strata_bound.default = 3L
   )
 
   for (nm in names(expected)) {
@@ -42,7 +43,7 @@ test_that("generic signatures expose required and optional inputs", {
     formals(n_panel)$design,
     quote(c("fixed", "rotating"))
   )
-  expect_true(identical(formals(strata_bound)$n_strata, quote(expr = )))
+  expect_true(identical(formals(strata_bound.default)$n_strata, quote(expr = )))
 })
 
 test_that("short enumerations advertise their choices", {
@@ -53,11 +54,11 @@ test_that("short enumerations advertise their choices", {
   expect_identical(formals(n_prop.default)$method, prop_choices)
   expect_identical(formals(prec_prop.default)$method, prop_choices)
   expect_identical(
-    formals(strata_bound)$method,
+    formals(strata_bound.default)$method,
     quote(c("lh", "cumrootf", "geo", "kozak"))
   )
   expect_identical(
-    formals(strata_bound)$alloc,
+    formals(strata_bound.default)$alloc,
     quote(c("neyman", "optimal", "proportional", "power"))
   )
 })

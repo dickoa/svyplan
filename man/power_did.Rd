@@ -152,8 +152,10 @@ Positive overlap is checked within each arm across its two waves:
 and unequal treatment/control sizes are allowed. The allocation ratio
 does not constrain the within-arm overlap. Supplied sizes must fit these
 bounds, and sample-size searches stop at the most restrictive arm bound.
-A solved size is refused when its whole size \code{ceiling(n)} breaks an arm's
-bound.
+A solved pair is rounded up, which keeps the requested ratio. An arm
+bound the rounded pair breaks lowers the larger size to what the bound
+holds, or lowers the smaller size and raises its partner, and a target
+no whole pair within the bounds reaches is refused.
 Zero overlap retains the independent-wave convention.
 
 The DiD estimand is

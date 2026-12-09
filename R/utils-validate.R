@@ -371,6 +371,9 @@ check_deff <- function(deff) {
 #' @keywords internal
 #' @noRd
 .alloc_resolve_h <- function(arg, frame, name, H, validate) {
+  if (!is.null(names(arg))) {
+    arg <- .align_stratum_vector(arg, .frame_stratum_ids(frame), name)
+  }
   if (length(arg) > 1L) {
     if (length(arg) != H) {
       stop(
@@ -412,12 +415,48 @@ check_deff <- function(deff) {
   df,
   ...
 ) {
+  .refuse_argument_beside_column(frame, ...)
+  hit <- .joint_args_beside_columns(
+    frame,
+    measures,
+    targets,
+    objective,
+    alpha,
+    df,
+    list(...)
+  )
+  if (length(hit) > 0L) {
+    stop(
+      sprintf(
+        "every row of 'measures' that a target or the objective uses takes '%s' from its own column or the frame column, so the scalar argument would be ignored. Give it as a column or as the argument, not both",
+        hit[1L]
+      ),
+      call. = FALSE
+    )
+  }
+  invisible(NULL)
+}
+
+#' Scalar arguments that the joint measure and frame columns override
+#'
+#' Names the arguments whose every used measure row finds a value in its own
+#' column or its stratum's frame column. A complete frame column alone is
+#' named by `.args_beside_full_column()`.
+#' @keywords internal
+#' @noRd
+.joint_args_beside_columns <- function(
+  frame,
+  measures,
+  targets,
+  objective,
+  alpha,
+  df,
+  vals
+) {
   ## A malformed frame is named by the frame check that follows.
   if (!is.data.frame(frame)) {
-    return(invisible(NULL))
+    return(character(0))
   }
-  .refuse_argument_beside_column(frame, ...)
-  vals <- list(...)
   check <- names(vals)[vapply(
     vals,
     function(v) {
@@ -434,7 +473,7 @@ check_deff <- function(deff) {
       is.null(frame[["stratum"]]) ||
       (is.null(targets) && is.null(objective))
   ) {
-    return(invisible(NULL))
+    return(character(0))
   }
   used <- .bethel_required_measures(
     frame,
@@ -445,23 +484,22 @@ check_deff <- function(deff) {
     df
   )$measures
   f_stratum <- as.character(frame[["stratum"]])
-  for (nm in check) {
-    value <- used[[nm]]
-    if (nm %in% names(frame)) {
-      fallback <- frame[[nm]][match(as.character(used[["stratum"]]), f_stratum)]
-      value[is.na(value)] <- fallback[is.na(value)]
-    }
-    if (!anyNA(value)) {
-      stop(
-        sprintf(
-          "every row of 'measures' that a target or the objective uses takes '%s' from its own column or the frame column, so the scalar argument would be ignored. Give it as a column or as the argument, not both",
-          nm
-        ),
-        call. = FALSE
-      )
-    }
-  }
-  invisible(NULL)
+  covered <- vapply(
+    check,
+    function(nm) {
+      value <- used[[nm]]
+      if (nm %in% names(frame)) {
+        fallback <- frame[[nm]][match(
+          as.character(used[["stratum"]]),
+          f_stratum
+        )]
+        value[is.na(value)] <- fallback[is.na(value)]
+      }
+      !anyNA(value)
+    },
+    logical(1)
+  )
+  check[covered]
 }
 
 #' Subset a design parameter that may be scalar or per stratum
@@ -604,7 +642,8 @@ check_icc <- function(icc, expected_length = NULL) {
 #' Runs before the profile merge, the only point at which an explicit
 #' argument is distinguishable from a profile default. An explicit value is
 #' refused, and a profile value is dropped, since an explicit `icc` overrides
-#' the profile. A back-out sets no `unit_relvar`, so that one stays.
+#' the profile. A back-out without `p` sets no `unit_relvar`, so that one
+#' stays.
 #' @keywords internal
 #' @noRd
 .check_varcomp_components <- function(
@@ -619,6 +658,7 @@ check_icc <- function(icc, expected_length = NULL) {
     return(plan)
   }
   backout <- identical(vc$source, "deff")
+  carries_relvar <- any(is.finite(vc$unit_relvar))
   if (!is.null(var_ratio)) {
     stop(
       sprintf(
@@ -633,17 +673,17 @@ check_icc <- function(icc, expected_length = NULL) {
       call. = FALSE
     )
   }
-  if (!backout && !is.null(unit_relvar)) {
+  if (carries_relvar && !is.null(unit_relvar)) {
     stop(
       sprintf(
-        "'unit_relvar' is estimated by the varcomp() result passed as 'icc'. Leave it unset in %s, or pass 'icc' as numbers to use another value",
+        "'unit_relvar' is set by the varcomp() result passed as 'icc'. Leave it unset in %s, or pass 'icc' as numbers to use another value",
         context
       ),
       call. = FALSE
     )
   }
   if (inherits(plan, "svyplan")) {
-    drop <- c("var_ratio", if (!backout) "unit_relvar")
+    drop <- c("var_ratio", if (carries_relvar) "unit_relvar")
     plan$defaults <- plan$defaults[!names(plan$defaults) %in% drop]
   }
   plan
@@ -1124,11 +1164,7 @@ check_eligible_population <- function(
         call. = FALSE
       )
     }
-    stratum <- if ("stratum" %in% names(frame)) {
-      as.character(frame$stratum)
-    } else {
-      as.character(seq_len(nrow(frame)))
-    }
+    stratum <- .frame_stratum_ids(frame)
     if (anyDuplicated(stratum)) {
       stop(
         sprintf(
@@ -1195,6 +1231,63 @@ check_eligible_population <- function(
 #' @noRd
 .resolve_max_n_stratum <- function(max_n_stratum, frame) {
   .resolve_stratum_bound(max_n_stratum, frame, "max_n_stratum", "ceiling")
+}
+
+#' A frame's bounds on the stratum base weight
+#'
+#' Reads the `max_weight` and `min_weight` columns, `NA` where a column is
+#' absent, and refuses a stratum whose minimum weight exceeds its maximum.
+#' @keywords internal
+#' @noRd
+.check_weight_bounds <- function(frame, H = nrow(frame)) {
+  read <- function(name) {
+    if (!name %in% names(frame)) {
+      return(rep(NA_real_, H))
+    }
+    w <- frame[[name]]
+    if (is.logical(w) && all(is.na(w))) {
+      w <- as.numeric(w)
+    }
+    if (!is.numeric(w)) {
+      stop(sprintf("'%s' must be numeric", name), call. = FALSE)
+    }
+    if (any(!is.na(w) & (!is.finite(w) | w < 1))) {
+      stop(
+        sprintf("'%s' must be >= 1 and finite when provided", name),
+        call. = FALSE
+      )
+    }
+    as.numeric(w)
+  }
+  max_weight <- read("max_weight")
+  min_weight <- read("min_weight")
+  cross <- !is.na(min_weight) & !is.na(max_weight) & min_weight > max_weight
+  if (any(cross)) {
+    stratum <- if ("stratum" %in% names(frame)) {
+      as.character(frame$stratum)
+    } else {
+      as.character(seq_len(H))
+    }
+    stop(
+      sprintf(
+        "constraints are infeasible: 'min_weight' exceeds 'max_weight' in stratum %s, so no sample size meets both. Lower 'min_weight' or raise 'max_weight'",
+        paste(sQuote(stratum[cross]), collapse = ", ")
+      ),
+      call. = FALSE
+    )
+  }
+  list(max_weight = max_weight, min_weight = min_weight)
+}
+
+#' Refuse a minimum weight where the sample is not counted in elements
+#' @keywords internal
+#' @noRd
+.refuse_min_weight <- function(frame) {
+  w <- frame[["min_weight"]]
+  if (!is.null(w) && any(!is.na(w))) {
+    stop("'min_weight' applies to element frames only", call. = FALSE)
+  }
+  invisible(NULL)
 }
 
 #' Refuse a matrix or a multiway table given as one value per stratum
@@ -1325,24 +1418,61 @@ check_resp_rate <- function(resp_rate, name = "resp_rate") {
 #' @keywords internal
 #' @noRd
 .refuse_argument_beside_column <- function(frame, ...) {
-  vals <- list(...)
-  for (nm in names(vals)) {
-    v <- vals[[nm]]
-    if (
+  hit <- .args_beside_full_column(frame, list(...))
+  if (length(hit) > 0L) {
+    stop(
+      sprintf(
+        "the frame column '%s' has a value on every row, so the scalar argument would be ignored. Give it as the column or as the argument, not both",
+        hit[1L]
+      ),
+      call. = FALSE
+    )
+  }
+  invisible(TRUE)
+}
+
+#' Scalar arguments, other than 1, that a complete frame column overrides
+#' @keywords internal
+#' @noRd
+.args_beside_full_column <- function(frame, vals) {
+  if (!is.data.frame(frame)) {
+    return(character(0))
+  }
+  hit <- vapply(
+    names(vals),
+    function(nm) {
+      v <- vals[[nm]]
       nm %in%
         names(frame) &&
         length(v) == 1L &&
         !isTRUE(v == 1) &&
         !anyNA(frame[[nm]])
-    ) {
-      stop(
-        sprintf(
-          "the frame column '%s' has a value on every row, so the scalar argument would be ignored. Give it as the column or as the argument, not both",
-          nm
-        ),
-        call. = FALSE
-      )
-    }
+    },
+    logical(1)
+  )
+  names(vals)[hit]
+}
+
+#' Stratum identifiers of a frame, its row numbers when it has no `stratum`
+#' @keywords internal
+#' @noRd
+.frame_stratum_ids <- function(frame) {
+  if ("stratum" %in% names(frame)) {
+    as.character(frame$stratum)
+  } else {
+    as.character(seq_len(nrow(frame)))
+  }
+}
+
+#' Refuse names on a domain floor that applies to every domain
+#' @keywords internal
+#' @noRd
+.refuse_named_min_n_domain <- function(min_n_domain) {
+  if (is.numeric(min_n_domain) && !is.null(names(min_n_domain))) {
+    stop(
+      "'min_n_domain' is one floor for every domain and takes no names. Remove them with unname()",
+      call. = FALSE
+    )
   }
   invisible(TRUE)
 }

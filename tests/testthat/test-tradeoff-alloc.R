@@ -1057,3 +1057,46 @@ test_that("the trade-off estimate does not depend on a measure's unit", {
   expect_true(all(is.finite(estimate)))
   expect_equal(estimate[2], estimate[1], tolerance = 1e-8)
 })
+
+## Infeasible plans by class
+
+## The tradeoff sorted a refusal into infeasible or unknown by phrases of its
+## message, which input refusals share. The proven infeasibility refusals of
+## the joint allocator now carry svyplan_alloc_infeasible.
+test_that("the joint allocator classes its infeasibility refusals", {
+  frame <- data.frame(stratum = c("a", "b"), N = c(100, 200), unit_cost = 1:2)
+  measures <- data.frame(
+    stratum = c("a", "b"),
+    name = "y",
+    mean = 10,
+    sd = c(5, 8)
+  )
+  infeasible <- "svyplan_alloc_infeasible"
+  expect_error(
+    n_alloc_joint(
+      frame,
+      measures,
+      targets = data.frame(name = "y", cv = 0.01),
+      objective = "y",
+      budget = 50
+    ),
+    "'budget' cannot fund",
+    class = infeasible
+  )
+  expect_error(
+    n_alloc_joint(
+      frame,
+      measures,
+      objective = "y",
+      budget = 500,
+      min_n_stratum = c(150, 40)
+    ),
+    "lower bounds exceed stratum population",
+    class = infeasible
+  )
+  refused <- tryCatch(
+    n_alloc_joint(frame, measures[0, ], objective = "y", budget = 500),
+    error = identity
+  )
+  expect_false(inherits(refused, infeasible))
+})

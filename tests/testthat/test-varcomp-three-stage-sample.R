@@ -123,3 +123,112 @@ test_that("a weight below 1 is refused as no expansion factor", {
   s$w2 <- 1 - 1e-12
   expect_no_error(suppressWarnings(varcomp(y ~ psu, data = s, weights = ~w2)))
 })
+
+## A PSU with one drawn SSU
+
+## Its between-SSU spread is filled (0 where the PSU holds one SSU, the
+## mean of the other PSUs otherwise), but the subsampling noise of its SSU
+## was kept and subtracted from the other PSUs' spread. Changing only the
+## values inside such an SSU took varw_1 from 0.0132 to 0, with a false
+## warning that the between-SSU component is not identified. Oracle
+## (rung 1, invariance): values that move inside the SSU of a lone-SSU PSU
+## and keep its total leave the between-SSU component unchanged.
+test_that("values inside a lone SSU leave the between-SSU component", {
+  frame_of <- function(fpc2_lone) {
+    rows <- lapply(1:6, function(p) {
+      k <- if (p <= 4) 2 else 1
+      do.call(
+        rbind,
+        lapply(seq_len(k), function(s) {
+          data.frame(
+            psu = p,
+            ssu = paste0(p, "_", s),
+            obs = paste0(p, "_", s, "_", 1:4),
+            y = 500 + 20 * p + 100 * (s - 1) + c(-1, -0.5, 0.5, 1),
+            fpc1 = 12,
+            fpc2 = if (k == 2) 2 else fpc2_lone,
+            fpc3 = 20
+          )
+        })
+      )
+    })
+    do.call(rbind, rows)
+  }
+  between_ssu <- function(d) {
+    fit <- withCallingHandlers(
+      varcomp(
+        survey::svydesign(
+          ids = ~ psu + ssu + obs,
+          fpc = ~ fpc1 + fpc2 + fpc3,
+          data = d
+        ),
+        y = ~y
+      ),
+      warning = function(w) {
+        expect_no_match(conditionMessage(w), "between-SSU")
+        invokeRestart("muffleWarning")
+      }
+    )
+    fit$varw[1]
+  }
+  checked <- 0L
+  for (fpc2_lone in c(1, 3)) {
+    d <- frame_of(fpc2_lone)
+    ref <- between_ssu(d)
+    expect_gt(ref, 0)
+    lone <- d$psu >= 5
+    set.seed(fpc2_lone)
+    for (i in seq_len(20)) {
+      e <- rnorm(sum(lone), 0, runif(1, 1, 500))
+      moved <- d
+      moved$y[lone] <- d$y[lone] + e - ave(e, d$ssu[lone])
+      expect_equal(between_ssu(moved), ref, info = paste(fpc2_lone, i))
+      checked <- checked + 1L
+    }
+  }
+  expect_identical(checked, 40L)
+
+  ## Every SSU holds the same values, so PSUs 1 to 4 share one spread and one
+  ## noise. A lone PSU adds both from the same source (zero when it holds one
+  ## SSU) and the PSU weights cancel, so the SSU noise share equals that of
+  ## PSUs 1 to 4 alone.
+  share <- function(d) {
+    fit <- suppressWarnings(varcomp(
+      survey::svydesign(
+        ids = ~ psu + ssu + obs,
+        fpc = ~ fpc1 + fpc2 + fpc3,
+        data = d
+      ),
+      y = ~y
+    ))
+    fit$diagnostics$noise_share[fit$diagnostics$stage == "ssu"]
+  }
+  for (fpc2_lone in c(1, 3)) {
+    d <- frame_of(fpc2_lone)
+    expect_equal(share(d), share(d[d$psu <= 4, ]), info = fpc2_lone)
+  }
+
+  ## One SSU drawn in every PSU leaves no between-SSU spread to estimate,
+  ## and the singleton warning is the only one.
+  d <- frame_of(3)
+  d <- d[!grepl("_2_", d$obs), ]
+  d$fpc2 <- 3
+  seen <- character(0)
+  fit <- withCallingHandlers(
+    varcomp(
+      survey::svydesign(
+        ids = ~ psu + ssu + obs,
+        fpc = ~ fpc1 + fpc2 + fpc3,
+        data = d
+      ),
+      y = ~y
+    ),
+    warning = function(w) {
+      seen <<- c(seen, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  expect_length(seen, 1L)
+  expect_match(seen, "all clusters are singletons", all = TRUE)
+  expect_identical(fit$varw[[1]], 0)
+})

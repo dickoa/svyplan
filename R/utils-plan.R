@@ -274,9 +274,64 @@
     return(NULL)
   }
 
-  args <- mget(target_fmls, envir = env)
+  called <- mget(target_fmls, envir = env)
+  args <- called
   args[names(fill)] <- fill
+  unused <- .profile_defaults_unused(args, names(fill), explicit)
+  args[unused] <- called[unused]
   args
+}
+
+#' Profile defaults that yield to a frame column or to a given alternative
+#'
+#' A frame column the call's frame carries wins over a profile default, as
+#' in the indicator tables. A default whose alternative the call gives
+#' (`cor_decay` for `overlap_cor`, `n` for `ratio`) is left unused.
+#' @keywords internal
+#' @noRd
+.profile_defaults_unused <- function(args, filled, explicit) {
+  alternative <- list(
+    overlap_cor = "cor_decay",
+    cor_decay = "overlap_cor",
+    ratio = "n"
+  )
+  unused <- filled[vapply(
+    filled,
+    function(k) any(alternative[[k]] %in% explicit),
+    logical(1)
+  )]
+  frame <- args[["frame"]]
+  if (!is.data.frame(frame)) {
+    return(unused)
+  }
+  replaced <- intersect(
+    filled,
+    c("unit_cost", "min_n_stratum", "max_n_stratum")
+  )
+  rates <- args[intersect(
+    filled,
+    c("deff", "resp_rate", "eligibility_rate", "eligible_per_unit")
+  )]
+  joint <- if (is.data.frame(args[["measures"]])) {
+    tryCatch(
+      .joint_args_beside_columns(
+        frame,
+        args[["measures"]],
+        args[["targets"]],
+        args[["objective"]],
+        args[["alpha"]],
+        args[["df"]],
+        rates
+      ),
+      error = function(e) character(0)
+    )
+  }
+  unique(c(
+    unused,
+    intersect(replaced, names(frame)),
+    .args_beside_full_column(frame, rates),
+    joint
+  ))
 }
 
 #' Merge round-trip overrides from ... into stored arguments
@@ -318,12 +373,14 @@
       )
       args[moments] <- list(NULL)
     }
-    if (
-      any(nms %in% c("p", "r")) &&
-        !"change" %in% nms &&
-        "change" %in% names(args)
-    ) {
-      args["change"] <- list(NULL)
+    for (level in c("change", "mu")) {
+      if (
+        any(nms %in% c("p", "r")) &&
+          !level %in% nms &&
+          level %in% names(args)
+      ) {
+        args[level] <- list(NULL)
+      }
     }
   }
   args[nms] <- dots
@@ -339,6 +396,7 @@
 .mark_continuous_optimum <- function(out, dots, sizes = "n") {
   if (!any(sizes %in% names(dots))) {
     out$params$continuous_optimum <- TRUE
+    out$params$inputs_changed <- if (length(dots) > 0L) TRUE
   }
   out
 }

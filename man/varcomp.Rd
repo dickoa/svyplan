@@ -184,8 +184,146 @@ first-stage strata, and within-cluster weights are extracted from the
 design object, and \code{strata} and \code{weights} override what is extracted.
 Requires the survey package. For a PPS first stage, also pass the PSU
 selection probabilities via \code{prob}. Which designs can supply their own
-weights is set out under Details.
+weights is set out below.
 }
+\subsection{Component estimands}{
+
+For two-stage SRS, let \eqn{M} be the number of PSUs, \eqn{N_i} the
+ultimate-unit count in PSU \eqn{i}, \eqn{t_i} its outcome total, and
+\eqn{S_i^2} its within-PSU variance. With
+\eqn{t_U=M\bar t}{t_U=M tbar}, the complete-frame components returned are
+\deqn{V_b=s^2(t_i)/\bar t^2, \qquad
+      V_w=M\sum_iN_i^2S_i^2/t_U^2.}{V_b=s^2(t_i)/tbar^2, V_w=M sum_iN_i^2S_i^2/t_U^2.}
+For PPS with one-draw probabilities \eqn{p_i}, they are
+\deqn{V_b=\sum_i p_i(t_i/p_i-t_U)^2/t_U^2, \qquad
+      V_w=\sum_iN_i^2S_i^2/(p_it_U^2).}{V_b=sum_i p_i(t_i/p_i-t_U)^2/t_U^2, V_w=sum_iN_i^2S_i^2/(p_it_U^2).}
+In both cases \code{unit_relvar} is the ultimate-unit variance divided by the
+squared ultimate-unit mean, \code{icc = varb / (varb + varw)}, and
+\code{var_ratio = (varb + varw) / unit_relvar}.
+
+When \code{prob} is \code{NULL}, SRS first-stage is assumed. When provided, PPS
+variance estimation is used. \code{prob} must sum to 1 across the PSUs
+present in the data. On a complete frame these are the one-draw
+selection probabilities themselves, and the frame formulas apply. A
+sample, marked by \code{weights} or by the survey.design method, is read as
+\eqn{m} draws with replacement. With \eqn{z_i = \hat t_i / q_i}{z_i =
+t_i / q_i}, the between component is estimated by the variance of the
+\eqn{z_i} less the mean of their estimation variances over
+\eqn{q_i^2}{q_i^2}, the within component by the mean of
+\eqn{\hat N_i^2 s_i^2 / q_i^2}{N_i^2 s_i^2 / q_i^2}, and the total by
+the mean of the \eqn{z_i}. Renormalize over the draws,
+\code{prob = pp[drawn] / sum(pp[drawn])}, and give each draw its own PSU
+label, so that a PSU drawn twice enters twice. The common factor cancels
+from every component. A PPS design without replacement is read as one
+with replacement, which is close when few PSUs are taken from many. In a
+three-stage sample \code{prob} describes the first stage only. For a fixed-size PPS design
+the stage-1 inclusion probabilities are proportional to the one-draw
+probabilities, so shares derived from inverse stage-1 weights,
+\code{pi1 / sum(pi1)}, are identical and can be used when the frame is
+not at hand. Certainty (take-all) PSUs have no place in the PPS
+path, contributing no between-PSU variance and needing to be treated
+as separate strata, with \code{prob} renormalized over the remaining
+PSUs.
+
+Planning from a complete PSU register, as \code{\link[=n_alloc_joint]{n_alloc_joint()}} does with \code{psu}, is
+the exception. The certainty PSUs are not known until the allocation is,
+so use every PSU of the stratum, with \code{prob} equal to each PSU's share of
+the stratum's units. The \code{icc} returned is then the size-weighted
+homogeneity that the allocation's remainder model assumes. The SRS value
+measures the spread of PSU totals, which carries the spread of PSU sizes,
+so with unequal sizes it is not the homogeneity that model needs.
+
+From a sample of PSUs, \code{unit_relvar} is a ratio of two estimates, and
+both bias it by terms of the order of the relvariance of the sample mean
+\eqn{v}. The weighted variance \eqn{s^2} drops \eqn{v \bar y^2}{v ybar^2},
+and dividing by \eqn{\bar y^2}{ybar^2} adds a second bias. The estimate
+corrects both to first order,
+\deqn{\frac{s^2 + v \bar y^2}{\bar y^2 (1 + 3 v - 2 c)},}{(s^2 + v ybar^2)
+/ (ybar^2 (1 + 3 v - 2 c)),}
+with \eqn{v} and \eqn{c}, the covariance of \eqn{s^2} and \eqn{\bar y}{ybar}
+over \eqn{\bar y (s^2 + v \bar y^2)}{ybar (s^2 + v ybar^2)}, estimated from
+the spread of the PSU totals. A proportion gains most, since its variance
+moves with its mean. The other components keep \eqn{\bar y^2}{ybar^2},
+so the last identity holds for the uncorrected \code{unit_relvar}, and \code{icc}
+and \code{var_ratio}, which do not involve the mean, are not affected. The
+PSUs are taken as drawn with replacement. A survey design that holds the
+first-stage \code{fpc} scales \eqn{v} and \eqn{c} by one minus the sampling
+fraction, and a census of PSUs then gives the frame formula.
+
+These are the components of the expansion estimator, which divides an
+estimated total by a known population size. A mean or a proportion is
+usually estimated as a ratio instead, the estimated total over the
+estimated number of units, and with PSUs of unequal size drawn by SRS
+its variance can be much smaller. The PSU totals of the expansion
+estimator vary with the PSU sizes as well as with their content, and the
+ratio estimator removes the part due to size. \code{estimator = "ratio"}
+returns its components, the same expressions with each total \eqn{t_i}
+replaced by \eqn{t_i - N_i\bar y}{t_i - N_i ybar} for the overall mean
+\eqn{\bar y}{ybar}, at every stage. The within-PSU variances and
+\code{unit_relvar} are unchanged. A stage gives the same components under
+both estimators when its units are of equal size, or when they are drawn
+with probability proportional to their true size. Each stage is judged
+on its own, so households of unequal size drawn with equal probability
+inside PPS-drawn PSUs still differ at the household stage. A stale
+measure of size leaves part of the size effect in the PSU totals. The
+within components assume that units are subsampled. A stage that takes
+every unit adds no variance under \code{fpc = "stage"} in \code{\link[=n_cluster]{n_cluster()}} and
+\code{\link[=prec_cluster]{prec_cluster()}}. Use \code{"ratio"} when planning a mean or a proportion from
+PSUs of unequal size drawn with equal probability, and the default when
+planning a total.
+
+For three stages, \code{varb} uses the between-PSU expression above that
+matches the first stage, the SRS one without \code{prob} and the PPS one with
+it. \code{varw_1} scales the variance of SSU totals within each PSU by the
+inverse draw probability \eqn{1/p_i}, which is \eqn{M} without \code{prob}, and \code{varw_2} aggregates the within-SSU ultimate-unit
+variances. The returned PSU homogeneity compares the between-PSU component
+with the element-level variance aggregated within PSUs. The SSU
+homogeneity is \code{varw_1 / (varw_1 + varw_2)}. This distinction is why
+the first \code{icc} is not generally \code{varb / sum(c(varb, varw))} for a
+three-stage result.
+
+The two \code{var_ratio} values are estimated from their own stage
+decompositions, and \code{var_ratio_2} depends on how SSUs are drawn. By
+default SSUs are taken by simple random sampling within each PSU and
+their totals are expanded by the number of SSUs. When SSU sizes vary,
+those totals vary with size as well as with content, so \code{var_ratio_2}
+rises above the \code{var_ratio_1 * (1 - icc_1)} that planning functions
+derive when it is not supplied, and the more so the smaller the unit
+relvariance. A second-stage \code{prob}
+(one-draw probabilities of the SSUs within their PSU, usually their size
+share) describes selection proportional to size instead. The size effect
+then cancels, and \code{var_ratio_2} comes close to the derived value.
+Use the \code{prob} that matches the design being planned. Passing a
+\code{svyplan_varcomp} to a planning function uses the estimated pair as
+given.
+
+When weights are supplied, \eqn{N_i}, totals, means, and variances in these
+expressions are their weighted estimates. The code subtracts the stated
+SRS-without-replacement estimation variance of estimated cluster totals and
+truncates negative corrected components to zero. These corrections are
+planning approximations, not exact variance estimators for arbitrary
+informative multistage samples.
+
+On a complete frame a cluster holding a single unit has no
+within-cluster spread, so its variance is 0. In a weighted sample the
+same holds for a cluster whose weights sum to 1, which the sample
+observes in full. Any other cluster with one sampled observation says
+nothing about that spread, so it takes the mean variance of the clusters
+that have one.
+
+With \code{strata}, components are estimated separately within each
+stratum and returned as a per-stratum table in \verb{$strata} (also via
+\code{as.data.frame()}). The pooled fields (\code{varb}, \code{icc}, ...) are not
+filled. The table's columns (\code{sd}, \code{mean}, \code{icc_1}, \code{var_ratio_1})
+match the \code{\link[=n_alloc]{n_alloc()}} frame contract, so after adding stratum \code{N}
+it feeds a stratified two-stage allocation directly. On a sample, \code{mean}
+is the weighted stratum mean and \code{sd} is set so that \code{sd^2 / mean^2}
+equals the stratum's \code{unit_relvar}. When \code{prob} is
+combined with \code{strata}, supply one value per observation, summing
+to 1 within each stratum.
+}
+
+\subsection{Components from a sample}{
 
 The formula and vector interfaces compute frame components: \code{data}
 is treated as a complete population. To estimate components from a
@@ -195,10 +333,9 @@ inclusion probabilities. Cluster sizes and totals are estimated by
 summed weights, and the estimation variance of the weighted cluster
 totals is subtracted from the between-stage variance terms, so
 unequal-probability samples from a previous round give approximately
-design-unbiased components. With an SRS first stage, unit weights
-recover the frame formulas exactly. With \code{prob}, supplied weights, unit
-ones included, mark the PSUs as a PPS sample, and the components are
-the Hansen-Hurwitz estimates described with \code{prob} below. The weight
+design-unbiased components. Supplied weights, unit ones included, mark
+the PSUs as a sample. With \code{prob} the components are then the
+Hansen-Hurwitz estimates described with \code{prob} above. The weight
 \emph{scale} matters. Within each cluster the summed
 weights should estimate the cluster population size, since the
 implied sampling fraction drives the correction. For a multistage
@@ -215,7 +352,6 @@ S2_T,i / m_i}, with \eqn{M_i}{M_i} the summed stage-2 weight. One
 within-cluster column cannot separate the two stages, so that term stays
 in the between-PSU component, and when few SSUs are sampled per PSU the
 component (and \code{icc_1}) is conservative: biased upward, never downward.
-At 3 of 20 SSUs per PSU the excess can be half the component.
 
 The element-stage noise in a 3-stage sample depends on the share of
 each SSU's elements that was sampled, \eqn{f_3 = n_{ij} / N_{ij}}{f3 =
@@ -240,8 +376,9 @@ estimate, whose estimator combines the two components differently.
 
 From a sample each component's moment estimate is unbiased, but \code{icc}
 and the relvariances are ratios of such estimates and carry a bias that
-falls quickly with the number of PSUs. On one PPS frame it was 4\% of
-\code{icc} from 10 PSU draws and under 1\% from 30.
+falls quickly with the number of PSUs.
+}
+
 \subsection{When a sample does not identify a between component}{
 
 A between component from a sample is the spread of the totals, less the
@@ -291,7 +428,9 @@ declare the second of two \code{ids} columns an SSU in the same way, unit
 columns included. One combined design weight says neither, so the last
 ID is then read as a stage and a warning names the ambiguity.
 
-Unit weights describe a frame and pass straight through. Any other
+Unit weights pass straight through, since they hold no within-PSU factor
+to divide out. The PSUs are still read as a sample, and only a census
+\code{fpc} gives the frame formula. Any other
 single-column weight is refused rather than guessed at, because a design
 declared as \code{ids = ~psu} carrying a full design weight is equally
 consistent with a census inside each selected cluster and with a
@@ -299,52 +438,6 @@ two-stage design that folded its second stage into the weight, and those
 give materially different components. Supply the conditional weights
 through \verb{weights=} in that case, as a one-sided formula naming a design
 variable or as a numeric vector.
-
-When \code{prob} is \code{NULL}, SRS first-stage is assumed. When provided, PPS
-variance estimation is used. \code{prob} must sum to 1 across the PSUs
-present in the data. On a complete frame these are the one-draw
-selection probabilities themselves, and the frame formulas apply. A
-sample, marked by \code{weights} or by the survey.design method, is read as
-\eqn{m} draws with replacement. With \eqn{z_i = \hat t_i / q_i}{z_i =
-t_i / q_i}, the between component is estimated by the variance of the
-\eqn{z_i} less the mean of their estimation variances over
-\eqn{q_i^2}{q_i^2}, the within component by the mean of
-\eqn{\hat N_i^2 s_i^2 / q_i^2}{N_i^2 s_i^2 / q_i^2}, and the total by
-the mean of the \eqn{z_i}. Renormalize over the draws,
-\code{prob = pp[drawn] / sum(pp[drawn])}, and give each draw its own PSU
-label, so that a PSU drawn twice enters twice. The common factor cancels
-from every component. A PPS design without replacement is read as one
-with replacement, which is close when few PSUs are taken from many. In a
-three-stage sample \code{prob} describes the first stage only. For a fixed-size PPS design
-the stage-1 inclusion probabilities are proportional to the one-draw
-probabilities, so shares derived from inverse stage-1 weights,
-\code{pi1 / sum(pi1)}, are identical and can be used when the frame is
-not at hand. Certainty (take-all) PSUs have no place in the PPS
-path, contributing no between-PSU variance and needing to be treated
-as separate strata, with \code{prob} renormalized over the remaining
-PSUs.
-
-Planning from a complete PSU register, as \code{\link[=n_alloc_joint]{n_alloc_joint()}} does with \code{psu}, is
-the exception. The certainty PSUs are not known until the allocation is,
-so use every PSU of the stratum, with \code{prob} equal to each PSU's share of
-the stratum's units. The \code{icc} returned is then the size-weighted
-homogeneity that the allocation's remainder model assumes. The SRS value
-measures the spread of PSU totals, which carries the spread of PSU sizes,
-so with unequal sizes it is not the homogeneity that model needs.
-
-For two-stage designs, \code{icc} represents the measure of homogeneity
-\eqn{\delta = V_b / (V_b + V_w)}{icc = Vb / (Vb + Vw)}, written
-\eqn{\delta} in Valliant, Dever, and Kreuter (2018, Ch. 9), in the
-multistage sampling variance decomposition. It lies in \eqn{[0, 1]}
-when the components are nonnegative and their sum is positive.
-It is related to conventional intraclass correlation measures, including
-Kish's rate of homogeneity (\emph{roh}), but is not generally numerically
-identical to them. Survey ICC estimates such as \emph{roh} can be negative.
-A random-intercept ICC formed from nonnegative variance components cannot.
-When using an ICC from another source, check its definition and the
-associated design-effect formula. Here the two-stage approximation is
-\eqn{k[1 + (b - 1)\delta]}, with \code{var_ratio} supplying \eqn{k}.
-The three-stage component definitions are given below.
 }
 
 \subsection{From a published design effect}{
@@ -449,92 +542,16 @@ design effect and divide, \code{deff = se^2 / (p * (1 - p) / n) / kish},
 rather than passing \code{se}.
 }
 
-\subsection{Component estimands}{
-
-For two-stage SRS, let \eqn{M} be the number of PSUs, \eqn{N_i} the
-ultimate-unit count in PSU \eqn{i}, \eqn{t_i} its outcome total, and
-\eqn{S_i^2} its within-PSU variance. With
-\eqn{t_U=M\bar t}{t_U=M tbar}, the complete-frame components returned are
-\deqn{V_b=s^2(t_i)/\bar t^2, \qquad
-      V_w=M\sum_iN_i^2S_i^2/t_U^2.}{V_b=s^2(t_i)/tbar^2, V_w=M sum_iN_i^2S_i^2/t_U^2.}
-For PPS with one-draw probabilities \eqn{p_i}, they are
-\deqn{V_b=\sum_i p_i(t_i/p_i-t_U)^2/t_U^2, \qquad
-      V_w=\sum_iN_i^2S_i^2/(p_it_U^2).}{V_b=sum_i p_i(t_i/p_i-t_U)^2/t_U^2, V_w=sum_iN_i^2S_i^2/(p_it_U^2).}
-In both cases \code{unit_relvar} is the ultimate-unit variance divided by the
-squared ultimate-unit mean, \code{icc = varb / (varb + varw)}, and
-\code{var_ratio = (varb + varw) / unit_relvar}. From a weighted sample the
-variance adds back the with-replacement variance of the sample mean,
-which a pooled variance drops, so it reads slightly high when a large
-share of the PSUs is drawn without replacement.
-
-These are the components of the expansion estimator, which divides an
-estimated total by a known population size. A mean or a proportion is
-usually estimated as a ratio instead, the estimated total over the
-estimated number of units, and with PSUs of unequal size drawn by SRS
-its variance can be much smaller. The PSU totals of the expansion
-estimator vary with the PSU sizes as well as with their content, and the
-ratio estimator removes the part due to size. \code{estimator = "ratio"}
-returns its components, the same expressions with each total \eqn{t_i}
-replaced by \eqn{t_i - N_i\bar y}{t_i - N_i ybar} for the overall mean
-\eqn{\bar y}{ybar}, at every stage. The within-PSU variances and
-\code{unit_relvar} are unchanged. With PSUs of equal size, or a first stage
-drawn with probability proportional to size, the two estimators give the
-same components. Use \code{"ratio"} when planning a mean or a proportion from
-PSUs of unequal size drawn with equal probability, and the default when
-planning a total.
-
-For three stages, \code{varb} uses the between-PSU expression above that
-matches the first stage, the SRS one without \code{prob} and the PPS one with
-it. \code{varw_1} scales the variance of SSU totals within each PSU by the
-inverse draw probability \eqn{1/p_i}, which is \eqn{M} without \code{prob}, and \code{varw_2} aggregates the within-SSU ultimate-unit
-variances. The returned PSU homogeneity compares the between-PSU component
-with the element-level variance aggregated within PSUs. The SSU
-homogeneity is \code{varw_1 / (varw_1 + varw_2)}. This distinction is why
-the first \code{icc} is not generally \code{varb / sum(c(varb, varw))} for a
-three-stage result.
-
-The two \code{var_ratio} values are estimated from their own stage
-decompositions, and \code{var_ratio_2} depends on how SSUs are drawn. By
-default SSUs are taken by simple random sampling within each PSU and
-their totals are expanded by the number of SSUs. When SSU sizes vary,
-those totals vary with size as well as with content, so \code{var_ratio_2}
-rises above the \code{var_ratio_1 * (1 - icc_1)} that planning functions
-derive when it is not supplied, and the more so the smaller the unit
-relvariance. A second-stage \code{prob}
-(one-draw probabilities of the SSUs within their PSU, usually their size
-share) describes selection proportional to size instead. The size effect
-then cancels, and \code{var_ratio_2} comes close to the derived value.
-Use the \code{prob} that matches the design being planned. Passing a
-\code{svyplan_varcomp} to a planning function uses the estimated pair as
-given.
-
-When weights are supplied, \eqn{N_i}, totals, means, and variances in these
-expressions are their weighted estimates. The code subtracts the stated
-SRS-without-replacement estimation variance of estimated cluster totals and
-truncates negative corrected components to zero. These corrections are
-planning approximations, not exact variance estimators for arbitrary
-informative multistage samples.
-
-On a complete frame a cluster holding a single unit has no
-within-cluster spread, so its variance is 0. In a weighted sample the
-same holds for a cluster whose weights sum to 1, which the sample
-observes in full. Any other cluster with one sampled observation says
-nothing about that spread, so it takes the mean variance of the clusters
-that have one.
-
-With \code{strata}, components are estimated separately within each
-stratum and returned as a per-stratum table in \verb{$strata} (also via
-\code{as.data.frame()}). The pooled fields (\code{varb}, \code{icc}, ...) are not
-filled. The table's columns (\code{sd}, \code{mean}, \code{icc_1}, \code{var_ratio_1})
-match the \code{\link[=n_alloc]{n_alloc()}} frame contract, so after adding stratum \code{N}
-it feeds a stratified two-stage allocation directly. On a sample, \code{sd}
-and \code{mean} estimate the stratum population under the same weights as
-\code{unit_relvar}, so \code{sd^2 / mean^2} equals it. When \code{prob} is
-combined with \code{strata}, supply one value per observation, summing
-to 1 within each stratum.
-}
-
 \subsection{icc and the intraclass correlation}{
+
+For two-stage designs, \code{icc} is the measure of homogeneity
+\eqn{\delta = V_b / (V_b + V_w)}{icc = Vb / (Vb + Vw)}, written
+\eqn{\delta} in Valliant, Dever, and Kreuter (2018, Ch. 9). It is related
+to conventional intraclass correlation measures, including Kish's rate of
+homogeneity (\emph{roh}), but is not generally numerically identical to
+them. When using an ICC from another source, check its definition and the
+associated design-effect formula. Here the two-stage approximation is
+\eqn{k[1 + (b - 1)\delta]}, with \code{var_ratio} supplying \eqn{k}.
 
 \code{icc} is the between-PSU share of the two components, so it is never
 negative. The intraclass correlation of single-stage cluster sampling,

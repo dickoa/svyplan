@@ -271,7 +271,7 @@ plan_applied <- list(
     "max_n_stratum",
     "phase1_cost"
   ),
-  strata_bound = c(
+  strata_bound.default = c(
     "deff",
     "resp_rate",
     "eligibility_rate",

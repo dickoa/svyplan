@@ -154,6 +154,11 @@ multiple survey indicators simultaneously under a simple sampling design.
 Optional domain columns support separate requirements by subpopulation.
 }
 \details{
+\code{n_multi()} computes sample size per indicator by delegating proportion
+rows to \code{\link[=n_prop]{n_prop()}}, mean rows to \code{\link[=n_mean]{n_mean()}} and ratio rows to
+\code{\link[=n_ratio]{n_ratio()}}, then takes the maximum per domain. Use \code{prop_method} or a
+\code{indicators$prop_method} column to choose \code{"wald"}, \code{"wilson"},
+\code{"logodds"} or \code{"beta"} for proportion rows.
 \subsection{Building the indicators data frame}{
 
 Each row of \code{indicators} represents one survey indicator. The two key
@@ -173,7 +178,7 @@ variation (\code{cv}, e.g. 10 percent relative error)?
 
 A minimal example for three health indicators:
 
-\if{html}{\out{<div class="sourceCode">}}\preformatted{indicators <- data.frame(
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{indicators <- data.frame(
   name = c("stunting", "vaccination", "expenditure"),
   p    = c(0.30, 0.70, NA),
   var  = c(NA, NA, 2500),
@@ -289,25 +294,13 @@ with a finite \code{N} the population in scope is \code{N * eligibility_rate}.
 \code{NA} takes the \code{eligibility_rate} argument.}
 \item{\code{eligible_per_unit}}{Eligible units per sampled unit for the row's
 estimate, such as married women or children aged 12 to 23 months per
-household. The row is sized as \code{\link[=n_prop]{n_prop()}} or \code{\link[=n_mean]{n_mean()}} size it with
-\code{eligible_per_unit}. Sizes stay in sampled units, and the variance reads
-\code{N * eligibility_rate * eligible_per_unit} eligible units and
-\code{resp_rate * eligibility_rate * eligible_per_unit} respondents per
-sampled unit. Each row
-can carry its own group.
-Proportion and mean rows, so a ratio row takes 1. The
+household. The row is sized as \code{\link[=n_prop]{n_prop()}}, \code{\link[=n_mean]{n_mean()}} or \code{\link[=n_ratio]{n_ratio()}}
+size it with \code{eligible_per_unit}. Sizes stay in sampled units, and the
+variance reads \code{N * eligibility_rate * eligible_per_unit} eligible
+units and \code{resp_rate * eligibility_rate * eligible_per_unit}
+respondents per sampled unit. Each row can carry its own group. The
 several-indicators mode of \code{\link[=n_cluster]{n_cluster()}} reads the same column.}
 }
-
-Domain columns are specified via the \code{domains} parameter. When domains
-are present, sizing runs independently for each domain combination, and
-\code{domain_sampling} decides how those requirements combine into the one
-number \code{n} reports. The two readings answer different questions and give
-different sizes, so the choice belongs to the design rather than to a
-default. Separate quotas need every requirement met and therefore their
-sum, while natural domains need a sample large enough that the rarest
-demanding domain turns up often enough. Neither is the largest single
-requirement, which \code{n_domain_max} reports separately.
 
 Columns beyond those listed are carried along and ignored, so the table
 can keep questionnaire modules, sources, or other bookkeeping. The
@@ -325,12 +318,19 @@ The dispersion of a continuous indicator may be given as \code{var} or as
 different quantities rather than two names for one, so supplying both
 in the same table is an error rather than a preference. \code{sd} is squared
 on the way in and everything downstream reads \code{var}.
+}
 
-\code{n_multi()} computes sample size per indicator by delegating proportion
-rows to \code{\link[=n_prop]{n_prop()}}, mean rows to \code{\link[=n_mean]{n_mean()}} and ratio rows to
-\code{\link[=n_ratio]{n_ratio()}}, then takes the maximum per domain. Use \code{prop_method} or a
-\code{indicators$prop_method} column to choose \code{"wald"}, \code{"wilson"},
-\code{"logodds"} or \code{"beta"} for proportion rows.
+\subsection{Domains}{
+
+Domain columns are specified via the \code{domains} parameter. When domains
+are present, sizing runs independently for each domain combination, and
+\code{domain_sampling} decides how those requirements combine into the one
+number \code{n} reports. The two readings answer different questions and give
+different sizes, so the choice belongs to the design rather than to a
+default. Separate quotas need every requirement met and therefore their
+sum, while natural domains need a sample large enough that the rarest
+demanding domain turns up often enough. Neither is the largest single
+requirement, which \code{n_domain_max} reports separately.
 }
 
 \subsection{A domain that takes most of its PSUs}{

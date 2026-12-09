@@ -418,7 +418,7 @@ design_effect.svyplan_varcomp <- function(
 #'   any per-stratum cluster factors, rather than a product of separate
 #'   weighting and stratification approximations. An allocation from stratum
 #'   sizes alone has no variance to compare, and returns Kish's weighting
-#'   loss of its whole takes that respond,
+#'   loss of its takes that respond,
 #'   \eqn{\sum_h n_hc_h \sum_h W_h^2 / (n_hc_h)}{sum(n_h c_h) sum(W_h^2 / (n_h c_h))},
 #'   the ratio when every stratum has the same variance. Supply `weights` only for
 #'   an *additional* anticipated adjustment. See the `weights` argument.
@@ -432,7 +432,12 @@ design_effect.svyplan_alloc <- function(
 ) {
   .check_unused_dots(...)
   .check_continuous_flag(continuous)
-  .deff_alloc(.alloc_design(x, continuous), weights, aux_r2 = aux_r2)
+  .deff_alloc(
+    .alloc_design(x, continuous),
+    weights,
+    aux_r2 = aux_r2,
+    continuous = continuous
+  )
 }
 
 #' An allocation at its whole counts, unless the continuous one is asked for
@@ -478,7 +483,12 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
 #' Design effect of a one-measure allocation at its own stratum rates
 #' @keywords internal
 #' @noRd
-.deff_alloc <- function(x, weights = NULL, aux_r2 = NULL) {
+.deff_alloc <- function(
+  x,
+  weights = NULL,
+  aux_r2 = NULL,
+  continuous = FALSE
+) {
   if (!x$type %in% c("alloc", "alloc_joint")) {
     stop(
       sprintf(
@@ -502,15 +512,17 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
     # A size-only allocation identifies no variance ratio. Its weights are
     # all it has, and under equal stratum variances their loss is the ratio.
     rates <- .alloc_summary_response_rates(x)
+    n_h <- if (continuous) x$detail$n else x$detail[["n_int"]] %||% x$detail$n
     loss <- .deff_from_allocation(
       x$detail$N * rates$eligibility,
-      (x$detail[["n_int"]] %||% x$detail$n) * rates$combined
+      n_h * rates$combined
     )
     components <- c(weighting = loss$value)
     notes <- c(
       weighting = paste0(
         loss$note,
-        ", whole takes, equal stratum variances assumed (Kish)"
+        if (continuous) ", continuous takes" else ", whole takes",
+        ", equal stratum variances assumed (Kish)"
       )
     )
   } else {
@@ -606,8 +618,8 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
   list(
     value = value,
     note = sprintf(
-      "%d strata, n = %.4g%s (direct variance ratio)",
-      nrow(detail),
+      "%s, n = %.4g%s (direct variance ratio)",
+      .fmt_count_noun(nrow(detail), "stratum", "strata"),
       sum(n),
       if (length(qualifications) > 0L) {
         paste0(", ", paste(qualifications, collapse = ", "))
@@ -847,7 +859,11 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
   value <- total_n * sum(N^2 / n) / sum(N)^2
   list(
     value = value,
-    note = sprintf("%d strata, n = %.4g", length(N), total_n)
+    note = sprintf(
+      "%s, n = %.4g",
+      .fmt_count_noun(length(N), "stratum", "strata"),
+      total_n
+    )
   )
 }
 
@@ -892,8 +908,8 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
   list(
     value = parts$within / parts$total,
     note = sprintf(
-      "%d strata, between-stratum share %.4g",
-      length(N),
+      "%s, between-stratum share %.4g",
+      .fmt_count_noun(length(N), "stratum", "strata"),
       parts$between / parts$total
     )
   )

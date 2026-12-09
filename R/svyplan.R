@@ -23,7 +23,7 @@
 #' functions. Each default fills in only arguments not explicitly provided
 #' by the caller. Explicit arguments always take precedence:
 #'
-#' ```
+#' ```r
 #' plan <- svyplan(deff = 1.8, resp_rate = 0.85)
 #' n_prop(p = 0.3, moe = 0.05, plan = plan)           # uses plan defaults
 #' n_prop(p = 0.3, moe = 0.05, plan = plan, deff = 2)  # deff = 2 wins
@@ -34,7 +34,11 @@
 #' some inputs as columns, and there a default fills a column the table
 #' lacks while a column the table has wins: `alpha`, `N`, `deff` and `df`
 #' for [n_multi()] and [prec_multi()], and `alpha`, `df` and `prop_method`
-#' for a cluster table. A default outside a function's model is ignored,
+#' for a cluster table. The columns of an allocation frame win the same
+#' way, and a `deff` or rate default fills only the rows where its column
+#' is `NA`. A default is also unused beside its alternative in the call,
+#' `cor_decay` for `overlap_cor` or `n` for `ratio`. A default outside a
+#' function's model is ignored,
 #' such as `deff` for a cluster table, whose clustering comes from `icc`.
 #' Three defaults stop a function that has no single place for them.
 #' [n_twophase()] and [prec_twophase()] take a design effect per phase
@@ -110,35 +114,61 @@ svyplan <- function(...) {
   structure(list(defaults = defaults), class = "svyplan")
 }
 
+#' @rdname print.svyplan
 #' @export
 print.svyplan <- function(x, ...) {
   .check_unused_dots(...)
-  cat("svyplan profile\n")
-  if (length(x$defaults) == 0L) {
-    cat("  (no defaults)\n")
-  } else {
-    nms <- names(x$defaults)
-    max_w <- max(nchar(nms))
-    for (nm in nms) {
-      val <- x$defaults[[nm]]
-      val_str <- if (
-        is.object(val) &&
-          !is.null(utils::getS3method(
-            "format",
-            class(val)[1L],
-            optional = TRUE
-          ))
-      ) {
-        paste(format(val), collapse = " ")
-      } else if (length(val) > 1L) {
-        paste0("c(", paste(val, collapse = ", "), ")")
-      } else {
-        as.character(val)
-      }
-      cat(sprintf("  %-*s = %s\n", max_w, nm, val_str))
-    }
-  }
+  cat(.lines_profile(x), sep = "\n")
   invisible(x)
+}
+
+#' @rdname print.svyplan
+#' @export
+format.svyplan <- function(x, ...) {
+  .check_unused_dots(...)
+  paste0("svyplan [", .fmt_count_noun(length(x$defaults), "default"), "]")
+}
+
+#' A planning default as it reads in the profile
+#' @keywords internal
+#' @noRd
+.fmt_profile_value <- function(val) {
+  if (inherits(val, "svyplan_deff")) {
+    comp <- names(attr(val, "components", exact = TRUE))
+    return(sprintf(
+      "%s (%s)",
+      .fmt_sig(as.double(val)),
+      paste(comp, collapse = " x ")
+    ))
+  }
+  if (inherits(val, "svyplan_df")) {
+    return(sprintf("%s (%s)", .fmt_df(as.double(val)), .df_count_text(val)))
+  }
+  if (inherits(val, "svyplan_varcomp")) {
+    return(sprintf(
+      "%s (from varcomp(), %d stages)",
+      paste(.fmt_sig(val$icc), collapse = ", "),
+      val$stages
+    ))
+  }
+  if (is.object(val)) {
+    return(paste(format(val), collapse = " "))
+  }
+  if (is.numeric(val)) .fmt_input(val) else as.character(val)
+}
+
+#' Display lines of a planning profile
+#' @keywords internal
+#' @noRd
+.lines_profile <- function(x) {
+  k <- length(x$defaults)
+  if (k == 0L) {
+    return("Planning profile (empty)")
+  }
+  c(
+    sprintf("Planning profile (%d default%s)", k, if (k > 1L) "s" else ""),
+    .block_lines(lapply(x$defaults, .fmt_profile_value))
+  )
 }
 
 #' @rdname svyplan
@@ -153,6 +183,7 @@ update.svyplan <- function(object, ...) {
   ) {
     stop("arguments to update() must be named, each name once", call. = FALSE)
   }
+  .check_plan_default_names(nms)
   new_defaults <- modifyList(object$defaults, dots)
   do.call(svyplan, new_defaults)
 }
@@ -190,6 +221,25 @@ update.svyplan <- function(object, ...) {
   )
 }
 
+#' Refuse a name that is not a profile default
+#' @keywords internal
+#' @noRd
+.check_plan_default_names <- function(nms) {
+  allowed <- .svyplan_allowed_defaults()
+  bad <- setdiff(nms, allowed)
+  if (length(bad) > 0L) {
+    stop(
+      sprintf(
+        "unknown default(s): %s. Allowed: %s",
+        paste(bad, collapse = ", "),
+        paste(allowed, collapse = ", ")
+      ),
+      call. = FALSE
+    )
+  }
+  invisible(TRUE)
+}
+
 #' @keywords internal
 #' @noRd
 .validate_plan_defaults <- function(defaults) {
@@ -204,19 +254,9 @@ update.svyplan <- function(object, ...) {
   if (anyDuplicated(nms)) {
     stop("default names must be unique", call. = FALSE)
   }
-
-  allowed <- .svyplan_allowed_defaults()
-  bad <- setdiff(nms, allowed)
-  if (length(bad) > 0L) {
-    stop(
-      sprintf(
-        "unknown default(s): %s. Allowed: %s",
-        paste(bad, collapse = ", "),
-        paste(allowed, collapse = ", ")
-      ),
-      call. = FALSE
-    )
-  }
+  .check_plan_default_names(nms)
+  defaults <- defaults[!vapply(defaults, is.null, logical(1))]
+  nms <- names(defaults)
 
   if ("prop_method" %in% nms) {
     pm <- defaults$prop_method

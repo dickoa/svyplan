@@ -43,8 +43,8 @@ n_alloc_joint(frame, ...)
 \item{frame}{For the default method, a stratum-level data frame describing
 atomic allocation strata. Required columns are unique, non-missing
 \code{stratum} and positive finite \code{N} (ultimate units). Optional columns
-include \code{max_weight}, \code{min_n_stratum}, \code{max_n_stratum} (element frames
-only), \code{deff}, \code{resp_rate},
+include \code{max_weight}, \code{min_n_stratum}, \code{max_n_stratum} and \code{min_weight}
+(element frames only), \code{deff}, \code{resp_rate},
 \code{eligibility_rate}, \code{eligible_per_unit}, and complete domain columns named
 by \code{targets$domain} or \code{objective$domain}. Indicator values (\code{p}, \code{mean},
 \code{sd}, \code{var}) belong in \code{measures}, not \code{frame}.
@@ -99,7 +99,8 @@ is minimized within \code{budget}. Either a character vector of indicator names
 (overall domain, equal priority) or a data frame with \code{name} and optional
 \code{domain}, \code{level}, \code{priority}, and \code{component} columns. Requires \code{budget}.
 A component whose mean is negligible against its sd, or the reverse, so
-that its relative variance falls outside \code{1e-150} to \code{1e150}, is refused.}
+that its relative variance falls outside \code{1e-150} to \code{1e150}, is refused,
+as is an objective that varies only in strata with fixed counts.}
 
 \item{budget}{Optional positive field budget. Must be supplied with
 \code{objective}.}
@@ -136,12 +137,13 @@ input strata, and \verb{$psu$.variance_group} gives each PSU's group.}
 (default \code{0}) controlling the whole-unit search.}
 
 \item{unit_cost}{Optional scalar or length-\code{nrow(frame)} vector of per-unit
-stratum costs, overriding \code{frame$unit_cost}. Not used with stage costs.}
+stratum costs, overriding \code{frame$unit_cost}, or a vector named by
+\code{frame$stratum}. Not used with stage costs.}
 
 \item{alpha}{Significance level, default \code{0.05}.}
 
-\item{deff}{Default design effect multiplier (\verb{> 0}), scalar or length
-\code{nrow(frame)}.}
+\item{deff}{Default design effect multiplier (\verb{> 0}), a scalar. A
+per-stratum value goes in a \code{deff} column of \code{frame} or \code{measures}.}
 
 \item{resp_rate}{Default expected response rate among eligible units in
 \verb{(0, 1]}.}
@@ -284,7 +286,7 @@ objective mode. It optimizes the resulting problem again.
 Under the sum rule one estimate can lose precision while the others gain.
 With \code{objective_rule = "worst"}, the budget buys the smallest level \code{t}
 with \code{priority * relvar <= t} for every component, the weighted
-Chebyshev allocation of Willems and Münnich (2026). \verb{$objective_value}
+Chebyshev allocation of Willems and M\enc{ü}{u}nnich (2026). \verb{$objective_value}
 is that level, \code{.contribution} in \verb{$objective} is each component's
 \code{priority * relvar}, and \code{.binding} marks the components at the level.
 A second stage then minimizes the priority-weighted sum within the
@@ -458,7 +460,7 @@ procedure for multiple objective programming. \emph{Mathematical Programming},
 Valliant, R., Dever, J. A., and Kreuter, F. (2018). \emph{Practical Tools for
 Designing and Weighting Survey Samples}, 2nd ed. Springer. Chapter 5.
 
-Willems, F. and Münnich, R. (2026). Sensitivity analysis for
+Willems, F. and M\enc{ü}{u}nnich, R. (2026). Sensitivity analysis for
 multivariate optimal sample allocation. \emph{arXiv preprint}
 arXiv:2610.26093.
 }

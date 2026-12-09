@@ -8,14 +8,15 @@ test_that("repeated-survey sizes print the single-survey layout", {
     resp_rate = 0.8,
     eligibility_rate = 0.9
   )))
+  expect_true("  moe                   2 at 95%" %in% out)
   expect_match(
-    out[2],
-    "moe = 2, deff = 1, resp_rate = 0.80, eligibility_rate = 0.90"
+    paste(trimws(out[(length(out) - 1L):length(out)]), collapse = " "),
+    "occasions = 3, var = 100, deff = 1, resp_rate = 0.8, eligibility_rate = 0.9$"
   )
-  expect_false(any(grepl("^se = ", out)))
-  expect_match(out[length(out)], "^# summary\\(\\)")
+  expect_false(any(grepl("^  se ", out)))
+  expect_false(any(grepl("summary()", out, fixed = TRUE)))
   out <- capture.output(print(n_change(var = 100, moe = 2)))
-  expect_match(out[length(out)], "^# summary\\(\\)")
+  expect_false(any(grepl("summary()", out, fixed = TRUE)))
 })
 
 test_that("the overlap share includes the frame", {
@@ -37,8 +38,8 @@ test_that("the overlap share includes the frame", {
   expect_equal(f$params$overlap_share, vo / vi, tolerance = 1e-12)
   expect_gt(f$params$overlap_share, 1)
   expect_match(
-    capture.output(print(f))[3],
-    sprintf("(%.1f%% of the independent variance)", 100 * vo / vi),
+    paste(capture.output(print(f)), collapse = " "),
+    sprintf("%.1f%% of the independent variance", 100 * vo / vi),
     fixed = TRUE
   )
   g <- n_change(var = 100, moe = 1.5, overlap = 0.6, overlap_cor = 0.6)
@@ -62,12 +63,12 @@ test_that("a power print shows the power of the size it prints", {
   )$power
   expect_equal(f$power_int, at, tolerance = 1e-12)
   out <- capture.output(print(f))
-  expect_match(
-    out[2],
-    sprintf("n = %d (per group), power = %.3f", whole, at),
-    fixed = TRUE
+  expect_identical(out[2], sprintf("  n per group  %d", whole))
+  expect_identical(
+    out[3],
+    sprintf("  power        %s (target 0.8)", .fmt_versus(at, 0.8))
   )
-  expect_match(out[3], "var = 100")
+  expect_match(out[5], "var = 100")
   p <- power_prop(p1 = 0.3, p2 = 0.4, ratio = 1.5)
   expect_equal(
     p$power_int,
@@ -86,7 +87,7 @@ test_that("a power print shows the power of the size it prints", {
     )$power,
     tolerance = 1e-12
   )
-  expect_match(capture.output(print(d))[2], "(per arm per wave)", fixed = TRUE)
+  expect_match(capture.output(print(d))[2], "^  n per arm per wave +[0-9]+$")
 })
 
 test_that("the largest domain prints its own binding indicator", {
@@ -101,7 +102,7 @@ test_that("the largest domain prints its own binding indicator", {
   expect_identical(x$binding, "b")
   expect_match(
     capture.output(print(x))[3],
-    "Largest single domain = 2401 (binding: a)",
+    "  largest domain  2401 (binding a)",
     fixed = TRUE
   )
 })

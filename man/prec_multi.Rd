@@ -99,7 +99,7 @@ The \code{indicators} data frame uses the same structure as \code{\link[=n_multi
 with the addition of a required \code{n} column specifying the sample
 size to evaluate. A minimal example:
 
-\if{html}{\out{<div class="sourceCode">}}\preformatted{indicators <- data.frame(
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{indicators <- data.frame(
   name = c("stunting", "vaccination", "anemia"),
   p    = c(0.30, 0.70, 0.10),
   n    = c(400, 400, 400)

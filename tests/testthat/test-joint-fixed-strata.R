@@ -327,3 +327,56 @@ test_that("a free-take assessment below a stratum's floor reads the design given
     tolerance = 1e-12
   )
 })
+
+## An objective that no free stratum moves
+
+## y1 varies only in stratum A, whose count is fixed, so every allocation
+## gives it the same variance. The sum rule failed certification on the
+## collapsed objective bracket, and the worst rule with y1 alone returned
+## the cheapest target design with most of the budget unspent. Both rules
+## now refuse it, whether the stratum is fixed by take_all or by equal
+## bounds. A component that moves keeps the fit working beside it.
+test_that("an objective no free stratum moves is refused", {
+  fr <- data.frame(stratum = c("A", "B"), N = c(100, 1000))
+  ms <- rbind(
+    data.frame(stratum = c("A", "B"), name = "y1", sd = c(10, 0), mean = 100),
+    data.frame(stratum = c("A", "B"), name = "y2", sd = c(10, 20), mean = 100)
+  )
+  tg <- data.frame(name = "y2", cv = 0.2)
+  msg <- "the objective does not change with the allocation.*'y1@.overall'.*here 'A'"
+  for (rule in c("sum", "worst")) {
+    expect_error(
+      n_alloc_joint(
+        transform(fr, take_all = c(TRUE, FALSE)),
+        measures = ms,
+        targets = tg,
+        budget = 300,
+        objective = "y1",
+        objective_rule = rule
+      ),
+      msg
+    )
+    expect_error(
+      n_alloc_joint(
+        fr,
+        measures = ms,
+        targets = tg,
+        budget = 300,
+        objective = "y1",
+        objective_rule = rule,
+        min_n_stratum = c(A = 50, B = 2),
+        max_n_stratum = c(A = 50, B = 1000)
+      ),
+      msg
+    )
+    fit <- n_alloc_joint(
+      transform(fr, take_all = c(TRUE, FALSE)),
+      measures = ms,
+      targets = tg,
+      budget = 300,
+      objective = c("y1", "y2"),
+      objective_rule = rule
+    )
+    expect_equal(fit$operational$cost, 300)
+  }
+})

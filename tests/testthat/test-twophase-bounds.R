@@ -399,7 +399,10 @@ test_that("whole counts can fit a budget the expected pools exceed", {
   expect_equal(fit$cost, 36)
   expect_equal(fit$cv, fit$operational$cv)
   out <- capture.output(print(fit))
-  expect_true(any(grepl("summary() for the sizing results", out, fixed = TRUE)))
+  expect_true(any(grepl(
+    "^  continuous +exceeds the budget at expected pool sizes$",
+    out
+  )))
   out_s <- capture.output(print(summary(fit)))
   expect_true(any(grepl(
     "exceeds the budget at expected pool sizes",
@@ -422,10 +425,11 @@ test_that("the print shows the bounds under their detail names", {
     budget = 3000,
     min_n_stratum = c(B = 100)
   )
-  out <- capture.output(print(fit))
-  header <- out[grep("^ stratum", out)]
-  expect_match(header, ".lower", fixed = TRUE)
-  expect_no_match(header, ".upper", fixed = TRUE)
+  out <- capture.output(print(summary(fit)))
+  header <- grep("^stratum ", out, value = TRUE)
+  expect_true(any(grepl(" lower", header)))
+  expect_false(any(grepl(" upper", header)))
+  expect_true(any(grepl("^B .* 100$", out)))
   expect_equal(fit$detail$.lower, c(NA, 100))
   expect_true(all(is.na(fit$detail$.upper)))
   plain <- n_twophase(fr, phase1_cost = 1, budget = 3000)
@@ -479,4 +483,224 @@ test_that("the continuous optimum holds across the kink of a zero-variance strat
     tol = 1e-10
   )
   expect_equal(fit$cost, min(costs[k], refined$objective), tolerance = 1e-6)
+})
+
+## B6. A cv target at the floor the stratum caps allow
+
+## With N infinite and every stratum capped, the variance falls to
+## V_inf = sum(W_h^2 S_h^2 / max_h) at a finite phase-1 size and no further.
+## A target within the accepted tolerance of that floor once made the
+## phase-1 search double its bracket forever. Oracle (closed form): two
+## strata of share 1/2, sd 10, cap 100, no between-strata term, so
+## V_inf = 2 * 25 / 100 = 0.5 is reached once each pool holds 100 units,
+## at n_phase1 = 200.
+test_that("a cv target at the floor of the stratum caps is solved", {
+  fr <- data.frame(
+    stratum = c("A", "B"),
+    share = c(0.5, 0.5),
+    sd = c(10, 10),
+    unit_cost = c(10, 10)
+  )
+  for (rel in c(-5e-13, 0, 5e-13)) {
+    fit <- n_twophase(
+      fr,
+      phase1_cost = 1,
+      cv = sqrt(0.5 / (1 + rel)) / 10,
+      mu = 10,
+      max_n_stratum = c(100, 100)
+    )
+    n1 <- fit$n[["n_phase1"]]
+    expect_equal(n1, 200, tolerance = 1e-9)
+    expect_equal(fit$detail$nu * fit$detail$share * n1, c(100, 100))
+    expect_equal(fit$detail$n_int, c(100, 100))
+  }
+  expect_error(
+    n_twophase(
+      fr,
+      phase1_cost = 1,
+      cv = sqrt(0.5 / (1 + 1e-9)) / 10,
+      mu = 10,
+      max_n_stratum = c(100, 100)
+    ),
+    "unattainable under 'max_n_stratum'"
+  )
+})
+
+## A bound that never binds leaves the continuous design as it is without
+## one. The bounded solver once floored phase 1 at one unit, a floor the
+## free solver does not have. Oracle: the same call without the bound.
+test_that("a slack stratum ceiling leaves the continuous design unchanged", {
+  fr <- data.frame(
+    stratum = c("A", "B"),
+    share = c(0.5, 0.5),
+    sd = c(10, 50),
+    unit_cost = c(10, 100)
+  )
+  for (target in list(list(cv = 0.9), list(budget = 30))) {
+    free <- suppressWarnings(do.call(
+      n_twophase,
+      c(list(fr, phase1_cost = 1, mu = 100), target)
+    ))
+    slack <- suppressWarnings(do.call(
+      n_twophase,
+      c(
+        list(fr, phase1_cost = 1, mu = 100, max_n_stratum = c(1e9, 1e9)),
+        target
+      )
+    ))
+    expect_lt(free$n[["n_phase1"]], 1)
+    expect_equal(slack$n, free$n, tolerance = 1e-8)
+    expect_equal(slack$cv, free$cv, tolerance = 1e-8)
+  }
+})
+
+## A take-all stratum without variance
+
+## Its pool was left out of the strata that need a unit, so phase 1 could
+## be sized below one expected unit there. A share of 0.01 gave n_int
+## (0, 25), a design prec_twophase() refuses. Oracle: the package's own
+## precondition, that every stratum phase 1 reaches has a phase-2 unit.
+test_that("a take-all stratum without variance is given a unit", {
+  checked <- 0L
+  for (share in c(0.001, 0.005, 0.01, 0.05, 0.2)) {
+    f <- data.frame(
+      stratum = c("A", "B"),
+      share = c(share, 1 - share),
+      sd = c(0, 20),
+      mean = c(100, 50),
+      unit_cost = c(10, 20),
+      take_all = c(TRUE, FALSE)
+    )
+    fits <- list(
+      cv = n_twophase(f, phase1_cost = 1, cv = 0.08),
+      budget = n_twophase(f, phase1_cost = 1, budget = 2500)
+    )
+    for (mode in names(fits)) {
+      op <- fits[[mode]]$operational
+      info <- paste(share, mode)
+      expect_true(all(op$n_int >= 1), info = info)
+      expect_no_error(
+        prec_twophase(
+          fits[[mode]],
+          n_phase1 = op$n[["n_phase1"]],
+          n = op$n_int
+        ),
+        message = info
+      )
+      checked <- checked + 1L
+    }
+  }
+  expect_identical(checked, 10L)
+})
+
+## A budget at the cost of the floors
+
+## The cost of the floors was accepted up to 1e-9 above the budget, and the
+## root search then ran on an interval whose two ends exceed it, with a raw
+## uniroot() error. Every budget near that cost gives a design or the
+## documented refusal.
+test_that("a budget at the cost of the floors gives a design or a refusal", {
+  f <- data.frame(
+    stratum = c("A", "B"),
+    share = c(0.5, 0.5),
+    sd = c(10, 20),
+    mean = c(40, 60),
+    unit_cost = c(10, 20),
+    take_all = c(TRUE, FALSE)
+  )
+  outcome <- character(0)
+  for (k in -20:20) {
+    budget <- 1600 * (1 + k * 1e-10)
+    fit <- tryCatch(
+      n_twophase(
+        f,
+        phase1_cost = 1,
+        budget = budget,
+        min_n_stratum = c(NA, 50)
+      ),
+      error = function(e) conditionMessage(e)
+    )
+    if (is.character(fit)) {
+      expect_match(fit, "cannot fund 'min_n_stratum'", info = k)
+      outcome <- c(outcome, "refused")
+    } else {
+      expect_lte(fit$operational$cost, budget * (1 + 1e-9))
+      outcome <- c(outcome, "design")
+    }
+  }
+  expect_setequal(outcome, c("refused", "design"))
+})
+
+
+## The bound a take_all stratum misses
+
+## A take_all stratum that takes its whole pool but falls below
+## min_n_stratum was labeled "take_all".
+test_that("a take_all stratum at its pool names the floor it misses", {
+  fr <- data.frame(
+    stratum = c("a", "b", "c"),
+    share = c(0.2, 0.3, 0.5),
+    sd = c(10, 20, 30),
+    unit_cost = 10,
+    take_all = c(TRUE, FALSE, FALSE)
+  )
+  at_pool <- prec_twophase(
+    fr,
+    n_phase1 = 200,
+    n = c(40, 60, 80),
+    min_n_stratum = 50,
+    phase1_cost = 1
+  )$detail
+  expect_identical(at_pool$.bound_source, c("min_n_stratum", NA, NA))
+  below_pool <- prec_twophase(
+    fr,
+    n_phase1 = 200,
+    n = c(30, 60, 80),
+    min_n_stratum = 50,
+    phase1_cost = 1
+  )$detail
+  expect_identical(below_pool$.bound_source, c("take_all", NA, NA))
+  expect_identical(below_pool$.within_bounds, c(FALSE, TRUE, TRUE))
+})
+
+## A take-all rate on observed counts
+
+## The rate route rebuilt issue as nu * share * n_phase1, which rounds past
+## the pool, so a take_all stratum read as missing its pool from n_phase1
+## near 1e7, and from 1e13 the call refused the issue. Oracle (rung 1): at
+## the observed yield every stratum issues its whole pool, so the rate route
+## equals the count route.
+test_that("a take_all rate at the observed yield issues each pool whole", {
+  skip_on_cran()
+  set.seed(20261209)
+  for (mag in 7:14) {
+    for (i in 1:5) {
+      n1 <- round(10^(mag + runif(1)))
+      c1 <- round(n1 * runif(1, 0.3, 0.9))
+      counts <- c(c1, max(1, round((n1 - c1) * runif(1, 0, 0.5))))
+      fr <- data.frame(
+        share = c(0.8, 0.2),
+        sd = 1,
+        mean = 10,
+        take_all = TRUE,
+        nu = sum(counts) / n1
+      )
+      by_rate <- prec_twophase(fr, n_phase1 = n1, n_classified = counts)
+      by_count <- prec_twophase(
+        fr,
+        n_phase1 = n1,
+        n_classified = counts,
+        n = counts
+      )
+      info <- paste(n1, counts[1], counts[2])
+      expect_identical(by_rate$detail$n_issued, counts, info = info)
+      expect_true(all(by_rate$detail$.within_bounds), info = info)
+      expect_identical(by_rate$se, by_count$se, info = info)
+    }
+  }
+  fr$nu <- 1.000001 * sum(counts) / n1
+  expect_error(
+    prec_twophase(fr, n_phase1 = n1, n_classified = counts),
+    "exceeds the observed 'n_classified' pool"
+  )
 })

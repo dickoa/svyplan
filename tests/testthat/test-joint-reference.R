@@ -386,12 +386,12 @@ test_that("a register budget fit leaves the objective slope missing", {
 
 test_that("a budget fit saved before the objective slope still prints", {
   fit <- budget_slope_fit(data.frame(name = "Age", cv = 0.061))
-  expect_match(summary_text(fit), "the budget held at 241.", fixed = TRUE)
+  expect_match(summary_text(fit), "holds the budget at 241.", fixed = TRUE)
   fit$constraints$.objective_sensitivity <- NULL
   fit$optimization$slopes <- NULL
-  expect_output(print(fit), "question")
+  expect_output(print(fit), "objective")
   out <- capture.output(print(summary(fit)))
-  expect_false(any(grepl("Obj. sens.", out, fixed = TRUE)))
+  expect_false(any(grepl("objective change", out, fixed = TRUE)))
 })
 
 ## Slope status across modes and routes
@@ -463,7 +463,7 @@ test_that("every slope is withheld at a whole budget floor", {
   expect_true(is.na(fit$constraints$.sensitivity))
   expect_match(
     summary_text(fit),
-    "budget sensitivity: not reported",
+    "budget sensitivity not reported",
     fixed = TRUE
   )
 })

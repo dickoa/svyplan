@@ -62,8 +62,8 @@ half-width it achieves follows from the standard error either way, so
 \item{min_n_stratum, max_n_stratum, n_classified}{As in \code{\link[=n_twophase]{n_twophase()}}.
 The issue is assessed whatever the bounds, and
 \code{detail$.within_bounds} reports whether each stratum meets them, a
-\code{take_all} stratum its whole pool. Issue above an observed pool is
-refused.}
+\code{take_all} stratum its whole pool, and \code{.bound_source} names the bound a
+stratum misses. Issue above an observed pool is refused.}
 }
 \value{
 A \code{svyplan_prec} object with \code{type = "twophase"}, carrying

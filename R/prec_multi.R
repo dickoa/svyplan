@@ -62,7 +62,7 @@
 #' with the addition of a required `n` column specifying the sample
 #' size to evaluate. A minimal example:
 #'
-#' ```
+#' ```r
 #' indicators <- data.frame(
 #'   name = c("stunting", "vaccination", "anemia"),
 #'   p    = c(0.30, 0.70, 0.10),
@@ -262,6 +262,19 @@ prec_multi.default <- function(
   )
 }
 
+#' Row labels of an assessed indicator table
+#'
+#' The `name` column, or row numbers when the table has none.
+#' @keywords internal
+#' @noRd
+.prec_multi_labels <- function(indicators) {
+  if ("name" %in% names(indicators)) {
+    indicators$name
+  } else {
+    seq_len(nrow(indicators))
+  }
+}
+
 #' Put the domain columns of an indicator table before its precision rows
 #'
 #' Without them a row of `$detail` can be matched back to its domain only by
@@ -422,7 +435,7 @@ prec_multi.default <- function(
     cv_vec[i] <- res_i$cv
   }
 
-  labels <- if ("name" %in% names(indicators)) indicators$name else seq_len(nr)
+  labels <- .prec_multi_labels(indicators)
 
   detail <- .with_domain_keys(
     data.frame(
@@ -530,7 +543,7 @@ prec_multi.svyplan_n <- function(indicators, ...) {
   )) {
     if (!is.null(x$params[[p]])) res$params[[p]] <- x$params[[p]]
   }
-  res
+  if (field) res else .mark_continuous_optimum(res, dots)
 }
 
 #' @rdname prec_multi

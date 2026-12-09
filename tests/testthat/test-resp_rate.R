@@ -63,15 +63,15 @@ test_that("resp_rate validation works", {
 test_that("print shows net when resp_rate < 1", {
   result <- n_prop(p = 0.3, moe = 0.05, resp_rate = 0.8)
   out <- capture.output(print(result))
-  expect_match(out[2], "gross")
-  expect_match(out[2], "net:")
-  expect_match(out[2], "resp_rate = 0.80")
+  expect_true("  expected respondents  323.2" %in% out)
+  expect_true(any(grepl("resp_rate = 0.8", out, fixed = TRUE)))
 })
 
 test_that("single-size print labels gross n and handles large finite counts", {
   result <- n_prop(p = 0.5, moe = 0.05, deff = 1.8, resp_rate = 0.1)
   out <- capture.output(print(result))
-  expect_match(out[2], "n = 6915 gross \\(net: 692\\)")
+  expect_true("  n                     6915" %in% out)
+  expect_true("  expected respondents  691.5" %in% out)
 
   huge <- n_prop(p = 0.5, moe = 0.05, resp_rate = 1e-9)
   expect_no_error(capture.output(print(huge)))
@@ -80,7 +80,7 @@ test_that("single-size print labels gross n and handles large finite counts", {
 test_that("print hides net when resp_rate = 1", {
   result <- n_prop(p = 0.3, moe = 0.05)
   out <- capture.output(print(result))
-  expect_no_match(out[2], "net:")
+  expect_false(any(grepl("respondents", out)))
 })
 
 test_that("resp_rate near boundary (0.01) inflates heavily", {

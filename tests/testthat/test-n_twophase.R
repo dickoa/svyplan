@@ -1081,7 +1081,7 @@ test_that("stratum means that cancel do not pass for a usable 'mu'", {
   )
   expect_error(
     n_twophase(f, phase1_cost = 1, cv = 0.05),
-    "'mu' is required in cv mode"
+    "'cv' is undefined at 'mu' = 0"
   )
   # an explicit 'mu' is the user's own number and is used as given
   expect_s3_class(
@@ -1100,8 +1100,8 @@ test_that("a two-phase assurance level prints as itself", {
   out <- capture.output(print(
     n_twophase(fr, phase1_cost = 1, cv = 0.05, assurance = 0.999)
   ))
-  expect_true(any(grepl("assured (0.999)", out, fixed = TRUE)))
-  expect_false(any(grepl("assured (1.00)", out, fixed = TRUE)))
+  expect_true(any(grepl("^  assurance +0.999: issue", out)))
+  expect_false(any(grepl("assurance +1:", out)))
 })
 
 ## TP-print. The printed block is the design as it would be fielded
@@ -1119,24 +1119,22 @@ test_that("a two-phase assurance level prints as itself", {
 test_that("print carries one reading of the design, not two", {
   plan <- n_twophase(.tp_frame(), phase1_cost = 1, budget = 50000)
   out <- capture.output(print(plan))
-  # Two blank lines set the strata table off from the header and the verdict.
-  expect_length(out, 12L)
+  expect_length(out, 14L)
   expect_lt(max(nchar(out)), 80L)
   # The continuous optimum and the fielded design differ by a unit or two and
   # report the same cv, so only the fielded one is printed.
   expect_false(any(grepl("^issued:", out)))
   expect_false(any(grepl("n_issued", out, fixed = TRUE)))
   expect_false(any(grepl("^---$", out)))
-  expect_match(
-    out[2L],
-    "^field design: n_phase1 = [0-9]+ \\| n_phase2 = [0-9]+$"
-  )
-  # The comparator is a verdict, so it is one line.
-  expect_length(grep("single-phase", out), 1L)
   expect_identical(
-    out[length(out)],
-    "# summary() for the continuous optimum and the comparator"
+    out[2:3],
+    sprintf(
+      c("  n_phase1      %d", "  n_phase2      %d"),
+      plan$operational$n
+    )
   )
+  expect_length(grep("^  single phase ", out), 1L)
+  expect_false(any(grepl("summary()", out, fixed = TRUE)))
 })
 
 test_that("every printed count is on the fielded path", {
@@ -1149,18 +1147,17 @@ test_that("every printed count is on the fielded path", {
   # reconcile: a responding figure read off the continuous design is a number
   # nothing else in the block adds up to.
   expect_identical(sum(shown$n_int), unname(shown$n[["n_phase2"]]))
-  brief <- svyplan:::.fmt_twophase_detail(plan, brief = TRUE)
-  expect_identical(brief$n_int, format(shown$n_int))
+  rows <- svyplan:::.twophase_strata_rows(plan)
+  expect_identical(rows$n, format(shown$n_int))
   expect_identical(
-    brief$n_resp,
-    format(round(shown$n_int * plan$detail$resp_rate))
+    rows$`expected resp.`,
+    sprintf("%.1f", shown$n_int * plan$detail$resp_rate)
   )
-  resp_line <- svyplan:::.fmt_twophase_responding(plan)
   expect_match(
-    resp_line,
+    svyplan:::.twophase_yield_entry(plan),
     sprintf(
-      "n_phase2 = %s",
-      format(round(sum(shown$n_int * plan$detail$resp_rate)))
+      "%.1f in phase 2",
+      sum(shown$n_int * plan$detail$resp_rate)
     ),
     fixed = TRUE
   )
@@ -1184,13 +1181,19 @@ test_that("the conditional blocks all survive the cut", {
       fixed_cost = 5000
     )
   ))
-  expect_true(any(grepl("^expected responding:", out)))
-  expect_true(any(grepl("(fixed: 5000)", out, fixed = TRUE)))
-  expect_true(any(grepl("^assured \\(0.90\\):", out)))
-  expect_match(out[grep("^ stratum", out)], "deff")
-  expect_match(out[grep("^ stratum", out)], "resp")
-  expect_match(out[grep("^ stratum", out)], "n_resp")
+  expect_true(any(grepl("^  expected respondents ", out)))
+  expect_true(any(grepl("fixed_cost = 5000", out, fixed = TRUE)))
+  expect_true(any(grepl("^  assurance +0.9: issue", out)))
+  expect_match(out[which(out == "Strata") + 1L], "expected resp\\.$")
   expect_lt(max(nchar(out)), 80L)
+  sout <- capture.output(print(summary(n_twophase(
+    frame,
+    phase1_cost = 1,
+    budget = 50000,
+    assurance = 0.9,
+    fixed_cost = 5000
+  ))))
+  expect_match(sout[which(sout == "Strata") + 1L], " deff +resp_rate ")
 })
 
 test_that("summary keeps the whole operational record", {
@@ -1241,18 +1244,21 @@ test_that("summary carries the continuous optimum and the comparator", {
   )
   expect_identical(sm$detail$n_issued, format(round(plan$detail$n_issued)))
   out <- capture.output(print(sm))
-  expect_true(any(grepl("^continuous optimum: ", out)))
-  expect_true(any(grepl("^Single-phase comparator: ", out)))
+  expect_match(
+    out[which(out == "Field and continuous designs") + 1L],
+    "continuous$"
+  )
+  expect_true("Single-phase comparator" %in% out)
   ## In budget mode the comparator spends the same budget, so no target
   ## clause is printed. In cv mode it states whether the comparator meets it.
-  verdict <- grep("is the better design here", out, value = TRUE)
+  verdict <- grep("^  verdict ", out, value = TRUE)
   expect_length(verdict, 1L)
   expect_false(grepl("target", verdict))
   cv_out <- capture.output(
     print(summary(n_twophase(.tp_frame(), phase1_cost = 1, cv = 0.02)))
   )
   expect_true(any(grepl(
-    "better design here, and the comparator reaches the target",
+    "is better, and the comparator reaches",
     cv_out,
     fixed = TRUE
   )))
@@ -1734,15 +1740,16 @@ test_that("the comparator's verdict is on the whole designs", {
   expect_lte(s$cv_int, 0.0892)
   out <- capture.output(print(fit))
   expect_true(any(grepl(
-    sprintf("n = %d at cv %.4f, so skip phase 1", s$n_int, s$cv_int),
+    sprintf(
+      "n = %d at cv %s, better here, skip phase 1",
+      s$n_int,
+      .fmt_versus(s$cv_int, 0.0892)
+    ),
     out,
     fixed = TRUE
   )))
   out <- capture.output(print(summary(fit)))
-  expect_true(any(grepl(
-    sprintf("^Single-phase comparator: n = %d,", s$n_int),
-    out
-  )))
+  expect_true(any(grepl(sprintf("^  n +%d \\(continuous ", s$n_int), out)))
 
   budget <- n_twophase(
     frame,
@@ -1814,11 +1821,11 @@ test_that("a search a limit stopped is recorded and printed", {
   fit$operational$search <- r$search
   fit$operational$status <- "limit"
   expect_true(any(grepl(
-    "^search: stopped at the solves limit, gap",
+    "^  search +stopped at the solves limit, gap",
     capture.output(print(fit))
   )))
   expect_true(any(grepl(
-    "^search: stopped at the solves limit",
+    "^  search +stopped at the solves limit",
     capture.output(print(summary(fit)))
   )))
 })
@@ -2230,7 +2237,7 @@ test_that("a two-phase design without a mean says its cv is undefined", {
   tp <- n_twophase(ft, phase1_cost = 1, budget = 500)
   expect_identical(format(tp), "svyplan_twophase [n_phase1=112, n_phase2=110]")
   expect_true(any(grepl(
-    "cv = undefined without 'mu'",
+    "^  cv +needs mu or a mean column$",
     capture.output(print(tp))
   )))
   tm <- n_twophase(
@@ -2332,7 +2339,7 @@ test_that("the comparator fields at least one unit per stratum", {
   expect_identical(s$n_int, 2)
   expect_identical(s$cv_int, 0)
   out <- capture.output(print(fit))
-  expect_match(out, "n = 2 at cv 0.0000", all = FALSE)
+  expect_match(out, "n = 2 at cv 0,", all = FALSE)
   expect_no_match(out, "Inf")
 })
 

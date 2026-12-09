@@ -86,10 +86,11 @@ test_that("a size-only result reports no precision", {
   expect_equal(x$operational$cost, 60)
 
   printed <- capture.output(print(x))
-  expect_true(any(
-    printed == "precision: not assessed (no 'sd', 'var' or 'p' in frame)"
-  ))
-  expect_false(any(grepl("cv =|se =", printed)))
+  expect_true(any(grepl(
+    "^  precision +not assessed \\(no sd, var or p in the frame\\)$",
+    printed
+  )))
+  expect_false(any(grepl("^  (cv|se) ", printed)))
   summarized <- capture.output(summary(x))
   expect_true(any(grepl("Precision not assessed", summarized)))
   expect_false(any(grepl("Achieved precision by stratum", summarized)))

@@ -6,6 +6,8 @@
 \alias{as.double.svyplan_rotation}
 \alias{as.data.frame.svyplan_rotation}
 \alias{$.svyplan_rotation}
+\alias{[[.svyplan_rotation}
+\alias{as.list.svyplan_rotation}
 \alias{Ops.svyplan_rotation}
 \alias{Math.svyplan_rotation}
 \alias{[<-.svyplan_rotation}
@@ -33,6 +35,10 @@
 
 \method{$}{svyplan_rotation}(x, name)
 
+\method{[[}{svyplan_rotation}(x, i, ...)
+
+\method{as.list}{svyplan_rotation}(x, ...)
+
 \method{Ops}{svyplan_rotation}(e1, e2)
 
 \method{Math}{svyplan_rotation}(x, ...)
@@ -55,15 +61,16 @@
 periods covered and an optional \code{\link[=n_panel]{n_panel()}} result, as for
 \code{\link[=plot.svyplan_rotation]{plot.svyplan_rotation()}}.}
 
-\item{name}{Field to extract: \code{spec}, \code{life}, \code{in_sample}, \code{unbroken} or
-\code{equal_take}.}
+\item{name}{Field to extract: \code{take} (the takes, as \code{as.double()} gives
+them), \code{spec}, \code{life}, \code{in_sample}, \code{unbroken} or \code{equal_take}.}
+
+\item{i, value}{Index and replacement value. A name reads a field, as \code{$}
+does, and a number reads a take. Replacement is refused: build the
+pattern you mean with \code{\link[=design_rotation]{design_rotation()}}.}
 
 \item{e1, e2}{Operands. Arithmetic and comparison return bare numerics,
 since moved takes no longer have the life, standing sample and spec the
 rotation records.}
-
-\item{i, value}{Index and replacement value. Replacement is refused: build
-the pattern you mean with \code{\link[=design_rotation]{design_rotation()}}.}
 }
 \value{
 The method-specific result:
@@ -71,7 +78,9 @@ The method-specific result:
 \item{\code{print()}}{Returns \code{x} invisibly.}
 \item{\code{format()}}{Returns a string.}
 \item{\code{as.double()}}{Returns the take vector.}
-\item{\code{$}}{Returns one field of the pattern.}
+\item{\code{as.list()}}{Returns the fields as a named list.}
+\item{\code{$} and \code{[[}}{Return one field of the pattern, or one take for a
+numeric \code{[[} index.}
 \item{\code{Ops()} and \code{Math()}}{Return bare numerics.}
 \item{\code{as.data.frame()}}{Returns one row per interview, ordered by
 panel and then period, with columns:

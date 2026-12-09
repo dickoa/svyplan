@@ -71,10 +71,10 @@ test_that("prec_cluster rejects infinite n", {
 test_that("prec_cluster prints cluster format", {
   result <- prec_cluster(n = c(50, 12), icc = 0.05, unit_relvar = 1)
   out <- capture.output(print(result))
-  expect_match(out[1], "Sampling precision for 2-stage cluster")
-  expect_match(out[2], "stage_1 = 50")
-  expect_match(out[2], "stage_2 = 12")
-  expect_match(out[3], "cv =")
+  expect_identical(out[1], "Cluster precision (2 stages)")
+  expect_identical(out[2], "  design       50 x 12")
+  expect_identical(out[3], "  n            600")
+  expect_match(out[4], "^  cv +0\\.[0-9]+$")
 })
 
 test_that("prec_cluster rejects negative unit_relvar", {
@@ -264,14 +264,15 @@ test_that("the printed net count carries every stage rate", {
     resp_rate = c(0.5, 0.5),
     unit_relvar = 1
   )))
-  expect_match(out[2], "total n = 2,?000 \\(net: 500\\)")
+  expect_true("  n                     2000" %in% out)
+  expect_true("  expected respondents  500.0" %in% out)
   out3 <- capture.output(print(prec_cluster(
     c(10, 5, 4),
     icc = c(0.05, 0.1),
     resp_rate = c(1, 0.5, 1),
     unit_relvar = 1
   )))
-  expect_match(out3[2], "\\(net: 100\\)")
+  expect_true("  expected respondents  100.0" %in% out3)
 })
 
 test_that("the table and scalar cluster paths agree where a take falls below one", {
@@ -402,10 +403,15 @@ test_that("a fit prints its continuous optimum, labeled, beside its cv", {
     pr <- prec_cluster(fit)
     expect_equal(pr$cv, fit$cv, tolerance = 1e-10)
     out <- capture.output(print(pr))
-    expect_match(out[1], "-stage cluster \\(continuous optimum\\)$")
-    shown <- printed_numbers(out[2])
+    expect_match(out[1], "^Cluster precision \\([23] stages\\)$")
+    expect_match(out[3], "\\(continuous optimum\\)$")
+    shown <- c(printed_numbers(out[2]), printed_numbers(out[3]))
     expect_equal(shown, c(unname(fit$n), prod(fit$n)), tolerance = 1e-6)
-    expect_match(out[3], sprintf("cv = %.4f", fit$cv), fixed = TRUE)
+    expect_equal(
+      as.numeric(sub("^  cv +", "", grep("^  cv ", out, value = TRUE))),
+      fit$cv,
+      tolerance = 1e-3
+    )
   }
 })
 
@@ -419,9 +425,9 @@ test_that("the field design of a fit is read by passing its whole sizes", {
   pr <- prec_cluster(n = fit$operational$n, icc = 0.166, unit_relvar = 0.673)
   expect_equal(pr$cv, fit$operational$cv, tolerance = 1e-10)
   out <- capture.output(print(pr))
-  expect_identical(out[1], "Sampling precision for 2-stage cluster")
+  expect_identical(out[1], "Cluster precision (2 stages)")
   expect_equal(
-    printed_numbers(out[2]),
+    c(printed_numbers(out[2]), printed_numbers(out[3])),
     c(unname(fit$operational$n), fit$operational$total_n)
   )
 })
@@ -432,13 +438,23 @@ test_that("supplied fractional sizes print as given, with no label", {
     icc = 0.1,
     unit_relvar = 1
   )))
-  expect_identical(out[1], "Sampling precision for 2-stage cluster")
-  expect_equal(printed_numbers(out[2]), c(3.2, 7.1, 22.72))
+  expect_identical(out[1], "Cluster precision (2 stages)")
+  expect_equal(
+    c(printed_numbers(out[2]), printed_numbers(out[3])),
+    c(3.2, 7.1, 22.72)
+  )
   out <- capture.output(print(prec_cluster(
     n = c(3.2, 7.1),
     icc = 0.1,
     resp_rate = c(0.5, 0.8),
     unit_relvar = 1
   )))
-  expect_equal(printed_numbers(out[2]), c(3.2, 7.1, 22.72, 22.72 * 0.4))
+  expect_equal(
+    c(
+      printed_numbers(out[2]),
+      printed_numbers(out[3]),
+      printed_numbers(out[4])
+    ),
+    c(3.2, 7.1, 22.72, round(22.72 * 0.4, 1))
+  )
 })

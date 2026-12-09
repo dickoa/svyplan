@@ -3,9 +3,12 @@
 \encoding{UTF-8}
 \name{strata_bound}
 \alias{strata_bound}
+\alias{strata_bound.default}
 \title{Strata boundaries for survey design}
 \usage{
-strata_bound(
+strata_bound(x, ...)
+
+\method{strata_bound}{default}(
   x,
   n_strata,
   ...,
@@ -29,15 +32,16 @@ strata_bound(
 \item{x}{Numeric vector: finite stratification variable values. Must not
 contain missing values.}
 
+\item{...}{Arguments passed to the default method. Unused arguments are
+rejected, and every argument after \code{n_strata} must be named.
+Unused arguments are rejected.}
+
 \item{n_strata}{Required integer: number of strata (including take-all if
 \code{take_all_above} is specified). Must be >= 2. Every sampled stratum must
 hold at least two population units, so a request that only sparse or tied
 data could satisfy is refused rather than met with a stratum that carries
 no within-stratum variance. A take-all stratum is enumerated instead of
 sampled, so one unit is enough there.}
-
-\item{...}{Unused. Present so that every optional argument must be named.
-Unused arguments are rejected.}
 
 \item{n}{Target total sample size, supplied as a whole number. Specify at
 most one of \code{n} or \code{cv}. Required for methods \code{"lh"} and \code{"kozak"}.
@@ -195,6 +199,9 @@ In summary, \code{"lh"} is the faster iterative heuristic. \code{"kozak"} spends
 computation on random moves from several starting points, and is exact on
 small problems. Use \code{"cumrootf"} or \code{"geo"} when you do not yet have \code{n}
 or \code{cv}.
+}
+
+\subsection{Allocation rules}{
 
 Allocation is controlled by the \code{alloc} parameter. Four methods are
 available:
