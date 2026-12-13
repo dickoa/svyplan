@@ -115,18 +115,18 @@ test_that("confint.svyplan_prec fails for cluster type", {
   expect_error(confint(result), "not supported")
 })
 
-test_that("confint.svyplan_n rejects invalid level", {
+test_that("an invalid level is an error in confint.svyplan_n", {
   result <- n_prop(p = 0.3, moe = 0.05)
-  expect_error(confint(result, level = 1.2), "level.*\\(0, 1\\)")
-  expect_error(confint(result, level = 0), "level.*\\(0, 1\\)")
-  expect_error(confint(result, level = -1), "level.*\\(0, 1\\)")
+  expect_error(confint(result, level = 1.2), "level.*\\(0, 1 - 1e-10\\]")
+  expect_error(confint(result, level = 0), "level.*\\(0, 1 - 1e-10\\]")
+  expect_error(confint(result, level = -1), "level.*\\(0, 1 - 1e-10\\]")
 })
 
-test_that("confint.svyplan_prec rejects invalid level", {
+test_that("an invalid level is an error in confint.svyplan_prec", {
   result <- prec_prop(p = 0.3, n = 400)
-  expect_error(confint(result, level = 1.2), "level.*\\(0, 1\\)")
-  expect_error(confint(result, level = 0), "level.*\\(0, 1\\)")
-  expect_error(confint(result, level = -1), "level.*\\(0, 1\\)")
+  expect_error(confint(result, level = 1.2), "level.*\\(0, 1 - 1e-10\\]")
+  expect_error(confint(result, level = 0), "level.*\\(0, 1 - 1e-10\\]")
+  expect_error(confint(result, level = -1), "level.*\\(0, 1 - 1e-10\\]")
 })
 
 test_that("Wilson/logodds confint widens with higher level", {
@@ -155,4 +155,16 @@ test_that("Wilson confint: higher deff widens CI", {
   ci1 <- confint(res1)
   ci2 <- confint(res2)
   expect_true((ci2[1, 2] - ci2[1, 1]) > (ci1[1, 2] - ci1[1, 1]))
+})
+
+test_that("a level above 1 - 1e-10 is an error, as alpha below 1e-10 is", {
+  fits <- list(
+    n_mean(var = 100, mu = 50, moe = 2),
+    n_prop(p = 0.3, moe = 0.05, method = "beta"),
+    prec_prop(p = 0.3, n = 300, method = "beta", df = 25)
+  )
+  for (fit in fits) {
+    expect_error(confint(fit, level = 1 - 1e-16), "level.*\\(0, 1 - 1e-10\\]")
+    expect_true(all(is.finite(confint(fit, level = 1 - 1e-10))))
+  }
 })

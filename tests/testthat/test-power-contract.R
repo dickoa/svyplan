@@ -219,7 +219,7 @@ test_that("a large finite population reproduces the infinite-population power", 
 
 ## A census has no sampling variance, so no effect has the requested power.
 
-test_that("a census refuses to report a minimum detectable effect", {
+test_that("a minimum detectable effect for a census is an error", {
   expect_error(
     power_mean(var = 100, n = 100, N = 100, power = 0.8, effect = NULL),
     "no minimum detectable effect exists"
@@ -304,7 +304,7 @@ test_that("the documented DiD variance decomposition is the implemented one", {
 
 ## A negative infinite population is refused
 
-test_that("every caller of the power population check refuses -Inf", {
+test_that("every caller of the power population check errors on -Inf", {
   for (N in list(-Inf, c(-Inf, 1000), c(1000, -Inf))) {
     msg <- "'N' values must be greater than 1 \\(or Inf\\)"
     expect_error(

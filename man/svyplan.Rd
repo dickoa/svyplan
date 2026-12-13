@@ -26,8 +26,8 @@ svyplan(...)
 A \code{svyplan} object.
 }
 \description{
-Create a reusable profile that captures shared design defaults
-for survey sample size and power calculations. A plan can be passed
+Creates a reusable profile of shared design defaults for survey sample
+size and power calculations. A plan can be passed
 to functions like \code{\link[=n_prop]{n_prop()}}, \code{\link[=n_mean]{n_mean()}}, \code{\link[=power_prop]{power_prop()}}, or
 \code{\link[=n_cluster]{n_cluster()}} either through the \code{plan} argument or by piping the plan
 in as the first argument, as the examples show.
@@ -39,26 +39,28 @@ by the caller. Explicit arguments always take precedence:
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{plan <- svyplan(deff = 1.8, resp_rate = 0.85)
 n_prop(p = 0.3, moe = 0.05, plan = plan)           # uses plan defaults
-n_prop(p = 0.3, moe = 0.05, plan = plan, deff = 2)  # deff = 2 wins
+n_prop(p = 0.3, moe = 0.05, plan = plan, deff = 2)  # deff = 2 applies
 }\if{html}{\out{</div>}}
 
 Defaults fill the called function's arguments. The indicator tables of
-\code{\link[=n_multi]{n_multi()}}, \code{\link[=prec_multi]{prec_multi()}}, \code{\link[=n_cluster]{n_cluster()}} and \code{\link[=prec_cluster]{prec_cluster()}} carry
-some inputs as columns, and there a default fills a column the table
-lacks while a column the table has wins: \code{alpha}, \code{N}, \code{deff} and \code{df}
+\code{\link[=n_multi]{n_multi()}}, \code{\link[=prec_multi]{prec_multi()}}, \code{\link[=n_cluster]{n_cluster()}} and \code{\link[=prec_cluster]{prec_cluster()}} have
+some inputs as columns. A default then fills a column absent from the
+table, and a column of the table takes precedence over the default: \code{alpha}, \code{N}, \code{deff} and \code{df}
 for \code{\link[=n_multi]{n_multi()}} and \code{\link[=prec_multi]{prec_multi()}}, and \code{alpha}, \code{df} and \code{prop_method}
-for a cluster table. The columns of an allocation frame win the same
-way, and a \code{deff} or rate default fills only the rows where its column
-is \code{NA}. A default is also unused beside its alternative in the call,
+for a cluster table. The columns of an allocation frame take precedence
+in the same way, and a \code{deff} or rate default fills only the rows where
+its column is \code{NA}. A default is also unused with its alternative in the
+call,
 \code{cor_decay} for \code{overlap_cor} or \code{n} for \code{ratio}. A default outside a
 function's model is ignored,
 such as \code{deff} for a cluster table, whose clustering comes from \code{icc}.
-Three defaults stop a function that has no single place for them.
-\code{\link[=n_twophase]{n_twophase()}} and \code{\link[=prec_twophase]{prec_twophase()}} take a design effect per phase
-(\code{phase1_deff}, \code{single_deff}), so a profile \code{deff} stops there. A
-function without \code{eligibility_rate} would size from the units issued as
-if all were in scope, and one without \code{eligible_per_unit} would count
-eligible persons where the profile counts households, so either stops.
+Three defaults are an error in a function that has no single place for
+them. \code{\link[=n_twophase]{n_twophase()}} and \code{\link[=prec_twophase]{prec_twophase()}} take a design effect per phase
+(\code{phase1_deff}, \code{single_deff}), so a \code{deff} in the profile is an error
+there. A function without \code{eligibility_rate} would size from the units
+issued as if all were in scope, and one without \code{eligible_per_unit}
+would count eligible persons where the profile counts households, so
+either is an error.
 \code{prop_method} must
 be \code{"wald"}, \code{"wilson"}, \code{"logodds"}, or \code{"beta"} (validated at
 construction)
@@ -67,28 +69,28 @@ and also fills the \code{method} argument of \code{\link[=n_prop]{n_prop()}}, \c
 \code{svyplan(prop_method = "wilson")} applies to \code{n_prop()} but is ignored
 by \code{power_prop()}, which has no Wilson method).
 
-\code{resp_rate}, \code{N} and \code{stage_n} may hold one value per stage, for
-\code{\link[=n_cluster]{n_cluster()}} and \code{\link[=prec_cluster]{prec_cluster()}}. Only those two read them by stage.
-Any other function given such a profile stops rather than read the
-values as something else, such as one response rate per stratum in
-\code{\link[=n_alloc]{n_alloc()}}.
+\code{resp_rate}, \code{N} and \code{stage_n} can have one value per stage, for
+\code{\link[=n_cluster]{n_cluster()}} and \code{\link[=prec_cluster]{prec_cluster()}}, the only functions that read them by
+stage. In any other function, such a profile is an error, so the values
+are never read as something else, such as one response rate per stratum
+in \code{\link[=n_alloc]{n_alloc()}}.
 
 All stored defaults are validated when the profile is created or updated.
-When both \code{stage_cost} and \code{icc} are supplied, their lengths must describe
+When both \code{stage_cost} and \code{icc} are given, their lengths must describe
 the same number of stages. Length checks that depend on call-specific data,
 such as matching \code{unit_cost} to an allocation frame, occur when the plan is
 used. \code{unit_cost} is ordered by allocation-frame row, whereas
 \code{\link[=strata_bound]{strata_bound()}} orders costs from the lowest to the highest stratum, so
-only a scalar \code{unit_cost} reaches that function from a profile. A vector
-one is rejected there rather than applied to the wrong strata.
+only a scalar \code{unit_cost} passes to that function from a profile. A
+vector is an error there, so it is never applied to the wrong strata.
 
 Estimand-specific values (\code{p}, \code{var}, \code{mu}, \code{moe}, \code{cv}, \code{n}, \code{power},
-\code{effect}) should be passed directly to each function, not stored in
-the plan.
+\code{effect}) are arguments of each function, and a profile with one of them
+is an error.
 
-When piping, the plan is detected automatically. The function's
-original first argument (e.g., \code{p} in \code{\link[=n_prop]{n_prop()}}) can be passed
-either positionally or by name.
+With a pipe, the plan is detected automatically. The original first
+argument of the function (for example \code{p} in \code{\link[=n_prop]{n_prop()}}) can be passed
+by position or by name.
 }
 \examples{
 # Create a plan with common design parameters

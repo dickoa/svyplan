@@ -47,24 +47,24 @@ varcomp(x, ...)
 )
 }
 \arguments{
-\item{x}{A formula, numeric vector, or survey design object
-(see Details). Leave unset to back an \code{icc} out of a published design
+\item{x}{A formula, a numeric vector or a survey design object (see
+Details). Without \code{x}, the \code{icc} is derived from a published design
 effect.}
 
-\item{...}{Additional arguments passed to methods. Unused arguments are rejected.}
+\item{...}{Arguments passed to methods. An unused argument is an error.}
 
 \item{data}{A data frame (required for formula interface).}
 
-\item{prob}{First-stage selection probabilities (PPS). A one-sided
-formula (e.g., \code{~pp}) read from \code{data} or from the variables of a
-\code{survey.design}, or a numeric
-vector: either one value per observation (constant within each PSU)
-or one value per PSU. A one-per-PSU vector is matched by name when
-named. Unnamed values are taken in sorted order of the unique PSU
-identifiers. Values must be strictly between 0 and 1 and sum to 1
-across PSUs (tolerance 1e-3). \code{NULL} (default) assumes SRS.
+\item{prob}{First-stage selection probabilities (PPS), a one-sided
+formula (for example \code{~pp}) of \code{data} or of the variables of a
+\code{survey.design}, or a numeric vector with one value per observation
+(constant within each PSU) or one value per PSU. A vector with one
+value per PSU is matched by name when named, and otherwise in the
+sorted order of the unique PSU identifiers. The values must be
+strictly between 0 and 1 and sum to 1 over the PSUs (tolerance
+\code{1e-3}). \code{NULL} (default) gives SRS.
 For three stages, a list of two such entries gives the PSU and the SSU
-stage, each \code{NULL} for SRS (e.g., \code{list(~psu_share, ~ssu_share)}). The
+stage, each \code{NULL} for SRS (for example \code{list(~psu_share, ~ssu_share)}). The
 SSU entry has one value per observation, constant within each SSU, and
 sums to 1 across the SSUs of each PSU. It is supported on a complete
 frame only, not with \code{weights}.}
@@ -73,36 +73,36 @@ frame only, not with \code{weights}.}
 and survey.design interfaces) or a vector (default interface).
 Components are then estimated per stratum. See Details.}
 
-\item{weights}{Optional sampling weights for estimating components
-from a sample rather than a frame: a one-sided formula (e.g.,
-\code{~w}) when using the formula interface, or a numeric vector with
-one value per observation. Each weight is an expansion factor, so it
-is at least 1, and normalized weights are refused. Within each cluster
-the summed weights must estimate the cluster population size. For a
-multistage sample use the within-cluster weights, not the full
-design weight (see Details). For a three-stage sample, two columns
-(\code{~w2 + w3}, or a two-column matrix or data frame) give the stage-2
-and stage-3 conditional weights separately, which the element-stage
-correction needs when many of each SSU's elements are sampled.
+\item{weights}{Optional sampling weights, for components from a sample
+rather than a frame: a one-sided formula (for example \code{~w}) in the
+formula interface, or a numeric vector with one value per observation.
+Each weight is an expansion factor of at least 1, so normalized
+weights are an error. Within each cluster the summed weights estimate
+the cluster population size. A multistage sample requires the
+within-cluster weights, not the full design weight (see Details). For
+a three-stage sample, two columns (\code{~w2 + w3}, or a matrix or data
+frame of two columns) give the stage-2 and stage-3 conditional
+weights, which the element-stage correction requires when many of the
+elements of each SSU are sampled.
 \code{NULL} (default) computes frame components.}
 
-\item{estimator}{The estimator the components describe, \code{"expansion"}
+\item{estimator}{Estimator of the components, \code{"expansion"}
 (default) for an estimated total over a known population size, or
 \code{"ratio"} for an estimated total over an estimated number of units,
 the usual estimator of a mean or a proportion. The two differ only when
 PSU sizes vary and PSUs are not drawn proportional to size. See
-Details. Not used on the back-out.}
+Details. Not used for a derived \code{icc}.}
 
-\item{stage_id}{A list of stage-ID vectors (required for vector interface).
-Length determines the number of stage boundaries (stages - 1).}
+\item{stage_id}{A list of vectors of stage IDs, required in the vector
+interface. Its length is the number of stages minus 1.}
 
-\item{deff}{A published design effect to back an \code{icc} out of, with \code{x}
-unset. Requires \code{take}. A published DEFT is squared first, and
-the published survey's weighting loss may need dividing out. See
+\item{deff}{A published design effect, from which the \code{icc} is derived
+without \code{x}. Requires \code{take}. A published DEFT is squared first, and
+the weighting loss of the published survey can be divided out. See
 Details.}
 
 \item{se}{A published standard error, an alternative to \code{deff} for the
-same back-out. Requires \code{n} and one of \code{p} or \code{var}.}
+same derivation. Requires \code{n} and one of \code{p} or \code{var}.}
 
 \item{p}{Proportion the published \code{se} refers to.}
 
@@ -113,142 +113,146 @@ same back-out. Requires \code{n} and one of \code{p} or \code{var}.}
 \item{take}{Take per PSU the published design effect refers to,
 counted in the units the estimate was computed on. For a person-level
 estimate it is the responding eligible persons per cluster, not the
-households per cluster. Give the size-weighted average take, a vector
-of realized takes, or a nominal take with \code{cv_take}. See Details.}
+households per cluster. It is the size-weighted average take, a
+vector of realized takes, or a nominal take with \code{cv_take}. See
+Details.}
 
 \item{cv_take}{Coefficient of variation of the realized takes, when
 \code{take} is their nominal mean.}
 
-\item{var_ratio}{Ratio of the clustered component's unit variance to the
-analysis variable's, 1 when unset. See \code{\link[=design_effect]{design_effect()}}.}
+\item{var_ratio}{Ratio of the unit variance of the clustered component
+to that of the analysis variable, 1 by default. See \code{\link[=design_effect]{design_effect()}}.}
 }
 \value{
 A \code{svyplan_varcomp} object with components:
 \describe{
-\item{\code{varb}}{Between-stage-1 (PSU) variance (scalar).}
-\item{\code{varw}}{Within-stage-1 variance. Scalar for 2-stage, length \code{stages - 1}
-vector (\code{varw_1}, ..., \verb{varw_\{S-1\}}) for 3+ stages.}
-\item{\code{icc}}{Measure of homogeneity. Scalar for 2-stage, length \code{stages - 1}
-vector (\code{icc_1}, ..., \verb{icc_\{S-1\}}) for 3+ stages.}
-\item{\code{var_ratio}}{Ratio parameter(s), same length as \code{icc}
-(\code{var_ratio_1}, ..., \verb{var_ratio_\{S-1\}} for 3+ stages).}
-\item{\code{unit_relvar}}{Unit relvariance (scalar).}
-\item{\code{stages}}{Number of stages (2 or more).}
-\item{\code{strata}}{Per-stratum component table when \code{strata} is
-supplied, otherwise \code{NULL} (see Details).}
-\item{\code{source}}{\code{"data"} when the components were estimated, \code{"deff"}
-when \code{icc} was backed out of a design effect.}
-\item{\code{params}}{The take that identifies a backed-out \code{icc},
-\code{take} alongside the nominal \code{take_nominal}. Empty on the
-estimated path, where the take is a later design choice.}
-\item{\code{selection}}{How each sampled stage above the units is drawn,
-\code{"srs"} or \code{"pps"}, named \code{stage_1}, ..., \verb{stage_\{S-1\}}. \code{NA}
-for a backed-out \code{icc}, where the design effect does not say.}
-\item{\code{input}}{What the components were computed from: \code{"frame"},
-\code{"weighted"} (a sample with within-cluster weights), \code{"deff"} or
-\code{"se"} (a published design effect or standard error).}
-\item{\code{estimator}}{The estimator the components describe,
-\code{"expansion"} or \code{"ratio"}. \code{NA} for a backed-out \code{icc}.}
+\item{\code{between_relvar}}{Relvariance between PSUs, a scalar.}
+\item{\code{within_relvar}}{Relvariance within PSUs. A scalar at two stages,
+and a vector of length \code{stages - 1} (\code{within_relvar_1}, ...,
+\verb{within_relvar_\{S-1\}}) at three or more stages.}
+\item{\code{icc}}{Measure of homogeneity. A scalar at two stages, and a
+vector of length \code{stages - 1} (\code{icc_1}, ..., \verb{icc_\{S-1\}}) at three or
+more stages.}
+\item{\code{var_ratio}}{Variance ratio, of the length of \code{icc}
+(\code{var_ratio_1}, ..., \verb{var_ratio_\{S-1\}} at three or more stages).}
+\item{\code{unit_relvar}}{Unit relvariance, a scalar.}
+\item{\code{stages}}{Number of stages, 2 or more.}
+\item{\code{strata}}{Table of the components by stratum when \code{strata} is
+given, otherwise \code{NULL}. See Details.}
+\item{\code{source}}{\code{"data"} for estimated components, \code{"deff"} for an
+\code{icc} derived from a design effect.}
+\item{\code{params}}{For a derived \code{icc}, the take that identifies it,
+\code{take}, and the nominal take, \code{take_nominal}. Empty for estimated
+components, where the take is a later design choice.}
+\item{\code{selection}}{Selection at each sampled stage above the units,
+\code{"srs"} or \code{"pps"}, named \code{stage_1}, ..., \verb{stage_\{S-1\}}. \code{NA} for a
+derived \code{icc}, because a design effect does not identify it.}
+\item{\code{input}}{Source of the components: \code{"frame"}, \code{"weighted"} (a
+sample with within-cluster weights), \code{"deff"} or \code{"se"} (a published
+design effect or standard error).}
+\item{\code{estimator}}{Estimator of the components, \code{"expansion"} or
+\code{"ratio"}. \code{NA} for a derived \code{icc}.}
 \item{\code{diagnostics}}{For a weighted sample of two or three stages, a
 data frame with one row per between stage (\code{stage}, \code{"psu"} or
-\code{"ssu"}, after a \code{stratum} column when \code{strata} is supplied). It
-holds the relvariance before the floor at zero (\code{unfloored}), the
-share of the spread of the totals that is subsampling noise
-(\code{noise_share}), the share above which the sample does not identify
-the stage (\code{threshold}), and \code{identified}. Absent for a frame and a
-backed-out \code{icc}. See Details.}
+\code{"ssu"}, after a \code{stratum} column when \code{strata} is given). It contains
+the relvariance before the floor at zero (\code{unfloored}), the share of
+the spread of the totals that is subsampling noise (\code{noise_share}),
+the share above which the sample does not identify the stage
+(\code{threshold}), and \code{identified}. Absent for a frame and for a derived
+\code{icc}. See Details.}
 }
-The result can be exported with \code{\link[=as.data.frame]{as.data.frame()}}. Unstratified results
-become a one-row component table. Stratified results return the table stored
-in \verb{$strata}. A backed-out result adds \code{take} and \code{source} to that row, and
-carries \code{NA} in the three fields a design effect does not identify.
+\code{\link[=as.data.frame]{as.data.frame()}} exports the result. An unstratified result becomes a
+table of one row, and a stratified result the table in \verb{$strata}. For a
+derived \code{icc}, the row adds \code{take} and \code{source}, and the three fields
+that a design effect does not identify are \code{NA}.
 }
 \description{
-Estimate variance components for multistage sampling from frame or
-sample data, or infer a measure of homogeneity from a previous round's
-published design effect. Supports SRS and PPS selection of PSUs and,
-at three stages, of SSUs.
+Estimates the variance components of a multistage design from a frame
+or a sample, or derives a measure of homogeneity from the design effect
+published for a previous round. PSUs, and SSUs at three stages, are
+selected by simple random sampling or with probability proportional to
+size.
 }
 \details{
-The interface is determined by the class of \code{x}:
+The class of \code{x} determines the interface:
 \itemize{
-\item \strong{Formula}: \code{varcomp(income ~ district/village, data = frame)}. The
-LHS is the analysis variable, RHS terms express nesting using
-\code{/} or \code{\%in\%} (see \link{formula}): \code{y ~ psu/ssu} or equivalently
-\code{y ~ ssu \%in\% psu} (SSUs nested within PSUs). With \code{/} the
-outermost stage comes first, whereas with \code{\%in\%} the innermost comes
-first. Be careful not to reverse the order.
-\item \strong{Numeric vector}: \code{varcomp(y, stage_id = list(cluster_ids))}.
-\item \strong{survey.design}: \code{varcomp(design, ~y)}. Cluster structure,
-first-stage strata, and within-cluster weights are extracted from the
-design object, and \code{strata} and \code{weights} override what is extracted.
-Requires the survey package. For a PPS first stage, also pass the PSU
-selection probabilities via \code{prob}. Which designs can supply their own
-weights is set out below.
+\item Formula, \code{varcomp(income ~ district/village, data = frame)}. The
+left-hand side is the analysis variable, and the right-hand side
+expresses the nesting with \code{/} or \code{\%in\%} (see \link{formula}): \code{y ~ psu/ssu}
+or \code{y ~ ssu \%in\% psu}, SSUs within PSUs. With \code{/} the outer stage comes
+first, and with \code{\%in\%} the inner stage.
+\item Numeric vector, \code{varcomp(y, stage_id = list(cluster_ids))}.
+\item Survey design, \code{varcomp(design, ~y)}. The clusters, the first-stage
+strata and the within-cluster weights are taken from the design, and
+\code{strata} and \code{weights} replace them. It requires the \pkg{survey}
+package. A PPS first stage also requires the PSU selection
+probabilities in \code{prob}. The weights that a design provides are
+described below.
 }
 \subsection{Component estimands}{
 
 For two-stage SRS, let \eqn{M} be the number of PSUs, \eqn{N_i} the
-ultimate-unit count in PSU \eqn{i}, \eqn{t_i} its outcome total, and
-\eqn{S_i^2} its within-PSU variance. With
-\eqn{t_U=M\bar t}{t_U=M tbar}, the complete-frame components returned are
+number of ultimate units in PSU \eqn{i}, \eqn{t_i} its total of the
+outcome, and \eqn{S_i^2} its within-PSU variance. With
+\eqn{t_U=M\bar t}{t_U=M tbar}, the components of a complete frame are
 \deqn{V_b=s^2(t_i)/\bar t^2, \qquad
       V_w=M\sum_iN_i^2S_i^2/t_U^2.}{V_b=s^2(t_i)/tbar^2, V_w=M sum_iN_i^2S_i^2/t_U^2.}
 For PPS with one-draw probabilities \eqn{p_i}, they are
 \deqn{V_b=\sum_i p_i(t_i/p_i-t_U)^2/t_U^2, \qquad
       V_w=\sum_iN_i^2S_i^2/(p_it_U^2).}{V_b=sum_i p_i(t_i/p_i-t_U)^2/t_U^2, V_w=sum_iN_i^2S_i^2/(p_it_U^2).}
-In both cases \code{unit_relvar} is the ultimate-unit variance divided by the
-squared ultimate-unit mean, \code{icc = varb / (varb + varw)}, and
-\code{var_ratio = (varb + varw) / unit_relvar}.
+In both cases \code{unit_relvar} is the variance of the ultimate units divided
+by the square of their mean,
+\code{icc = between_relvar / (between_relvar + within_relvar)}, and
+\code{var_ratio = (between_relvar + within_relvar) / unit_relvar}.
 
-When \code{prob} is \code{NULL}, SRS first-stage is assumed. When provided, PPS
-variance estimation is used. \code{prob} must sum to 1 across the PSUs
-present in the data. On a complete frame these are the one-draw
-selection probabilities themselves, and the frame formulas apply. A
-sample, marked by \code{weights} or by the survey.design method, is read as
-\eqn{m} draws with replacement. With \eqn{z_i = \hat t_i / q_i}{z_i =
+With \code{prob = NULL} the first stage is SRS, and with \code{prob} it is PPS.
+\code{prob} must sum to 1 over the PSUs in the data. On a complete frame they
+are the one-draw selection probabilities, and the frame formulas apply.
+A sample, given by \code{weights} or by the survey design method, is treated
+as \eqn{m} draws with replacement. With \eqn{z_i = \hat t_i / q_i}{z_i =
 t_i / q_i}, the between component is estimated by the variance of the
-\eqn{z_i} less the mean of their estimation variances over
+\eqn{z_i} minus the mean of their estimation variances over
 \eqn{q_i^2}{q_i^2}, the within component by the mean of
 \eqn{\hat N_i^2 s_i^2 / q_i^2}{N_i^2 s_i^2 / q_i^2}, and the total by
-the mean of the \eqn{z_i}. Renormalize over the draws,
-\code{prob = pp[drawn] / sum(pp[drawn])}, and give each draw its own PSU
-label, so that a PSU drawn twice enters twice. The common factor cancels
-from every component. A PPS design without replacement is read as one
-with replacement, which is close when few PSUs are taken from many. In a
-three-stage sample \code{prob} describes the first stage only. For a fixed-size PPS design
-the stage-1 inclusion probabilities are proportional to the one-draw
-probabilities, so shares derived from inverse stage-1 weights,
-\code{pi1 / sum(pi1)}, are identical and can be used when the frame is
-not at hand. Certainty (take-all) PSUs have no place in the PPS
-path, contributing no between-PSU variance and needing to be treated
-as separate strata, with \code{prob} renormalized over the remaining
-PSUs.
+the mean of the \eqn{z_i}. The probabilities are renormalized over the
+draws, \code{prob = pp[drawn] / sum(pp[drawn])}, and each draw has a
+separate PSU label, so that a PSU drawn twice enters twice.
+The common factor cancels from every component. A PPS design without
+replacement is treated as one with replacement, which is close when few
+PSUs are selected from many. In a three-stage sample, \code{prob} describes
+the first stage only. For a fixed-size PPS design the stage-1 inclusion
+probabilities are proportional to the one-draw probabilities, so shares
+from the inverse stage-1 weights, \code{pi1 / sum(pi1)}, are the same and
+replace the frame when it is not available. Certainty PSUs contribute no
+between-PSU variance. They are treated as separate strata, with \code{prob}
+renormalized over the other PSUs.
 
-Planning from a complete PSU register, as \code{\link[=n_alloc_joint]{n_alloc_joint()}} does with \code{psu}, is
-the exception. The certainty PSUs are not known until the allocation is,
-so use every PSU of the stratum, with \code{prob} equal to each PSU's share of
-the stratum's units. The \code{icc} returned is then the size-weighted
-homogeneity that the allocation's remainder model assumes. The SRS value
-measures the spread of PSU totals, which carries the spread of PSU sizes,
-so with unequal sizes it is not the homogeneity that model needs.
+Planning from a complete PSU register, as \code{\link[=n_alloc_joint]{n_alloc_joint()}} does with
+\code{psu}, is the exception. The certainty PSUs are known only with the
+allocation, so every PSU of the stratum is used, with \code{prob} equal to
+the share of the units of the stratum in each PSU. The \code{icc} is then the
+size-weighted homogeneity of the remainder model of the allocation. The
+SRS value measures the spread of the PSU totals, which includes the
+spread of the PSU sizes, so with unequal sizes it is not the homogeneity
+of that model.
 
 From a sample of PSUs, \code{unit_relvar} is a ratio of two estimates, and
-both bias it by terms of the order of the relvariance of the sample mean
-\eqn{v}. The weighted variance \eqn{s^2} drops \eqn{v \bar y^2}{v ybar^2},
-and dividing by \eqn{\bar y^2}{ybar^2} adds a second bias. The estimate
-corrects both to first order,
+both bias it by terms of the order of the relvariance \eqn{v} of the
+sample mean. The weighted variance \eqn{s^2} omits
+\eqn{v \bar y^2}{v ybar^2}, and the division by \eqn{\bar y^2}{ybar^2}
+adds a second bias. The estimate corrects both to first order,
 \deqn{\frac{s^2 + v \bar y^2}{\bar y^2 (1 + 3 v - 2 c)},}{(s^2 + v ybar^2)
 / (ybar^2 (1 + 3 v - 2 c)),}
 with \eqn{v} and \eqn{c}, the covariance of \eqn{s^2} and \eqn{\bar y}{ybar}
 over \eqn{\bar y (s^2 + v \bar y^2)}{ybar (s^2 + v ybar^2)}, estimated from
-the spread of the PSU totals. A proportion gains most, since its variance
-moves with its mean. The other components keep \eqn{\bar y^2}{ybar^2},
-so the last identity holds for the uncorrected \code{unit_relvar}, and \code{icc}
-and \code{var_ratio}, which do not involve the mean, are not affected. The
-PSUs are taken as drawn with replacement. A survey design that holds the
-first-stage \code{fpc} scales \eqn{v} and \eqn{c} by one minus the sampling
-fraction, and a census of PSUs then gives the frame formula.
+the spread of the PSU totals. The correction is largest for a
+proportion, whose variance depends on its mean. The other components
+keep \eqn{\bar y^2}{ybar^2}, so the last identity holds for the
+uncorrected \code{unit_relvar}, and \code{icc} and \code{var_ratio}, which do not
+involve the mean, do not change. The PSUs are treated as drawn with
+replacement. A survey design with a first-stage \code{fpc} multiplies
+\eqn{v} and \eqn{c} by one minus the sampling fraction, and a census of
+PSUs then gives the frame formula.
 
 These are the components of the expansion estimator, which divides an
 estimated total by a known population size. A mean or a proportion is
@@ -260,213 +264,206 @@ ratio estimator removes the part due to size. \code{estimator = "ratio"}
 returns its components, the same expressions with each total \eqn{t_i}
 replaced by \eqn{t_i - N_i\bar y}{t_i - N_i ybar} for the overall mean
 \eqn{\bar y}{ybar}, at every stage. The within-PSU variances and
-\code{unit_relvar} are unchanged. A stage gives the same components under
+\code{unit_relvar} do not change. A stage gives the same components under
 both estimators when its units are of equal size, or when they are drawn
-with probability proportional to their true size. Each stage is judged
-on its own, so households of unequal size drawn with equal probability
-inside PPS-drawn PSUs still differ at the household stage. A stale
-measure of size leaves part of the size effect in the PSU totals. The
-within components assume that units are subsampled. A stage that takes
+with probability proportional to their true size. Each stage is treated
+separately, so households of unequal size drawn with equal probability
+in PPS-drawn PSUs still differ at the household stage. An outdated
+measure of size keeps part of the size effect in the PSU totals. The
+within components assume that units are subsampled. A stage that selects
 every unit adds no variance under \code{fpc = "stage"} in \code{\link[=n_cluster]{n_cluster()}} and
-\code{\link[=prec_cluster]{prec_cluster()}}. Use \code{"ratio"} when planning a mean or a proportion from
-PSUs of unequal size drawn with equal probability, and the default when
-planning a total.
+\code{\link[=prec_cluster]{prec_cluster()}}. \code{"ratio"} applies to the planning of a mean or a
+proportion from PSUs of unequal size drawn with equal probability, and
+the default to the planning of a total.
 
-For three stages, \code{varb} uses the between-PSU expression above that
-matches the first stage, the SRS one without \code{prob} and the PPS one with
-it. \code{varw_1} scales the variance of SSU totals within each PSU by the
-inverse draw probability \eqn{1/p_i}, which is \eqn{M} without \code{prob}, and \code{varw_2} aggregates the within-SSU ultimate-unit
-variances. The returned PSU homogeneity compares the between-PSU component
-with the element-level variance aggregated within PSUs. The SSU
-homogeneity is \code{varw_1 / (varw_1 + varw_2)}. This distinction is why
-the first \code{icc} is not generally \code{varb / sum(c(varb, varw))} for a
-three-stage result.
+For three stages, \code{between_relvar} uses the between-PSU expression of
+the first stage, the SRS one without \code{prob} and the PPS one with it.
+\code{within_relvar_1} multiplies the variance of the SSU totals within each
+PSU by the inverse draw probability \eqn{1/p_i}, which is \eqn{M}
+without \code{prob}, and \code{within_relvar_2} aggregates the within-SSU variances
+of the ultimate units. The PSU homogeneity compares the between-PSU
+component with the element variance aggregated within PSUs. The SSU
+homogeneity is \code{within_relvar_1 / (within_relvar_1 + within_relvar_2)}.
+For this reason, the first \code{icc} of a three-stage result is not in
+general \code{between_relvar / sum(c(between_relvar, within_relvar))}.
 
-The two \code{var_ratio} values are estimated from their own stage
-decompositions, and \code{var_ratio_2} depends on how SSUs are drawn. By
-default SSUs are taken by simple random sampling within each PSU and
+The two \code{var_ratio} values are estimated from separate stage
+decompositions, and \code{var_ratio_2} depends on the selection of SSUs. By
+default, SSUs are selected by simple random sampling within each PSU and
 their totals are expanded by the number of SSUs. When SSU sizes vary,
 those totals vary with size as well as with content, so \code{var_ratio_2}
-rises above the \code{var_ratio_1 * (1 - icc_1)} that planning functions
-derive when it is not supplied, and the more so the smaller the unit
-relvariance. A second-stage \code{prob}
-(one-draw probabilities of the SSUs within their PSU, usually their size
-share) describes selection proportional to size instead. The size effect
-then cancels, and \code{var_ratio_2} comes close to the derived value.
-Use the \code{prob} that matches the design being planned. Passing a
-\code{svyplan_varcomp} to a planning function uses the estimated pair as
-given.
+exceeds the \code{var_ratio_1 * (1 - icc_1)} that the planning functions
+derive when it is not given, and more so at a smaller unit relvariance.
+A second-stage \code{prob} (one-draw probabilities of the SSUs within their
+PSU, usually their size share) describes selection proportional to size
+instead. The size effect then cancels, and \code{var_ratio_2} is close to the
+derived value. The \code{prob} is that of the design being planned. A
+planning function given a \code{svyplan_varcomp} uses the estimated pair.
 
-When weights are supplied, \eqn{N_i}, totals, means, and variances in these
-expressions are their weighted estimates. The code subtracts the stated
-SRS-without-replacement estimation variance of estimated cluster totals and
-truncates negative corrected components to zero. These corrections are
-planning approximations, not exact variance estimators for arbitrary
-informative multistage samples.
+With weights, \eqn{N_i}, the totals, means and variances in these
+expressions are their weighted estimates. The estimation variance of the
+estimated cluster totals under SRS without replacement is subtracted,
+and negative components are set to zero. These corrections are planning
+approximations, not exact variance estimators for any informative
+multistage sample.
 
-On a complete frame a cluster holding a single unit has no
-within-cluster spread, so its variance is 0. In a weighted sample the
-same holds for a cluster whose weights sum to 1, which the sample
-observes in full. Any other cluster with one sampled observation says
-nothing about that spread, so it takes the mean variance of the clusters
-that have one.
+On a complete frame, a cluster of a single unit has no within-cluster
+spread, so its variance is 0. In a weighted sample, the same applies to
+a cluster whose weights sum to 1, which the sample observes in full.
+Another cluster with one sampled observation gives no information on
+that spread, and its variance is the mean variance of the clusters that
+have one.
 
-With \code{strata}, components are estimated separately within each
-stratum and returned as a per-stratum table in \verb{$strata} (also via
-\code{as.data.frame()}). The pooled fields (\code{varb}, \code{icc}, ...) are not
-filled. The table's columns (\code{sd}, \code{mean}, \code{icc_1}, \code{var_ratio_1})
-match the \code{\link[=n_alloc]{n_alloc()}} frame contract, so after adding stratum \code{N}
-it feeds a stratified two-stage allocation directly. On a sample, \code{mean}
-is the weighted stratum mean and \code{sd} is set so that \code{sd^2 / mean^2}
-equals the stratum's \code{unit_relvar}. When \code{prob} is
-combined with \code{strata}, supply one value per observation, summing
+With \code{strata}, the components are estimated within each stratum and
+returned as a table by stratum in \verb{$strata}, also given by
+\code{as.data.frame()}. The overall fields (\code{between_relvar}, \code{icc}, ...) are
+not filled. The columns of the table (\code{sd}, \code{mean}, \code{icc_1},
+\code{var_ratio_1}) are those of the \code{frame} of \code{\link[=n_alloc]{n_alloc()}}, so with a
+stratum \code{N} added, the table is a frame for a stratified two-stage
+allocation. On a sample, \code{mean} is the weighted mean of the stratum, and
+\code{sd} is such that \code{sd^2 / mean^2} equals the \code{unit_relvar} of the
+stratum. With \code{strata}, \code{prob} has one value per observation and sums
 to 1 within each stratum.
 }
 
 \subsection{Components from a sample}{
 
-The formula and vector interfaces compute frame components: \code{data}
-is treated as a complete population. To estimate components from a
-sample instead, supply \code{weights} (formula and vector interfaces) or
-use the survey.design method. Weights are treated as inverse
-inclusion probabilities. Cluster sizes and totals are estimated by
-summed weights, and the estimation variance of the weighted cluster
-totals is subtracted from the between-stage variance terms, so
-unequal-probability samples from a previous round give approximately
-design-unbiased components. Supplied weights, unit ones included, mark
-the PSUs as a sample. With \code{prob} the components are then the
-Hansen-Hurwitz estimates described with \code{prob} above. The weight
-\emph{scale} matters. Within each cluster the summed
-weights should estimate the cluster population size, since the
-implied sampling fraction drives the correction. For a multistage
-sample this means the \emph{within-cluster} weights (the product of the
-stage-2 and later weights), not the full design weight, whose
-stage-1 factor would overstate every cluster size. The correction
-assumes noninformative (SRS-like) subsampling within clusters.
-Informative within-cluster sampling remains approximate. In the
-3-stage weighted case the between-PSU correction removes the
-element-stage noise of the PSU totals, and the SSU-stage noise too when
-the stage-2 and stage-3 weights come as two columns. The SSU-stage term
-is \eqn{M_i^2 (1 - m_i / M_i) S_{T,i}^2 / m_i}{M_i^2 (1 - m_i/M_i)
+The formula and vector interfaces compute frame components, and \code{data}
+is the complete population. For a sample, \code{weights} is given (formula
+and vector interfaces), or the survey design method is used. Weights are
+inverse inclusion probabilities. Cluster sizes and totals are estimated
+by summed weights, and the estimation variance of the weighted cluster
+totals is subtracted from the between-stage terms, so unequal-probability
+samples from a previous round give approximately design-unbiased
+components. Weights, unit weights included, mark the PSUs as a sample.
+With \code{prob}, the components are then the Hansen-Hurwitz estimates
+described above. The \emph{scale} of the weights matters. Within each
+cluster the summed weights estimate the cluster population size, since
+the sampling fraction they imply determines the correction. For a
+multistage sample, these are the \emph{within-cluster} weights (the product
+of the stage-2 and later weights), not the full design weight, whose
+stage-1 factor overstates every cluster size. The correction assumes
+noninformative (SRS-like) subsampling within clusters, and is
+approximate for informative subsampling. In the three-stage weighted
+case, the between-PSU correction removes the element-stage noise of the
+PSU totals, and also the SSU-stage noise when the stage-2 and stage-3
+weights are two columns. The SSU-stage term is
+\eqn{M_i^2 (1 - m_i / M_i) S_{T,i}^2 / m_i}{M_i^2 (1 - m_i/M_i)
 S2_T,i / m_i}, with \eqn{M_i}{M_i} the summed stage-2 weight. One
-within-cluster column cannot separate the two stages, so that term stays
-in the between-PSU component, and when few SSUs are sampled per PSU the
-component (and \code{icc_1}) is conservative: biased upward, never downward.
+within-cluster column does not separate the two stages, so that term
+stays in the between-PSU component, and with few SSUs sampled per PSU
+the component (and \code{icc_1}) is conservative, biased upward and never
+downward.
 
-The element-stage noise in a 3-stage sample depends on the share of
-each SSU's elements that was sampled, \eqn{f_3 = n_{ij} / N_{ij}}{f3 =
-n_ij / N_ij}. Only the stage-3 weight sums to \eqn{N_{ij}}{N_ij}, so a
-single within-cluster weight column reads the fraction as
-\eqn{f_2 f_3}{f2 * f3} and removes too much noise from the SSU totals,
-which understates \code{varw_1} and \code{icc_2}. The difference is small when
-\eqn{f_3}{f3} is small, the usual case of a few households listed from
-many. When it is not, or when few SSUs are taken per PSU, pass the
-stage-2 and stage-3 weights as two columns. At \eqn{f_2 = 0.2}{f2 =
-0.2} and \eqn{f_3 = 0.5}{f3 = 0.5} one column understates \code{varw_1} by
-about a fifth.
+The element-stage noise in a three-stage sample depends on the sampled
+share of the elements of each SSU, \eqn{f_3 = n_{ij} / N_{ij}}{f3 =
+n_ij / N_ij}. Only the stage-3 weight sums to \eqn{N_{ij}}{N_ij}, so with
+a single within-cluster weight column the fraction is
+\eqn{f_2 f_3}{f2 * f3}, too much noise is removed from the SSU totals,
+and \code{within_relvar_1} and \code{icc_2} are understated. The difference is
+small when \eqn{f_3}{f3} is small, the usual case of a few households
+listed from many. Otherwise, or with few SSUs per PSU, the stage-2 and
+stage-3 weights are given as two columns.
 
-A sample passed without \code{weights} is read as the frame, and that
-overstates \code{icc}. Each sampled PSU's mean carries the noise of its own
-subsample, about \eqn{(1 - f_2) S_w^2 / m}{(1 - f2) S_w^2 / m} for a take of
-\eqn{m} from a PSU with within-PSU variance \eqn{S_w^2}, and the
-between-PSU component absorbs it, so planning with it counts the
-within-PSU variance twice. The \code{weights} correction is what removes that
-term. Neither path estimates the sampling variance of the sample's own
-estimate, whose estimator combines the two components differently.
+A sample without \code{weights} is treated as the frame, which overstates
+\code{icc}. The mean of each sampled PSU includes the noise of its
+subsample, about \eqn{(1 - f_2) S_w^2 / m}{(1 - f2) S_w^2 / m} for a
+take of \eqn{m} from a PSU with within-PSU variance \eqn{S_w^2}. The
+between-PSU component includes this noise, so a plan from it counts the
+within-PSU variance twice. The \code{weights} correction removes that term.
+Neither computation estimates the sampling variance of the estimate of
+the sample, whose estimator combines the two components differently.
 
-From a sample each component's moment estimate is unbiased, but \code{icc}
-and the relvariances are ratios of such estimates and carry a bias that
-falls quickly with the number of PSUs.
+From a sample, the moment estimate of each component is unbiased, but
+\code{icc} and the relvariances are ratios of such estimates, with a bias
+that decreases quickly with the number of PSUs.
 }
 
 \subsection{When a sample does not identify a between component}{
 
-A between component from a sample is the spread of the totals, less the
-part that subsampling inside them contributes, and it is floored at
-zero so that \code{icc} stays in \eqn{[0, 1]}. No nonnegative estimator is
-unbiased for a component that can be zero. The floor therefore biases
-the component upward on average, and a single sample whose noise
-exceeds the spread gets an \code{icc} of 0, which a plan then reads as no
-clustering. The noise dominates when few units are drawn per cluster and
-most of the variance lies below the stage.
+A between component from a sample is the spread of the totals minus the
+part due to subsampling within them, set to zero when negative so that
+\code{icc} stays in \eqn{[0, 1]}. No nonnegative estimator is unbiased for a
+component that can be zero. The floor therefore biases the component
+upward on average, and a sample whose noise exceeds the spread has an
+\code{icc} of 0, which a plan then treats as no clustering. The noise
+dominates when few units are drawn per cluster and most of the variance
+is below the stage.
 
-\verb{$diagnostics} keeps, for each between stage, the unfloored relvariance
-and the noise share of the spread. The stage is identified when the
-spread exceeds the noise at the 5\% level, read as an F ratio with one
-degree of freedom fewer than the clusters for the spread and the
+\verb{$diagnostics} gives, for each between stage, the relvariance before
+the floor and the noise share of the spread. The stage is identified
+when the spread exceeds the noise at the 5\% level, by an F ratio with
+one degree of freedom fewer than the clusters for the spread and the
 within-cluster degrees of freedom of the noise. The share at that limit
-is \code{threshold}, and a share above it warns. The F reading holds when the
-clusters have similar within-cluster variances and counts. When a few
-clusters carry most of the within variance, the noise is not F
-distributed, a zero component passes the test more often than 5\% of the
-time, and the diagnostic is a screening rule. More units per cluster, a
-frame, or the \code{icc} backed out of a published design effect through
-\code{varcomp(deff = , take = )} identify the stage.
+is \code{threshold}, and a share above it gives a warning. The F distribution
+applies when the clusters have similar within-cluster variances and
+counts. When a few clusters contain most of the within variance, the
+noise is not F distributed, a zero component passes the test more often
+than 5\% of the time, and the diagnostic is a screening rule. More units
+per cluster, a frame, or the \code{icc} derived from a published design
+effect by \code{varcomp(deff = , take = )} identify the stage.
 }
 
-\subsection{What a survey.design can supply on its own}{
+\subsection{Weights from a survey design}{
 
-The \code{survey.design} method needs those same within-cluster weights, and
-whether it can recover them depends on how the design was built rather
-than on how deep its \code{ids} goes. A design built with per-stage
-probabilities, \code{svydesign(ids = ~psu, probs = ~p1 + p2)}, keeps the
-stages apart, and the columns after the first multiply to exactly the
-weight required. At three stages, \code{ids = ~psu + ssu}, a third
-probability column is the element stage and supplies the stage-3 weight
-on its own. Without one, every element of a sampled SSU is taken, so the
-SSU totals carry no element-stage noise. A design built with \verb{weights=} stores one combined
-weight per element however many stages \code{ids} names, and the stage-1
-factor cannot be divided back out of it.
+The survey design method requires the same within-cluster weights.
+Whether it recovers them depends on how the design was built, not on
+the number of \code{ids} columns. A design built with probabilities by stage,
+\code{svydesign(ids = ~psu, probs = ~p1 + p2)}, separates the stages, and the
+product of the columns after the first is the weight required. At three
+stages, \code{ids = ~psu + ssu}, a third probability column is the element
+stage and gives the stage-3 weight. Without it, every element of a
+sampled SSU is selected, so the SSU totals have no element-stage noise.
+A design built with \verb{weights =} stores one combined weight per element,
+regardless of the number of stages in \code{ids}, and the stage-1 factor cannot
+be separated from it.
 
-The stage count comes from the same information. When the last \code{ids}
-column has one row per value and the design stores as many probability
-columns as \code{ids} columns, no draw sits below that ID, so it names the
-elements and the design has one stage fewer than its \code{ids}. A further
-probability column records a draw inside that unit and keeps it a stage.
-Two \code{weights} columns, the stage-2 and stage-3 conditional weights,
-declare the second of two \code{ids} columns an SSU in the same way, unit
-columns included. One combined design weight says neither, so the last
-ID is then read as a stage and a warning names the ambiguity.
+The number of stages comes from the same information. When the last
+\code{ids} column has one row per value and the design stores as many
+probability columns as \code{ids} columns, no draw is below that ID, so it
+identifies the elements and the design has one stage fewer than its
+\code{ids}. A further probability column records a draw within that unit and
+keeps it a stage. Two \code{weights} columns, the stage-2 and stage-3
+conditional weights, make the second of two \code{ids} columns an SSU in the
+same way, unit columns included. One combined design weight identifies
+neither, so the last ID is then a stage, with a warning.
 
-Unit weights pass straight through, since they hold no within-PSU factor
-to divide out. The PSUs are still read as a sample, and only a census
-\code{fpc} gives the frame formula. Any other
-single-column weight is refused rather than guessed at, because a design
-declared as \code{ids = ~psu} carrying a full design weight is equally
-consistent with a census inside each selected cluster and with a
-two-stage design that folded its second stage into the weight, and those
-give materially different components. Supply the conditional weights
-through \verb{weights=} in that case, as a one-sided formula naming a design
-variable or as a numeric vector.
+Unit weights are used as given, because they contain no within-PSU
+factor. The PSUs are still a sample, and only a census \code{fpc} gives the
+frame formula. Any other single-column weight is an error, because a
+design declared as \code{ids = ~psu} with a full design weight is consistent
+both with a census within each selected cluster and with a two-stage
+design whose second stage is in the weight, and the two give different
+components. The conditional weights are then given in \verb{weights =}, as a
+one-sided formula of a design variable or as a numeric vector.
 }
 
 \subsection{From a published design effect}{
 
-The most widely available source of an \code{icc} is a previous round's
-report, which publishes a design effect and an average cluster take
-rather than the microdata the other interfaces need. Leaving \code{x} unset
-inverts the two-stage clustering identity used by \code{\link[=design_effect]{design_effect()}},
+A report of a previous round usually publishes a design effect and an
+average take per cluster, not the microdata of the other interfaces.
+Without \code{x}, \code{varcomp()} inverts the two-stage identity of
+\code{\link[=design_effect]{design_effect()}},
 \deqn{D = k(1 + \delta(b - 1)) \quad\Longrightarrow\quad
       \delta = (D/k - 1)/(b - 1),}{D = k(1 + delta(b - 1)) => delta = (D/k - 1)/(b - 1),}
-and returns the \code{icc} in a \code{svyplan_varcomp} the cluster functions
-accept:
+and returns the \code{icc} in a \code{svyplan_varcomp}, which the cluster
+functions accept:
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{vc <- varcomp(deff = 1.8, take = 20)
 n_cluster(stage_cost = c(500, 50), icc = vc, budget = 1e5)
 }\if{html}{\out{</div>}}
 
-A scalar design effect fixes one product and nothing more, so \code{varb},
-\code{varw} and \code{unit_relvar} come back \code{NA_real_}, not being identified.
-Functions that need the unit relvariance, such as \code{\link[=n_cluster]{n_cluster()}} with a
-\code{cv} target, say so and ask for it directly.
-Inverting a published design effect can return an \code{icc} outside
-\eqn{[0, 1]}. The value is retained with a warning, but the cluster-planning
-functions do not accept it.
+A scalar design effect fixes one product only, so \code{between_relvar},
+\code{within_relvar} and \code{unit_relvar} are \code{NA_real_}, as they are not
+identified. With a \code{cv} target, \code{\link[=n_cluster]{n_cluster()}} then requires
+\code{unit_relvar} as an argument. The inversion of a published design effect can give an \code{icc}
+outside \eqn{[0, 1]}. The value is returned with a warning, and it is an
+error in the cluster-planning functions.
 
 Where the report gives a standard error instead of a design effect,
-\code{se} with the quantity it refers to forms the design effect against the
+\code{se} with the quantity it refers to gives the design effect against the
 simple random sample of the same size, \eqn{D = s^2 / (pq/n)} for a
-proportion and \eqn{D = s^2 / (S^2/n)} for a mean. For a proportion
+proportion and \eqn{D = s^2 / (S^2/n)} for a mean. For a proportion,
 \code{unit_relvar} is then \eqn{(1 - p) / p}{(1 - p) / p}.
 }
 
@@ -477,26 +474,24 @@ sampled units per PSU,
 \deqn{b^* = \sum_i b_i^2 / \sum_i b_i = \bar b (1 + cv_b^2),}{b^* = sum_i b_i^2 / sum_i b_i = bbar (1 + cv_b^2),}
 with \eqn{cv_b} the population coefficient of variation of the realized
 takes. A \emph{planned} take is a constant, so \eqn{cv_b = 0} and
-\eqn{b^* = b}, so the forward direction in \code{\link[=design_effect]{design_effect()}} never meets
-the distinction. A \emph{published} design effect was achieved with takes
-that varied, and since \eqn{\delta} moves inversely with \eqn{b - 1},
-using the nominal take overstates a positive \eqn{\delta} by roughly
-the same relative amount that \eqn{b^*} exceeds the nominal figure,
-about 9 percent at a 30 percent coefficient of variation (0.0421 against
-0.0385 at a design effect of 1.8 and a take of 20). Report tables carry the nominal
-figure, which is the one a reader reaches for, so supply the realized
-takes or their coefficient of variation where they are known:
+\eqn{b^* = b}, and the distinction does not arise in \code{\link[=design_effect]{design_effect()}}.
+A \emph{published} design effect comes from takes that varied, and since
+\eqn{\delta} varies inversely with \eqn{b - 1}, the nominal take
+overstates a positive \eqn{\delta} by about the relative amount by which
+\eqn{b^*} exceeds the nominal take, about 9 percent at a coefficient of
+variation of 30 percent. Report tables give the nominal take. The
+realized takes, or their coefficient of variation, are given where they
+are known:
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{varcomp(deff = 1.8, take = 20)                  # constant take
 varcomp(deff = 1.8, take = takes)               # realized takes
 varcomp(deff = 1.8, take = 20, cv_take = 0.3)   # summary form
 }\if{html}{\out{</div>}}
 
-The take is stored in \verb{$params} as provenance, since the same \code{icc}
-means different things at a take of 12 and of 30, and
-\code{\link[=design_effect]{design_effect()}} does not read it back. The reason to back an \code{icc}
-out at all is to re-plan at a different take, and defaulting to the old
-one would return the old design's number.
+The take is stored in \verb{$params} as a record of the source, because the
+same \code{icc} has different meanings at a take of 12 and of 30.
+\code{\link[=design_effect]{design_effect()}} does not read it, because the \code{icc} is derived to plan
+at a different take.
 }
 
 \subsection{A published DEFT and its weighting loss}{
@@ -504,42 +499,41 @@ one would return the old design's number.
 \code{deff} is a ratio of variances. Some survey programs publish DEFT, the
 ratio of standard errors, which is its square root. The DHS
 sampling-error appendix lists it under the heading "Design effect
-(DEFT)", so square the published value before passing it. MICS tables
-give both columns.
+(DEFT)", so the published value is squared before it is given as
+\code{deff}. MICS tables give both columns.
 
-A published design effect also carries the weighting loss of the survey
-that produced it, which the identity above attributes to \eqn{\delta}.
-With that survey's final weights \code{w}, Kish's factor from
-\code{\link[=design_effect]{design_effect()}} divides it out:
+A published design effect also includes the weighting loss of the
+survey, which the identity above attributes to \eqn{\delta}. With the
+final weights \code{w} of that survey, the Kish factor of \code{\link[=design_effect]{design_effect()}}
+divides it out:
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{kish <- design_effect(weights = w)
 vc <- varcomp(deff = deft^2 / kish, take = b)
 }\if{html}{\out{</div>}}
 
-This is the decomposition Kalton, Brick and L\enc{ê}{e} (2005) use to
-carry a design effect from one survey to the planning of another, with
-the new design's weighting factor multiplied back in. Gabler, Haeder and
-Lahiri (1999) justify the product of the two factors under a model, as a
-conservative value for the design effect. The division assumes the
-weights are unrelated to the outcome, as Kish's decomposition does.
-Passing the factor as \code{var_ratio} returns the same \code{icc}, but the factor
-then stays in the result and multiplies every design effect formed from
-it.
+This is the decomposition that Kalton, Brick and L\enc{ê}{e} (2005) use
+to transfer a design effect from one survey to the planning of another,
+with the weighting factor of the new design multiplied in again. Gabler,
+Haeder and Lahiri (1999) justify the product of the two factors under a
+model, as a conservative value of the design effect. The division
+assumes that the weights are unrelated to the outcome, as the Kish
+decomposition does. The factor given as \code{var_ratio} returns the same
+\code{icc}, but the factor then remains in the result and multiplies every
+design effect formed from it.
 
-Whether to divide depends on how the new plan is built. \code{\link[=n_alloc]{n_alloc()}} over
-the strata forms the variance of a disproportionate allocation from the
+The division depends on how the new plan is built. \code{\link[=n_alloc]{n_alloc()}} over the
+strata forms the variance of a disproportionate allocation from the
 allocation itself, so the old factor is divided out, or it would count
-twice. A scalar \code{deff} in \code{\link[=n_prop]{n_prop()}} or \code{\link[=n_mean]{n_mean()}} carries no allocation.
-For a new design as disproportionate as the old one, multiply its
-expected weighting factor back in,
-\code{deff = design_effect(vc, take = b_new) * kish_new}, or the sample
-comes out too small. Weight variation within strata, from nonresponse
-adjustment for instance, recurs in the new survey and \code{\link[=n_alloc]{n_alloc()}} does
-not model it. A \code{deff} column in its \code{frame} can carry it.
+twice. A scalar \code{deff} in \code{\link[=n_prop]{n_prop()}} or \code{\link[=n_mean]{n_mean()}} contains no
+allocation. For a new design as disproportionate as the old one, its
+expected weighting factor is multiplied in again,
+\code{deff = design_effect(vc, take = b_new) * kish_new}, otherwise the sample
+is too small. Weight variation within strata, from a nonresponse
+adjustment for instance, recurs in the new survey, and \code{\link[=n_alloc]{n_alloc()}} does
+not model it. A \code{deff} column in its \code{frame} represents it.
 
-A published standard error carries the same loss. To remove it, form the
-design effect and divide, \code{deff = se^2 / (p * (1 - p) / n) / kish},
-rather than passing \code{se}.
+A published standard error includes the same loss. It is removed by
+the division of the design effect, \code{deff = se^2 / (p * (1 - p) / n) / kish}, instead of \code{se}.
 }
 
 \subsection{icc and the intraclass correlation}{
@@ -547,25 +541,25 @@ rather than passing \code{se}.
 For two-stage designs, \code{icc} is the measure of homogeneity
 \eqn{\delta = V_b / (V_b + V_w)}{icc = Vb / (Vb + Vw)}, written
 \eqn{\delta} in Valliant, Dever, and Kreuter (2018, Ch. 9). It is related
-to conventional intraclass correlation measures, including Kish's rate of
-homogeneity (\emph{roh}), but is not generally numerically identical to
-them. When using an ICC from another source, check its definition and the
-associated design-effect formula. Here the two-stage approximation is
-\eqn{k[1 + (b - 1)\delta]}, with \code{var_ratio} supplying \eqn{k}.
+to the usual intraclass correlation measures, including the rate of
+homogeneity of Kish (\emph{roh}), but is not in general equal to them.
+An ICC from another source can follow another definition and another
+design-effect formula. Here the two-stage approximation is
+\eqn{k[1 + (b - 1)\delta]}, with \code{var_ratio} for \eqn{k}.
 
 \code{icc} is the between-PSU share of the two components, so it is never
 negative. The intraclass correlation of single-stage cluster sampling,
 the average correlation between units of the same cluster, can be
 negative, and a cluster sample is then more efficient than a simple
-random sample of the same size. In this parameterization that case shows
-as a small positive \code{icc}, not a negative one. Under the stage-by-stage
-correction (\code{fpc = "stage"} in \code{\link[=n_cluster]{n_cluster()}}), a design whose
-\code{icc <= 1 / (M + 1)}, for \code{M} units per PSU, is most efficient taking
+random sample of the same size. In this parameterization that case
+appears as a small positive \code{icc}, not a negative one. Under the
+stage-by-stage correction (\code{fpc = "stage"} in \code{\link[=n_cluster]{n_cluster()}}), a design
+with \code{icc <= 1 / (M + 1)}, for \code{M} units per PSU, is most efficient with
 whole PSUs. For PSUs of equal size drawn by simple random sampling, and
-frame components, whole PSUs beat a simple random sample of the same size
-exactly when \code{icc < 1 / (M + 1)}. A negative correlation
-published elsewhere therefore cannot be passed as \code{icc}. Estimate the
-components from the frame instead.
+frame components, whole PSUs are more efficient than a simple random
+sample of the same size exactly when \code{icc < 1 / (M + 1)}. A negative
+correlation published elsewhere is therefore not a valid \code{icc}, and the
+components are estimated from the frame instead.
 }
 }
 \section{Methods (by class)}{
@@ -573,13 +567,12 @@ components from the frame instead.
 \item \code{varcomp(formula)}: Method for formula interface.
 
 \item \code{varcomp(default)}: Default method for numeric vectors, and for the
-back-out from a published design effect (leave \code{x} unset).
+\code{icc} derived from a published design effect (without \code{x}).
 
-\item \code{varcomp(survey.design)}: Method for survey design objects. Pass a one-sided
-formula (e.g., \code{~y}) to specify the outcome variable. Cluster
-structure, first-stage strata, and within-cluster weights are
-extracted from the design. \code{strata} and \code{weights} override what is
-extracted.
+\item \code{varcomp(survey.design)}: Method for survey design objects, with the outcome
+variable as a one-sided formula (for example \code{~y}). The clusters, the
+first-stage strata and the within-cluster weights are taken from the
+design, and \code{strata} and \code{weights} replace them.
 
 }}
 \examples{
@@ -593,14 +586,14 @@ vc2 <- varcomp(income ~ district, data = frame2)
 vc2
 as.data.frame(vc2)
 
-# Feed into n_cluster
+# The components as icc of n_cluster()
 n_cluster(stage_cost = c(500, 50), icc = vc2, budget = 100000)
 
 # Estimate components from a two-stage PPS sample: 8 districts drawn
 # with replacement in proportion to a size measure, 4 of 10 units taken
-# in each draw. Each draw is its own PSU, so a district drawn twice
-# enters twice. The weights sum to each district's population, and the
-# one-draw probabilities are renormalized over the draws
+# in each draw. Each draw is a separate PSU, so a district drawn twice
+# enters twice. The weights sum to the population of each district, and
+# the one-draw probabilities are renormalized over the draws
 pp_all <- (1:20) / sum(1:20)
 draws <- sample(20, 8, replace = TRUE, prob = pp_all)
 samp <- do.call(rbind, lapply(seq_along(draws), function(j) {
@@ -633,7 +626,7 @@ vc3
 # A 3-stage sample: 2 of 5 villages per district, 2 of 4 units per
 # village. Half of each village is sampled, so the stage-2 and stage-3
 # weights go in as two columns. Six districts of two villages do not
-# identify the district component, and the warning says so
+# identify the district component, with a warning
 villages <- unlist(lapply(split(unique(frame3$village),
                                 rep(1:20, each = 5))[1:6],
                           sample, size = 2))
@@ -649,8 +642,8 @@ frame3$pp <- rep(1 / 20, 400)
 vc3_pps <- varcomp(income ~ district/village, data = frame3, prob = ~pp)
 
 # Villages of unequal size. Drawn by SRS, their totals vary with size
-# and var_ratio_2 is large. Drawn proportional to size (each
-# village's share of its district), it is close to the derived value.
+# and var_ratio_2 is large. Drawn proportional to size (the share of
+# each village in its district), it is close to the derived value.
 set.seed(42)
 sizes <- rpois(100, 8) + 2
 frame4 <- data.frame(
@@ -673,11 +666,11 @@ vc4$var_ratio[[1]] * (1 - vc4$icc[[1]])
 varcomp(frame3$income,
         stage_id = list(frame3$district, frame3$village))
 
-# Back an icc out of a previous round's published design effect
+# icc derived from the published design effect of a previous round
 vc <- varcomp(deff = 1.8, take = 20)
 vc
 
-# Re-plan at a different take: the reason to back the icc out
+# Plan at a different take
 design_effect(vc, take = 12)
 
 # Realized takes varied around a nominal 20
@@ -696,7 +689,7 @@ kish <- design_effect(weights = w_old)
 vc_dhs <- varcomp(deff = deft^2 / kish, take = 12.3)
 vc_dhs
 
-# A scalar deff for an equally disproportionate design puts it back
+# The factor multiplied in again for an equally disproportionate design
 n_prop(p = 0.28, cv = 0.05,
        deff = design_effect(vc_dhs, take = 15) * kish)
 
@@ -718,8 +711,8 @@ justification of Kish's formula for design effects for weighting and
 clustering. \emph{Survey Methodology}, 25(1), 105--106.
 }
 \seealso{
-\code{\link[=n_cluster]{n_cluster()}} which accepts a \code{svyplan_varcomp} as \code{icc},
-\code{\link[=design_effect]{design_effect()}} for the forward identity the back-out inverts.
+\code{\link[=n_cluster]{n_cluster()}}, which accepts a \code{svyplan_varcomp} as \code{icc}, and
+\code{\link[=design_effect]{design_effect()}} for the identity that the derivation inverts.
 
 Other cluster design functions:
 \code{\link[=n_cluster]{n_cluster()}},

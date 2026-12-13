@@ -1,54 +1,86 @@
 #' Precision of a stratified allocation
 #'
-#' Compute the expected sampling precision of a stratum allocation over the
-#' whole population and by domain. This is the inverse of [n_alloc()].
+#' Computes the expected precision of given stratum sample sizes, for the
+#' whole population and for each domain. [n_alloc()] computes the
+#' allocation for a target.
 #'
-#' @param frame For the default method, a stratum-level data frame as in
-#'   [n_alloc()]. For `svyplan_alloc` objects, a result from [n_alloc()].
-#'   Assess a joint allocation from [n_alloc_joint()] with [prec_alloc_joint()].
-#' @param n Numeric vector of stratum sample sizes counting issued units,
-#'   in frame row order or named by `frame$stratum` (every stratum once).
-#'   No entry may exceed its stratum's `N`, or, when
-#'   the frame gives `N_1`, `N_1` times the product of the stratum's takes.
-#'   This holds whatever `fpc` is.
-#' @param ... Additional arguments passed to methods. Unused arguments are
-#'   rejected.
-#' @param domains Optional character vector of domain column names in `frame`.
-#' @param alpha Significance level, default `0.05`.
-#' @param deff Design effect multiplier (`> 0`), scalar or length `nrow(frame)`.
-#' @param resp_rate Expected response rate among eligible units in `(0, 1]`.
-#' @param eligibility_rate Share of issued units in scope in `(0, 1]`.
-#' @param eligible_per_unit Eligible units per sampled unit (`> 0`). These
-#'   four combine with frame columns of the same name as in [n_alloc()].
-#' @param df Optional degrees of freedom for interval quantiles.
-#' @param unit_cost Optional scalar or length-`nrow(frame)` per-unit cost.
-#' @param min_n_stratum,max_n_stratum Optional bounds on issued units per
-#'   stratum, in the forms [n_alloc()] accepts. Ceilings apply to element
-#'   frames only.
-#' @param fpc Finite population correction (`"unit"`, `"stage"`, or `"none"`).
-#' @param plan Optional [svyplan()] object providing design defaults.
+#' @param frame For the default method, a data frame with one row per
+#'   stratum, as in [n_alloc()]. For the `svyplan_alloc` method, a result
+#'   from [n_alloc()]. A joint allocation from [n_alloc_joint()] is assessed
+#'   by [prec_alloc_joint()].
+#' @param n Numeric vector of stratum sample sizes in issued units, in the
+#'   row order of `frame` or named by `frame$stratum` with every stratum
+#'   once. Under every `fpc`, an entry must not exceed the `N` of its
+#'   stratum or, when the frame gives `N_1`, `N_1` times the product of the
+#'   takes of the stratum.
+#' @param ... Arguments passed to methods. An unused argument is an error.
+#' @param domains Character vector of columns of `frame` that define
+#'   domains, or `NULL` (default).
+#' @param alpha Significance level, default 0.05.
+#' @param deff Design effect, a positive number, one value or one per row
+#'   of `frame`.
+#' @param resp_rate Expected response rate among eligible units, in
+#'   (0, 1\].
+#' @param eligibility_rate Proportion of issued units in scope, in (0, 1\].
+#' @param eligible_per_unit Average number of eligible units per sampled
+#'   unit, a positive number. These four arguments combine with the columns
+#'   of `frame` of the same name as in [n_alloc()].
+#' @param df Degrees of freedom of the interval quantile, or `NULL`
+#'   (default) for the normal quantile.
+#' @param unit_cost Cost per sampled unit, a scalar or one value per row of
+#'   `frame`.
+#' @param min_n_stratum,max_n_stratum Bounds on the issued units of each
+#'   stratum, in the forms of [n_alloc()]. Ceilings apply to element frames
+#'   only.
+#' @param fpc Finite population correction, `"unit"` (default), `"stage"`
+#'   or `"none"`, as in [n_alloc()].
+#' @param plan Optional [svyplan()] profile with design defaults.
 #'
-#' @return A `svyplan_prec` object with `type = "alloc"`, overall `se`, `moe`,
-#'   `cv`, and `rmoe`, stratum table `$detail`, and optional `$domains`.
+#' @return A `svyplan_prec` object with `type = "alloc"`, the precision of
+#'   the whole population `se`, `moe`, `cv` and `rmoe`, the stratum table
+#'   `$detail` with the columns of [n_alloc()], and `$domains` when
+#'   `domains` is set.
 #'
 #' @details
-#' Passing a fitted allocation assesses its continuous counts and takes by
-#' default. For a clustered field design, supply `n = fit$detail$n_int`
-#' and any changed whole takes as named `take_2`, ..., `take_S` arguments
-#' in `...`. The whole take columns are `take_2_int`, ..., `take_S_int`.
-#' When a stratum bound is set, by argument or by a `min_n_stratum`,
-#' `max_n_stratum`, `max_weight`, `min_weight` or `take_all` column, `detail$.within_bounds`
-#' reports whether each count lies within it, `.bound_source` names the bound
-#' a count misses, and the precision uses the
-#' supplied counts and the population sizes either way. A bound that no count
-#' could satisfy, such as a floor above the stratum population, is refused as
-#' in [n_alloc()]. On a frame with `n_step`, `n_int` follows the steps when
-#' they reach the rounded total of the counts, and is the plain rounding of
-#' the counts otherwise.
+#' Let \eqn{N_h} be the size of stratum \eqn{h}, \eqn{S_h} its standard
+#' deviation, \eqn{\mu_h} its mean, \eqn{d_h} its design effect, \eqn{r_h}
+#' its response rate, \eqn{e_h} its product
+#' `eligibility_rate * eligible_per_unit`,
+#' \eqn{\lambda_h = r_h e_h}{lambda_h = r_h e_h} and
+#' \eqn{W_h = N_h e_h / \sum_g N_g e_g}{W_h = N_h e_h / sum_g N_g e_g} its
+#' share of the eligible population. On an element frame under
+#' `fpc = "unit"`, the variance of the estimated mean is
+#'
+#' \deqn{V = \sum_h W_h^2 \frac{S_h^2 d_h}{n_h\lambda_h}\Big(1 - \frac{n_h\lambda_h}{N_h e_h}\Big),}{V = sum_h W_h^2 S_h^2 d_h / (n_h lambda_h) (1 - n_h lambda_h / (N_h e_h)),}
+#'
+#' without the last factor under `fpc = "none"`. `se` is
+#' \eqn{\sqrt V}{sqrt(V)}, and `cv` divides it by the absolute value of
+#' the population mean \eqn{\sum_h W_h \mu_h}{sum_h W_h mu_h}. On a cluster frame under
+#' `fpc = "unit"`, \eqn{S_h^2} is multiplied by the clustering component of
+#' the stratum, computed as in [design_effect()]. Under `fpc = "stage"`, the
+#' variance of each stratum has the stage form of [prec_cluster()], with a
+#' correction at every stage. The precision of a stratum in `$detail` is
+#' the precision of the mean of that stratum, without the weight
+#' \eqn{W_h}.
+#'
+#' For a fitted allocation, `prec_alloc()` assesses its continuous sizes and
+#' takes by default. The field design of a cluster frame is assessed with
+#' `n = fit$detail$n_int` and the whole takes as named arguments `take_2`,
+#' ..., `take_S`, from the columns `take_2_int`, ..., `take_S_int`.
+#'
+#' When a bound of the strata is set, by an argument or by a column
+#' `min_n_stratum`, `max_n_stratum`, `max_weight`, `min_weight` or
+#' `take_all`, `detail$.within_bounds` reports whether each size is within
+#' it, and `.bound_source` names the bound that a size does not meet. The
+#' precision uses the given sizes and the population sizes in both cases. A
+#' bound that no size can satisfy, such as a floor above the stratum
+#' population, is an error, as in [n_alloc()]. On a frame with `n_step`,
+#' `n_int` follows the steps when they reach the rounded total of the
+#' sizes, and is the rounding of the sizes otherwise.
 #'
 #' @family stratified design functions
-#' @seealso [n_alloc()] for the inverse allocator and [prec_alloc_joint()] for
-#'   joint multivariate allocation precision.
+#' @seealso [n_alloc()] for the allocation for a target, and
+#'   [prec_alloc_joint()] for a joint allocation.
 #'
 #' @examples
 #' frame <- data.frame(
@@ -172,7 +204,7 @@ prec_alloc.default <- function(
     if (any(over)) {
       stop(
         sprintf(
-          "'n' needs more PSUs than 'N_1' holds at its takes for stratum: %s",
+          "'n' requires more PSUs than 'N_1' at its takes for stratum: %s",
           paste(prep$stratum[over], collapse = ", ")
         ),
         call. = FALSE

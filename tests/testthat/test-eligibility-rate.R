@@ -330,7 +330,7 @@ test_that("eligibility_rate combines with eligible_per_unit as one yield", {
 
 ## Round trips
 
-test_that("the inverse functions carry eligibility_rate both ways", {
+test_that("the inverse functions pass eligibility_rate both ways", {
   x <- n_prop(
     p = 0.3,
     moe = 0.03,
@@ -651,7 +651,7 @@ test_that("eligibility_rate is printed and stored only when it is set", {
 
 ## Refusals
 
-test_that("eligibility_rate is refused outside (0, 1]", {
+test_that("eligibility_rate outside (0, 1] is an error", {
   for (bad in list(0, 1.2, NA_real_, "a", c(0.9, 0.8))) {
     expect_error(
       n_prop(p = 0.3, moe = 0.03, eligibility_rate = bad),

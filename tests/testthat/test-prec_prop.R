@@ -87,7 +87,7 @@ test_that("a census returns moe = 0 with one warning under every method", {
   }
 })
 
-test_that("supplied gross n above a finite N is rejected", {
+test_that("a gross n above a finite N is an error", {
   expect_error(
     prec_prop(p = 0.5, n = 120, N = 100, resp_rate = 0.8),
     "cannot draw 120 units"
@@ -171,8 +171,8 @@ test_that("a census has no proportion to solve for", {
 
 test_that("every positive cv target has a root, under every method", {
   # The sampling CV falls monotonically in p and covers (0, Inf) over (0, 1),
-  # so there is no unattainable case. The target below was previously refused
-  # because the logit-scale half-width it was read through turns back upward
+  # so there is no unattainable case. The target below was previously an
+  # error because the logit-scale half-width it was read through turns back upward
   # above about 0.999.
   r <- prec_prop(n = 50, cv = 0.02, method = "logodds")
   expect_equal(r$solved, "p")
@@ -240,8 +240,8 @@ test_that("predict on a solved result varies cv, not p", {
 ## Claims the "Choosing a method" section of ?n_prop makes
 
 # The prose there was wrong on four counts before it was measured. These pin
-# the measurements, so a change in behaviour fails a test rather than turning
-# the help page into fiction.
+# the measurements, so a change in behavior fails a test before the help page
+# states a wrong claim.
 
 prop_methods <- c("wald", "wilson", "logodds", "beta")
 
@@ -296,7 +296,7 @@ test_that("beta is the widest method over most of the range but not all", {
   expect_lte(max(grid$n[widest != "beta"]), 500)
 })
 
-test_that("only Wald leaves the parameter space and needs truncating", {
+test_that("Wald confidence limits are clipped to the parameter space", {
   grid <- expand.grid(
     p = c(0.001, 0.005, 0.01, 0.05, 0.5, 0.95, 0.99),
     n = c(20, 30, 60, 100, 500),
@@ -365,7 +365,7 @@ test_that("Wald is the only method that solves a cv target", {
   }
 })
 
-test_that("a cv no representable proportion reproduces is refused", {
+test_that("a cv that no representable proportion reproduces is an error", {
   expect_error(
     prec_prop(n = 1e6, cv = 1.3e-11),
     "the closest proportion found, 1, gives 1.49e-11"

@@ -83,8 +83,8 @@
 #' @keywords internal
 #' @noRd
 .joint_title <- function(x, assessed) {
-  strata <- length(x$params$problem$stratum_ids)
-  stages <- .bethel_plan_stages(x, x$params$problem)
+  strata <- length(.joint_problem(x)$stratum_ids)
+  stages <- .bethel_plan_stages(x, .joint_problem(x))
   parts <- c(
     "Bethel",
     if (!is.null(x$params$psu)) {

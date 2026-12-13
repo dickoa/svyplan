@@ -315,7 +315,7 @@ test_that("the cluster family's two rates act at different stages", {
   )))
 })
 
-test_that("stage columns are refused where the design has no such stage", {
+test_that("stage columns are an error where the design has no such stage", {
   # A single-stage design has no PSU or SSU stage to lose units at.
   tg2 <- data.frame(
     name = c("a", "b"),
@@ -368,7 +368,7 @@ test_that("a cluster frame's two rates act at different stages", {
   )))
 })
 
-test_that("stage resp_rate validation names the argument it rejects", {
+test_that("stage resp_rate validation names the argument in error", {
   expect_error(
     n_cluster(
       stage_cost = c(500, 50),
@@ -391,7 +391,7 @@ test_that("stage resp_rate validation names the argument it rejects", {
   )
 })
 
-test_that("a plan carries stage resp_rate to the cluster family", {
+test_that("a plan passes stage resp_rate to the cluster family", {
   plan <- svyplan(
     stage_cost = c(500, 50),
     icc = 0.05,
@@ -578,7 +578,7 @@ test_that("the stratum SD is inflated by the responding take, not the issued one
   expect_equal(res$se, equivalent$se, tolerance = 1e-12)
 })
 
-test_that("an expected take below one unit is refused as unsupported", {
+test_that("an expected take below one unit is an error", {
   err <- tryCatch(
     n_cluster(
       stage_cost = c(500, 50),
@@ -612,7 +612,7 @@ test_that("effective_n nets every stage a cluster design loses units at", {
   )
 })
 
-test_that("a plan and predict() carry every stage rate", {
+test_that("a plan and predict() pass every stage rate", {
   plan <- svyplan(
     stage_cost = c(500, 100, 50),
     icc = c(0.02, 0.05),

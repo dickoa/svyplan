@@ -29,175 +29,148 @@ n_mean(var = NULL, ...)
 \method{n_mean}{svyplan_prec}(var, ..., moe = NULL, cv = NULL, rmoe = NULL)
 }
 \arguments{
-\item{var}{For the default method: population variance \eqn{S^2}.
-Estimate from a pilot study, a previous survey, or published data
-for a similar population. When uncertain, use a conservative
-(larger) estimate to avoid under-sizing.
-For \code{svyplan_prec} objects: a precision result from \code{\link[=prec_mean]{prec_mean()}}.}
+\item{var}{For the default method, the population variance \eqn{S^2}.
+Give exactly one of \code{var} and \code{sd}. For a \code{svyplan_prec} object, a
+precision result from \code{\link[=prec_mean]{prec_mean()}}, whose inputs are reused.}
 
-\item{...}{Additional arguments passed to methods. Unused arguments are rejected.}
+\item{...}{For a \code{svyplan_prec} object, arguments of the default method
+that replace the stored values. An unused argument is an error.}
 
-\item{sd}{Population standard deviation, an alternative parametrization to
-\code{var}. Supply exactly one of \code{var} or \code{sd}. Stratum frames and
-published survey reports usually quote standard deviations.}
+\item{sd}{Population standard deviation, an alternative to \code{var}.}
 
-\item{mu}{Population mean. Required when \code{cv} or \code{rmoe} is
-specified, both being defined against the mean, and then non-zero. With
-a \code{moe} target it may be zero, as for a centered outcome or a net flow,
-and the result's \code{cv} and \code{rmoe} are then \code{NA}.}
+\item{mu}{Population mean. Required with a \code{cv} or \code{rmoe} target, and
+then non-zero. With a \code{moe} target it can be zero, as for a centered
+outcome or a net flow, and \code{cv} and \code{rmoe} of the result are then \code{NA}.}
 
-\item{moe}{Desired margin of error, the half-width of the confidence
-interval, in the same units as the variable. For example, if
-measuring income in dollars, \code{moe = 50} means the 95 percent CI
-should be no wider than +/- $50. Specify exactly one of \code{moe},
-\code{cv}, or \code{rmoe}.}
+\item{moe}{Target margin of error, the half-width of the confidence
+interval, in the units of the variable. \code{moe = 50} on an income in
+dollars requests a half-width of 50 dollars. Give exactly one of \code{moe},
+\code{cv} and \code{rmoe}.}
 
-\item{cv}{Target coefficient of variation (relative standard error).
-For example, \code{cv = 0.05} means the standard error should be at
-most 5 percent of the estimate. Use \code{cv} when you want precision
-to scale with the estimate (common in economic surveys). Use \code{moe}
-when you want a fixed absolute precision. Requires \code{mu}. Specify
-exactly one of \code{moe}, \code{cv}, or \code{rmoe}.}
+\item{cv}{Target coefficient of variation, \code{se / abs(mu)}. \code{cv = 0.05}
+requests a standard error of at most 5 percent of the mean, so the
+precision scales with the mean. Requires \code{mu}.}
 
-\item{rmoe}{Target margin of error relative to \code{mu}, so \code{rmoe = 0.05}
-asks for a 95 percent interval whose half-width is 5 percent of the
-mean. It is \code{moe / abs(mu)}, taken on the magnitude so that a
-negative mean gives a positive margin of error, and it requires
-\code{mu}. Specify exactly one of \code{moe}, \code{cv}, or \code{rmoe}.}
+\item{rmoe}{Target margin of error relative to the mean,
+\code{moe / abs(mu)}. \code{rmoe = 0.05} requests a half-width of 5 percent of
+the mean, positive also for a negative mean. Requires \code{mu}.}
 
 \item{alpha}{Significance level, default 0.05.}
 
-\item{N}{Population size. \code{Inf} (default) means no finite population
-correction. Setting a finite \code{N} reduces the required sample size
-when the sampling fraction is non-negligible (rule of thumb:
-matters when n/N > 5 percent).}
+\item{N}{Population size, in sampled units. \code{Inf} (default) applies no
+finite population correction.}
 
-\item{deff}{Design effect multiplier (> 0). See \code{\link[=n_prop]{n_prop()}} for
-guidance on estimating DEFF. Values < 1 are valid for efficient
-designs (e.g., stratified sampling with Neyman allocation). A
-published DEFT is squared first. See \code{\link[=varcomp]{varcomp()}} for that and for
-removing the published survey's weighting loss.}
+\item{deff}{Design effect, a positive number. It multiplies the variance
+of simple random sampling of the same size. A value below 1 is valid,
+for example for a stratified design with Neyman allocation. A published
+DEFT is squared first. \code{\link[=varcomp]{varcomp()}} converts a published DEFT and
+removes the weighting loss of the published survey, and
+\code{\link[=design_effect]{design_effect()}} computes a design effect from design inputs.}
 
 \item{resp_rate}{Expected response rate among eligible units, in (0, 1].
-Default 1 (no adjustment). The required sample size is inflated by
-\code{1 / resp_rate}. See the nonresponse section of \link{svyplan-package} for what
-the rate counts and what this adjustment does and does not claim. A
-count of eligible units per sampled unit goes in \code{eligible_per_unit}.}
+Default 1. The sample size is divided by \code{resp_rate}. See the
+nonresponse section of \link{svyplan-package} for what the rate counts and
+what the adjustment assumes.}
 
-\item{eligibility_rate}{Share of issued units in scope, such as dwellings
-found occupied, in (0, 1]. Default 1. With a finite \code{N}, the population
-in scope is \code{N * eligibility_rate}. See the nonresponse section of
-\link{svyplan-package}.}
+\item{eligibility_rate}{Proportion of issued units in scope, such as
+dwellings found occupied, in (0, 1]. Default 1. See the nonresponse
+section of \link{svyplan-package}.}
 
-\item{eligible_per_unit}{Eligible units per sampled unit, a positive
-number, default 1, such as women aged 15 to 49 per household, and it can
-exceed 1. \code{n} and \code{N} stay in sampled units, while the precision is
-computed on the eligible respondents out of
-\code{N * eligibility_rate * eligible_per_unit} eligible units. Above 1, \code{deff}
-must carry the correlation among the eligible units of one sampled unit.
-See the section on eligible units in \code{\link[=n_prop]{n_prop()}}.}
+\item{eligible_per_unit}{Average number of eligible units per sampled
+unit, such as women aged 15 to 49 per household, a positive number that
+can exceed 1. Default 1. \code{n} and \code{N} stay in sampled units. Above 1,
+\code{deff} must include the correlation among the eligible units of one
+sampled unit. See the section on eligible units in \code{\link[=n_prop]{n_prop()}}.}
 
-\item{df}{Degrees of freedom of the variance estimator the planned design
-will have, typically sampled PSUs minus strata, and available from
-\code{\link[=design_df]{design_df()}}. It switches the interval quantile from normal to t.
-\code{NULL} (default) applies no adjustment. See \code{\link[=n_prop]{n_prop()}} for the full
-account.}
+\item{df}{Degrees of freedom of the variance estimator of the planned
+design, typically sampled PSUs minus strata, as \code{\link[=design_df]{design_df()}} returns
+them for a plan. A finite \code{df} replaces the normal quantile by the t
+quantile, which widens the interval. \code{NULL} (default) treats the
+variance as known.}
 
 \item{plan}{Optional \code{\link[=svyplan]{svyplan()}} object providing design defaults.}
 }
 \value{
 A \code{svyplan_n} object with \code{type = "mean"}:
 \describe{
-\item{\code{n}}{Required sample size, continuous and gross. It already
-carries \code{deff} and the
-\code{1 / (resp_rate * eligibility_rate * eligible_per_unit)} inflation, so
-it counts the
-units to release, not the completed interviews. \verb{$n} and
-\code{as.double()} keep the unrounded value, which is what makes the
-round trip through \code{\link[=prec_mean]{prec_mean()}} exact. \code{print()} and
-\code{as.integer()} round it up to the whole units you would field.
-Take the field figure from \code{as.integer()} rather than from \verb{$n}. A
-target whose rounded-up size exceeds a finite \code{N} is refused.}
-\item{\code{se}, \code{moe}, \code{cv}, \code{rmoe}}{Precision the design achieves at that
-\code{n}, the same values \code{\link[=prec_mean]{prec_mean()}} reports for the same inputs.
-\code{moe} is \code{q * se}, with \code{q} defined in Details, and the interval is symmetric
-about the mean. \code{cv} and \code{rmoe} are \code{NA} unless a non-zero \code{mu} was
-supplied, both needing a mean to be relative to.}
-\item{\code{params}}{The validated inputs (\code{var}, \code{alpha}, \code{N}, \code{deff},
-\code{resp_rate}, \code{eligibility_rate} and \code{eligible_per_unit} when not 1, \code{df}, \code{mu} when given, and whichever of \code{moe}, \code{cv}, or
-\code{rmoe} was the target). Dispersion is always stored as \code{var}, including when
-you supplied \code{sd}. \code{\link[=predict]{predict()}}, \code{\link[=confint]{confint()}} and the \code{\link[=prec_mean]{prec_mean()}}
-round trip read the design back from here.}
+\item{\code{n}}{Required sample size, continuous and gross. It includes
+\code{deff} and the division by
+\code{resp_rate * eligibility_rate * eligible_per_unit}, so it counts the
+units to issue, not the completed interviews. \verb{$n} and \code{as.double()}
+keep the unrounded value, so \code{\link[=prec_mean]{prec_mean()}} at that size reproduces
+the target. \code{print()} and \code{as.integer()} round it up to the whole
+number of units to field. With a finite \code{N}, that whole number must
+not exceed \code{N}.}
+\item{\code{se}, \code{moe}, \code{cv}, \code{rmoe}}{Precision at that size, as
+\code{\link[=prec_mean]{prec_mean()}} reports it. The interval is symmetric about the mean.
+\code{cv} and \code{rmoe} are \code{NA} unless a non-zero \code{mu} was given.}
+\item{\code{params}}{The validated inputs, including the target among
+\code{moe}, \code{cv} and \code{rmoe}, \code{mu} when given, and \code{eligibility_rate} and
+\code{eligible_per_unit} when they differ from 1. The dispersion is stored
+as \code{var}, also when \code{sd} was given. \code{\link[=predict]{predict()}}, \code{\link[=confint]{confint()}} and
+\code{\link[=prec_mean]{prec_mean()}} read the design from \code{params}.}
 }
 }
 \description{
-Compute the required sample size for estimating a population mean
-with a specified margin of error or coefficient of variation.
+Computes the sample size required to estimate a population mean to a
+target margin of error, relative margin of error or coefficient of
+variation. \code{\link[=prec_mean]{prec_mean()}} computes the precision of a given sample size.
 }
 \details{
-Two modes:
+Let \eqn{N_\mathrm{elig}}{N_elig} be the eligible population
+\code{N * eligibility_rate * eligible_per_unit}, and \eqn{q} the quantile
+\code{qnorm(1 - alpha / 2)}, or \code{qt(1 - alpha / 2, df)} with \code{df}. The net
+size, in eligible respondents, is
 \itemize{
-\item \strong{MOE mode}: \code{n = deff * q^2 * var / (moe^2 + deff * q^2 * var / N)}.
-An \code{rmoe} target enters here as \code{moe = rmoe * abs(mu)}.
-\item \strong{CV mode}: Computes \code{CVpop = sqrt(var) / abs(mu)}, then
-\code{n = deff * CVpop^2 / (cv^2 + deff * CVpop^2 / N)}.
+\item for a \code{moe} target,
+\eqn{n_\mathrm{net} = q^2\,deff\,S^2 / (moe^2 + q^2\,deff\,S^2/N_\mathrm{elig})}{n_net = q^2 deff S^2 / (moe^2 + q^2 deff S^2 / N_elig)},
+where an \code{rmoe} target enters as \code{moe = rmoe * abs(mu)};
+\item for a \code{cv} target, with \eqn{C = S/|\mu|}{C = S / abs(mu)},
+\eqn{n_\mathrm{net} = deff\,C^2 / (cv^2 + deff\,C^2/N_\mathrm{elig})}{n_net = deff C^2 / (cv^2 + deff C^2 / N_elig)}.
 }
 
-\code{deff} appears in the denominator as well as the numerator, so it inflates
-the variance the finite population correction is then applied to, rather
-than scaling a size already corrected. The two coincide only at infinite
-\code{N}. For \code{var = 100}, \code{moe = 2}, \code{N = 100} and \code{deff = 2}, inflating
-afterward would give 97.98 against the correct 65.76.
-\subsection{Finite population correction}{
+The returned \code{n} is \eqn{n_\mathrm{net}}{n_net} divided by
+\code{resp_rate * eligibility_rate * eligible_per_unit}. Unlike \code{\link[=n_prop]{n_prop()}},
+the variance takes no \eqn{N/(N-1)} adjustment, because \eqn{S^2} is
+already defined with the divisor \eqn{N - 1}.
 
-Setting \code{N} to a finite value reduces the required sample size when
-the sampling fraction (n/N) is non-negligible (rule of thumb: matters
-when n/N > 5 percent). Unlike \code{\link[=n_prop]{n_prop()}}, no \code{N/(N-1)} adjustment is
-needed because \code{var} is already defined on \code{N-1} degrees of freedom.
-See \code{\link[=n_prop]{n_prop()}} for a fuller explanation of FPC.
-
-Here \code{q} is \code{qnorm(1 - alpha / 2)} by default and
-\code{qt(1 - alpha / 2, df)} when \code{df} is supplied. Thus \code{df} changes the
-interval margin of error but not the sampling standard error or CV.
-}
-
+\code{deff} enters the denominator as well as the numerator, so it inflates
+the variance before the finite population correction applies.
+Multiplying a corrected size by \code{deff} gives a different size when \code{N}
+is finite. With \code{var = 100}, \code{moe = 2}, \code{N = 100} and \code{deff = 2}, the
+correct size is 65.76, and the multiplied size is 97.98.
 \subsection{Sample size for a total}{
 
-A separate \code{n_total()} function is not needed because the sample size
-for a population total \eqn{\hat{Y} = N \bar{y}}{Yhat = N ybar} is identical to
-the sample size for the mean. The two are related by a factor of
-\eqn{N}:
-\itemize{
-\item \strong{CV mode}: \eqn{CV(\hat{Y}) = CV(\bar{y})}{CV(Yhat) = CV(ybar)}, so the required
-sample size is the same. Use \code{n_mean(var, mu, cv)} directly.
-\item \strong{MOE mode}: \eqn{MOE(\hat{Y}) = N \times MOE(\bar{y})}{MOE(Yhat) = N * MOE(ybar)}, so
-divide the target MOE for the total by \eqn{N}:
-\code{n_mean(var, moe = moe_total / N, N = N)}.
-}
-
-See Examples below.
+The total \eqn{\hat Y = N \bar y}{Yhat = N ybar} has the coefficient of
+variation of the mean and \eqn{N} times its margin of error. A \code{cv}
+target for a total is therefore given to \code{n_mean()} unchanged, and a
+margin of error \code{moe_total} as \code{moe = moe_total / N}, with \code{N} also
+given. See \code{\link[=prec_mean]{prec_mean()}} for the precision of a total.
 }
 }
 \examples{
-# MOE mode
-n_mean(var = 100, moe = 2)
+# Margin of error of 2 on a variable of variance 100
+res <- n_mean(var = 100, moe = 2)
+res
+prec_mean(res)
 
-# CV mode
+# The same target under a design effect of 1.5
+n_mean(var = 100, moe = 2, deff = 1.5)
+
+# Coefficient of variation of 5 percent
 n_mean(var = 100, mu = 50, cv = 0.05)
 
-# Relative MOE mode: interval half-width 5 percent of the mean
+# Margin of error of 5 percent of the mean
 n_mean(var = 100, mu = 50, rmoe = 0.05)
 
-# With FPC, design effect, and response rate
+# Finite population, design effect and response
 n_mean(var = 100, moe = 2, N = 5000, deff = 1.5, resp_rate = 0.8)
 
-## Sample size for a total
-# Target: estimate total income (N = 10000) with MOE of 500000
+# Total income of N = 10000 units to within 500000
 n_mean(var = 2500, moe = 500000 / 10000, N = 10000)
 
-# CV mode: identical for means and totals
+# A cv target is the same for the mean and the total
 n_mean(var = 2500, mu = 300, cv = 0.05, N = 10000)
-
 
 # Mean age at first birth among women 15 to 49, about 2.6 per household,
 # sized in households. The design effect is the person-level one.
@@ -211,9 +184,9 @@ Valliant, R., Dever, J. A., and Kreuter, F. (2018). \emph{Practical Tools for
 Designing and Weighting Survey Samples}, 2nd ed. Springer.
 }
 \seealso{
-\code{\link[=n_prop]{n_prop()}} for proportions, \code{\link[=n_cluster]{n_cluster()}} for multistage designs,
-\code{\link[=n_multi]{n_multi()}} for several indicators or for one indicator in several
-domains, \code{\link[=prec_mean]{prec_mean()}} for the inverse.
+\code{\link[=prec_mean]{prec_mean()}} for the precision of a given size, \code{\link[=n_prop]{n_prop()}} for
+a proportion, \code{\link[=n_cluster]{n_cluster()}} for a multistage design, \code{\link[=n_multi]{n_multi()}} for
+several indicators or for one indicator in several domains.
 
 Other sample size and precision functions:
 \code{\link[=n_prop]{n_prop()}},

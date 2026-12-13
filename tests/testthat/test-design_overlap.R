@@ -30,7 +30,7 @@ test_that("an unbroken panel drops one cohort per period", {
 ## O2. The cycling trap
 
 test_that("a two-spell life is not a repeating cycle", {
-  # Read as a cycle, only the cohort finishing its stint leaves and 7 of 8
+  # Read as a cycle, only the cohort at the end of its spell leaves and 7 of 8
   # are retained. The finite life loses two cohorts, one at the end of each
   # spell, which is the published 6 of 8.
   cps <- design_overlap("4-8-4")
@@ -73,7 +73,7 @@ test_that("a subsampled later wave is nested inside the earlier one", {
   expect_equal(o[1], 2 / 3, tolerance = 1e-12)
 })
 
-test_that("logical and numeric take vectors agree", {
+test_that("logical and numeric size vectors agree", {
   a <- design_overlap(c(TRUE, TRUE, FALSE, TRUE))
   b <- design_overlap(c(1, 1, 0, 1))
   expect_equal(as.double(a), as.double(b), tolerance = 1e-12)
@@ -165,7 +165,7 @@ test_that("a lag drives the power family unchanged", {
 
 ## O6. Object surface
 
-test_that("as.double strips the counts it carries as attributes", {
+test_that("as.double removes the counts stored as attributes", {
   cps <- design_overlap("4-8-4")
   expect_null(attributes(as.double(cps)))
   expect_length(as.double(cps), 15L)
@@ -179,7 +179,7 @@ test_that("as.data.frame reports one row per lag", {
   expect_equal(tab$overlap, tab$shared / tab$in_sample, tolerance = 1e-12)
 })
 
-test_that("$ reaches the fields and rejects unknown names", {
+test_that("$ returns the fields and an unknown name is an error", {
   cps <- design_overlap("4-8-4")
   expect_equal(cps$life, 16L)
   expect_equal(cps$in_sample, 8)
@@ -188,7 +188,7 @@ test_that("$ reaches the fields and rejects unknown names", {
   expect_error(cps$nope, "no field 'nope'")
 })
 
-test_that("print reports the life, the take and the spells", {
+test_that("print reports the life, the sizes and the spells", {
   out <- capture.output(print(design_overlap("4-8-4")))
   expect_true(any(grepl("^  life +16 periods$", out)))
   expect_true(any(grepl("^  in sample +8 each period$", out)))
@@ -196,7 +196,7 @@ test_that("print reports the life, the take and the spells", {
   expect_true(any(grepl("0.75", out)))
 })
 
-test_that("print truncates a long lag profile and says so", {
+test_that("print truncates a long lag profile and reports it", {
   out <- capture.output(print(design_overlap("27")))
   expect_true(any(grepl(
     "^16 of 26 rows shown, all in as.data.frame\\(\\)$",
@@ -208,7 +208,7 @@ test_that("format is a one-line summary", {
   expect_match(format(design_overlap("4-8-4")), "^svyplan_overlap \\[life 16")
 })
 
-test_that("the methods reject unused arguments", {
+test_that("an unused argument to the methods is an error", {
   cps <- design_overlap("4-8-4")
   expect_error(print(cps, nope = 1), "unused argument")
   expect_error(as.double(cps, nope = 1), "unused argument")
@@ -251,7 +251,7 @@ test_that("an empty subscript strips the structure it no longer describes", {
   expect_null(names(cps["12"]))
 })
 
-## O10. In-place modification is refused
+## O10. In-place modification is an error
 
 test_that("replacement is an error rather than a silent contradiction", {
   x <- design_overlap("4-8-4")
@@ -339,7 +339,7 @@ test_that("passing the whole profile as overlap names the fix", {
     expect_error(call(), "'overlap' is one lag")
     expect_error(call(), "design_overlap")
   }
-  # A profile passed whole carries no lag, and defaulting to the consecutive
+  # A profile passed whole has no lag, and defaulting to the consecutive
   # figure would answer an annual-lag question with the monthly number.
   expect_error(
     n_change(p = c(0.3, 0.36), moe = 0.02, overlap = design_overlap("2")),
@@ -474,8 +474,8 @@ test_that("a gradual start reaches the full-sample overlap at the life", {
 
 test_that("splitting the first period by remaining length is not an immediate start", {
   # The trap: under a gapped life, covering every stage requires cohorts that
-  # start out of sample. Truncating instead holds six cohorts where the design
-  # holds four, and reads 0.83 consecutive against the rotation's 0.50.
+  # start out of sample. Truncating instead gives six cohorts where the design
+  # has four, and a consecutive overlap of 0.83 against 0.50 for the rotation.
   x <- design_overlap("1-1-0-0-1-1")
   w <- as.double(x$rotation)
   naive <- .startup(w, "truncated")
@@ -518,7 +518,7 @@ test_that("design_overlap takes no start argument, and does not need one", {
   sum(grid$in_sample) / sum(tapply(grid$in_sample, grid$panel, any))
 }
 
-test_that("visits match a hand-built schedule for equal-take lives", {
+test_that("visits match a hand-built schedule for equal-size lives", {
   expect_equal(design_overlap("2-2-2", window = 4)$visits, 16 / 9)
   for (pattern in c("2-2-2", "4-8-4", "1-1-0-0-1-1", "5", "2-10-2")) {
     for (window in c(1, 2, 4, 12)) {
@@ -531,8 +531,8 @@ test_that("visits match a hand-built schedule for equal-take lives", {
   }
 })
 
-test_that("an unequal take counts each cohort's largest take in the window", {
-  # Five cohorts meet a window of 2 with takes seen (1), (1, 1), (1, 0.5),
+test_that("an unequal size counts each cohort's largest size in the window", {
+  # Five cohorts meet a window of 2 with sizes seen (1), (1, 1), (1, 0.5),
   # (0.5, 0.5) and (0.5), so 6 interviews over 4 distinct units.
   expect_equal(design_overlap(c(1, 1, 0.5, 0.5), window = 2)$visits, 1.5)
 })
@@ -647,7 +647,7 @@ test_that("a respondent overlap feeds pooling below full response", {
       resp_rate = 0.8
     )$n
   )
-  # the issued overlap is still refused there, naming both readings
+  # the issued overlap is still an error there, naming both readings
   expect_error(
     n_pooled(
       var = 1,
@@ -681,7 +681,7 @@ test_that("a respondent overlap feeds pooling below full response", {
   )
 })
 
-test_that("a fixed panel and a window are refused for a panel plan", {
+test_that("a fixed panel and a window are an error for a panel plan", {
   rot <- n_panel(
     n_mean(var = 1, moe = 0.1),
     retention = rep(0.9, 4),
@@ -693,9 +693,9 @@ test_that("a fixed panel and a window are refused for a panel plan", {
   expect_error(design_overlap(fixed), "takes a rotating panel")
 })
 
-## Read-only result classes refuse $<-
+## Assignment by $<- on read-only result classes
 
-test_that("read-only result classes refuse assignment by $", {
+test_that("assignment by $ to a read-only result class is an error", {
   ov <- design_overlap("2-2-2")
   expect_error(ov$overlap <- 1, "rotation overlap")
   rot <- design_rotation("4-8-4")

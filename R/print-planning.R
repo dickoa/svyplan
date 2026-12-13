@@ -31,8 +31,8 @@
       "stratum",
       grep("^icc", names(tab), value = TRUE),
       grep("^var_ratio", names(tab), value = TRUE),
-      grep("^varb", names(tab), value = TRUE),
-      grep("^varw", names(tab), value = TRUE),
+      grep("^between_relvar", names(tab), value = TRUE),
+      grep("^within_relvar", names(tab), value = TRUE),
       "unit_relvar"
     )
     tab <- tab[c(intersect(first, names(tab)), setdiff(names(tab), first))]
@@ -50,8 +50,8 @@
     ))
   }
   if (identical(x$source, "deff")) {
-    take <- x$params$take %||% x$params$n_per_psu
-    nominal <- x$params$take_nominal %||% x$params$n_per_psu_nominal
+    take <- x$params[["take"]]
+    nominal <- x$params[["take_nominal"]]
     deff <- x$var_ratio * (1 + x$icc * (take - 1))
     rows <- list(
       icc = .fmt_sig(x$icc),
@@ -66,9 +66,9 @@
         }
       ),
       note = if (is.na(x$unit_relvar)) {
-        "varb, varw and unit_relvar are not identified by a design effect"
+        "between_relvar, within_relvar and unit_relvar are not identified by a design effect"
       } else {
-        "varb and varw are not identified by a design effect"
+        "between_relvar and within_relvar are not identified by a design effect"
       }
     )
     return(c(
@@ -79,19 +79,21 @@
       .block_lines(rows)
     ))
   }
-  varw <- as.list(.fmt_sig(x$varw))
-  names(varw) <- if (length(x$varw) > 1L && !is.null(names(x$varw))) {
-    names(x$varw)
+  within_relvar <- as.list(.fmt_sig(x$within_relvar))
+  names(within_relvar) <- if (
+    length(x$within_relvar) > 1L && !is.null(names(x$within_relvar))
+  ) {
+    names(x$within_relvar)
   } else {
-    rep("varw", length(x$varw))
+    rep("within_relvar", length(x$within_relvar))
   }
   rows <- c(
     list(
       icc = .fmt_sig(x$icc),
       var_ratio = .fmt_sig(x$var_ratio),
-      varb = .fmt_sig(x$varb)
+      between_relvar = .fmt_sig(x$between_relvar)
     ),
-    varw,
+    within_relvar,
     list(
       unit_relvar = .fmt_sig(x$unit_relvar),
       design = .varcomp_design_pieces(x)
@@ -161,10 +163,10 @@
     "units"
   }
   n_strata <- attr(x, "n_strata", exact = TRUE)
-  groups <- !is.null(attr(x, "strata", exact = TRUE)$n_groups)
-  constraint <- if (groups) "variance group" else "stratum"
+  zoned <- !is.null(attr(x, "strata", exact = TRUE)$n_variance_strata)
+  constraint <- if (zoned) "variance stratum" else "stratum"
   if (n_strata != 1L) {
-    constraint <- if (groups) "variance groups" else "strata"
+    constraint <- if (zoned) "variance strata" else "strata"
   }
   sprintf(
     "%s %s - %d %s",
@@ -259,7 +261,7 @@
     tab$units <- format(c(counted, x$n_units), trim = TRUE)
   }
   tab$constraints <- format(
-    c(s$n_groups %||% as.integer(!census), x$n_strata),
+    c(s$n_variance_strata %||% as.integer(!census), x$n_strata),
     trim = TRUE
   )
   tab$`design df` <- .fmt_df(c(s$df, x$df))

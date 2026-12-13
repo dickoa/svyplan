@@ -1,80 +1,78 @@
 #' Precision a panel recruitment delivers, wave by wave
 #'
-#' Take a recruitment size a panel already has, or has been budgeted, and
-#' report the responding sample and the precision it leaves at each wave of
-#' a unit's life. This is the inverse of [n_panel()], running the same rates
-#' and the same embedded estimand from a size instead of solving for one.
+#' Computes the responding sample and the precision at each wave of the life
+#' of a unit, for a given or budgeted recruitment. This is the inverse of
+#' [n_panel()], with the same rates and the same embedded estimand, from a
+#' size instead of to one.
 #'
-#' @param n_recruit For the default method: units recruited, meaning the
-#'   whole issue to one cohort for a fixed panel and the entrants per
-#'   period for a rotating one. For `svyplan_panel` objects: a result from
-#'   [n_panel()] or from this function.
+#' @param n_recruit For the default method, the units recruited, the whole
+#'   issue to one cohort for a fixed panel and the entrants per period for a
+#'   rotating one. For a `svyplan_panel` object, a result of [n_panel()] or
+#'   of this function.
 #' @param target A `svyplan_n` or `svyplan_prec` result for a mean, a
 #'   proportion or a ratio of totals. Required in the default method, and
-#'   the same object [n_panel()] takes. It supplies the estimand each wave's
-#'   precision is computed for, and the responding sample the design is
-#'   compared against.
+#'   the same object [n_panel()] takes. It gives the estimand whose
+#'   precision is computed at each wave and the responding sample the design
+#'   is compared with.
 #' @param retention Conditional retention, one value per wave transition,
-#'   each in (0, 1\]. See [n_panel()].
-#' @param ... Additional arguments passed to methods. Unused arguments are
-#'   rejected. In the `svyplan_panel` method, named arguments override the
-#'   stored ones, so a stored plan can be re-read under worse retention.
+#'   each in (0, 1\], as in [n_panel()].
+#' @param ... Arguments passed to methods. An unused argument is an error.
+#'   In the `svyplan_panel` method, named arguments replace the stored ones,
+#'   so a stored plan can be assessed under a lower retention.
 #' @param resp_rate Response rate among eligible units at recruitment, wave 1,
-#'   in (0, 1\]. Default 1. See the nonresponse section of [svyplan-package]
-#'   for what the rate counts.
+#'   in (0, 1\], 1 by default. The nonresponse section of [svyplan-package]
+#'   defines the rate.
 #' @param eligibility_rate Share of issued units in scope at recruitment, in
-#'   (0, 1\]. Default 1. It does not change the population a finite `N`
-#'   describes, which stays the target's, as on [n_panel()]. See the
-#'   nonresponse section of [svyplan-package].
-#' @param design `"fixed"` or `"rotating"`. See [n_panel()].
+#'   (0, 1\], 1 by default. It does not change the population of a finite
+#'   `N`, which is the population of the target, as in [n_panel()].
+#' @param design `"fixed"` or `"rotating"`, as in [n_panel()].
 #' @param target_wave The wave the headline precision is reported at,
 #'   defaulting to the last. It must be absent for a rotating design, whose
-#'   precision belongs to the pooled period.
-#' @param start `"gradual"`, `"immediate"` or `NULL`. See [n_panel()]. On a
-#'   stored plan this may be overridden, unlike `design`. It selects which
-#'   start-up is described and moves no stored quantity, the recruitment being
-#'   fixed before any of it is computed.
-#' @param rotation `NULL` or the rotation a rotating design's cohorts
-#'   follow. See [n_panel()]. On a stored plan this may be overridden, as
-#'   `start` may. It changes the start-up and the units held, and moves no
-#'   stored quantity.
-#' @param assurance Probability in (0, 1), or `NULL` (default). Reports the
-#'   recruitment the target would need at that level, which is what the
-#'   supplied `n_recruit` can then be read against. Not available when the
-#'   target has `eligible_per_unit` other than 1, as in [n_panel()].
+#'   precision is that of the whole period.
+#' @param start `"gradual"`, `"immediate"` or `NULL`, as in [n_panel()]. On
+#'   a stored plan, it can be replaced, unlike `design`. It selects the
+#'   start-up described and changes no stored quantity, since the
+#'   recruitment is fixed before the start-up is computed.
+#' @param rotation `NULL` or the rotation of the cohorts of a rotating
+#'   design, as in [n_panel()]. On a stored plan, it can be replaced, as
+#'   `start` can. It changes the start-up and the units held, and no stored
+#'   quantity.
+#' @param assurance Probability in (0, 1), or `NULL` (default). The result
+#'   then gives the recruitment the target requires at that level, to
+#'   compare with `n_recruit`. It is an error for a target with
+#'   `eligible_per_unit` other than 1, as in [n_panel()].
 #'
 #' @return A `svyplan_panel` object, the class [n_panel()] returns, with
 #'   `$solved` absent because nothing was solved for. `$n_resp` and the
-#'   headline `se`, `moe`, `cv` and `rmoe` describe the supplied recruitment, and
-#'   `$n_target` the requirement it is being compared against, so a
-#'   recruitment below the requirement reports a `moe` above the target's.
+#'   headline `se`, `moe`, `cv` and `rmoe` describe the given recruitment,
+#'   and `$n_target` the requirement it is compared with, so a recruitment
+#'   below the requirement gives a `moe` above that of the target.
 #'
 #' @details
-#' The precision at a wave is the embedded estimand evaluated at that wave's
-#' expected respondents with `resp_rate = 1`, the panel's own losses having
-#' already been applied. The design effect, population size, interval method
-#' and degrees of freedom all come from the target, which is what makes the
-#' round trip exact:
+#' The precision at a wave is that of the embedded estimand at the expected
+#' respondents of the wave, with `resp_rate = 1`, since the losses of the
+#' panel are already applied. The design effect, population size, interval
+#' method and degrees of freedom come from the target, so the round trip is
+#' exact:
 #' `prec_panel(n_panel(target, retention, target_wave = w))` reproduces the
 #' target's own precision at wave `w`.
 #'
-#' A rotating panel has one precision rather than one per wave, its estimate
-#' pooling every cohort alive at the period. The per-wave rows of `$waves`
-#' still report what an estimate from a single cohort would carry, which is
-#' the wave-1-only estimate a rotating design sometimes publishes, and they
-#' are not the period's precision.
+#' A rotating panel has one precision rather than one per wave, since its
+#' estimate combines every cohort alive at the period. The rows of `$waves`
+#' still give the precision of an estimate from a single cohort, such as
+#' the wave-1 estimate some rotating designs publish, and not the precision
+#' of the period.
 #'
 #' @family repeated survey functions
-#' @seealso [n_panel()] for the inverse (solve the recruitment from a
-#'   target), [design_schedule()] for turning a rotating plan into an
-#'   operational schedule, [prec_mean()] and [prec_prop()] for the
-#'   single-period precision the waves are evaluated with.
+#' @seealso [n_panel()] for the inverse, [design_schedule()] for the
+#'   operational schedule of a rotating plan, and [prec_mean()] and
+#'   [prec_prop()] for the single-period precision computed at each wave.
 #'
 #' @examples
 #' target <- n_prop(p = 0.5, moe = 0.031)
 #' ret <- c(0.878, 0.963, 0.936, 0.956)
 #'
-#' # A budget of 1500 addresses rather than the 1816 the target asks for
+#' # A budget of 1500 addresses rather than the 1815 the target requires
 #' short <- prec_panel(1500, target, retention = ret, resp_rate = 0.728)
 #' short
 #'
@@ -83,7 +81,7 @@
 #' prec_panel(plan)$moe
 #' target$moe
 #'
-#' # Re-read a stored plan under retention that turned out worse
+#' # A stored plan assessed under a lower retention
 #' prec_panel(plan, retention = c(0.80, 0.90, 0.90, 0.92))$waves
 #'
 #' @export
@@ -142,7 +140,7 @@ prec_panel.svyplan_panel <- function(n_recruit, ...) {
   if ("design" %in% names(dots)) {
     stop(
       sprintf(
-        "'design' cannot be overridden on a stored panel: the recruitment it holds is %s, which is not what a %s design's recruitment counts; state the count you mean with prec_panel(n_recruit, target, ..., design = \"%s\")",
+        "'design' cannot be overridden on a stored panel: its recruitment is %s, which is not the count of a %s design; give the intended count with prec_panel(n_recruit, target, ..., design = \"%s\")",
         if (identical(p$design, "fixed")) {
           "the whole issue to one cohort"
         } else {

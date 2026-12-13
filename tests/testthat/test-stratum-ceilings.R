@@ -131,7 +131,7 @@ test_that("named bounds align to frame$stratum and leave omitted strata free", {
   )
 })
 
-test_that("named bounds refuse unknown, duplicate, unnamed and empty entries", {
+test_that("unknown, duplicate, unnamed and empty entries of named bounds are an error", {
   fr <- data.frame(
     stratum = c("A", "B", "C"),
     N = c(100, 200, 300),
@@ -182,7 +182,7 @@ test_that("named bounds refuse unknown, duplicate, unnamed and empty entries", {
 
 ## C3. Conflicting bounds are refused with the bound named
 
-test_that("a ceiling below a floor, a weight cap or a take-all census is refused", {
+test_that("a ceiling below a floor, a weight cap or a take-all census is an error", {
   fr <- data.frame(
     stratum = c("A", "B", "C"),
     N = c(100, 200, 300),
@@ -237,7 +237,7 @@ test_that("a ceiling below a floor, a weight cap or a take-all census is refused
 
 ## C4. A budget the ceilings cannot spend
 
-test_that("a binding ceiling leaves the budget unspent and the print says so", {
+test_that("a binding ceiling leaves the budget unspent and the print reports it", {
   f <- data.frame(stratum = c("A", "B"), N = c(100, 100), sd = c(10, 20))
   fit <- n_alloc(f, budget = 175, max_n_stratum = c(A = 50))
   expect_identical(fit$detail$n_int, c(50L, 100L))
@@ -259,7 +259,7 @@ test_that("a binding ceiling leaves the budget unspent and the print says so", {
 
 ## A budget above the census cost is refused whatever the ceilings, and a
 ## ceiling leaves money unspent only below it. Census cost here: 200.
-test_that("a budget above the census is refused under any ceiling", {
+test_that("a budget above the census is an error under any ceiling", {
   f <- data.frame(N = c(100, 100), sd = c(10, 10), unit_cost = 1)
   for (cap in list(NULL, c(100, NA), c(99, NA))) {
     expect_error(
@@ -394,7 +394,7 @@ test_that("a ceiling below N leaves the joint variance at its population", {
 
 ## C7. Joint allocation on element frames
 
-test_that("n_alloc_joint() honors a ceiling column and refuses it on cluster frames", {
+test_that("n_alloc_joint() honors a ceiling column, which is an error on cluster frames", {
   fr <- data.frame(
     stratum = c("A", "B", "C"),
     N = c(200, 300, 500),
@@ -671,7 +671,7 @@ test_that("a fractional ceiling keeps the whole design at its cv target", {
   expect_identical(above, 3L)
 })
 
-test_that("a target only the fractional part of a ceiling reaches is refused", {
+test_that("a target only the fractional part of a ceiling reaches is an error", {
   f <- data.frame(
     stratum = c("A", "B"),
     N = c(100, 100),
@@ -690,7 +690,7 @@ test_that("a target only the fractional part of a ceiling reaches is refused", {
 ## C13. prec_alloc() refuses a bound no count could satisfy and names the
 ## stratum, and reports a count outside a feasible bound. The standard error
 ## is the closed form sqrt(sum(W_h^2 S_h^2 (1 / n_h - 1 / N_h))).
-test_that("prec_alloc() tells an impossible floor from a count below a floor", {
+test_that("prec_alloc() distinguishes an impossible floor from a count below a floor", {
   f <- data.frame(
     stratum = c("A", "B"),
     N = c(500, 20),
@@ -845,7 +845,7 @@ test_that("min_weight caps a stratum at N / min_weight", {
 
 ## C17. The weight columns are validated together
 
-test_that("min_weight is validated and refused against max_weight or take_all", {
+test_that("min_weight is validated and is an error with max_weight or take_all", {
   fr <- data.frame(
     stratum = c("A", "B", "C"),
     N = c(100, 200, 300),
@@ -912,7 +912,7 @@ test_that("min_weight is validated and refused against max_weight or take_all", 
 
 ## C18. Element frames only
 
-test_that("min_weight is refused wherever the sample is not counted in elements", {
+test_that("min_weight is an error wherever the sample is not counted in elements", {
   msg <- "'min_weight' applies to element frames only"
   refused <- character(0)
   check <- function(label, expr) {
@@ -1039,7 +1039,7 @@ test_that("min_weight is refused wherever the sample is not counted in elements"
 
 ## C19. A minimum weight is a ceiling wherever a ceiling is named
 
-test_that("a binding min_weight cap leaves the budget unspent and the print says so", {
+test_that("a binding min_weight cap leaves the budget unspent and the print reports it", {
   f <- data.frame(
     stratum = c("A", "B"),
     N = c(100, 100),
@@ -1059,7 +1059,7 @@ test_that("a binding min_weight cap leaves the budget unspent and the print says
 
 ## Census cost 200. The cap of A is 100 / 1.25 = 80, so a budget of 185
 ## buys 180 and leaves 5 unspent, while 500 exceeds the census.
-test_that("a budget above the census is refused under a min_weight cap", {
+test_that("a budget above the census is an error under a min_weight cap", {
   f <- data.frame(N = c(100, 100), sd = c(10, 10), unit_cost = 1)
   capped <- transform(f, min_weight = c(1.25, NA))
   expect_error(n_alloc(capped, budget = 500), "census bound")
@@ -1068,7 +1068,7 @@ test_that("a budget above the census is refused under a min_weight cap", {
   expect_equal(short$params$achieved$cost, 180)
 })
 
-test_that("n above the total min_weight allows is refused as a stratum ceiling", {
+test_that("n above the total min_weight allows is an error, as for a stratum ceiling", {
   fr <- data.frame(N = c(100, 200, 300), sd = c(10, 15, 12), min_weight = 2)
   expect_error(
     n_alloc(fr, n = 301),
@@ -1196,7 +1196,7 @@ test_that("a fractional min_weight cap keeps the whole design at its cv target",
   expect_gt(above, 0L)
 })
 
-test_that("a target only the fractional part of a min_weight cap reaches is refused", {
+test_that("a target only the fractional part of a min_weight cap reaches is an error", {
   f <- data.frame(
     stratum = c("A", "B"),
     N = c(100, 100),

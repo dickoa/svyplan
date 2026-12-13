@@ -183,7 +183,7 @@ test_that("summaries keep numbers and every repeated-survey assumption", {
   )
   s <- summary(x)
   expect_true(all(vapply(
-    s$waves[c("retention", "q", "n_resp", "se", "moe")],
+    s$waves[c("retention", "resp_prob", "n_resp", "se", "moe")],
     is.numeric,
     logical(1L)
   )))

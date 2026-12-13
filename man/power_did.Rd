@@ -35,7 +35,7 @@ power_did(treat, ...)
 \item{treat}{Numeric length-2 vector for treated group outcomes:
 \code{c(baseline, endline)}.}
 
-\item{...}{Additional arguments passed to methods. Unused arguments are rejected.}
+\item{...}{Arguments passed to methods. An unused argument is an error.}
 
 \item{control}{Numeric length-2 vector for control group outcomes:
 \code{c(baseline, endline)}.}
@@ -44,69 +44,66 @@ power_did(treat, ...)
 
 \item{var}{Outcome variance. Applies to \code{outcome = "mean"} only. Under
 \code{outcome = "prop"} the cell variances follow from \code{treat} and \code{control},
-so supplying it is an error rather than a silent no-op. They stay fixed
-at those cells when the effect is solved for, so the detectable effect
-is a linear approximation and can exceed the range a difference of
-proportions allows at a very small \code{n} (above 2 at \code{n = 2}).
-Length 1: common variance for all four cells.
-Length 2: group-specific variances \code{c(var_treat, var_control)},
-assumed equal across waves.
-Length 4: cell-specific variances in order
+so \code{var} is an error there. The cell variances stay at those values
+when the effect is solved for, so the detectable effect is a linear
+approximation and can exceed 2, the largest difference-in-differences
+of proportions, at a very small \code{n}. A value of length 1 is a common
+variance for the four cells. Length 2 gives the variance of each group,
+\code{c(var_treat, var_control)}, equal across waves. Length 4 gives the
+variance of each cell, in the order
 \code{c(var_treat_baseline, var_treat_endline, var_control_baseline, var_control_endline)}.}
 
-\item{sd}{Outcome standard deviation, an alternative spelling of \code{var}
-taking the same lengths. Supply at most one of \code{var} or \code{sd}.}
+\item{sd}{Outcome standard deviation, an alternative to \code{var} with the
+same lengths. At most one of \code{var} and \code{sd} is given.}
 
-\item{effect}{Absolute DiD effect size to detect (> 0). Defaults to the
-contrast implied by \code{treat} and \code{control},
-\verb{|(treat[2] - treat[1]) - (control[2] - control[1])|}, so it only needs
-to be supplied to plan for an effect other than the one those paths
-describe. Supplying a value that disagrees with them warns. Leave \code{NULL}
-with both \code{n} and \code{power} given to solve for the MDE.}
+\item{effect}{Absolute DiD effect to detect, positive. By default, the
+contrast of \code{treat} and \code{control},
+\verb{|(treat[2] - treat[1]) - (control[2] - control[1])|}, so a value is
+given only to plan for another effect, and a value that differs from
+the contrast gives a warning. \code{NULL} with both \code{n} and \code{power} given
+solves for the MDE.}
 
-\item{n}{Per-arm sample size per wave. Scalar (equal treated/control)
-or length-2 vector \code{c(n_treat, n_control)}. Leave \code{NULL} to solve
-for n.}
+\item{n}{Per-arm sample size per wave, a scalar for equal arms or a
+length-2 vector \code{c(n_treat, n_control)}, or \code{NULL} to solve for it.}
 
-\item{power}{Target power, in (0, 1). When solving for sample size or MDE,
-it must exceed \code{alpha}, the power at zero effect. Leave \code{NULL} to solve
-for power.}
+\item{power}{Target power, in (0, 1), or \code{NULL} to solve for the power.
+When the sample size or the MDE is solved, it must exceed \code{alpha}, the
+power at zero effect.}
 
 \item{alpha}{Significance level, default 0.05.}
 
-\item{N}{Population size for finite population correction.
-A scalar applies to both arms. Use a length-2 vector
-\code{c(N_treat, N_control)} for arm-specific population sizes.
-\code{Inf} (default) disables FPC.}
+\item{N}{Population size for the finite population correction. A scalar
+applies to both arms, and a length-2 vector \code{c(N_treat, N_control)}
+gives the size of each arm. \code{Inf} (default) applies no correction.}
 
-\item{deff}{Design effect multiplier (> 0).}
+\item{deff}{Design effect, positive.}
 
-\item{resp_rate}{Expected response rate among eligible units, in (0, 1].
-Default 1 (no adjustment). The required sample size is inflated by
-\code{1 / resp_rate}. See the nonresponse section of \link{svyplan-package} for what
-the rate counts.}
+\item{resp_rate}{Expected response rate among eligible units, in (0, 1],
+1 by default. The required sample size is increased by the factor
+\code{1 / resp_rate}. The nonresponse section of \link{svyplan-package} defines
+the rate.}
 
 \item{eligibility_rate}{Share of issued units in scope, such as dwellings
-found occupied, in (0, 1]. Default 1. With a finite \code{N}, the population
-in scope is \code{N * eligibility_rate}. See the nonresponse section of
-\link{svyplan-package}.}
+found occupied, in (0, 1], 1 by default. With a finite \code{N}, the
+population in scope is \code{N * eligibility_rate}, as the nonresponse
+section of \link{svyplan-package} describes.}
 
 \item{eligible_per_unit}{Eligible units per sampled unit, a positive
-number, default 1, such as children under five per household, and it can
-exceed 1. \code{n} and \code{N} stay in sampled units, while each group's precision
-is computed on its eligible respondents out of
-\code{N * eligibility_rate * eligible_per_unit} eligible units. Above 1, \code{deff}
-must carry the correlation among the eligible units of one sampled unit.
-See the section on eligible units in \code{\link[=n_prop]{n_prop()}}.}
+number, 1 by default, such as children under five per household, which
+can exceed 1. \code{n} and \code{N} stay in sampled units, and the precision of
+each group is computed on its eligible respondents out of
+\code{N * eligibility_rate * eligible_per_unit} eligible units. Above 1,
+\code{deff} must include the correlation among the eligible units of one
+sampled unit, as the section on eligible units in \code{\link[=n_prop]{n_prop()}}
+describes.}
 
-\item{alternative}{Character: \code{"two.sided"} (default) or \code{"one.sided"}.
-Use \code{"two.sided"} when the intervention could plausibly move the
-outcome in either direction (the usual default). Use \code{"one.sided"}
-when only one direction is of interest, which requires a smaller
-sample for the same power.}
+\item{alternative}{\code{"two.sided"} (default), when the intervention can
+change the outcome in either direction, or \code{"one.sided"}, when only one
+direction matters. A one-sided test requires a smaller sample for the
+same power.}
 
-\item{ratio}{Allocation ratio \code{n_treat / n_control} (default 1).
-Used only when solving for \code{n} (\code{n = NULL}).}
+\item{ratio}{Allocation ratio \code{n_treat / n_control}, 1 by default. It
+applies when \code{n} is solved, and with \code{n} given it is an error.}
 
 \item{overlap}{Panel overlap fraction in \eqn{[0, 1]} within each arm
 across baseline and endline.}
@@ -115,11 +112,11 @@ across baseline and endline.}
 overlapping units, in \eqn{[0, 1]}.}
 
 \item{overlap_draw}{How the shared units of each arm are drawn,
-\code{"fixed"} (default) for a fixed count drawn with the rest of each
-round's sample, or \code{"independent"} for a retained panel topped up at
-each round by a fresh sample drawn independently of it from the whole
-frame. It changes only the finite population terms. See
-\link{overlap_model}.}
+\code{"fixed"} (default) for a fixed count drawn with the rest of the
+sample of each round, or \code{"independent"} for a retained panel completed
+at each round by a new sample drawn independently of it from the whole
+frame. It changes only the finite population terms, as \link{overlap_model}
+describes.}
 
 \item{plan}{Optional \code{\link[=svyplan]{svyplan()}} object providing design defaults.}
 }
@@ -128,8 +125,8 @@ A \code{svyplan_power} object with components:
 \describe{
 \item{\code{n}}{Per-arm sample size (scalar or length-2).}
 \item{\code{power}}{Achieved power.}
-\item{\code{power_int}}{When the size was solved, the power at the whole
-per-group size that \code{print()} shows.}
+\item{\code{power_int}}{Power at the whole sizes when solving for \code{n}.
+For unequal sizes, \code{n_int} contains the pair used.}
 \item{\code{effect}}{DiD effect size.}
 \item{\code{type}}{\code{"did_prop"} or \code{"did_mean"}.}
 \item{\code{solved}}{Which quantity was solved for
@@ -138,90 +135,77 @@ per-group size that \code{print()} shows.}
 }
 }
 \description{
-Compute sample size, power, or minimum detectable effect (MDE) for a
-two-group, two-period difference-in-differences (DiD) contrast.
+Computes the sample size, the power or the minimum detectable effect
+(MDE) of a two-group, two-period difference-in-differences (DiD)
+contrast.
 }
 \details{
-\code{treat} and \code{control} already determine the contrast, so \code{effect} is
-optional. Leave \code{n} or \code{power} as \code{NULL} to solve for it. Leaving both
-\code{n} and \code{power} supplied while \code{effect} is \code{NULL} solves for the MDE
-instead. Exactly one quantity must remain unknown.
+\code{treat} and \code{control} determine the contrast, so \code{effect} is optional.
+\code{n} or \code{power} left \code{NULL} is solved for. With both \code{n} and \code{power}
+given and \code{effect = NULL}, the MDE is solved for. Exactly one quantity is
+unknown.
 
-Positive overlap is checked within each arm across its two waves:
-\code{(2 - overlap) * n_arm * resp_rate <= N_arm}. Arm-specific populations
-and unequal treatment/control sizes are allowed. The allocation ratio
-does not constrain the within-arm overlap. Supplied sizes must fit these
-bounds, and sample-size searches stop at the most restrictive arm bound.
-A solved pair is rounded up, which keeps the requested ratio. An arm
-bound the rounded pair breaks lowers the larger size to what the bound
-holds, or lowers the smaller size and raises its partner, and a target
-no whole pair within the bounds reaches is refused.
-Zero overlap retains the independent-wave convention.
+With positive fixed overlap, each arm must satisfy
+\code{(2 - overlap) * n_arm * resp_rate <= N_arm} at both supplied and
+solved sizes. The arms can differ in population and sample size.
+The allocation ratio does not constrain overlap within an arm.
+With independent draws, \link{overlap_model} gives the separate bounds.
+Rounding and adjustments to satisfy the bounds can change the ratio.
 
 The DiD estimand is
 \code{(treat_endline - treat_baseline) - (control_endline - control_baseline)}.
 
-Per-arm variance of the before-after change accounts for panel overlap:
+For each arm the numerator of the change variance is
 
 \deqn{V_{\text{arm}} = V_{\text{pre}} + V_{\text{post}}
   - 2 \cdot \text{overlap} \cdot \rho \cdot
   \sqrt{V_{\text{pre}} \cdot V_{\text{post}}}}{V_arm = V_pre + V_post - 2 * overlap * rho * sqrt(V_pre * V_post)}
 
-A finite arm population does not scale that quantity by an ordinary
-\eqn{1 - n/N}. The overlap covariance carries a single \eqn{1/N} rather
-than the arm's marginal factor, so each arm splits into a per-unit part
-and a census part that are \emph{different} expressions whenever the overlap is
-partial:
+With positive fixed overlap, the finite population term uses
 
 \deqn{V_{\text{arm}}^{\text{census}} = V_{\text{pre}} + V_{\text{post}}
   - 2 \rho \sqrt{V_{\text{pre}} \cdot V_{\text{post}}}}{V_arm^census = V_pre + V_post - 2 * rho * sqrt(V_pre * V_post)}
 
-the same expression with the overlap fraction set to one. The DiD test
-statistic variance is then
+At zero overlap the census term has no cross product. With independent
+draws, \eqn{-V_a^{\text{census}}/N_a}{-V_a^census/N_a} is the population
+term in \link{overlap_model} for arm \eqn{a}. The DiD variance is
 
 \deqn{V_d = \text{deff} \sum_{a \in \{t, c\}} \left(
   \frac{V_{a}}{n_{a}} - \frac{V_{a}^{\text{census}}}{N_{a}}
 \right)}{V_d = deff * sum over arms of ( V_a/n_a - V_a^census/N_a )}
 
-with the census part dropped for an infinite \eqn{N_a}. The two
-expressions coincide only at the extremes. At \code{overlap = 1} the census
-part equals the per-unit numerator and the whole collapses to
-\eqn{V_a(1/n_a - 1/N_a)}. At \code{overlap = 0} the two occasions are
-independent populations, the census part loses its cross term as well, and
-the result reduces to the classical flat-variance formula. At a partial
-overlap it is neither, which is why the correction is written as a
-subtracted census term rather than as a factor on \eqn{V_a}.
+where \eqn{n_a} is the net size per wave and \eqn{N_a} is the
+eligible population of arm \eqn{a}. An infinite population contributes
+no census term. At full overlap the arm contribution before \code{deff} is
+\eqn{V_a(1/n_a - 1/N_a)}.
 \subsection{What \code{treat} and \code{control} are used for}{
 
-Both paths always supply the contrast. Whether they also supply the
-variance depends on \code{outcome}: for \code{"prop"} the four cell variances are
-\eqn{p(1-p)} at each path value, multiplied by \eqn{N/(N-1)} for a finite
-arm population, while for \code{"mean"} the variance comes entirely from \code{var}
-and the paths are used for the contrast alone.
+The two paths always give the contrast. They give the variance only for
+\code{outcome = "prop"}, where the four cell variances are \eqn{p(1-p)} at
+each path value, multiplied by \eqn{N/(N-1)} for a finite arm
+population. For \code{"mean"}, the variance comes from \code{var} only.
 
-Because the contrast is derived, \code{effect} is redundant with the paths and
-is only needed to plan for a different effect than they describe, for
-example a conservative target below the change a pilot observed. Doing so
-warns, since the printed result then shows an \code{effect} that the displayed
-paths do not produce.
+Since the contrast is derived from the paths, \code{effect} is needed only to
+plan for another effect, for example a conservative target below the
+change a pilot observed. Such a value gives a warning, because the printed
+\code{effect} then differs from the contrast of the printed paths.
 }
 
 \subsection{Normal approximation}{
 
 Critical values and power come from the standard normal, with the
 variance treated as known and no degrees-of-freedom correction, as in
-\code{\link[=power_mean]{power_mean()}} and \code{\link[=power_prop]{power_prop()}}. The cluster count, not the unit
-count, is what governs the accuracy of that approximation for a
-clustered DiD design: \code{deff} inflates the variance but does not model
-the loss of degrees of freedom, so a design with few clusters per arm
-is optimistic here by more than the unit count suggests.
+\code{\link[=power_mean]{power_mean()}} and \code{\link[=power_prop]{power_prop()}}. For a clustered DiD design, the number
+of clusters, not of units, determines the accuracy of that
+approximation. \code{deff} inflates the variance but does not represent the
+loss of degrees of freedom, so the power of a design with few clusters
+per arm is overstated.
 
-The \code{df} argument that \code{\link[=n_prop]{n_prop()}}, \code{\link[=n_mean]{n_mean()}} and \code{\link[=n_alloc]{n_alloc()}} accept has
-no counterpart here, and its absence is a decision rather than an
-omission. There the quantile is the half-width of a confidence interval
-and a t quantile substitutes for a normal one directly. Here it is a
-normal deviate for an alternative, and a t-based power calculation is a
-different procedure. Passing \code{df} is an error that says so.
+A \code{df} argument, as in \code{\link[=n_prop]{n_prop()}}, \code{\link[=n_mean]{n_mean()}} and \code{\link[=n_alloc]{n_alloc()}}, is an
+error. There the quantile is the half-width of a confidence interval, and
+a t quantile replaces the normal one directly. Here it is a normal deviate
+for an alternative, and a t-based power calculation is a different
+procedure.
 }
 }
 \examples{
@@ -244,12 +228,11 @@ power_did(
   outcome = "mean", var = 100, effect = NULL, n = 500
 )
 
-# Panel overlap reduces required n
+# A panel overlap reduces the required n
 power_did(
   treat = c(0.50, 0.55), control = c(0.50, 0.48),
   outcome = "prop", effect = 0.07, overlap = 0.5, overlap_cor = 0.6
 )
-
 
 # The same contrast measured on about 0.45 children per household
 power_did(treat = c(0.30, 0.25), control = c(0.30, 0.29), outcome = "prop",

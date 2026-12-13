@@ -1,6 +1,6 @@
 ## A profile's per-stage values reach only the functions that read stages
 
-test_that("a per-stage profile value is refused where stages are not read", {
+test_that("a per-stage profile value is an error where stages are not read", {
   p2 <- svyplan(
     stage_cost = c(500, 50),
     icc = 0.05,

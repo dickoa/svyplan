@@ -184,7 +184,7 @@ test_that("a budget fit is optimal only within its precision bound", {
 test_that("a budget that only the cheapest design fits returns that design", {
   f <- data.frame(stratum = "A", N = 100, N_1 = 10, cost_1 = 10, cost_2 = 1)
   m <- data.frame(stratum = "A", name = "y", p = .37, icc_1 = .31)
-  fit <- n_alloc_joint(f, m, objective = "y", budget = 11)
+  fit <- .quiet_lonely_psu(n_alloc_joint(f, m, objective = "y", budget = 11))
   expect_identical(fit$optimization$classification, "feasible")
   expect_true(is.na(fit$optimization$objective_lower_bound))
   expect_equal(fit$params$achieved$cost, 11)
@@ -200,7 +200,12 @@ test_that("the precision bound never exceeds the objective it certifies", {
   f <- data.frame(stratum = "A", N = 100, N_1 = 10, cost_1 = 10, cost_2 = 1)
   m <- data.frame(stratum = "A", name = "y", p = .37, icc_1 = .31)
   for (b in c(11.00001, 11.5, 150, 199)) {
-    opt <- n_alloc_joint(f, m, objective = "y", budget = b)$optimization
+    opt <- .quiet_lonely_psu(n_alloc_joint(
+      f,
+      m,
+      objective = "y",
+      budget = b
+    ))$optimization
     expect_gte(opt$objective_gap, 0)
     expect_identical(opt$classification, "optimal")
   }
@@ -284,7 +289,7 @@ test_that("a budget just below a design's cost does not buy it", {
 
 ## Affordability at the accepted targets
 
-test_that("a budget that funds a design within the target tolerance is not refused", {
+test_that("a budget that funds a design within the target tolerance is accepted", {
   f <- data.frame(stratum = "A", N = 5000, N_1 = 50, cost_1 = 100, cost_2 = 1)
   m <- data.frame(stratum = "A", name = "y", p = .5, icc_1 = .5)
   ## 10 PSUs of 10 cost 1100 and reach cv^2 = .5 / 10 + .5 / 100 = .055,

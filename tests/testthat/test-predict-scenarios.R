@@ -369,7 +369,7 @@ test_that("predict() on n_cluster() refits from the targets as stated", {
   }
 })
 
-test_that("predict() refuses a domain fit whose domain columns are lost", {
+test_that("a domain fit whose domain columns are lost is an error in predict()", {
   ind <- data.frame(name = c("a", "b"), p = c(0.3, 0.1), moe = c(0.05, 0.03))
   tbl <- rbind(transform(ind, region = "N"), transform(ind, region = "S"))
   fit <- n_multi(tbl, domains = "region")
@@ -390,7 +390,7 @@ test_that("predict() refuses a domain fit whose domain columns are lost", {
   )
 })
 
-## A continuous joint precision result predicts at its own sizes
+## A continuous joint precision result is predicted at its sizes
 
 joint_fixed_take <- function(stages) {
   if (stages == 2L) {
@@ -451,7 +451,7 @@ test_that("predict() on a continuous fixed-take joint precision result", {
   }
 })
 
-test_that("an explicit fractional PSU count is still refused", {
+test_that("an explicit fractional PSU count is still an error", {
   fit <- joint_fixed_take(2L)
   pr <- prec_alloc_joint(fit, n = fit$detail$n_int)
   g <- predict(pr, data.frame(var_mult = 1))
@@ -707,7 +707,7 @@ test_that("a failed row keeps the column types of the good rows", {
   )
 })
 
-test_that("an issued overlap fails per row and a bad column type is refused first", {
+test_that("an issued overlap fails per row, and a bad column type is an error first", {
   x <- n_pooled(
     var = 100,
     moe = 1,

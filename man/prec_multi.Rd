@@ -6,7 +6,7 @@
 \alias{prec_multi.svyplan_multi}
 \alias{prec_multi.svyplan_n}
 \alias{prec_multi.svyplan_cluster}
-\title{Multi-indicator sampling precision}
+\title{Precision for several indicators}
 \usage{
 prec_multi(indicators, ...)
 
@@ -28,76 +28,59 @@ prec_multi(indicators, ...)
 \method{prec_multi}{svyplan_cluster}(indicators, ...)
 }
 \arguments{
-\item{indicators}{For the default method: a data frame where \strong{each row
-is one survey indicator}, in the same format as \code{\link[=n_multi]{n_multi()}} but
-with an additional \code{n} column giving the sample size. This lets you
-answer: "given this sample size, what precision do I get for each
-indicator?"
+\item{indicators}{For the default method, a data frame with one row per
+indicator, in the format of \code{\link[=n_multi]{n_multi()}}, with a required \code{n} column
+that gives the sample size of each row. Each row gives one estimand,
+\code{p}, \code{var} or \code{sd}, or \code{r} with \code{cv_num}, \code{cv_den} and
+\code{component_cor}. Details lists every column.
 
-At minimum, each row needs:
-\itemize{
-\item \code{p}, \code{var}, \strong{or} the ratio quartet \code{r}, \code{cv_num}, \code{cv_den}
-and \code{component_cor}: what you are measuring (see \code{\link[=n_multi]{n_multi()}}).
-Exactly one estimand per row.
-\item \code{n}: the sample size to evaluate.
-}
+For a \code{svyplan_n} object, a result of \code{\link[=n_multi]{n_multi()}}. Each row is assessed
+at the size the result sets: the common \code{n}, the size of its domain, or
+under natural domain sampling the expected yield \code{n * share}. Rows with
+only a respondent floor are left out, because they have no precision.}
 
-See the Details section for the full column reference.
+\item{...}{Arguments passed to methods. An unused argument is an error.}
 
-For \code{svyplan_n} objects: a result from \code{\link[=n_multi]{n_multi()}}. Every row is
-assessed at the size the result chose, the common \code{n}, a domain's
-quota, or under natural domain sampling its expected yield
-\code{n * share}. Rows with only a floor are dropped, since they have no
-precision to report.}
+\item{domains}{Character vector of the columns of \code{indicators} that
+define the domains, or \code{NULL} (default) for none. The domain columns
+are kept in the result, for the conversion back to \code{\link[=n_multi]{n_multi()}}, so none
+can be called \code{name} or start with a dot.}
 
-\item{...}{Additional arguments passed to methods. Unused arguments are rejected.}
+\item{prop_method}{Interval method for proportion rows, one of \code{"wald"}
+(default), \code{"wilson"}, \code{"logodds"} or \code{"beta"}, as in \code{\link[=prec_prop]{prec_prop()}}. A
+\code{prop_method} column overrides it row by row.}
 
-\item{domains}{Character vector of column names in \code{indicators} to treat
-as domain variables, or \code{NULL} (default) for no domains. All names
-must exist in \code{indicators}. Domain columns are preserved in the result
-for round-trip conversion back to \code{\link[=n_multi]{n_multi()}}, so none can be called
-\code{name} or start with a dot.}
+\item{resp_rate}{Default response rate among eligible ultimate units, in
+(0, 1], for rows whose \code{resp_rate} column is absent or \code{NA}. The
+nonresponse section of \link{svyplan-package} defines the rate.}
 
-\item{prop_method}{Proportion CI method, one of \code{"wald"}
-(default), \code{"wilson"}, \code{"logodds"}, or \code{"beta"}. This is passed to
-\code{\link[=prec_prop]{prec_prop()}} for proportion rows and ignored for mean rows.
-An optional \code{prop_method} column in \code{indicators} overrides this default
-on a per-row basis.}
+\item{eligibility_rate}{Default share of issued units that are in scope,
+in (0, 1], for rows whose \code{eligibility_rate} column is absent or \code{NA}.}
 
-\item{resp_rate}{Default expected response rate among eligible ultimate
-units, in (0, 1]. Used for rows whose \code{resp_rate} column is absent or
-\code{NA}, and a non-missing row value overrides it. See the nonresponse
-section of \link{svyplan-package} for what the rate counts.}
+\item{eligible_per_unit}{Default number of eligible units per sampled
+unit, positive and possibly above 1, for rows whose \code{eligible_per_unit}
+column is absent or \code{NA}. \code{\link[=n_multi]{n_multi()}} describes the column.}
 
-\item{eligibility_rate}{Default share of issued units in scope, in (0, 1].
-Used for rows whose \code{eligibility_rate} column is absent or \code{NA}, and a
-non-missing row value overrides it. See the nonresponse section of
-\link{svyplan-package}.}
-
-\item{eligible_per_unit}{Default eligible units per sampled unit, a positive
-number that can exceed 1. Used for rows whose \code{eligible_per_unit} column is
-absent or \code{NA}. Proportion and mean rows. See \code{\link[=n_multi]{n_multi()}}.}
-
-\item{plan}{A \code{\link[=svyplan]{svyplan()}} profile providing default design parameters.}
+\item{plan}{Optional \code{\link[=svyplan]{svyplan()}} object providing design defaults.}
 }
 \value{
-A \code{svyplan_prec} object with a \verb{$detail} data frame containing
-per-indicator precision: \code{.se}, \code{.moe}, \code{.rmoe}, and \code{.cv}. \code{.rmoe}
-is \code{.moe} as a fraction of the row's own estimand, \code{p} for a
-proportion, \code{abs(mean)} for a mean and \code{abs(r)} for a ratio, and \code{NA} for
-a row carrying none of them. The \code{domains} columns come first, so each
-row can be joined back to its domain.
+A \code{svyplan_prec} object whose \verb{$detail} data frame gives the
+precision of each row, \code{.se}, \code{.moe}, \code{.rmoe} and \code{.cv}. \code{.rmoe} is
+\code{.moe} relative to the estimand of the row, \code{p} for a proportion,
+\code{abs(mean)} for a mean and \code{abs(r)} for a ratio, and \code{NA} for a mean row
+without \code{mean}. The domain columns come first, so each row can be
+joined to its domain.
 }
 \description{
-Compute the sampling error (SE, MOE, CV) for multiple survey indicators
-given a sample size. This is the inverse of \code{\link[=n_multi]{n_multi()}}.
+Computes the standard error, margin of error and coefficient of
+variation of several indicators at given sample sizes, overall or by
+domain. This is the inverse of \code{\link[=n_multi]{n_multi()}}.
 }
 \details{
-\subsection{Building the indicators data frame}{
-
-The \code{indicators} data frame uses the same structure as \code{\link[=n_multi]{n_multi()}},
-with the addition of a required \code{n} column specifying the sample
-size to evaluate. A minimal example:
+\code{prec_multi()} computes the precision of proportion rows as
+\code{\link[=prec_prop]{prec_prop()}} does, of mean rows as \code{\link[=prec_mean]{prec_mean()}} does and of ratio rows
+as \code{\link[=prec_ratio]{prec_ratio()}} does. The table has the format of \code{\link[=n_multi]{n_multi()}}, which
+describes how to build it, with an \code{n} column in place of the target:
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{indicators <- data.frame(
   name = c("stunting", "vaccination", "anemia"),
@@ -105,76 +88,66 @@ size to evaluate. A minimal example:
   n    = c(400, 400, 400)
 )
 }\if{html}{\out{</div>}}
-
-See \code{\link[=n_multi]{n_multi()}} for a detailed guide on constructing indicator rows
-(choosing between \code{p} and \code{var}, setting per-row design effects, etc.).
-}
-
 \subsection{Column reference}{
 
 \describe{
-\item{\code{name}}{Indicator label (optional).}
-\item{\code{p}}{Expected proportion, in (0, 1). One of \code{p}, \code{var} or \code{r}
-per row (see \code{\link[=n_multi]{n_multi()}}).}
-\item{\code{var}}{Population variance. One of \code{p}, \code{var} or \code{r} per row.}
-\item{\code{mean}}{Population mean. Required for CV output when \code{var}
-is specified, because CV = SE / abs(mean).}
-\item{\code{r}}{Anticipated ratio of two totals, marking a ratio row. It
-requires \code{cv_num}, \code{cv_den} and \code{component_cor} alongside it. Its
-\code{unit_relvar} comes from those moments, and a value given in that
-column must agree with them. See \code{\link[=prec_ratio]{prec_ratio()}}.}
-\item{\code{cv_num}, \code{cv_den}}{Coefficients of variation of a ratio row's
-numerator and denominator, strictly positive.}
-\item{\code{component_cor}}{Correlation between a ratio row's numerator and
-denominator across units, in \eqn{[-1, 1]}.}
-\item{\code{n}}{Sample size to evaluate (\strong{required}), with one value per
-indicator row.}
-\item{\code{alpha}}{Significance level (default 0.05). \code{2 * pnorm(-2)}
+\item{\code{name}}{Indicator label, optional.}
+\item{\code{p}}{Anticipated proportion, in (0, 1). One of \code{p}, \code{var} and
+\code{r} per row.}
+\item{\code{var}, \code{sd}}{Population variance or standard deviation, for a
+mean. One of \code{p}, \code{var} and \code{r} per row.}
+\item{\code{mean}}{Population mean. Without it, the \code{.cv} and \code{.rmoe} of a
+mean row are \code{NA}, because the coefficient of variation is
+\code{SE / abs(mean)}.}
+\item{\code{r}}{Anticipated ratio of two means, assessed as in
+\code{\link[=prec_ratio]{prec_ratio()}}. It requires \code{cv_num}, \code{cv_den} and \code{component_cor}.
+Its \code{unit_relvar} is derived from those moments, and a value given in
+that column must agree with them.}
+\item{\code{cv_num}, \code{cv_den}}{Coefficients of variation of the numerator
+and the denominator of a ratio row, strictly positive.}
+\item{\code{component_cor}}{Correlation between the numerator and the
+denominator of a ratio row across units, in \eqn{[-1, 1]}.}
+\item{\code{n}}{Sample size to assess, required, one value per row.}
+\item{\code{alpha}}{Significance level, 0.05 by default. \code{2 * pnorm(-2)}
 gives the multiplier of 2 that the DHS and MICS manuals use in place
 of 1.96.}
-\item{\code{deff}}{Design effect multiplier (default 1).}
-\item{\code{N}}{Population size (default \code{Inf}).}
-\item{\code{prop_method}}{Proportion CI method: \code{"wald"} (default),
-\code{"wilson"}, \code{"logodds"}, or \code{"beta"}. Only for rows with \code{p}.}
+\item{\code{deff}}{Design effect, 1 by default.}
+\item{\code{N}}{Population size, \code{Inf} by default.}
+\item{\code{prop_method}}{Interval method of a proportion row, \code{"wald"},
+\code{"wilson"}, \code{"logodds"} or \code{"beta"}.}
 \item{\code{df}}{Degrees of freedom of the variance estimator, typically
-sampled PSUs minus strata, and available from \code{\link[=design_df]{design_df()}}. It
-switches that row's interval quantile from normal to t, under every
-proportion method and on mean rows alike. \code{NA} (the default) applies
-no adjustment.}
-\item{\code{resp_rate}}{Expected response rate at the ultimate unit
-(default 1). A cluster design spends a rate at stage 1 too, and
-\code{\link[=prec_cluster]{prec_cluster()}} names stage response columns \code{resp_rate_1}, ..., \verb{resp_rate_\{S-1\}}.}
-\item{\code{eligibility_rate}}{Share of the row's issued units in scope, in
-(0, 1]. \code{NA} takes the \code{eligibility_rate} argument.}
-\item{\code{eligible_per_unit}}{Eligible units per sampled unit for the row's
-estimate, as in \code{\link[=prec_prop]{prec_prop()}} and \code{\link[=prec_mean]{prec_mean()}}. Proportion and mean
-rows. The
-several-indicators mode of \code{\link[=prec_cluster]{prec_cluster()}} reads the same column.}
+the number of sampled PSUs minus the number of strata, as
+\code{\link[=design_df]{design_df()}} computes them. A value replaces the normal quantile of
+the row with a t quantile, for proportion and mean rows alike. \code{NA}
+(default) keeps the normal quantile.}
+\item{\code{resp_rate}}{Response rate at the ultimate unit, 1 by default.
+The response of a stage, \code{resp_rate_1} to \verb{resp_rate_\{S-1\}}, is a
+column of \code{\link[=prec_cluster]{prec_cluster()}}.}
+\item{\code{eligibility_rate}}{Share of the issued units of the row that are
+in scope, in (0, 1]. \code{NA} takes the \code{eligibility_rate} argument.}
+\item{\code{eligible_per_unit}}{Number of eligible units per sampled unit
+for the estimate of the row, as in \code{\link[=prec_prop]{prec_prop()}} and \code{\link[=prec_mean]{prec_mean()}}.
+The several-indicators mode of \code{\link[=prec_cluster]{prec_cluster()}} reads the same
+column.}
 }
 
-Domain columns are specified via the \code{domains} parameter.
-
-\code{prec_multi()} delegates proportion rows to \code{\link[=prec_prop]{prec_prop()}}, mean rows to
-\code{\link[=prec_mean]{prec_mean()}} and ratio rows to \code{\link[=prec_ratio]{prec_ratio()}}. Use \code{prop_method} or a
-\code{indicators$prop_method} column to choose \code{"wald"}, \code{"wilson"},
-\code{"logodds"} or \code{"beta"} for proportion rows. It is ignored elsewhere.
+\code{min_cases} and \code{min_respondents} are sizing floors, so they are an
+error here and belong to \code{\link[=n_multi]{n_multi()}}.
 }
 
 \subsection{A domain that takes most of its PSUs}{
 
-A \code{deff} column carries the clustering of a design whose first stage is
-treated as drawn with replacement, and \code{N} corrects only for the units.
-Nothing here knows how many PSUs a domain holds. A small domain, such as
-an island district of 16 enumeration areas, can then be given more PSUs
-than it has, and a sample that takes most of them is assessed as if
-they were a few among many. \code{\link[=n_alloc]{n_alloc()}} and \code{\link[=prec_alloc]{prec_alloc()}} read \code{N_1}
-in the frame and, with \code{fpc = "stage"}, apply the stage-by-stage
-correction. They size and assess such a domain, as the Details of
-\code{\link[=n_alloc]{n_alloc()}} describe.
+A \code{deff} column represents the clustering of a design whose first stage
+is treated as drawn with replacement, and \code{N} corrects for the units
+only. The number of PSUs in a domain is not an input, so a sample that
+takes most of the PSUs of a small domain is assessed as a few PSUs among
+many. \code{\link[=prec_alloc]{prec_alloc()}} reads \code{N_1} in the frame and, with \code{fpc = "stage"},
+applies the correction at each stage, as the Details of \code{\link[=n_alloc]{n_alloc()}}
+describe.
 }
 }
 \examples{
-# Simple mode: precision for three indicators at n = 400
+# Precision of three indicators at n = 400
 indicators <- data.frame(
   name = c("stunting", "vaccination", "anemia"),
   p    = c(0.30, 0.70, 0.10),
@@ -188,10 +161,9 @@ prec_multi(data.frame(p = 0.05, n = 400), prop_method = "wilson")
 }
 \seealso{
 \code{\link[=n_multi]{n_multi()}} for the inverse, \code{\link[=prec_cluster]{prec_cluster()}} for a multistage
-cluster design over the same indicator table, \code{\link[=prec_alloc]{prec_alloc()}} for a
-stratified allocation over the whole population and its domains in one
-call, and \code{\link[=prec_prop]{prec_prop()}} and \code{\link[=prec_mean]{prec_mean()}} for single-indicator
-precision.
+cluster design over the same table, \code{\link[=prec_alloc]{prec_alloc()}} for a stratified
+allocation over the population and its domains, and \code{\link[=prec_prop]{prec_prop()}} and
+\code{\link[=prec_mean]{prec_mean()}} for one indicator.
 
 Other multi-indicator functions:
 \code{\link[=n_multi]{n_multi()}}

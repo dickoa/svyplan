@@ -12,7 +12,7 @@ test_that("n = n_int reproduces the stored field design on every route", {
       data.frame(stratum = c("A", "B"), name = "y", mean = 50, sd = c(10, 12)),
       targets = data.frame(name = "y", cv = 0.05)
     ),
-    cluster = n_alloc_joint(
+    cluster = .quiet_lonely_psu(n_alloc_joint(
       data.frame(
         stratum = c("A", "B"),
         N = c(5000, 8000),
@@ -29,7 +29,7 @@ test_that("n = n_int reproduces the stored field design on every route", {
         icc_1 = 0.1
       ),
       targets = data.frame(name = "y", cv = 0.05)
-    )
+    ))
   )
   for (nm in names(fits)) {
     fit <- fits[[nm]]

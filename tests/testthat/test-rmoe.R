@@ -73,7 +73,7 @@ test_that("params records the target as supplied", {
   expect_null(n_prop(p = 0.2, moe = 0.05)$params$rmoe)
 })
 
-test_that("rmoe is NA when the estimand carries no scale", {
+test_that("rmoe is NA when the estimand has no scale", {
   expect_true(is.na(n_mean(var = 100, moe = 2)$rmoe))
   expect_false(is.na(n_mean(var = 100, mu = 50, moe = 2)$rmoe))
 })
@@ -106,7 +106,7 @@ test_that("the rmoe solve is method-specific and meets its target", {
   expect_false(isTRUE(all.equal(levels[["wilson"]], levels[["wald"]])))
 })
 
-test_that("an rmoe below the method's floor is refused with the floor named", {
+test_that("an rmoe below the method's floor is an error that names the floor", {
   expect_error(
     prec_prop(n = 1500, rmoe = 1e-5, method = "wilson"),
     "unattainable"
@@ -277,7 +277,7 @@ test_that("an rmoe allocation round trips through prec_alloc", {
   expect_equal(refitted$detail$n, fitted$detail$n, tolerance = 1e-8)
 })
 
-test_that("stratum and domain tables carry .rmoe beside .moe", {
+test_that("stratum and domain tables have .rmoe with .moe", {
   frame <- data.frame(
     stratum = paste0("s", 1:3),
     N = c(1000, 2000, 1500),
@@ -361,7 +361,7 @@ test_that("rmoe needs the estimand it is relative to", {
   )
   expect_error(
     n_multi(data.frame(name = "x", var = 100, rmoe = 0.1)),
-    "'rmoe' rows need the estimand"
+    "'rmoe' rows require the estimand"
   )
 })
 
@@ -405,7 +405,7 @@ test_that("a target table row states exactly one of cv, moe, and rmoe", {
   )
 })
 
-test_that("an objective cannot carry a precision requirement", {
+test_that("an objective cannot have a precision requirement", {
   frame <- data.frame(stratum = c("a", "b"), N = c(100, 200))
   measures <- data.frame(stratum = c("a", "b"), name = "A", p = c(0.2, 0.3))
   expect_error(
@@ -578,7 +578,7 @@ test_that("the Wald solve of p is its closed form over twelve orders of magnitud
   expect_identical(seen, 26L)
 })
 
-test_that("a target no representable proportion meets is refused by name", {
+test_that("a target no representable proportion meets is an error that names it", {
   expect_error(
     prec_prop(n = 400, cv = 1e-10),
     "'cv' = 1e-10 is out of range at n = 400: .* closer to 1"

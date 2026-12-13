@@ -19,7 +19,7 @@
 \item{object}{A result of \code{\link[=n_prop]{n_prop()}}, \code{\link[=n_mean]{n_mean()}}, \code{\link[=n_ratio]{n_ratio()}},
 \code{\link[=n_multi]{n_multi()}}, \code{\link[=n_cluster]{n_cluster()}}, \code{\link[=n_change]{n_change()}}, or \code{\link[=n_pooled]{n_pooled()}}.}
 
-\item{...}{Additional arguments are not supported and produce an error.}
+\item{...}{An unused argument is an error.}
 
 \item{x}{A \code{summary.svyplan_n} or \code{summary.svyplan_cluster} object.}
 }
@@ -45,11 +45,11 @@ target, precision at the whole size, and assumptions, and add an
 \code{eligible} size when \code{eligible_per_unit} is set.
 }
 \description{
-\code{print()} gives the answer of \code{\link[=n_prop]{n_prop()}}, \code{\link[=n_mean]{n_mean()}}, \code{\link[=n_ratio]{n_ratio()}},
-\code{\link[=n_multi]{n_multi()}}, \code{\link[=n_cluster]{n_cluster()}}, \code{\link[=n_change]{n_change()}}, and \code{\link[=n_pooled]{n_pooled()}}. \code{summary()} gives
-what follows from it,
-read at the design that is fielded: the whole sample size or the whole
-stage sizes in \verb{$operational}, beside the continuous solution they round.
+\code{print()} gives the result of \code{\link[=n_prop]{n_prop()}}, \code{\link[=n_mean]{n_mean()}}, \code{\link[=n_ratio]{n_ratio()}},
+\code{\link[=n_multi]{n_multi()}}, \code{\link[=n_cluster]{n_cluster()}}, \code{\link[=n_change]{n_change()}} and \code{\link[=n_pooled]{n_pooled()}}. \code{summary()}
+gives the quantities derived from it at the fielded design, the whole
+sample size or the whole stage sizes in \verb{$operational}, with the
+continuous solution they round.
 }
 \details{
 Results of \code{\link[=n_alloc]{n_alloc()}} have their own summary, described in
@@ -68,10 +68,10 @@ row of \verb{$operational$domains}.
 
 The precision is that of the matching \verb{prec_*()} function evaluated at
 the field size, so it can be slightly better than the target the
-continuous size meets exactly. Each indicator's target and achieved
-precision are reported on the scale the target was stated in (\code{moe},
-\code{rmoe} or \code{cv}). A row with only a respondent floor has no precision and
-reads \code{NA}. An interval method other than Wald adds its limits, at the
+continuous size meets exactly. The target and achieved precision of each
+indicator are reported on the scale of the target (\code{moe}, \code{rmoe} or
+\code{cv}). A row with only a respondent floor has no precision and is
+\code{NA}. An interval method other than Wald adds its limits, at the
 confidence level the size was planned for (\code{1 - alpha}).
 }
 
@@ -82,15 +82,15 @@ eligibility rates, and eligible respondents multiply that by
 \code{eligible_per_unit}. The effective size divides the units analyzed by the
 design effect. For a cluster design the design effect and the effective
 size are the planning quantities of \code{\link[=design_effect]{design_effect()}} and
-\code{\link[=effective_n]{effective_n()}}, which leave out finite population corrections. A
-multi-indicator cluster design has no single design effect and the
+\code{\link[=effective_n]{effective_n()}}, without finite population corrections. A
+multi-indicator cluster design has no single design effect, and the
 summary reports none.
 }
 
 \subsection{Binding indicator}{
 
 The binding indicator of \code{n_multi()} is the row whose requirement sets
-the size, and \code{binding_cause} says what set it: \code{"precision"},
+the size, and \code{binding_cause} gives the requirement that set it: \code{"precision"},
 \code{"min_cases"}, \code{"min_respondents"} or \code{"min_n_domain"}. For a
 multi-indicator cluster design it is the row with the largest ratio of
 achieved to target cv at the field design, which need not be the row with
@@ -101,20 +101,20 @@ at the field design.
 \subsection{Domains}{
 
 A domain is labeled by its value when one column defines domains, and by
-\code{column=value} pairs joined by commas when several do. A value holding a
-comma, an equals sign, a quote or a backslash is quoted, so two domains
-never share a label. \code{domain_values} holds the domain columns, one row
-per row of \code{domains}.
+\code{column=value} pairs joined by commas when several do. A value
+containing a comma, an equals sign, a quote or a backslash is quoted, so
+two domains never share a label. \code{domain_values} has the domain columns,
+one row per row of \code{domains}.
 }
 
 \subsection{Assumptions of a multi-indicator cluster design}{
 
-The \code{indicators} table carries each row's design quantities:
+The \code{indicators} table has the design quantities of each row:
 \code{unit_relvar}, \code{icc_1} through \verb{icc_\{S-1\}}, \code{var_ratio_1} through
 \verb{var_ratio_\{S-1\}}, and the response rates, with \code{alpha} when a row
 states a \code{moe} or \code{rmoe}. A quantity equal on every row is also
 listed in \code{assumptions}, and the print shows the ones that vary in a
-table of their own.
+separate table.
 }
 }
 \examples{

@@ -349,11 +349,23 @@ check_precision <- function(moe, cv, rmoe = NULL) {
   }
 }
 
-#' Check alpha in (0, 1)
+#' Smallest accepted significance level, below which the normal, t and beta
+#' quantiles at 1 - alpha / 2 lose accuracy in double precision
+#' @keywords internal
+#' @noRd
+.alpha_min <- 1e-10
+
+#' Check alpha in [1e-10, 1)
 #' @keywords internal
 #' @noRd
 check_alpha <- function(alpha) {
-  check_proportion(alpha, "alpha")
+  if (!is.numeric(alpha) || length(alpha) != 1L) {
+    stop("'alpha' must be a numeric scalar", call. = FALSE)
+  }
+  if (anyNA(alpha) || alpha < .alpha_min || alpha >= 1) {
+    stop("'alpha' must be in [1e-10, 1)", call. = FALSE)
+  }
+  invisible(TRUE)
 }
 
 #' Check deff > 0
@@ -630,7 +642,7 @@ check_icc <- function(icc, expected_length = NULL) {
 .stop_cv_needs_relvar <- function(context) {
   stop(
     sprintf(
-      "a 'cv' target needs 'unit_relvar', the outcome's unit relvariance: (1 - p) / p for a proportion p, sd^2 / mean^2 for a mean. Supply it to %s, or a varcomp() result that carries it, or plan to a 'budget'",
+      "a 'cv' target requires 'unit_relvar', the unit relvariance of the outcome: (1 - p) / p for a proportion p, sd^2 / mean^2 for a mean. Supply it to %s, or a varcomp() result that provides it, or plan to a 'budget'",
       context
     ),
     call. = FALSE
@@ -728,7 +740,7 @@ check_icc <- function(icc, expected_length = NULL) {
 .stop_carried_by_column <- function(given, cols) {
   stop(
     sprintf(
-      "%s %s carried by the 'indicators' column%s %s, one value per row",
+      "%s %s supplied in the 'indicators' column%s %s, one value per row",
       .quote_names(given),
       if (length(given) > 1L) "are" else "is",
       if (length(given) > 1L) "s" else "",

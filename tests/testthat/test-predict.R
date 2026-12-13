@@ -303,7 +303,7 @@ test_that("predict.svyplan_cluster supports stage-wise icc and var_ratio in 3-st
   expect_equal(res$cv, ref, tolerance = 1e-8)
 })
 
-test_that("predict.svyplan_cluster rejects out-of-range cost columns", {
+test_that("out-of-range cost columns are an error in predict.svyplan_cluster", {
   x <- n_cluster(
     stage_cost = c(500, 50),
     icc = 0.05,
@@ -314,7 +314,7 @@ test_that("predict.svyplan_cluster rejects out-of-range cost columns", {
   expect_error(predict(x, nd), "unknown parameter")
 })
 
-test_that("predict.svyplan_cluster rejects overlapping icc/var_ratio aliases", {
+test_that("overlapping icc/var_ratio aliases are an error in predict.svyplan_cluster", {
   x <- n_cluster(
     stage_cost = c(500, 50),
     icc = 0.05,
@@ -332,7 +332,7 @@ test_that("predict.svyplan_cluster rejects overlapping icc/var_ratio aliases", {
   )
 })
 
-test_that("predict.svyplan_cluster rejects scalar icc/var_ratio for 3-stage", {
+test_that("scalar icc/var_ratio for 3 stages is an error in predict.svyplan_cluster", {
   x <- n_cluster(
     stage_cost = c(500, 100, 50),
     icc = c(0.01, 0.05),
@@ -740,7 +740,7 @@ test_that("failed first and last rows of a classic allocation grid read NA", {
   expect_true(is.na(res$cost[2]) && is.na(res$se[2]))
 })
 
-test_that("a swept target keeps the achieved value beside it", {
+test_that("a varied target is reported with its achieved value", {
   x <- n_prop(p = 0.3, cv = 0.05, min_cases = 400)
   res <- predict(x, data.frame(cv = c(0.03, 0.05, 0.08)))
   expect_equal(res$cv, c(0.03, 0.05, 0.08))
@@ -788,7 +788,7 @@ test_that("a swept input is not repeated as a result column", {
   expect_false(any(grepl("_achieved$", names(res))))
 })
 
-## Every result type predicts its own fit back
+## Every result type reproduces its fit through predict()
 
 test_that("predict() at a fit's own values returns the fit, rates included", {
   e <- list(resp_rate = 0.9, eligibility_rate = 0.7)

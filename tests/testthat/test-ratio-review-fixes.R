@@ -67,7 +67,7 @@ test_that("a proportion row still takes its scale from p", {
   expect_equal(by_rmoe$n, by_moe$n, tolerance = 1e-10)
 })
 
-test_that("a unit_relvar contradicting the ratio moments is refused", {
+test_that("a unit_relvar contradicting the ratio moments is an error", {
   # Sizing recomputed it from the moments while achieved precision read the
   # supplied value, so one result reported two designs.
   expect_error(
@@ -242,7 +242,7 @@ test_that("an extreme ratio sizes as its relative precision demands", {
   expect_equal(small$n, ordinary$n, tolerance = 1e-10)
 })
 
-test_that("a coefficient of variation too large to square is refused", {
+test_that("a coefficient of variation too large to square is an error", {
   # The tolerance is built from the same squared terms, so an overflow made
   # it infinite and clamped every value to zero.
   expect_error(
@@ -368,7 +368,7 @@ test_that("the derived coefficient is stored and survives the round trip", {
   expect_equal(prec$params$indicators$unit_relvar, RV)
 })
 
-test_that("a contradictory unit_relvar is still refused after the fix", {
+test_that("a contradictory unit_relvar is still an error after the fix", {
   expect_error(
     n_multi(data.frame(
       r = 2,

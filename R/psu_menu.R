@@ -656,7 +656,7 @@
   repeat {
     rounds <- rounds + 1L
     if (rounds > 20L) {
-      stop("internal error: the menu listing did not settle", call. = FALSE)
+      stop("internal error: the menu listing did not converge", call. = FALSE)
     }
     menu <- .psu_menu_round(menu, ev, weights, rmin + gamma)
     rows <- .psu_menu_rows(menu, extra)
@@ -779,7 +779,7 @@
       ),
       call = NULL
     ),
-    class = c("svyplan_plan_unknown", "error", "condition")
+    class = c("svyplan_error_search_limit", "error", "condition")
   ))
 }
 

@@ -16,7 +16,7 @@ worst_fit <- function(objective, budget = 241, ...) {
 
 ## Refusals
 
-test_that("the worst rule is refused where it is not defined", {
+test_that("the worst rule is an error where it is not defined", {
   ref <- bethel_reference()
   expect_error(
     n_alloc_joint(
@@ -26,7 +26,7 @@ test_that("the worst rule is refused where it is not defined", {
       fpc = "none",
       objective_rule = "worst"
     ),
-    "needs 'objective'"
+    "requires 'objective'"
   )
   expect_error(
     worst_fit(data.frame(name = c("Age", "Oil"), priority = c(1, 0))),
@@ -34,7 +34,7 @@ test_that("the worst rule is refused where it is not defined", {
   )
   expect_error(
     worst_fit("Age", control = list(gap = 0.01)),
-    "'control\\$gap' is refused"
+    "'control\\$gap' is not accepted"
   )
   expect_error(
     n_alloc_joint(
@@ -83,7 +83,7 @@ test_that("the worst rule is refused where it is not defined", {
       fpc = "none",
       objective_rule = "worst"
     ),
-    "needs 'objective'"
+    "requires 'objective'"
   )
 })
 
@@ -156,7 +156,7 @@ test_that("the dual weights are sum-rule priorities giving the same design", {
   }
 })
 
-test_that("the second stage spends what the worst level leaves", {
+test_that("the second stage spends the budget that remains at the worst level", {
   ## The worst of 2 / x1 and 1 / x2 with each count in [1, 2] at unit cost.
   ## Level 1 needs only (2, 1), so a budget of 3.5 has 0.5 left, which the
   ## second stage gives to the second stratum.
@@ -828,7 +828,7 @@ test_that("a kink in the worst level withholds the budget slope", {
   expect_true(is.na(at$optimization$budget_sensitivity))
 })
 
-test_that("a census beside a low-variance stratum keeps the small variance", {
+test_that("a census with a low-variance stratum keeps the small variance", {
   ## Oracle: the relative variance of the sampled stratum,
   ## W_B^2 S_B^2 (1 / 10 - 1 / 100), set to 2.25e-17. The census stratum
   ## contributes nothing.
@@ -1048,7 +1048,7 @@ test_that("a trial that fits the budget but fails certification keeps the search
 ## second stage stopped after two nodes on (10, 264, 226). Oracle (rung 2):
 ## with A = 10, every whole split of the remaining 490 units between B and C,
 ## scored by the summed relative variance of the two estimates.
-test_that("a component fixed at the level leaves the second stage free", {
+test_that("with a component fixed at the level, the second stage is free", {
   fr <- data.frame(stratum = c("A", "B", "C"), N = c(1000, 1000, 1000))
   ms <- rbind(
     data.frame(
@@ -1098,7 +1098,7 @@ test_that("a component fixed at the level leaves the second stage free", {
 ## relative variance falls as any stratum grows, scored by the closed-form
 ## relvariance of a stratified mean, first checked against
 ## prec_alloc_joint() on two designs.
-test_that("a component at its floor leaves the second stage free", {
+test_that("with a component at its floor, the second stage is free", {
   fr <- data.frame(
     stratum = c("A", "B", "C"),
     N = c(200, 2000, 2000),
@@ -1152,7 +1152,7 @@ test_that("a component at its floor leaves the second stage free", {
 ## where (10, 18, 2) has the same y1 and a lower y2. Oracle (rung 2): every
 ## whole PSU count within the budget, scored by the closed-form relvariance
 ## of a two-stage mean, first checked against prec_alloc_joint().
-test_that("a fixed-take component at its floor leaves the second stage free", {
+test_that("with a fixed-take component at its floor, the second stage is free", {
   fr <- data.frame(
     stratum = c("A", "B", "C"),
     N = c(200, 2000, 2000),

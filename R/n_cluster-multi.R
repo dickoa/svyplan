@@ -232,7 +232,7 @@ n_cluster.data.frame <- function(
       n_init = n_init,
       max_nodes = max_nodes
     ),
-    svyplan_plan_unknown = function(e) {
+    svyplan_error_search_limit = function(e) {
       list(found = FALSE, exact = FALSE, nodes = e$nodes %||% max_nodes)
     }
   )
@@ -313,7 +313,7 @@ n_cluster.data.frame <- function(
           min_total = min_total,
           max_nodes = left
         ),
-        svyplan_plan_unknown = function(e) list(nodes = e$nodes %||% left)
+        svyplan_error_search_limit = function(e) list(nodes = e$nodes %||% left)
       )
       used[d] <<- used[d] + disc$nodes
       if (is.null(disc$found)) {
@@ -442,7 +442,7 @@ n_cluster.data.frame <- function(
   if (joint && (is.null(domains) || is.null(budget))) {
     stop(
       sprintf(
-        "allocation = \"joint\" splits one budget across domains, so it needs %s",
+        "allocation = \"joint\" splits one budget across domains, so it requires %s",
         paste(
           sQuote(c("domains", "budget")[c(is.null(domains), is.null(budget))]),
           collapse = " and "
@@ -468,7 +468,7 @@ n_cluster.data.frame <- function(
     stop("'min_n_domain' must be a positive numeric scalar", call. = FALSE)
   }
   if (!is.null(min_n_domain) && length(domains) == 0L) {
-    stop("'min_n_domain' needs 'domains'", call. = FALSE)
+    stop("'min_n_domain' requires 'domains'", call. = FALSE)
   }
 
   check_stage_cost(stage_cost)
@@ -646,7 +646,7 @@ n_cluster.data.frame <- function(
       }
       if (iter == 25L) {
         stop(
-          "internal error: the Korn-Graubard sizing did not settle",
+          "internal error: the Korn-Graubard sizing did not converge",
           call. = FALSE
         )
       }
@@ -946,7 +946,7 @@ n_cluster.data.frame <- function(
       n_init = cont_n,
       max_nodes = max_nodes
     ),
-    svyplan_plan_unknown = function(e) {
+    svyplan_error_search_limit = function(e) {
       if (!whole_optional) {
         stop(e)
       }
@@ -1034,9 +1034,11 @@ n_cluster.data.frame <- function(
     params = params,
     indicators = indicators,
     detail = detail,
-    operational = operational
+    operational = operational,
+    psu_population = pop_collapsed$N[1L] %||% params[["N"]][1L]
   )
   res$binding <- labels[cont_binding_idx]
+  attr(res, "psu_population") <- pop_collapsed$N[1L]
   res
 }
 
@@ -1091,7 +1093,7 @@ n_cluster.data.frame <- function(
     } else {
       NULL
     }
-    .n_cluster_multi_solve(
+    .muffle_lonely_psu(.n_cluster_multi_solve(
       sub_inner,
       stage_cost,
       budget,
@@ -1102,7 +1104,7 @@ n_cluster.data.frame <- function(
       mode = mode,
       record_pop = FALSE,
       max_nodes = max_nodes
-    )
+    ))
   })
   names(results) <- domain_levels
 
@@ -1251,7 +1253,7 @@ n_cluster.data.frame <- function(
         )
       } else {
         sprintf(
-          "min_n_domain = %g not achievable for all domains within budget%s: they need %.4g together plus fixed_cost = %.4g",
+          "min_n_domain = %g not achievable for all domains within budget%s: they require %.4g together plus fixed_cost = %.4g",
           min_n_domain,
           unit,
           sum(need),
@@ -1371,7 +1373,7 @@ n_cluster.data.frame <- function(
       dd$rows
     )
     fit <- tryCatch(
-      .n_cluster_multi_solve(
+      .muffle_lonely_psu(.n_cluster_multi_solve(
         sub_inner,
         stage_cost,
         budgets[d],
@@ -1384,7 +1386,7 @@ n_cluster.data.frame <- function(
         min_total = min_total,
         max_nodes = max_nodes,
         whole_optional = TRUE
-      ),
+      )),
       error = function(e) {
         e$message <- sprintf(
           "domain '%s': %s",
@@ -1418,7 +1420,7 @@ n_cluster.data.frame <- function(
         ),
         call = NULL
       ),
-      class = c("svyplan_plan_unknown", "error", "condition")
+      class = c("svyplan_error_search_limit", "error", "condition")
     ))
   }
   mm <- .joint_whole_minimax(
@@ -1460,7 +1462,7 @@ n_cluster.data.frame <- function(
           n_init = n_whole[[d]],
           max_nodes = left
         ),
-        svyplan_plan_unknown = function(e) list(nodes = e$nodes %||% left)
+        svyplan_error_search_limit = function(e) list(nodes = e$nodes %||% left)
       )
       used[d] <- used[d] + up$nodes
       if (
@@ -1604,6 +1606,15 @@ n_cluster.data.frame <- function(
   rownames(dom_df) <- NULL
   op_dom_df <- do.call(rbind, op_rows)
   rownames(op_dom_df) <- NULL
+  psu_population <- vapply(
+    results[domain_levels],
+    function(f) attr(f, "psu_population") %||% NA_real_,
+    numeric(1L)
+  )
+  names(psu_population) <- search_labels
+  op_psu <- op_dom_df[[stage_nms[1L]]]
+  census <- !is.na(psu_population) & op_psu >= psu_population
+  .warn_singleton_strata(search_labels[op_psu %in% 1 & !census], "psu")
   detail_df <- do.call(rbind, detail_list)
   rownames(detail_df) <- NULL
 
@@ -1676,6 +1687,7 @@ n_cluster.data.frame <- function(
     operational = operational
   )
   res$binding <- dom_df$.binding[which.max(cont_ratio)]
+  attr(res, "psu_population") <- psu_population
   res$binding_cause <- binding_cause
   res
 }
@@ -1746,7 +1758,7 @@ prec_cluster.data.frame <- function(
   if (implied > stages) {
     stop(
       sprintf(
-        "a %d-stage table needs take column(s) %s",
+        "a %d-stage table requires take column(s) %s",
         implied,
         paste(sQuote(paste0("take_", (stages + 1L):implied)), collapse = ", ")
       ),
@@ -2036,6 +2048,22 @@ prec_cluster.data.frame <- function(
       moe_vals[i] <- z_i * se_vals[i]
       rmoe_vals[i] <- z_i * cv_i
     }
+  }
+
+  census <- vapply(
+    seq_len(nr),
+    function(i) !is.null(row_pops) && indicators$n_1[i] >= row_pops[[i]]$N[1L],
+    logical(1L)
+  )
+  lonely <- indicators$n_1 == 1 & !census
+  if (any(lonely) && length(domain_cols) > 0L) {
+    dom_lonely <- indicators[lonely, domain_cols, drop = FALSE]
+    .warn_singleton_strata(
+      unique(do.call(paste, c(unname(as.list(dom_lonely)), sep = "/"))),
+      "psu"
+    )
+  } else if (any(lonely)) {
+    .warn_single_psu(1)
   }
 
   indicators$resp_rate <- given_resp

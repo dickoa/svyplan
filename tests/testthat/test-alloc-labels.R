@@ -51,14 +51,14 @@ test_that("a logical flag travels and take_all stays an input", {
   expect_false("take_all" %in% names(x$detail))
 })
 
-test_that("a label column named like a detail column is refused", {
+test_that("a label column named like a detail column is an error", {
   expect_error(
     n_alloc(transform(.label_frame(), n_int = "a"), n = 400),
     "label column .n_int. shares a name"
   )
 })
 
-test_that("prec_alloc, rebuilds and domains carry the labels", {
+test_that("prec_alloc, rebuilds and domains keep the labels", {
   fr <- .label_frame()
   x <- n_alloc(fr, n = 400)
   ev <- prec_alloc(x)
@@ -71,7 +71,7 @@ test_that("prec_alloc, rebuilds and domains carry the labels", {
   )
 })
 
-test_that("cluster, joint and register allocations carry the labels", {
+test_that("cluster, joint and register allocations keep the labels", {
   fr <- .label_frame()
   cl <- transform(fr, N_1 = c(200, 100, 60, 120), take_2 = 10, icc_1 = 0.05)
   expect_identical(n_alloc(cl, n = 400)$detail$region, fr$region)
@@ -105,7 +105,7 @@ test_that("cluster, joint and register allocations carry the labels", {
   expect_true("n_psu_certain" %in% names(register$detail))
 })
 
-test_that("a strict frame carries its labels without an absent-column read", {
+test_that("a strict frame keeps its labels without an absent-column read", {
   expect_no_warning(x <- n_alloc(.strict_df(.label_frame()), n = 400))
   expect_identical(x$detail$region, .label_frame()$region)
 })

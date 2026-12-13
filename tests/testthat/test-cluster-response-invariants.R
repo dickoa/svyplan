@@ -273,7 +273,7 @@ test_that("every three-stage fixed-stage combination meets an attainable target"
   }
 })
 
-test_that("a fixed three-stage count below the PSU floor is refused", {
+test_that("a fixed three-stage count below the PSU floor is an error", {
   base <- data.frame(
     name = "a",
     p = 0.3,

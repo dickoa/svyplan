@@ -1,15 +1,15 @@
 #' Construct an operational schedule from a rotating panel plan
 #'
-#' Translate the start-up and recruitment quantities in a rotating
+#' Converts the start-up and recruitment quantities of a rotating
 #' [svyplan_panel][n_panel()] into named selections, a dense panel-by-period
-#' schedule, and any interview commitments beyond the planning horizon. The
+#' schedule, and the interviews owed beyond the planning horizon. The
 #' result is a planning object. It does not inspect a frame, execute a
 #' sample, or construct analysis weights.
 #'
 #' @param panel_plan A rotating `svyplan_panel` from [n_panel()] or
 #'   [prec_panel()] with `start = "immediate"` or `start = "gradual"`. Its
-#'   `rotation` is the life the schedule lays out, and the overlap the
-#'   manifest records is computed from it, so neither is supplied here.
+#'   `rotation` is the life the schedule lays out, and the overlap recorded
+#'   in the manifest is computed from it, so neither is an argument here.
 #' @param horizon A positive whole number of reporting periods in the finite
 #'   planning window.
 #' @param horizon_policy One of `"continuing"`, `"truncate_lives"`, or
@@ -21,47 +21,51 @@
 #' @param refreshment Whether later selections are drawn from an
 #'   `"entrant_register"` or a `"whole_vintage"`. This records a frame role
 #'   and does not establish disjointness or combine weights.
-#' @param frame_vintage `NULL`, or a named character vector supplying frame
+#' @param frame_vintage `NULL`, or a named character vector of frame
 #'   identifiers for any subset of the generated selection names. Unnamed or
-#'   unknown entries are refused rather than matched by position.
+#'   unknown entries are an error, and entries are never matched by
+#'   position.
 #' @param rounding The operational rounding rule, `"ceiling"` (default and
 #'   the one rule supported), applied to each panel before totals are formed
 #'   and recorded in `$rounding`. Operational counts are stored as
 #'   whole-valued numerics so plans above R's 32-bit integer range remain
-#'   representable. With a finite population the rounded schedule must not
-#'   hold more frame units at any period than the target's `N`, out-of-sample
-#'   spells included, and one that does is refused.
-#' @param take `NULL` (default), or a positive whole number of units a PSU
-#'   takes per cohort. With it the assignment unit is the PSU. Each panel
-#'   issues `ceiling(n_entrants / take)` PSUs, rounded at the PSU, and the
-#'   units it stands for are that number times `take`. The unit quantities
-#'   stay with the panel plan, whose target carries the clustering through
-#'   its `deff`.
-#' @param retain_psus `FALSE` (default) or `TRUE`, and `TRUE` needs `take`.
-#'   With `FALSE` a PSU leaves with its cohort at the end of the cohort's
-#'   life. With `TRUE` the PSUs are retained through the horizon and only
-#'   their households rotate (Kalton, 2009, p. 95, "may retain the same set
-#'   of PSUs"). Each panel is then a PSU group that takes a new cohort each
-#'   time its life returns to the start of the pattern. See the section on
-#'   retained PSUs.
-#' @param entrants Which entrant count to field when the plan carries an
+#'   representable. With a finite population, the rounded schedule must not
+#'   have more frame units at any period than the `N` of the target,
+#'   out-of-sample spells included.
+#' @param take `NULL` (default), or a positive whole number of units drawn
+#'   per PSU for each cohort. The assignment unit is then the PSU. Each
+#'   panel issues `ceiling(n_entrants / take)` PSUs, rounded at the PSU, and
+#'   the units it represents are that number times `take`. The unit
+#'   quantities stay with the panel plan, whose target includes the
+#'   clustering in its `deff`.
+#' @param retain_psus `FALSE` (default) or `TRUE`, and `TRUE` requires
+#'   `take`. With `FALSE`, a PSU leaves with its cohort at the end of the
+#'   life of the cohort. With `TRUE`, the PSUs are retained through the
+#'   horizon and only their households rotate (Kalton, 2009, p. 95, "may
+#'   retain the same set of PSUs"). Each panel is then a PSU group in which
+#'   a new cohort is drawn each time its life returns to the start of the
+#'   pattern, as the section on retained PSUs describes.
+#' @param entrants Which entrant count to field when the plan has an
 #'   assurance, `"expected"` for `$n_entrants` or `"assured"` for
 #'   `$n_assured`. It must be declared for such a plan, since the expected
-#'   count does not keep the assurance. Without an assurance it is
-#'   `"expected"` and may be left `NULL`. Recorded as `$entrant_basis`.
-#' @param subrounds A positive whole number, `1` by default, the subrounds
-#'   each period's fieldwork is divided into. The rotation, the panel plan
-#'   and `horizon` are stated per reporting period. See the section on
-#'   subrounds.
+#'   count does not keep the assurance. Without an assurance, it is
+#'   `"expected"` and can be left `NULL`. Recorded as `$entrant_basis`.
+#' @param subrounds A positive whole number, `1` by default, the number of
+#'   subrounds of the fieldwork of each period. The rotation, the panel plan
+#'   and `horizon` are stated per reporting period, as the section on
+#'   subrounds describes.
 #'
 #' @return An `svyplan_schedule` list with scalar planning metadata and four
-#'   data frames. The metadata carries `start`, the
-#'   panel plan's start, `n_entrants`, `n_in_sample` and `n_held` from the
-#'   panel plan, at its assured count when `entrant_basis` is `"assured"`,
-#'   and `n_cohorts`, the cohorts in sample at a period, which is
-#'   the number of visits. `life_length` is the life in periods, gaps
-#'   included, and `horizon` counts periods. `equilibrium_from` is the first
-#'   period at equilibrium, `NA` when the window ends before it. `take`,
+#'   data frames. The metadata are `start`, the start of the panel plan,
+#'   `n_entrants`, `n_in_sample` and `n_held` from the panel plan, at its
+#'   assured count when `entrant_basis` is `"assured"`, and `n_cohorts`, the
+#'   cohorts in sample at a period, which is the number of visits.
+#'   `life_length` is the life in periods, gaps included, and `horizon`
+#'   counts periods. `equilibrium_from` is the first period at equilibrium,
+#'   `NA` when the window ends before it. `response_model` has the
+#'   `resp_rate`, `eligibility_rate` and `retention` of the panel plan, and
+#'   `resp_prob`, the probability that an issued unit is in scope and
+#'   responds at each wave, as in the `$waves` of [n_panel()]. `take`,
 #'   `retain_psus` and `subrounds` record the arguments.
 #' \describe{
 #'   \item{`selections`}{One row per selection from the frame: `startup` at
@@ -101,37 +105,38 @@
 #'
 #' - `selection` names the selection from the frame a panel comes from. A
 #'   selection is one draw of first-stage units, or of sample units when
-#'   there is no `take`, made at one period. The households a retained PSU
-#'   takes later are a new cohort, not a new selection.
-#' - `cohort` says whose interview the row is. A cohort is the units at the
+#'   there is no `take`, made at one period. The households drawn later in a
+#'   retained PSU are a new cohort, not a new selection.
+#' - `cohort` identifies the cohort interviewed in the row. A cohort is the units at the
 #'   same wave at every period, the units whose life in the pattern starts
 #'   at the same period, as in the cohorts of the UK LFS (Office for
-#'   National Statistics, 2026, section 3). A start-up cohort's start is
-#'   counted back before period 1, so the six start-up cohorts of `"2-2-2"`
-#'   are distinct, each at its own place in the pattern. Cohorts are
-#'   numbered in the chart's order.
+#'   National Statistics, 2026, section 3). The start of a start-up cohort
+#'   is counted back before period 1, so the six start-up cohorts of `"2-2-2"`
+#'   are distinct, each at a different place in the pattern. Cohorts are
+#'   numbered in the order of the chart.
 #' - `panel` is the unit of assignment to the rotation, the sample units or,
 #'   with `take`, a PSU group. Panels are numbered across the whole schedule
 #'   as the chart numbers them, the start-up panels of an immediate start
 #'   from the one with a single period left to the one with the whole life
 #'   (Steel and McLaren, 2008).
-#' - `rotation_group` is the slot a new panel takes over when the panel
+#' - `rotation_group` is the slot a new panel occupies when the panel
 #'   before it rotates out, assigned by the rule on
 #'   [plot.svyplan_rotation()].
 #' - `wave` is the place of the interview in the rotation pattern, the
 #'   meaning of Regulation (EU) 2019/2240 and of the UK LFS. `visit` is the
-#'   interview count of the row's cohort, which is what attrition follows.
+#'   interview count of the cohort of the row, on which attrition depends.
 #'   They differ only for the start-up cohorts of an immediate start, whose
 #'   first interview can come at a later wave.
 #' - `life_stage` is the stage of the pattern the cohort is at,
 #'   out-of-sample stages counted. `life_length` is the number of periods
-#'   the panel is held. A life is what Kalton (2009) calls a panel's
-#'   duration.
-#' - `equilibrium` is `TRUE` at a period holding one cohort at every
+#'   the panel is held. A life is the duration of a panel in Kalton
+#'   (2009).
+#' - `equilibrium` is `TRUE` at a period with one cohort at every
 #'   interview of the life, after which response and precision stop
 #'   changing (Lynn, 2012). Under an immediate start the full sample is in
 #'   the field from period 1, and equilibrium comes once the start-up
-#'   cohorts have aged through, the start-up period of Kalton (2009, p. 97).
+#'   cohorts have left the sample, after the start-up period of Kalton
+#'   (2009, p. 97).
 #'
 #' Under `"2-2-2"` a cohort selected at a later period has `life_stage` 1 to
 #' 6, `wave` and `visit` 1, 2, `NA`, `NA`, 3, 4. The start-up cohort with two
@@ -148,27 +153,27 @@
 #' ## PSUs, and retained PSUs
 #'
 #' With `take`, the schedule counts PSUs. Each panel is a group of
-#' `ceiling(n_entrants / take)` PSUs, and a group takes `take` units in each
-#' PSU for every cohort. The PSU allocation then reads its total from the
-#' schedule. Over a frame whose units are the PSUs, with an `n_step` column
+#' `ceiling(n_entrants / take)` PSUs, and `take` units are drawn in each PSU
+#' of a group for every cohort. The PSU allocation then uses the total of
+#' the schedule. Over a frame whose units are the PSUs, with an `n_step` column
 #' set to `G`, the number of start-up panels,
 #' `n_alloc(transform(psu_frame, n_step = G), n = schedule$selections$operational_issue[1])`
-#' gives each stratum a whole number of panels, so that the master has the
-#' PSU count the schedule promises.
+#' gives each stratum a whole number of panels, so that the master sample
+#' has the PSU count of the schedule.
 #'
 #' Under `retain_psus = TRUE` no PSU is replaced inside the horizon. An
-#' immediate start selects every group at the first period, each group's
-#' first cohort covering the rest of the life from the stage it starts at,
-#' and a gradual start brings in one group a period until the life is
-#' covered. When a group's cohort finishes, the group takes a new cohort at
-#' wave 1, as the PSUs of a Statistics Canada rotation group take new
-#' dwellings (Statistics Canada, 2017). Every panel is then its own rotation
-#' group. A new cohort is a new draw of units, so the overlap of the units
+#' immediate start selects every group at the first period, the first
+#' cohort of each group covering the rest of the life from its starting
+#' stage, and a gradual start introduces one group a period until the life
+#' is covered. When the cohort of a group finishes, a new cohort is drawn
+#' in the group at wave 1, as new dwellings are drawn in the PSUs of a
+#' Statistics Canada rotation group (Statistics Canada, 2017). Every panel
+#' is then a rotation group. A new cohort is a new draw of units, so the overlap of the units
 #' is still the one [design_overlap()] gives for the rotation, and `visit`
 #' restarts at 1 with each cohort. The horizon policies apply to cohorts.
-#' `"continuing"` lists the rest of every cohort taken in the window,
+#' `"continuing"` lists the rest of every cohort drawn in the window,
 #' `"truncate_lives"` cuts cohorts at the horizon, and `"complete_lives"`
-#' takes no cohort that cannot finish by it.
+#' draws no cohort that cannot finish by it.
 #'
 #' ## Subrounds
 #'
@@ -183,17 +188,18 @@
 #' and a split panel keeps the rotation group and the cohorts of its
 #' reporting panel. Every count in the schedule is in periods, and a cohort
 #' entering in period `t` has all its subround panels selected then. Each
-#' subround panel takes `ceiling(n_entrants / s)` units, or that over `take`
+#' subround panel has `ceiling(n_entrants / s)` units, or that over `take`
 #' in PSUs, so a period issues up to `s - 1` more per group than the
 #' continuous plan. The start-up and overlap checks run on the reporting
 #' grid, and `$overlap` is the reporting-period profile.
 #'
 #' ## Keeping a schedule
 #'
-#' A schedule is rebuilt from its panel plan, not reread. Keep the panel
-#' plan's call and the call to `design_schedule()`, and run them again with
-#' the installed svyplan. A schedule saved with [saveRDS()] under another
-#' version of svyplan may carry columns whose meaning has since changed.
+#' A schedule is rebuilt from its panel plan, not read again. The call that
+#' builds the panel plan and the call to `design_schedule()` are kept and
+#' run again with the installed svyplan. A schedule saved with [saveRDS()]
+#' under another version of svyplan can have columns whose meaning has
+#' since changed.
 #'
 #' @references
 #' Commission Implementing Regulation (EU) 2019/2240 of 16 December 2019
@@ -282,7 +288,7 @@
 #' monthly
 #' xtabs(visit ~ panel + subround, monthly$schedule[monthly$schedule$period == 2, ])
 #'
-#' @seealso [design_rotation()] for the pattern this schedules, [n_panel()]
+#' @seealso [design_rotation()] for the pattern, [n_panel()]
 #'   and [prec_panel()] for the rotating plan, [plot.svyplan_rotation()] for
 #'   the rotation chart and its cell table, and [print.svyplan_schedule()]
 #'   for the printed form and its `summary()`.
@@ -307,13 +313,14 @@ design_schedule <- function(
   ) {
     stop("'panel_plan' must be a rotating svyplan_panel", call. = FALSE)
   }
+  .panel_resp_prob(panel_plan)
   if (
     is.null(panel_plan$start) ||
       is.null(panel_plan$periods) ||
       is.null(panel_plan$period_visits)
   ) {
     stop(
-      "'panel_plan' must carry a start; call n_panel() or prec_panel() with start = \"immediate\" or \"gradual\"",
+      "'panel_plan' must have a start; call n_panel() or prec_panel() with start = \"immediate\" or \"gradual\"",
       call. = FALSE
     )
   }
@@ -326,7 +333,7 @@ design_schedule <- function(
   rotation <- panel_plan$rotation
   if (!inherits(rotation, "svyplan_rotation")) {
     stop(
-      "'panel_plan' must carry its rotation; plan it with n_panel() or prec_panel()",
+      "'panel_plan' must have its rotation; plan it with n_panel() or prec_panel()",
       call. = FALSE
     )
   }
@@ -421,7 +428,7 @@ design_schedule <- function(
   reporting <- list(
     schedule = tables$reporting,
     n_entrants = entrant_issue,
-    response_model = list(q = panel_plan$waves$q),
+    response_model = list(resp_prob = .panel_resp_prob(panel_plan)),
     horizon = horizon,
     life_length = life_length,
     life_spec = w
@@ -456,7 +463,7 @@ design_schedule <- function(
 
   .new_svyplan_schedule(
     life_spec = as.numeric(w),
-    life_notation = "resolved_per_period_take",
+    life_notation = "resolved_per_period_size",
     life_length = life_length,
     horizon = horizon,
     horizon_policy = horizon_policy,
@@ -467,7 +474,7 @@ design_schedule <- function(
       resp_rate = panel_plan$params$resp_rate,
       eligibility_rate = panel_plan$params[["eligibility_rate"]] %||% 1,
       retention = panel_plan$params$retention,
-      q = panel_plan$waves$q
+      resp_prob = .panel_resp_prob(panel_plan)
     ),
     rounding = list(
       rule = rounding,
@@ -515,7 +522,7 @@ design_schedule <- function(
     if (!is.null(assured)) {
       stop(
         sprintf(
-          "the plan carries an assured entrant count, %s per period against %s expected; declare entrants = \"assured\" to field it, or entrants = \"expected\" to field the expected count and give up the assurance",
+          "the plan has an assured entrant count, %s per period against %s expected; declare entrants = \"assured\" to field it, or entrants = \"expected\" to field the expected count without the assurance",
           .fmt_count_n(assured),
           format(signif(panel_plan$n_entrants, 4))
         ),
@@ -527,7 +534,7 @@ design_schedule <- function(
   entrants <- .schedule_choice(entrants, c("expected", "assured"), "entrants")
   if (identical(entrants, "assured") && is.null(assured)) {
     stop(
-      "entrants = \"assured\" needs a plan with an assurance; plan it with n_panel(..., assurance = )",
+      "entrants = \"assured\" requires a plan with an assurance; plan it with n_panel(..., assurance = )",
       call. = FALSE
     )
   }
@@ -569,7 +576,7 @@ design_schedule <- function(
   if (units[[worst]] > N) {
     stop(
       sprintf(
-        "rounding holds %s frame units at period %s (%s panels of %s), more than the population of %s; the plan holds %s before rounding. Use a smaller 'take' or fewer 'subrounds', or plan from a smaller target",
+        "rounding gives %s frame units at period %s (%s panels of %s), more than the population of %s; the plan has %s before rounding. Use a smaller 'take' or fewer 'subrounds', or plan from a smaller target",
         .fmt_count_n(units[[worst]]),
         names(units)[[worst]],
         .fmt_count_n(panels[[worst]]),
@@ -615,7 +622,7 @@ design_schedule <- function(
   }
   if (retain_psus && is.na(take)) {
     stop(
-      "'retain_psus' needs 'take': the schedule counts PSUs only when it knows how many units each takes per cohort",
+      "'retain_psus' requires 'take', the number of units drawn per PSU for each cohort, because the schedule then counts PSUs",
       call. = FALSE
     )
   }
@@ -756,7 +763,7 @@ design_schedule <- function(
       entry_period = rep(plan$entry_period[[i]], k),
       first_stage = as.integer(first),
       life_length = len,
-      relative_take = rep(1, k),
+      relative_size = rep(1, k),
       stringsAsFactors = FALSE
     )
   }
@@ -836,7 +843,7 @@ design_schedule <- function(
     "life_length",
     "active",
     "equilibrium",
-    "relative_take"
+    "relative_size"
   )
 }
 
@@ -870,7 +877,7 @@ design_schedule <- function(
     life_stage = ifelse(held, as.integer(at$pos), NA_integer_),
     life_length = as.integer(catalog$life_length),
     active = active,
-    relative_take = catalog$relative_take,
+    relative_size = catalog$relative_size,
     .cstage = ifelse(held, as.integer(at$in_cohort), NA_integer_),
     stringsAsFactors = FALSE
   )
@@ -903,7 +910,7 @@ design_schedule <- function(
     visit = integer(),
     life_stage = integer(),
     life_length = integer(),
-    relative_take = numeric(),
+    relative_size = numeric(),
     stringsAsFactors = FALSE
   )
 }
@@ -943,12 +950,12 @@ design_schedule <- function(
     function(period) {
       at <- schedule[
         schedule$period == period & !is.na(schedule$.cstage),
-        c(".cstage", "relative_take"),
+        c(".cstage", "relative_size"),
         drop = FALSE
       ]
       totals <- numeric(life_length)
       if (nrow(at) > 0L) {
-        by_stage <- tapply(at$relative_take, at$.cstage, sum)
+        by_stage <- tapply(at$relative_size, at$.cstage, sum)
         totals[as.integer(names(by_stage))] <- as.numeric(by_stage)
       }
       on <- w > 0
@@ -1161,7 +1168,7 @@ design_schedule <- function(
       length(x$horizon) != 1L ||
       is.na(x$horizon) ||
       x$horizon < 1L ||
-      !identical(x$life_notation, "resolved_per_period_take") ||
+      !identical(x$life_notation, "resolved_per_period_size") ||
       !is.character(x$horizon_policy) ||
       length(x$horizon_policy) != 1L ||
       is.na(x$horizon_policy) ||
@@ -1184,7 +1191,7 @@ design_schedule <- function(
       x$life_spec[[x$life_length]] <= 0 ||
       any(x$life_spec[x$life_spec > 0] != 1)
   ) {
-    fail("life_spec must be an equal-take life that starts and ends in sample")
+    fail("life_spec must be an equal-size life that starts and ends in sample")
   }
   visits <- as.integer(sum(x$life_spec > 0))
   if (
@@ -1213,7 +1220,7 @@ design_schedule <- function(
     !is.list(response) ||
       !identical(
         names(response),
-        c("resp_rate", "eligibility_rate", "retention", "q")
+        c("resp_rate", "eligibility_rate", "retention", "resp_prob")
       ) ||
       !scalar_number(response$resp_rate, lower = 0, upper = 1) ||
       response$resp_rate == 0 ||
@@ -1224,17 +1231,17 @@ design_schedule <- function(
       anyNA(response$retention) ||
       any(!is.finite(response$retention)) ||
       any(response$retention <= 0 | response$retention > 1) ||
-      !is.numeric(response$q) ||
-      length(response$q) != visits ||
-      anyNA(response$q) ||
-      any(!is.finite(response$q))
+      !is.numeric(response$resp_prob) ||
+      length(response$resp_prob) != visits ||
+      anyNA(response$resp_prob) ||
+      any(!is.finite(response$resp_prob))
   ) {
     fail("response metadata is inconsistent")
   }
   expected_q <- response$resp_rate *
     response$eligibility_rate *
     cumprod(c(1, response$retention))
-  if (!same(as.numeric(response$q), expected_q)) {
+  if (!same(as.numeric(response$resp_prob), expected_q)) {
     fail(
       "response probabilities do not follow resp_rate, eligibility_rate and retention"
     )
@@ -1404,7 +1411,7 @@ design_schedule <- function(
     !all(vapply(schedule[int_cols], is.integer, logical(1L))) ||
       !is.logical(schedule$active) ||
       !is.logical(schedule$equilibrium) ||
-      !is.numeric(schedule$relative_take) ||
+      !is.numeric(schedule$relative_size) ||
       nrow(schedule) != horizon * s * n_panels ||
       anyNA(schedule[c(
         "period",
@@ -1415,7 +1422,7 @@ design_schedule <- function(
         "life_length",
         "active",
         "equilibrium",
-        "relative_take"
+        "relative_size"
       )]) ||
       any(schedule$period < 1L | schedule$period > horizon) ||
       any(schedule$subround < 1L | schedule$subround > s) ||
@@ -1426,7 +1433,7 @@ design_schedule <- function(
       any(schedule$rotation_group < 1L) ||
       any(schedule$life_length < 1L) ||
       bounded && any(schedule$life_length > x$life_length) ||
-      any(schedule$relative_take != 1) ||
+      any(schedule$relative_size != 1) ||
       any(is.na(schedule$visit) != !schedule$active) ||
       any(is.na(schedule$wave) != !schedule$active) ||
       any(is.na(schedule$life_stage) & schedule$active) ||
@@ -1503,7 +1510,7 @@ design_schedule <- function(
   tail <- x$tail_commitments
   if (
     !all(vapply(tail[int_cols], is.integer, logical(1L))) ||
-      !is.numeric(tail$relative_take) ||
+      !is.numeric(tail$relative_size) ||
       anyNA(tail) ||
       any(tail$period <= horizon) ||
       any(tail$subround < 1L | tail$subround > s) ||
@@ -1513,7 +1520,7 @@ design_schedule <- function(
       any(tail$wave < 1L | tail$wave > visits) ||
       any(tail$life_length < 1L) ||
       bounded && any(tail$life_length > x$life_length) ||
-      any(tail$relative_take != 1) ||
+      any(tail$relative_size != 1) ||
       (!identical(x$horizon_policy, "continuing") && nrow(tail) > 0L)
   ) {
     fail("the tail-commitment table is inconsistent with the horizon policy")
@@ -1582,12 +1589,12 @@ design_schedule <- function(
 #' @noRd
 .schedule_active_aggregate <- function(x) {
   tab <- x$schedule[x$schedule$active, , drop = FALSE]
-  q <- x$response_model$q
+  q <- x$response_model$resp_prob
   out <- data.frame(
     period = tab$period,
     visit = tab$visit,
-    n_issued = x$n_entrants * tab$relative_take,
-    n_resp = x$n_entrants * tab$relative_take * q[tab$visit]
+    n_issued = x$n_entrants * tab$relative_size,
+    n_resp = x$n_entrants * tab$relative_size * q[tab$visit]
   )
   out <- stats::aggregate(
     cbind(n_issued, n_resp) ~ period + visit,
@@ -1626,17 +1633,17 @@ design_schedule <- function(
 .check_schedule_overlap <- function(x, expected) {
   active <- x$schedule[x$schedule$active, , drop = FALSE]
   key <- paste(active$panel, active$cohort, sep = "|")
-  take <- vapply(
+  in_sample <- vapply(
     seq_len(x$horizon),
     function(p) {
-      sum(active$relative_take[active$period == p])
+      sum(active$relative_size[active$period == p])
     },
     numeric(1L)
   )
   for (lag in seq_len(min(length(expected), x$horizon - 1L))) {
     origins <- which(
       seq_len(x$horizon) + lag <= x$horizon &
-        abs(take - sum(x$life_spec > 0)) <= 1e-10
+        abs(in_sample - sum(x$life_spec > 0)) <= 1e-10
     )
     for (origin in origins) {
       first <- unique(key[active$period == origin])
@@ -1659,13 +1666,13 @@ design_schedule <- function(
 
 #' Print, summarize and coerce a longitudinal design schedule
 #'
-#' `print()` states the issue profile as a run of takes rather than as one
-#' row per period, because a schedule's periods are mostly identical and
-#' its length is set by the reporting horizon rather than by the design.
-#' `summary()` gives the period-by-period tables: the issue profile in
-#' full, the selections, the overlap the rotation produces, and the
+#' `print()` gives the issue profile as runs of periods with the same issue
+#' rather than as one row per period, because most periods of a schedule
+#' are identical and its length is set by the reporting horizon rather than
+#' by the design. `summary()` gives the period-by-period tables, the issue
+#' profile in full, the selections, the overlap of the rotation, and the
 #' interviews owed after the horizon. [as.data.frame()] returns the issue
-#' profile, and every table stays reachable as a field.
+#' profile, and every table is also a field of the object.
 #'
 #' @param x An `svyplan_schedule`, or the `summary.svyplan_schedule` object
 #'   `summary()` returns.
@@ -1673,22 +1680,22 @@ design_schedule <- function(
 #' @param row.names,optional,stringsAsFactors,validRN Standard
 #'   [as.data.frame()] arguments.
 #' @param name,i,value Standard replacement arguments for `$<-`, `[[<-`, and
-#'   `[<-`. These operations are refused because they would break
-#'   reconciliation within the schedule object.
-#' @param ... Additional arguments are not supported and produce an error.
+#'   `[<-`. These operations are an error, because they would break the
+#'   consistency of the schedule object.
+#' @param ... An unused argument is an error.
 #' @return `print()` returns its argument invisibly, `summary()` an object of
-#'   class `summary.svyplan_schedule` carrying the schedule and its four
+#'   class `summary.svyplan_schedule` with the schedule and its four
 #'   tables, `format()` one descriptive string, and `as.data.frame()` the
 #'   issue profile.
 #'
-#' Direct field and table replacement with `$<-`, `[[<-`, or `[<-` is refused
-#' because the metadata and tables describe one reconciled design. Recompute
-#' with [design_schedule()] to change the plan, or extract a table first to
-#' modify a plain data frame.
+#' Direct replacement of a field or a table with `$<-`, `[[<-` or `[<-` is
+#' an error, because the metadata and tables describe one consistent
+#' design. A changed plan is computed again with [design_schedule()], and
+#' an extracted table is a plain data frame that can be modified.
 #'
 #' @seealso [design_schedule()], which builds these objects, [n_panel()] for
-#'   the rotating plan they schedule, and [print.svyplan_overlap()] for the
-#'   rotation the life describes.
+#'   the rotating plan, and [print.svyplan_overlap()] for the overlap of the
+#'   rotation.
 #'
 #' @examples
 #' panel <- n_panel(
@@ -1711,7 +1718,7 @@ design_schedule <- function(
 #' s <- summary(schedule)
 #' s
 #'
-#' # every table stays reachable as a field
+#' # every table is also a field
 #' schedule$selections
 #' schedule$tail_commitments
 #'
@@ -1809,8 +1816,8 @@ as.data.frame.svyplan_schedule <- function(
   stop(
     paste0(
       "a longitudinal design schedule cannot be modified in place: its ",
-      "metadata and tables describe one reconciled design; recompute with ",
-      "design_schedule(), or extract the table you want to modify"
+      "metadata and tables describe one consistent design; compute it again ",
+      "with design_schedule(), or modify an extracted table"
     ),
     call. = FALSE
   )

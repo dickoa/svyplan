@@ -28,8 +28,11 @@ test_that("print.svyplan_varcomp outputs correctly", {
   result <- varcomp(income ~ district, data = frame)
   out <- capture.output(print(result))
   expect_match(out[1], "Variance components")
-  expect_identical(out[2], sprintf("  icc          %s", .fmt_sig(result$icc)))
-  expect_true(any(grepl("^  varb +[0-9.]+$", out)))
+  expect_identical(
+    out[2],
+    sprintf("  icc             %s", .fmt_sig(result$icc))
+  )
+  expect_true(any(grepl("^  between_relvar +[0-9.]+$", out)))
 })
 
 test_that("format methods return strings", {
@@ -511,7 +514,7 @@ test_that("a two-phase result and a two-occasion change convert to tables", {
   expect_null(as.data.frame(n_prop(p = 0.3, moe = 0.05))$occasion)
 })
 
-test_that("one-row tables and allocation predictions carry rmoe", {
+test_that("one-row tables and allocation predictions have rmoe", {
   x <- n_prop(p = 0.3, moe = 0.05)
   expect_equal(as.data.frame(x)$rmoe, x$rmoe)
   p <- prec_prop(p = 0.3, n = 300)

@@ -1,10 +1,17 @@
 ---
-output: github_document
+format:
+  gfm:
+    from: markdown-smart
+    wrap: auto
+    columns: 72
+# Keep image URLs as written (quarto-dev/quarto-cli#6092).
+default-image-extension: ""
 ---
 
-<!-- README.md is generated from README.Rmd. Please edit README.Rmd. -->
+<!-- README.md is generated from README.qmd. Please edit that file -->
 
-```{r, include = FALSE}
+```{r}
+#| include: false
 knitr::opts_chunk$set(
   collapse = TRUE,
   comment = "#>",
@@ -22,19 +29,17 @@ options(width = 80)
 [![Codecov test coverage](https://codecov.io/gl/dickoa/svyplan/branch/main/graph/badge.svg)](https://app.codecov.io/gl/dickoa/svyplan?branch=main)
 <!-- badges: end -->
 
-`svyplan` helps you determine survey sample sizes, allocate samples across
-strata and clusters, and assess expected precision or power. Start with
+`svyplan` computes survey sample sizes, allocates samples across strata and
+clusters, and assesses expected precision or power. Start with
 anticipated outcome variability and design assumptions, then compare plans
 under different precision targets, budgets, and response rates.
 
-The results describe a planned design. svyplan reports stratum-level design
-quantities such as sizes, sampling fractions and base weights. It never draws
-a sample and never attaches selection probabilities or weights to units.
-Use a selection package such as
-[sondage](https://cran.r-project.org/package=sondage) to draw the sample.
-Analysis of the realized sample belongs to
-[survey](https://cran.r-project.org/package=survey) or
-[srvyr](https://cran.r-project.org/package=srvyr).
+svyplan reports sample sizes, sampling fractions and base weights by
+stratum. It never draws a sample and never attaches selection probabilities
+or weights to units. To draw a sample, use the sample sizes with
+[sondage](https://cran.r-project.org/package=sondage).
+Analyze the sample with [survey](https://cran.r-project.org/package=survey)
+or [srvyr](https://cran.r-project.org/package=srvyr).
 
 ## Installation
 
@@ -52,7 +57,8 @@ Suppose a survey must estimate 70% vaccination coverage with a 5 percentage
 point margin of error. Previous surveys suggest a design effect of 1.5 and an
 85% response rate.
 
-```{r quick-example}
+```{r}
+#| label: quick-example
 library(svyplan)
 
 coverage <- n_prop(
@@ -72,7 +78,8 @@ The printed recommendation is 570 whole units. The paired precision
 function checks the unrounded plan of about 569.44 units. Call
 `summary(coverage)` for precision at the whole field size.
 
-```{r quick-check}
+```{r}
+#| label: quick-check
 prec_prop(coverage)
 confint(coverage)
 ```
@@ -80,9 +87,10 @@ confint(coverage)
 The interval is an expected interval under the planning values. Survey data
 and realized design features determine the interval after collection.
 
-Uncertain assumptions should be varied rather than treated as exact:
+Compare the required sizes at several response rates.
 
-```{r quick-sensitivity}
+```{r}
+#| label: quick-sensitivity
 predict(
   coverage,
   data.frame(resp_rate = c(0.70, 0.80, 0.90, 1.00))
@@ -106,9 +114,8 @@ predict(
 `vignette("svyplan")` walks through a first plan and
 `vignette("joint-allocation")` works through the three input tables, a
 budget, and a zoned PSU register. The book
-[Survey Sampling Design with R](https://www.ahmadoudicko.com/sampling-design-r-book/) works through each
-task in a chapter and illustrates the transition from planning to sample
-selection with `samplyr`.
+[Survey Sampling Design with R](https://www.ahmadoudicko.com/sampling-design-r-book/) covers each
+task in a chapter, from planning to sample selection.
 
 Function reference pages document every argument and returned component. The
 [package website](https://dickoa.gitlab.io/svyplan) collects the reference

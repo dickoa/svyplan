@@ -120,7 +120,7 @@ test_that("the default frontier grid contains no infeasible budgets", {
   expect_true(all(fr$.feasible))
 })
 
-test_that("plot.svyplan_n rejects results with no frontier", {
+test_that("plot.svyplan_n is an error for results with no frontier", {
   expect_error(
     plot(n_prop(p = 0.3, moe = 0.05)),
     "budget frontier of n_alloc_joint"
@@ -137,7 +137,7 @@ test_that("plot.svyplan_n rejects results with no frontier", {
 ## to plot.default(), which failed in xy.coords(). A design effect, a
 ## numeric, drew one point. Every result class without a plot now gets
 ## the same refusal, which names what plot() draws.
-test_that("plot() refuses every result with nothing to draw by name", {
+test_that("plot() is an error, naming the class, for every result with nothing to draw", {
   fr <- data.frame(
     stratum = c("A", "B"),
     share = c(0.4, 0.6),
@@ -209,13 +209,13 @@ test_that("the frontier title names one component and counts several", {
   vapply(
     seq_len(attr(d, "horizon")),
     function(t) {
-      sum(d$take[d$period == t])
+      sum(d$size[d$period == t])
     },
     numeric(1L)
   )
 }
 
-test_that("each object draws its own chart and returns invisible(x)", {
+test_that("each object draws its chart and returns invisible(x)", {
   rot <- design_rotation("1-1-0-0-1-1")
   ov <- design_overlap(rot)
   pdf(tempfile())
@@ -276,7 +276,7 @@ test_that("a rotating panel labels the chart in units", {
   on.exit(dev.off())
   expect_silent(plot(design_rotation("5"), panel_plan = rot))
   d <- as.data.frame(design_rotation("5"), panel_plan = rot)
-  expect_equal(d$n, d$take * ceiling(rot$n_entrants))
+  expect_equal(d$n, d$size * ceiling(rot$n_entrants))
   expect_false("n" %in% names(as.data.frame(design_rotation("5"))))
 })
 
@@ -290,18 +290,18 @@ test_that("the chart's entrant count is the one print reports", {
     resp_rate = 0.728,
     design = "rotating"
   )
-  take <- .chart_take(rot, rep(1, 5))
-  expect_equal(take, ceiling(rot$n_entrants))
+  entrants <- .chart_entrants(rot, rep(1, 5))
+  expect_equal(entrants, ceiling(rot$n_entrants))
   out <- capture.output(print(rot))
-  expect_true(any(grepl(sprintf("^  entrants +%d per period$", take), out)))
+  expect_true(any(grepl(sprintf("^  entrants +%d per period$", entrants), out)))
   # and the full-sample total the chart draws is the one summary() names
   expect_true(any(grepl(
-    sprintf("^  units in sample +%d across ", take * rot$n_cohorts),
+    sprintf("^  units in sample +%d across ", entrants * rot$n_cohorts),
     capture.output(print(summary(rot)))
   )))
 })
 
-test_that("a panel that does not describe the rotation is refused", {
+test_that("a panel that does not describe the rotation is an error", {
   target <- n_prop(p = 0.5, moe = 0.031)
   fixed <- n_panel(
     target,
@@ -340,7 +340,7 @@ test_that("the cell table has one row per interview, in a fixed shape", {
       "wave",
       "visit",
       "life_stage",
-      "take"
+      "size"
     )
   )
   for (col in c(
@@ -355,7 +355,7 @@ test_that("the cell table has one row per interview, in a fixed shape", {
     expect_type(d[[col]], "integer")
   }
   expect_type(d$startup, "logical")
-  expect_type(d$take, "double")
+  expect_type(d$size, "double")
   expect_identical(order(d$panel, d$period), seq_len(nrow(d)))
   expect_false(anyDuplicated(d[c("panel", "period")]) > 0L)
   expect_true(all(d$period >= 1L & d$period <= 8L))
@@ -445,7 +445,7 @@ test_that("widening the window never moves a panel to another group", {
   }
 })
 
-test_that("the cell table holds the interviews the schedule fields", {
+test_that("the cell table has the interviews of the schedule", {
   for (spec in c("6", "2-2-2", "4-8-4")) {
     for (start in c("gradual", "immediate")) {
       rot <- design_rotation(spec)
@@ -473,7 +473,7 @@ test_that("the cell table holds the interviews the schedule fields", {
   }
 })
 
-test_that("the total climbs to the full sample and holds", {
+test_that("the total grows to the full sample and stays there", {
   # the overlap describes the full sample, so the chart has to reach it:
   # from the period that spans the life, the total is design_overlap()'s
   # own in_sample and stays there
@@ -491,7 +491,7 @@ test_that("the total climbs to the full sample and holds", {
     expect_false(is.unsorted(totals))
     expect_identical(attr(d, "full_sample_from"), life)
   }
-  # a varying take counts the units, not the periods
+  # a varying size counts the units, not the periods
   d <- as.data.frame(design_rotation(c(1, 1, 0.5, 0.5)), horizon = 6)
   expect_equal(.cell_totals(d), c(1, 2, 2.5, 3, 3, 3), tolerance = 1e-12)
 })
@@ -786,7 +786,7 @@ test_that("the chart and the cell table take the schedule's argument names", {
 
 ## The grid size of a plotted curve
 
-test_that("plot() refuses a grid size that is not a finite number >= 2", {
+test_that("a grid size that is not a finite number >= 2 is an error in plot()", {
   pw <- power_prop(p1 = 0.3, p2 = 0.4, power = 0.8)
   pdf(NULL)
   on.exit(dev.off())

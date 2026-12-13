@@ -51,249 +51,255 @@ design_effect(x = NULL, ...)
 \method{design_effect}{svyplan_n}(x, ..., weights = NULL)
 }
 \arguments{
-\item{x}{A \code{svyplan} result to read design features from: a
-\code{\link[=n_cluster]{n_cluster()}} or \code{\link[=prec_cluster]{prec_cluster()}} allocation, a \code{\link[=varcomp]{varcomp()}} estimate,
-or an \code{\link[=n_alloc]{n_alloc()}} or \code{\link[=prec_alloc]{prec_alloc()}} allocation. \code{NULL} (default) builds
-the design effect from the component arguments below.}
+\item{x}{A \code{svyplan} result whose design features are read: an
+\code{\link[=n_cluster]{n_cluster()}} or \code{\link[=prec_cluster]{prec_cluster()}} result, a \code{\link[=varcomp]{varcomp()}} estimate, or an
+\code{\link[=n_alloc]{n_alloc()}} or \code{\link[=prec_alloc]{prec_alloc()}} result. \code{NULL} (default) builds the
+design effect from the component arguments.}
 
-\item{...}{Additional arguments passed to methods. Unused arguments are
-rejected.}
+\item{...}{Arguments passed to methods. An unused argument is an error.}
 
-\item{icc}{Homogeneity of units within a cluster, in \eqn{[0, 1]}.
-A vector of length \code{stages - 1} (scalar for two stages, length 2 for
-three stages, and so on). This is the survey-planning measure returned by
-\code{\link[=varcomp]{varcomp()}}, not a generic mixed-model ICC.}
+\item{icc}{Homogeneity of units within a cluster, in \eqn{[0, 1]}, a
+vector of length \code{stages - 1}: a scalar for two stages, two values for
+three stages. It is the survey planning measure that \code{\link[=varcomp]{varcomp()}}
+returns, not the intraclass correlation of a mixed model.}
 
-\item{take}{Per-parent take at stages \verb{2..S} (length \code{stages - 1}, matching
-\code{icc}). Scalar for two stages (units per PSU), length 2 for three stages
-(SSUs per PSU, units per SSU), and so on. Required with \code{icc}.}
+\item{take}{Take per parent unit at stages 2 to \eqn{S}, of length
+\code{stages - 1} like \code{icc}: units per PSU for two stages, SSUs per PSU and
+units per SSU for three. Required with \code{icc}.}
 
-\item{var_ratio}{Ratio of the components' unit variance to the analysis
-variable's, default 1. A scalar supplies stage 1 and derives deeper ratios
-via \verb{k_s = k_\{s-1\} * (1 - icc_\{s-1\})}. Supply a vector matching \code{icc}
-when unequal-sized sub-units are drawn by SRS. See Details.}
+\item{var_ratio}{Ratio of the unit variance of the components to the
+unit variance of the variable, default 1. A scalar gives stage 1, and
+deeper ratios follow \verb{k_s = k_\{s-1\} * (1 - icc_\{s-1\})}. A vector of the
+length of \code{icc} is for sub-units of unequal size drawn by simple random
+sampling. See Details.}
 
 \item{weights}{Numeric vector of planned sampling weights, one per
-sampled unit. Only their relative variability matters. On an
-\code{\link[=n_alloc]{n_alloc()}} result they are an \emph{additional} anticipated weighting
-adjustment charged on top of the allocation, such as a nonresponse
-correction or a calibration step. Do not pass the allocation's own
-weights there. The stratum takes already carry those, and supplying
-them again counts the same disproportionality twice. The \code{allocation}
-component is exact for the plan, while the weighting one is Kish's
-approximation, so with \code{weights} supplied the overall result is
-approximate too and prints as such.}
+sampled unit. Only their relative variation matters. For an
+\code{\link[=n_alloc]{n_alloc()}} result, \code{weights} is an \emph{additional} expected weighting
+adjustment on top of the allocation, such as a nonresponse correction
+or a calibration step. The weights of the allocation itself are not
+given there, because the stratum takes already include them and the
+disproportion would count twice. The \code{allocation} component is exact
+for the plan, and the weighting component is the Kish approximation, so
+with \code{weights} the result is approximate and printed as such.}
 
-\item{strata}{Stratum-level data frame describing a planned stratified
-allocation, using the \code{\link[=n_alloc]{n_alloc()}} column names. \code{N} with \code{n} gives
-the weighting component. \code{N} with \code{sd} and \code{mean} gives the
-stratification component. Supply all four for both.}
+\item{strata}{Data frame of a planned stratified allocation, one row per
+stratum, with the column names of \code{\link[=n_alloc]{n_alloc()}}. \code{N} with \code{n} gives the
+weighting component, and \code{N} with \code{sd} and \code{mean} the stratification
+component. All four give both.}
 
 \item{aux_r2}{Optional anticipated squared correlation \eqn{R^2} in
 \eqn{[0, 1)} between the survey variable and auxiliary calibration
-variables. Multiplies the design effect by \eqn{1 - R^2}. Avoid supplying
-this when variance or ICC inputs are already computed on residuals.}
+variables. It multiplies the design effect by \eqn{1 - R^2}. When the
+variance or \code{icc} inputs are computed on residuals, it is left unset.}
 
 \item{continuous}{For an \code{\link[=n_cluster]{n_cluster()}} result, \code{TRUE} reads the continuous
 optimum. The default \code{FALSE} reads the field design that \code{print()} and
 \code{\link[=design_df]{design_df()}} describe.}
 }
 \value{
-A \code{svyplan_deff} object: a numeric scalar carrying the component
-decomposition. Use it directly wherever a \code{deff} argument is expected,
-\code{\link[=as.double]{as.double()}} to strip it to a plain number, and \code{\link[=as.data.frame]{as.data.frame()}} to
-export the components.
+A \code{svyplan_deff} object, a numeric scalar with its components as
+attributes. It is accepted wherever a \code{deff} argument is.
+\code{\link[=as.double]{as.double()}} returns the plain number, and \code{\link[=as.data.frame]{as.data.frame()}} the
+components.
 }
 \description{
-Build the design effect you expect a complex design to produce, before
-any data are collected, by combining the design features you are
-planning: clustering, unequal weighting, stratification, and optional
-auxiliary calibration. The result
-is a multiplier you pass as \code{deff} to \code{\link[=n_prop]{n_prop()}}, \code{\link[=n_mean]{n_mean()}},
-\code{\link[=n_alloc]{n_alloc()}}, or any other sizing or precision function.
+Computes the design effect expected from a planned design, before data
+collection, as the product of components for clustering, unequal
+weighting, stratification and auxiliary calibration. The result is
+passed as \code{deff} to \code{\link[=n_prop]{n_prop()}}, \code{\link[=n_mean]{n_mean()}}, \code{\link[=n_alloc]{n_alloc()}} or another
+sizing or precision function, and \code{\link[=effective_n]{effective_n()}} converts it to an
+effective sample size.
 }
 \details{
-The design effect (DEFF) is the ratio of the variance under the planned
-design to the variance of a simple random sample of the same size.
-DEFF = 2 means you need twice the sample for the same precision, whereas
-DEFF below 1 means the design is more efficient than simple random
-sampling.
+The design effect is the ratio of the variance under the planned design
+to the variance of a simple random sample of the same size. Without a
+finite population correction, a design effect of 2 requires twice the
+sample size of simple random sampling for the same precision, and a
+design effect below 1 a smaller size.
 
-\code{design_effect()} is a \strong{planning} tool. It anticipates a design effect
-from design parameters you choose or estimate beforehand. It does not
-estimate a design effect from collected data. Once you have a realized
-sample, use \code{survey::svymean(..., deff = TRUE)} and \code{survey::deff()},
-which compute it from the actual weights, strata, and clusters.
+\code{design_effect()} anticipates a design effect from planning inputs. It
+does not estimate one from collected data.
+\code{survey::svymean(..., deff = TRUE)} and \code{survey::deff()} compute it from
+the weights, strata and clusters of a realized sample.
 \subsection{Components}{
 
-Components are selected by which arguments you supply, and multiply
-together:
+The components given by the arguments multiply,
 
 \deqn{DEFF = DEFF_{cluster} \times DEFF_{weight} \times DEFF_{strata} \times DEFF_{calibration}.}{DEFF = DEFF_cluster * DEFF_weight * DEFF_strata * DEFF_calibration.}
 
-\strong{Clustering} (\code{icc}, \code{take}, \code{var_ratio}) uses the same variance model as
-\code{\link[=n_cluster]{n_cluster()}} and \code{\link[=prec_cluster]{prec_cluster()}}, so the two always agree. For an
-\eqn{S}-stage design with stage homogeneities \eqn{\delta_1, \dots, \delta_{S-1}}{delta_1, ..., delta_{S-1}},
-variance ratios \eqn{k_1, \dots, k_{S-1}}{k_1, ..., k_{S-1}}, and per-parent
-takes \eqn{t_2, \dots, t_S}{t_2, ..., t_S} (supplied in \code{take}, length
-\eqn{S - 1}),
-\deqn{DEFF_{cluster} = \sum_{s=1}^{S-1} k_s \delta_s \prod_{j=s+1}^{S} t_j + k_{S-1}(1 - \delta_{S-1}).}{DEFF_cluster = sum_{s=1}^{S-1} k_s delta_s prod_{j=s+1}^S t_j + k_{S-1}(1 - delta_{S-1}).}
-For two stages (\eqn{t_2 = m}), this is \eqn{k_1(1 + \delta_1(m - 1))}. For
-three stages (\eqn{t_2 = m, t_3 = q}), it is
-\eqn{k_1 \delta_1 m q + k_2(1 + \delta_2(q - 1))}. Estimate \code{icc} (and
-\code{var_ratio}) from a previous round or pilot with \code{\link[=varcomp]{varcomp()}}.
+A component not given is absent, which is the same as a factor of 1.
+The clustering component accounts for the clustering, so a \code{deff} built
+with it is not inflated for clustering again elsewhere.
 
-In the multistage form \eqn{k_s} rescales the stage-\eqn{s} components to
-the unit variance of the analysis variable. When sub-units have equal size
-or are drawn proportional to size, each stage ratio follows recursively from
-the stage above:
-\deqn{k_s = k_{s-1}(1 - \delta_{s-1}), \quad s = 2, \dots, S - 1.}{k_s = k_{s-1}(1 - delta_{s-1}), s = 2, ..., S - 1.}
-This makes the design effect collapse to \eqn{k_1} when every take equals 1,
-where no clustering remains. A scalar \code{var_ratio} supplies \eqn{k_1} and
-derives deeper ratios this way. When unequal-sized sub-units are drawn by
-simple random sampling, supply the full length-\eqn{S - 1} vector (for
-instance from \code{\link[=varcomp]{varcomp()}}).
+The clustering component (\code{icc}, \code{take}, \code{var_ratio}) uses the variance
+model of \code{\link[=n_cluster]{n_cluster()}} and \code{\link[=prec_cluster]{prec_cluster()}}, so the three functions
+agree. For an \eqn{S}-stage design with stage homogeneities
+\eqn{\delta_1, \dots, \delta_{S-1}}{delta_1, ..., delta_{S-1}}, variance
+ratios \eqn{k_1, \dots, k_{S-1}}{k_1, ..., k_{S-1}}, and takes per parent
+unit \eqn{t_2, \dots, t_S}{t_2, ..., t_S}, given in \code{take},
+\deqn{DEFF_{cluster} = \sum_{s=1}^{S-1} k_s \delta_s \prod_{j=s+1}^{S} t_j + k_{S-1}(1 - \delta_{S-1}).}{DEFF_cluster = sum_s k_s delta_s prod_{j>s} t_j + k_{S-1}(1 - delta_{S-1}),}
+For two stages, with \eqn{t_2 = m}, this is \eqn{k_1(1 + \delta_1(m - 1))}.
+For three stages, with \eqn{t_2 = m} and \eqn{t_3 = q}, it is
+\eqn{k_1 \delta_1 m q + k_2(1 + \delta_2(q - 1))}. \code{\link[=varcomp]{varcomp()}} estimates
+\code{icc} and \code{var_ratio} from a previous round or a pilot.
 
-Written on components referenced to the total unit variance,
+\eqn{k_s} rescales the components of stage \eqn{s} to the unit variance
+of the variable. For sub-units of equal size, or drawn with probability
+proportional to size, each ratio follows from the stage above,
+\deqn{k_s = k_{s-1}(1 - \delta_{s-1}), \quad s = 2, \dots, S - 1,}{k_s = k_{s-1}(1 - delta_{s-1}), s = 2, ..., S - 1,}
+and the design effect is \eqn{k_1} when every take is 1. A scalar
+\code{var_ratio} gives \eqn{k_1}, and the deeper ratios follow this rule. For
+sub-units of unequal size drawn by simple random sampling, \code{var_ratio}
+is the full vector of length \eqn{S - 1}, for example from \code{\link[=varcomp]{varcomp()}}.
+
+With components referenced to the total unit variance,
 \eqn{\delta_1=\sigma_1^2/S^2} and \eqn{\delta_2^{tot}=\sigma_2^2/S^2}{delta_2^tot=sigma_2^2/S^2},
-the same quantity is the familiar
-\eqn{1+\delta_1(mq-1)+\delta_2^{tot}(q-1)}{1+delta_1(mq-1)+delta_2^tot(q-1)}. The package's \code{icc_2} is
-referenced to the within-PSU variance instead, so
+the three-stage design effect takes the usual form
+\eqn{1+\delta_1(mq-1)+\delta_2^{tot}(q-1)}{1+delta_1(mq-1)+delta_2^tot(q-1)}.
+\code{icc_2} in svyplan is referenced to the within-PSU variance instead, so
 \eqn{\delta_2=\delta_2^{tot}/(1-\delta_1)}{delta_2=delta_2^tot/(1-delta_1)}.
 
-\strong{Unequal weighting} (\code{weights}, or \code{N} and \code{n} in \code{strata}) is Kish's
-weighting loss. From a vector of planned weights,
+The weighting component (\code{weights}, or \code{N} and \code{n} in \code{strata}) is the
+Kish weighting loss. From a vector of planned weights,
 \deqn{DEFF_{weight} = n\sum_i w_i^2 / (\sum_i w_i)^2,}{DEFF_weight = n sum_i w_i^2 / (sum_i w_i)^2,}
 and from a planned stratified allocation with stratum sizes \eqn{N_h}
-and takes \eqn{n_h} the same quantity is
+and sample sizes \eqn{n_h},
 \deqn{DEFF_{weight} = n\sum_h N_h^2/n_h / (\sum_h N_h)^2, \quad
       n = \sum_h n_h.}{DEFF_weight = n sum_h N_h^2/n_h / (sum_h N_h)^2, n = sum_h n_h.}
-Equal weights give exactly 1. This is the cost of a disproportionate
-allocation, of weighting classes, or of an anticipated nonresponse
-adjustment, and it is never below 1. The same factor, computed from a
-past survey's final weights, divides that survey's weighting loss out of
-its published design effect. See \code{\link[=varcomp]{varcomp()}}.
+It is 1 for equal weights and never below 1. It measures the cost of a
+disproportionate allocation, of weighting classes or of a nonresponse
+adjustment. Computed from the final weights of a past survey, the same
+factor removes the weighting loss of that survey from its published
+design effect. See \code{\link[=varcomp]{varcomp()}}.
 
-\strong{Stratification} (\code{N}, \code{sd}, and \code{mean} in \code{strata}) is the gain from
-stratifying, the only design-stage component that can fall below 1. With
-\eqn{W_h = N_h/N},
+The stratification component (\code{N}, \code{sd} and \code{mean} in \code{strata}) is the
+gain from stratification and can be below one, as can the clustering
+component with a \code{var_ratio} below 1, and the calibration component.
+With \eqn{W_h = N_h/N},
 \deqn{DEFF_{strata} = \sum_h W_hS_h^2 /
       \left(\sum_h W_hS_h^2 + \sum_h W_h(\bar y_h - \bar y)^2\right).}{DEFF_strata = sum_h W_hS_h^2 / (sum_h W_hS_h^2 + sum_h W_h(ybar_h - ybar)^2 ).}
-It measures the gain under \emph{proportional} allocation. Any departure from
-proportional is already charged to the weighting component, so the two
-compose without double counting.
+It measures the gain under \emph{proportional} allocation. The departure from
+proportional allocation is in the weighting component, so the two
+components do not count the same effect twice.
 
-\strong{Auxiliary calibration} (\code{aux_r2}) approximates the variance reduction
-from GREG or linear calibration on auxiliary variables with anticipated
-squared correlation \eqn{R^2 \in [0, 1)}{R^2 in [0, 1)}, multiplying the
-design effect by \eqn{1 - R^2}. Do not supply \code{aux_r2} when the \code{sd}, \code{var},
-or \code{icc} inputs were already computed from regression residuals rather than
-the raw survey variable, as that would double-count the auxiliary gain.
-
-Because the clustering component already prices the clustering, do not
-additionally inflate \code{deff} for it elsewhere. Components you leave
-unspecified are simply absent, which is equivalent to setting them to 1.
+The calibration component (\code{aux_r2}) approximates the variance reduction
+of GREG or linear calibration on auxiliary variables with an expected
+squared correlation \eqn{R^2 \in [0, 1)}{R^2 in [0, 1)}, and multiplies
+the design effect by \eqn{1 - R^2}. When the \code{sd}, \code{var} or \code{icc} inputs
+were computed from regression residuals rather than from the variable,
+\code{aux_r2} would count the same gain twice and is left unset.
 }
 
-\subsection{What a multiplier can and cannot say}{
+\subsection{Accuracy of the product}{
 
-Multiplying the components you supply by hand is Kish's approximation. It
-is exact when the stratum standard deviations are equal, whatever the
-stratum sizes, means and takes, and not otherwise. The gap runs in
-either direction, so it is not a bound. The weighting component charges
-a disproportionate allocation as a loss without knowing which strata
-were favored, so a Neyman allocation over strata that differ sharply in
-\code{sd} is reported well above its true variance ratio, while a constraint
-that forces units into a low-variance stratum is reported well below it.
-The printed result marks a multi-component product as approximate for
-that reason.
+The product of components given by hand is the Kish approximation. It is
+exact when the stratum standard deviations are equal, for any stratum
+sizes, means and sample sizes, and not otherwise. The error can have
+either sign, so the product is not a bound. The weighting component
+counts a disproportionate allocation as a loss without regard to the
+strata that receive more units. A Neyman allocation over strata whose
+\code{sd} differ much therefore gets a design effect well above its variance
+ratio, and a constraint that forces units into a low-variance stratum
+gets one well below it. The print marks a product of several components
+as approximate.
+}
 
-Given an \code{\link[=n_alloc]{n_alloc()}} result there is no need to approximate at all.
-Every quantity the ratio needs is already there, so
-\code{design_effect(alloc)} returns the allocation's own variance ratio,
-\deqn{D = \sum_h n_hc_h \sum_h W_h^2S_h^2d_hk_h(1+\delta_h(m_hr_h-1))/(n_hc_h) \Big/
-       \left(\sum_h W_hS_h^2+\sum_h W_h(\bar y_h-\bar y)^2\right),}{D = sum_h n_h c_h sum_h W_h^2S_h^2d_hk_h(1+delta_h(m_h r_h-1))/(n_h c_h) / (sum_h W_hS_h^2+sum_h W_h(ybar_h-ybar)^2 ),}
-with the per-stratum cluster factors entering stratum by stratum rather
-than averaged, and the \code{deff} the allocation was built under counted
-once. \eqn{n_hc_h}{n_h c_h} counts the units of stratum \eqn{h} that
-respond and are in scope, \eqn{c_h}{c_h} being the product of its unit
-response, PSU response and eligibility rates, since those are the units
-the plan's variance reads. Where every stratum has the same rate it
-cancels. Where the rates differ, a stratum that responds poorly carries
-more of the variance than its issued share suggests, and the ratio
-includes that loss. A per-stratum \code{deff} weights its own stratum's contribution and a
-scalar factors straight back out. Joint designs from \code{\link[=n_alloc_joint]{n_alloc_joint()}}
-and their assessments can have different variance ratios by measure.
-Use \code{\link[=prec_alloc_joint]{prec_alloc_joint()}} for measure-specific precision.
+\subsection{The variance ratio of an allocation}{
 
-The clustering bracket reads \eqn{m_hr_h}, the take that responds, because
-that is the take \code{\link[=n_alloc]{n_alloc()}} sized the design on. So the ratio reported
-here falls as the ultimate-unit response rate falls, and describes the
-variance model the allocation actually used rather than the one its gross
-take would suggest. PSU-level response is absent from the bracket,
-because it removes whole clusters instead of shrinking the ones that
-are worked.
+For an \code{\link[=n_alloc]{n_alloc()}} result, no approximation is needed.
+\code{design_effect(alloc)} returns the variance ratio of the allocation
+itself,
+\deqn{D = \frac{1}{S^2}\Big(\sum_h n_hc_h\Big)\sum_h \frac{W_h^2S_h^2d_hF_h}{n_hc_h},}{D = (1/S^2) (sum_h n_h c_h) sum_h W_h^2 S_h^2 d_h F_h / (n_h c_h),}
+\deqn{S^2 = \sum_h W_hS_h^2 + \sum_h W_h(\bar y_h - \bar y)^2,}{S^2 = sum_h W_h S_h^2 + sum_h W_h (ybar_h - ybar)^2,}
+with \eqn{W_h} the share of stratum \eqn{h} in the eligible population
+\eqn{N_he_h}{N_h e_h}, where \eqn{e_h} is its \code{eligibility_rate} times
+its \code{eligible_per_unit}, \eqn{d_h} the \code{deff} of stratum \eqn{h} and
+\eqn{F_h} its clustering component, computed as \eqn{DEFF_{cluster}}{DEFF_cluster}
+from the homogeneities, variance ratios and takes of the stratum. For two
+stages, \eqn{F_h = k_h(1 + \delta_h(m_hr_h - 1))}{F_h = k_h (1 + delta_h (m_h r_h - 1))},
+with \eqn{m_hr_h}{m_h r_h} the take that responds. The \code{deff} of the
+allocation is counted once. \eqn{n_hc_h}{n_h c_h} counts
+the units of stratum \eqn{h} that respond and are in scope, with
+\eqn{c_h} the product of its response rates at every stage and
+\eqn{e_h}, because the variance of the plan is formed on those units. Equal
+rates cancel. When the rates differ, a stratum with a low response rate
+has a larger share of the variance than its share of the issued sample,
+and the ratio includes that loss. A \code{deff} per stratum weights the
+contribution of its stratum, and a scalar \code{deff} multiplies the ratio.
+Joint designs from \code{\link[=n_alloc_joint]{n_alloc_joint()}} and their assessments can have a
+different variance ratio for each measure, and \code{\link[=prec_alloc_joint]{prec_alloc_joint()}} gives
+the precision of each measure.
 
-This ratio is computed without finite population corrections, on the
-same planning scale as the component arguments. \code{\link[=prec_alloc]{prec_alloc()}} applies
-each stratum's FPC, so a ratio derived from its variance need not equal
-\code{design_effect(alloc)} once sampling fractions are material. Use
-\code{\link[=prec_alloc]{prec_alloc()}} when the design variance itself is what you want.
+The clustering component uses the takes that respond, because
+\code{\link[=n_alloc]{n_alloc()}} sizes the design on those takes. A lower response rate of
+the ultimate units therefore lowers the clustering component of its
+stratum. The ratio decreases when that rate decreases in every stratum,
+and can rise when it decreases in some strata only, because unequal
+rates change the weights across strata. The ratio describes the
+variance model of the allocation, not the model of its gross take. PSU response does not enter the factor, because it removes
+whole clusters rather than reducing the take of the clusters that
+respond.
+
+The ratio is computed without finite population correction, on the
+planning scale of the component arguments. \code{\link[=prec_alloc]{prec_alloc()}} applies the
+correction of each stratum, so a ratio formed from its variance can
+differ from \code{design_effect(alloc)} when the sampling fractions are
+large. \code{\link[=prec_alloc]{prec_alloc()}} gives the variance of the design.
 }
 }
 \section{Methods (by class)}{
 \itemize{
-\item \code{design_effect(default)}: Build the design effect from planning
-components. Supply the components you are designing for and leave the
-rest \code{NULL}.
+\item \code{design_effect(default)}: Builds the design effect from planning
+components. A component not used is left \code{NULL}.
 
-\item \code{design_effect(numeric)}: Reject a bare numeric vector, which says
-nothing about which design component it describes.
+\item \code{design_effect(numeric)}: A bare number is an error, because it does
+not identify the design component it describes.
 
-\item \code{design_effect(svyplan_cluster)}: Read \code{icc}, \code{var_ratio}, and the stage takes from a
-\code{\link[=n_cluster]{n_cluster()}} or \code{\link[=prec_cluster]{prec_cluster()}} allocation, the field design of an
-\code{\link[=n_cluster]{n_cluster()}} result unless \code{continuous = TRUE}. The takes are those that
-respond (including \code{eligibility_rate} and \code{eligible_per_unit} at the final
-stage), so the design effect and the \code{cv} describe one design. A plan
-sized from an \code{indicators} table has no single design effect and is
-refused.
+\item \code{design_effect(svyplan_cluster)}: Reads \code{icc}, \code{var_ratio} and the stage takes
+of an \code{\link[=n_cluster]{n_cluster()}} or \code{\link[=prec_cluster]{prec_cluster()}} result, the field design of an
+\code{\link[=n_cluster]{n_cluster()}} result unless \code{continuous = TRUE}. The takes are those
+that respond, with \code{eligibility_rate} and \code{eligible_per_unit} at the
+final stage, so the design effect and \code{cv} describe one design. A plan
+sized from an indicator table has no single design effect and is an
+error.
 
-\item \code{design_effect(svyplan_prec)}: Read the design features off a
-\code{\link[=prec_cluster]{prec_cluster()}} result, the same way as for \code{\link[=n_cluster]{n_cluster()}}, or the
-stratum counts of a \code{\link[=prec_alloc]{prec_alloc()}} result, the same way as for
-\code{\link[=n_alloc]{n_alloc()}}. Other \code{svyplan_prec} types carry the \code{deff} you supplied
-rather than one to be derived, and are rejected.
+\item \code{design_effect(svyplan_prec)}: Reads the design of a \code{\link[=prec_cluster]{prec_cluster()}} result
+as for \code{\link[=n_cluster]{n_cluster()}}, or the stratum counts of a \code{\link[=prec_alloc]{prec_alloc()}} result
+as for \code{\link[=n_alloc]{n_alloc()}}. The other \code{svyplan_prec} types store the \code{deff}
+given as input, and are an error.
 
-\item \code{design_effect(svyplan_varcomp)}: Read \code{icc} and \code{var_ratio} from a \code{\link[=varcomp]{varcomp()}}
-estimate. The stage takes are your design choice, so \code{take} (length
-\code{stages - 1}) must be supplied.
+\item \code{design_effect(svyplan_varcomp)}: Reads \code{icc} and \code{var_ratio} of a \code{\link[=varcomp]{varcomp()}}
+estimate. The stage takes are a design choice, so \code{take}, of length
+\code{stages - 1}, is required.
 
-\item \code{design_effect(svyplan_alloc)}: Read the planned allocation from an
+\item \code{design_effect(svyplan_alloc)}: Reads the planned allocation of an
 \code{\link[=n_alloc]{n_alloc()}} result, at its whole counts and whole takes unless
-\code{continuous = TRUE}, as \code{print()} and \code{\link[=design_df]{design_df()}} do. This returns the allocation's own
-variance ratio,
-computed from the stratum sizes, takes, standard deviations, means and
-any per-stratum cluster factors, rather than a product of separate
-weighting and stratification approximations. An allocation from stratum
-sizes alone has no variance to compare, and returns Kish's weighting
-loss of its takes that respond,
+\code{continuous = TRUE}, as \code{print()} and \code{\link[=design_df]{design_df()}} do. It returns the
+variance ratio of the allocation, computed from the stratum sizes,
+takes, standard deviations, means and cluster factors, not a product of
+weighting and stratification approximations. An allocation from
+stratum sizes alone has no variance to compare, and returns the Kish
+weighting loss of its takes that respond,
 \eqn{\sum_h n_hc_h \sum_h W_h^2 / (n_hc_h)}{sum(n_h c_h) sum(W_h^2 / (n_h c_h))},
-the ratio when every stratum has the same variance. Supply \code{weights} only for
-an \emph{additional} anticipated adjustment. See the \code{weights} argument.
+the ratio when every stratum has the same variance. \code{weights} is for an
+\emph{additional} expected adjustment only. See the \code{weights} argument.
 
-\item \code{design_effect(svyplan_n)}: Single-indicator sizing results carry the \code{deff}
-supplied at creation rather than deriving one, and are rejected.
+\item \code{design_effect(svyplan_n)}: A sizing result stores the \code{deff} given as
+input and is an error.
 
 }}
 \examples{
 # Clustering: 25 households per cluster, homogeneity 0.05
-design_effect(icc = 0.05, take = 25)
+d <- design_effect(icc = 0.05, take = 25)
+d
+as.data.frame(d)
 
-# The same cluster design with an anticipated calibration gain
+# The same design with an expected calibration gain
 design_effect(icc = 0.05, take = 25, aux_r2 = 0.25)
 
-# One design effect per stratum, from a common icc and the takes. The
-# result of each call is a scalar, so sapply() returns a plain vector.
+# One design effect per stratum, from a common icc and the takes. Each
+# call returns a scalar, so sapply() returns a numeric vector.
 sapply(c(20, 25, 30), function(m) design_effect(icc = 0.03, take = m))
 
 # Three stages: 10 SSUs per PSU, 4 units per SSU
@@ -302,7 +308,7 @@ design_effect(icc = c(0.01, 0.05), take = c(10, 4))
 # Four stages: 5 EAs per district, 4 segments per EA, 8 households per segment
 design_effect(icc = c(0.01, 0.03, 0.06), take = c(5, 4, 8))
 
-# Weighting loss from a planned set of weights
+# Weighting loss of a planned set of weights
 design_effect(weights = rep(c(1, 4), c(300, 100)))
 
 # A planned stratified allocation: weighting loss and stratification gain
@@ -314,12 +320,12 @@ frame <- data.frame(
 )
 design_effect(strata = frame)
 
-# Clustering and weighting together
+# Clustering and weighting together, passed to a sizing function
 deff <- design_effect(icc = 0.05, take = 25, strata = frame)
 deff
 n_prop(p = 0.3, moe = 0.05, deff = deff)
 
-# Read the design features off an existing plan
+# The design features of an existing plan
 plan <- n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05,
                   unit_relvar = (1 - 0.3) / 0.3)
 design_effect(plan)
@@ -332,9 +338,9 @@ Valliant, R., Dever, J. A., and Kreuter, F. (2018). \emph{Practical Tools for
 Designing and Weighting Survey Samples}, 2nd ed. Springer. Chapter 9.
 }
 \seealso{
-\code{\link[=effective_n]{effective_n()}} for the sample size this design effect costs
-you, \code{\link[=varcomp]{varcomp()}} for estimating \code{icc} and \code{var_ratio}, \code{\link[=n_cluster]{n_cluster()}} for
-optimizing a multistage design directly.
+\code{\link[=effective_n]{effective_n()}} for the effective sample size, \code{\link[=varcomp]{varcomp()}} for
+estimating \code{icc} and \code{var_ratio}, \code{\link[=n_cluster]{n_cluster()}} for optimizing a
+multistage design.
 
 Other design input functions:
 \code{\link[=design_df]{design_df()}},

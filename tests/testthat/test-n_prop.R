@@ -77,8 +77,14 @@ test_that("n_prop validates inputs", {
   expect_error(n_prop(p = 0.3, moe = 0.05, deff = -1), "must be positive")
   expect_error(n_prop(p = 0.3, moe = 0.05, N = -1), "greater than 1")
   expect_error(n_prop(p = 0.3, moe = 0.05, N = 1), "greater than 1")
-  expect_error(n_prop(p = 0.3, cv = 0.10, method = "wilson"), "Wilson.*moe")
-  expect_error(n_prop(p = 0.3, cv = 0.10, method = "logodds"), "Log-odds.*moe")
+  expect_error(
+    n_prop(p = 0.3, cv = 0.10, method = "wilson"),
+    "wilson\" requires a 'moe' or 'rmoe'"
+  )
+  expect_error(
+    n_prop(p = 0.3, cv = 0.10, method = "logodds"),
+    "logodds\" requires a 'moe' or 'rmoe'"
+  )
 })
 
 test_that("svyplan_n has se/moe/cv fields for proportion", {
@@ -122,9 +128,15 @@ test_that("proportion FPC round-trip with finite N", {
   expect_equal(res$moe, 0.05, tolerance = 1e-6)
 })
 
-test_that("n_prop logodds rejects moe >= 0.5", {
-  expect_error(n_prop(p = 0.3, moe = 0.5, method = "logodds"), "moe.*< 0.5")
-  expect_error(n_prop(p = 0.3, moe = 0.6, method = "logodds"), "moe.*< 0.5")
+test_that("logodds requires a margin of error below 0.5", {
+  expect_error(
+    n_prop(p = 0.3, moe = 0.5, method = "logodds"),
+    "margin of error below 0.5"
+  )
+  expect_error(
+    n_prop(p = 0.3, moe = 0.6, method = "logodds"),
+    "margin of error below 0.5"
+  )
 })
 
 test_that("deff multiplies the SRS variance at the actual net n (finite N)", {
@@ -210,7 +222,7 @@ test_that("the Wilson method applies the finite population correction", {
   expect_true(all(diff(sizes) < 0))
   expect_equal(sizes[1L], 382.4532, tolerance = 1e-4)
 
-  # A finite frame never needs more than a census, whatever the target.
+  # A finite frame never requires more than a census, for any target.
   expect_lt(n_prop(p = 0.5, moe = 0.001, method = "wilson", N = 800)$n, 800)
 
   # The three methods agree closely at the same allocation, because they
@@ -255,18 +267,18 @@ test_that("log-odds converges to Wald as the margin of error shrinks", {
   }
 })
 
-test_that("margins of error at or above 1/2 are rejected, not silently wrong", {
+test_that("a margin of error of 1/2 or more is an error, not a wrong size", {
   expect_error(
     n_prop(p = 0.5, moe = 0.5, method = "wilson"),
-    "requires 'moe' < 0.5"
+    "requires a margin of error below 0.5"
   )
   expect_error(
     n_prop(p = 0.5, moe = 0.6, method = "wilson"),
-    "requires 'moe' < 0.5"
+    "requires a margin of error below 0.5"
   )
   expect_error(
     n_prop(p = 0.5, moe = 0.5, method = "logodds"),
-    "requires 'moe' < 0.5"
+    "requires a margin of error below 0.5"
   )
 })
 
@@ -329,8 +341,8 @@ test_that("the degrees-of-freedom adjustment follows Korn-Graubard eq (2.2)", {
     prec_prop(p = 0.05, n = 400, method = "beta", df = 399)$moe,
     prec_prop(p = 0.05, n = 400, method = "beta")$moe
   )
-  # More degrees of freedom than that leave the interval unadjusted, since
-  # the reference df is never below df.
+  # More degrees of freedom than that do not adjust the interval, since the
+  # reference df is never below df.
   expect_equal(
     prec_prop(p = 0.05, n = 400, method = "beta", df = Inf)$moe,
     prec_prop(p = 0.05, n = 400, method = "beta")$moe
@@ -371,7 +383,7 @@ test_that("the beta interval stays inside (0, 1) and is asymmetric", {
   expect_gt(ci[1L], 0)
   expect_lt(ci[2L], 1)
   # The upper arm is longer than the lower one for a rare outcome, which is
-  # the behaviour Wald cannot reproduce: its lower limit is negative here.
+  # the behavior Wald cannot reproduce: its lower limit is negative here.
   expect_gt(ci[2L] - 0.02, 0.02 - ci[1L])
   expect_lt(
     confint(prec_prop(p = 0.02, n = 150, method = "wald"))[1L] |> unname(),
@@ -379,7 +391,7 @@ test_that("the beta interval stays inside (0, 1) and is asymmetric", {
   )
 })
 
-test_that("the beta method honours deff, N, resp_rate and df", {
+test_that("the beta method honors deff, N, resp_rate and df", {
   expect_lt(
     prec_prop(p = 0.08, n = 400, method = "beta", N = 600)$moe,
     prec_prop(p = 0.08, n = 400, method = "beta")$moe
@@ -394,7 +406,10 @@ test_that("the beta method honours deff, N, resp_rate and df", {
   )
   expect_equal(res$moe, 0)
 
-  expect_error(n_prop(p = 0.3, cv = 0.1, method = "beta"), "requires 'moe'")
+  expect_error(
+    n_prop(p = 0.3, cv = 0.1, method = "beta"),
+    "requires a 'moe' or 'rmoe' target"
+  )
   # df now sets the interval quantile for every method
   expect_gt(
     n_prop(p = 0.3, moe = 0.05, method = "wilson", df = 10)$n,
@@ -445,7 +460,7 @@ test_that("the response rate inflates a count-driven size by 1 / resp_rate", {
   expect_equal(netted$expected_cases, 30)
 })
 
-test_that("deff leaves a count-driven size untouched", {
+test_that("the case-count size is independent of the design effect", {
   plain <- n_prop(p = 0.02, moe = 0.02, min_cases = 30)
   clustered <- n_prop(p = 0.02, moe = 0.02, min_cases = 30, deff = 2)
   # deff raises the precision-driven size but not the count-driven one, so
@@ -536,7 +551,7 @@ test_that("proportion results print their expected cases", {
   expect_true("  expected cases  18.0" %in% prec)
 })
 
-test_that("a margin only a census meets gives the census under every method", {
+test_that("a margin reached only by a census returns the census under every method", {
   # Korn-Graubard and log-odds search up to just below N, which this margin
   # still misses there.
   for (m in c("wald", "wilson", "beta", "logodds")) {
@@ -653,7 +668,7 @@ test_that("finite-N interval sizing never reads the near-census endpoint early",
 
 ## Degrees of freedom are one number at the scalar entry points
 
-test_that("a vector or empty df is refused at every scalar entry point", {
+test_that("a vector or empty df is an error at every scalar entry point", {
   msg <- "'df' must be a single number >= 1"
   for (df in list(c(1, 100), numeric(0))) {
     expect_error(n_prop(0.5, moe = 0.05, df = df), msg)
@@ -691,6 +706,41 @@ test_that("a vector or empty df is refused at every scalar entry point", {
     expect_error(svyplan(df = df), msg)
   }
   expect_equal(n_prop(0.5, moe = 0.05, df = Inf)$n, n_prop(0.5, moe = 0.05)$n)
+})
+
+## Under method = "beta", df = Inf leaves the interval unadjusted at every
+## size, as df = NULL does, so it imposes no minimum on the sample: the two
+## give the same size, including below the turning point of about 5.
+
+test_that("df = Inf sizes a beta sample as df = NULL does", {
+  for (moe in c(0.4, 0.3, 0.05)) {
+    for (alpha in c(0.05, 0.01)) {
+      a <- n_prop(p = 0.5, moe = moe, N = 10, method = "beta", alpha = alpha)
+      b <- n_prop(
+        p = 0.5,
+        moe = moe,
+        N = 10,
+        method = "beta",
+        alpha = alpha,
+        df = Inf
+      )
+      expect_equal(b$n, a$n)
+      expect_equal(prec_prop(b)$moe, moe)
+    }
+  }
+})
+
+test_that("df = Inf gives the beta size and margin of df = NULL at any accepted alpha", {
+  for (alpha in c(0.05, 1e-10)) {
+    expect_equal(
+      n_prop(p = 0.5, moe = 0.4, method = "beta", alpha = alpha, df = Inf)$n,
+      n_prop(p = 0.5, moe = 0.4, method = "beta", alpha = alpha)$n
+    )
+    expect_equal(
+      prec_prop(p = 0.5, n = 200, method = "beta", alpha = alpha, df = Inf)$moe,
+      prec_prop(p = 0.5, n = 200, method = "beta", alpha = alpha)$moe
+    )
+  }
 })
 
 ## Counts past the integer range

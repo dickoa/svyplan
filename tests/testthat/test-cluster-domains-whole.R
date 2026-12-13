@@ -111,7 +111,7 @@ test_that("a joint floor is found under population caps and across three domains
   )
 })
 
-test_that("a floor only a continuous design reaches is refused at its whole cost", {
+test_that("a floor only a continuous design reaches is an error at its whole cost", {
   ## Two PSUs need a take of 51 for 101 units, 1220 per domain, where the
   ## continuous take of 50.5 costs 1210.
   expect_error(
@@ -125,7 +125,7 @@ test_that("a floor only a continuous design reaches is refused at its whole cost
       min_n_domain = 101,
       fpc = "stage"
     ),
-    "need 2440 together"
+    "require 2440 together"
   )
 
   ## A take of 10.5 per SSU reaches 42, and the whole take of 10 gives 40.
@@ -147,7 +147,7 @@ test_that("a floor only a continuous design reaches is refused at its whole cost
       stage_n = c(2, 2, NA),
       min_n_domain = 42
     ),
-    "need 1560 together"
+    "require 1560 together"
   )
   room <- n_cluster(
     three,
@@ -379,7 +379,7 @@ test_that("an exactly affordable joint design returns its unique split", {
 
 ## Whole designs of domain fits
 
-test_that("a joint fit carries a whole design within the budget", {
+test_that("a joint fit has a whole design within the budget", {
   tab <- .dom_tab()[, c("name", "p", "cv", "icc_1", "region")]
   fit <- n_cluster(
     tab,
@@ -586,7 +586,7 @@ test_that("joint domain shares reserve the cost of a whole design at the floor",
     expect_lte(max(d$.cv / c(0.15, 0.2)), best * 1.01)
   }
 
-  expect_error(fit_at(683), "need 684 together")
+  expect_error(fit_at(683), "require 684 together")
   expect_equal(
     svyplan:::.stage_min_total_cost(
       41,
@@ -978,7 +978,7 @@ test_that("a fixed PSU count that rounds down floors each share at its continuou
   expect_lte(fit$operational$cost, 800)
 })
 
-test_that("a joint budget at exactly the summed floors fits and one just below is refused", {
+test_that("a joint budget at exactly the summed floors fits and one just below is an error", {
   fit <- n_cluster(
     .dom_frac(),
     stage_cost = c(100, 10),
@@ -1107,7 +1107,10 @@ test_that("a domain floor is reached under a fractional fixed PSU count", {
   )
   fit <- do.call(n_cluster, c(args, budget = 2480))
   expect_equal(fit$domains$.cost, c(1240, 1240), tolerance = 1e-10)
-  expect_error(do.call(n_cluster, c(args, budget = 2479)), "need 2480 together")
+  expect_error(
+    do.call(n_cluster, c(args, budget = 2479)),
+    "require 2480 together"
+  )
   ## A fixed take of 2.4 fields 2, and 10 PSUs reach 20.
   fit <- n_cluster(
     .dom_tab(levels = c("A", "B")),
@@ -1218,11 +1221,11 @@ test_that("a domain floor already met keeps the minimum-PSU allowance", {
   expect_true(all(fit$operational$domains$.total_n >= 30))
   expect_error(
     suppressWarnings(do.call(n_cluster, c(args30, budget = 307))),
-    "need 308 together"
+    "require 308 together"
   )
 })
 
-test_that("a fixed PSU count below one is refused", {
+test_that("a fixed PSU count below one is an error", {
   tab <- .dom_two()
   expect_error(
     n_cluster(
@@ -1282,13 +1285,13 @@ test_that("free PSUs under the stage correction keep at least one PSU at a floor
   expect_true(all(fit$domains$.total_n >= 30 - 1e-8))
   expect_error(
     suppressWarnings(do.call(n_cluster, c(args, budget = 307))),
-    "need 308 together"
+    "require 308 together"
   )
 })
 
 ## The floor precheck of a joint budget
 
-test_that("a floor search stopped at its limit does not refuse a funded budget", {
+test_that("a floor search stopped at its limit accepts a funded budget", {
   d <- data.frame(
     region = c("A", "B"),
     name = "y",
@@ -1311,7 +1314,7 @@ test_that("a floor search stopped at its limit does not refuse a funded budget",
       control = list(max_nodes = max_nodes)
     )
   }
-  expect_error(joint(21192, 1), class = "svyplan_plan_unknown")
+  expect_error(joint(21192, 1), class = "svyplan_error_search_limit")
   fit <- joint(21192, 1e5)
   expect_identical(
     unname(as.matrix(fit$operational$domains[,
@@ -1552,7 +1555,7 @@ test_that("joint whole designs match enumeration over floors, costs and caps", {
   expect_identical(c(checked, refused), c(25L, 3L))
 })
 
-test_that("a joint whole search stopped at its node limit says so", {
+test_that("a joint whole search stopped at its node limit reports it", {
   di <- data.frame(
     region = c("A", "B"),
     name = "y",
@@ -1573,7 +1576,7 @@ test_that("a joint whole search stopped at its node limit says so", {
   expect_lte(fit$operational$cost, 12)
 })
 
-test_that("the joint minimax improves a poor first design and says when it stops", {
+test_that("the joint minimax improves a poor first design and reports when it stops", {
   domain <- function(p, icc, cv) {
     V <- (1 - p) / p
     list(
@@ -1602,7 +1605,7 @@ test_that("the joint minimax improves a poor first design and says when it stops
 
 ## The continuous and the whole floors are checked apart
 
-test_that("a joint budget funds whole floors another split would refuse", {
+test_that("a joint budget funds whole floors that another split cannot fund", {
   d <- data.frame(
     region = c("A", "B"),
     name = "y",
@@ -1642,7 +1645,7 @@ test_that("a joint budget funds whole floors another split would refuse", {
     expect_true(all(fit$domains$.total_n >= 9 - 1e-8))
   }
   ## The continuous floors cost 76.85 and the whole ones 78.
-  expect_error(joint(77.5), "within budget in whole units: they need 78")
+  expect_error(joint(77.5), "within budget in whole units: they require 78")
 })
 
 test_that("the joint record describes the returned design and its work", {

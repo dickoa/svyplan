@@ -298,7 +298,7 @@ test_that("zero overlap is not the limit of a vanishing one", {
 
 ## T5. The PSD guard, on the assembled matrix and not on the reported number
 
-test_that("an AR(1) correlation is rejected once the sampling fraction breaks it", {
+test_that("an AR(1) correlation is an error once the sampling fraction makes it invalid", {
   N <- 1e5
   ov <- as.numeric(design_overlap("4", max_lag = 7))
   ok <- prec_pooled(
@@ -372,8 +372,31 @@ test_that("the guard catches a kernel whose pooled variance is still positive", 
   )
 })
 
-test_that("a supplied correlation vector that is not PSD is rejected", {
+test_that("a correlation vector that is not PSD is an error", {
   comb <- rep(c(1, 0), length.out = 7)
+  expect_error(
+    prec_pooled(
+      var = 100,
+      n = 1000,
+      occasions = 8,
+      overlap = 1,
+      overlap_cor = comb
+    ),
+    "lags$"
+  )
+  expect_no_match(
+    tryCatch(
+      prec_pooled(
+        var = 100,
+        n = 1000,
+        occasions = 8,
+        overlap = 1,
+        overlap_cor = comb
+      ),
+      error = conditionMessage
+    ),
+    "sampling fraction"
+  )
   expect_error(
     prec_pooled(
       var = 100,
@@ -422,7 +445,7 @@ test_that("the sampling fraction is swept across the range the contract claims",
     if (!inherits(res, "try-error")) expect_true(res$se >= 0)
   }
   # A full panel is safe at every fraction, its covariance never changing
-  # sign, so the sweep must not reject it anywhere.
+  # sign, so the sweep must accept it everywhere.
   for (f in c(0.01, 0.5, 0.9, 0.99)) {
     expect_silent(
       prec_pooled(
@@ -457,7 +480,7 @@ test_that("a design_overlap object is accepted at full response", {
   expect_equal(a$se, b$se)
 })
 
-test_that("a design_overlap object is refused below full response", {
+test_that("a design_overlap object requires full response", {
   expect_error(
     prec_pooled(
       var = 100,
@@ -493,7 +516,7 @@ test_that("a bare number is respondent overlap at any response rate", {
   )
 })
 
-test_that("an object shorter than the horizon is padded, not rejected", {
+test_that("an object shorter than the horizon is padded", {
   # design_overlap() defaults to max_lag = life - 1, and beyond a life
   # nothing is shared.
   a <- prec_pooled(
@@ -546,7 +569,7 @@ test_that("overlap_cor and cor_decay are alternatives", {
   )
 })
 
-test_that("a profile of the wrong length is refused", {
+test_that("a profile of the wrong length is an error", {
   expect_error(
     prec_pooled(var = 100, n = 500, occasions = 4, overlap = c(0.5, 0.4)),
     "one per lag"
@@ -563,7 +586,7 @@ test_that("a profile of the wrong length is refused", {
   )
 })
 
-test_that("out-of-range profiles are refused", {
+test_that("out-of-range profiles are an error", {
   expect_error(
     prec_pooled(var = 100, n = 500, occasions = 4, overlap = 1.5),
     "\\[0, 1\\]"
@@ -652,7 +675,7 @@ test_that("overlap raises the size a pooled target needs", {
   expect_true(all(diff(n) > 0))
 })
 
-test_that("no pooled target is unattainable for want of precision", {
+test_that("no pooled target is unattainable for lack of precision", {
   # B <= 0 under the nonnegative correlation contract, so however far the
   # occasions overlap a finite size reaches any target that fits in N.
   for (o in c(0, 0.5, 1)) {
@@ -705,7 +728,7 @@ test_that("cv and rmoe need a level", {
 
 ## T9. Scales and their guards
 
-test_that("the proportion scale carries the N/(N-1) adjustment", {
+test_that("the proportion scale applies the N/(N-1) adjustment", {
   p <- 0.3
   N <- 1000
   a <- prec_pooled(p = p, n = 100, occasions = 2, N = N, overlap = 0)
@@ -725,7 +748,7 @@ test_that("one occasion of a pooled proportion agrees with prec_prop", {
   expect_equal(a, b / sqrt(2))
 })
 
-test_that("the two scales are exclusive and mu is refused beside p", {
+test_that("the two scales are exclusive and mu must not be given with p", {
   expect_error(
     prec_pooled(var = 100, p = 0.3, n = 500, occasions = 4),
     "exactly one"
@@ -788,7 +811,7 @@ test_that("print reports the net size when response is below full", {
   )
 })
 
-test_that("confint centres on the level and refuses without one", {
+test_that("confint centers on the level and requires one", {
   res <- n_pooled(var = 100, mu = 20, moe = 1, occasions = 4)
   ci <- confint(res)
   expect_equal(unname(ci[1, 1]), 20 - res$moe)
@@ -841,12 +864,12 @@ test_that("predict on a pooled precision object refits each row", {
   expect_equal(out$se[2L], prec_pooled(var = 100, n = 200, occasions = 4)$se)
 })
 
-test_that("the round trip refuses a result of the wrong type", {
+test_that("the round trip requires a result of type pooled", {
   expect_error(prec_pooled(n_change(var = 100, moe = 2)), "type 'pooled'")
   expect_error(n_pooled(prec_change(var = 100, n = 500)), "type 'pooled'")
 })
 
-test_that("unused arguments are rejected", {
+test_that("an unused argument is an error", {
   expect_error(prec_pooled(var = 100, n = 500, occasions = 4, nonsense = 1))
   expect_error(n_pooled(var = 100, moe = 1, occasions = 4, nonsense = 1))
 })
@@ -860,7 +883,7 @@ test_that("a svyplan object supplies design defaults", {
 
 ## T12. The stored profile is the resolved one
 
-test_that("params carry one overlap and one correlation per lag", {
+test_that("params have one overlap and one correlation per lag", {
   res <- prec_pooled(
     var = 100,
     n = 500,
@@ -878,7 +901,7 @@ test_that("params carry one overlap and one correlation per lag", {
 
 test_that("the PSD verdict is invariant to rescaling the outcome", {
   # Positive semidefiniteness is a property of the correlation structure.
-  # A tolerance with an absolute floor rejects a design at one scale and
+  # A tolerance with an absolute floor fails a design at one scale and
   # accepts the same design rescaled, which is the defect this pins.
   N <- 1e5
   ov <- as.numeric(design_overlap("4", max_lag = 7))
@@ -938,7 +961,7 @@ test_that("a census at full overlap gives the zero matrix and no variance", {
 
 ## T14. Issued provenance survives the round trip and the grid
 
-test_that("a stored issued profile is refused when a round trip lowers response", {
+test_that("a stored issued profile is an error when a round trip lowers response", {
   x <- n_pooled(
     var = 100,
     moe = 1,
@@ -1278,10 +1301,10 @@ test_that("a pair's covariance does not depend on the horizon", {
   expect_equal(kern(2, 0)[1, 2], 0)
 })
 
-test_that("an impossible disjoint pair is refused in an all-zero window", {
+test_that("an impossible disjoint pair is an error in an all-zero window", {
   ov <- design_overlap(c(1, 0, 1), max_lag = 1)
   # Two disjoint samples of 4 need 8 units. At correlation 0.3 the
-  # covariance stays valid, so the frame check is what refuses it.
+  # covariance stays valid, so the error comes from the frame check.
   expect_error(
     prec_pooled(
       var = 3.5,
@@ -1333,7 +1356,7 @@ test_that("an impossible disjoint pair is refused in an all-zero window", {
   ))
 })
 
-test_that("a rotation's zero lag carries a correlation the print reports", {
+test_that("the zero lag of a rotation keeps a correlation that the print reports", {
   ov <- design_overlap("2-2-2", max_lag = 2)
   # The lag-2 term alone: (3 * 0.75 - 2 * 0.8 * 6 / 8) / 9. Closed form.
   x <- prec_pooled(

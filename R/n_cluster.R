@@ -1,224 +1,233 @@
 #' Optimal multistage cluster allocation
 #'
-#' Compute optimal per-stage sample sizes for an S-stage cluster design
-#' (S >= 2), minimizing cost for a given precision or minimizing variance
-#' for a given budget.
+#' Computes the sample size at each stage of a cluster design with
+#' \eqn{S \ge 2} stages, at the least cost for a target coefficient of
+#' variation, or at the smallest coefficient of variation for a budget.
+#' [prec_cluster()] computes the precision of given stage sizes.
 #'
-#' @param x First argument used for S3 dispatch. Supply a numeric vector of
-#'   per-stage costs (same as `stage_cost`), a data frame of indicators (one
-#'   row per indicator with stage homogeneity and precision target columns),
-#'   a `svyplan_prec` result from [prec_cluster()], or a [svyplan()] profile.
-#'   Leave `NULL` when supplying `stage_cost` by name.
-#' @param stage_cost Numeric vector of per-stage costs (length S >= 2, ordered
-#'   from outermost stage 1 to innermost stage S). Optional unique names on
-#'   `stage_cost` (such as `c(district = 500, ea = 100, hh = 50)`) flow into
-#'   output stage names. Unnamed vectors use `stage_1`, ..., `stage_S`.
-#'   Optional when passed as `x` in the default method, required (directly or
-#'   via `plan`) for the `data.frame` method.
-#' @param ... Additional arguments passed to methods. Unused arguments are
-#'   rejected.
-#' @param icc Numeric vector of stage homogeneities of length `stages - 1`
-#'   (canonical conditional measures from [varcomp()]), or a `svyplan_varcomp`
-#'   object. Typical values in household surveys range from 0.01 to 0.10.
-#' @param unit_relvar Unit relvariance, the unit variance of the analysis
-#'   variable over its squared mean: `(1 - p) / p` for a proportion `p`,
-#'   `sd^2 / mean^2` for a mean. A `cv` target needs it, from this argument
-#'   or from a [varcomp()] result estimated from data, beside which an
-#'   explicit value is refused. A budget runs without it, since the most
-#'   precise design does not depend on it, and its `cv` is then `NA`.
-#' @param var_ratio Ratio of stage component unit variance to the analysis
-#'   variable's unit variance, default 1. A scalar supplies stage 1 and
-#'   derives deeper ratios via `k_s = k_{s-1} * (1 - icc_{s-1})`, exact for
-#'   equal-sized or PPS sub-units. Supply a length `stages - 1` vector when
-#'   unequal-sized sub-units are drawn by SRS. In that vector, an `NA` after
-#'   the first entry is derived the same way. Refused when `icc` is a
-#'   [varcomp()] result, which sets it.
-#' @param cv Target coefficient of variation (relative standard error).
-#'   Specify exactly one of `cv` or `budget` in the single-indicator method.
-#' @param budget Total budget. Specify exactly one of `cv` or `budget` in the
-#'   single-indicator method, or supply alongside an indicator table to
-#'   minimize the worst precision ratio within budget.
-#' @param stage_n Optional numeric vector of length `stages` fixing selected
-#'   stage sizes. Use `NA` for free stages to optimize and positive numbers
-#'   (`>= 1`) for fixed stages. At least one stage must remain `NA` (use
-#'   [prec_cluster()] when all stages are fixed). Names, if given, place each
-#'   value: the stage names, `stage_<k>`, or `n_1`, `take_2`, and so on.
-#'   Other names are refused.
-#' @param resp_rate Expected response rate(s) in `(0, 1]`, default 1. A scalar
-#'   applies to the final stage (ultimate units) with earlier stages set to 1.
-#'   A vector of length `stages` supplies stage-1 through stage-S rates. Its
-#'   names, if given, place each rate: the stage names, `stage_<k>`, or
-#'   `resp_rate_1`, ..., `resp_rate_{S-1}` with `resp_rate` for the last.
-#' @param eligibility_rate Share of issued final-stage units in scope, such as
-#'   occupied dwellings, in `(0, 1]`. Default 1.
-#' @param eligible_per_unit Eligible units per final-stage unit, a positive
-#'   number, default 1, such as married women per household. Can exceed 1.
-#'   Multiplies the final-stage response rate in the realized take while sizes
-#'   stay in final-stage units. With an indicator table, an
-#'   `eligible_per_unit` column gives each row its own value, and the
-#'   argument fills rows where it is absent or `NA`.
-#' @param fixed_cost Fixed overhead cost (C0). Default 0. Total cost is
-#'   `C0 + sum_{s=1}^S c_s * prod_{j=1}^s n_j`. With `domains`, the separate
-#'   allocation sizes each domain as its own design and charges `C0` once per
-#'   domain, while `allocation = "joint"` charges it once for the whole
-#'   budget.
-#' @param N Optional numeric vector of length `stages` giving aggregate
-#'   population counts from stage 1 to stage S (outermost to innermost, so
-#'   `N[1] <= N[2] <= ... <= N[S]`). For example, 40 districts, 400 EAs, and
-#'   12000 households is `N = c(40, 400, 12000)`. Names, if given, place each
-#'   count: the stage names, `stage_<k>`, or `N_1`, ..., `N_{S-1}` with `N`
-#'   for the last.
-#' @param fpc Which finite population correction the variance carries.
-#'   `"auto"` (default) applies stage-by-stage correction (`"stage"`) whenever
-#'   `N` (or population columns) is supplied, and `"none"` otherwise.
-#'   `"stage"` requires `N` (or population columns). Supply population
-#'   counts only with `"auto"` or `"stage"`.
-#' @param domains Optional character vector naming domain columns in `x`
-#'   (data frame method). Each domain is solved on its own unless
-#'   `allocation = "joint"` in budget mode.
-#' @param allocation How a budget is split across domains, either
-#'   `"separate"` (default) or `"joint"` (one budget split across domains to
-#'   minimize the worst precision ratio). Applies when `x` is a data frame
-#'   with `domains` and `budget`. Under `"joint"`, every domain keeps at least
-#'   one PSU in the continuous design as in the whole one, so the least a
-#'   domain receives is the cost of its one-PSU design. The continuous split
-#'   gives `$n` and `$cost`. The whole design in `$operational` is searched
-#'   over the whole budget, not domain by domain within that split. It is
-#'   the least worst ratio over whole designs that fit the budget, found by
-#'   bisection between a feasible design and a ratio that no whole design
-#'   reaches within the budget. The floors of each design (one PSU, or
-#'   `min_n_domain`, in every domain) are checked against the budget on
-#'   their own, and a refusal names the whole design when only its floors
-#'   are out of reach.
-#' @param domain_sampling How per-domain requirements combine. Only
-#'   `"separate"` (default) is supported for multistage cluster designs.
-#' @param min_n_domain Optional positive minimum total sample size per
-#'   domain, with `domains`. Under `allocation = "joint"` in budget mode it
-#'   is a floor the split must meet. Otherwise, including the default
-#'   `allocation = "separate"`, it is only checked against each domain's
-#'   continuous total, and a warning gives the number of domains below it.
-#' @param control `NULL` (default) or a list with `max_nodes`, the node limit
-#'   of the whole-unit search (default `2e7`). Under `allocation = "joint"`,
-#'   it bounds the joint search as a whole (the bisection and the spending of
-#'   the leftover budget), and each domain's fit at its continuous share
-#'   separately. `gap` is refused. A single search keeps no lower bound to
-#'   stop at, and the joint search stops only when its bracket closes. Its
-#'   measured gap is reported in `$operational$search$gap`.
+#' @param x The first argument, which selects the method:
+#'   - a numeric vector of stage costs, the same as `stage_cost`.
+#'   - a data frame of indicators, one row per indicator with its stage
+#'     homogeneities and its precision target.
+#'   - a `svyplan_prec` result from [prec_cluster()].
+#'   - a [svyplan()] profile.
+#'
+#'   `NULL` when `stage_cost` is given by name.
+#' @param stage_cost Numeric vector of costs per unit at each stage, of
+#'   length \eqn{S \ge 2}, from the outermost stage 1 to the innermost
+#'   stage \eqn{S}. Unique names, such as
+#'   `c(district = 500, ea = 100, hh = 50)`, become the stage names of the
+#'   result, and unnamed stages are named `stage_1`, ..., `stage_S`.
+#'   Required, directly or through `plan`, with an indicator table.
+#' @param ... Arguments passed to methods. An unused argument is an
+#'   error.
+#' @param icc Numeric vector of length `stages - 1` of stage homogeneity
+#'   measures, the conditional measures that [varcomp()] estimates, or a
+#'   `svyplan_varcomp` result.
+#' @param unit_relvar Unit relvariance, the unit variance of the variable
+#'   over its squared mean: `(1 - p) / p` for a proportion `p`,
+#'   `sd^2 / mean^2` for a mean. A `cv` target requires it, given here or
+#'   provided by a [varcomp()] result estimated from data, and with such a
+#'   result it must not be given here. A budget does not require it,
+#'   because the most precise design does not depend on it, and `cv` is
+#'   then `NA`.
+#' @param var_ratio Ratio of the unit variance of the stage component to
+#'   the unit variance of the variable, default 1.
+#'   - A scalar gives stage 1, and deeper ratios follow
+#'     `k_s = k_{s-1} * (1 - icc_{s-1})`, exact for sub-units of equal size
+#'     or drawn with probability proportional to size.
+#'   - A vector of length `stages - 1` gives every stage, for sub-units of
+#'     unequal size drawn by simple random sampling. An `NA` after the first
+#'     entry is derived as for a scalar.
+#'
+#'   It must not be given with a [varcomp()] result, which sets it.
+#' @param cv Target coefficient of variation. Give exactly one of `cv` and
+#'   `budget` in the single-indicator method.
+#' @param budget Total budget. Give exactly one of `cv` and `budget` in the
+#'   single-indicator method. With an indicator table, the design minimizes
+#'   the worst ratio of achieved to target precision within the budget.
+#' @param stage_n Optional numeric vector of length `stages` that fixes
+#'   some stage sizes: `NA` for a stage to optimize, a number of at least 1
+#'   for a fixed stage. At least one stage must be `NA`, and
+#'   [prec_cluster()] computes the precision when every stage is fixed.
+#'   Names place each value: the stage names, `stage_<k>`, or `n_1`,
+#'   `take_2`, and so on.
+#' @param resp_rate Expected response rate in (0, 1\], default 1.
+#'   - A scalar applies to the final stage, and earlier stages take 1.
+#'   - A vector of length `stages` gives the rate of each stage. Names
+#'     place each rate: the stage names, `stage_<k>`, or `resp_rate_1`,
+#'     ..., `resp_rate_{S-1}` and `resp_rate` for the last.
+#' @param eligibility_rate Proportion of issued final-stage units in scope,
+#'   such as occupied dwellings, in (0, 1\]. Default 1.
+#' @param eligible_per_unit Average number of eligible units per
+#'   final-stage unit, such as married women per household, a positive
+#'   number that can exceed 1. Default 1. It multiplies the final-stage
+#'   response rate, and the sizes stay in final-stage units. In an
+#'   indicator table, an `eligible_per_unit` column gives each row its own
+#'   value, and this argument fills the rows where the column is absent or
+#'   `NA`.
+#' @param fixed_cost Fixed cost \eqn{C_0}, default 0. The total cost is
+#'   `C0 + sum_{s=1}^S c_s * prod_{j=1}^s n_j`. With `domains`, the
+#'   separate allocation sizes each domain as its own design and counts
+#'   \eqn{C_0} once per domain. `allocation = "joint"` counts it once for
+#'   the whole budget.
+#' @param N Optional numeric vector of length `stages` of population counts
+#'   from stage 1 to stage \eqn{S}, so that `N[1] <= N[2] <= ... <= N[S]`.
+#'   40 districts, 400 EAs and 12000 households give
+#'   `N = c(40, 400, 12000)`. Names place each count: the stage names,
+#'   `stage_<k>`, or `N_1`, ..., `N_{S-1}` and `N` for the last.
+#' @param fpc Finite population correction of the variance.
+#'   - `"auto"` (default), `"stage"` when population counts are given and
+#'     `"none"` otherwise.
+#'   - `"stage"`, a correction at each stage. Requires `N` or population
+#'     columns.
+#'   - `"none"`, no correction. Population counts must not be given.
+#' @param domains Optional character vector of the domain columns of an
+#'   indicator table. Each domain is sized as its own design, unless
+#'   `allocation = "joint"` with a budget.
+#' @param allocation How a budget is divided among domains, with an
+#'   indicator table, `domains` and `budget`.
+#'   - `"separate"` (default), each domain sized on its own.
+#'   - `"joint"`, one budget divided among the domains to minimize the
+#'     worst precision ratio. Every domain keeps at least one PSU, so the
+#'     smallest share is the cost of its one-PSU design.
+#'
+#'   Under `"joint"`, `$n` and `$cost` give the continuous division. The
+#'   whole design in `$operational` is searched over the whole budget by
+#'   bisection on the worst ratio, and it has the smallest worst ratio among
+#'   the whole designs that fit the budget. The floors of each design (one
+#'   PSU, or `min_n_domain`, in every domain) are checked against the
+#'   budget separately, and the error message names the whole design when
+#'   only its floors exceed the budget.
+#' @param domain_sampling How the requirements of the domains combine. A
+#'   multistage cluster design accepts `"separate"` (default) only.
+#' @param min_n_domain Optional minimum total sample size of each domain,
+#'   with `domains`. Under `allocation = "joint"` with a budget, the
+#'   division must meet it. Otherwise it is compared with the continuous
+#'   total of each domain, and a warning gives the number of domains below
+#'   it.
+#' @param control `NULL` (default) or a list with `max_nodes`, the node
+#'   limit of the search for whole sizes, default `2e7`. Under
+#'   `allocation = "joint"`, the limit applies to the joint search as a
+#'   whole, and separately to the fit of each domain at its continuous
+#'   share. `gap` is not accepted, because a single search keeps no lower
+#'   bound. The joint search stops when its bracket closes, and its gap is
+#'   in `$operational$search$gap`.
 #' @param plan Optional [svyplan()] object providing design defaults.
 #'
 #' @return A `svyplan_cluster` object with components:
 #' \describe{
-#'   \item{`n`}{Named numeric vector of continuous per-stage sample sizes
-#'     (length `stages`). With several indicators the continuous solve
-#'     returns the best design it found.}
-#'   \item{`stages`}{Integer number of stages (S >= 2).}
-#'   \item{`total_n`}{Continuous total sample size (`prod(n)`).}
-#'   \item{`cv`}{Coefficient of variation of the continuous optimum, `NA`
-#'     in budget mode without `unit_relvar`.}
-#'   \item{`cost`}{Cost of the continuous optimum.}
-#'   \item{`operational`}{Whole-unit field design: `n` (named integer stage
-#'     sizes), `total_n`, `cost`, and `cv`, all recomputed from the integer
-#'     design, and `search`, with `status` (`"optimal"` when the search
-#'     proved the design cheapest for a precision target, or most precise
-#'     for a budget, `"limit"` when it stopped at its node limit with the
-#'     best design found), `nodes` and `max_nodes`. With domains,
-#'     `search$by_domain` gives each domain's status and
-#'     `search$nodes_by_domain` its node count. Under
-#'     `allocation = "joint"`, a domain's design is proven only jointly, so
-#'     every domain carries the joint status, and `nodes_by_domain` splits the
-#'     joint search's `nodes` among the domains. `search` also holds the worst
-#'     ratio `ratio` of the returned design, the proven lower bound `bound` on
-#'     it, their relative `gap`, the number of bisection `trials`, and each
-#'     domain's whole cost in `shares`.}
-#'   \item{`params`}{List of input parameters. Stage response rates are
-#'     stored as `resp_rate_1`, ..., `resp_rate_{S-1}` and `resp_rate`, the
-#'     names the allocation frames use.}
+#'   \item{`n`}{Named numeric vector of the continuous sizes of the stages.
+#'     With several indicators, the best design the continuous search
+#'     found.}
+#'   \item{`stages`}{Number of stages \eqn{S}.}
+#'   \item{`total_n`}{Continuous total sample size, `prod(n)`.}
+#'   \item{`se`, `moe`}{`NA`. The precision of the design is stated by
+#'     `cv`.}
+#'   \item{`cv`}{Coefficient of variation of the continuous design, `NA`
+#'     with a budget and without `unit_relvar`.}
+#'   \item{`cost`}{Cost of the continuous design.}
+#'   \item{`operational`}{The whole design to field: `n` (named integer
+#'     stage sizes), `total_n`, `cost` and `cv`, all computed from the
+#'     whole sizes, and `search`. `search$status` is `"optimal"` when the
+#'     search proved the design cheapest for a precision target, or most
+#'     precise for a budget, and `"limit"` when it stopped at its node limit
+#'     with the best design found. `search` also gives `nodes` and
+#'     `max_nodes`. With domains, `search$by_domain` gives the status of
+#'     each domain and `search$nodes_by_domain` its node count. Under
+#'     `allocation = "joint"`, a domain design is proven only jointly, so
+#'     every domain has the joint status, and `nodes_by_domain` divides the
+#'     joint `nodes` among the domains. `search` then also gives the worst
+#'     ratio `ratio` of the returned design, its proven lower bound
+#'     `bound`, their relative `gap`, the number of bisection `trials`, and
+#'     the whole cost of each domain in `shares`.}
+#'   \item{`params`}{The validated inputs. `resp_rate` has one rate per
+#'     stage, named `resp_rate_1`, ..., `resp_rate_{S-1}` and `resp_rate`,
+#'     the names of the allocation frames. With an indicator table, these
+#'     are the defaults, and the rates of each row are in `$indicators`.}
 #' }
-#'   With an indicator data frame, the same class also carries `$indicators`,
-#'   `$detail`, and (when `domains` is set) `$domains` and
-#'   `$operational$domains`.
+#'   With an indicator table, the result also has `$indicators`,
+#'   `$detail` (the target and achieved coefficient of variation of each
+#'   indicator) and `$binding` (the indicator that sets the size). With
+#'   `domains`, the stage sizes of each domain are in `$domains` and
+#'   `$operational$domains`, `n` and `operational$n` are `NA`, and
+#'   `total_n` is the sum of the domain totals.
 #'
 #' @details
-#' ## General S-stage model
+#' With the notation of [prec_cluster()], the squared coefficient of
+#' variation regroups by \eqn{1 / \prod_{j=1}^s n_j}{1 / prod_(j=1)^s n_j}
+#' as
 #'
-#' For an \eqn{S}-stage design with stage variance components
-#' \eqn{R_s = V k_s \delta_s} for \eqn{s = 1, \dots, S - 1} and
-#' \eqn{R_S = V k_{S-1}(1 - \delta_{S-1})}{R_S = V k_(S-1) (1 - delta_(S-1))},
-#' gross stage sizes \eqn{n_1, \dots, n_S}, stage response multipliers
-#' \eqn{r_1, \dots, r_S} (with \eqn{r_S} including
-#' `eligibility_rate * eligible_per_unit`), and per-parent capacities
-#' \eqn{M_1 = N_1}, \eqn{M_s = N_s / N_{s-1}}{M_s = N_s / N_(s-1)} for
-#' \eqn{1 < s < S}{1 < s < S} and
-#' \eqn{M_S = N e / N_{S-1}}{M_S = N e / N_(S-1)}, where \eqn{e} is
-#' `eligibility_rate * eligible_per_unit` (all infinite under
-#' `fpc = "none"`), the squared CV is
-#' \deqn{CV^2 = \sum_{s=1}^{S} \frac{R_s}{\prod_{j=1}^{s} n_j r_j}
-#'   \left(1 - \frac{n_s r_s}{M_s}\right).}{CV^2 = sum_{s=1}^S (R_s / prod_{j=1}^s (n_j r_j)) (1 - n_s r_s / M_s).}
-#' Regrouping terms by \eqn{1 / \prod_{j=1}^s n_j}{1 / prod_(j=1)^s n_j}
-#' yields the telescoping form
 #' \deqn{CV^2 = \sum_{s=1}^{S} \frac{\alpha_s}{\prod_{j=1}^{s} n_j} - \kappa,}{CV^2 = sum_{s=1}^S alpha_s / prod_{j=1}^s n_j - kappa,}
-#' where \eqn{\kappa = R_1 / M_1},
+#'
+#' with \eqn{\kappa = R_1 / M_1},
 #' \eqn{\alpha_s = (R_s - R_{s+1}/M_{s+1}) / \prod_{j=1}^s r_j}{alpha_s =
 #' (R_s - R_(s+1) / M_(s+1)) / prod_(j=1)^s r_j} for \eqn{s < S}, and
 #' \eqn{\alpha_S = R_S / \prod_{j=1}^S r_j}{alpha_S = R_S / prod_(j=1)^S r_j}.
 #'
-#' When all \eqn{\alpha_s > 0} and takes are unconstrained, Cauchy-Schwarz
-#' gives the exact cost-optimal per-stage takes
+#' When every \eqn{\alpha_s} is positive and the sizes are unconstrained,
+#' the Cauchy-Schwarz inequality gives the cost-optimal sizes
+#'
 #' \deqn{n_s^* = \sqrt{\frac{c_{s-1} \alpha_s}{c_s \alpha_{s-1}}}, \quad
 #'   s = 2, \dots, S.}{n_s* = sqrt((c_{s-1} alpha_s) / (c_s alpha_{s-1})), s = 2, ..., S.}
-#' Box constraints, fixed stages (`stage_n`), and non-positive \eqn{\alpha_s}
-#' (when a small parent cluster makes full enumeration optimal) are solved
-#' exactly via active-face elimination and log-convex coordinate optimization.
-#' Whole-unit operational designs in `$operational` come from a
-#' branch-and-bound search that proves the design cheapest for a precision
-#' target, or most precise for a budget, or reports
-#' `status = "limit"` when it stops at its node limit. A search that stops
-#' before finding any design raises an error of class
-#' `svyplan_plan_unknown`, since whether one exists is then unknown.
 #'
-#' ## Several indicators at once
+#' Bounds on the sizes, fixed stages (`stage_n`) and an \eqn{\alpha_s} that
+#' is not positive (a small parent cluster, where full enumeration is
+#' optimal) are solved exactly, by elimination of the active bounds and an
+#' optimization in the logarithms of the sizes. The whole design in
+#' `$operational` comes from a branch-and-bound search. The search proves
+#' the design cheapest for a precision target, or most precise for a
+#' budget, or reports `status = "limit"` at its node limit. A search that
+#' stops before it finds any design is an error of class
+#' `svyplan_error_search_limit`, since whether a design exists is then
+#' unknown.
 #'
-#' Pass an indicator data frame as the first argument to size one S-stage
-#' design against multiple precision targets simultaneously. Required stage
-#' homogeneity columns are `icc_1`, ..., `icc_{S-1}`. Optional stage columns
-#' are `var_ratio_1`, ..., `var_ratio_{S-1}`, stage response rates
-#' `resp_rate_1`, ..., `resp_rate_{S-1}` and `resp_rate` (final stage), and
-#' population counts `N_1`, ..., `N_{S-1}` and `N` (final stage).
+#' ## Several indicators
 #'
-#' The exact continuous solution above holds for one indicator. With
-#' several, the continuous optimum comes from a local search in log takes
-#' from several starting points, and it is not certified. The whole design
-#' in `$operational` keeps its own proof, since its branch-and-bound search
-#' does not depend on that starting point.
+#' An indicator table as the first argument sizes one design for several
+#' precision targets. The table requires the stage homogeneity columns
+#' `icc_1`, ..., `icc_{S-1}`. It accepts the columns `var_ratio_1`, ...,
+#' `var_ratio_{S-1}`, the stage response rates `resp_rate_1`, ...,
+#' `resp_rate_{S-1}` and `resp_rate`, and the population counts `N_1`,
+#' ..., `N_{S-1}` and `N`.
+#'
+#' The exact solution above holds for one indicator. With several, the
+#' continuous design comes from a local search in the logarithms of the
+#' sizes, started from several points, and it is not proven optimal. The
+#' search for the whole design in `$operational` does not depend on that
+#' starting point, and its proof holds.
 #'
 #' @references
 #' Valliant, R., Dever, J. A., and Kreuter, F. (2018). *Practical Tools for
 #' Designing and Weighting Survey Samples*, 2nd ed. Springer. Chapter 9.
 #'
 #' @family cluster design functions
-#' @seealso [prec_cluster()] for the inverse, [varcomp()] for estimating
-#'   variance components, [design_effect()] for planning design effects,
-#'   [n_multi()] for single-stage multi-indicator sizing, and [n_alloc()] for
-#'   stratified multistage allocation.
+#' @seealso [prec_cluster()] for the precision of given stage sizes and the
+#'   variance model, [varcomp()] for the variance components,
+#'   [design_effect()] for a planning design effect, [n_multi()] for
+#'   several indicators in one stage, [n_alloc()] for a stratified
+#'   multistage allocation.
 #'
 #' @examples
-#' # 2-stage, budget mode, for a proportion near 0.3
+#' # Two stages, cv target, for a proportion near 0.3
+#' res <- n_cluster(c(ea = 500, hh = 50), icc = 0.05, cv = 0.05,
+#'                  unit_relvar = (1 - 0.3) / 0.3)
+#' res
+#' res$operational$n
+#'
+#' # The same design with 20 households per EA
+#' n_cluster(c(ea = 500, hh = 50), icc = 0.05, cv = 0.05,
+#'           unit_relvar = (1 - 0.3) / 0.3, stage_n = c(NA, 20))
+#'
+#' # Two stages, budget
 #' n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000,
 #'           unit_relvar = (1 - 0.3) / 0.3)
 #'
-#' # 2-stage, CV mode with named stages
-#' n_cluster(c(ea = 500, hh = 50), icc = 0.05, cv = 0.05,
-#'           unit_relvar = (1 - 0.3) / 0.3)
-#'
-#' # 2-stage, fixed cluster take (MICS/DHS style: 20 households per EA)
-#' n_cluster(c(500, 50), icc = 0.05, budget = 100000, stage_n = c(NA, 20),
-#'           unit_relvar = (1 - 0.3) / 0.3)
-#'
-#' # 3-stage with finite population correction (fpc = "auto" enables stage FPC)
+#' # Three stages with the finite population correction of each stage
 #' n_cluster(c(300, 50, 10), icc = c(0.04, 0.10), unit_relvar = 0.7 / 0.3,
 #'           cv = 0.06, N = c(40, 400, 12000))
 #'
-#' # 4-stage design with custom stage names
+#' # Four stages with named stages
 #' n_cluster(
 #'   c(district = 1000, ea = 200, segment = 60, hh = 15),
 #'   icc = c(0.01, 0.03, 0.06),
@@ -226,7 +235,7 @@
 #'   cv = 0.05
 #' )
 #'
-#' # Several indicators, 2-stage CV mode
+#' # Several indicators, two stages, cv targets
 #' indicators <- data.frame(
 #'   name  = c("stunting", "anemia"),
 #'   p     = c(0.30, 0.10),
@@ -235,7 +244,7 @@
 #' )
 #' n_cluster(indicators, stage_cost = c(500, 50))
 #'
-#' # Design separately for two regions
+#' # One design for each of two regions
 #' by_region <- data.frame(region = c("North", "South"), name = "coverage",
 #'                         p = c(0.5, 0.4), cv = 0.08, icc_1 = 0.05)
 #' n_cluster(by_region, stage_cost = c(50, 10), domains = "region")$operational$domains
@@ -716,7 +725,7 @@ n_cluster.svyplan_prec <- function(x, ..., cv = NULL, budget = NULL) {
 .n_cluster_from_indicator_prec <- function(x, dots, cv, budget) {
   if (!is.null(cv)) {
     stop(
-      "'cv' is carried by the 'indicators' column 'cv', one value per row",
+      "'cv' is supplied in the 'indicators' column 'cv', one value per row",
       call. = FALSE
     )
   }
@@ -946,7 +955,7 @@ n_cluster.svyplan_prec <- function(x, ..., cv = NULL, budget = NULL) {
   if (length(missing_cols) > 0L) {
     stop(
       sprintf(
-        "fpc = \"stage\" for %d stages needs all population columns %s; missing %s",
+        "fpc = \"stage\" for %d stages requires all population columns %s; missing %s",
         stages,
         .quote_names(pop_cols),
         .quote_names(missing_cols)

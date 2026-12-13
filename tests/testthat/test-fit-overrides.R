@@ -66,7 +66,7 @@ test_that("each generic takes its estimand as an override on a fit", {
   )
 })
 
-test_that("a generic without a method for a result says so", {
+test_that("a generic without a method for a result reports it", {
   expect_error(
     power_mean(power_mean(effect = 2, var = 100), var = 200),
     "power_mean\\(\\) does not take a svyplan_power result"

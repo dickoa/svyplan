@@ -49,7 +49,7 @@
       any(!is.finite(spec$min_n) | spec$min_n < 0)
   ) {
     stop(
-      "'min_n_domain$min_n' must hold nonnegative finite counts",
+      "'min_n_domain$min_n' must contain nonnegative finite counts",
       call. = FALSE
     )
   }

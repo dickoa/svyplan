@@ -31,75 +31,74 @@ power_prop(p1, ...)
 \arguments{
 \item{p1}{Baseline proportion, in (0, 1).}
 
-\item{...}{Additional arguments passed to methods. Unused arguments are rejected.}
+\item{...}{Arguments passed to methods. An unused argument is an error.}
 
-\item{p2}{Alternative proportion, in (0, 1). Leave \code{NULL} to solve for
-the minimum detectable effect (MDE). The solver searches both above and
+\item{p2}{Alternative proportion, in (0, 1), or \code{NULL} to solve for the
+minimum detectable effect (MDE). The solver searches both above and
 below \code{p1} and returns the alternative closest to \code{p1} that achieves the
 target power. When \code{p1} is near 0 or 1, the MDE may only be detectable
 in one direction.}
 
 \item{n}{Per-group sample size, measured as gross units drawn and bounded
-by the corresponding finite \code{N}. Scalar (equal groups) or length-2 vector
-\code{c(n1, n2)} for unequal groups. Leave \code{NULL} to solve for sample size.}
+by the corresponding finite \code{N}, or \code{NULL} to solve for it. A scalar
+for equal groups, or a length-2 vector \code{c(n1, n2)} for unequal groups.}
 
-\item{power}{Target power, in (0, 1). When solving for sample size or MDE,
-it must exceed \code{alpha}, the power at zero effect. Leave \code{NULL} to solve
-for power.}
+\item{power}{Target power, in (0, 1), or \code{NULL} to solve for the power.
+When the sample size or the MDE is solved, it must exceed \code{alpha}, the
+power at zero effect.}
 
 \item{alpha}{Significance level, default 0.05.}
 
-\item{N}{Population size for finite population correction. A scalar applies
-to both groups. A length-2 vector \code{c(N1, N2)} sets group-specific
-population sizes. \code{Inf} disables FPC for the corresponding group.}
+\item{N}{Population size for the finite population correction. A scalar
+applies to both groups, and a length-2 vector \code{c(N1, N2)} gives the size
+of each group. \code{Inf} applies no correction to that group.}
 
-\item{deff}{Design effect multiplier (> 0). Values < 1 are valid for
-efficient designs (e.g., stratified sampling with Neyman allocation).}
+\item{deff}{Design effect, positive. A value below 1 is valid for an
+efficient design, such as stratified sampling with Neyman allocation.}
 
-\item{resp_rate}{Expected response rate among eligible units, in (0, 1].
-Default 1 (no adjustment). The required sample size is inflated by
-\code{1 / resp_rate}. See the nonresponse section of \link{svyplan-package} for what
-the rate counts.}
+\item{resp_rate}{Expected response rate among eligible units, in (0, 1],
+1 by default. The required sample size is increased by the factor
+\code{1 / resp_rate}. The nonresponse section of \link{svyplan-package} defines
+the rate.}
 
 \item{eligibility_rate}{Share of issued units in scope, such as dwellings
-found occupied, in (0, 1]. Default 1. With a finite \code{N}, the population
-in scope is \code{N * eligibility_rate}. See the nonresponse section of
-\link{svyplan-package}.}
+found occupied, in (0, 1], 1 by default. With a finite \code{N}, the
+population in scope is \code{N * eligibility_rate}, as the nonresponse
+section of \link{svyplan-package} describes.}
 
 \item{eligible_per_unit}{Eligible units per sampled unit, a positive
-number, default 1, such as children under five per household, and it can
-exceed 1. \code{n} and \code{N} stay in sampled units, while each group's precision
-is computed on its eligible respondents out of
-\code{N * eligibility_rate * eligible_per_unit} eligible units. Above 1, \code{deff}
-must carry the correlation among the eligible units of one sampled unit.
-See the section on eligible units in \code{\link[=n_prop]{n_prop()}}.}
+number, 1 by default, such as children under five per household, which
+can exceed 1. \code{n} and \code{N} stay in sampled units, and the precision of
+each group is computed on its eligible respondents out of
+\code{N * eligibility_rate * eligible_per_unit} eligible units. Above 1,
+\code{deff} must include the correlation among the eligible units of one
+sampled unit, as the section on eligible units in \code{\link[=n_prop]{n_prop()}}
+describes.}
 
-\item{alternative}{Character: \code{"two.sided"} (default) or \code{"one.sided"}.
-Use \code{"two.sided"} when either an increase or decrease matters (the
-usual default). Use \code{"one.sided"} when only one direction is of
-interest (e.g. "has the intervention \emph{reduced} stunting?"), which
-requires a smaller sample for the same power.}
+\item{alternative}{\code{"two.sided"} (default), when an increase and a
+decrease both matter, or \code{"one.sided"}, when only one direction does,
+such as a reduction of stunting. A one-sided test requires a smaller
+sample for the same power.}
 
-\item{ratio}{Allocation ratio n1/n2 (default 1). Only used when solving
-for n (\code{n = NULL}). For example, \code{ratio = 2} means group 1 gets twice
-the sample of group 2.}
+\item{ratio}{Allocation ratio \code{n1 / n2}, 1 by default, so \code{ratio = 2}
+gives group 1 twice the sample of group 2. It applies when \code{n} is
+solved, and with \code{n} given it is an error.}
 
-\item{overlap}{Panel overlap fraction in \eqn{[0, 1]}, for repeated surveys.
-Defined as the fraction of group 1 that also appears in group 2
-(\code{overlap = n12 / n1}). Only supported with \code{method = "wald"}.}
+\item{overlap}{Fraction of group 1 respondents also observed in group 2,
+in \eqn{[0, 1]}. Positive overlap requires \code{method = "wald"}.}
 
 \item{overlap_cor}{Correlation between occasions in \eqn{[0, 1]}.}
 
 \item{overlap_draw}{How the shared units are drawn, \code{"fixed"} (default)
-for a fixed count drawn with the rest of each occasion's sample, or
-\code{"independent"} for a retained panel topped up on each occasion by a
-fresh sample drawn independently of it from the whole frame. It changes
-only the finite population terms. See \link{overlap_model}.}
+for a fixed count drawn with the rest of the sample of each occasion,
+or \code{"independent"} for a retained panel completed on each occasion by a
+new sample drawn independently of it from the whole frame. It changes
+only the finite population terms, as \link{overlap_model} describes.}
 
 \item{method}{Variance method: \code{"wald"} (default), \code{"arcsine"}, or
 \code{"logodds"}. The arcsine square-root transform is variance-stabilizing.
 The log-odds transform is not, because its variance still depends on the
-proportion. Both provide alternatives to the Wald calculation near a
+proportion. Both are alternatives to the Wald calculation near a
 boundary (Valliant, 2018, sections 4.3.4 and 4.3.5).}
 
 \item{plan}{Optional \code{\link[=svyplan]{svyplan()}} object providing design defaults.}
@@ -109,8 +108,8 @@ A \code{svyplan_power} object with components:
 \describe{
 \item{\code{n}}{Per-group sample size (scalar or length-2 for unequal groups).}
 \item{\code{power}}{Achieved power.}
-\item{\code{power_int}}{When the size was solved, the power at the whole
-per-group size that \code{print()} shows.}
+\item{\code{power_int}}{Power at the whole sizes when solving for \code{n}.
+For unequal sizes, \code{n_int} contains the pair used.}
 \item{\code{effect}}{Difference in proportions (\code{abs(p2 - p1)}).}
 \item{\code{type}}{\code{"proportion"}.}
 \item{\code{solved}}{Which quantity was solved for
@@ -119,29 +118,28 @@ per-group size that \code{print()} shows.}
 }
 }
 \description{
-Compute sample size, power, or minimum detectable effect (MDE) for a
-two-sample test of proportions. Leave exactly one of \code{n}, \code{power}, or
-\code{p2} as \code{NULL} to solve for that quantity.
+Computes the sample size, the power or the minimum detectable effect
+(MDE) of a two-sample test of proportions. The quantity solved for is
+the one of \code{n}, \code{power} and \code{p2} left \code{NULL}, exactly one of them.
 }
 \details{
 \subsection{Choosing a method}{
 
 \describe{
-\item{\code{"wald"} (default)}{Standard Wald test. Appropriate for
-proportions from 0.2 to 0.8. The only method that
-supports panel \code{overlap}.}
-\item{\code{"arcsine"}}{Arcsine-transformed test. The arcsine variance
-\eqn{1/(4n)} is approximately constant in \eqn{p}, making it
-more accurate when either proportion is below 0.15 or above 0.85.}
+\item{\code{"wald"} (default)}{Wald test, for proportions from 0.2 to 0.8.
+The only method that accepts a panel \code{overlap}.}
+\item{\code{"arcsine"}}{Test on the arcsine scale, whose variance
+\eqn{1/(4n)} is approximately constant in \eqn{p}, so it is more
+accurate when either proportion is below 0.15 or above 0.85.}
 \item{\code{"logodds"}}{Log-odds (logit) test with separate null and
-alternative variances. Also suitable for rare or extreme
-proportions. Uses Valliant Eq (4.23)/(4.24).}
+alternative variances, also for rare or extreme proportions, from
+Valliant et al. (2018), equations 4.23 and 4.24.}
 }
 
 For proportions from 0.2 to 0.8, all three methods give similar
-results. Near a boundary, the arcsine and log-odds calculations avoid
-relying on the untransformed Wald scale. Their operating characteristics
-still depend on the design and the planning values supplied.
+results. Near a boundary, the arcsine and log-odds calculations do not
+use the untransformed Wald scale, but their operating characteristics
+still depend on the design and the planning values.
 }
 
 \subsection{Null variance convention}{
@@ -151,22 +149,22 @@ still depend on the design and the planning values supplied.
 power shift. \code{\link[stats:power.prop.test]{stats::power.prop.test()}} instead evaluates the critical
 value under the null, using the pooled variance
 \eqn{\bar{p} \bar{q} (1/n_1 + 1/n_2)}{pbar qbar (1/n_1 + 1/n_2)} with
-\eqn{\bar{p} = (p_1 + p_2) / 2}{pbar = (p_1 + p_2) / 2}. Both conventions are standard, and they
-differ by a few tenths of a percent in the resulting size:
+\eqn{\bar{p} = (p_1 + p_2) / 2}{pbar = (p_1 + p_2) / 2}. In this example the sizes differ
+by less than one percent.
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{power_prop(p1 = 0.3, p2 = 0.4, power = 0.8)$n   # 353.2
 power.prop.test(p1 = 0.3, p2 = 0.4, power = 0.8)$n   # 355.9
 }\if{html}{\out{</div>}}
 
-The unpooled form is used here because it is the variance the package
-reports everywhere else. It is the same expression that \code{deff}, the
+The unpooled form is used here because the package reports that variance
+everywhere else. It is the same expression that \code{deff}, the
 finite population correction, and \code{resp_rate} act on in \code{\link[=n_prop]{n_prop()}} and
 \code{\link[=prec_prop]{prec_prop()}}, so a power calculation and a precision calculation for the
 same design stay on one scale. The pooled form has no finite-population
 analogue that keeps that correspondence.
 
-\code{method = "logodds"} does carry a pooled null, because the statistic it
-powers has one. It refers the log-odds difference to a critical value
+\code{method = "logodds"} has a pooled null, because the statistic it tests
+has one. It compares the log-odds difference with a critical value
 computed under the null and a power shift computed under the alternative,
 rejecting when
 
@@ -176,9 +174,9 @@ rejecting when
 with the two variances
 
 \deqn{V_0 = d \left( \frac{f_1}{n_1 \bar{p} \bar{q}}
-                   + \frac{f_2}{n_2 \bar{p} \bar{q}} \right), \qquad
-      V_A = d \left( \frac{f_1}{n_1 p_1 q_1}
-                   + \frac{f_2}{n_2 p_2 q_2} \right),}{V_0 = d ( f_1/(n_1 pbar qbar) + f_2/(n_2 pbar qbar) ), V_A = d ( f_1/(n_1 p_1 q_1) + f_2/(n_2 p_2 q_2) ),}
+                   + \frac{f_2}{n_2 \bar{p} \bar{q}} \right),}{V_0 = d ( f_1/(n_1 pbar qbar) + f_2/(n_2 pbar qbar) ),}
+\deqn{V_A = d \left( \frac{f_1}{n_1 p_1 q_1}
+                   + \frac{f_2}{n_2 p_2 q_2} \right),}{V_A = d ( f_1/(n_1 p_1 q_1) + f_2/(n_2 p_2 q_2) ),}
 
 where \eqn{d} is \code{deff} and \eqn{f_i} the finite population correction of
 group \eqn{i}. Under the null the two groups share one proportion, and the
@@ -189,56 +187,49 @@ estimator of it is the pooled one, so \eqn{\bar{p}}{pbar} is the
               = \frac{r p_1 + p_2}{r + 1},}{pbar = (n_1 p_1 + n_2 p_2)/(n_1 + n_2) = (r p_1 + p_2)/(r + 1),}
 
 with \eqn{r} the allocation \code{ratio}. At \code{ratio = 1} this is
-\eqn{(p_1 + p_2) / 2}. Away from it the weighted and unweighted nulls give
-materially different sizes, so the weighting is not a refinement. Sizing
-\code{p1 = 0.1} against \code{p2 = 0.2} at \code{ratio = 4} needs 523 and 131, against
-457 and 115 for an unweighted null: 14 percent more fieldwork, because the
-larger group is the one with the smaller proportion and pulls the pooled
-null toward it. Both the size-solving and the power-computing path use this
-\eqn{\bar{p}}{pbar}, so \code{power_prop()} inverts itself under any allocation.
+\eqn{(p_1 + p_2) / 2}. At other ratios, the weighted and unweighted nulls
+give materially different sizes, because the larger group moves the
+pooled null toward its own proportion. The size and the power are both
+computed with this \eqn{\bar{p}}{pbar}, so \code{power_prop()} is its own
+inverse under any allocation.
 }
 
 \subsection{Normal approximation}{
 
 All three methods compute critical values and power from the standard
 normal, with no degrees-of-freedom correction and the variance treated
-as known. This is the convention for survey-scale samples and is what
-lets \code{deff}, a finite \code{N}, and \code{resp_rate} enter the variance directly.
-The choice of \code{method} addresses accuracy in \eqn{p}, not in \eqn{n}:
+as known. This is the convention for survey-scale samples, and it allows
+\code{deff}, a finite \code{N} and \code{resp_rate} to enter the variance directly.
+The choice of \code{method} concerns the accuracy in \eqn{p}, not in \eqn{n}.
 \code{"arcsine"} and \code{"logodds"} improve the normal approximation for an
-extreme proportion, but none of the three is exact at small \code{n}. Under
-\code{"logodds"} the alternative variance grows without bound as \code{p2}
-approaches 0 or 1 while the null variance stays bounded. Two-sided power
-then climbs toward 1 at a small \code{n}, carried by rejections in the wrong
-direction: \code{n = 5}, \code{p1 = 0.5}, \code{p2 = 0.9999} reports 0.95. Read such
-a result as the limit of the approximation, which holds only when
-\code{n * p2 * (1 - p2)} is not small.
+extreme proportion, but none of the three is exact at a small \code{n}. Under
+\code{"logodds"}, the alternative variance grows without bound as \code{p2}
+approaches 0 or 1, while the null variance stays bounded. The two-sided
+power then approaches 1 at a small \code{n}, through rejections in the wrong
+direction (0.95 at \code{n = 5}, \code{p1 = 0.5}, \code{p2 = 0.9999}). Such a result is
+outside the range of the approximation, which requires
+\code{n * p2 * (1 - p2)} not to be small.
 
-The \code{df} argument that \code{\link[=n_prop]{n_prop()}}, \code{\link[=n_mean]{n_mean()}} and \code{\link[=n_alloc]{n_alloc()}} accept has
-no counterpart here, and its absence is a decision rather than an
-omission. There the quantile is the half-width of a confidence interval
-and a t quantile substitutes for a normal one directly. Here it is a
-normal deviate for an alternative, and a t-based power calculation is a
-different procedure. Passing \code{df} is an error that says so.
+A \code{df} argument, as in \code{\link[=n_prop]{n_prop()}}, \code{\link[=n_mean]{n_mean()}} and \code{\link[=n_alloc]{n_alloc()}}, is an
+error. There the quantile is the half-width of a confidence interval, and
+a t quantile replaces the normal one directly. Here it is a normal deviate
+for an alternative, and a t-based power calculation is a different
+procedure.
 }
 
 \subsection{Overlap on a finite frame}{
 
-At positive overlap on a finite frame, the responding samples must obey
-\code{n1_net + n2_net - overlap * n1_net <= N}. This bound applies to supplied
-sizes and to the sample-size search, independently of \code{overlap_cor}.
-The whole sizes round the solved pair up, which keeps the requested
-ratio, and add units only where the rounded pair misses the target. A
-frame that cannot hold the rounded pair lowers the larger size to what
-it holds, or lowers the smaller size and raises its partner, and a
-target no whole pair within the frame reaches is
-refused. A target requiring a larger union is unattainable at that
-overlap.
-Zero overlap retains the independent-samples convention.
+With positive fixed overlap the union of the responding samples
+cannot exceed the eligible population, even at zero correlation.
+With independent draws the bounds apply separately, as in
+\link{overlap_model}. The same bounds apply to supplied and solved sizes.
+The function rounds each size up and adjusts the pair if necessary
+to attain the target power within the frame. The resulting ratio
+can differ from \code{ratio}.
 }
 }
 \examples{
-# Sample size to detect a 5pp change from 30\%
+# Sample size to detect a change of 5 percentage points from 30 percent
 power_prop(p1 = 0.30, p2 = 0.35)
 
 # Power given n = 500
@@ -247,7 +238,7 @@ power_prop(p1 = 0.30, p2 = 0.35, n = 500, power = NULL)
 # MDE with n = 1000
 power_prop(p1 = 0.30, n = 1000)
 
-# Arcsine transform for rare proportions
+# Arcsine transform for a low proportion
 power_prop(p1 = 0.15, p2 = 0.18, alternative = "one.sided",
            method = "arcsine")
 
@@ -257,8 +248,6 @@ power_prop(p1 = 0.15, p2 = 0.18, alternative = "one.sided",
 
 # Allocation ratio 2:1
 power_prop(p1 = 0.30, p2 = 0.35, ratio = 2)
-
-
 # Households per round to detect a change in a child indicator, with
 # about 0.45 children under five per household
 power_prop(p1 = 0.30, p2 = 0.25, deff = 1.5, resp_rate = 0.9,

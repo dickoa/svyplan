@@ -425,7 +425,7 @@ test_that("the rule's continuous design fields every PSU at a risen take", {
 
 ## Targets near zero variance
 
-test_that("a target near zero variance gets the census, not a refusal", {
+test_that("a target near zero variance gives the census, not an error", {
   fr <- data.frame(
     N = c(40, 20, 40),
     sd = c(11.7, 5.9, 11.7),
@@ -490,7 +490,7 @@ test_that("a target just above the smallest attainable cv is met", {
   expect_identical(fit$detail$n_int, c(40L, 60L))
 })
 
-test_that("a target a rounding step past the floor is met, a larger one refused", {
+test_that("a target a rounding step past the floor is met, a larger one is an error", {
   fr <- data.frame(
     N = 100,
     N_1 = 10,
@@ -819,7 +819,7 @@ test_that("a one-column search proves a 150-stratum cluster design", {
   )
   expect_warning(
     fit <- n_alloc(frame, cv = 0.01, alloc = "optimal"),
-    "hold a single PSU"
+    "have a single PSU"
   )
   expect_identical(fit$optimization$search$status, "optimal")
   expect_lte(fit$operational$cv, 0.01)

@@ -128,7 +128,7 @@ test_that("the cost-optimal take keeps the within-PSU correction", {
 
 .fp_z <- matrix(c(1, 4, 7, 3, 10, 5, 2, 8, 2, 4, 9, 2), nrow = 4, byrow = TRUE)
 
-test_that("whole clusters beat SRS exactly below icc = 1 / (M + 1)", {
+test_that("whole clusters are more precise than SRS exactly below icc = 1 / (M + 1)", {
   vc <- varcomp(as.vector(t(.fp_z)), stage_id = list(rep(1:4, each = 3)))
   expect_lt(vc$icc, 1 / (3 + 1))
   cluster <- (1 - 2 / 4) * var(rowMeans(.fp_z)) / 2

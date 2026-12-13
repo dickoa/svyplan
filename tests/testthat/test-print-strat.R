@@ -217,7 +217,7 @@ test_that("an unspent budget prints its remainder", {
   expect_identical(printed, "3500")
 })
 
-test_that("the summary blocks carry the field and continuous values", {
+test_that("the summary blocks show the field and continuous values", {
   skip_on_cran()
   fits <- strat_fits()
   checked <- character(0)

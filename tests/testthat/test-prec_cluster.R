@@ -32,7 +32,7 @@ test_that("prec_cluster with stage-1 resp_rate deflates stage-1", {
   expect_true(rr$cv > base$cv)
 })
 
-test_that("prec_cluster.svyplan_cluster carries stage_cost metadata", {
+test_that("prec_cluster.svyplan_cluster keeps the stage_cost metadata", {
   s1 <- n_cluster(
     stage_cost = c(500, 50),
     icc = 0.05,
@@ -57,11 +57,11 @@ test_that("prec_cluster validates inputs", {
   )
 })
 
-test_that("prec_cluster rejects NA in n", {
+test_that("NA in n is an error in prec_cluster", {
   expect_error(prec_cluster(n = c(50, NA), icc = 0.05, unit_relvar = 1), "NA")
 })
 
-test_that("prec_cluster rejects infinite n", {
+test_that("an infinite n is an error in prec_cluster", {
   expect_error(
     prec_cluster(n = c(Inf, 10), icc = 0.05, unit_relvar = 1),
     "finite"
@@ -77,28 +77,28 @@ test_that("prec_cluster prints cluster format", {
   expect_match(out[4], "^  cv +0\\.[0-9]+$")
 })
 
-test_that("prec_cluster rejects negative unit_relvar", {
+test_that("a negative unit_relvar is an error in prec_cluster", {
   expect_error(
     prec_cluster(n = c(50, 12), icc = 0.05, unit_relvar = -1),
     "unit_relvar.*positive"
   )
 })
 
-test_that("prec_cluster rejects zero unit_relvar", {
+test_that("a zero unit_relvar is an error in prec_cluster", {
   expect_error(
     prec_cluster(n = c(50, 12), icc = 0.05, unit_relvar = 0),
     "unit_relvar.*positive"
   )
 })
 
-test_that("prec_cluster rejects negative var_ratio", {
+test_that("a negative var_ratio is an error in prec_cluster", {
   expect_error(
     prec_cluster(n = c(50, 12), icc = 0.05, var_ratio = -1, unit_relvar = 1),
     "var_ratio.*positive"
   )
 })
 
-test_that("prec_cluster rejects NA var_ratio", {
+test_that("an NA var_ratio is an error in prec_cluster", {
   expect_error(
     prec_cluster(n = c(50, 12), icc = 0.05, var_ratio = NA, unit_relvar = 1),
     "var_ratio.*positive"
@@ -140,7 +140,7 @@ test_that("prec_cluster accepts named n vectors and reorders", {
 
 ## The two entry modes refuse each other's arguments
 
-test_that("the several-indicators mode refuses the scalar sizes and moments", {
+test_that("the scalar sizes and moments are an error in the several-indicators mode", {
   ind <- data.frame(name = "y", p = 0.3, n_1 = 60, take_2 = 12, icc_1 = 0.05)
   refused <- list(n = c(60, 12), icc = 0.05, unit_relvar = 2, var_ratio = 1.2)
   columns <- c(
@@ -153,7 +153,7 @@ test_that("the several-indicators mode refuses the scalar sizes and moments", {
     expect_error(
       do.call(prec_cluster, c(list(x = ind), refused[nm])),
       sprintf(
-        "'%s' is carried by the 'indicators' column '%s'",
+        "'%s' is supplied in the 'indicators' column '%s'",
         nm,
         columns[[nm]]
       ),
@@ -162,7 +162,7 @@ test_that("the several-indicators mode refuses the scalar sizes and moments", {
   }
 })
 
-test_that("the scalar mode refuses the several-indicators arguments", {
+test_that("the several-indicators arguments are an error in the scalar mode", {
   expect_error(
     prec_cluster(
       n = c(50, 12),
@@ -174,11 +174,11 @@ test_that("the scalar mode refuses the several-indicators arguments", {
   )
 })
 
-test_that("prec_cluster.data.frame() rejects scalar icc and indicators= directs to first argument", {
+test_that("a scalar icc is an error in prec_cluster.data.frame() and indicators= directs to the first argument", {
   ind <- data.frame(name = "y", p = 0.3, n_1 = 60, take_2 = 12, icc_1 = 0.05)
   expect_error(
     prec_cluster(ind, icc = 0.05, unit_relvar = 1),
-    "carried by the 'indicators' column"
+    "supplied in the 'indicators' column"
   )
   expect_error(
     prec_cluster(indicators = ind),
@@ -208,7 +208,7 @@ test_that("scalar costs are recorded for the round trip", {
 
 ## Expected takes and printed counts
 
-test_that("the indicator table refuses a take below one response per row", {
+test_that("the indicator table requires a take of at least one response per row", {
   expect_error(
     prec_cluster(c(100, 2), icc = 0.05, resp_rate = 0.1, unit_relvar = 1),
     "expects 0.2 responses per unit"
@@ -257,7 +257,7 @@ test_that("the indicator table refuses a take below one response per row", {
   )
 })
 
-test_that("the printed net count carries every stage rate", {
+test_that("the printed net count includes every stage rate", {
   out <- capture.output(print(prec_cluster(
     c(100, 20),
     icc = 0.05,
@@ -339,7 +339,7 @@ test_that("the table and scalar cluster paths agree where a take falls below one
   }
 })
 
-test_that("a supplied fractional take is refused at every stage", {
+test_that("a fractional take is an error at every stage", {
   expect_error(
     prec_cluster(data.frame(
       name = "p",
@@ -383,7 +383,7 @@ printed_numbers <- function(line) {
   as.numeric(regmatches(clean, gregexpr("[0-9]+(\\.[0-9]+)?", clean))[[1]])
 }
 
-test_that("a fit prints its continuous optimum, labeled, beside its cv", {
+test_that("a fit prints its continuous optimum, labeled, with its cv", {
   fits <- list(
     n_cluster(
       stage_cost = c(1050, 105),

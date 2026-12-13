@@ -12,7 +12,7 @@
 \arguments{
 \item{object}{A \code{svyplan_twophase} object.}
 
-\item{...}{Additional arguments are not supported and produce an error.}
+\item{...}{An unused argument is an error.}
 
 \item{x}{A \code{summary.svyplan_twophase} object.}
 }
@@ -22,13 +22,13 @@
 }
 \description{
 \code{print()} on a \code{\link[=n_twophase]{n_twophase()}} result gives the design as it would be
-fielded: the two phase sizes in whole units, the precision and cost they
-buy, the per-stratum subsampling fractions, and which of the two designs
-to run. Its \code{nu} is the fielded fraction, each stratum's \code{n_int} over the
-whole pool phase 1 classifies, times \code{resp_rate * eligibility_rate}, so a
-stratum that takes its whole pool reads that product. \code{summary()} gives
-what that answer was
-chosen against: the continuous optimum beside the fielded one, the full
+fielded, with the two phase sizes in whole units, their precision and
+cost, the per-stratum subsampling fractions, and the recommended design
+of the two. Its \code{nu} is the fielded fraction, the \code{n_int} of each stratum
+over the whole pool classified at phase 1, times
+\code{resp_rate * eligibility_rate}, so a stratum whose whole pool is taken
+has that product. \code{summary()} gives the alternatives the result is
+compared with, the continuous optimum with the fielded one, the full
 stratum table with the continuous \code{nu} and issue, the single-phase
 comparator in whole units and at its continuous optimum, whether it
 reaches the target, and the planning assumptions.
@@ -48,6 +48,6 @@ summary(plan)$detail
 
 }
 \seealso{
-\code{\link[=n_twophase]{n_twophase()}} for the planner, and \link{print.svyplan} for the
-printed block this expands on.
+\code{\link[=n_twophase]{n_twophase()}} for the design, and \link{print.svyplan} for the
+printed block.
 }

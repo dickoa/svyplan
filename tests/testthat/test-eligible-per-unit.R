@@ -137,7 +137,7 @@ test_that("the rate survives every round trip", {
   expect_equal(predict(ev, data.frame(n = x$n))$cv, 0.05)
 })
 
-test_that("a profile carries the rate and refuses a function without it", {
+test_that("a profile passes the rate, and a function without it is an error", {
   pl <- svyplan(eligible_per_unit = 0.41, resp_rate = 0.9)
   expect_identical(
     n_prop(p = 0.28, cv = 0.05, plan = pl)$n,
@@ -480,7 +480,7 @@ test_that("an indicator table sizes each row with its own eligible_per_unit", {
   expect_null(n_multi(ind[, 1:3])$indicators$eligible_per_unit)
 })
 
-test_that("a mean row takes the rate, a ratio row refuses it, and the cluster mode reads it", {
+test_that("a mean row accepts the rate, a ratio row is an error, and the cluster mode reads it", {
   mixed <- data.frame(
     name = c("a", "m"),
     p = c(0.3, NA),
@@ -627,7 +627,7 @@ test_that("cluster indicator mode supports eligible_per_unit and the take check 
   )
 })
 
-test_that("a profile carries the rate to the cluster functions", {
+test_that("a profile passes the rate to the cluster functions", {
   pl <- svyplan(eligible_per_unit = 0.41, resp_rate = 0.9)
   expect_equal(
     n_cluster(
@@ -778,7 +778,7 @@ test_that("every variance term reads the eligible population", {
   expect_equal(elig$detail$weight, fr$N / elig$detail$n)
 })
 
-test_that("a measures row beats the frame column, which beats the scalar", {
+test_that("a measures row takes precedence over the frame column, and the frame column over the scalar", {
   z <- .elig_joint()
   no_col <- transform(z$measures, eligible_per_unit = NULL)
   by_scalar <- n_alloc_joint(
@@ -899,7 +899,7 @@ test_that("joint round trips, predict() and the summary keep the rate", {
   expect_false(any(grepl("Elig\\.", capture.output(summary(plain)))))
 })
 
-test_that("classic allocation supports eligible_per_unit and a register refuses it", {
+test_that("classic allocation supports eligible_per_unit and a register does not accept it", {
   classic <- data.frame(N = c(100, 200), sd = c(2, 3), mean = c(10, 12))
   a_arg <- n_alloc(classic, n = 50, eligible_per_unit = 0.4)
   a_col <- n_alloc(transform(classic, eligible_per_unit = 0.4), n = 50)
@@ -1052,7 +1052,7 @@ test_that("the substitution holds through three stages", {
   }
 })
 
-test_that("an eligible population of one unit or less is refused", {
+test_that("an eligible population of one unit or less is an error", {
   for (method in c("wald", "wilson", "logodds", "beta")) {
     expect_error(
       n_prop(0.3, cv = 0.1, N = 10, eligible_per_unit = 0.1, method = method),
@@ -1272,7 +1272,7 @@ test_that("a count below 1 scales the population as eligibility does", {
 
 ## The repeated-survey and ratio functions check the eligible population
 
-test_that("repeated-survey and ratio functions refuse one eligible unit or less", {
+test_that("one eligible unit or less is an error in repeated-survey and ratio functions", {
   msg <- "'N * eligibility_rate * eligible_per_unit', the eligible population, must be greater than 1"
   expect_error(
     prec_pooled(p = 0.3, n = 5, occasions = 4, N = 10, eligibility_rate = 0.1),

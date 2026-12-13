@@ -203,7 +203,7 @@ test_that("strata table is validated", {
   )
   expect_error(
     design_effect(strata = data.frame(N = c(10, 20))),
-    "needs 'n' .* or 'sd' and 'mean'"
+    "requires 'n' .* or 'sd' and 'mean'"
   )
   expect_error(
     design_effect(strata = data.frame(N = c(10, 20), n = c(20, 5))),
@@ -225,7 +225,7 @@ test_that("strata table is validated", {
   )
   expect_error(
     design_effect(strata = data.frame(N = c(10, 20), sd = c(1, 2))),
-    "needs 'mean'"
+    "requires 'mean'"
   )
   expect_error(
     design_effect(
@@ -260,7 +260,7 @@ test_that("weights are validated", {
   expect_error(design_effect(weights = character(0)), "non-empty numeric")
 })
 
-test_that("a bare numeric first argument is rejected with a pointer", {
+test_that("a bare numeric first argument is an error that names the components", {
   expect_error(design_effect(runif(10, 1, 5)), "components by name")
   expect_error(design_effect(runif(10, 1, 5)), "survey::svymean")
 })
@@ -298,7 +298,7 @@ test_that("three-stage varcomp needs both takes", {
   expect_s3_class(design_effect(vc, take = c(5, 4)), "svyplan_deff")
 })
 
-test_that("stratified varcomp is rejected with a pointer to its table", {
+test_that("a stratified varcomp is an error that names its table", {
   set.seed(11)
   d <- data.frame(
     y = rnorm(120),
@@ -440,10 +440,10 @@ test_that("a clustered allocation deff is the exact variance ratio when sd agree
   }
 })
 
-test_that("non-allocation sizing results are rejected", {
+test_that("a sizing result other than an allocation is an error", {
   expect_error(
     design_effect(n_prop(p = 0.3, moe = 0.05)),
-    "reads a stratified allocation"
+    "accepts a stratified allocation"
   )
 })
 
@@ -564,7 +564,7 @@ test_that("allocation summaries distinguish direct and adjusted ratios", {
   expect_match(adjusted, "the components multiply")
 })
 
-test_that("unused arguments are rejected", {
+test_that("an unused argument is an error", {
   expect_error(
     design_effect(icc = 0.05, take = 20, methd = "kish"),
     "unused argument.*methd"
@@ -631,7 +631,7 @@ test_that("the three-stage factor matches the exact variance decomposition", {
   }
 })
 
-test_that("a icc_1 of 1 leaves no three-stage design to identify", {
+test_that("an icc_1 of 1 identifies no three-stage design", {
   expect_error(
     design_effect(icc = c(1, 0.15), take = c(4, 3)),
     "leaves no within-stage variance"
@@ -698,7 +698,7 @@ test_that("naming a field a design effect lacks is an error", {
   expect_error(deff[["nope"]], "no field 'nope'")
 })
 
-test_that("as.list rejects unused arguments", {
+test_that("an unused argument of as.list is an error", {
   deff <- design_effect(icc = 0.05, take = 25)
   expect_error(as.list(deff, methd = "kish"), "unused argument.*methd")
 })
@@ -715,10 +715,10 @@ test_that("design_effect and effective_n read a prec_cluster result", {
   expect_equal(as.double(design_effect(p)), as.double(deff))
 })
 
-test_that("other prec types carry the deff you supplied, and are rejected", {
+test_that("other prec types store the deff given as input and are an error", {
   pp <- prec_prop(p = 0.3, n = 500)
-  expect_error(design_effect(pp), "reads a cluster design")
-  expect_error(effective_n(pp), "reads a cluster design")
+  expect_error(design_effect(pp), "accepts a cluster design")
+  expect_error(effective_n(pp), "accepts a cluster design")
 })
 
 test_that("a planning design effect cannot be modified in place", {
@@ -858,7 +858,7 @@ test_that("a fit clamped to one expected response gives its design effect", {
 
 ## Stratification from a proportion column
 
-test_that("a strata table with p alone carries the stratification component", {
+test_that("a strata table with p alone gives the stratification component", {
   st <- data.frame(N = c(1000, 2000), n = c(100, 200), p = c(0.1, 0.8))
   ref <- transform(st, p = NULL, sd = sqrt(p * (1 - p)), mean = p)
   expect_equal(

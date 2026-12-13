@@ -60,13 +60,13 @@ test_that("a joint unit_cost and free-take bound match frame$stratum", {
     icc_1 = c(0.04, 0.42)
   )
   free <- function(take_2_max) {
-    n_alloc_joint(
+    .quiet_lonely_psu(n_alloc_joint(
       cl,
       cm,
       targets = data.frame(name = "inc", cv = 0.1),
       take_2_min = 1,
       take_2_max = take_2_max
-    )$detail
+    ))$detail
   }
   expect_equal(free(c(B = 4, A = 3)), free(c(3, 4)))
 })
@@ -113,7 +113,7 @@ test_that("a domain floor takes no names", {
 ## leaves the call unchanged, and a rate default fills only the NA rows as
 ## the same scalar given in the call does.
 
-test_that("a frame column wins over a profile default", {
+test_that("a frame column takes precedence over a profile default", {
   fr <- data.frame(
     stratum = c("A", "B", "C"),
     N = c(1000, 2000, 3000),
@@ -163,7 +163,7 @@ test_that("a frame column wins over a profile default", {
   }
 })
 
-test_that("a joint measures column wins over a profile default", {
+test_that("a joint measures column takes precedence over a profile default", {
   fr <- data.frame(stratum = c("A", "B"), N = c(500, 800))
   ms <- data.frame(
     stratum = c("A", "B"),

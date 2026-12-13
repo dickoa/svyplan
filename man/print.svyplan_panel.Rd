@@ -35,7 +35,7 @@
 \item{x}{A \code{svyplan_panel} object, or the \code{summary.svyplan_panel} object
 \code{summary()} returns.}
 
-\item{...}{Additional arguments are not supported and produce an error.}
+\item{...}{An unused argument is an error.}
 
 \item{object}{A \code{svyplan_panel} object.}
 
@@ -46,7 +46,7 @@
 The method-specific result:
 \describe{
 \item{\code{print()}}{Returns its argument invisibly.}
-\item{\code{summary()}}{Returns a \code{summary.svyplan_panel} object carrying the
+\item{\code{summary()}}{Returns a \code{summary.svyplan_panel} object with the
 plan, full wave table, the table by period, and the visits in sample
 at each period.}
 \item{\code{format()}}{Returns a string.}
@@ -59,15 +59,14 @@ count rounds up.}
 \description{
 Display and coercion methods for the object \code{\link[=n_panel]{n_panel()}} and
 \code{\link[=prec_panel]{prec_panel()}} return. \code{print()} gives the number to recruit, the
-responding sample it is expected to leave, the precision at the target
-and the wave-by-wave table. \code{summary()} adds what the design implies
-around that answer: the standing sample a rotating design holds, the
-response and retention it assumes, where the life's loss falls, and the
-start-up a design passes through on its way to equilibrium.
-The coercions return the recruitment count, which is a number of units to
-release and not the analysis sample. Those differ by the whole of the
-panel's attrition, and it is why \code{svyplan_panel} is a sibling of
-\code{svyplan_n} rather than a subtype.
+expected responding sample, the precision at the target and the
+wave-by-wave table. \code{summary()} adds the quantities derived from the
+design, the units in sample of a rotating design, the assumed response
+and retention, the distribution of the loss over the life, and the
+start-up periods before equilibrium. The coercions return the
+recruitment count, a number of units to release and not the analysis
+sample. The two differ by the whole attrition of the panel, so
+\code{svyplan_panel} is a sibling of \code{svyplan_n} rather than a subtype.
 }
 \examples{
 plan <- n_panel(
@@ -79,7 +78,7 @@ plan
 summary(plan)
 
 # A rotating design reaching equilibrium: the table by period shows the
-# start-up before it gets there
+# start-up before it
 rot <- n_panel(
   n_prop(p = 0.5, moe = 0.031),
   retention = c(0.878, 0.963, 0.936, 0.956),
@@ -96,6 +95,6 @@ as.data.frame(plan)
 }
 \seealso{
 \code{\link[=n_panel]{n_panel()}} and \code{\link[=prec_panel]{prec_panel()}}, which build these objects, and
-\code{\link[=print.svyplan_schedule]{print.svyplan_schedule()}} for the operational schedule a rotating plan
-becomes.
+\code{\link[=print.svyplan_schedule]{print.svyplan_schedule()}} for the operational schedule of a rotating
+plan.
 }

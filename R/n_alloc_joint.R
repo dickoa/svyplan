@@ -1,81 +1,81 @@
 #' Joint constrained stratified allocation
 #'
-#' Allocate a sample across atomic strata to meet precision requirements for
-#' multiple indicators and domains at once, or to minimize a priority-weighted
-#' relative variance, summed or at its largest, within a fixed budget. Supports element allocation,
-#' fixed-take multistage allocation, and two-stage allocation with a free
-#' within-PSU take. A PSU register adds certainty-aware two-stage planning.
+#' Allocates a sample across atomic strata so that several indicators meet
+#' their precision targets in several domains at the least cost, or
+#' minimizes a priority-weighted relative variance, summed or at its
+#' largest, within a fixed budget. The design can be an element design, a
+#' multistage design with fixed takes, or a two-stage design with a free
+#' take per PSU. A PSU register adds two-stage planning with certainty
+#' selection.
 #'
-#' @param frame For the default method, a stratum-level data frame describing
-#'   atomic allocation strata. Required columns are unique, non-missing
-#'   `stratum` and positive finite `N` (ultimate units). Optional columns
+#' @param frame For the default method, a data frame with one row per
+#'   atomic stratum. Required columns are `stratum`, unique and not missing,
+#'   and `N`, the positive finite number of ultimate units. Optional columns
 #'   include `max_weight`, `min_n_stratum`, `max_n_stratum` and `min_weight`
 #'   (element frames only), `deff`, `resp_rate`,
 #'   `eligibility_rate`, `eligible_per_unit`, and complete domain columns named
 #'   by `targets$domain` or `objective$domain`. Indicator values (`p`, `mean`,
 #'   `sd`, `var`) belong in `measures`, not `frame`.
 #'
-#'   * For element designs, use the stratum and ultimate-unit totals without
-#'     numbered stage columns. Optional `unit_cost` prices each unit and
-#'     `take_all` marks strata to enumerate.
-#'   * For fixed takes, supply whole stage populations `N_1`, ...,
-#'     `N_{S-1}`, whole takes `take_2`, ..., `take_S`, and positive stage
-#'     costs `cost_1`, ..., `cost_S`. Stage costs replace `unit_cost`.
-#'   * For a free two-stage take, supply `N_1` or `psu` and positive
-#'     `cost_1` and `cost_2`. Omit `take_2` or set it to `NA` in the
-#'     strata whose takes should be optimized. Bound the take with
-#'     `take_2_min`, `take_2_max`, and `take_2_step`, as arguments or as
-#'     frame columns of the same names.
-#'   * For a PSU register, supply `psu` in place of `N_1`. A fixed take uses
-#'     `take_2` and can use element costs or the pair `cost_1`, `cost_2`.
-#'     A free take uses the stage costs and bounds above.
+#'   * An element design has the stratum and ultimate-unit totals without
+#'     numbered stage columns. `unit_cost` gives the cost of each unit, and
+#'     `take_all` marks the strata selected in full.
+#'   * A design with fixed takes has the whole stage populations `N_1`, ...,
+#'     `N_{S-1}`, the whole takes `take_2`, ..., `take_S` and the positive
+#'     stage costs `cost_1`, ..., `cost_S`, which replace `unit_cost`.
+#'   * A two-stage design with a free take has `N_1` or `psu` and the
+#'     positive costs `cost_1` and `cost_2`. `take_2` is absent, or `NA` in
+#'     the strata whose take is optimized. `take_2_min`, `take_2_max` and
+#'     `take_2_step`, as arguments or columns, bound the take.
+#'   * A PSU register is given as `psu` in place of `N_1`. A fixed take
+#'     uses `take_2`, with element costs or the pair `cost_1`, `cost_2`. A
+#'     free take uses the stage costs and bounds above.
 #'
-#'   For `svyplan_prec` objects, a precision result from [prec_alloc_joint()].
+#'   For the `svyplan_prec` method, a result from [prec_alloc_joint()].
 #' @param measures Long data frame keyed by `stratum` and indicator `name`.
-#'   Supply one row for each indicator and stratum covered by its targets or
-#'   objective. Each row specifies either `p` in `[0, 1]`, or `mean` and one of
-#'   non-negative `sd` or `var`. Optional columns `deff`, `resp_rate`,
+#'   It has one row for each indicator and each stratum that its targets or
+#'   objective cover. Each row gives `p` in \eqn{[0, 1]}, or `mean` and one
+#'   of `sd` and `var`, not negative. Optional columns `deff`, `resp_rate`,
 #'   `eligibility_rate`, `eligible_per_unit`, `icc_1`, ..., `icc_{S-1}`,
 #'   `var_ratio_1`, ..., `var_ratio_{S-1}`, and `resp_rate_1`, ...,
 #'   `resp_rate_{S-1}` override stratum defaults in `frame` and scalar
 #'   arguments where supported. A scalar `deff`, `resp_rate`,
-#'   `eligibility_rate` or `eligible_per_unit` other than 1 is refused when
+#'   `eligibility_rate` or `eligible_per_unit` other than 1 is an error when
 #'   every row that a target or the objective uses takes the value from its
-#'   own column or the `frame` column. Register fits use `icc_1` and ultimate-unit
-#'   `resp_rate`. They require eligibility as an argument or frame column,
-#'   a variance ratio of 1, and no upper-stage response-rate columns.
-#'   A unit of `mean` and `sd` whose variances fall below about `5e-314` or
-#'   above about `1e298` is refused, because doubles cannot hold them to ten
-#'   digits.
-#' @param ... Additional arguments passed to methods. Unused arguments are
-#'   rejected.
+#'   column in `measures` or `frame`. Register fits use `icc_1` and the
+#'   `resp_rate` of the ultimate units. They require eligibility as an
+#'   argument or a column of `frame`, a variance ratio of 1, and no
+#'   response-rate columns for the upper stages. A unit of `mean` and `sd`
+#'   whose variances are below about `5e-314` or above about `1e298` is an
+#'   error, because double precision does not represent them to ten digits.
+#' @param ... Arguments passed to methods. An unused argument is an error.
 #' @param targets Optional long data frame with one precision target per row.
 #'   Requires `name` and exactly one positive `cv`, `moe`, or `rmoe`. Optional
 #'   columns are `domain` (default `".overall"`), `level` (`NA` for
-#'   `".overall"`), `alpha`, `df`, and `constraint`. Leaving out `level` applies
-#'   a domain row to every level of that domain in `frame`. Required unless both
-#'   `objective` and `budget` are supplied.
+#'   `".overall"`), `alpha`, `df` and `constraint`. A domain row without
+#'   `level` applies to every level of that domain in `frame`. Required
+#'   unless `objective` and `budget` are both given.
 #' @param objective Optional estimates whose priority-weighted relative variance
 #'   is minimized within `budget`. Either a character vector of indicator names
 #'   (overall domain, equal priority) or a data frame with `name` and optional
 #'   `domain`, `level`, `priority`, and `component` columns. Requires `budget`.
 #'   A component whose mean is negligible against its sd, or the reverse, so
-#'   that its relative variance falls outside `1e-150` to `1e150`, is refused,
-#'   as is an objective that varies only in strata with fixed counts.
-#' @param budget Optional positive field budget. Must be supplied with
+#'   that its relative variance is outside `1e-150` to `1e150`, is an error,
+#'   and so is an objective that varies only in strata with fixed counts.
+#' @param budget Optional positive field budget. Required with
 #'   `objective`.
 #' @param objective_rule How `objective` combines its components. `"sum"`
 #'   (default) minimizes the sum of `priority * relvar` over the components.
 #'   `"worst"` minimizes the largest `priority * relvar`, so with equal
-#'   priorities it gives the smallest CV that every component is held to.
-#'   Under `"worst"` every `priority` must be positive, `control$gap` is
-#'   refused, and a PSU register is not available.
+#'   priorities it gives the smallest CV that every component meets. Under
+#'   `"worst"`, every `priority` must be positive, `control$gap` is an error
+#'   and a PSU register is not available.
 #' @param psu Optional PSU register for certainty-aware two-stage allocation,
 #'   one row per PSU, with `stratum` and `N` (ultimate units in the PSU). PSU
-#'   sizes must sum to `frame$N` within each stratum. Supply unique
-#'   `psu_id` values to join the plan back to the register. Optional
-#'   `certainty` flags PSUs that must be included. `zone_order` requires
-#'   zoning and orders PSUs within each stratum without missing values or ties.
+#'   sizes must sum to `frame$N` within each stratum. Unique `psu_id`
+#'   values join the plan to the register. The optional `certainty` marks
+#'   the PSUs that must be included. `zone_order` requires zoning and orders
+#'   the PSUs of each stratum, without missing values or ties.
 #'   The default zone order is decreasing PSU size.
 #' @param certainty_cutoff Optional inclusion probability threshold in `(0, 1]`
 #'   at which a register PSU is taken with certainty. Scalar, length-`nrow(frame)`
@@ -85,56 +85,55 @@
 #'   of noncertainty PSUs, formed by ordering the remainder of a stratum
 #'   (`psu$zone_order`, by default decreasing size) and cutting it by
 #'   cumulative size. No geographic variable is needed. With two PSUs per
-#'   zone the zones are the variance groups. With one PSU per zone the zones
-#'   are collapsed into variance groups of two or three, which can span
-#'   input strata, and `$psu$.variance_group` gives each PSU's group.
-#' @param control Optional list with `max_nodes` (default `5000L`) and `gap`
-#'   (default `0`) controlling the whole-unit search.
-#' @param unit_cost Optional scalar or length-`nrow(frame)` vector of per-unit
-#'   stratum costs, overriding `frame$unit_cost`, or a vector named by
-#'   `frame$stratum`. Not used with stage costs.
-#' @param alpha Significance level, default `0.05`.
-#' @param deff Default design effect multiplier (`> 0`), a scalar. A
-#'   per-stratum value goes in a `deff` column of `frame` or `measures`.
-#' @param resp_rate Default expected response rate among eligible units in
-#'   `(0, 1]`.
-#' @param eligibility_rate Default share of issued units in scope in `(0, 1]`.
-#'   For a register, supply the rate by argument or in `frame`.
-#' @param eligible_per_unit Default eligible units per sampled unit (`> 0`).
-#'   Not available with `psu`.
-#' @param df Optional degrees of freedom for turning `moe` and `rmoe` targets
-#'   into variances with a `t` quantile.
-#' @param min_n_stratum Optional minimum sample size per stratum, given as
-#'   one number for every stratum, one per `frame` row, or a vector named by
-#'   `frame$stratum` where an omitted stratum has no floor. Overrides
+#'   zone the zones are the variance strata. With one PSU per zone the zones
+#'   are collapsed into variance strata of two or three, which can span
+#'   input strata, and `$psu$.variance_stratum` gives the variance stratum
+#'   of each PSU.
+#' @param control Optional list of settings of the whole-unit search,
+#'   `max_nodes` (default `5000L`) and `gap` (default `0`).
+#' @param unit_cost Cost per unit of each stratum, a scalar, one value per
+#'   row of `frame` or a vector named by `frame$stratum`, replacing
+#'   `frame$unit_cost`. Not used with stage costs.
+#' @param alpha Significance level, default 0.05.
+#' @param deff Default design effect, a positive scalar. A value per stratum
+#'   is a `deff` column of `frame` or `measures`.
+#' @param resp_rate Default expected response rate among eligible units, in
+#'   (0, 1\].
+#' @param eligibility_rate Default proportion of issued units in scope, in
+#'   (0, 1\]. A register requires the rate as an argument or a column of
+#'   `frame`.
+#' @param eligible_per_unit Default average number of eligible units per
+#'   sampled unit, a positive number. Not available with `psu`.
+#' @param df Optional degrees of freedom of the Student t quantile that
+#'   converts `moe` and `rmoe` targets into variances.
+#' @param min_n_stratum Smallest sample size per stratum, as one number for
+#'   every stratum, one per row of `frame`, or a vector named by
+#'   `frame$stratum`, in which a stratum not named has no floor. Replaces
 #'   `frame$min_n_stratum`.
-#' @param max_n_stratum Optional maximum sample size per stratum, in the same
-#'   forms as `min_n_stratum`, overriding `frame$max_n_stratum`. Element
-#'   frames only. A ceiling below `N` on a `take_all` stratum is refused, so
-#'   give `NA` there.
+#' @param max_n_stratum Largest sample size per stratum, in the forms of
+#'   `min_n_stratum`, replacing `frame$max_n_stratum`. Element frames only.
+#'   A `take_all` stratum requires `NA`, because a ceiling below `N`
+#'   contradicts it.
 #' @param min_n_domain Optional sample floors on the levels of one domain
-#'   column of `frame`, as a data frame with columns `domain` (that
-#'   column's name), `level` and `min_n`. A floor counts issued units
+#'   column of `frame`, as a data frame with columns `domain` (the name of
+#'   that column), `level` and `min_n`. A floor counts issued units
 #'   before response. The continuous design meets `min_n`, and the whole
 #'   design meets it rounded up. Element frames only, under both objective
 #'   rules and in cost mode.
-#' @param take_2_min Optional minimum within-PSU take for free-take two-stage
-#'   optimization. Positive whole number, scalar or length-`nrow(frame)` vector,
-#'   overriding `frame$take_2_min`. Default is `1`.
-#' @param take_2_max Optional maximum within-PSU take for free-take two-stage
-#'   optimization. Positive whole number, scalar or length-`nrow(frame)` vector,
-#'   overriding `frame$take_2_max`. Defaults to `N / N_1` (or the smallest
-#'   noncertainty PSU size when `psu` is supplied).
-#' @param take_2_step Optional integer step between candidate within-PSU
-#'   takes for free-take two-stage optimization. Positive whole number, scalar
-#'   or length-`nrow(frame)` vector, overriding `frame$take_2_step`. Default
-#'   is `1`.
-#' @param fpc Finite population correction. `"unit"` (default) uses
-#'   the ultimate-unit correction. `"stage"` uses stage-by-stage corrections
-#'   with `N_1`, ..., `N_{S-1}`. `"none"` applies no correction.
-#'   Leave this at its default for a PSU register, which uses its own
-#'   certainty and remainder variance model.
-#' @param plan Optional [svyplan()] object providing design defaults.
+#' @param take_2_min Smallest take per PSU of a free take, a positive whole
+#'   number, one value or one per row of `frame`, replacing
+#'   `frame$take_2_min`. Default 1.
+#' @param take_2_max Largest take per PSU of a free take, in the forms of
+#'   `take_2_min`, replacing `frame$take_2_max`. Default `N / N_1`, or the
+#'   size of the smallest noncertainty PSU with `psu`.
+#' @param take_2_step Step between the candidate takes of a free take, in
+#'   the forms of `take_2_min`, replacing `frame$take_2_step`. Default 1.
+#' @param fpc Finite population correction. `"unit"` (default) applies the
+#'   correction of the ultimate units, `"stage"` the correction of each
+#'   stage with `N_1`, ..., `N_{S-1}`, and `"none"` no correction. A PSU
+#'   register requires the default, because its variance model separates
+#'   the certainty PSUs from the remainder.
+#' @param plan Optional [svyplan()] profile with design defaults.
 #'
 #' @return A `svyplan_alloc_joint` object inheriting from `svyplan_alloc`.
 #'   * `stages` counts field stages: 1 for elements, the stage count of a
@@ -150,14 +149,14 @@
 #'   * `constraints` reports each target, achieved precision, and pass
 #'     indicator at the continuous design. `.multiplier` prices each target
 #'     in cost, and `.sensitivity` is the change in minimum cost per unit
-#'     relaxation of the target. In budget mode, `.sensitivity` holds the
+#'     relaxation of the target. In budget mode, `.sensitivity` keeps the
 #'     objective fixed, and `.objective_sensitivity` gives the change in the
 #'     objective per unit relaxation with the budget fixed, so
 #'     `.objective_sensitivity * 0.1 * .target` is the first-order effect of
 #'     relaxing a target by 10 percent. It is 0 for a target with slack and
 #'     for every target when the budget does not bind. An active target
-#'     whose price it shares with another active target has no slope of its
-#'     own, so both of its slopes are `NA`.
+#'     whose price it shares with another active target has no separate
+#'     slope, so both of its slopes are `NA`.
 #'     `$optimization$slopes` reads `"available"`, or names why slopes are
 #'     withheld. `"budget_at_minimum"` (the budget equals the cheapest cost
 #'     meeting the targets), `"register"`, and for free takes
@@ -168,12 +167,13 @@
 #'     objective shares its price with the targets) withhold
 #'     `.objective_sensitivity` and `$optimization$budget_sensitivity`, and
 #'     `"budget_not_binding"` withholds `budget_sensitivity`. A refit with
-#'     the changed target or budget then measures its effect. `operational` gives the whole
-#'     total, cost, constraint results, `all_pass`, and search status.
+#'     the changed target or budget then measures its effect. `operational`
+#'     gives the whole total, the cost, the constraint results, `all_pass`
+#'     and the status of the search.
 #'     Whole counts are stored as doubles and can represent integers
 #'     exactly up to 2^53.
-#'   * `optimization` describes the continuous solve and holds the
-#'     whole-unit search record in `search`. Fixed-budget runs also report
+#'   * `optimization` describes the continuous solution and contains the
+#'     record of the whole-unit search in `search`. Fixed-budget runs also report
 #'     `objective` and `objective_value`.
 #'   * With `min_n_domain`, `domain_floors` gives each floor's `required`
 #'     and `achieved` count and `.pass` at the continuous design, and
@@ -187,28 +187,29 @@
 #'     their sum. `detail$take_2` and `take_2_int` give the remainder take.
 #'     Zoned fits add `detail$n_zone`. The `psu` table gives `certainty` and
 #'     `take_2` per PSU, plus `psu_id` if supplied, `.zone` for zoned fits,
-#'     and `.variance_group` when drawing one PSU per zone. On certainty
-#'     rows `take_2` is the PSU's own take. On remainder rows it is the take
+#'     and `.variance_stratum` with one PSU per zone. On a certainty row,
+#'     `take_2` is the take of that PSU. On a remainder row, it is the take
 #'     if the PSU is drawn.
 #'   * `rates` gives the rates the fit used, one row per stratum and
 #'     indicator that a target or the objective reads, with `stratum`,
 #'     `name`, `resp_rate_1`, ..., `resp_rate_{S-1}` for the stages of the
-#'     precision model, `resp_rate` and `eligibility_rate`. Each rate comes
-#'     from the measure row, then the stratum's `frame` column, then the
-#'     argument.
+#'     precision model, `resp_rate` and `eligibility_rate`. Each rate is
+#'     taken from the row of `measures`, else from the column of `frame` for
+#'     the stratum, else from the argument.
 #'   * `targets`, `binding`, and `params` retain the requirements,
 #'     binding constraints, and inputs.
 #'
 #' @details
 #' ## Minimum-cost and fixed-budget problems
 #'
-#' Without `objective`, `n_alloc_joint()` finds the cheapest allocation meeting
-#' every precision requirement in `targets`. With `objective` and `budget`, it
+#' Without `objective`, `n_alloc_joint()` finds the cheapest allocation that
+#' meets every precision requirement in `targets`. With `objective` and `budget`, it
 #' minimizes the priority-weighted sum of squared CVs across the objective
 #' components subject to `budget` and any hard requirements in `targets`.
-#' Replanning from [prec_alloc_joint()] uses the achieved metrics as
-#' targets in minimum-cost mode and the assessed cost as the budget in
-#' objective mode. It optimizes the resulting problem again.
+#' Given a [prec_alloc_joint()] result, it uses the achieved precision as
+#' the targets in minimum-cost mode and the assessed cost as the budget in
+#' objective mode, and optimizes that problem again. The variance of each
+#' target is the model of [prec_alloc_joint()].
 #'
 #' ## Hold every component to one level
 #'
@@ -219,13 +220,13 @@
 #' is that level, `.contribution` in `$objective` is each component's
 #' `priority * relvar`, and `.binding` marks the components at the level.
 #' A second stage then minimizes the priority-weighted sum within the
-#' budget, with every component held at the level. It spends any budget the
-#' level leaves, and it returns a design that no other affordable design
-#' improves in every component (Steuer and Choo, 1983, Theorem 4.6).
+#' budget, with every component kept at the level. It spends the budget that
+#' remains at the level, and it returns a design that no other affordable
+#' design improves in every component (Steuer and Choo, 1983, Theorem 4.6).
 #'
 #' `$optimization$objective_weights` gives sum-rule priorities, summing to 1,
 #' under which the sum rule returns the same continuous design. A component
-#' with weight 0 does not drive the design at this budget. The prices and
+#' with weight 0 does not affect the design at this budget. The prices and
 #' slopes come from the first stage, so `budget_sensitivity` and
 #' `.objective_sensitivity` are changes in the level. The whole design comes
 #' from a bisection on the level, each trial an exact minimum-cost search
@@ -234,8 +235,8 @@
 #' second stage in `second_stage`. `$optimization$second_stage` gives that of
 #' the continuous one.
 #'
-#' With free takes, the continuous level carries the same kind of
-#' certificate as the free-take sum rule. Weak duality gives
+#' With free takes, the continuous level has the same kind of certificate
+#' as the sum rule with free takes. Weak duality gives
 #' `$optimization$objective_lower_bound`, and the design is `"optimal"` when
 #' its level lies within a relative `1e-6` of that bound and `"feasible"`
 #' otherwise. A free-take budget fit reports `.objective_sensitivity` and
@@ -251,17 +252,18 @@
 #' count units per parent unit. Stage response rates (`resp_rate_1`, ...,
 #' `resp_rate_{S-1}`, `resp_rate`) act at the stage they name.
 #'
-#' With a `psu` register, `n_alloc_joint()` separates certainty PSUs from the
-#' remainder, prices certainty visits alongside drawn PSUs, and chooses the
-#' whole-unit field design by branch-and-bound search over per-stratum designs.
+#' With a `psu` register, `n_alloc_joint()` separates the certainty PSUs
+#' from the remainder, counts the cost of the certainty PSUs with the drawn
+#' PSUs, and chooses the whole field design by a branch-and-bound search
+#' over the designs of each stratum.
 #' A cluster frame or register cannot use `take_all`.
 #'
-#' ## Read the field design and its certificate
+#' ## The field design and its certificate
 #'
-#' Use `$operational` for fieldwork. Its whole counts may differ from the
-#' continuous design. Read `$operational$status` and `$optimization$search`
-#' to see whether the search proved optimality, reached the requested gap,
-#' or stopped at its node limit.
+#' `$operational` is the design for fieldwork, and its whole counts can
+#' differ from the continuous design. `$operational$status` and
+#' `$optimization$search` report whether the search proved optimality,
+#' reached the requested gap or stopped at its node limit.
 #'
 #' For a non-register minimum-cost fit with fixed takes, the continuous
 #' solver checks KKT conditions. With a free take, the continuous
@@ -272,10 +274,10 @@
 #' `(cost - dual_value) / cost`, so a feasible design meets every target and
 #' its cost exceeds the optimum by at most the gap times its own cost.
 #'
-#' In non-register free-take budget mode, a budget below the dual cost
-#' bound is refused. A budget between the bound and the cheapest design
+#' In budget mode with a free take and no register, a budget below the dual
+#' cost bound is an error. A budget between the bound and the cheapest design
 #' found raises an error of
-#' class `svyplan_plan_unknown`. Otherwise the design is the most precise
+#' class `svyplan_error_search_limit`. Otherwise the design is the most precise
 #' the solver found within the budget, and its certificate is a bound on
 #' precision. Weak duality gives `$optimization$objective_lower_bound`, below
 #' which no design can go that costs at most the budget, or at most the
@@ -285,9 +287,8 @@
 #' missing, when the solver has no multiplier for the objective, as at a
 #' budget that only the cheapest design fits.
 #'
-#' Every budget fit, continuous or whole and with fixed or free takes,
-#' buys its design within the budget itself, up to floating-point rounding
-#' of the budget. The cheapest design that meets the targets is accepted
+#' Every budget fit, continuous or whole and with fixed or free takes, has a
+#' cost within the budget, up to the floating-point rounding of the budget. The cheapest design that meets the targets is accepted
 #' when it costs at most a relative `1e-6` more than the budget, and the
 #' search then stays at that cost.
 #'
@@ -310,8 +311,8 @@
 #' arXiv:2610.26093.
 #'
 #' @family stratified design functions
-#' @seealso [prec_alloc_joint()] for the inverse assessment, [n_alloc()] for
-#'   classic single-indicator stratum allocation, [merge_psus()] for merging
+#' @seealso [prec_alloc_joint()] for the precision of a given allocation,
+#'   [n_alloc()] for the allocation of one indicator, [merge_psus()] for merging
 #'   small PSUs before register planning, [predict.svyplan()] for budget
 #'   and take frontiers, and [tradeoff_alloc()] for trading the precision of
 #'   one objective component for another's.
@@ -482,14 +483,14 @@ n_alloc_joint.default <- function(
     }
     if (!is.null(budget)) {
       stop(
-        "'budget' requires 'objective': name the estimates whose relative variance the budget should buy down, or drop 'budget' for the minimum-cost design meeting 'targets'",
+        "'budget' requires 'objective': name the estimates whose relative variance the budget should reduce, or drop 'budget' for the minimum-cost design meeting 'targets'",
         call. = FALSE
       )
     }
   } else {
     if (is.null(budget)) {
       stop(
-        "'objective' requires 'budget': an objective always improves with more sample, so it needs a budget to trade against",
+        "'objective' requires 'budget': an objective always improves with more sample, so it requires a budget to trade against",
         call. = FALSE
       )
     }
@@ -539,7 +540,7 @@ n_alloc_joint.default <- function(
   if (!is.null(psu)) {
     if (!identical(fpc, "unit")) {
       stop(
-        "'fpc' is not available with a PSU register: the certainty split and its size-proportional remainder need their own variance decomposition, which is not derived here. Drop 'fpc', or drop 'psu' and give 'N_1' instead",
+        "'fpc' is not available with a PSU register: the certainty split and its size-proportional remainder require a separate variance decomposition, which is not derived here. Drop 'fpc', or drop 'psu' and give 'N_1' instead",
         call. = FALSE
       )
     }
@@ -593,6 +594,7 @@ n_alloc_joint.default <- function(
       objective_rule = objective_rule
     )
     fit$params$control <- control
+    .warn_joint_lonely_psu(fit)
     return(fit)
   }
   fit <- .n_alloc_bethel(
@@ -618,7 +620,23 @@ n_alloc_joint.default <- function(
     min_n_domain = min_n_domain
   )
   fit$params$control <- control
+  .warn_joint_lonely_psu(fit)
   fit
+}
+
+#' Warn for the sampled strata of a joint cluster design that draw one PSU
+#'
+#' The register route warns through `.warn_single_draw()`, and an element
+#' design has no PSU stage.
+#' @keywords internal
+#' @noRd
+.warn_joint_lonely_psu <- function(fit) {
+  a <- fit$detail[["n_1_int"]]
+  if (is.null(a)) {
+    return(invisible(NULL))
+  }
+  lonely <- a == 1 & !.psu_census(a, fit$detail[["N_1"]])
+  .warn_singleton_strata(as.character(fit$detail$stratum)[lonely], "psu")
 }
 
 #' Refuse the worst rule where it is not defined
@@ -630,7 +648,7 @@ n_alloc_joint.default <- function(
   }
   if (is.null(objective)) {
     stop(
-      "objective_rule = \"worst\" needs 'objective': name the components whose largest weighted relative variance the budget should minimize",
+      "objective_rule = \"worst\" requires 'objective': name the components whose largest weighted relative variance the budget should minimize",
       call. = FALSE
     )
   }
@@ -644,7 +662,7 @@ n_alloc_joint.default <- function(
   gap <- if (is.list(control)) control[["gap"]]
   if (is.numeric(gap) && length(gap) == 1L && !is.na(gap) && gap != 0) {
     stop(
-      "'control$gap' is refused under objective_rule = \"worst\": the whole search bisects on the worst level and stops only when its bracket closes. Its measured gap is in $optimization$search$gap",
+      "'control$gap' is not accepted under objective_rule = \"worst\": the whole search bisects on the worst level and stops only when its bracket closes. Its measured gap is in $optimization$search$gap",
       call. = FALSE
     )
   }

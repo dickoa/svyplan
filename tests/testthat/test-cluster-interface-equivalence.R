@@ -297,7 +297,7 @@ test_that("the two stage rates are not recoverable from one another", {
   )
 })
 
-test_that("a stage rate naming an absent stage is refused", {
+test_that("a stage rate naming an absent stage is an error", {
   frame_1 <- data.frame(stratum = "S", N = 1e5)
   measures_1 <- data.frame(
     stratum = "S",

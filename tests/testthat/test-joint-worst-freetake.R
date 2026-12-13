@@ -100,7 +100,7 @@ test_that("the continuous free-take level is certified by its dual bound", {
   expect_identical(fit$objective$.binding, c(FALSE, TRUE))
 })
 
-test_that("free takes reproduce fixed takes and beat every fixed take grid", {
+test_that("free takes reproduce fixed takes and match or improve on every fixed take grid", {
   skip_on_cran()
   z <- freetake_fixture()
   worst_at <- function(frame, ...) {
@@ -368,7 +368,7 @@ test_that("free-take rows lose their own prices only in a dependency", {
   )
 })
 
-test_that("the free-take second stage spends what the worst level leaves", {
+test_that("the free-take second stage spends the budget that remains at the worst level", {
   ## Stratum A's component reaches its floor, the whole of A, for less than
   ## the budget, so the level binds there and B gets the rest.
   frame <- data.frame(
@@ -486,7 +486,7 @@ test_that("mixed, stepped and rated free takes match their enumeration", {
   )
   budget <- 160
   for (fpc in c("none", "unit")) {
-    fit <- n_alloc_joint(
+    fit <- .quiet_lonely_psu(n_alloc_joint(
       frame,
       measures,
       objective = objective,
@@ -496,7 +496,7 @@ test_that("mixed, stepped and rated free takes match their enumeration", {
       take_2_max = c(3, 6),
       take_2_step = c(1, 2),
       objective_rule = "worst"
-    )
+    ))
     grid <- expand.grid(x1 = 1:5, x2 = 1:6, m1 = 1:3, m2 = c(2, 4, 6))
     grid <- grid[
       with(grid, (15 + 2 * m1) * x1 + (10 + 3 * m2) * x2) <= budget &
@@ -548,14 +548,14 @@ test_that("a free-take domain census is certified at exact zero", {
     sd = 1,
     icc_1 = 0.2
   )
-  fit <- n_alloc_joint(
+  fit <- .quiet_lonely_psu(n_alloc_joint(
     frame,
     measures,
     objective = data.frame(name = "y", domain = "region", level = "A"),
     budget = 175,
     take_2_max = 5,
     objective_rule = "worst"
-  )
+  ))
   expect_identical(fit$optimization$classification, "optimal")
   expect_identical(fit$operational$status, "optimal")
   expect_identical(fit$objective_value, 0)
@@ -613,7 +613,7 @@ test_that("a larger free-take frame solves within the default nodes", {
     data.frame(name = names, domain = ".overall", level = NA),
     data.frame(name = "a", domain = "region", level = c("r1", "r2", "r3"))
   )
-  fit <- n_alloc_joint(
+  fit <- .quiet_lonely_psu(n_alloc_joint(
     frame,
     measures,
     objective = objective,
@@ -622,7 +622,7 @@ test_that("a larger free-take frame solves within the default nodes", {
     take_2_min = 2,
     take_2_max = 25,
     objective_rule = "worst"
-  )
+  ))
   search <- fit$optimization$search
   expect_identical(fit$optimization$classification, "optimal")
   expect_lte(search$bound, fit$operational$objective_value)
@@ -632,7 +632,7 @@ test_that("a larger free-take frame solves within the default nodes", {
   ## lower the whole level here, by 7.5e-4 and 3.7e-3 at 8000 and by 1.3e-3
   ## and 3.3e-3 at 20000 (relative).
   for (case in list(c(8000, 0.0038508423), c(20000, 0.0013382616))) {
-    staged <- n_alloc_joint(
+    staged <- .quiet_lonely_psu(n_alloc_joint(
       frame,
       measures,
       objective = objective,
@@ -641,7 +641,7 @@ test_that("a larger free-take frame solves within the default nodes", {
       take_2_min = 2,
       take_2_max = 25,
       objective_rule = "worst"
-    )
+    ))
     expect_lte(staged$operational$objective_value, case[2] * (1 + 1e-6))
   }
 })
@@ -770,7 +770,7 @@ test_that("a budget just above the cheapest free-take cost buys the optimum", {
 ## (10, 13, 7) at y2 CV 0.02133. Oracle (rung 2): every whole design within
 ## the budget, scored by the closed-form relvariance of a two-stage mean,
 ## which is first checked against prec_alloc_joint() on two designs.
-test_that("a free-take component at its floor leaves the second stage free", {
+test_that("with a free-take component at its floor, the second stage is free", {
   fr <- data.frame(
     stratum = c("A", "B", "C"),
     N = c(200, 2000, 2000),
@@ -805,11 +805,11 @@ test_that("a free-take component at its floor leaves the second stage free", {
     v <- W^2 * s^2 / n * (1 + (take * fr$resp_rate - 1) * 0.05) * (1 - n / fr$N)
     sum(v) / 100^2
   }
-  fixed <- n_alloc_joint(
+  fixed <- .quiet_lonely_psu(n_alloc_joint(
     transform(fr, take_2 = c(20, 15, 15)),
     ms,
     targets = tg
-  )
+  ))
   for (d in list(c(10, 13, 7), c(10, 18, 2))) {
     expect_equal(
       prec_alloc_joint(fixed, n = d * c(20, 15, 15))$cv^2,

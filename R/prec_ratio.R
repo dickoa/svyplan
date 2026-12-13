@@ -1,32 +1,18 @@
 #' Precision of a ratio of two totals at a given sample size
 #'
-#' Evaluate the standard error, margin of error, and coefficient of variation
-#' a planned design achieves for a ratio of two population totals.
+#' Computes the standard error, margin of error and coefficient of variation
+#' of a ratio of two population totals at a given sample size.
 #'
-#' @section Why there is no solve-for-level mode:
+#' Unlike [prec_mean()], the function has no mode that solves for the level
+#' of the estimand, because the relative standard error of a ratio does not
+#' depend on `r`.
 #'
-#' [prec_mean()] accepts a target `cv` and solves for the smallest detectable
-#' `mu`, because the standard error of a mean does not involve the mean. That
-#' inverse does not exist here. The relative standard error of a ratio,
-#'
-#' \deqn{CV(\hat{R}) = \sqrt{\mathrm{deff} \cdot L_R (1/n_{net} - 1/N)}}{CV(Rhat) = sqrt(deff * L_R * (1/n_net - 1/N))}
-#'
-#' does not involve the magnitude of `R` at all, so either every non-zero
-#' ratio with those component moments meets a `cv` target or none does.
-#'
-#' A `moe` target is algebraically invertible, giving
-#' \eqn{|R| = \mathrm{moe} / (q \sqrt{L_R \cdot fpc / n_{eff}})}{abs(R) = moe / (q * sqrt(L_R * fpc / n_eff))}, and is still
-#' not offered. It recovers only the magnitude, so it cannot return the
-#' estimand that was asked for, and the question it answers, the largest
-#' ratio whose absolute margin of error stays inside a bound at a fixed
-#' sample size, is not one survey planning asks.
-#'
-#' @param r For the default method: the anticipated ratio, `mean(y) / mean(x)`.
-#'   May be negative, but not zero.
-#'   For `svyplan_n` objects: a sample size result from [n_ratio()].
+#' @param r For the default method, the anticipated ratio,
+#'   `mean(y) / mean(x)`, negative or positive but not zero. For a
+#'   `svyplan_n` object, a sample size result of [n_ratio()].
 #' @param n Sample size to evaluate, gross of nonresponse. The responding
 #'   sample is `n * resp_rate * eligibility_rate * eligible_per_unit`.
-#' @param ... Additional arguments passed to methods. Unused arguments are rejected.
+#' @param ... Arguments passed to methods. An unused argument is an error.
 #' @param cv_num Coefficient of variation of the numerator variable,
 #'   strictly positive.
 #' @param cv_den Coefficient of variation of the denominator variable,
@@ -36,13 +22,12 @@
 #' @param alpha Significance level, default 0.05.
 #' @param N Population size. `Inf` (default) means no finite population
 #'   correction.
-#' @param deff Design effect of the ratio estimator (> 0). See [n_ratio()]
-#'   for what this is the design effect of. A published DEFT is squared
-#'   first. See [varcomp()] for that and for removing the published
-#'   survey's weighting loss.
-#' @param resp_rate Expected response rate among eligible units, in (0, 1\].
-#'   Default 1. See the nonresponse section of [svyplan-package] for what the
-#'   rate counts.
+#' @param deff Design effect of the ratio estimator (> 0), as defined in
+#'   [n_ratio()]. A published DEFT is squared first, and [varcomp()]
+#'   removes the weighting loss of the published survey.
+#' @param resp_rate Expected response rate among eligible units, in (0, 1\],
+#'   1 by default. The nonresponse section of [svyplan-package] defines the
+#'   rate.
 #' @param eligibility_rate Share of issued units in scope, such as dwellings
 #'   found occupied, in (0, 1\]. Default 1. With a finite `N`, the population
 #'   in scope is `N * eligibility_rate`. See the nonresponse section of
@@ -52,8 +37,8 @@
 #'   exceed 1. `n` and `N` stay in sampled units, while the precision is
 #'   computed on the eligible respondents out of
 #'   `N * eligibility_rate * eligible_per_unit` eligible units. Above 1, `deff`
-#'   must carry the correlation among the eligible units of one sampled unit.
-#'   See the section on eligible units in [n_prop()].
+#'   must include the correlation among the eligible units of one sampled
+#'   unit, as the section on eligible units in [n_prop()] describes.
 #' @param df Degrees of freedom of the variance estimator, switching the
 #'   interval quantile from normal to t. `NULL` (default) applies none.
 #' @param plan Optional [svyplan()] object providing design defaults.
@@ -70,7 +55,7 @@
 #'
 #' Nothing here is rounded, so passing a continuous `n` back from
 #' [n_ratio()] reproduces its `se`, `moe`, `cv` and `rmoe` exactly.
-#' The print shows `n` as evaluated, and for a fit it says that `n` is
+#' The print shows `n` as evaluated, and for a fit it states that `n` is
 #' the continuous optimum. For a fit `size`, the whole sample to field is
 #' `ceiling(size$n)`, and `prec_ratio(size, n = ceiling(size$n))` gives its
 #' precision.
@@ -79,15 +64,15 @@
 #'
 #' At a gross sample `n`, with
 #' `n_net = n * resp_rate * eligibility_rate * eligible_per_unit`,
-#' `n_eff = n_net / deff`, and \eqn{N} the eligible population,
+#' `n_eff = n_net / deff`, and \eqn{N_{elig}}{N_elig} the eligible population,
 #' `N * eligibility_rate * eligible_per_unit`,
 #'
-#' \deqn{SE(\hat{R}) = |R| \sqrt{L_R (1 - n_{net}/N) / n_{eff}}}{SE(Rhat) = abs(R) * sqrt(L_R * (1 - n_net/N) / n_eff)}
+#' \deqn{SE(\hat{R}) = |R| \sqrt{L_R (1 - n_{net}/N_{elig}) / n_{eff}}}{SE(Rhat) = abs(R) * sqrt(L_R * (1 - n_net/N_elig) / n_eff)}
 #'
 #' where \eqn{L_R} is the unit relative variance defined in [n_ratio()]. The
 #' interval is the symmetric first-order one and is not a Fieller interval.
-#' The method omits the ratio estimator's bias and assumes a denominator
-#' safely away from zero.
+#' The method omits the bias of the ratio estimator and assumes a
+#' denominator far from zero.
 #'
 #' @family sample size and precision functions
 #' @seealso [n_ratio()] for the inverse, [prec_mean()] for a mean,
@@ -102,7 +87,7 @@
 #' prec_ratio(r = 420, n = 1200, cv_num = 1.20, cv_den = 0.45,
 #'            component_cor = 0.65, deff = 1.3, resp_rate = 0.85)
 #'
-#' # Round trip: a size and the precision it buys agree exactly
+#' # Round trip: a size and its precision agree exactly
 #' size <- n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
 #'                 cv = 0.05)
 #' prec_ratio(size)$cv

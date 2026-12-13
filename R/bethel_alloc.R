@@ -2,7 +2,7 @@
 #' @keywords internal
 #' @noRd
 .stop_infeasible <- function(message) {
-  stop(errorCondition(message, class = "svyplan_alloc_infeasible"))
+  stop(errorCondition(message, class = "svyplan_error_alloc_infeasible"))
 }
 
 #' Internal controls for joint constrained allocation
@@ -1443,8 +1443,8 @@
   # scalar 'alpha' or 'df' reaches the rows that inherited it.
   alpha_row <- as.double(t_alpha)
   t_alpha[is.na(t_alpha)] <- alpha
-  if (any(!is.finite(t_alpha) | t_alpha <= 0 | t_alpha >= 1)) {
-    stop("'targets$alpha' must contain values in (0, 1)", call. = FALSE)
+  if (any(!is.finite(t_alpha) | t_alpha < .alpha_min | t_alpha >= 1)) {
+    stop("'targets$alpha' must contain values in [1e-10, 1)", call. = FALSE)
   }
   # A per-target df wins over the scalar argument. Unlike alpha, df has no
   # default, so NA is a real state meaning the normal quantile.
@@ -2764,7 +2764,7 @@
         ),
         call = NULL
       ),
-      class = c("svyplan_plan_unknown", "error", "condition")
+      class = c("svyplan_error_search_limit", "error", "condition")
     ))
   }
   evaluation <- .precision_from_allocation(
@@ -3131,9 +3131,9 @@
               "budget: the cheapest integer allocation meeting them costs ",
               "%.6g against a budget of %.6g.\n",
               "  Raise 'budget' to at least %.2f, or relax the requirements.\n",
-              "  A budget carried over from a minimum-cost fit falls just short ",
-              "like this by construction: that cost is the continuous optimum, ",
-              "and whole units cost slightly more."
+              "  A budget taken from a minimum-cost fit is below this cost by ",
+              "construction, because that fit costs the continuous optimum ",
+              "and whole units cost more."
             ),
             what,
             cheapest$cost,
@@ -3153,7 +3153,7 @@
           ),
           call = NULL
         ),
-        class = c("svyplan_plan_unknown", "error", "condition")
+        class = c("svyplan_error_search_limit", "error", "condition")
       ))
     }
     start <- cheapest$allocation

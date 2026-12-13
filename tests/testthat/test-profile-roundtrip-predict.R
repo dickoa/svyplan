@@ -12,7 +12,7 @@ test_that("a NULL default unsets every profile field", {
   }
 })
 
-test_that("update() refuses an unknown name even when it is NULL", {
+test_that("an unknown name is an error in update() even when it is NULL", {
   expect_error(
     update(svyplan(deff = 1.5), nonexistent_typo = NULL),
     "unknown default\\(s\\): nonexistent_typo"

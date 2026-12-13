@@ -52,16 +52,16 @@
 \arguments{
 \item{x}{A \code{svyplan_overlap} object.}
 
-\item{...}{Additional arguments are not supported and produce an error.}
+\item{...}{An unused argument is an error.}
 
 \item{i}{Lag to extract, by position or by its name, so \code{x[12]} and
-\code{x[["12"]]} are both the twelve-period overlap. The result is a bare
-number, carrying neither the class nor the lag as a name. A field name
-in \code{[[} reads that field, as \code{$} does.}
+\code{x[["12"]]} are both the twelve-period overlap. The result is a plain
+number, with neither the class nor the lag as a name. A field name in
+\code{[[} returns that field, as \code{$} does.}
 
-\item{e1, e2}{Operands. Arithmetic and comparison return bare numerics,
-the counts and the rotation describing the profile as computed and not
-whatever it was transformed into.}
+\item{e1, e2}{Operands. Arithmetic and comparison return plain numbers,
+since the counts and the rotation describe the computed profile and not
+a transformed one.}
 
 \item{name}{Field to extract: \code{overlap}, \code{shared}, \code{in_sample},
 \code{basis}, \code{rotation}, \code{lag}, \code{life}, \code{window} or \code{visits}.}
@@ -69,8 +69,8 @@ whatever it was transformed into.}
 \item{row.names, optional, stringsAsFactors, validRN}{Standard
 \code{as.data.frame()} arguments.}
 
-\item{value}{Replacement value. Replacement is refused, an overlap being
-computed from a rotation rather than assembled.}
+\item{value}{Replacement value. Replacement is an error, since an
+overlap is computed from a rotation.}
 }
 \value{
 The method-specific result:
@@ -79,47 +79,46 @@ The method-specific result:
 \item{\code{format()}}{Returns a string.}
 \item{\code{as.double()}}{Returns the overlap vector.}
 \item{\code{as.data.frame()}}{Returns one row per lag.}
-\item{\code{Ops()} and \code{Math()}}{Return bare numerics.}
+\item{\code{Ops()} and \code{Math()}}{Return plain numbers.}
 }
 Replacement is an error.
 }
 \description{
 A \code{svyplan_overlap} from \code{\link[=design_overlap]{design_overlap()}} is a numeric vector of
 overlap fractions indexed by lag, so \code{x[1]} and \code{x[12]} are plain
-numbers ready for an \code{overlap} argument. \code{$} reaches the counts and the
-rotation behind them.
+numbers in the form of an \code{overlap} argument. \code{$} returns the counts and
+the rotation of the overlap.
 }
 \details{
 The values, the shared counts and the rotation describe one design, so
-nothing may move the values while leaving the rest. Subsetting and
-arithmetic return bare numerics, and replacement is an error. That also
-settles \code{pmax()} and \code{pmin()}, which copy the attributes of their first
-argument without dispatching to any method and would otherwise return
-something still labeled an overlap whose counts no longer follow from its
-values. They assign through \verb{[<-}, so they are refused here too. Convert
-with \code{as.double(x)} and they work as usual.
+the values cannot change without the rest. Subsetting and arithmetic
+return plain numbers, and replacement is an error. \code{pmax()} and \code{pmin()}
+copy the attributes of their first argument without dispatching to a
+method, and would return an object labeled as an overlap whose counts no
+longer follow from its values. They assign through \verb{[<-}, so they are an
+error too. After \code{as.double(x)}, they work as usual.
 }
 \examples{
 cps <- design_overlap("4-8-4")
 cps
 
-# one lag, as a bare number, which is what the overlap arguments take
+# one lag, as a plain number, the form of the overlap arguments
 cps[1]
 cps[["12"]]
 
-# the fields behind the values
+# the fields of the overlap
 cps$shared
 cps$rotation
 as.data.frame(cps)
 
-# arithmetic drops the class rather than carrying stale counts
+# arithmetic drops the class and the counts
 as.double(cps)[1:3]
 
 }
 \seealso{
 \code{\link[=design_overlap]{design_overlap()}}, which builds these objects,
-\code{\link[=design_rotation]{design_rotation()}} for the pattern behind them,
+\code{\link[=design_rotation]{design_rotation()}} for the pattern,
 \code{\link[=plot.svyplan_overlap]{plot.svyplan_overlap()}} for the bar chart by lag, and
-\code{\link[=print.svyplan_schedule]{print.svyplan_schedule()}} for the operational schedule a rotation
-becomes.
+\code{\link[=print.svyplan_schedule]{print.svyplan_schedule()}} for the operational schedule of a
+rotation.
 }

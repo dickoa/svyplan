@@ -45,312 +45,325 @@ n_alloc(frame, ...)
 )
 }
 \arguments{
-\item{frame}{For the default method, a stratum-level data frame describing
-the population to sample. Each row represents one stratum. When a design
-stratifies by several variables (such as region and urbanicity), cross
-them into a single stratification column first so that each row maps to
-one population cell.
+\item{frame}{For the default method, a data frame with one row per
+stratum. A design stratified by several variables, such as region and
+urban or rural area, has one row per crossed stratum. A frame with
+\code{icc_1} is a cluster frame. Without it, the frame is an element frame.
 
 \strong{Required columns}
 \describe{
-\item{\code{N}}{Population count of units in each stratum. Must be positive
-and finite.}
-\item{\code{sd} or \code{var}}{Within-stratum spread of the key variable, required
-except for a fixed \code{n} under \code{alloc = "proportional"} or \code{"power"}.
-Supply \code{sd} or \code{var}, not both. A frame with \code{p} and neither column
-derives its variance from \code{p}, as \code{N * p * (1 - p) / (N - 1)} in an
-element design under \code{fpc = "unit"} and \code{p * (1 - p)} in a cluster
-design or under \code{fpc = "none"}. Without \code{sd}, \code{var}, or \code{p}, fixed-\code{n}
-proportional and power rules allocate from stratum sizes alone and
-report \code{NA} precision.}
+\item{\code{N}}{Number of units in the stratum, a positive finite number.}
+\item{\code{sd} or \code{var}}{Standard deviation or variance of the variable
+in the stratum, not both. Without them, a frame with \code{p} uses the
+variance \code{N * p * (1 - p) / (N - 1)} in an element design under
+\code{fpc = "unit"}, and \code{p * (1 - p)} in a cluster design or under
+\code{fpc = "none"}. A fixed \code{n} under \code{alloc = "proportional"} or
+\code{"power"} does not require a variance. It then allocates from the
+stratum sizes and reports \code{NA} precision.}
 }
 
 \strong{Optional columns}
 \describe{
-\item{\code{stratum}}{Stratum label. Defaults to row numbers. Must be unique,
-or unique within each domain when \code{domains} is set.}
-\item{Label columns}{Other character, factor, or logical columns are
-carried into \verb{$detail} after \code{stratum}.}
-\item{\code{mean} or \code{p}}{Stratum population mean or proportion (in \verb{[0, 1]}).
-Required when solving for \code{cv} or \code{rmoe}, and by \code{alloc = "power"}
-when \code{sd} or \code{var} is given.}
-\item{\code{alloc_measure}}{Positive stratum size measure used only by
-\code{alloc = "power"}. Defaults to \code{N * abs(mean)} (or \code{N * p}) when a
-variance is given, or \code{N} otherwise.}
-\item{\code{unit_cost}}{Positive per-unit interviewing cost per stratum.
-Defaults to 1. Not allowed in cluster mode, which uses stage costs.}
-\item{\code{max_weight}}{Maximum allowed gross sampling weight \code{N / n} per
-stratum, \code{NA} for none. A minimum sampling fraction \code{f} is
-\code{1 / f}.}
-\item{\code{min_weight}}{Minimum allowed gross sampling weight \code{N / n} per
-stratum, \code{NA} for none. A maximum sampling fraction \code{f} is \code{1 / f}.
+\item{\code{stratum}}{Stratum label, default the row number. Labels must
+be unique, or unique within each domain when \code{domains} is set.}
+\item{Label columns}{Other character, factor or logical columns,
+copied into \verb{$detail} after \code{stratum}.}
+\item{\code{mean} or \code{p}}{Population mean or proportion of the stratum,
+\code{p} in \eqn{[0, 1]}. Required for a \code{cv} or \code{rmoe} target, and by
+\code{alloc = "power"} with \code{sd} or \code{var}.}
+\item{\code{alloc_measure}}{Positive size measure of the stratum, used by
+\code{alloc = "power"} only. The default is the eligible count
+\code{N * eligibility_rate * eligible_per_unit}, multiplied by
+\code{abs(mean)} (or \code{p}) when a variance is given.}
+\item{\code{unit_cost}}{Positive cost per sampled unit, default 1. Not
+accepted on a cluster frame, which uses the stage costs.}
+\item{\code{max_weight}}{Largest gross sampling weight \code{N / n} of the
+stratum, \code{NA} for none. A minimum sampling fraction \code{f} is a
+\code{max_weight} of \code{1 / f}.}
+\item{\code{min_weight}}{Smallest gross sampling weight \code{N / n}, \code{NA} for
+none. A maximum sampling fraction \code{f} is a \code{min_weight} of \code{1 / f}.
 Element frames only.}
-\item{\code{min_n_stratum}}{Minimum sample size per stratum, \code{NA} for none.}
-\item{\code{max_n_stratum}}{Maximum sample size per stratum, \code{NA} for none.
-Element frames only.}
-\item{\code{n_step}}{Whole step size per stratum (\code{NA} or 1 for none) so
+\item{\code{min_n_stratum}}{Smallest sample size of the stratum, \code{NA} for
+none.}
+\item{\code{max_n_stratum}}{Largest sample size of the stratum, \code{NA} for
+none. Element frames only.}
+\item{\code{n_step}}{Step of the whole size, \code{NA} or 1 for none, so that
 \code{n_int} is a multiple of \code{n_step}. Element frames only.}
-\item{\code{take_all}}{Logical (or 0/1). If \code{TRUE}, every unit in the stratum
-is selected (census stratum). Element frames only.}
+\item{\code{take_all}}{Logical, or 0 and 1. \code{TRUE} selects every unit of
+the stratum, a census stratum. Element frames only.}
 \item{\code{deff}, \code{resp_rate}, \code{eligibility_rate}, \code{eligible_per_unit}}{
-Per-stratum design effect, response rate, eligibility rate, and
-eligible units per sampled unit. \code{NA} entries fall back to the scalar
-argument, so a scalar other than 1 beside a column with no \code{NA} is
-refused, since it would have no effect. Vector arguments override
-these columns.}
-\item{\code{icc_1}, ..., \verb{icc_\{S-1\}}, \code{var_ratio_1}, ..., \verb{var_ratio_\{S-1\}},
-\code{take_2}, ..., \code{take_S}, \code{cost_1}, ..., \code{cost_S}, \code{N_1}, ...,
-\verb{N_\{S-1\}}, \code{resp_rate_1}, ..., \verb{resp_rate_\{S-1\}}}{Multistage cluster
-columns for arbitrary stage depth S >= 2. Adding \code{icc_1} (and
-\code{icc_2}, ..., \verb{icc_\{S-1\}} for deeper designs) activates stratified
-multistage allocation.}
+Design effect, response rate, eligibility rate and eligible units
+per sampled unit of the stratum. An \code{NA} entry takes the scalar
+argument. A scalar argument other than 1 with a column that has no
+\code{NA} is an error, because it would have no effect. A vector
+argument replaces the column.}
+\item{Stage columns}{For a cluster frame with \eqn{S \ge 2} stages,
+the stage index \code{s} runs from 1 to \eqn{S-1} for \code{icc_s},
+\code{var_ratio_s}, \code{N_s} and \code{resp_rate_s}, from 2 to \eqn{S} for
+\code{take_s} and from 1 to \eqn{S} for \code{cost_s}.}
 }
 
-For \code{svyplan_prec} objects, a precision result from \code{\link[=prec_alloc]{prec_alloc()}}.
-With no target given, the allocation is rebuilt at the total that
-result evaluated, also when it came from a \code{cv} or \code{budget} fit. Pass
-the target to plan under it instead.}
+For the \code{svyplan_prec} method, a result from \code{\link[=prec_alloc]{prec_alloc()}}. Without a
+target, the allocation is computed again at the total of that result,
+also for a result of a \code{cv} or \code{budget} fit. With a target, it is
+planned under that target.}
 
-\item{...}{Additional arguments passed to methods. Unused arguments are
-rejected.}
+\item{...}{Arguments passed to methods. An unused argument is an error.}
 
-\item{domains}{Character vector of column names in \code{frame} that partition
-strata into reporting domains, or \code{NULL} (default). When solving for \code{cv},
-\code{moe}, or \code{rmoe}, the target is enforced inside every domain. In \code{n} and
-\code{budget} modes, domains are reported in \verb{$domains} and constrained only if
-\code{min_n_domain} is supplied.}
+\item{domains}{Character vector of columns of \code{frame} that partition the
+strata into domains, or \code{NULL} (default). A \code{cv}, \code{moe} or \code{rmoe}
+target applies in every domain. With \code{n} or \code{budget}, the domains are
+reported in \verb{$domains} and constrained only by \code{min_n_domain}.}
 
-\item{n}{Total sample size. Specify exactly one of \code{n}, \code{cv}, \code{moe}, \code{rmoe},
-or \code{budget}.}
+\item{n}{Total sample size. Exactly one of \code{n}, \code{cv}, \code{moe}, \code{rmoe} and
+\code{budget} is given.}
 
-\item{cv}{Target coefficient of variation (relative standard error).
-Requires \code{mean} or \code{p} in \code{frame}. Specify exactly one of \code{n}, \code{cv},
-\code{moe}, \code{rmoe}, or \code{budget}.}
+\item{cv}{Target coefficient of variation of the estimated mean.
+Requires \code{mean} or \code{p} in \code{frame}.}
 
-\item{moe}{Target absolute margin of error (half-width of the confidence
-interval at \code{1 - alpha}). Specify exactly one of \code{n}, \code{cv}, \code{moe}, \code{rmoe},
-or \code{budget}.}
+\item{moe}{Target margin of error, the half-width of the confidence
+interval at level \code{1 - alpha}.}
 
-\item{rmoe}{Target relative margin of error (\code{moe / abs(mean)}). Requires
-\code{mean} or \code{p} in \code{frame}. Specify exactly one of \code{n}, \code{cv}, \code{moe}, \code{rmoe},
-or \code{budget}.}
+\item{rmoe}{Target relative margin of error, \code{moe / abs(mean)}. Requires
+\code{mean} or \code{p} in \code{frame}.}
 
-\item{budget}{Total field budget. Caps the affordable allocation. Specify
-exactly one of \code{n}, \code{cv}, \code{moe}, \code{rmoe}, or \code{budget}. A binding
-stratum ceiling can leave part of the budget unspent.}
+\item{budget}{Total field budget, which the cost of the allocation does
+not exceed. With a binding stratum ceiling, the cost can be below
+\code{budget}.}
 
-\item{alloc}{Allocation rule, one of \code{"neyman"} (default), \code{"optimal"},
-\code{"proportional"}, or \code{"power"}.}
+\item{alloc}{Allocation rule, \code{"neyman"} (default), \code{"optimal"},
+\code{"proportional"} or \code{"power"}. See Details.}
 
-\item{unit_cost}{Optional scalar or length-\code{nrow(frame)} vector of
-per-stratum unit costs overriding \code{frame$unit_cost}. Element frames only.}
+\item{unit_cost}{Cost per sampled unit, a scalar or one value per
+stratum, replacing \code{frame$unit_cost}. Element frames only.}
 
 \item{alpha}{Significance level for \code{moe} and \code{rmoe}, default 0.05.}
 
-\item{deff}{Design effect multiplier (> 0). A scalar fills the \code{NA} rows
-of \code{frame$deff}, and a length-\code{nrow(frame)} vector overrides it.}
+\item{deff}{Design effect, a positive number. A scalar fills the \code{NA}
+rows of \code{frame$deff}, and one value per row replaces the column.}
 
-\item{resp_rate}{Expected response rate among eligible units in \verb{(0, 1]}.
-Default 1. A scalar fills the \code{NA} rows of \code{frame$resp_rate}, and a
-length-\code{nrow(frame)} vector overrides it.}
+\item{resp_rate}{Expected response rate among eligible units, in
+(0, 1]. Default 1. A scalar fills the \code{NA} rows of \code{frame$resp_rate},
+and one value per row replaces the column.}
 
-\item{eligibility_rate}{Share of issued units in scope in \verb{(0, 1]}.
-Default 1. A scalar fills the \code{NA} rows of \code{frame$eligibility_rate}, and
-a length-\code{nrow(frame)} vector overrides it.}
+\item{eligibility_rate}{Proportion of issued units in scope, in (0, 1].
+Default 1. A scalar fills the \code{NA} rows of \code{frame$eligibility_rate},
+and one value per row replaces the column.}
 
-\item{eligible_per_unit}{Expected eligible units per sampled unit (> 0).
+\item{eligible_per_unit}{Average number of eligible units per sampled
+unit, a positive number that can exceed 1, as adults per household.
 Default 1. A scalar fills the \code{NA} rows of \code{frame$eligible_per_unit},
-and a length-\code{nrow(frame)} vector overrides it. May exceed 1 (for example, adults per
-household). Sample counts, bounds, weights, and costs remain in sampled
-units while variance terms use \code{N * eligibility_rate * eligible_per_unit}
-and \code{resp_rate * eligibility_rate * eligible_per_unit}.}
+and one value per row replaces the column. Sample sizes, bounds,
+weights and costs stay in sampled units. The variance uses the eligible
+population \code{N * eligibility_rate * eligible_per_unit} and the net
+factor \code{resp_rate * eligibility_rate * eligible_per_unit}.}
 
-\item{df}{Degrees of freedom of the variance estimator for computing \code{moe}
-and \code{rmoe} via the Student t quantile. \code{NULL} (default) uses the normal
-quantile.}
+\item{df}{Degrees of freedom of the variance estimator. \code{moe} and \code{rmoe}
+use the Student t quantile with \code{df}, and the normal quantile with
+\code{NULL} (default).}
 
-\item{min_n_stratum}{Optional minimum number of issued units per stratum,
-given as one number for every stratum, one per \code{frame} row, or a vector
-named by \code{frame$stratum} where an omitted stratum has no floor. Overrides
+\item{min_n_stratum}{Smallest number of issued units per stratum, as one
+number for every stratum, one per row of \code{frame}, or a vector named by
+\code{frame$stratum}, in which a stratum not named has no floor. Replaces
 \code{frame$min_n_stratum}.}
 
-\item{max_n_stratum}{Optional maximum number of issued units per stratum,
-in the same forms as \code{min_n_stratum}, overriding \code{frame$max_n_stratum}.
-Element frames only. A ceiling caps the sample and leaves \code{N} unchanged
-in weights and precision. A maximum sampling fraction \code{f} is \code{f * N},
-which need not be whole, or a \code{min_weight} column of \code{1 / f}. A ceiling
-below \code{N} on a \code{take_all} stratum is refused, so give \code{NA} there.}
+\item{max_n_stratum}{Largest number of issued units per stratum, in the
+forms of \code{min_n_stratum}, replacing \code{frame$max_n_stratum}. Element
+frames only. A ceiling limits the sample, and \code{N} still enters the
+weights and the precision. A maximum sampling fraction \code{f} is a ceiling
+of \code{f * N}, which need not be whole, or a \code{min_weight} column of
+\code{1 / f}. A \code{take_all} stratum requires \code{NA}, because a ceiling below
+\code{N} contradicts it.}
 
-\item{min_n_domain}{Optional floor on each domain's total sample. Either a
-single positive number applied to every domain, or a data frame with
-columns \code{domain}, \code{level}, and \code{min_n}. Requires a single \code{domains}
-column. A floor above what the domain's strata can hold, continuously or
-in whole units, is refused.}
+\item{min_n_domain}{Smallest total sample of each domain, as one positive
+number for every domain or a data frame with columns \code{domain}, \code{level}
+and \code{min_n}. Requires a single \code{domains} column. A floor above the
+sample that the strata of the domain can contain, continuously or in
+whole units, is an error.}
 
-\item{alloc_q}{Bankier power allocation exponent in \verb{[0, 1]}, used only when
-\code{alloc = "power"}. Default 0.5.}
+\item{alloc_q}{Exponent of the Bankier power allocation, in
+\eqn{[0, 1]}, used by \code{alloc = "power"} only. Default 0.5.}
 
-\item{fpc}{Finite population correction mode, one of \code{"unit"} (default),
-\code{"stage"}, or \code{"none"}. \code{"unit"} applies \code{1 - n / N} to the stratum
-variance. \code{"stage"} applies the stage-by-stage correction in cluster mode
-and requires \code{N_1}, ..., \verb{N_\{S-1\}}. \code{"none"} drops the finite population
+\item{fpc}{Finite population correction, \code{"unit"} (default), \code{"stage"}
+or \code{"none"}. \code{"unit"} applies \code{1 - n / N} to the variance of each
+stratum. \code{"stage"} applies the correction at each stage of a cluster
+frame and requires \code{N_1}, ..., \verb{N_\{S-1\}}. \code{"none"} applies no
 correction.}
 
-\item{control}{\code{NULL} (default) or a list of branch-and-bound settings
-(\code{max_nodes}, \code{gap}) for searched whole-unit modes (\code{cv}/\code{moe}/\code{rmoe}
-under \code{"optimal"} or \code{"neyman"}, and \code{"optimal"} \code{budget} mode without
-domains). \code{max_nodes} bounds the combination search. With three or more
-stages, the listing of take vectors before it has its own limit.
-An unfinished listing can return a \code{"heuristic"} design.}
+\item{control}{\code{NULL} (default) or a list of settings of the
+branch-and-bound search, \code{max_nodes} and \code{gap}. The search runs for a
+\code{cv}, \code{moe} or \code{rmoe} target under \code{"optimal"} or \code{"neyman"}, and for a
+\code{budget} under \code{"optimal"} without domains. \code{max_nodes} limits the
+search over combinations. With three or more stages, the listing of the
+take vectors before the search has its own limit, and an unfinished
+listing can return a \code{"heuristic"} design.}
 
-\item{plan}{Optional \code{\link[=svyplan]{svyplan()}} object providing design defaults.}
+\item{plan}{Optional \code{\link[=svyplan]{svyplan()}} profile with design defaults.}
 }
 \value{
-A \code{svyplan_alloc} object with \code{type = "alloc"}, \code{stages} (1 for
-element frames, S >= 2 for cluster frames), top-level continuous totals
-and precision (\code{n}, \code{se}, \code{moe}, \code{cv}, \code{rmoe}), a stratum-level data
-frame in \verb{$detail} (also returned by \code{as.data.frame()}), an \verb{$operational}
-list for the integer field design, and \verb{$domains} when \code{domains} is set.
+A \code{svyplan_alloc} object with \code{type = "alloc"} and \code{stages}, 1
+for an element frame and \eqn{S \ge 2} for a cluster frame. The total
+\code{n} and the precision \code{se}, \code{moe}, \code{cv} and \code{rmoe} are those of the
+continuous allocation. \code{binding} is \code{"lower_bound"} when a stratum is
+at its lower bound, \code{"upper_bound"} when a stratum is at its upper
+bound and none at its lower bound, and \code{"none"} otherwise.
 
-Key columns of \verb{$detail} include \code{stratum}, \code{N}, \code{sd}, \code{unit_cost},
-continuous \code{n}, operational \code{n_int}, base \code{weight}, effective size
-\code{n_eff}, bounds \code{.lower} and \code{.upper}, \code{.binding}, \code{.bound_source},
-stratum precision (\code{.se}, \code{.moe}, \code{.rmoe}, \code{.cv}), and variance share
-\code{.share}. Cluster mode adds \code{take_2}, ..., \code{take_S}, \code{n_1}, \code{n_1_int},
-and \code{take_2_int}, ..., \code{take_S_int}. When stage populations are
-supplied it also adds \code{N_1}, ..., \verb{N_\{S-1\}} and \code{.frac_1}, the continuous
-first-stage sampling fraction \code{n_1 / N_1}.
+\verb{$detail}, also returned by \code{as.data.frame()}, has one row per stratum
+with \code{stratum}, \code{N}, \code{sd}, \code{unit_cost}, the continuous size \code{n}, the
+whole size \code{n_int}, the gross weight \code{weight = N / n}, the effective
+size \code{n_eff}, the bounds \code{.lower} and \code{.upper}, \code{.binding} and
+\code{.bound_source}, the precision of the stratum (\code{.se}, \code{.moe}, \code{.rmoe},
+\code{.cv}) and its share of the variance \code{.share}. A cluster frame adds
+\code{take_2}, ..., \code{take_S}, \code{n_1}, \code{n_1_int} and \code{take_2_int}, ...,
+\code{take_S_int}, and, with stage populations, \code{N_1}, ..., \verb{N_\{S-1\}} and
+the first-stage sampling fraction \code{.frac_1 = n_1 / N_1}.
 
-Top-level fields report the continuous allocation. For fieldwork, use
-\verb{$detail$n_int} (and \verb{$detail$n_1_int}, \verb{$detail$take_2_int}, ... in
-cluster mode). \code{as.integer()} returns the operational integer total.
-
-\verb{$rates} gives the rates the allocation used, one row per stratum, after
-the argument and \code{frame} columns are resolved: \code{resp_rate_1}, ...,
-\verb{resp_rate_\{S-1\}} in cluster mode, then \code{resp_rate} and
+\verb{$operational} is the whole design to field, with \code{n}, \code{cost} and the
+precision of the whole sizes, and \code{status} in the searched modes.
+\code{as.integer()} returns its total. \verb{$optimization} records the search
+in the searched modes. \verb{$domains} has one row per domain when
+\code{domains} is set. \verb{$rates} has the rates of each stratum after the
+arguments and the columns of \code{frame} are combined: \code{resp_rate_1}, ...,
+\verb{resp_rate_\{S-1\}} on a cluster frame, then \code{resp_rate} and
 \code{eligibility_rate}. \code{eligible_per_unit} is a yield and is not listed.
 }
 \description{
-Distribute a sample across strata for a single indicator under a fixed total
-\code{n}, a precision target (\code{cv}, \code{moe}, or \code{rmoe}), or a \code{budget}, using
-Neyman, optimal, proportional, or Bankier power allocation. For multiple
-indicators, overlapping domain targets, or a PSU register with certainty
-selection, use \code{\link[=n_alloc_joint]{n_alloc_joint()}}.
+Allocates a sample across strata for one indicator, for a fixed total
+\code{n}, a precision target (\code{cv}, \code{moe} or \code{rmoe}) or a \code{budget}, by Neyman,
+optimal, proportional or Bankier power allocation. The strata can contain
+elements or the PSUs of a multistage cluster design. \code{\link[=n_alloc_joint]{n_alloc_joint()}}
+allocates for several indicators, for overlapping domain targets and for
+a PSU register with certainty selection.
 }
 \details{
 \subsection{Allocation rules}{
 
-Allocation is controlled by \code{alloc} (matching \code{\link[=strata_bound]{strata_bound()}}).
+Let \eqn{N_h} be the size of stratum \eqn{h}, \eqn{S_h} its standard
+deviation, \eqn{\mu_h} its mean, \eqn{d_h} its design effect,
+\eqn{r_h} its response rate, \eqn{e_h} its product
+\code{eligibility_rate * eligible_per_unit}, \eqn{\lambda_h = r_h e_h}{lambda_h = r_h e_h}
+and \eqn{c_h} its unit cost. \code{alloc} takes the values of
+\code{\link[=strata_bound]{strata_bound()}}.
 \itemize{
-\item \strong{proportional}: \eqn{n_h \propto N_h / r_h}{n_h ~ N_h / r_h}
-\item \strong{neyman}: \eqn{n_h \propto N_h S_h \sqrt{d_h / r_h}}{n_h ~ N_h S_h sqrt(d_h / r_h)}
-\item \strong{optimal}: \eqn{n_h \propto N_h S_h \sqrt{d_h / r_h} / \sqrt{c_h}}{n_h ~ N_h S_h sqrt(d_h / r_h) / sqrt(c_h)}
-\item \strong{power}: Bankier (1988) allocation,
-\eqn{n_h \propto (S_h / |\mu_h|) X_h^q \sqrt{d_h / r_h}}{n_h ~ (S_h / |mean_h|) * alloc_measure_h^alloc_q * sqrt(deff_h / resp_rate_h)},
-where \eqn{X_h} is \code{alloc_measure} (default \code{N * abs(mean)}).
+\item \code{"proportional"}, \eqn{n_h \propto N_h / r_h}{n_h ~ N_h / r_h}.
+\item \code{"neyman"}, \eqn{n_h \propto N_h e_h S_h \sqrt{d_h / \lambda_h}}{n_h ~ N_h e_h S_h sqrt(d_h / lambda_h)}.
+\item \code{"optimal"}, \eqn{n_h \propto N_h e_h S_h \sqrt{d_h / (\lambda_h c_h)}}{n_h ~ N_h e_h S_h sqrt(d_h / (lambda_h c_h))}.
+\item \code{"power"}, the allocation of Bankier (1988),
+\eqn{n_h \propto (S_h / |\mu_h|) X_h^q \sqrt{d_h / \lambda_h}}{n_h ~ (S_h / |mu_h|) X_h^q sqrt(d_h / lambda_h)},
+with \eqn{X_h} the \code{alloc_measure} and \eqn{q} the \code{alloc_q}.
 }
 
-A stratum vector of \code{unit_cost}, \code{deff} or a rate may be named by
-\code{frame$stratum}, and then names every stratum once.
+A vector of \code{unit_cost}, \code{deff} or a rate, one value per stratum, can be
+named by \code{frame$stratum}, and then names every stratum once.
 
-Bounds (\code{min_n_stratum}, \code{max_n_stratum}, \code{max_weight}, \code{min_weight},
-\code{take_all}, \code{N_1})
-are enforced by recursive Neyman allocation (Wesolowski et al., 2022).
-At a fixed \code{n} on an element frame, the whole allocation of \code{"neyman"}
-and equal-cost \code{"optimal"} has the least variance among whole counts
-within the bounds and any \code{min_n_domain} floors (Wright, 2014; Friedrich
-et al., 2015). For \code{"power"}, the whole counts minimize the criterion of
-the rule, \code{sum(a_h^2 / n_h)} with \code{a_h} the power weights, and not the
-variance. With \code{n_step}, this holds when every stratum has
-the same step and \code{n} is a multiple of it. Other rules and cluster frames
+The bounds \code{min_n_stratum}, \code{max_n_stratum}, \code{max_weight}, \code{min_weight},
+\code{take_all} and \code{N_1} are applied by recursive Neyman allocation
+(Wesolowski et al., 2022). At a fixed \code{n} on an element frame, the whole
+allocation of \code{"neyman"}, and of \code{"optimal"} with equal costs, has the
+smallest variance among the whole sizes within the bounds and the
+\code{min_n_domain} floors (Wright, 2014; Friedrich et al., 2015). For
+\code{"power"}, the whole sizes minimize the criterion of the rule,
+\code{sum(a_h^2 / n_h)} with \code{a_h} the power weights, and not the variance.
+With \code{n_step}, these properties require the same step in every stratum
+and an \code{n} that is a multiple of it. The other rules and cluster frames
 round the continuous allocation by bounded largest remainder (ORIC, Cont
 and Heidari, 2014).
 }
 
 \subsection{Updating an allocation after a wave}{
 
-For a later draw from the same element frame, set \code{n} to the cumulative
-target and keep \code{N} at the population sizes. Set \code{min_n_stratum} to the
-number already issued in each stratum, or to an existing floor where that
-is larger, and supply updated within-stratum SDs when available. The next
-draw takes \code{detail$n_int} minus the issued count in each stratum, from
-units not issued before.
+For a later draw from the same element frame, \code{n} is the cumulative
+target and \code{N} stays the population size. \code{min_n_stratum} is the number
+already issued in each stratum, or an existing floor where that is
+larger, and \code{sd} is updated when new estimates exist. The next draw takes
+\code{detail$n_int} minus the issued count in each stratum, from units not
+issued before.
 }
 
 \subsection{Cluster designs within strata}{
 
-Adding \code{icc_1} (and \code{icc_2}, ..., \verb{icc_\{S-1\}} for deeper designs) to \code{frame}
-switches \code{n_alloc()} to a stratified S-stage design. Each stratum's
-effective SD is inflated by its S-stage clustering factor and its effective
-per-element cost is \verb{(cost_1 + sum_\{s=2\}^S cost_s * prod_\{j=2\}^s take_j) / prod_\{j=2\}^S take_j}. Missing \code{take_s} entries use the cost-optimal takes
-from the stage costs and homogeneities, never below one expected response
-per unit (a warning names the strata where that floor binds), and the
-whole takes never fall below it either. A free take whose stage size per
-parent unit cannot hold that floor is refused, in whole units as well as
-continuously. \code{N_1}, ..., \verb{N_\{S-1\}} cap the stage counts per stratum and
-activate stage-level FPC when \code{fpc = "stage"}. Under every \code{fpc}, a take
-is at most the ratio of adjacent stage sizes (\verb{N_s / N_\{s-1\}}, with \code{N}
-for the last stage), continuously and, rounded down, in whole units. A
-fixed take above it is refused, and so is a total that every PSU at those
-takes cannot hold. The ratios describe balanced stages, so a design that
-takes more from its larger parent units needs capacity data the frame does
-not carry. A ratio whose sizes are not both given leaves its take uncapped.
-Under \code{fpc = "unit"} without \code{N_1}, a small stratum can then be drawn
-mostly or fully through one PSU, so give \code{N_1} and \code{N_2} for such strata.
-Every PSU counted in \code{N_1} is taken to contain at least one of the units
-counted in \code{N}. The sampled PSUs of a stratum then hold at most \code{N - N_1}
-units more than their count, under every \code{fpc}. A design within known
-stage sizes meets this already. Where a stage size is missing, the bound
-limits the takes, the totals and the whole PSU counts, free takes fall
-when a total needs more PSUs than the room at the cost-optimal takes
-leaves, and \code{\link[=prec_alloc]{prec_alloc()}} warns about a supplied design that breaks it.
-In fixed-\code{n} mode, when the rounded takes miss the whole total, each
-stratum offers the whole totals near its share of \code{n} that its stage
+\code{icc_1}, and \code{icc_2}, ..., \verb{icc_\{S-1\}} for deeper designs, in \code{frame}
+make the allocation a stratified \eqn{S}-stage design. The standard
+deviation of each stratum is inflated by its clustering factor, and its
+cost per element is
+\verb{(cost_1 + sum_\{s=2\}^S cost_s * prod_\{j=2\}^s take_j) / prod_\{j=2\}^S take_j}.
+A missing \code{take_s} takes the cost-optimal value from the stage costs and
+homogeneities, with at least one expected response per unit, for the
+continuous and for the whole takes. A warning names the strata where
+that floor binds. A free take whose stage size per parent unit is below
+that floor is an error, continuously and in whole units.
+
+\code{N_1}, ..., \verb{N_\{S-1\}} limit the stage counts of each stratum, and
+\code{fpc = "stage"} uses them for the correction at each stage. Under every
+\code{fpc}, a take is at most the ratio of adjacent stage sizes,
+\verb{N_s / N_\{s-1\}} with \code{N} for the last stage, continuously and, rounded
+down, in whole units. A fixed take above that ratio is an error, and so
+is a total that all the PSUs at those takes cannot contain. The ratios
+describe stages of equal size, so a design that draws more from its
+larger parent units requires capacity data that the frame does not
+contain. A take whose two stage sizes are not both given has no upper
+limit. Under \code{fpc = "unit"} without \code{N_1}, a small stratum can then be
+drawn mostly or entirely in one PSU, so such strata require \code{N_1} and
+\code{N_2}.
+
+Every PSU counted in \code{N_1} is assumed to contain at least one of the
+units counted in \code{N}. The sampled PSUs of a stratum then contain at most
+\code{N - N_1} units more than their count, under every \code{fpc}. A design within
+known stage sizes satisfies this bound. Where a stage size is missing,
+the bound limits the takes, the totals and the whole PSU counts, the free
+takes decrease when a total requires more PSUs than the room left at the
+cost-optimal takes, and \code{\link[=prec_alloc]{prec_alloc()}} warns about a given design that
+exceeds the bound.
+
+At a fixed \code{n}, when the rounded takes do not give the whole total, each
+stratum proposes the whole totals near its share of \code{n} that its stage
 sizes, PSU counts and bounds allow. These are other PSU counts at its
 rounded takes, also for a stratum whose takes are all fixed, and other
-free takes that field a nearby total exactly. Those keep the PSU count
-and free takes within a factor of two of the continuous design, and take
-any PSU count and takes the stage sizes allow when that design holds less
-than one PSU. The strata totals are chosen to meet every \code{min_n_domain}
-floor and to add up to \code{n}, or to come as close as they can. Totals far
-from a stratum's share are not considered, so a design that reaches \code{n}
-only by moving a stratum far from its share is not found, and a floor
-that only such designs meet is refused.
-Under \code{"optimal"}, a stratum whose allocation needs more than \code{N_1} PSUs
-fields every PSU and raises its free takes instead.
+free takes that give a nearby total exactly. They keep the PSU count and
+the free takes within a factor of two of the continuous design, and allow
+any PSU count and takes within the stage sizes when that design has less
+than one PSU. The totals of the strata are chosen to meet every
+\code{min_n_domain} floor and to add up to \code{n}, or to come as close to it as
+possible. Totals far from the share of a stratum are not considered, so
+a design that reaches \code{n} only by moving a stratum far from its share is
+not found, and a floor that only such designs meet is an error. Under
+\code{"optimal"}, a stratum whose allocation requires more than \code{N_1} PSUs
+takes every PSU and raises its free takes.
 
-In the searched modes, the whole design is found by branch-and-bound over
-whole PSU counts and whole takes at every stage count, with \code{control}
-setting its limits. Its status is in \verb{$operational$status} (\code{"optimal"},
-or \code{"limit"} when the node limit stopped it) and its record in
-\verb{$optimization$search}. With three or more stages, a stratum whose take
+In the searched modes, the whole design is found by branch-and-bound
+over the whole PSU counts and the whole takes at every stage, within the
+limits of \code{control}. \verb{$operational$status} is \code{"optimal"}, or \code{"limit"}
+when the node limit stopped the search, and \verb{$optimization$search}
+records the search. With three or more stages, a stratum whose take
 combinations are too many to list keeps a greedy rounding of the
-continuous design. If numerical pruning loses a feasible starting design,
-that design is retained. Both cases have status \code{"heuristic"} and a warning.
-A target or budget that the cost-optimal takes cannot meet is not refused
+continuous design. A feasible starting design that numerical pruning
+would lose is kept. Both cases have the status \code{"heuristic"} and give a
+warning.
+
+A target or a budget that the cost-optimal takes cannot meet is accepted
 when the search can still vary a take. The search then runs over every
-take first, and the continuous design is the one at the takes of the whole
-design, which \verb{$params$searched_takes} records. \code{\link[=prec_alloc]{prec_alloc()}} assesses
-the design at those takes, and a new target given to \code{\link[=n_alloc]{n_alloc()}} on that
-assessment sizes the original request again. The refusal stands when
-the search proves that no whole design exists, and a search that stops
-with no design raises an error of class \code{svyplan_plan_unknown}. With
-\code{domains}, a domain whose \code{min_n_domain} floor sets its design, or whose
-searched design the floor repair changes, is not proven either. Its
-record in \verb{$optimization$domains} reads \code{"heuristic"} with a \code{reason},
-and so does \verb{$operational$status}.
+take first, and the continuous design is the design at the takes of the
+whole design, recorded in \verb{$params$searched_takes}. \code{\link[=prec_alloc]{prec_alloc()}}
+assesses the design at those takes, and a new target given to
+\code{\link[=n_alloc]{n_alloc()}} with that assessment sizes the original request again. The
+target is an error when the search proves that no whole design exists,
+and a search that stops without a design stops with an error of class
+\code{svyplan_error_search_limit}. With \code{domains}, a domain whose design is
+set by its \code{min_n_domain} floor, or changed by the repair of that floor,
+is not proven either. Its record in \verb{$optimization$domains} is
+\code{"heuristic"} with a \code{reason}, and so is \verb{$operational$status}.
 }
 
 \subsection{Domains and steps}{
 
-When \code{domains} is set and a precision target (\code{cv}, \code{moe}, or \code{rmoe}) is
-given, every domain meets the target on its own strata. National precision
-is reported in \verb{$se}, \verb{$moe}, and \verb{$cv} without acting as a constraint. To
-enforce national and domain targets simultaneously, or multiple indicators,
-use \code{\link[=n_alloc_joint]{n_alloc_joint()}}.
+With \code{domains} and a precision target (\code{cv}, \code{moe} or \code{rmoe}), every
+domain meets the target with its strata. The precision of the whole
+population is reported in \verb{$se}, \verb{$moe} and \verb{$cv} and is not a
+constraint. \code{\link[=n_alloc_joint]{n_alloc_joint()}} applies a national target and domain
+targets together, and targets for several indicators.
 
-When \code{frame$n_step} is supplied on an element frame, every stratum's \code{n_int}
-is a whole multiple of \code{n_step}.
+With \code{frame$n_step} on an element frame, the \code{n_int} of every stratum is
+a whole multiple of \code{n_step}.
 }
 }
 \examples{
@@ -433,10 +446,10 @@ stratification with any mixed constraint patterns. \emph{Research Report Series}
 (Statistics #2014-07), U.S. Census Bureau.
 }
 \seealso{
-\code{\link[=n_alloc_joint]{n_alloc_joint()}} for joint multi-indicator, overlapping-domain,
-and PSU-register allocation, \code{\link[=prec_alloc]{prec_alloc()}} for the inverse precision
-assessment, \code{\link[=strata_bound]{strata_bound()}} for building strata, and \code{\link[=n_multi]{n_multi()}} for
-unstratified multi-indicator sizing.
+\code{\link[=prec_alloc]{prec_alloc()}} for the precision of given stratum sizes,
+\code{\link[=n_alloc_joint]{n_alloc_joint()}} for several indicators, overlapping domains and a PSU
+register, \code{\link[=strata_bound]{strata_bound()}} for the stratum boundaries, and \code{\link[=n_multi]{n_multi()}}
+for several indicators without strata.
 
 Other stratified design functions:
 \code{\link[=merge_psus]{merge_psus()}},

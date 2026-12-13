@@ -101,7 +101,7 @@ test_that("joint allocation print and predict methods are deliberate", {
   )
 })
 
-test_that("incomplete generalized multistage contracts are rejected", {
+test_that("incomplete generalized multistage contracts are an error", {
   z <- .bethel_fixture()
   z$frame$take_2 <- 10
   expect_error(
@@ -228,7 +228,7 @@ test_that("a moe-metric constraint reads df in its ceiling and its sensitivity",
   )))
 })
 
-test_that("a per-target df column beats the scalar argument", {
+test_that("a per-target df column takes precedence over the scalar argument", {
   frame <- data.frame(
     stratum = c("a", "b"),
     N = c(6000, 9000),
@@ -391,7 +391,7 @@ test_that("frame deff and resp_rate are validated where they are read", {
   )
 })
 
-test_that("indicator values in frame are refused in joint allocation", {
+test_that("indicator values in frame are an error in joint allocation", {
   frame <- data.frame(stratum = c("A", "B"), N = c(5000, 8000))
   measures <- data.frame(stratum = c("A", "B"), name = "y", p = c(0.3, 0.4))
   targets <- data.frame(name = "y", cv = 0.05)

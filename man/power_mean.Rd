@@ -29,78 +29,73 @@ power_mean(var = NULL, ...)
 )
 }
 \arguments{
-\item{var}{Within-group variance. Scalar (equal variances in both groups)
-or length-2 vector \code{c(var1, var2)} for unequal group variances.}
+\item{var}{Within-group population variance, a scalar for equal
+variances or a length-2 vector \code{c(var1, var2)}.}
 
-\item{...}{Additional arguments passed to methods. Unused arguments are rejected.}
+\item{...}{Arguments passed to methods. An unused argument is an error.}
 
-\item{sd}{Population standard deviation, an alternative spelling of
-\code{var}. Supply exactly one of \code{var} or \code{sd}. Stratum frames and
-published survey reports usually quote standard deviations.}
+\item{sd}{Population standard deviation, an alternative to \code{var}.
+Exactly one of \code{var} and \code{sd} is given.}
 
-\item{effect}{Absolute difference in means (effect-size magnitude, positive).
-Leave \code{NULL} to solve for MDE.}
+\item{effect}{Absolute difference in means, positive, or \code{NULL} to solve
+for the MDE.}
 
-\item{n}{Per-group sample size. Scalar (equal groups) or length-2 vector
-\code{c(n1, n2)} for unequal groups. Leave \code{NULL} to solve for sample size.}
+\item{n}{Per-group sample size, a scalar for equal groups or a length-2
+vector \code{c(n1, n2)}, or \code{NULL} to solve for it.}
 
-\item{power}{Target power, in (0, 1). When solving for sample size or MDE,
-it must exceed \code{alpha}, the power at zero effect. Leave \code{NULL} to solve
-for power.}
+\item{power}{Target power, in (0, 1), or \code{NULL} to solve for the power.
+When the sample size or the MDE is solved, it must exceed \code{alpha}, the
+power at zero effect.}
 
 \item{alpha}{Significance level, default 0.05.}
 
-\item{N}{Population size for finite population correction. A scalar applies
-to both groups. A length-2 vector \code{c(N1, N2)} sets group-specific
-population sizes. \code{Inf} disables FPC for the corresponding group.}
+\item{N}{Population size for the finite population correction. A scalar
+applies to both groups, and a length-2 vector \code{c(N1, N2)} gives the size
+of each group. \code{Inf} applies no correction to that group.}
 
-\item{deff}{Design effect multiplier (> 0). Values < 1 are valid for
-efficient designs (e.g., stratified sampling with Neyman allocation).}
+\item{deff}{Design effect, positive. A value below 1 is valid for an
+efficient design, such as stratified sampling with Neyman allocation.}
 
-\item{resp_rate}{Expected response rate among eligible units, in (0, 1].
-Default 1 (no adjustment). The required sample size is inflated by
-\code{1 / resp_rate}. See the nonresponse section of \link{svyplan-package} for what
-the rate counts.}
+\item{resp_rate}{Expected response rate among eligible units, in (0, 1],
+1 by default. The required sample size is increased by the factor
+\code{1 / resp_rate}. The nonresponse section of \link{svyplan-package} defines
+the rate.}
 
 \item{eligibility_rate}{Share of issued units in scope, such as dwellings
-found occupied, in (0, 1]. Default 1. With a finite \code{N}, the population
-in scope is \code{N * eligibility_rate}. See the nonresponse section of
-\link{svyplan-package}.}
+found occupied, in (0, 1], 1 by default. With a finite \code{N}, the
+population in scope is \code{N * eligibility_rate}, as the nonresponse
+section of \link{svyplan-package} describes.}
 
 \item{eligible_per_unit}{Eligible units per sampled unit, a positive
-number, default 1, such as children under five per household, and it can
-exceed 1. \code{n} and \code{N} stay in sampled units, while each group's precision
-is computed on its eligible respondents out of
-\code{N * eligibility_rate * eligible_per_unit} eligible units. Above 1, \code{deff}
-must carry the correlation among the eligible units of one sampled unit.
-See the section on eligible units in \code{\link[=n_prop]{n_prop()}}.}
+number, 1 by default, such as children under five per household, which
+can exceed 1. \code{n} and \code{N} stay in sampled units, and the precision of
+each group is computed on its eligible respondents out of
+\code{N * eligibility_rate * eligible_per_unit} eligible units. Above 1,
+\code{deff} must include the correlation among the eligible units of one
+sampled unit, as the section on eligible units in \code{\link[=n_prop]{n_prop()}}
+describes.}
 
-\item{alternative}{Character: \code{"two.sided"} (default) or \code{"one.sided"}.
-Use \code{"two.sided"} when either an increase or decrease matters (the
-usual default). Use \code{"one.sided"} when only one direction is of
-interest, which requires a smaller sample for the same power.}
+\item{alternative}{\code{"two.sided"} (default), when an increase and a
+decrease both matter, or \code{"one.sided"}, when only one direction does. A
+one-sided test requires a smaller sample for the same power.}
 
-\item{ratio}{Allocation ratio n1/n2 (default 1). Only used when solving
-for n (\code{n = NULL}). For example, \code{ratio = 2} means group 1 gets twice
-the sample of group 2.}
+\item{ratio}{Allocation ratio \code{n1 / n2}, 1 by default, so \code{ratio = 2}
+gives group 1 twice the sample of group 2. It applies when \code{n} is
+solved, and with \code{n} given it is an error.}
 
-\item{overlap}{Panel overlap fraction in \eqn{[0, 1]}, for repeated surveys.
-Defined as the fraction of group 1 that also appears in group 2
-(\code{overlap = n12 / n1}). A positive value describes a coordinated
-design with that many units deliberately held in common, which with a
-finite \code{N} requires both occasions to sample one population. The
-default 0 is the ordinary two-group comparison, where the groups are
-independent and may be different populations of different sizes. It is
-not the same model as a deliberately disjoint pair, which is why the
-two need not agree in the limit when \code{N} is small.}
+\item{overlap}{Fraction of group 1 respondents also observed in group 2,
+in \eqn{[0, 1]}. With positive overlap both samples must come from
+one population. At zero overlap (default) the samples are independent
+and can come from different populations. See \code{\link[=prec_change]{prec_change()}} for the
+distinction between independent and disjoint samples.}
 
 \item{overlap_cor}{Correlation between occasions in \eqn{[0, 1]}.}
 
 \item{overlap_draw}{How the shared units are drawn, \code{"fixed"} (default)
-for a fixed count drawn with the rest of each occasion's sample, or
-\code{"independent"} for a retained panel topped up on each occasion by a
-fresh sample drawn independently of it from the whole frame. It changes
-only the finite population terms. See \link{overlap_model}.}
+for a fixed count drawn with the rest of the sample of each occasion,
+or \code{"independent"} for a retained panel completed on each occasion by a
+new sample drawn independently of it from the whole frame. It changes
+only the finite population terms, as \link{overlap_model} describes.}
 
 \item{plan}{Optional \code{\link[=svyplan]{svyplan()}} object providing design defaults.}
 }
@@ -109,8 +104,8 @@ A \code{svyplan_power} object with components:
 \describe{
 \item{\code{n}}{Per-group sample size (scalar or length-2 for unequal groups).}
 \item{\code{power}}{Achieved power.}
-\item{\code{power_int}}{When the size was solved, the power at the whole
-per-group size that \code{print()} shows.}
+\item{\code{power_int}}{Power at the whole sizes when solving for \code{n}.
+For unequal sizes, \code{n_int} contains the pair used.}
 \item{\code{effect}}{Effect size (difference in means).}
 \item{\code{type}}{\code{"mean"}.}
 \item{\code{solved}}{Which quantity was solved for
@@ -119,21 +114,17 @@ per-group size that \code{print()} shows.}
 }
 }
 \description{
-Compute sample size, power, or minimum detectable effect (MDE) for a
-two-sample test of means. Leave exactly one of \code{n}, \code{power}, or \code{effect}
-as \code{NULL} to solve for that quantity.
+Computes the sample size, the power or the minimum detectable effect
+(MDE) of a two-sample test of means. The quantity solved for is the one
+of \code{n}, \code{power} and \code{effect} left \code{NULL}, exactly one of them.
 }
 \details{
-The \code{var} argument is the within-group population variance. Estimate it
-from a pilot study, a previous survey, or published data for a similar
-population. When uncertain, use a conservative (larger) estimate. This
-inflates the sample size and reduces the risk of an underpowered design.
+An effect stated as Cohen's d, a standardized effect size, converts as
+\code{effect = d * sqrt(mean(var))}.
 
-To specify the effect in terms of Cohen's d (standardized effect size),
-convert via \code{effect = d * sqrt(mean(var))}, where \code{d} follows Cohen's
-conventions: 0.2 (small), 0.5 (medium), 0.8 (large).
-
-When \code{var} is a length-2 vector, the variance of the difference is:
+With an infinite population, the variance of the difference is
+\eqn{deff\,V/n_2}{deff V/n_2}, where \eqn{n_2} is the net size of
+group 2 and
 
 \deqn{V = \sigma^2_1 / r + \sigma^2_2 - 2 \cdot \text{overlap} \cdot
   \rho \cdot \sigma_1 \sigma_2}{V = sigma^2_1 / r + sigma^2_2 - 2 * overlap * rho * sigma_1 sigma_2}
@@ -142,38 +133,32 @@ where \code{r} is the allocation ratio n1/n2 (default 1). When \code{var} is
 scalar and \code{ratio = 1}, this simplifies to the familiar
 \code{V = 2 * var * (1 - overlap * overlap_cor)}.
 
-With a finite \code{N} the overlap covariance carries a single \eqn{1/N}, as
+With fixed positive overlap, the covariance has a single \eqn{1/N}, as
 \link{overlap_model} derives, so the population terms cancel at
 \code{overlap_cor = 1} with equal sizes and variances.
 
-At positive overlap on a finite frame, the responding samples must obey
-\code{n1_net + n2_net - overlap * n1_net <= N}. This bound applies to supplied
-sizes and to the sample-size search, independently of \code{overlap_cor}.
-The whole sizes round the solved pair up, which keeps the requested
-ratio, and add units only where the rounded pair misses the target. A
-frame that cannot hold the rounded pair lowers the larger size to what
-it holds, or lowers the smaller size and raises its partner, and a
-target no whole pair within the frame reaches is
-refused. A target requiring a larger union is unattainable at that
-overlap.
-Zero overlap retains the independent-samples convention.
+With positive fixed overlap the union of the responding samples
+cannot exceed the eligible population, even at zero correlation.
+With independent draws the bounds apply separately, as in
+\link{overlap_model}. The same bounds apply to supplied and solved sizes.
+The function rounds each size up and adjusts the pair if necessary
+to attain the target power within the frame. The resulting ratio
+can differ from \code{ratio}.
 \subsection{Normal approximation}{
 
 Critical values and power are computed from the standard normal, not
 from a t distribution with an estimated denominator. No degrees of
 freedom enter, and the variance is treated as known. This is the
-convention for survey-scale samples, where the two agree closely, and
-it is what makes \code{deff} and a finite \code{N} insertable directly into the
-variance. At small \code{n} the sizes are correspondingly smaller than
-\code{\link[stats:power.t.test]{stats::power.t.test()}}, which uses a noncentral t. Use that function
-instead when the sample is small enough for the difference to matter.
+convention for survey-scale samples, where the two agree closely, and it
+allows \code{deff} and a finite \code{N} to enter the variance directly. At a small
+\code{n}, the sizes are smaller than those of \code{\link[stats:power.t.test]{stats::power.t.test()}}, which
+uses a noncentral t and applies when the difference matters.
 
-The \code{df} argument that \code{\link[=n_prop]{n_prop()}}, \code{\link[=n_mean]{n_mean()}} and \code{\link[=n_alloc]{n_alloc()}} accept has
-no counterpart here, and its absence is a decision rather than an
-omission. There the quantile is the half-width of a confidence interval
-and a t quantile substitutes for a normal one directly. Here it is a
-normal deviate for an alternative, and a t-based power calculation is a
-different procedure. Passing \code{df} is an error that says so.
+A \code{df} argument, as in \code{\link[=n_prop]{n_prop()}}, \code{\link[=n_mean]{n_mean()}} and \code{\link[=n_alloc]{n_alloc()}}, is an
+error. There the quantile is the half-width of a confidence interval, and
+a t quantile replaces the normal one directly. Here it is a normal deviate
+for an alternative, and a t-based power calculation is a different
+procedure.
 }
 }
 \examples{
@@ -194,8 +179,6 @@ power_mean(c(80, 120), effect = 5)
 
 # Allocation ratio 2:1
 power_mean(100, effect = 5, ratio = 2)
-
-
 # Households per group when the outcome is measured on about 2.6 women
 # in each
 power_mean(effect = 0.5, var = 16, deff = 1.8, eligible_per_unit = 2.6)

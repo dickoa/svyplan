@@ -236,7 +236,7 @@ test_that("random bounds give the enumerated whole design", {
 
 ## B3. Refusals
 
-test_that("conflicting or unreachable bounds are refused", {
+test_that("conflicting or unreachable bounds are an error", {
   fr <- data.frame(
     stratum = c("A", "B"),
     share = c(0.2, 0.8),
@@ -358,7 +358,7 @@ test_that("an explicit two-phase bound overrides a profile bound", {
 
 ## B4. Whole counts at the edge of the expected pools
 
-test_that("a floor at an integer boundary of the pool holds", {
+test_that("a floor at an integer boundary of the pool is met", {
   ## 0.58 * 50 rounds just below 29 in floating point.
   f <- data.frame(share = c(0.58, 0.42), mean = c(80, 40), sd = c(25, 10))
   fit <- n_twophase(
@@ -443,7 +443,7 @@ test_that("the print shows the bounds under their detail names", {
 ## n1 = 1 / W. Oracle: for each n1, the least phase-2 cost found by a
 ## one-dimensional search on n_b, n_c following from the variance left, and
 ## a fine grid over n1 refined by optimize().
-test_that("the continuous optimum holds across the kink of a zero-variance stratum", {
+test_that("the continuous optimum is exact across the kink of a zero-variance stratum", {
   fr <- data.frame(
     share = c(0.01, 0.49, 0.5),
     sd = c(0, 5, 5),
@@ -529,7 +529,7 @@ test_that("a cv target at the floor of the stratum caps is solved", {
 ## A bound that never binds leaves the continuous design as it is without
 ## one. The bounded solver once floored phase 1 at one unit, a floor the
 ## free solver does not have. Oracle: the same call without the bound.
-test_that("a slack stratum ceiling leaves the continuous design unchanged", {
+test_that("a slack stratum ceiling does not change the continuous design", {
   fr <- data.frame(
     stratum = c("A", "B"),
     share = c(0.5, 0.5),
@@ -599,7 +599,7 @@ test_that("a take-all stratum without variance is given a unit", {
 ## root search then ran on an interval whose two ends exceed it, with a raw
 ## uniroot() error. Every budget near that cost gives a design or the
 ## documented refusal.
-test_that("a budget at the cost of the floors gives a design or a refusal", {
+test_that("a budget at the cost of the floors gives a design or an error", {
   f <- data.frame(
     stratum = c("A", "B"),
     share = c(0.5, 0.5),

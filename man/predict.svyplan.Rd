@@ -41,10 +41,11 @@ Column names must be valid parameters for the object type (see
 Details). Parameters not in \code{newdata} stay at their original
 values from the object.}
 
-\item{...}{Additional arguments are not supported and produce an error.}
+\item{...}{An unused argument is an error.}
 
 \item{control}{For a \code{\link[=n_cluster]{n_cluster()}} result only, the whole-unit search
-settings of each refit, as in \code{\link[=n_cluster]{n_cluster()}}. Defaults to the fit's own.}
+settings of each refit, as in \code{\link[=n_cluster]{n_cluster()}}. Defaults to the settings
+of the fit.}
 }
 \value{
 A data frame with \code{newdata} columns followed by result
@@ -76,22 +77,22 @@ A classic allocation reports \code{n} (the total), \code{se}, \code{moe}, \code{
 allocation reports \code{n}, \code{cost}, \code{objective_value} and \code{cv} when it has
 an objective, \code{.max_ratio} (the largest achieved over target ratio),
 \code{.n_fail}, \code{.within_budget} and \code{.feasible}. \code{.within_budget} is
-\code{NA} when the assessment holds no budget. \code{.feasible} is \code{TRUE} when
+\code{NA} when the assessment has no budget. \code{.feasible} is \code{TRUE} when
 every target, bound and floor passes and the cost stays within the
 budget. Given a list column \code{n}, the total is \code{total_n}.
 }
 
 When \code{newdata} sets a target, \code{cv}, \code{moe}, \code{rmoe} or \code{power}, the
-achieved value is reported beside it as \code{.cv_achieved}, \code{.moe_achieved},
+achieved value is reported with it as \code{.cv_achieved}, \code{.moe_achieved},
 \code{.rmoe_achieved} or \code{.power_achieved}. It equals the target unless a
-floor such as \code{min_cases} or \code{min_n_stratum} binds and carries the
-precision past it. A result column that repeats an input set in
+floor such as \code{min_cases} or \code{min_n_stratum} binds and gives a better
+precision than the target. A result column that repeats an input set in
 \code{newdata}, such as \code{n} or \code{take_2}, is not shown twice.
 }
 \description{
-Evaluate a svyplan result at new parameter combinations.
-Returns a data frame with the varied parameters and resulting
-quantities, suitable for sensitivity analysis or plotting.
+Evaluates a svyplan result at new parameter combinations and returns a
+data frame with the varied parameters and the resulting quantities, for
+sensitivity analysis or plotting.
 }
 \details{
 Valid parameters for \code{newdata} by object type:
@@ -107,20 +108,20 @@ Valid parameters for \code{newdata} by object type:
 \code{eligibility_rate}, \code{eligible_per_unit}, \code{df}, \code{ratio}, \code{overlap}, \code{overlap_cor}, and \code{change} on
 the mean scale only, since two proportions or two ratios determine it.
 A ratio change also takes \code{cv_num}, \code{cv_den} and \code{component_cor}, one
-value per row applied to both occasions, but not \code{r}, a pair that a
-grid row cannot hold. Otherwise the occasion variances are held at the
-values the result was built from, so vary the design rather than the
-estimand. Sweeping \code{overlap} and \code{overlap_cor}
-is what prices a rotation against a fresh sample each round.
+value per row applied to both occasions, but not \code{r}, a pair that one
+grid row cannot contain. Otherwise, the variances of the occasions are
+those of the result, so the grid varies the design and not the
+estimand. Varying \code{overlap} and \code{overlap_cor} compares a rotation with
+a new sample at each round.
 \item \strong{\code{n_pooled}}: \code{moe}, \code{rmoe}, \code{cv}, \code{alpha}, \code{N}, \code{deff}, \code{resp_rate},
 \code{eligibility_rate}, \code{eligible_per_unit}, \code{df}, \code{mu} on the mean scale, \code{r}, \code{cv_num},
 \code{cv_den} and \code{component_cor} on the ratio scale. Where the overlap is
 the same at every lag, also \code{overlap}. Where the correlation is, also
-\code{overlap_cor}. Where both are, also \code{occasions}, a shaped profile being
-a statement about a horizon that changing the horizon would contradict.
-A shaped profile cannot be varied, a grid row having nowhere to hold a
-vector. \code{cor_decay} can, being one number that replaces the
-correlation profile, whatever the overlap's shape.
+\code{overlap_cor}. Where both are, also \code{occasions}, because a shaped
+profile is defined over a given horizon. A shaped profile cannot be
+varied, since a grid row cannot contain a vector. \code{cor_decay} can be
+varied, since it is one number that replaces the correlation profile,
+for any shape of the overlap.
 \item \strong{\code{n_multi}}: \code{target_mult} (multiplier on all \code{cv}, \code{moe}, \code{rmoe}
 targets), \code{deff}, \code{resp_rate}, \code{eligibility_rate}, \code{eligible_per_unit},
 \code{alpha}, \code{df}.
@@ -135,7 +136,7 @@ accept \code{N_1}, ..., \verb{N_\{S-1\}}, and \code{N}.
 \item \strong{\code{n_cluster}} (multi-indicator \code{indicators} table): \code{target_mult},
 \code{cost_mult}, \code{icc_mult}, \code{budget}, \code{resp_rate}, \code{eligibility_rate},
 \code{eligible_per_unit}, \code{fixed_cost}. \code{cost_mult} scales the stage costs
-and leaves \code{fixed_cost} as it is, which its own column varies.
+and does not change \code{fixed_cost}, which has a separate column.
 \item \strong{\code{power_prop}}: \code{p1}, \code{p2}, \code{n}, \code{power}, \code{alpha}, \code{N}, \code{deff},
 \code{alternative}, \code{overlap}, \code{overlap_cor}, \code{resp_rate}, \code{eligibility_rate},
 \code{eligible_per_unit} (excluding the solved-for parameter). Not supported
@@ -152,9 +153,9 @@ constrained allocation varies other controls, described below.
 \code{fixed_cost}, \code{cost_mult} for both phases' variable costs,
 \code{resp_rate}, \code{eligibility_rate}, \code{phase1_deff}, \code{min_n_stratum},
 \code{max_n_stratum}, \code{share}, \code{assurance}, and \code{screening_assurance}.
-Use list columns to supply a vector of shares or bounds per scenario,
-named by stratum or in frame order. Pass \code{NA_real_} to clear a fixed \code{n_phase1}, \code{assurance}, or
-\code{screening_assurance} for a row. Observed classified counts, when present,
+A list column gives a vector of shares or bounds per scenario, named by
+stratum or in frame order. \code{NA_real_} clears a fixed \code{n_phase1},
+\code{assurance} or \code{screening_assurance} for a row. Observed classified counts, when present,
 remain fixed, so \code{n_phase1} cannot be cleared on such a fit.
 \item \strong{\code{power_did}}: \code{effect}, \code{n}, \code{power}, \code{alpha}, \code{N}, \code{deff},
 \code{resp_rate}, \code{eligibility_rate}, \code{eligible_per_unit}, \code{alternative},
@@ -178,14 +179,14 @@ to both occasions.
 \code{cv_den} and \code{component_cor} on the ratio scale. Where the
 overlap is the same at every lag, also \code{overlap}. Where the correlation
 is, also \code{overlap_cor}. Where both are, also \code{occasions}. \code{cor_decay}
-whatever the overlap's shape, since it replaces the correlation
+for any shape of the overlap, since it replaces the correlation
 profile.
 \item \strong{\code{prec_alloc}}: \code{n}, \code{alpha}, \code{deff}, \code{resp_rate},
 \code{eligibility_rate}, \code{eligible_per_unit}, \code{df}. A number in \code{n} rescales
 the stratum sizes to that total and keeps their shares. A list column \code{n}
 gives each row its own stratum sizes, one per row of the frame, to
-compare allocations. Takes held by the assessment after a whole-design
-search also apply to each scenario.
+compare allocations. Takes stored in the assessment after a
+whole-design search also apply to each scenario.
 \item \strong{\code{prec_alloc_joint}}: fixed-design robustness sweeps over \code{alpha},
 \code{deff}, \code{resp_rate}, \code{eligibility_rate}, \code{df}, \code{var_mult}, \code{cost_mult},
 plus \code{icc_mult} (for multistage and PSU register fits) and \code{n} and
@@ -212,12 +213,11 @@ register fits.
 
 A fixed-budget objective fit varies \code{budget}, tracing the
 cost-versus-objective frontier. A fixed-take multistage fit varies the
-takes (\code{take_2}, ..., \code{take_S}), tracing what the fieldwork decision
-costs. A scalar take applies to every stratum, so the per-stratum takes the
-fit was built from are replaced rather than scaled. Sweep them
-asymmetrically by editing \code{frame} and calling \code{\link[=n_alloc_joint]{n_alloc_joint()}} per point. Both
-controls may appear together on a budget-objective fit, one row per
-combination.
+takes (\code{take_2}, ..., \code{take_S}), tracing the cost of the take. A scalar
+take applies to every stratum, so the takes by stratum of the fit are
+replaced, not scaled. Different takes by stratum require one call to
+\code{\link[=n_alloc_joint]{n_alloc_joint()}} per point, with an edited \code{frame}. Both controls can
+appear together on a budget-objective fit, one row per combination.
 
 \code{target_mult} alone scales every target. With \code{target_constraint}, a
 row that names a target id from \code{fit$constraints$constraint} scales that
@@ -229,7 +229,7 @@ precision at the continuous and whole designs.
 The result reports the continuous \code{n} and \code{cost}, the operational \code{n_int}
 and \code{cost_int}, \code{.status} and \code{.feasible}. A multistage fit adds the PSU counts
 \code{n_1} and \code{n_1_int}, and budget mode adds \code{objective_value}, its
-equivalent \code{cv}, the field design's \code{objective_value_int}, and
+equivalent \code{cv}, \code{objective_value_int} of the field design, and
 \code{.binding}, whether the budget binds. Under \code{objective_rule = "worst"}, \code{cv} is the largest
 component CV when every priority is 1, and otherwise the largest
 \code{sqrt(priority)} times a component CV. A fit with \code{min_n_domain} keeps
@@ -243,30 +243,30 @@ is a positive whole number.
 
 A certainty-aware fit (\code{\link[=n_alloc_joint]{n_alloc_joint()}} with \code{psu}) varies \code{take_2} too,
 and splits the PSU count \code{n_1_int} into \code{n_psu_certain} and \code{n_psu_draw}.
-This is how the take is priced. It also sets the certainty threshold, so
-a larger take leaves fewer certainty PSUs and costs more sample, and the
-resulting cost curve has a minimum
-worth finding rather than assuming. Such a fit also varies
-\code{certainty_cutoff}, one value per row applied to every stratum, to price
-a relaxed certainty rule the same way, and \code{n_psu_per_zone}, with \code{NA} for
+The take also sets the certainty threshold, so a larger take gives fewer
+certainty PSUs and a larger sample, and the cost curve has a minimum,
+which the grid locates. Such a fit also varies \code{certainty_cutoff}, one
+value per row applied to every stratum, to compare a relaxed certainty
+rule in the same way, and \code{n_psu_per_zone}, with \code{NA} for
 no zones, to compare zone settings. A grid that varies \code{n_psu_per_zone},
 or a fit with zones, adds \code{n_zone}. A register fit sized to an
 \code{objective} within a \code{budget} varies \code{budget} as well.
 
 On a register grid, in budget mode
-\code{objective_value} and \code{cv} are those of the field design. A row the node
-limit stopped with a worse plan than a lower budget's, or with none,
-takes that plan, which fits its budget, so the objective never worsens
-as the budget grows. Its status reads \code{"limit"}.
+\code{objective_value} and \code{cv} are those of the field design. A row stopped
+by the node limit with a worse plan than at a lower budget, or with no
+plan, receives the plan of the lower budget, which fits its budget, so
+the objective never worsens as the budget grows. Its status is
+\code{"limit"}.
 
 A cluster grid from \code{\link[=n_cluster]{n_cluster()}} adds \code{.status} and \code{.nodes}, the
-status and node count of each row's whole-unit search. A row whose
-search stopped before finding a design reads \code{"unknown"}, with its
-sizes missing.
+status and node count of the whole-unit search of each row. A row whose
+search stopped before finding a design has status \code{"unknown"} and
+missing sizes.
 
-If evaluation fails for a particular row (e.g. invalid parameter
-combinations), that row's result columns are \code{NA} and a warning is
-issued.
+When the evaluation fails for a row, for example on an invalid
+combination of parameters, the result columns of that row are \code{NA}, with
+a warning.
 }
 \examples{
 # Sensitivity of sample size to deff and response rate
@@ -276,7 +276,7 @@ predict(x, expand.grid(
   resp_rate = c(0.7, 0.8, 0.9)
 ))
 
-# A floor of 400 expected cases holds n at 1334 for any cv target above
+# A floor of 400 expected cases keeps n at 1334 for any cv target above
 # 0.042, so the achieved cv stays at 0.042 there
 rare <- n_prop(p = 0.3, cv = 0.05, min_cases = 400)
 predict(rare, data.frame(cv = c(0.03, 0.05, 0.08)))
@@ -301,8 +301,8 @@ cl <- n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000,
                 unit_relvar = (1 - 0.3) / 0.3)
 predict(cl, data.frame(icc = c(0.01, 0.03, 0.05, 0.10, 0.15)))
 
-# Indicator names repeated across domains: each domain is sized on its
-# own, and the identity row target_mult = 1 returns the fitted n
+# Indicator names repeated across domains: each domain is sized
+# separately, and the identity row target_mult = 1 returns the fitted n
 dtab <- data.frame(region = rep(c("N", "S"), each = 2),
                    name = rep(c("y1", "y2"), 2),
                    p = c(0.3, 0.5, 0.35, 0.45), cv = 0.1)
@@ -339,7 +339,7 @@ ch <- prec_change(p = c(0.30, 0.36), n = 1000, overlap = 0.5,
                   overlap_cor = 0.6)
 predict(ch, expand.grid(n = c(800, 1200), overlap_cor = c(0.4, 0.7)))
 
-# Two-stage joint allocation: what does the per-PSU take cost?
+# Two-stage joint allocation: the cost of the per-PSU take
 cluster_frame <- data.frame(
   stratum = c("Urban", "Rural"),
   N       = c(60000, 40000),

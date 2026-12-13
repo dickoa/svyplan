@@ -535,7 +535,7 @@ test_that("every new print and summary fits 80 columns", {
 
 ## Prints that gained a summary
 
-test_that("prints carry field counts, field cvs and the summary pointer", {
+test_that("prints show field counts, field cvs and the summary pointer", {
   x <- n_prop(p = 0.3, moe = 0.05, deff = 1.5, resp_rate = 0.8, N = 10000)
   out <- capture.output(print(x))
   expect_true("  n                     578" %in% out)
@@ -630,7 +630,7 @@ test_that("stated targets follow their rows when domains interleave", {
   )
 })
 
-test_that("the field precision carries the eligibility rate of the fit", {
+test_that("the field precision applies the eligibility rate of the fit", {
   x <- n_prop(
     p = 0.22,
     moe = 0.04,
@@ -675,7 +675,7 @@ test_that("an unnamed indicator is labeled by its input row in every table", {
   expect_null(x$indicators$name)
 })
 
-test_that("an unnamed indicator's precision and rates are its own row's", {
+test_that("the precision and rates of an unnamed indicator are those of its row", {
   x <- n_multi(unnamed, domains = "region")
   s <- summary(x)$indicators
   row <- as.integer(s$name)
@@ -753,7 +753,7 @@ test_that("domain values holding the label separator stay apart", {
 
 ## Missing indicator names
 
-test_that("a name column with a missing or empty name is refused", {
+test_that("a name column with a missing or empty name is an error", {
   base <- data.frame(p = c(0.3, 0.1), moe = c(0.05, 0.03))
   cl <- data.frame(
     p = c(0.33, 0.20),
@@ -788,7 +788,7 @@ test_that("a name column with a missing or empty name is refused", {
   )
 })
 
-test_that("the precision join refuses rows it cannot pair one to one", {
+test_that("rows that cannot be paired one to one are an error in the precision join", {
   detail <- data.frame(name = c("a", "b"), .target_scale = "moe")
   prec <- data.frame(name = c("a", "a"), .cv = c(0.1, 0.2))
   expect_error(.summary_join_prec(detail, prec, character(0)), "internal error")
@@ -1163,7 +1163,7 @@ test_that("summary() produces structured summaries for n_change() and n_pooled()
   )
 })
 
-## Multi-indicator summaries carry the yields
+## Multi-indicator summaries report the yields
 
 test_that("multi-indicator summaries show eligibility and eligible units", {
   ind <- data.frame(name = c("a", "b"), p = c(0.3, 0.4), cv = 0.1)

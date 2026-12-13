@@ -304,7 +304,7 @@ test_that("the arguments a profile fills are the pinned ones", {
   }
 })
 
-test_that("a profile fills the columns a table lacks, and a column wins", {
+test_that("a profile fills the columns a table lacks, and a column takes precedence", {
   ind <- data.frame(name = c("a", "b"), p = c(0.3, 0.2), moe = 0.05)
   pl <- svyplan(alpha = 0.1, N = 5000, deff = 1.5, df = 20)
   cols <- transform(ind, alpha = 0.1, N = 5000, deff = 1.5, df = 20)
@@ -363,7 +363,7 @@ test_that("a profile fills the columns a table lacks, and a column wins", {
   )
 })
 
-test_that("a two-phase design refuses a profile deff", {
+test_that("a profile deff is an error in a two-phase design", {
   fr <- data.frame(
     stratum = c("A", "B"),
     share = c(0.6, 0.4),

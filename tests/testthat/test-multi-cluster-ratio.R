@@ -90,7 +90,7 @@ test_that("budget mode routes a ratio row to the same allocation", {
   expect_equal(unname(via_table$n), unname(direct$n), tolerance = BUDGET_TOL)
 })
 
-test_that("a fixed stage size is honoured on a ratio row", {
+test_that("a fixed stage size is kept on a ratio row", {
   tbl <- cluster_row(cv = 0.05, icc_1 = 0.05, var_ratio_1 = 1)
   via_table <- n_cluster(tbl, stage_cost = c(500, 50), stage_n = c(NA, 12))
   direct <- n_cluster(
@@ -217,7 +217,7 @@ test_that("the operational design is whole units", {
   expect_true(all(op > 0))
 })
 
-test_that("an incomplete ratio quartet is still refused in cluster mode", {
+test_that("an incomplete ratio quartet is an error in cluster mode too", {
   expect_error(
     n_cluster(
       data.frame(r = 420, cv_num = 1.2, cv = 0.05, icc_1 = 0.05),

@@ -2,8 +2,8 @@
 #'
 #' Display and coercion methods shared by every result the package returns.
 #' `print()` gives the human-readable design, while `as.integer()`,
-#' `as.double()`, and `as.data.frame()` extract it in the shapes a
-#' downstream package can consume.
+#' `as.double()` and `as.data.frame()` return it in the shapes used by
+#' other packages.
 #'
 #' @param x A svyplan object.
 #' @param object A svyplan object, for `summary()`.
@@ -12,7 +12,7 @@
 #'   is converted through [data.frame()].
 #' @param validRN Logical. Accepted for compatibility with [data.frame()] in
 #'   R 4.7.0 and later. Svyplan results already have valid row names.
-#' @param ... Additional arguments are not supported and produce an error.
+#' @param ... An unused argument is an error.
 #'
 #' @return `print()` returns `x` invisibly. `format()` returns a character
 #'   vector, `as.integer()` and `as.double()` return numeric vectors, and
@@ -24,33 +24,33 @@
 #' @details
 #' ## Print and coercion
 #'
-#' Constrained designs (`n_cluster()`, `n_alloc()`)
-#' carry two representations: the continuous design in the top-level
+#' Constrained designs (`n_cluster()`, `n_alloc()`) have two
+#' representations: the continuous design in the top-level
 #' fields (`n`, `cv`, `cost`, ...) and the whole-unit field design in
 #' `$operational`, whose cost and precision are recomputed from the
 #' integer design. `print()` shows the field design. For `n_cluster()` the
 #' continuous optimum is read in `summary()` (see [summary.svyplan_n]). For
-#' `n_alloc()` the print also shows the allocation rule's continuous design
-#' as a diagnostic, which a two-stage frame with a finite population
-#' correction can improve on (see [n_alloc()]).
+#' `n_alloc()`, the print also shows the continuous design of the
+#' allocation rule, which a two-stage frame with a finite population
+#' correction can improve on, as [n_alloc()] describes.
 #'
 #' `as.integer(x)` returns the operational design in the same shape as
 #' `x$n`: the named integer stage vector for `svyplan_cluster` objects,
 #' the operational total for allocation results, the sum of the ceiled
 #' quotas for `n_multi()` with separate domain quotas, and the ceiled scalar
 #' otherwise. A count past R's integer range has no integer form, and
-#' `as.integer(x)` then stops with an error of class `svyplan_count_range`.
-#' `x$operational$n` keeps such a field count as a double. A sizing function
-#' refuses a solved size above `2^53`, where whole counts stop being exact,
-#' with the same class. `as.double(x)`
-#' returns the continuous counterpart of the same shape. For `svyplan_strata`, both coercions return the total sample
+#' `as.integer(x)` then stops with an error of class `svyplan_error_count_range`.
+#' `x$operational$n` keeps such a field count as a double. In the sizing
+#' functions, a solved size above `2^53`, where whole counts are no longer
+#' exact, is an error of the same class. `as.double(x)` returns the
+#' continuous counterpart of the same shape. For `svyplan_strata`, both coercions return the total sample
 #' size. Boundary cutpoints remain available in `$boundaries`. For a
 #' two-phase design, both return the named pair `n_phase1`, `n_phase2`,
 #' the field design from `as.integer()` and the continuous optimum from
 #' `as.double()`.
 #'
-#' `as.data.frame()` returns the tabular form of a result, intended as
-#' the stable handoff to downstream packages. For `svyplan_alloc`
+#' `as.data.frame()` returns the tabular form of a result, the stable form
+#' for other packages. For `svyplan_alloc`
 #' ([n_alloc()] results): the stratum allocation table (`$detail`). For
 #' `svyplan_n`: the per-domain table (`$domains`, falling back
 #' to `$detail`) for `n_multi()` results, and a one-row summary
@@ -60,15 +60,15 @@
 #' the per-domain table when domains are present, otherwise a stage
 #' table with columns `stage`, `n`, and `n_int`, where `n` is the continuous
 #' optimum and `n_int` is the constraint-preserving operational design.
-#' For `svyplan_prec`, detail-bearing multi-indicator and allocation results
-#' return `$detail`. Single-indicator results return their sample size and
+#' For `svyplan_prec`, multi-indicator and allocation results with a
+#' `$detail` return it. Single-indicator results return their sample size and
 #' precision measures in one row. For `svyplan_varcomp`, stratified results
 #' return `$strata`, while unstratified results return one row containing the
 #' two- or three-stage components. For `svyplan_power`, one row contains the
 #' two group sizes, their integer counterparts, power, effect, type, and the
 #' quantity that was solved for.
 #'
-#' A planning profile from [svyplan()] prints the defaults it holds, and
+#' A planning profile from [svyplan()] prints its defaults, and
 #' `format()` gives their count on one line. With the
 #' survey package loaded, `survey::SE()` and `survey::cv()` return the
 #' standard error and coefficient of variation stored in a result, and `NA`
@@ -77,11 +77,11 @@
 #' @seealso [confint.svyplan] for confidence intervals on a result.
 #'
 #' @examples
-#' # print leads with the operational (whole-unit) design
+#' # print starts with the operational (whole-unit) design
 #' n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05,
 #'           unit_relvar = (1 - 0.3) / 0.3)
 #'
-#' # the tabular handoff to downstream packages
+#' # the tabular form for other packages
 #' as.data.frame(n_prop(p = 0.3, moe = 0.05))
 #'
 #' @name print.svyplan
@@ -225,7 +225,7 @@ print.svyplan_alloc <- function(x, ...) {
   ratio <- p$ratio %||%
     (if (length(p$n) == 2L) p$n[1L] / p$n[2L] else 1)
   base <- v[1L] / ratio + v[2L]
-  cross <- 2 * p$overlap * p$overlap_cor * sqrt(v[1L] * v[2L])
+  cross <- 2 * p$overlap * p$overlap_cor * sqrt(v[1L]) * sqrt(v[2L])
   if (base <= 0) {
     return(NA_real_)
   }
@@ -623,8 +623,8 @@ format.svyplan_power <- function(x, ...) {
 
 #' Confidence intervals for svyplan results
 #'
-#' Compute a confidence interval for the parameter a sizing or precision
-#' result was built around, at the planned sample size.
+#' Computes a confidence interval for the parameter of a sizing or
+#' precision result, at the planned sample size.
 #'
 #' @param object A sizing or precision result from [n_prop()]/[prec_prop()],
 #'   [n_mean()]/[prec_mean()], [n_ratio()]/[prec_ratio()],
@@ -633,7 +633,7 @@ format.svyplan_power <- function(x, ...) {
 #' @param level Confidence level (default 0.95). This is independent of the
 #'   `alpha` used to size the design, so a plan built at `alpha = 0.05` can
 #'   be reported at any level.
-#' @param ... Additional arguments are not supported and produce an error.
+#' @param ... An unused argument is an error.
 #'
 #' @return A one-row, two-column matrix with the lower and upper confidence
 #'   limits, named for the percentiles they correspond to.
@@ -645,23 +645,22 @@ format.svyplan_power <- function(x, ...) {
 #' while the other three substitute the corresponding t quantile. Only the Wald interval is
 #' symmetric about `p`, so for the other three the limits are not
 #' `p` plus or minus the reported `moe`. `$moe` remains half the interval
-#' width, and `confint()` is the way to read where the interval actually
-#' sits. All four apply `deff`, `resp_rate`, and the finite population
+#' width, and `confint()` gives the limits. All four apply `deff`, `resp_rate`, and the finite population
 #' correction through the same effective size the sizing functions use.
 #'
 #' For means, ratios, changes and pooled estimates the interval is symmetric
-#' about the estimand, at the normal quantile or, when the result carries a
-#' `df`, the t quantile it was built with. A mean requires `mu` in the
-#' original call, since a size targeted on `moe` alone knows the spread but
-#' not the level. A ratio always has `r`, so it needs nothing extra.
+#' about the estimand, at the normal quantile or, when the result has a
+#' `df`, at the t quantile of the result. A mean requires `mu` in the
+#' original call, because a size computed from `var` and `moe` has no
+#' level. A ratio result always has `r`.
 #'
 #' A ratio interval is the first-order symmetric one, `r` plus or minus
-#' `q * se`. It is not a Fieller interval and does not correct the ratio
-#' estimator's bias.
+#' `q * se`. It is not a Fieller interval and does not correct the bias of
+#' the ratio estimator.
 #'
 #' Multi-indicator results (`n_multi()`, `prec_multi()`) and allocation
-#' results have no single parameter to bound, and error rather than
-#' returning an interval for an arbitrary component.
+#' results have no single parameter, and `confint()` is an error for
+#' them.
 #'
 #' @seealso [n_prop()] and [prec_prop()] for the methods themselves,
 #'   [print.svyplan] for printing and coercion.
@@ -685,7 +684,7 @@ format.svyplan_power <- function(x, ...) {
 #' # The Korn-Graubard interval is asymmetric for a rare outcome
 #' confint(prec_prop(p = 0.02, n = 150, method = "beta"))
 #'
-#' # confint on a ratio, which always carries its center r
+#' # confint on a ratio, whose result always has its center r
 #' confint(n_ratio(r = 2, cv_num = 0.5, cv_den = 0.3,
 #'                 component_cor = 0.4, cv = 0.05))
 #'
@@ -737,19 +736,27 @@ confint.svyplan_alloc <- function(object, parm, level = 0.95, ...) {
   )
 }
 
-#' @rdname confint.svyplan
-#' @export
-confint.svyplan_n <- function(object, parm, level = 0.95, ...) {
-  .check_unused_dots(...)
+#' Check a confidence level, with 1 - level bounded as alpha is
+#' @keywords internal
+#' @noRd
+.check_level <- function(level) {
   if (
     !is.numeric(level) ||
       length(level) != 1L ||
       is.na(level) ||
       level <= 0 ||
-      level >= 1
+      1 - level < .alpha_min
   ) {
-    stop("'level' must be a number in (0, 1)", call. = FALSE)
+    stop("'level' must be a number in (0, 1 - 1e-10]", call. = FALSE)
   }
+  invisible(TRUE)
+}
+
+#' @rdname confint.svyplan
+#' @export
+confint.svyplan_n <- function(object, parm, level = 0.95, ...) {
+  .check_unused_dots(...)
+  .check_level(level)
   if (object$type == "multi" || is.na(object$se)) {
     stop(
       "confint requires a single-indicator svyplan_n object with computed SE",
@@ -837,15 +844,7 @@ confint.svyplan_n <- function(object, parm, level = 0.95, ...) {
 #' @export
 confint.svyplan_prec <- function(object, parm, level = 0.95, ...) {
   .check_unused_dots(...)
-  if (
-    !is.numeric(level) ||
-      length(level) != 1L ||
-      is.na(level) ||
-      level <= 0 ||
-      level >= 1
-  ) {
-    stop("'level' must be a number in (0, 1)", call. = FALSE)
-  }
+  .check_level(level)
   p <- object$params
   if (object$type == "proportion") {
     alpha <- 1 - level
@@ -1081,20 +1080,20 @@ as.data.frame.svyplan_varcomp <- function(
   } else if (identical(x$source, "deff")) {
     data.frame(
       stages = x$stages,
-      varb = x$varb,
-      varw = x$varw,
+      between_relvar = x$between_relvar,
+      within_relvar = x$within_relvar,
       icc = x$icc,
       var_ratio = x$var_ratio,
       unit_relvar = x$unit_relvar,
-      take = x$params$take %||% x$params$n_per_psu,
+      take = x$params[["take"]],
       source = x$source,
       stringsAsFactors = stringsAsFactors
     )
   } else if (x$stages == 2L) {
     data.frame(
       stages = x$stages,
-      varb = x$varb,
-      varw = x$varw,
+      between_relvar = x$between_relvar,
+      within_relvar = x$within_relvar,
       icc = x$icc,
       var_ratio = x$var_ratio,
       unit_relvar = x$unit_relvar,
@@ -1102,9 +1101,9 @@ as.data.frame.svyplan_varcomp <- function(
     )
   } else {
     n_b <- x$stages - 1L
-    cols <- list(stages = x$stages, varb = x$varb)
+    cols <- list(stages = x$stages, between_relvar = x$between_relvar)
     for (k in seq_len(n_b)) {
-      cols[[paste0("varw_", k)]] <- unname(x$varw[k])
+      cols[[paste0("within_relvar_", k)]] <- unname(x$within_relvar[k])
     }
     for (k in seq_len(n_b)) {
       cols[[paste0("icc_", k)]] <- unname(x$icc[k])

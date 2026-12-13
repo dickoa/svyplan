@@ -8,7 +8,7 @@ rate_targets <- data.frame(name = "y", cv = 0.1)
 
 ## A scalar the columns override
 
-test_that("a joint scalar rate that no row reads is refused", {
+test_that("a joint scalar rate that no row reads is an error", {
   fit <- function(frame, measures, ...) {
     n_alloc_joint(frame, measures, targets = rate_targets, ...)
   }
@@ -84,7 +84,7 @@ test_that("an indicator that no target uses cannot keep an ignored scalar", {
   expect_identical(used$rates$resp_rate[used$rates$name == "z"], c(0.65, 0.7))
 })
 
-test_that("a fit refuses an override that its columns would ignore", {
+test_that("an override that the columns would ignore is an error in a fit", {
   fr <- rate_frame()
   m <- transform(rate_measures(), resp_rate = c(0.8, 0.9))
   stage <- transform(

@@ -328,7 +328,7 @@ test_that("power_mean handles full and partial censuses componentwise", {
   )
 })
 
-test_that("the overlap covariance carries one 1/N, not sample 2's correction", {
+test_that("the overlap covariance has one 1/N, not the correction of sample 2", {
   # two SRSWOR samples from one population of size N sharing k = overlap * n1
   # units have Cov = rho * S1 * S2 * (k/(n1 n2) - 1/N)
   za <- qnorm(0.975)
@@ -401,7 +401,7 @@ test_that("overlapping samples must come from one population", {
 
 ## A difference with no variance at any size
 
-test_that("sizing a change with no variance is refused, its power is one", {
+test_that("sizing a change with no variance is an error, its power is one", {
   expect_error(
     power_mean(var = 100, effect = 2, overlap = 1, overlap_cor = 1),
     "no sampling variance at any size"

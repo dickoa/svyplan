@@ -37,7 +37,7 @@ test_that("fixed-budget objective mode has stable public result semantics", {
   expect_true(fit$optimization$budget_binding)
 })
 
-test_that("the mode table rejects incomplete objective specifications", {
+test_that("incomplete objective specifications are an error in the mode table", {
   z <- .bethel_fixture()
   expect_error(
     n_alloc_joint(z$frame, measures = z$measures, objective = "income"),
@@ -143,7 +143,7 @@ test_that("objective specifications are validated", {
   )
 })
 
-test_that("an objective on a negligible total is rejected like a CV target", {
+test_that("an objective on a negligible total is an error, as a CV target is", {
   z <- .bethel_fixture()
   # N = c(1000, 2000, 1500, 1000), so these means total exactly zero
   z$measures$mean[z$measures$name == "income"] <- c(2, -1, 0, 0)
@@ -711,6 +711,38 @@ test_that("the default frontier starts at the cheapest design", {
     min_n_stratum = 3
   )
   expect_equal(.budget_grid(floored, 4)[1L], 24)
+})
+
+# The solver state rides on the result as an attribute, not in $params.
+# A fit saved with it in $params would move the frontier start without a
+# message, so it is an error.
+test_that("a joint result keeps its solver state out of $params", {
+  frame <- data.frame(stratum = c("A", "B"), N = c(10, 12), unit_cost = 4)
+  measures <- data.frame(
+    stratum = rep(frame$stratum, 2),
+    name = rep(c("a", "b"), each = 2),
+    sd = c(3, 10, 5, 4),
+    mean = 5
+  )
+  fit <- n_alloc_joint(frame, measures, objective = c("a", "b"), budget = 9)
+  z <- .psu_wide_register(11)
+  register <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu,
+    n_psu_per_zone = 1
+  )
+  for (x in list(fit, prec_alloc_joint(fit), register)) {
+    expect_null(x$params[["problem"]])
+    expect_type(.joint_problem(x), "list")
+  }
+  old <- fit
+  old$params$problem <- attr(old, "problem")
+  attr(old, "problem") <- NULL
+  msg <- "'$params$problem' is the layout of an earlier version"
+  expect_error(.budget_grid(old, 3), msg, fixed = TRUE)
+  expect_error(summary(old), msg, fixed = TRUE)
 })
 
 ## The free-take routes kept a reporting problem with no targets, so the

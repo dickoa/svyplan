@@ -9,19 +9,18 @@
 \arguments{
 \item{x}{A \code{svyplan_overlap} object from \code{\link[=design_overlap]{design_overlap()}}.}
 
-\item{...}{Graphical parameters passed to \code{\link[=barplot]{barplot()}}, which override the
-defaults: \code{col = "grey40"}, \code{ylim = c(0, 1)}, and axis labels and a
-title naming the rotation.}
+\item{...}{Graphical parameters passed to \code{\link[=barplot]{barplot()}}. They replace the
+defaults, \code{col = "grey40"}, \code{ylim = c(0, 1)}, and axis labels and a
+title that name the rotation.}
 }
 \value{
 \code{x}, invisibly.
 }
 \description{
-Draw the overlap of a \code{\link[=design_overlap]{design_overlap()}} result as a bar per lag, the
-profile \code{\link[=print]{print()}} reports as a table. The axis names its basis, issued
-units for a rotation and respondents for a panel plan. The rotation chart
-the overlap comes from is drawn from the rotation, with
-\code{\link[=plot.svyplan_rotation]{plot.svyplan_rotation()}}.
+Draws the overlap of a \code{\link[=design_overlap]{design_overlap()}} result as one bar per lag, the
+profile that \code{\link[=print]{print()}} reports as a table. The axis label gives the
+basis, issued units for a rotation and respondents for a panel plan.
+\code{\link[=plot.svyplan_rotation]{plot.svyplan_rotation()}} draws the rotation chart of the overlap.
 }
 \examples{
 plot(design_overlap("1-1-0-0-1-1"))

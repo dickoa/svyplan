@@ -24,15 +24,15 @@
 \code{alpha} used to size the design, so a plan built at \code{alpha = 0.05} can
 be reported at any level.}
 
-\item{...}{Additional arguments are not supported and produce an error.}
+\item{...}{An unused argument is an error.}
 }
 \value{
 A one-row, two-column matrix with the lower and upper confidence
 limits, named for the percentiles they correspond to.
 }
 \description{
-Compute a confidence interval for the parameter a sizing or precision
-result was built around, at the planned sample size.
+Computes a confidence interval for the parameter of a sizing or
+precision result, at the planned sample size.
 }
 \details{
 For proportions, the interval type matches the \code{method} the result was
@@ -41,23 +41,22 @@ methods read a stored \code{df}. Beta applies it through effective-size scaling,
 while the other three substitute the corresponding t quantile. Only the Wald interval is
 symmetric about \code{p}, so for the other three the limits are not
 \code{p} plus or minus the reported \code{moe}. \verb{$moe} remains half the interval
-width, and \code{confint()} is the way to read where the interval actually
-sits. All four apply \code{deff}, \code{resp_rate}, and the finite population
+width, and \code{confint()} gives the limits. All four apply \code{deff}, \code{resp_rate}, and the finite population
 correction through the same effective size the sizing functions use.
 
 For means, ratios, changes and pooled estimates the interval is symmetric
-about the estimand, at the normal quantile or, when the result carries a
-\code{df}, the t quantile it was built with. A mean requires \code{mu} in the
-original call, since a size targeted on \code{moe} alone knows the spread but
-not the level. A ratio always has \code{r}, so it needs nothing extra.
+about the estimand, at the normal quantile or, when the result has a
+\code{df}, at the t quantile of the result. A mean requires \code{mu} in the
+original call, because a size computed from \code{var} and \code{moe} has no
+level. A ratio result always has \code{r}.
 
 A ratio interval is the first-order symmetric one, \code{r} plus or minus
-\code{q * se}. It is not a Fieller interval and does not correct the ratio
-estimator's bias.
+\code{q * se}. It is not a Fieller interval and does not correct the bias of
+the ratio estimator.
 
 Multi-indicator results (\code{n_multi()}, \code{prec_multi()}) and allocation
-results have no single parameter to bound, and error rather than
-returning an interval for an arbitrary component.
+results have no single parameter, and \code{confint()} is an error for
+them.
 }
 \examples{
 # confint on a proportion sample size
@@ -78,7 +77,7 @@ confint(prec)
 # The Korn-Graubard interval is asymmetric for a rare outcome
 confint(prec_prop(p = 0.02, n = 150, method = "beta"))
 
-# confint on a ratio, which always carries its center r
+# confint on a ratio, whose result always has its center r
 confint(n_ratio(r = 2, cv_num = 0.5, cv_den = 0.3,
                 component_cor = 0.4, cv = 0.05))
 

@@ -1,8 +1,8 @@
 #' Grid exploration for svyplan objects
 #'
-#' Evaluate a svyplan result at new parameter combinations.
-#' Returns a data frame with the varied parameters and resulting
-#' quantities, suitable for sensitivity analysis or plotting.
+#' Evaluates a svyplan result at new parameter combinations and returns a
+#' data frame with the varied parameters and the resulting quantities, for
+#' sensitivity analysis or plotting.
 #'
 #' @param object A svyplan object (`svyplan_n`, `svyplan_multi`,
 #'   `svyplan_alloc`, `svyplan_alloc_joint`, `svyplan_cluster`, `svyplan_twophase`,
@@ -14,9 +14,10 @@
 #'   Column names must be valid parameters for the object type (see
 #'   Details). Parameters not in `newdata` stay at their original
 #'   values from the object.
-#' @param ... Additional arguments are not supported and produce an error.
+#' @param ... An unused argument is an error.
 #' @param control For a [n_cluster()] result only, the whole-unit search
-#'   settings of each refit, as in [n_cluster()]. Defaults to the fit's own.
+#'   settings of each refit, as in [n_cluster()]. Defaults to the settings
+#'   of the fit.
 #'
 #' @return A data frame with `newdata` columns followed by result
 #'   columns. The result columns depend on the object type:
@@ -47,15 +48,15 @@
 #'     allocation reports `n`, `cost`, `objective_value` and `cv` when it has
 #'     an objective, `.max_ratio` (the largest achieved over target ratio),
 #'     `.n_fail`, `.within_budget` and `.feasible`. `.within_budget` is
-#'     `NA` when the assessment holds no budget. `.feasible` is `TRUE` when
+#'     `NA` when the assessment has no budget. `.feasible` is `TRUE` when
 #'     every target, bound and floor passes and the cost stays within the
 #'     budget. Given a list column `n`, the total is `total_n`.
 #'
 #'   When `newdata` sets a target, `cv`, `moe`, `rmoe` or `power`, the
-#'   achieved value is reported beside it as `.cv_achieved`, `.moe_achieved`,
+#'   achieved value is reported with it as `.cv_achieved`, `.moe_achieved`,
 #'   `.rmoe_achieved` or `.power_achieved`. It equals the target unless a
-#'   floor such as `min_cases` or `min_n_stratum` binds and carries the
-#'   precision past it. A result column that repeats an input set in
+#'   floor such as `min_cases` or `min_n_stratum` binds and gives a better
+#'   precision than the target. A result column that repeats an input set in
 #'   `newdata`, such as `n` or `take_2`, is not shown twice.
 #'
 #' @details
@@ -72,20 +73,20 @@
 #'   `eligibility_rate`, `eligible_per_unit`, `df`, `ratio`, `overlap`, `overlap_cor`, and `change` on
 #'   the mean scale only, since two proportions or two ratios determine it.
 #'   A ratio change also takes `cv_num`, `cv_den` and `component_cor`, one
-#'   value per row applied to both occasions, but not `r`, a pair that a
-#'   grid row cannot hold. Otherwise the occasion variances are held at the
-#'   values the result was built from, so vary the design rather than the
-#'   estimand. Sweeping `overlap` and `overlap_cor`
-#'   is what prices a rotation against a fresh sample each round.
+#'   value per row applied to both occasions, but not `r`, a pair that one
+#'   grid row cannot contain. Otherwise, the variances of the occasions are
+#'   those of the result, so the grid varies the design and not the
+#'   estimand. Varying `overlap` and `overlap_cor` compares a rotation with
+#'   a new sample at each round.
 #' - **`n_pooled`**: `moe`, `rmoe`, `cv`, `alpha`, `N`, `deff`, `resp_rate`,
 #'   `eligibility_rate`, `eligible_per_unit`, `df`, `mu` on the mean scale, `r`, `cv_num`,
 #'   `cv_den` and `component_cor` on the ratio scale. Where the overlap is
 #'   the same at every lag, also `overlap`. Where the correlation is, also
-#'   `overlap_cor`. Where both are, also `occasions`, a shaped profile being
-#'   a statement about a horizon that changing the horizon would contradict.
-#'   A shaped profile cannot be varied, a grid row having nowhere to hold a
-#'   vector. `cor_decay` can, being one number that replaces the
-#'   correlation profile, whatever the overlap's shape.
+#'   `overlap_cor`. Where both are, also `occasions`, because a shaped
+#'   profile is defined over a given horizon. A shaped profile cannot be
+#'   varied, since a grid row cannot contain a vector. `cor_decay` can be
+#'   varied, since it is one number that replaces the correlation profile,
+#'   for any shape of the overlap.
 #' - **`n_multi`**: `target_mult` (multiplier on all `cv`, `moe`, `rmoe`
 #'   targets), `deff`, `resp_rate`, `eligibility_rate`, `eligible_per_unit`,
 #'   `alpha`, `df`.
@@ -100,7 +101,7 @@
 #' - **`n_cluster`** (multi-indicator `indicators` table): `target_mult`,
 #'   `cost_mult`, `icc_mult`, `budget`, `resp_rate`, `eligibility_rate`,
 #'   `eligible_per_unit`, `fixed_cost`. `cost_mult` scales the stage costs
-#'   and leaves `fixed_cost` as it is, which its own column varies.
+#'   and does not change `fixed_cost`, which has a separate column.
 #' - **`power_prop`**: `p1`, `p2`, `n`, `power`, `alpha`, `N`, `deff`,
 #'   `alternative`, `overlap`, `overlap_cor`, `resp_rate`, `eligibility_rate`,
 #'   `eligible_per_unit` (excluding the solved-for parameter). Not supported
@@ -117,9 +118,9 @@
 #'   `fixed_cost`, `cost_mult` for both phases' variable costs,
 #'   `resp_rate`, `eligibility_rate`, `phase1_deff`, `min_n_stratum`,
 #'   `max_n_stratum`, `share`, `assurance`, and `screening_assurance`.
-#'   Use list columns to supply a vector of shares or bounds per scenario,
-#'   named by stratum or in frame order. Pass `NA_real_` to clear a fixed `n_phase1`, `assurance`, or
-#'   `screening_assurance` for a row. Observed classified counts, when present,
+#'   A list column gives a vector of shares or bounds per scenario, named by
+#'   stratum or in frame order. `NA_real_` clears a fixed `n_phase1`,
+#'   `assurance` or `screening_assurance` for a row. Observed classified counts, when present,
 #'   remain fixed, so `n_phase1` cannot be cleared on such a fit.
 #' - **`power_did`**: `effect`, `n`, `power`, `alpha`, `N`, `deff`,
 #'   `resp_rate`, `eligibility_rate`, `eligible_per_unit`, `alternative`,
@@ -143,14 +144,14 @@
 #'   `cv_den` and `component_cor` on the ratio scale. Where the
 #'   overlap is the same at every lag, also `overlap`. Where the correlation
 #'   is, also `overlap_cor`. Where both are, also `occasions`. `cor_decay`
-#'   whatever the overlap's shape, since it replaces the correlation
+#'   for any shape of the overlap, since it replaces the correlation
 #'   profile.
 #' - **`prec_alloc`**: `n`, `alpha`, `deff`, `resp_rate`,
 #'   `eligibility_rate`, `eligible_per_unit`, `df`. A number in `n` rescales
 #'   the stratum sizes to that total and keeps their shares. A list column `n`
 #'   gives each row its own stratum sizes, one per row of the frame, to
-#'   compare allocations. Takes held by the assessment after a whole-design
-#'   search also apply to each scenario.
+#'   compare allocations. Takes stored in the assessment after a
+#'   whole-design search also apply to each scenario.
 #' - **`prec_alloc_joint`**: fixed-design robustness sweeps over `alpha`,
 #'   `deff`, `resp_rate`, `eligibility_rate`, `df`, `var_mult`, `cost_mult`,
 #'   plus `icc_mult` (for multistage and PSU register fits) and `n` and
@@ -176,12 +177,11 @@
 #'
 #' A fixed-budget objective fit varies `budget`, tracing the
 #' cost-versus-objective frontier. A fixed-take multistage fit varies the
-#' takes (`take_2`, ..., `take_S`), tracing what the fieldwork decision
-#' costs. A scalar take applies to every stratum, so the per-stratum takes the
-#' fit was built from are replaced rather than scaled. Sweep them
-#' asymmetrically by editing `frame` and calling [n_alloc_joint()] per point. Both
-#' controls may appear together on a budget-objective fit, one row per
-#' combination.
+#' takes (`take_2`, ..., `take_S`), tracing the cost of the take. A scalar
+#' take applies to every stratum, so the takes by stratum of the fit are
+#' replaced, not scaled. Different takes by stratum require one call to
+#' [n_alloc_joint()] per point, with an edited `frame`. Both controls can
+#' appear together on a budget-objective fit, one row per combination.
 #'
 #' `target_mult` alone scales every target. With `target_constraint`, a
 #' row that names a target id from `fit$constraints$constraint` scales that
@@ -193,7 +193,7 @@
 #' The result reports the continuous `n` and `cost`, the operational `n_int`
 #' and `cost_int`, `.status` and `.feasible`. A multistage fit adds the PSU counts
 #' `n_1` and `n_1_int`, and budget mode adds `objective_value`, its
-#' equivalent `cv`, the field design's `objective_value_int`, and
+#' equivalent `cv`, `objective_value_int` of the field design, and
 #' `.binding`, whether the budget binds. Under `objective_rule = "worst"`, `cv` is the largest
 #' component CV when every priority is 1, and otherwise the largest
 #' `sqrt(priority)` times a component CV. A fit with `min_n_domain` keeps
@@ -207,30 +207,30 @@
 #'
 #' A certainty-aware fit ([n_alloc_joint()] with `psu`) varies `take_2` too,
 #' and splits the PSU count `n_1_int` into `n_psu_certain` and `n_psu_draw`.
-#' This is how the take is priced. It also sets the certainty threshold, so
-#' a larger take leaves fewer certainty PSUs and costs more sample, and the
-#' resulting cost curve has a minimum
-#' worth finding rather than assuming. Such a fit also varies
-#' `certainty_cutoff`, one value per row applied to every stratum, to price
-#' a relaxed certainty rule the same way, and `n_psu_per_zone`, with `NA` for
+#' The take also sets the certainty threshold, so a larger take gives fewer
+#' certainty PSUs and a larger sample, and the cost curve has a minimum,
+#' which the grid locates. Such a fit also varies `certainty_cutoff`, one
+#' value per row applied to every stratum, to compare a relaxed certainty
+#' rule in the same way, and `n_psu_per_zone`, with `NA` for
 #' no zones, to compare zone settings. A grid that varies `n_psu_per_zone`,
 #' or a fit with zones, adds `n_zone`. A register fit sized to an
 #' `objective` within a `budget` varies `budget` as well.
 #'
 #' On a register grid, in budget mode
-#' `objective_value` and `cv` are those of the field design. A row the node
-#' limit stopped with a worse plan than a lower budget's, or with none,
-#' takes that plan, which fits its budget, so the objective never worsens
-#' as the budget grows. Its status reads `"limit"`.
+#' `objective_value` and `cv` are those of the field design. A row stopped
+#' by the node limit with a worse plan than at a lower budget, or with no
+#' plan, receives the plan of the lower budget, which fits its budget, so
+#' the objective never worsens as the budget grows. Its status is
+#' `"limit"`.
 #'
 #' A cluster grid from [n_cluster()] adds `.status` and `.nodes`, the
-#' status and node count of each row's whole-unit search. A row whose
-#' search stopped before finding a design reads `"unknown"`, with its
-#' sizes missing.
+#' status and node count of the whole-unit search of each row. A row whose
+#' search stopped before finding a design has status `"unknown"` and
+#' missing sizes.
 #'
-#' If evaluation fails for a particular row (e.g. invalid parameter
-#' combinations), that row's result columns are `NA` and a warning is
-#' issued.
+#' When the evaluation fails for a row, for example on an invalid
+#' combination of parameters, the result columns of that row are `NA`, with
+#' a warning.
 #'
 #' @examples
 #' # Sensitivity of sample size to deff and response rate
@@ -240,7 +240,7 @@
 #'   resp_rate = c(0.7, 0.8, 0.9)
 #' ))
 #'
-#' # A floor of 400 expected cases holds n at 1334 for any cv target above
+#' # A floor of 400 expected cases keeps n at 1334 for any cv target above
 #' # 0.042, so the achieved cv stays at 0.042 there
 #' rare <- n_prop(p = 0.3, cv = 0.05, min_cases = 400)
 #' predict(rare, data.frame(cv = c(0.03, 0.05, 0.08)))
@@ -265,8 +265,8 @@
 #'                 unit_relvar = (1 - 0.3) / 0.3)
 #' predict(cl, data.frame(icc = c(0.01, 0.03, 0.05, 0.10, 0.15)))
 #'
-#' # Indicator names repeated across domains: each domain is sized on its
-#' # own, and the identity row target_mult = 1 returns the fitted n
+#' # Indicator names repeated across domains: each domain is sized
+#' # separately, and the identity row target_mult = 1 returns the fitted n
 #' dtab <- data.frame(region = rep(c("N", "S"), each = 2),
 #'                    name = rep(c("y1", "y2"), 2),
 #'                    p = c(0.3, 0.5, 0.35, 0.45), cv = 0.1)
@@ -303,7 +303,7 @@
 #'                   overlap_cor = 0.6)
 #' predict(ch, expand.grid(n = c(800, 1200), overlap_cor = c(0.4, 0.7)))
 #'
-#' # Two-stage joint allocation: what does the per-PSU take cost?
+#' # Two-stage joint allocation: the cost of the per-PSU take
 #' cluster_frame <- data.frame(
 #'   stratum = c("Urban", "Rural"),
 #'   N       = c(60000, 40000),
@@ -1080,7 +1080,7 @@ predict.svyplan_cluster <- function(object, newdata, ..., control = NULL) {
         N = row_N,
         control = control
       ),
-      svyplan_plan_unknown = function(e) NULL
+      svyplan_error_search_limit = function(e) NULL
     )
     if (is.null(res)) {
       return(.predict_cluster_unknown(
@@ -2330,7 +2330,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
         fpc = p$fpc %||% "auto",
         control = control
       ),
-      svyplan_plan_unknown = function(e) NULL
+      svyplan_error_search_limit = function(e) NULL
     )
     if (is.null(res)) {
       return(.predict_cluster_unknown(
@@ -2408,7 +2408,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
       any(c("take_2_min", "take_2_max") %in% names(newdata))
   ) {
     stop(
-      "newdata cannot set 'take_2' beside 'take_2_min' or 'take_2_max': a fixed take leaves no bounds to search. Vary one or the other",
+      "newdata cannot set 'take_2' with 'take_2_min' or 'take_2_max': a fixed take has no bounds to search. Vary one or the other",
       call. = FALSE
     )
   }
@@ -2417,7 +2417,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
   if (named) {
     if (!"target_mult" %in% varied) {
       stop(
-        "newdata 'target_constraint' needs a 'target_mult' column to scale the target it names",
+        "newdata 'target_constraint' requires a 'target_mult' column to scale the target it names",
         call. = FALSE
       )
     }
@@ -2730,7 +2730,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
 #' @keywords internal
 #' @noRd
 .plan_error_status <- function(e) {
-  unknown <- inherits(e, "svyplan_plan_unknown") ||
+  unknown <- inherits(e, "svyplan_error_search_limit") ||
     grepl("^internal error|failed certification", conditionMessage(e))
   if (unknown) "unknown" else "infeasible"
 }
@@ -2851,7 +2851,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
   for (m in c("cv", "moe", "rmoe")) {
     if (m %in% names(row) && !is.na(row[[m]])) return(m)
   }
-  stop("internal error: a stored target row holds no metric", call. = FALSE)
+  stop("internal error: a stored target row has no metric", call. = FALSE)
 }
 
 #' One grid row, or its all-NA counterpart when the solve failed

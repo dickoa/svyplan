@@ -65,7 +65,7 @@
     population <- rep_len(N, length(distinct))[j]
     stop(
       sprintf(
-        "finite population overlap is infeasible: the two responding samples require %.10g distinct units but the population in scope ('N', times 'eligibility_rate' when given) is %.10g; increase 'overlap', reduce 'n', or relax the sizing target",
+        "finite population overlap is infeasible: the two responding samples require %.10g distinct units but the population in scope ('N', times 'eligibility_rate' and 'eligible_per_unit' when given) is %.10g; increase 'overlap', reduce 'n', or relax the sizing target",
         counts,
         population
       ),
@@ -110,7 +110,7 @@
 #'
 #' The smallest small size, then the smallest partner that meets the target
 #' within the frame. The partner search starts at the partner's own size
-#' rounded up, so the pair keeps the requested ratio and only rounds. It
+#' rounded up, so rounding can change the requested ratio. It
 #' goes below that size only when `fits` refuses it. `fits` stops on a pair
 #' the frame refuses, and `N` caps each occasion, which can hold the small
 #' size below its ceiling. When no small size from the ceiling up gives a
@@ -234,21 +234,21 @@
   if (past_range) {
     stop(structure(
       list(
-        message = "the target needs a whole size above 2^53 (about 9.0e15), where whole counts stop being exact. Relax the target",
+        message = "the target requires a whole size above 2^53 (about 9.0e15), where whole counts stop being exact. Relax the target",
         call = NULL
       ),
-      class = c("svyplan_count_range", "error", "condition")
+      class = c("svyplan_error_count_range", "error", "condition")
     ))
   }
   stop(
     sprintf(
-      "no whole pair of sizes within the frame reaches the target, which needs n = %s%s before rounding%s",
+      "no whole pair of sizes within the frame reaches the target, which requires n = %s%s before rounding%s",
       paste(format(signif(n, 7)), collapse = " and "),
       unit,
       if (is.null(refusal)) {
         ""
       } else {
-        paste0(". The frame refuses the larger pairs: ", refusal)
+        paste0(". The larger pairs exceed the frame: ", refusal)
       }
     ),
     call. = FALSE
@@ -274,7 +274,7 @@
   }
   tryCatch(check(whole), error = function(e) {
     e$message <- sprintf(
-      "the target needs n = %s%s, which the frame holds only before rounding up. At the whole size %s, %s",
+      "the target requires n = %s%s, which the frame contains only before rounding up. At the whole size %s, %s",
       paste(format(signif(n, 7)), collapse = " and "),
       unit,
       paste(whole, collapse = " and "),
@@ -318,7 +318,7 @@
 #' @keywords internal
 #' @noRd
 .check_overlap_N <- function(overlap, N_pair) {
-  if (overlap > 0 && !isTRUE(all.equal(N_pair[1], N_pair[2]))) {
+  if (overlap > 0 && N_pair[[1L]] != N_pair[[2L]]) {
     stop(
       paste(
         "overlapping samples are drawn from one population, so 'N' must",
@@ -328,6 +328,15 @@
     )
   }
   invisible(NULL)
+}
+
+#' Full-panel change variance without subtracting nearly equal variances
+#' @keywords internal
+#' @noRd
+.panel_change_var <- function(v1, v2, rho) {
+  s1 <- sqrt(v1)
+  s2 <- sqrt(v2)
+  (s1 - s2)^2 + 2 * (1 - rho) * s1 * s2
 }
 
 #' Design variance of a difference between two overlapping occasion means
@@ -348,10 +357,14 @@
   if (length(n_eff) == 1L) {
     n_eff <- c(n_eff, n_eff)
   }
+  if (overlap == 1 && n_eff[1] == n_eff[2]) {
+    v <- .panel_change_var(var_pair[1], var_pair[2], overlap_cor)
+    return(deff * v * .fpc_factor(n_eff[1], N_pair[1]) / n_eff[1])
+  }
   if (overlap_draw == "independent" && overlap > 0) {
     f <- .overlap_pop_factors(overlap, n_eff[1L] / n_eff[2L], overlap_draw)
     pop <- if (is.infinite(N_pair[1L])) 0 else 1 / N_pair[1L]
-    cross <- overlap_cor * sqrt(var_pair[1] * var_pair[2])
+    cross <- overlap_cor * sqrt(var_pair[1]) * sqrt(var_pair[2])
     V <- sum(var_pair * (1 / n_eff - f$marginal * pop)) -
       2 * cross * (overlap / n_eff[2L] - f$cross * pop)
     return(deff * V)
@@ -361,7 +374,7 @@
   fpc2 <- .fpc_factor(n_eff[2], N_pair[2])
   V <- var_pair[1] * fpc1 / n_eff[1] + var_pair[2] * fpc2 / n_eff[2]
   if (overlap > 0) {
-    cross <- overlap_cor * sqrt(var_pair[1] * var_pair[2])
+    cross <- overlap_cor * sqrt(var_pair[1]) * sqrt(var_pair[2])
     V <- V -
       2 * overlap * cross / n_eff[2] +
       if (is.infinite(N_pair[1])) 0 else 2 * cross / N_pair[1]
@@ -477,7 +490,7 @@
 .ratio_occasions <- function(r, cv_num, cv_den, component_cor, k, sizing) {
   if (is.null(cv_num) || is.null(cv_den) || is.null(component_cor)) {
     stop(
-      "a ratio needs 'r', 'cv_num', 'cv_den', and 'component_cor'",
+      "a ratio requires 'r', 'cv_num', 'cv_den', and 'component_cor'",
       call. = FALSE
     )
   }
@@ -572,7 +585,7 @@
       !(is.null(cv_num) && is.null(cv_den) && is.null(component_cor))
   ) {
     stop(
-      "'cv_num', 'cv_den' and 'component_cor' describe a ratio and need 'r'",
+      "'cv_num', 'cv_den' and 'component_cor' describe a ratio and require 'r'",
       call. = FALSE
     )
   }
@@ -741,18 +754,13 @@
   )
 }
 
-#' Refuse to size a change no sample size can measure
-#'
-#' `A` is the per-unit variance of the difference before any finite
-#' population term, and `scale` the sum of the two variances it is built
-#' from. At full overlap and correlation the difference has no variance at
-#' any size, so a target precision or power identifies no size.
+#' Check the variance of a change before sizing
 #' @keywords internal
 #' @noRd
-.check_change_variance <- function(A, scale) {
-  if (A <= sqrt(.Machine$double.eps) * scale) {
+.check_change_variance <- function(A) {
+  if (A <= 0) {
     stop(
-      "the change carries no sampling variance at any size (overlap and overlap_cor leave nothing to sample); reduce either, or size the occasions unequally",
+      "the change has no sampling variance at any size (overlap and overlap_cor remove it); reduce either, or size the occasions unequally",
       call. = FALSE
     )
   }
@@ -776,15 +784,20 @@
   overlap_cor,
   overlap_draw
 ) {
-  cross <- if (overlap > 0) overlap_cor * sqrt(var_pair[1] * var_pair[2]) else 0
-  f <- .overlap_pop_factors(overlap, ratio, overlap_draw)
-  A <- var_pair[1] / ratio + var_pair[2] - 2 * overlap * cross
-  B <- -f$marginal[1] *
-    var_pair[1] /
-    N_pair[1] -
-    f$marginal[2] * var_pair[2] / N_pair[2] +
-    if (is.infinite(N_pair[1])) 0 else 2 * f$cross * cross / N_pair[1]
-  .check_change_variance(A, sum(var_pair))
+  if (overlap == 1 && ratio == 1) {
+    A <- .panel_change_var(var_pair[1], var_pair[2], overlap_cor)
+    B <- -A / N_pair[1]
+  } else {
+    cross <- if (overlap > 0) {
+      overlap_cor * sqrt(var_pair[1]) * sqrt(var_pair[2])
+    } else {
+      0
+    }
+    f <- .overlap_pop_factors(overlap, ratio, overlap_draw)
+    A <- var_pair[1] / ratio + var_pair[2] - 2 * overlap * cross
+    B <- -sum(f$marginal * var_pair / N_pair) + 2 * f$cross * cross / N_pair[1]
+  }
+  .check_change_variance(A)
   n2_net <- A / (target_se^2 / deff - B)
   n2 <- n2_net / resp_rate
   if (ratio == 1) n2 else c(ratio * n2, n2)
@@ -1104,7 +1117,7 @@
   # Interviews per cohort, not calendar span. Incomplete inside the horizon,
   # where the diagnostic is dropped.
   if (!is.null(rotation)) {
-    # The object knows its interviews whatever the horizon.
+    # A rotation gives its interview count at any horizon.
     complete <- TRUE
     interviews <- sum(as.double(.overlap_rotation(rotation)) > 0)
   } else {
@@ -1127,7 +1140,11 @@
   stop(
     paste0(
       msg,
-      ". Reduce the sampling fraction, shorten the horizon, or supply an overlap and correlation that hold together across lags"
+      if (is.infinite(N)) {
+        ". Shorten the horizon, or give an overlap and a correlation that are consistent across lags"
+      } else {
+        ". Reduce the sampling fraction, shorten the horizon, or give an overlap and a correlation that are consistent across lags"
+      }
     ),
     call. = FALSE
   )

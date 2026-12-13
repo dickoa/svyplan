@@ -29,177 +29,156 @@ prec_mean(var = NULL, ...)
 \method{prec_mean}{svyplan_n}(var, ...)
 }
 \arguments{
-\item{var}{For the default method: population variance \eqn{S^2}.
-For \code{svyplan_n} objects: a sample size result from \code{\link[=n_mean]{n_mean()}}.}
+\item{var}{For the default method, the population variance \eqn{S^2}.
+Give exactly one of \code{var} and \code{sd}. For a \code{svyplan_n} object, a sample
+size result from \code{\link[=n_mean]{n_mean()}}, whose inputs are reused.}
 
-\item{...}{Additional arguments passed to methods. Unused arguments are rejected.}
+\item{...}{For a \code{svyplan_n} object, arguments of the default method that
+replace the stored values. An unused argument is an error.}
 
-\item{n}{Sample size, measured as gross units drawn and bounded by a
-finite \code{N}.}
+\item{n}{Sample size in sampled units, gross of response and
+eligibility. With a finite \code{N}, \code{n} must not exceed \code{N}.}
 
-\item{sd}{Population standard deviation, an alternative spelling of
-\code{var}. Supply exactly one of \code{var} or \code{sd}. Stratum frames and
-published survey reports usually quote standard deviations.}
+\item{sd}{Population standard deviation, an alternative to \code{var}.}
 
-\item{mu}{Population mean. Required for the CV component. It may be zero,
-and \code{cv} and \code{rmoe} are then \code{NA}.}
+\item{mu}{Population mean, used for \code{cv} and \code{rmoe}. It can be zero, and
+\code{cv} and \code{rmoe} are then \code{NA}.}
 
-\item{cv}{Target relative standard error, supplied instead of \code{mu} to solve
-for the smallest mean the design measures that precisely. Supply at most
-one of \code{mu}, \code{cv} or \code{rmoe}. Omitting all three leaves \code{cv} undefined.}
+\item{cv}{Target coefficient of variation, given instead of \code{mu} to solve
+for the smallest mean estimated with that coefficient of variation.
+Give at most one of \code{mu}, \code{cv} and \code{rmoe}.}
 
-\item{rmoe}{Target margin of error relative to the mean, supplied instead
-of \code{mu} to solve for the smallest mean whose interval is that narrow
-relative to it, \code{mu = moe / rmoe}. Supply at most one of \code{mu}, \code{cv} or
-\code{rmoe}.}
+\item{rmoe}{Target margin of error relative to the mean, \code{moe / abs(mu)},
+given instead of \code{mu} to solve for the smallest mean estimated with
+that relative margin. Give at most one of \code{mu}, \code{cv} and \code{rmoe}.}
 
 \item{alpha}{Significance level, default 0.05.}
 
-\item{N}{Population size. \code{Inf} (default) means no finite population
-correction.}
+\item{N}{Population size, in sampled units. \code{Inf} (default) applies no
+finite population correction.}
 
-\item{deff}{Design effect multiplier (> 0). Values < 1 are valid for
-efficient designs (e.g., stratified sampling with Neyman allocation).
-A published DEFT is squared first. See \code{\link[=varcomp]{varcomp()}} for that and for
-removing the published survey's weighting loss.}
+\item{deff}{Design effect, a positive number. A value below 1 is valid,
+for example for a stratified design with Neyman allocation. A
+published DEFT is squared first. \code{\link[=varcomp]{varcomp()}} converts a published
+DEFT and removes the weighting loss of the published survey.}
 
 \item{resp_rate}{Expected response rate among eligible units, in (0, 1].
-Default 1 (no adjustment). The net sample is
-\code{n * resp_rate * eligibility_rate * eligible_per_unit}. See the
-nonresponse section of \link{svyplan-package} for what the rate counts.}
+Default 1. See the nonresponse section of \link{svyplan-package} for what
+the rate counts.}
 
-\item{eligibility_rate}{Share of issued units in scope, such as dwellings
-found occupied, in (0, 1]. Default 1. With a finite \code{N}, the population
-in scope is \code{N * eligibility_rate}. See the nonresponse section of
-\link{svyplan-package}.}
+\item{eligibility_rate}{Proportion of issued units in scope, such as
+dwellings found occupied, in (0, 1]. Default 1. See the nonresponse
+section of \link{svyplan-package}.}
 
-\item{eligible_per_unit}{Eligible units per sampled unit, a positive
-number, default 1, such as women aged 15 to 49 per household, and it can
-exceed 1. \code{n} and \code{N} stay in sampled units, while the precision is
-computed on the eligible respondents out of
-\code{N * eligibility_rate * eligible_per_unit} eligible units. Above 1, \code{deff}
-must carry the correlation among the eligible units of one sampled unit.
-See the section on eligible units in \code{\link[=n_prop]{n_prop()}}.}
+\item{eligible_per_unit}{Average number of eligible units per sampled
+unit, such as women aged 15 to 49 per household, a positive number that
+can exceed 1. Default 1. \code{n} and \code{N} stay in sampled units. Above 1,
+\code{deff} must include the correlation among the eligible units of one
+sampled unit. See the section on eligible units in \code{\link[=n_prop]{n_prop()}}.}
 
-\item{df}{Degrees of freedom of the variance estimator the planned design
-will have, typically sampled PSUs minus strata, and available from
-\code{\link[=design_df]{design_df()}}. It switches the interval quantile from normal to t.
-\code{NULL} (default) applies no adjustment. See \code{\link[=n_prop]{n_prop()}} for the full
-account.}
+\item{df}{Degrees of freedom of the variance estimator of the planned
+design, typically sampled PSUs minus strata, as \code{\link[=design_df]{design_df()}} returns
+them for a plan. A finite \code{df} replaces the normal quantile by the t
+quantile, which widens the interval. \code{NULL} (default) treats the
+variance as known.}
 
 \item{plan}{Optional \code{\link[=svyplan]{svyplan()}} object providing design defaults.}
 }
 \value{
 A \code{svyplan_prec} object with \code{type = "mean"}:
 \describe{
-\item{\code{se}}{Standard error of the planned estimate, computed on the
-net sample \code{n * resp_rate * eligibility_rate * eligible_per_unit}.}
-\item{\code{moe}}{Margin of error, \code{q * se}, with \code{q} defined in Details. The
-interval is symmetric, so the limits are \code{mu - moe} and
-\code{mu + moe}.}
-\item{\code{cv}}{Relative standard error, \code{se / abs(mu)}. \code{NA} when \code{mu} is
-not supplied or is zero, since a relative standard error needs a
-mean to be relative to.}
-\item{\code{rmoe}}{Margin of error relative to the mean, \code{moe / abs(mu)}.
-\code{NA} exactly when \code{cv} is.}
-\item{\code{solved}}{\code{"mu"} when the mean was solved for, and absent
-otherwise. The solved value is in \code{params$mu}, and an \code{rmoe} target
-is kept in \code{params$rmoe}.}
-\item{\code{params}}{The validated inputs (\code{var}, \code{n}, \code{alpha}, \code{N},
-\code{deff}, \code{resp_rate}, \code{eligibility_rate} and \code{eligible_per_unit} when not 1, \code{df}, and \code{mu} when given or solved for). Dispersion
-is always stored as \code{var}, including when you supplied \code{sd}.
-\code{\link[=predict]{predict()}}, \code{\link[=confint]{confint()}} and the \code{\link[=n_mean]{n_mean()}} round trip read the
-design back from here.}
+\item{\code{se}}{Standard error of the estimated mean.}
+\item{\code{moe}}{Margin of error, \code{q * se}, with \code{q} defined in Details.
+The interval is symmetric, with limits \code{mu - moe} and \code{mu + moe}.}
+\item{\code{cv}}{Coefficient of variation, \code{se / abs(mu)}. \code{NA} when \code{mu}
+is not given or is zero.}
+\item{\code{rmoe}}{Margin of error relative to the mean, \code{moe / abs(mu)},
+\code{NA} when \code{cv} is.}
+\item{\code{solved}}{\code{"mu"} when the mean was solved for, absent otherwise.
+The solved value is in \code{params$mu}, and an \code{rmoe} target in
+\code{params$rmoe}.}
+\item{\code{params}}{The validated inputs, including \code{mu} when given or
+solved for, and \code{eligibility_rate} and \code{eligible_per_unit} when they
+differ from 1. The dispersion is stored as \code{var}, also when \code{sd} was
+given. \code{\link[=predict]{predict()}}, \code{\link[=confint]{confint()}} and \code{\link[=n_mean]{n_mean()}} read the design from
+\code{params}.}
 }
 
-Nothing here is rounded: \code{n} is taken as given, so passing a
-continuous \code{n} back from \code{\link[=n_mean]{n_mean()}} reproduces its \code{se}, \code{moe}, \code{cv}
-and \code{rmoe} exactly.
-The print shows \code{n} as evaluated, and for a fit it says that \code{n} is
-the continuous optimum. For a fit \code{res}, the whole sample to field is
-\code{ceiling(res$n)}, and \code{prec_mean(res, n = ceiling(res$n))} gives its
-precision.
+No value is rounded, so the continuous \code{n} of an \code{\link[=n_mean]{n_mean()}} result
+reproduces its \code{se}, \code{moe}, \code{cv} and \code{rmoe}. For a result \code{res} of
+\code{\link[=n_mean]{n_mean()}}, \code{prec_mean(res, n = ceiling(res$n))} gives the precision of
+the whole sample to field.
 }
 \description{
-Compute the sampling error (SE, margin of error, CV) for estimating a
-population mean given a sample size. This is the inverse of \code{\link[=n_mean]{n_mean()}}.
+Computes the standard error, margin of error and coefficient of
+variation of an estimated population mean for a given sample size.
+\code{\link[=n_mean]{n_mean()}} computes the sample size for a precision target.
 }
 \details{
-Computes the standard error for the given sample size and design
-parameters, then derives the margin of error and coefficient of
-variation. The effective sample size is
-\code{n * resp_rate * eligibility_rate * eligible_per_unit / deff}, with
-optional finite population correction.
-The quantile \code{q} is \code{qnorm(1 - alpha / 2)} by default and
-\code{qt(1 - alpha / 2, df)} when \code{df} is supplied.
+Let \eqn{n_\mathrm{net}}{n_net} be the net size
+\code{n * resp_rate * eligibility_rate * eligible_per_unit} and
+\eqn{N_\mathrm{elig}}{N_elig} the eligible population
+\code{N * eligibility_rate * eligible_per_unit}. The standard error is
 
-Supplying \code{cv} in place of \code{mu} solves the same equation in the remaining
-direction, returning the smallest mean the design measures that precisely.
-The standard error of a mean does not involve the mean, so this is a
-division rather than a search, and only the magnitude is recoverable: \code{cv}
-is defined against \code{abs(mu)}, and the positive root is returned. See
-\code{\link[=prec_prop]{prec_prop()}} for the proportion case, where the same reading answers which
-estimates a fielded design can carry.
-\subsection{Round-trip with n_mean}{
+\deqn{se = \sqrt{\frac{deff\,S^2}{n_\mathrm{net}}\Big(1 - \frac{n_\mathrm{net}}{N_\mathrm{elig}}\Big)},}{se = sqrt(deff S^2 / n_net * (1 - n_net / N_elig)),}
 
-\code{prec_mean()} is the inverse of \code{\link[=n_mean]{n_mean()}}: if you compute
-\code{res <- n_mean(var = 100, moe = 2)} and then call \code{prec_mean(res)},
-you will recover \code{moe = 2}. You can also pass an \code{svyplan_n} object
-directly: \code{prec_mean(res)}.
-}
+and the margin of error is \code{q * se}, with \code{q} the quantile
+\code{qnorm(1 - alpha / 2)}, or \code{qt(1 - alpha / 2, df)} with \code{df}. \code{df}
+changes the margin of error, not the standard error or the coefficient
+of variation.
 
+With \code{cv} or \code{rmoe} in place of \code{mu}, the function returns the smallest
+absolute mean that the design estimates with that precision,
+\code{se / cv} or \code{moe / rmoe}. The standard error of a mean does not depend
+on the mean, so only its magnitude is determined, and the positive value
+is returned. At a census, \eqn{n_\mathrm{net} = N_\mathrm{elig}}{n_net = N_elig},
+the standard error is zero and \code{mu} is required. \code{\link[=prec_prop]{prec_prop()}} solves
+the same question for a proportion.
 \subsection{Precision of a total}{
 
-A separate \code{prec_total()} is not needed. The precision of the
-estimated total \eqn{\hat{Y} = N \bar{y}}{Yhat = N ybar} is a rescaling of the
-mean precision:
-\itemize{
-\item \eqn{SE(\hat{Y}) = N \times SE(\bar{y})}{SE(Yhat) = N * SE(ybar)}
-\item \eqn{MOE(\hat{Y}) = N \times MOE(\bar{y})}{MOE(Yhat) = N * MOE(ybar)}
-\item \eqn{CV(\hat{Y}) = CV(\bar{y})}{CV(Yhat) = CV(ybar)}
-}
-
-Call \code{prec_mean()} and multiply \verb{$se} and \verb{$moe} by \eqn{N} for
-the total. The \verb{$cv} component is identical.
-See Examples below.
+The total \eqn{\hat Y = N \bar y}{Yhat = N ybar} has
+\eqn{SE(\hat Y) = N \times SE(\bar y)}{SE(Yhat) = N * SE(ybar)} and
+\eqn{MOE(\hat Y) = N \times MOE(\bar y)}{MOE(Yhat) = N * MOE(ybar)}, and
+the same coefficient of variation as the mean. Multiply \code{se} and \code{moe}
+of the result by \eqn{N} for the total.
 }
 }
 \examples{
-# Precision with n = 400
-prec_mean(var = 100, n = 400, mu = 50)
+# Precision of a mean of 50 from 400 units
+res <- prec_mean(var = 100, n = 400, mu = 50)
+res
+res$moe
 
-# Without mu (CV will be NA)
+# Without mu, cv and rmoe are NA
 prec_mean(var = 100, n = 400)
 
-# Smallest mean 400 units can report at a 5 percent CV
+# Smallest mean that 400 units estimate with a 5 percent cv
 prec_mean(var = 100, n = 400, cv = 0.05)$params$mu
 
-# Smallest mean 400 units can report within 10 percent of itself
+# Smallest mean that 400 units estimate within 10 percent of itself
 prec_mean(var = 100, n = 400, rmoe = 0.10)$params$mu
 
-# Round-trip from n_mean, then the whole sample to field
-res <- n_mean(var = 100, moe = 2)
-prec_mean(res)
-prec_mean(res, n = ceiling(res$n))
+# Round trip from n_mean(), then the whole sample to field
+fit <- n_mean(var = 100, moe = 2)
+prec_mean(fit)
+prec_mean(fit, n = ceiling(fit$n))
 
-## Precision of a total
-# Precision of a mean, then scale to total
+# Precision of a total over N = 10000 units
 N <- 10000
 p <- prec_mean(var = 2500, n = 400, mu = 300, N = N)
-p$moe * N   # MOE for the estimated total
-p$se * N    # SE for the estimated total
-p$cv        # CV is the same for mean and total
-
+p$moe * N
+p$se * N
+p$cv
 
 # The same households measured on about 2.6 women each
 prec_mean(var = 16, n = 400, deff = 1.8, resp_rate = 0.9,
           eligible_per_unit = 2.6)
 }
 \seealso{
-\code{\link[=n_mean]{n_mean()}} for the inverse (compute n from a precision target),
-\code{\link[=prec_prop]{prec_prop()}} for proportions, \code{\link[=prec_multi]{prec_multi()}} for several indicators
-or for one indicator in several domains, \code{\link[=prec_alloc]{prec_alloc()}} for a
-stratified allocation as a whole and by domain.
+\code{\link[=n_mean]{n_mean()}} for the sample size for a target, \code{\link[=prec_prop]{prec_prop()}} for
+a proportion, \code{\link[=prec_multi]{prec_multi()}} for several indicators or for one
+indicator in several domains, \code{\link[=prec_alloc]{prec_alloc()}} for a stratified
+allocation as a whole and by domain.
 
 Other sample size and precision functions:
 \code{\link[=n_mean]{n_mean()}},

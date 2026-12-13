@@ -38,7 +38,7 @@ test_that("two censuses of one population measure the change exactly", {
   expect_equal(prec_change(var = 100, n = 5000, N = 5000)$se, 0)
 })
 
-test_that("the overlap covariance carries a single 1/N", {
+test_that("the overlap covariance has a single 1/N", {
   # The marginal terms take their own fpc; the covariance enters the
   # population once, which is what makes the census cancellation exact.
   n <- 400
@@ -211,7 +211,7 @@ test_that("prec_change se reproduces the power_prop power", {
   }
 })
 
-## P6. Rejected inputs
+## P6. Inputs that are an error
 
 test_that("prec_change requires exactly one dispersion scale", {
   expect_error(prec_change(n = 500), "exactly one of 'var'")
@@ -221,7 +221,7 @@ test_that("prec_change requires exactly one dispersion scale", {
   )
 })
 
-test_that("change is refused on the proportion scale", {
+test_that("change on the proportion scale is an error", {
   expect_error(
     prec_change(p = c(0.3, 0.36), change = 0.06, n = 500),
     "do not supply it"
@@ -256,7 +256,7 @@ test_that("n is one size or one per occasion", {
   expect_error(prec_change(var = 100, n = -5), "must be positive")
 })
 
-test_that("prec_change rejects unused arguments", {
+test_that("an unused argument to prec_change is an error", {
   expect_error(prec_change(var = 100, n = 500, nope = 1), "unused argument")
 })
 
@@ -279,14 +279,14 @@ test_that("params keep the pair and the scale they were built from", {
   expect_equal(res_mean$params$var, c(100, 100))
 })
 
-test_that("confint centres the interval on the change", {
+test_that("confint centers the interval on the change", {
   res <- prec_change(p = c(0.3, 0.36), n = 2000)
   ci <- confint(res)
   expect_equal(unname(ci[1L]), 0.06 - res$moe, tolerance = 1e-12)
   expect_equal(unname(ci[2L]), 0.06 + res$moe, tolerance = 1e-12)
 })
 
-test_that("confint needs a change to centre on", {
+test_that("confint requires a change to center on", {
   expect_error(
     confint(prec_change(var = 100, n = 500)),
     "required to compute a confidence interval for a change"

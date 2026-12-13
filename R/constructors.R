@@ -234,7 +234,38 @@
   if (!is.null(objective_value)) {
     out$objective_value <- objective_value
   }
-  structure(out, class = c("svyplan_alloc_joint", "svyplan_alloc", "list"))
+  .with_joint_problem(
+    structure(out, class = c("svyplan_alloc_joint", "svyplan_alloc", "list"))
+  )
+}
+
+#' Move the solver state out of `$params` into an attribute
+#'
+#' The state holds the solver's matrices and is not part of the result's
+#' documented fields. Read it with `.joint_problem()`.
+#' @keywords internal
+#' @noRd
+.with_joint_problem <- function(x) {
+  problem <- x$params[["problem"]]
+  if (!is.null(problem)) {
+    x$params$problem <- NULL
+    attr(x, "problem") <- problem
+  }
+  x
+}
+
+#' The solver state of a joint allocation or its assessment, NULL for others
+#' @keywords internal
+#' @noRd
+.joint_problem <- function(x) {
+  out <- attr(x, "problem", exact = TRUE)
+  if (is.null(out) && is.list(x) && !is.null(x[["params"]][["problem"]])) {
+    stop(
+      "'$params$problem' is the layout of an earlier version of svyplan. Rebuild the result with n_alloc_joint() or prec_alloc_joint()",
+      call. = FALSE
+    )
+  }
+  out
 }
 
 #' The achieved margin of error on the estimand's own scale
@@ -364,7 +395,8 @@
   detail = NULL,
   binding = NULL,
   domains = NULL,
-  operational = NULL
+  operational = NULL,
+  psu_population = params[["N"]][1L]
 ) {
   .check_size_range(c(total_n, operational$total_n))
   stopifnot(
@@ -383,7 +415,7 @@
     is.null(operational) || is.list(operational)
   )
 
-  .warn_single_psu((operational$n %||% n)[[1L]])
+  .warn_single_psu((operational$n %||% n)[[1L]], psu_population)
 
   structure(
     list(
@@ -473,15 +505,15 @@
     out$objective_value <- objective_value
   }
 
-  structure(out, class = c("svyplan_prec", "list"))
+  .with_joint_problem(structure(out, class = c("svyplan_prec", "list")))
 }
 
 #' Construct a svyplan_varcomp object
 #' @keywords internal
 #' @noRd
 .new_svyplan_varcomp <- function(
-  varb,
-  varw,
+  between_relvar,
+  within_relvar,
   icc,
   var_ratio,
   unit_relvar,
@@ -512,16 +544,16 @@
   )
   if (is.null(strata)) {
     stopifnot(
-      is.numeric(varb),
-      is.numeric(varw),
+      is.numeric(between_relvar),
+      is.numeric(within_relvar),
       is.numeric(icc),
       is.numeric(var_ratio),
       is.numeric(unit_relvar)
     )
   } else {
     stopifnot(
-      is.null(varb),
-      is.null(varw),
+      is.null(between_relvar),
+      is.null(within_relvar),
       is.null(icc),
       is.null(var_ratio),
       is.null(unit_relvar)
@@ -530,8 +562,8 @@
 
   structure(
     list(
-      varb = varb,
-      varw = varw,
+      between_relvar = between_relvar,
+      within_relvar = within_relvar,
       icc = icc,
       var_ratio = var_ratio,
       unit_relvar = unit_relvar,

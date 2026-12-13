@@ -277,7 +277,7 @@ test_that("the operational block reads the take it actually fields", {
 
 ## T7. The stage correction is refused where there are no stages
 
-test_that("fpc = stage is refused outside cluster allocation", {
+test_that("fpc = stage is an error outside cluster allocation", {
   flat <- data.frame(
     stratum = c("a", "b"),
     N = c(1000, 2000),
@@ -412,7 +412,7 @@ test_that("predict() sweeps under the fit's own correction", {
 
 ## T9. A register is a different design, and says so rather than ignoring it
 
-test_that("fpc is refused with a PSU register", {
+test_that("fpc is an error with a PSU register", {
   frame <- data.frame(
     stratum = "S",
     N = 1000,
@@ -718,7 +718,7 @@ test_that("past N[1] PSUs the precision target goes to the take", {
   expect_lte(fit$operational$n[["stage_1"]], 100)
 })
 
-test_that("a fixed take that needs more than N[1] PSUs is refused", {
+test_that("a fixed take that requires more than N[1] PSUs is an error", {
   expect_error(
     do.call(n_cluster, c(.st_args, list(cv = 0.01, stage_n = c(NA, 5)))),
     "below the achievable floor"
@@ -794,7 +794,7 @@ test_that("the stage correction needs its population and only it reads it", {
   )
 })
 
-test_that("the stage correction is refused where its model does not hold", {
+test_that("the stage correction is an error where its model does not hold", {
   fr <- data.frame(
     y = c(5, 10, 12, 3, 6, 15, 13, 6, 11, 4, 8, 9),
     psu = rep(1:4, each = 3),
@@ -1486,7 +1486,7 @@ test_that("precision with domains reads each domain's population", {
   expect_equal(budgeted$cost, 40000)
 })
 
-test_that("population columns auto-enable stage FPC and are refused under fpc = none", {
+test_that("population columns auto-enable stage FPC and are an error under fpc = none", {
   auto_fit <- n_cluster(
     transform(.dm_rows, N = 4500, N_1 = 30),
     stage_cost = c(120, 10)

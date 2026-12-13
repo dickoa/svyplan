@@ -118,19 +118,19 @@ test_that("precision targets and variance rules still need a variance", {
   fr <- .size_frame()
   expect_error(
     n_alloc(fr, cv = 0.05, alloc = "proportional"),
-    "precision or 'budget' target needs 'sd', 'var' or 'p'"
+    "precision or 'budget' target requires 'sd', 'var' or 'p'"
   )
   expect_error(
     n_alloc(fr, budget = 100, alloc = "power"),
-    "precision or 'budget' target needs 'sd', 'var' or 'p'"
+    "precision or 'budget' target requires 'sd', 'var' or 'p'"
   )
   expect_error(
     n_alloc(fr, n = 60),
-    "alloc = \"neyman\" needs 'sd', 'var' or 'p'"
+    "alloc = \"neyman\" requires 'sd', 'var' or 'p'"
   )
   expect_error(
     n_alloc(fr, n = 60, alloc = "optimal"),
-    "alloc = \"optimal\" needs 'sd', 'var' or 'p'"
+    "alloc = \"optimal\" requires 'sd', 'var' or 'p'"
   )
   expect_error(
     n_alloc(
@@ -142,7 +142,7 @@ test_that("precision targets and variance rules still need a variance", {
   )
 })
 
-test_that("assessing a size-only allocation asks for the variance", {
+test_that("assessing a size-only allocation requires the variance", {
   x <- n_alloc(.size_frame(), n = 60, alloc = "proportional")
   expect_error(prec_alloc(x), "'sd', 'var' or 'p'")
 })

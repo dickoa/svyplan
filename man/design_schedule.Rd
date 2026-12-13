@@ -20,8 +20,8 @@ design_schedule(
 \arguments{
 \item{panel_plan}{A rotating \code{svyplan_panel} from \code{\link[=n_panel]{n_panel()}} or
 \code{\link[=prec_panel]{prec_panel()}} with \code{start = "immediate"} or \code{start = "gradual"}. Its
-\code{rotation} is the life the schedule lays out, and the overlap the
-manifest records is computed from it, so neither is supplied here.}
+\code{rotation} is the life the schedule lays out, and the overlap recorded
+in the manifest is computed from it, so neither is an argument here.}
 
 \item{horizon}{A positive whole number of reporting periods in the finite
 planning window.}
@@ -37,53 +37,57 @@ enough for every recruited cohort to finish by the horizon.}
 \code{"entrant_register"} or a \code{"whole_vintage"}. This records a frame role
 and does not establish disjointness or combine weights.}
 
-\item{frame_vintage}{\code{NULL}, or a named character vector supplying frame
+\item{frame_vintage}{\code{NULL}, or a named character vector of frame
 identifiers for any subset of the generated selection names. Unnamed or
-unknown entries are refused rather than matched by position.}
+unknown entries are an error, and entries are never matched by
+position.}
 
 \item{rounding}{The operational rounding rule, \code{"ceiling"} (default and
 the one rule supported), applied to each panel before totals are formed
 and recorded in \verb{$rounding}. Operational counts are stored as
 whole-valued numerics so plans above R's 32-bit integer range remain
-representable. With a finite population the rounded schedule must not
-hold more frame units at any period than the target's \code{N}, out-of-sample
-spells included, and one that does is refused.}
+representable. With a finite population, the rounded schedule must not
+have more frame units at any period than the \code{N} of the target,
+out-of-sample spells included.}
 
-\item{take}{\code{NULL} (default), or a positive whole number of units a PSU
-takes per cohort. With it the assignment unit is the PSU. Each panel
-issues \code{ceiling(n_entrants / take)} PSUs, rounded at the PSU, and the
-units it stands for are that number times \code{take}. The unit quantities
-stay with the panel plan, whose target carries the clustering through
-its \code{deff}.}
+\item{take}{\code{NULL} (default), or a positive whole number of units drawn
+per PSU for each cohort. The assignment unit is then the PSU. Each
+panel issues \code{ceiling(n_entrants / take)} PSUs, rounded at the PSU, and
+the units it represents are that number times \code{take}. The unit
+quantities stay with the panel plan, whose target includes the
+clustering in its \code{deff}.}
 
-\item{retain_psus}{\code{FALSE} (default) or \code{TRUE}, and \code{TRUE} needs \code{take}.
-With \code{FALSE} a PSU leaves with its cohort at the end of the cohort's
-life. With \code{TRUE} the PSUs are retained through the horizon and only
-their households rotate (Kalton, 2009, p. 95, "may retain the same set
-of PSUs"). Each panel is then a PSU group that takes a new cohort each
-time its life returns to the start of the pattern. See the section on
-retained PSUs.}
+\item{retain_psus}{\code{FALSE} (default) or \code{TRUE}, and \code{TRUE} requires
+\code{take}. With \code{FALSE}, a PSU leaves with its cohort at the end of the
+life of the cohort. With \code{TRUE}, the PSUs are retained through the
+horizon and only their households rotate (Kalton, 2009, p. 95, "may
+retain the same set of PSUs"). Each panel is then a PSU group in which
+a new cohort is drawn each time its life returns to the start of the
+pattern, as the section on retained PSUs describes.}
 
-\item{subrounds}{A positive whole number, \code{1} by default, the subrounds
-each period's fieldwork is divided into. The rotation, the panel plan
-and \code{horizon} are stated per reporting period. See the section on
-subrounds.}
+\item{subrounds}{A positive whole number, \code{1} by default, the number of
+subrounds of the fieldwork of each period. The rotation, the panel plan
+and \code{horizon} are stated per reporting period, as the section on
+subrounds describes.}
 
-\item{entrants}{Which entrant count to field when the plan carries an
+\item{entrants}{Which entrant count to field when the plan has an
 assurance, \code{"expected"} for \verb{$n_entrants} or \code{"assured"} for
 \verb{$n_assured}. It must be declared for such a plan, since the expected
-count does not keep the assurance. Without an assurance it is
-\code{"expected"} and may be left \code{NULL}. Recorded as \verb{$entrant_basis}.}
+count does not keep the assurance. Without an assurance, it is
+\code{"expected"} and can be left \code{NULL}. Recorded as \verb{$entrant_basis}.}
 }
 \value{
 An \code{svyplan_schedule} list with scalar planning metadata and four
-data frames. The metadata carries \code{start}, the
-panel plan's start, \code{n_entrants}, \code{n_in_sample} and \code{n_held} from the
-panel plan, at its assured count when \code{entrant_basis} is \code{"assured"},
-and \code{n_cohorts}, the cohorts in sample at a period, which is
-the number of visits. \code{life_length} is the life in periods, gaps
-included, and \code{horizon} counts periods. \code{equilibrium_from} is the first
-period at equilibrium, \code{NA} when the window ends before it. \code{take},
+data frames. The metadata are \code{start}, the start of the panel plan,
+\code{n_entrants}, \code{n_in_sample} and \code{n_held} from the panel plan, at its
+assured count when \code{entrant_basis} is \code{"assured"}, and \code{n_cohorts}, the
+cohorts in sample at a period, which is the number of visits.
+\code{life_length} is the life in periods, gaps included, and \code{horizon}
+counts periods. \code{equilibrium_from} is the first period at equilibrium,
+\code{NA} when the window ends before it. \code{response_model} has the
+\code{resp_rate}, \code{eligibility_rate} and \code{retention} of the panel plan, and
+\code{resp_prob}, the probability that an issued unit is in scope and
+responds at each wave, as in the \verb{$waves} of \code{\link[=n_panel]{n_panel()}}. \code{take},
 \code{retain_psus} and \code{subrounds} record the arguments.
 \describe{
 \item{\code{selections}}{One row per selection from the frame: \code{startup} at
@@ -117,9 +121,9 @@ produces, at every period with the full sample in the field for which
 the destination period exists.
 }
 \description{
-Translate the start-up and recruitment quantities in a rotating
+Converts the start-up and recruitment quantities of a rotating
 \link[=n_panel]{svyplan_panel} into named selections, a dense panel-by-period
-schedule, and any interview commitments beyond the planning horizon. The
+schedule, and the interviews owed beyond the planning horizon. The
 result is a planning object. It does not inspect a frame, execute a
 sample, or construct analysis weights.
 }
@@ -130,37 +134,38 @@ two agree row for row.
 \itemize{
 \item \code{selection} names the selection from the frame a panel comes from. A
 selection is one draw of first-stage units, or of sample units when
-there is no \code{take}, made at one period. The households a retained PSU
-takes later are a new cohort, not a new selection.
-\item \code{cohort} says whose interview the row is. A cohort is the units at the
+there is no \code{take}, made at one period. The households drawn later in a
+retained PSU are a new cohort, not a new selection.
+\item \code{cohort} identifies the cohort interviewed in the row. A cohort is the units at the
 same wave at every period, the units whose life in the pattern starts
 at the same period, as in the cohorts of the UK LFS (Office for
-National Statistics, 2026, section 3). A start-up cohort's start is
-counted back before period 1, so the six start-up cohorts of \code{"2-2-2"}
-are distinct, each at its own place in the pattern. Cohorts are
-numbered in the chart's order.
+National Statistics, 2026, section 3). The start of a start-up cohort
+is counted back before period 1, so the six start-up cohorts of \code{"2-2-2"}
+are distinct, each at a different place in the pattern. Cohorts are
+numbered in the order of the chart.
 \item \code{panel} is the unit of assignment to the rotation, the sample units or,
 with \code{take}, a PSU group. Panels are numbered across the whole schedule
 as the chart numbers them, the start-up panels of an immediate start
 from the one with a single period left to the one with the whole life
 (Steel and McLaren, 2008).
-\item \code{rotation_group} is the slot a new panel takes over when the panel
+\item \code{rotation_group} is the slot a new panel occupies when the panel
 before it rotates out, assigned by the rule on
 \code{\link[=plot.svyplan_rotation]{plot.svyplan_rotation()}}.
 \item \code{wave} is the place of the interview in the rotation pattern, the
 meaning of Regulation (EU) 2019/2240 and of the UK LFS. \code{visit} is the
-interview count of the row's cohort, which is what attrition follows.
+interview count of the cohort of the row, on which attrition depends.
 They differ only for the start-up cohorts of an immediate start, whose
 first interview can come at a later wave.
 \item \code{life_stage} is the stage of the pattern the cohort is at,
 out-of-sample stages counted. \code{life_length} is the number of periods
-the panel is held. A life is what Kalton (2009) calls a panel's
-duration.
-\item \code{equilibrium} is \code{TRUE} at a period holding one cohort at every
+the panel is held. A life is the duration of a panel in Kalton
+(2009).
+\item \code{equilibrium} is \code{TRUE} at a period with one cohort at every
 interview of the life, after which response and precision stop
 changing (Lynn, 2012). Under an immediate start the full sample is in
 the field from period 1, and equilibrium comes once the start-up
-cohorts have aged through, the start-up period of Kalton (2009, p. 97).
+cohorts have left the sample, after the start-up period of Kalton
+(2009, p. 97).
 }
 
 Under \code{"2-2-2"} a cohort selected at a later period has \code{life_stage} 1 to
@@ -177,27 +182,27 @@ first interviewed at periods 3 and 2.
 \subsection{PSUs, and retained PSUs}{
 
 With \code{take}, the schedule counts PSUs. Each panel is a group of
-\code{ceiling(n_entrants / take)} PSUs, and a group takes \code{take} units in each
-PSU for every cohort. The PSU allocation then reads its total from the
-schedule. Over a frame whose units are the PSUs, with an \code{n_step} column
+\code{ceiling(n_entrants / take)} PSUs, and \code{take} units are drawn in each PSU
+of a group for every cohort. The PSU allocation then uses the total of
+the schedule. Over a frame whose units are the PSUs, with an \code{n_step} column
 set to \code{G}, the number of start-up panels,
 \code{n_alloc(transform(psu_frame, n_step = G), n = schedule$selections$operational_issue[1])}
-gives each stratum a whole number of panels, so that the master has the
-PSU count the schedule promises.
+gives each stratum a whole number of panels, so that the master sample
+has the PSU count of the schedule.
 
 Under \code{retain_psus = TRUE} no PSU is replaced inside the horizon. An
-immediate start selects every group at the first period, each group's
-first cohort covering the rest of the life from the stage it starts at,
-and a gradual start brings in one group a period until the life is
-covered. When a group's cohort finishes, the group takes a new cohort at
-wave 1, as the PSUs of a Statistics Canada rotation group take new
-dwellings (Statistics Canada, 2017). Every panel is then its own rotation
-group. A new cohort is a new draw of units, so the overlap of the units
+immediate start selects every group at the first period, the first
+cohort of each group covering the rest of the life from its starting
+stage, and a gradual start introduces one group a period until the life
+is covered. When the cohort of a group finishes, a new cohort is drawn
+in the group at wave 1, as new dwellings are drawn in the PSUs of a
+Statistics Canada rotation group (Statistics Canada, 2017). Every panel
+is then a rotation group. A new cohort is a new draw of units, so the overlap of the units
 is still the one \code{\link[=design_overlap]{design_overlap()}} gives for the rotation, and \code{visit}
 restarts at 1 with each cohort. The horizon policies apply to cohorts.
-\code{"continuing"} lists the rest of every cohort taken in the window,
+\code{"continuing"} lists the rest of every cohort drawn in the window,
 \code{"truncate_lives"} cuts cohorts at the horizon, and \code{"complete_lives"}
-takes no cohort that cannot finish by it.
+draws no cohort that cannot finish by it.
 }
 
 \subsection{Subrounds}{
@@ -213,7 +218,7 @@ interviewed in, and is held in the other subrounds. A cohort is then
 and a split panel keeps the rotation group and the cohorts of its
 reporting panel. Every count in the schedule is in periods, and a cohort
 entering in period \code{t} has all its subround panels selected then. Each
-subround panel takes \code{ceiling(n_entrants / s)} units, or that over \code{take}
+subround panel has \code{ceiling(n_entrants / s)} units, or that over \code{take}
 in PSUs, so a period issues up to \code{s - 1} more per group than the
 continuous plan. The start-up and overlap checks run on the reporting
 grid, and \verb{$overlap} is the reporting-period profile.
@@ -221,10 +226,11 @@ grid, and \verb{$overlap} is the reporting-period profile.
 
 \subsection{Keeping a schedule}{
 
-A schedule is rebuilt from its panel plan, not reread. Keep the panel
-plan's call and the call to \code{design_schedule()}, and run them again with
-the installed svyplan. A schedule saved with \code{\link[=saveRDS]{saveRDS()}} under another
-version of svyplan may carry columns whose meaning has since changed.
+A schedule is rebuilt from its panel plan, not read again. The call that
+builds the panel plan and the call to \code{design_schedule()} are kept and
+run again with the installed svyplan. A schedule saved with \code{\link[=saveRDS]{saveRDS()}}
+under another version of svyplan can have columns whose meaning has
+since changed.
 }
 }
 \examples{
@@ -316,7 +322,7 @@ Surveys}. Working Paper 11-08, Centre for Statistical and Survey
 Methodology, University of Wollongong.
 }
 \seealso{
-\code{\link[=design_rotation]{design_rotation()}} for the pattern this schedules, \code{\link[=n_panel]{n_panel()}}
+\code{\link[=design_rotation]{design_rotation()}} for the pattern, \code{\link[=n_panel]{n_panel()}}
 and \code{\link[=prec_panel]{prec_panel()}} for the rotating plan, \code{\link[=plot.svyplan_rotation]{plot.svyplan_rotation()}} for
 the rotation chart and its cell table, and \code{\link[=print.svyplan_schedule]{print.svyplan_schedule()}}
 for the printed form and its \code{summary()}.

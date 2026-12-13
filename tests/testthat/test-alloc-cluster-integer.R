@@ -17,7 +17,7 @@ cluster_frame <- function(N_1 = NULL) {
   fr
 }
 
-test_that("the whole take stays at its optimum whatever the total factors into", {
+test_that("the whole take stays at its optimum for any factorization of the total", {
   fr <- cluster_frame()
   totals <- 1900:2060
   fits <- lapply(totals, function(n) n_alloc(fr, n = n))
@@ -205,7 +205,7 @@ test_that("an element allocation's field design needs no take", {
   expect_error(prec_alloc(fit, take_2 = 5), "no cluster stages")
 })
 
-test_that("the take_2 override is honoured and validated", {
+test_that("the take_2 override is honored and validated", {
   fit <- n_alloc(cluster_frame(), n = 2000)
   d <- fit$detail
   base <- prec_alloc(fit, n = d$n_int)$cv

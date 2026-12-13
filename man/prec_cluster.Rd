@@ -41,105 +41,121 @@ prec_cluster(x = NULL, ...)
 \method{prec_cluster}{svyplan_cluster}(x, ...)
 }
 \arguments{
-\item{x}{First argument used for S3 dispatch. Supply a numeric vector of
-per-stage sample sizes (same as \code{n}), a data frame of indicators (one row
-per indicator carrying stage sizes \code{n_1}, \code{take_2}, ..., \code{take_S} and
-homogeneities \code{icc_1}, ..., \verb{icc_\{S-1\}}), a \code{svyplan_cluster} allocation
-from \code{\link[=n_cluster]{n_cluster()}}, or a \code{\link[=svyplan]{svyplan()}} profile. Leave \code{NULL} when supplying
-\code{n} by name.}
+\item{x}{The first argument, which selects the method:
+\itemize{
+\item a numeric vector of stage sizes, the same as \code{n}.
+\item a data frame of indicators, one row per indicator with the stage
+sizes \code{n_1}, \code{take_2}, ..., \code{take_S} and the homogeneities \code{icc_1},
+..., \verb{icc_\{S-1\}}.
+\item a \code{svyplan_cluster} result from \code{\link[=n_cluster]{n_cluster()}}.
+\item a \code{\link[=svyplan]{svyplan()}} profile.
+}
 
-\item{...}{Additional arguments passed to methods. Unused arguments are
-rejected.}
+\code{NULL} when \code{n} is given by name.}
 
-\item{domains}{Optional character vector naming domain columns in \code{x}
-(data frame method).}
+\item{...}{Arguments passed to methods. An unused argument is an error.}
 
-\item{stage_cost}{Optional per-stage costs (length \code{stages}), recorded on
-the result so a later round trip to \code{\link[=n_cluster]{n_cluster()}} can re-solve the
-design. Costs do not enter the precision calculation.}
+\item{domains}{Optional character vector of the domain columns of an
+indicator table.}
 
-\item{resp_rate}{Expected response rate(s) in \verb{(0, 1]}, default 1. A scalar
-applies to the final stage (ultimate units) with earlier stages set to 1.
-A vector of length \code{stages} supplies stage-1 through stage-S rates. Its
-names, if given, place each rate, as in \code{\link[=n_cluster]{n_cluster()}}.}
+\item{stage_cost}{Optional stage costs, of length \code{stages}, stored on the
+result so that \code{\link[=n_cluster]{n_cluster()}} can size the design again from it. Costs
+do not enter the precision.}
 
-\item{eligibility_rate}{Share of issued final-stage units in scope, in
-\verb{(0, 1]}. Default 1.}
+\item{resp_rate}{Expected response rate in (0, 1], default 1. A scalar
+applies to the final stage, and earlier stages take 1. A vector of
+length \code{stages} gives the rate of each stage, with names as in
+\code{\link[=n_cluster]{n_cluster()}}.}
 
-\item{eligible_per_unit}{Eligible units per final-stage unit, a positive
-number, default 1. For the \code{data.frame} method, an \code{eligible_per_unit}
-column sets it per row with \code{NA} falling back to this scalar.}
+\item{eligibility_rate}{Proportion of issued final-stage units in scope,
+in (0, 1]. Default 1.}
 
-\item{N}{Optional numeric vector of length \code{stages} giving aggregate
-population counts from stage 1 to stage S (outermost to innermost). Its
-names, if given, place each count, as in \code{\link[=n_cluster]{n_cluster()}}.}
+\item{eligible_per_unit}{Average number of eligible units per
+final-stage unit, a positive number, default 1. In an indicator table,
+an \code{eligible_per_unit} column gives each row its own value, and \code{NA}
+takes this argument.}
 
-\item{fpc}{Which finite population correction the variance carries.
-\code{"auto"} (default) applies stage-by-stage correction (\code{"stage"}) whenever
-\code{N} (or population columns) is supplied, and \code{"none"} otherwise.
-\code{"stage"} requires population counts. Supply population counts only
-with \code{"auto"} or \code{"stage"}.}
+\item{N}{Optional numeric vector of length \code{stages} of population counts
+from stage 1 to stage \eqn{S}, with names as in \code{\link[=n_cluster]{n_cluster()}}.}
+
+\item{fpc}{Finite population correction of the variance, as in
+\code{\link[=n_cluster]{n_cluster()}}: \code{"auto"} (default), \code{"stage"} or \code{"none"}.}
 
 \item{plan}{Optional \code{\link[=svyplan]{svyplan()}} object providing design defaults.}
 
-\item{n}{Numeric vector of per-stage sample sizes of length S >= 2
-(outermost stage 1 to innermost stage S). Optional unique names are
-preserved. Optional when passed as \code{x} in the default method.}
+\item{n}{Numeric vector of stage sizes, of length \eqn{S \ge 2}, from
+the outermost stage 1 to the innermost stage \eqn{S}. Unique names are
+kept.}
 
-\item{icc}{Numeric vector of stage homogeneities of length \code{stages - 1}, or
-a \code{svyplan_varcomp} object.}
+\item{icc}{Numeric vector of length \code{stages - 1} of stage homogeneity
+measures, or a \code{svyplan_varcomp} result.}
 
 \item{unit_relvar}{Unit relvariance, as in \code{\link[=n_cluster]{n_cluster()}}. Without it, or
-a \code{svyplan_varcomp} estimated from data, \verb{$cv} is \code{NA}. Refused beside
-a \code{svyplan_varcomp} estimated from data.}
+a \code{\link[=varcomp]{varcomp()}} result estimated from data that sets it, \code{cv} is \code{NA}.
+It must not be given with such a result.}
 
-\item{var_ratio}{Ratio of stage component unit variance to the analysis
-variable's unit variance, default 1. A scalar supplies stage 1 and derives
-deeper ratios via \verb{k_s = k_\{s-1\} * (1 - icc_\{s-1\})}. In a vector, an \code{NA}
-after the first entry is derived the same way. Refused when \code{icc} is a
-\code{svyplan_varcomp}.}
+\item{var_ratio}{Ratio of the unit variance of the stage component to
+the unit variance of the variable, default 1. A scalar gives stage 1,
+and deeper ratios follow \verb{k_s = k_\{s-1\} * (1 - icc_\{s-1\})}. In a
+vector, an \code{NA} after the first entry is derived the same way. It must
+not be given with a \code{\link[=varcomp]{varcomp()}} result.}
 }
 \value{
-A \code{svyplan_prec} object with \code{type = "cluster"} and components
-\verb{$se}, \verb{$moe}, and \verb{$cv}. In the single-indicator method, only \verb{$cv} is
-computable (\verb{$se} and \verb{$moe} are \code{NA}), and only with \code{unit_relvar}. With an indicator data frame,
-per-indicator precision is in \verb{$detail} (\code{.se}, \code{.moe}, \code{.rmoe}, \code{.cv}).
-\verb{$params} stores the stage response rates as \code{resp_rate_1}, ...,
-\verb{resp_rate_\{S-1\}} and \code{resp_rate}, the names the allocation frames use.
+A \code{svyplan_prec} object with \code{type = "cluster"} and the
+components \verb{$se}, \verb{$moe} and \verb{$cv}. In the single-indicator method,
+\verb{$se} and \verb{$moe} are \code{NA}, and \verb{$cv} requires \code{unit_relvar}. With an
+indicator table, \verb{$detail} gives the precision of each indicator
+(\code{.se}, \code{.moe}, \code{.rmoe}, \code{.cv}). \verb{$params$resp_rate} has one rate per
+stage, named \code{resp_rate_1}, ..., \verb{resp_rate_\{S-1\}} and \code{resp_rate},
+the names of the allocation frames. With an indicator table, these are
+the defaults, and the rates of each row are in \verb{$detail}.
 }
 \description{
-Compute the sampling error (SE, MOE, CV) for a given S-stage cluster sample
-allocation (S >= 2). This is the inverse of \code{\link[=n_cluster]{n_cluster()}}.
+Computes the coefficient of variation of a cluster design with
+\eqn{S \ge 2} stages from the sample size at each stage. \code{\link[=n_cluster]{n_cluster()}}
+computes the stage sizes for a target or a budget.
 }
 \details{
-For an \eqn{S}-stage design with gross stage sizes \eqn{n_1, \dots, n_S},
-effective stage response multipliers \eqn{r_1, \dots, r_S}, stage
-variance components \eqn{R_s = V k_s \delta_s} (\eqn{s < S}) and
-\eqn{R_S = V k_{S-1}(1 - \delta_{S-1})}{R_S = V k_(S-1) (1 - delta_(S-1))},
-and per-parent population capacities \eqn{M_1 = N_1},
-\eqn{M_s = N_s / N_{s-1}}{M_s = N_s / N_(s-1)} for \eqn{1 < s < S}{1 < s < S}
-and \eqn{M_S = N e / N_{S-1}}{M_S = N e / N_(S-1)}, where \eqn{e} is
-\code{eligibility_rate * eligible_per_unit} (all infinite under
-\code{fpc = "none"}),
+Let \eqn{n_1, \dots, n_S} be the gross stage sizes, \eqn{r_1, \dots,
+r_S} the stage response rates, with \eqn{r_S} multiplied by
+\code{eligibility_rate * eligible_per_unit}, \eqn{V} the unit relvariance,
+and \eqn{\delta_s} and \eqn{k_s} the homogeneity and the variance ratio
+of stage \eqn{s}. The stage variance components are
+\eqn{R_s = V k_s \delta_s} for \eqn{s < S} and
+\eqn{R_S = V k_{S-1}(1 - \delta_{S-1})}{R_S = V k_(S-1) (1 - delta_(S-1))}.
+The population size per parent unit is \eqn{M_1 = N_1},
+\eqn{M_s = N_s / N_{s-1}}{M_s = N_s / N_(s-1)} for \eqn{1 < s < S}, and
+\eqn{M_S = N e / N_{S-1}}{M_S = N e / N_(S-1)}, with \eqn{e} equal to
+\code{eligibility_rate * eligible_per_unit}. Every \eqn{M_s} is infinite
+under \code{fpc = "none"}. The coefficient of variation is
+
 \deqn{CV = \sqrt{\sum_{s=1}^{S} \frac{R_s}{\prod_{j=1}^{s} n_j r_j}
   \left(1 - \frac{n_s r_s}{M_s}\right)}.}{CV = sqrt(sum_{s=1}^S (R_s / prod_{j=1}^s (n_j r_j)) (1 - n_s r_s / M_s)).}
 }
 \examples{
-# Direct usage: 2-stage, 3-stage, and 4-stage, for a proportion near 0.3
 rv <- (1 - 0.3) / 0.3
-prec_cluster(c(50, 12), icc = 0.05, unit_relvar = rv)
+
+# 50 EAs of 12 households, for a proportion near 0.3
+res <- prec_cluster(c(50, 12), icc = 0.05, unit_relvar = rv)
+res
+res$cv
+
+# The same design with 20 households per EA
+prec_cluster(c(50, 20), icc = 0.05, unit_relvar = rv)
+
+# Three and four stages
 prec_cluster(c(50, 12, 8), icc = c(0.01, 0.05), unit_relvar = rv)
 prec_cluster(c(15, 5, 4, 8), icc = c(0.01, 0.03, 0.06), unit_relvar = rv)
 
-# Round-trip from n_cluster
-res <- n_cluster(c(500, 50), icc = 0.05, cv = 0.05, unit_relvar = rv)
-prec_cluster(res)
-prec_cluster(res$operational$n, icc = 0.05, unit_relvar = rv)
+# Round trip from n_cluster()
+fit <- n_cluster(c(500, 50), icc = 0.05, cv = 0.05, unit_relvar = rv)
+prec_cluster(fit)
+prec_cluster(fit$operational$n, icc = 0.05, unit_relvar = rv)
 
-# Stage finite population correction (auto-enabled when N is supplied)
+# Finite population correction of each stage, applied when N is given
 prec_cluster(c(12, 20), icc = 0.05, N = c(16, 2400), unit_relvar = rv)
 
-# Several indicators under one 2-stage allocation
+# Several indicators under one two-stage allocation
 indicators <- data.frame(
   name   = c("stunting", "anemia"),
   p      = c(0.30, 0.10),
@@ -155,9 +171,9 @@ Valliant, R., Dever, J. A., and Kreuter, F. (2018). \emph{Practical Tools for
 Designing and Weighting Survey Samples}, 2nd ed. Springer. Chapter 9.
 }
 \seealso{
-\code{\link[=n_cluster]{n_cluster()}} for the inverse operation, \code{\link[=varcomp]{varcomp()}} for
-estimating variance components, and \code{\link[=prec_multi]{prec_multi()}} for single-stage
-multi-indicator precision.
+\code{\link[=n_cluster]{n_cluster()}} for the stage sizes for a target or a budget,
+\code{\link[=varcomp]{varcomp()}} for the variance components, \code{\link[=prec_multi]{prec_multi()}} for several
+indicators in one stage.
 
 Other cluster design functions:
 \code{\link[=n_cluster]{n_cluster()}},

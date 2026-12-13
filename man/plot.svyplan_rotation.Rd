@@ -37,16 +37,16 @@ in units rather than in panel shares, and the cell table gains a column
 \code{n}. It must have been planned on the rotation drawn.}
 
 \item{label}{What each cell shows. \code{"wave"} (default) writes \code{W1}, \code{W2},
-and so on, \code{"none"} leaves the cells blank, any other column of the
+and so on, \code{"none"} draws the cells without a label, any other column of the
 cell table writes its values, and a function of the cell table returns
 one label per row.}
 
 \item{fill}{What the cell color shows. \code{"none"} (default) draws every
 cell in one color. A column of the cell table, such as
 \code{"rotation_group"} or \code{"wave"}, or a function of the cell table
-returning one value per row, gives each distinct value its own color.
-A legend for the colors is drawn below the chart unless \code{label} names
-the same column, the cells then reading their own color.}
+returning one value per row, gives each distinct value a different
+color. A legend for the colors is drawn below the chart unless \code{label}
+names the same column, in which case each cell shows its value.}
 
 \item{col}{Cell colors. One color when \code{fill = "none"}, otherwise at
 least one color per distinct fill value, taken in sorted order of the
@@ -54,8 +54,8 @@ values. Defaults to gray, and to a qualitative palette when \code{fill} is
 set.}
 
 \item{rows}{\code{"panel"} (default) draws one row per panel.
-\code{"rotation_group"} draws one row per rotation group, the panels that
-take the group over following one another along the row.}
+\code{"rotation_group"} draws one row per rotation group, with the panels
+that occupy the group one after another along the row.}
 
 \item{period_labels}{Optional labels for the periods, one per period
 drawn, such as \code{toupper(month.abb)}.}
@@ -71,13 +71,13 @@ sample in the field.}
 \code{x}, invisibly.
 }
 \description{
-Draw the rotation chart of a \code{\link[=design_rotation]{design_rotation()}} pattern, one row per
+Draws the rotation chart of a \code{\link[=design_rotation]{design_rotation()}} pattern, one row per
 panel and one column per period, with a labeled cell wherever the panel
-is interviewed. This is the figure a rotation design is published as in
-a survey's methodology report, and the fastest way to see that a pattern
-is the one you meant. The chart is drawn from \code{as.data.frame(x)}, the
-table of cells described on \code{\link[=print.svyplan_rotation]{print.svyplan_rotation()}}, which can be
-drawn another way, with ggplot2 for instance.
+is interviewed. This is the figure of a rotation design in the
+methodology report of a survey, and a check that a pattern is the
+intended one. The chart is drawn from \code{as.data.frame(x)}, the table of
+cells described on \code{\link[=print.svyplan_rotation]{print.svyplan_rotation()}}, which other tools, such
+as ggplot2, can also draw.
 }
 \details{
 Each row is a panel, the set of units that enter and leave the sample
@@ -92,43 +92,42 @@ Statistics Canada rotation chart (Statistics Canada, 2017, Figure 2.1).
 The wave and the interview number differ only for the panels of an
 immediate start. Under \code{"6"}, the panel selected in period 1 with two
 periods of its life left is first interviewed then, at wave 5.
-\code{label = "visit"} shows the interview number instead, which is how Lynn
-(2012) labels the samples of an immediate start in Figure 5. Attrition
-follows the interview number, and that is how \code{\link[=n_panel]{n_panel()}} plans it.
+\code{label = "visit"} shows the interview number instead, as Lynn (2012)
+labels the samples of an immediate start in Figure 5. Attrition depends
+on the interview number, in the charts and in \code{\link[=n_panel]{n_panel()}}.
 
-A rotation group is the slot a new panel takes over when the panel
+A rotation group is the slot a new panel occupies when the panel
 before it rotates out (Steel and McLaren, 2008, and Statistics Canada,
 2017). Kalton (2009) and Hussmanns, Mehran and Verma (1990) also use the
 term for a panel itself. Each new panel joins the lowest-numbered group
 that is free at every one of its interviews. Under patterns such as
-\code{"6"}, \code{"2-2-2"} and \code{"4-8-4"} every group then holds a panel in sample
-at every period of a full sample. Under \code{"3-1-2"} and \code{"3-2-2"} no
-assignment can do that, because no other panel can fill the period a
+\code{"6"}, \code{"2-2-2"} and \code{"4-8-4"}, every group then has a panel in sample
+at every period of a full sample. Under \code{"3-1-2"} and \code{"3-2-2"}, no
+assignment achieves this, because no other panel can fill the period a
 panel spends out of sample without overlapping it, so there are more
 groups than panels in sample and each group has periods with none.
 
 The dotted line marks the first period with the full sample in the
-field, every stage of the life held by one panel. A gradual start
+field, with one panel at every stage of the life. A gradual start
 reaches it once a whole life has passed, and an immediate start has it
-from period 1. From that period on, the overlaps \code{\link[=design_overlap]{design_overlap()}}
-reports are those of the chart. Under an immediate start the interview
-mix still changes after that, because every start-up panel begins at its
-first interview. \code{\link[=n_panel]{n_panel()}} reports the period at which it reaches
-equilibrium (Lynn, 2012), the start-up period before it (Kalton, 2009)
-being when response and precision still move.
+from period 1. From that period on, the overlaps of \code{\link[=design_overlap]{design_overlap()}}
+are those of the chart. Under an immediate start, the interview mix
+still changes after that, because every start-up panel begins at its
+first interview. \code{\link[=n_panel]{n_panel()}} reports the period of equilibrium (Lynn,
+2012). Before it, in the start-up period (Kalton, 2009), response and
+precision still change.
 
 A start-up panel whose remaining life starts out of sample is selected in
 period 1 and first interviewed when its life returns to sample, as
 \code{\link[=n_panel]{n_panel()}} plans it.
 
-Lynn's Figure 5 labels Samples 1 through 10 only. Its total row of 1,800
-through period 10 nevertheless assumes that a new 300-unit sample
-continues to enter in periods 6 through 10. This chart draws those
-implicit panels 11 through 15 as well, so every displayed total is
-supported by the rows above it.
+Figure 5 of Lynn labels Samples 1 to 10 only. Its total row of 1,800
+through period 10 assumes that a new sample of 300 units enters in each
+of periods 6 to 10. This chart also draws those panels, 11 to 15, so
+every displayed total is the sum of the rows above it.
 
-A take that varies over the life shades its cell in proportion, so a
-pattern that subsamples later waves is visible as it is drawn.
+A size that varies over the life shades its cell in proportion, so a
+pattern that subsamples later waves shows in the chart.
 }
 \examples{
 # Two waves in, two out, two in, gradual start
@@ -193,6 +192,6 @@ Methodology, University of Wollongong.
 }
 \seealso{
 \code{\link[=print.svyplan_rotation]{print.svyplan_rotation()}} for the cell table,
-\code{\link[=design_overlap]{design_overlap()}} for the overlaps the chart produces, and
-\code{\link[=n_panel]{n_panel()}} for the recruitment that fills it.
+\code{\link[=design_overlap]{design_overlap()}} for the overlaps of the chart, and \code{\link[=n_panel]{n_panel()}} for
+the recruitment.
 }

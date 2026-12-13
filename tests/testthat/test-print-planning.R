@@ -59,9 +59,15 @@ test_that("variance components print one figure per row", {
     pl_row(out, "var_ratio"),
     paste(.fmt_sig(vc$var_ratio), collapse = ", ")
   )
-  expect_identical(pl_row(out, "varb"), .fmt_sig(vc$varb))
-  expect_identical(pl_row(out, "varw_1"), .fmt_sig(vc$varw[[1]]))
-  expect_identical(pl_row(out, "varw_2"), .fmt_sig(vc$varw[[2]]))
+  expect_identical(pl_row(out, "between_relvar"), .fmt_sig(vc$between_relvar))
+  expect_identical(
+    pl_row(out, "within_relvar_1"),
+    .fmt_sig(vc$within_relvar[[1]])
+  )
+  expect_identical(
+    pl_row(out, "within_relvar_2"),
+    .fmt_sig(vc$within_relvar[[2]])
+  )
   expect_identical(pl_row(out, "unit_relvar"), .fmt_sig(vc$unit_relvar))
   expect_identical(pl_row(out, "design"), "SRS stage 1, SRS stage 2, frame")
   expect_identical(pl_print(summary(vc)), out)
@@ -86,7 +92,7 @@ test_that("stratified components keep every column of $strata", {
   }
 })
 
-test_that("components backed out of a design effect say what is unidentified", {
+test_that("components derived from a design effect report what is unidentified", {
   vc <- varcomp(deff = 1.8, take = 25, cv_take = 0.4)
   out <- pl_print(vc)
   take <- vc$params$take
@@ -99,12 +105,15 @@ test_that("components backed out of a design effect say what is unidentified", {
       .fmt_sig(take)
     )
   )
-  expect_match(pl_row(out, "note"), "^varb, varw and unit_relvar are not")
+  expect_match(
+    pl_row(out, "note"),
+    "^between_relvar, within_relvar and unit_relvar are not"
+  )
   expect_length(pl_row(out, "unit_relvar"), 0L)
   se <- varcomp(se = 0.02, n = 1000, p = 0.3, take = 25)
   out <- pl_print(se)
   expect_identical(pl_row(out, "unit_relvar"), "2.333 (from p)")
-  expect_match(pl_row(out, "note"), "^varb and varw are not")
+  expect_match(pl_row(out, "note"), "^between_relvar and within_relvar are not")
   expect_match(pl_row(out, "basis"), "at take = 25$")
 })
 

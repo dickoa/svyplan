@@ -81,7 +81,7 @@ test_that("the take sweep reproduces a refit at every grid point", {
   expect_true(all(diff(sweep$n_1) < 0))
 })
 
-test_that("the take sweep varies every stratum and holds the rest of the plan", {
+test_that("the take sweep varies every stratum and keeps the rest of the plan", {
   z <- .bethel_multistage_fixture(2L)
   fit <- n_alloc_joint(
     z$frame,
@@ -138,7 +138,7 @@ test_that("an infeasible take gives an NA row and keeps the rest of the grid", {
   expect_type(sweep$.feasible, "logical")
 })
 
-test_that("the take sweep refuses grids it cannot honour", {
+test_that("a take grid that the sweep cannot apply is an error", {
   z <- .bethel_multistage_fixture(2L)
   fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
 

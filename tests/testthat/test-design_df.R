@@ -11,7 +11,10 @@ test_that("certainty PSU allocations cannot be counted as element samples", {
     psu = psu
   )
   expect_true(any(fit$psu$certainty))
-  expect_error(design_df(fit), "refuses allocations containing certainty PSUs")
+  expect_error(
+    design_df(fit),
+    "does not accept allocations containing certainty PSUs"
+  )
 })
 
 test_that("PSU registers without certainty units count operational PSUs", {
@@ -67,7 +70,7 @@ test_that("PSU-register counts subtract one constraint per stratum", {
     )
   )
   drawn$group <- if (m == 1L) {
-    drawn$.variance_group
+    drawn$.variance_stratum
   } else {
     paste(drawn$stratum, drawn$.zone)
   }
@@ -80,7 +83,7 @@ test_that("PSU-register counts subtract one constraint per stratum", {
   survey::degf(design)
 }
 
-test_that("a zoned register counts its variance groups", {
+test_that("a zoned register counts its variance strata", {
   skip_if_not_installed("survey")
   frame <- data.frame(stratum = "A", N = 100000, take_2 = 10)
   psu <- data.frame(stratum = "A", N = rep(1000, 100))
@@ -99,11 +102,11 @@ test_that("a zoned register counts its variance groups", {
     expect_equal(as.double(d), 12)
     expect_equal(as.double(d), .zoned_degf(fit, m))
   }
-  expect_output(print(d), "24 PSUs - 12 variance groups")
-  expect_output(print(summary(d)), "minus variance groups")
+  expect_output(print(d), "24 PSUs - 12 variance strata")
+  expect_output(print(summary(d)), "minus variance strata")
 })
 
-test_that("zones pooled across strata leave a stratum no df of its own", {
+test_that("zones collapsed across strata give a stratum no df", {
   skip_if_not_installed("survey")
   z <- .psu_wide_register(11)
   fit <- n_alloc_joint(
@@ -116,10 +119,10 @@ test_that("zones pooled across strata leave a stratum no df of its own", {
   expect_false(any(fit$psu$certainty))
   d <- design_df(fit)
   expect_equal(as.double(d), .zoned_degf(fit, 1L))
-  expect_identical(d$strata$.status, c("ok", "ok", "pooled"))
-  # Each stratum keeps its zones less the variance groups they fall in, and
-  # the stratum whose single zone joins another's group keeps none.
-  groups <- tapply(fit$psu$.variance_group, fit$psu$stratum, function(x) {
+  expect_identical(d$strata$.status, c("ok", "ok", "collapsed"))
+  # Each stratum keeps its zones less the variance strata they fall in, and
+  # the stratum whose single zone joins another's variance stratum keeps none.
+  groups <- tapply(fit$psu$.variance_stratum, fit$psu$stratum, function(x) {
     length(unique(x[!is.na(x)]))
   })
   expect_equal(
@@ -129,8 +132,23 @@ test_that("zones pooled across strata leave a stratum no df of its own", {
   expect_identical(d$strata$df[3], 0)
   expect_equal(
     d$n_strata,
-    length(unique(fit$psu$.variance_group[!is.na(fit$psu$.variance_group)]))
+    length(unique(fit$psu$.variance_stratum[!is.na(fit$psu$.variance_stratum)]))
   )
+})
+
+# Without its variance strata a one-PSU-per-zone plan would count every
+# zone as a stratum, with no df and every stratum "singleton".
+test_that("a one-PSU-per-zone plan without its variance strata is an error", {
+  z <- .psu_wide_register(11)
+  fit <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    psu = z$psu,
+    n_psu_per_zone = 1
+  )
+  fit$psu$.variance_stratum <- NULL
+  expect_error(design_df(fit), "'.variance_stratum'", fixed = TRUE)
 })
 
 test_that("two PSUs per zone give one df per zone in each stratum", {
@@ -152,7 +170,7 @@ test_that("two PSUs per zone give one df per zone in each stratum", {
   )
   d <- design_df(fit)
   expect_equal(d$strata$df, fit$detail$n_zone)
-  expect_equal(d$strata$n_groups, fit$detail$n_zone)
+  expect_equal(d$strata$n_variance_strata, fit$detail$n_zone)
   expect_equal(as.double(d), sum(fit$detail$n_zone))
 })
 
@@ -308,7 +326,7 @@ test_that("a take-all stratum is a census in element mode and drops out", {
   expect_equal(sum(d$strata$df), as.double(d))
 })
 
-test_that("take_all is refused in cluster mode rather than half-honoured", {
+test_that("take_all is an error in cluster mode, not applied in part", {
   # It used to be accepted and treated as an element-level census while the
   # PSU stage kept sampling, which is not a design: the within-PSU take still
   # applies, so no stratum is enumerated.
@@ -338,14 +356,38 @@ test_that("a one-PSU stratum is marked and warns naming the stratum", {
     icc_1 = 0.05,
     take_2 = 40
   )
-  expect_warning(alloc <- n_alloc(frame, n = 3000), "single PSU")
-  expect_warning(d <- design_df(alloc), "'a', 'c'")
+  expect_warning(
+    alloc <- n_alloc(frame, n = 3000),
+    "single PSU",
+    class = "svyplan_warning_lonely_psu"
+  )
+  expect_warning(
+    d <- design_df(alloc),
+    "'a', 'c'",
+    class = "svyplan_warning_lonely_psu"
+  )
   expect_identical(d$strata$.status, c("singleton", "ok", "singleton"))
   expect_equal(d$strata$df, c(0, d$strata$n_units[2L] - 1, 0))
   expect_equal(sum(d$strata$df), as.double(d))
 
   # it fires whether or not the caller ever looks at the table
   expect_warning(design_df(alloc), "no within-stratum variance")
+})
+
+test_that("a one-unit element stratum warns as a lonely PSU", {
+  f <- data.frame(
+    stratum = c("a", "b"),
+    N = c(50, 10000),
+    sd = c(0.1, 20),
+    mean = 10
+  )
+  fit <- n_alloc(f, n = 200)
+  expect_identical(fit$detail$n_int[1L], 1L)
+  expect_warning(
+    design_df(fit),
+    "single unit",
+    class = "svyplan_warning_lonely_psu"
+  )
 })
 
 test_that("a whole design on a single PSU warns at construction", {
@@ -356,7 +398,8 @@ test_that("a whole design on a single PSU warns at construction", {
       budget = 9000,
       unit_relvar = 1
     ),
-    "single PSU"
+    "single PSU",
+    class = "svyplan_warning_lonely_psu"
   )
   expect_warning(
     n_cluster(
@@ -551,7 +594,7 @@ test_that("the beta baseline is the SRS df, and more df changes nothing", {
   )
 })
 
-test_that("moe = q * se holds for wald and the mean engine only", {
+test_that("moe = q * se applies to wald and the mean engine only", {
   wald <- prec_prop(p = 0.2, n = 500, method = "wald", df = 15)
   expect_equal(wald$moe, qt(0.975, 15) * wald$se, tolerance = 1e-10)
 
@@ -645,7 +688,7 @@ test_that("df is validated wherever it is accepted", {
   )
 })
 
-test_that("the power functions refuse df and say why", {
+test_that("df is an error in the power functions, with the reason", {
   expect_error(
     power_prop(p1 = 0.3, p2 = 0.4, df = 10),
     "not accepted by the power functions"
@@ -668,7 +711,7 @@ test_that("the power functions refuse df and say why", {
 
 ## T6. Plans, domains, and the loop back to design_df()
 
-test_that("a plan carries df into the sizing functions", {
+test_that("a plan passes df to the sizing functions", {
   alloc <- n_alloc(alloc_cluster_frame(), n = 3000)
   plan <- svyplan(deff = 1.8, df = design_df(alloc))
   expect_equal(
@@ -682,7 +725,7 @@ test_that("a plan carries df into the sizing functions", {
   expect_error(svyplan(df = 0.5), "must be a single number >= 1")
 })
 
-test_that("per-domain df feeds an indicators table row by row", {
+test_that("per-domain df applies to an indicators table row by row", {
   frame <- alloc_cluster_frame()
   frame$province <- c("N", "N", "S")
   alloc <- n_alloc(frame, n = 3000, domains = "province")
@@ -764,7 +807,7 @@ test_that("satterthwaite combines the strata by their variance shares", {
   expect_equal(got$strata$.share, share)
 })
 
-test_that("a small stratum carrying the variance pulls the value down", {
+test_that("a small stratum with most of the variance lowers the value", {
   fit <- n_alloc(.sat_frame[1:2, ], n = 400, alloc = "proportional")
   expect_lt(as.double(design_df(fit, method = "satterthwaite")), 10)
   expect_equal(as.double(design_df(fit)), 398)
@@ -780,14 +823,14 @@ test_that("a cluster allocation counts PSUs in each stratum's df", {
   expect_identical(attr(got, "stage"), "psu")
 })
 
-test_that("satterthwaite prints beside its nominal count", {
+test_that("satterthwaite prints with its nominal count", {
   fit <- n_alloc(.sat_frame, n = 600, alloc = "proportional")
   out <- capture.output(print(design_df(fit, method = "satterthwaite")))
   expect_true(any(grepl("^  df +[0-9.]+ \\(Satterthwaite\\)$", out)))
   expect_true(any(grepl("^  nominal +597 \\(", out)))
 })
 
-test_that("satterthwaite is refused without one share per stratum", {
+test_that("satterthwaite is an error without one share per stratum", {
   register <- data.frame(stratum = "A", N = rep(1000, 100))
   zoned <- n_alloc_joint(
     data.frame(stratum = "A", N = 100000, take_2 = 10),
@@ -819,7 +862,7 @@ test_that("the summary of a Satterthwaite df names it and its nominal count", {
   expect_output(print(nominal), "counted units minus contributing strata")
 })
 
-test_that("Satterthwaite is refused for a single size", {
+test_that("Satterthwaite is an error for a single size", {
   expect_error(
     design_df(n_prop(p = 0.5, moe = 0.1), method = "satterthwaite"),
     "a single size has one stratum"
@@ -860,7 +903,7 @@ test_that("a prec_alloc() result counts like an allocation", {
   expect_error(design_df(prec_prop(p = 0.3, n = 100)), "'proportion' result")
 })
 
-test_that("change and pooled sizes are refused, ratio sizes counted", {
+test_that("change and pooled sizes are an error, ratio sizes are counted", {
   expect_error(
     design_df(n_change(var = 100, moe = 2)),
     "more than one occasion"
@@ -909,7 +952,7 @@ test_that("a cluster plan with domains counts each domain as a stratum", {
   )
 })
 
-test_that("a prec_alloc() result without a fielded count table is refused", {
+test_that("a prec_alloc() result without a fielded count table is an error", {
   fr <- data.frame(stratum = c("A", "B"), N = c(1000, 2000))
   generalized <- prec_alloc_joint(
     fr,
@@ -952,7 +995,7 @@ test_that("a prec_alloc() result without a fielded count table is refused", {
 
 ## The df accessors carry the method
 
-test_that("as.list and as.data.frame carry the method and the nominal count", {
+test_that("as.list and as.data.frame keep the method and the nominal count", {
   a <- n_alloc(
     data.frame(stratum = c("A", "B"), N = c(1000, 2000), sd = c(1, 2)),
     n = 300
@@ -1027,13 +1070,188 @@ test_that("a stratum drawing every PSU is a first-stage census", {
   }
 })
 
+# A stratum whose only PSU is drawn is a census, so n_alloc() gives no
+# one-PSU warning there, at two stages and at three.
+test_that("a one-PSU stratum drawn whole is a census, not a lonely PSU", {
+  fr <- data.frame(
+    stratum = c("a", "b"),
+    N = c(100, 20000),
+    N_1 = c(1, 200),
+    sd = c(3, 10),
+    mean = 50,
+    icc_1 = 0.05,
+    take_2 = 10,
+    cost_1 = 100,
+    cost_2 = 10
+  )
+  fr3 <- transform(fr, N_2 = c(10, 2000), take_3 = 5, icc_2 = 0.02, cost_3 = 5)
+  for (frame in list(fr, fr3)) {
+    expect_no_warning(fit <- n_alloc(frame, cv = 0.03))
+    expect_equal(fit$detail$n_1_int[1L], 1)
+    expect_no_warning(d <- design_df(fit))
+    expect_identical(d$strata$.status, c("census", "ok"))
+  }
+})
+
+# n_alloc_joint() warns at construction for a sampled stratum with one
+# PSU, as n_alloc() does, on the fixed-take and the free-take routes, and
+# stays quiet for a stratum whose only PSU is drawn.
+test_that("a joint cluster allocation warns at construction for a lonely PSU", {
+  frame <- data.frame(
+    stratum = c("a", "b"),
+    N = c(200, 60000),
+    N_1 = c(20, 600),
+    cost_1 = 100,
+    cost_2 = 10
+  )
+  measures <- data.frame(
+    stratum = c("a", "b"),
+    name = "y",
+    sd = c(1, 20),
+    mean = c(10, 20),
+    icc_1 = 0.05
+  )
+  targets <- data.frame(name = "y", cv = 0.03)
+  cls <- "svyplan_warning_lonely_psu"
+  expect_warning(
+    fit <- n_alloc_joint(
+      transform(frame, take_2 = 10),
+      measures,
+      targets = targets
+    ),
+    "stratum 'a'",
+    class = cls
+  )
+  expect_equal(fit$detail$n_1_int[1L], 1)
+  expect_warning(
+    n_alloc_joint(
+      frame,
+      measures,
+      targets = targets,
+      take_2_min = 2,
+      take_2_max = 20
+    ),
+    "stratum 'a'",
+    class = cls
+  )
+  census <- transform(frame, take_2 = 10, N = c(20, 60000), N_1 = c(1, 600))
+  expect_no_warning(fit <- n_alloc_joint(census, measures, targets = targets))
+  expect_equal(fit$detail$n_1_int[1L], 1)
+})
+
+# A design that takes the only PSU of a known population is a first-stage
+# census, so neither the sizing nor the precision route warns.
+test_that("a single PSU that is the whole population gives no warning", {
+  expect_no_warning(n_cluster(
+    stage_cost = c(500, 50),
+    icc = 0.05,
+    budget = 9000,
+    unit_relvar = 1,
+    N = c(1, 5000)
+  ))
+  expect_no_warning(
+    prec_cluster(c(1, 20), icc = 0.05, unit_relvar = 1, N = c(1, 5000))
+  )
+  expect_warning(
+    prec_cluster(c(1, 20), icc = 0.05, unit_relvar = 1, N = c(40, 5000)),
+    class = "svyplan_warning_lonely_psu"
+  )
+})
+
+## A first-stage census given through indicator columns or per domain is
+## not a lonely PSU: the warning and design_df() read the validated
+## population on every route, and a domain warning names its domains.
+
+test_that("an indicator-table census gives no warning on any route", {
+  ind <- data.frame(
+    name = "a",
+    var = 1,
+    mean = 10,
+    cv = 0.05,
+    icc_1 = 0.05,
+    N_1 = 1,
+    N = 40
+  )
+  expect_no_warning(n_cluster(ind, stage_cost = c(500, 50), stage_n = c(1, NA)))
+  expect_warning(
+    n_cluster(
+      transform(ind, N_1 = 6, N = 240),
+      stage_cost = c(500, 50),
+      stage_n = c(1, NA)
+    ),
+    class = "svyplan_warning_lonely_psu"
+  )
+
+  dom <- data.frame(
+    name = c("a", "b"),
+    var = 1,
+    mean = 10,
+    cv = 0.05,
+    icc_1 = 0.05,
+    dom = c("x", "y"),
+    N_1 = c(1, 6),
+    N = c(40, 240)
+  )
+  for (args in list(
+    list(stage_n = c(1, NA)),
+    list(budget = 3000, allocation = "joint")
+  )) {
+    ws <- list()
+    fit <- withCallingHandlers(
+      do.call(
+        n_cluster,
+        c(list(dom, stage_cost = c(500, 50), domains = "dom"), args)
+      ),
+      warning = function(w) {
+        ws[[length(ws) + 1L]] <<- w
+        invokeRestart("muffleWarning")
+      }
+    )
+    expect_length(ws, 1L)
+    expect_s3_class(ws[[1L]], "svyplan_warning_lonely_psu")
+    expect_match(conditionMessage(ws[[1L]]), "stratum 'y' has a single PSU")
+    expect_equal(unname(fit$operational$domains$stage_1), c(1, 1))
+    expect_warning(
+      d <- design_df(fit),
+      "'y'",
+      class = "svyplan_warning_lonely_psu"
+    )
+    expect_identical(d$strata$.status, c("census", "singleton"))
+    expect_identical(d$domains$.status, c("census", "singleton"))
+    expect_equal(d$df, 0)
+    expect_equal(d$n_strata, 1)
+  }
+
+  tab <- data.frame(
+    name = c("a", "b"),
+    var = 1,
+    mean = 10,
+    icc_1 = 0.05,
+    n_1 = 1,
+    take_2 = 10,
+    dom = c("x", "y"),
+    N_1 = c(1, 4),
+    N = c(40, 160)
+  )
+  expect_warning(
+    prec_cluster(tab, domains = "dom"),
+    "stratum 'y' has a single PSU",
+    class = "svyplan_warning_lonely_psu"
+  )
+  one <- tab[1L, setdiff(names(tab), c("dom", "N_1", "N"))]
+  expect_warning(prec_cluster(one), class = "svyplan_warning_lonely_psu")
+  expect_no_warning(prec_cluster(transform(one, N_1 = 1, N = 40)))
+  expect_no_warning(prec_cluster(transform(one, n_1 = 2)))
+})
+
 ## A single PSU given to prec_cluster() warns as the sizing route does,
 ## and a summary of a single-PSU fit does not repeat the fit's warning.
 
 test_that("a given design on a single PSU warns, and its summary stays quiet", {
   expect_warning(
     p <- prec_cluster(c(1, 20), icc = 0.05, unit_relvar = 1),
-    "single PSU, so no between-PSU variance can be estimated"
+    "single PSU, so no between-PSU variance can be estimated",
+    class = "svyplan_warning_lonely_psu"
   )
   expect_true(is.finite(p$cv))
   expect_no_warning(prec_cluster(c(2, 20), icc = 0.05, unit_relvar = 1))

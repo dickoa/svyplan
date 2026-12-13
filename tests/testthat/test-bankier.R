@@ -85,6 +85,23 @@ test_that("Bankier validates means and measures and retains zero-variance bounds
   expect_equal(fit$detail$n, c(30, 30))
 })
 
+# A candidate partition with a zero stratum mean is skipped by the boundary
+# search, which catches the class of the Bankier check.
+test_that("the power boundary search skips a stratum of zero mean", {
+  x <- c(rep(0, 5), 1:5)
+  fit <- strata_bound(x, n_strata = 2, n = 4, method = "lh", alloc = "power")
+  expect_identical(fit$boundaries, 1)
+  expect_equal(fit$strata$mean, c(1 / 6, 3.5))
+  expect_error(
+    n_alloc(
+      data.frame(N = c(5, 5), sd = 1, mean = c(0, 3)),
+      n = 4,
+      alloc = "power"
+    ),
+    class = "svyplan_error_alloc_infeasible"
+  )
+})
+
 test_that("custom Bankier measures survive prediction and precision round trips", {
   f <- bankier_frame()
   f$alloc_measure <- c(500, 8000)
@@ -139,7 +156,7 @@ test_that("boundary methods recompute Bankier population CVs and totals", {
   }
 })
 
-test_that("alloc_measure is refused where the allocation cannot use it", {
+test_that("alloc_measure is an error where the allocation cannot use it", {
   fr <- data.frame(
     stratum = c("a", "b", "c"),
     N = c(1000, 2000, 500),
@@ -171,7 +188,7 @@ test_that("alloc_measure is refused where the allocation cannot use it", {
   )
 })
 
-test_that("Bankier stratification refuses a variable taking both signs", {
+test_that("Bankier stratification of a variable taking both signs is an error", {
   set.seed(1)
   expect_error(
     strata_bound(rnorm(500), n_strata = 3, n = 100, alloc = "power"),

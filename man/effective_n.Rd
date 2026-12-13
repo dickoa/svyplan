@@ -96,157 +96,153 @@ effective_n(x = NULL, ...)
 )
 }
 \arguments{
-\item{x}{A \code{svyplan_deff} from \code{\link[=design_effect]{design_effect()}}, a \code{\link[=n_cluster]{n_cluster()}} or
-\code{\link[=prec_cluster]{prec_cluster()}} allocation, a \code{\link[=varcomp]{varcomp()}} estimate, an \code{\link[=n_alloc]{n_alloc()}} or
-\code{\link[=prec_alloc]{prec_alloc()}} allocation, or \code{NULL} (default) to build the design effect
-from the component arguments. A \code{\link[=n_prop]{n_prop()}} or \code{\link[=n_mean]{n_mean()}} result is not one
-of these, since its design effect is the \code{deff} you supplied rather than
-something to be derived, so pass \code{n = x$n} with the \code{deff},
-\code{resp_rate}, \code{eligibility_rate} and \code{eligible_per_unit} stored in
-\code{x$params}.}
+\item{x}{A \code{svyplan_deff} from \code{\link[=design_effect]{design_effect()}}, an \code{\link[=n_cluster]{n_cluster()}} or
+\code{\link[=prec_cluster]{prec_cluster()}} result, a \code{\link[=varcomp]{varcomp()}} estimate, an \code{\link[=n_alloc]{n_alloc()}} or
+\code{\link[=prec_alloc]{prec_alloc()}} result, or \code{NULL} (default) to build the design effect
+from the component arguments. An \code{\link[=n_prop]{n_prop()}} or \code{\link[=n_mean]{n_mean()}} result is an
+error, because its design effect is an input. For such a result, give
+\code{n = x$n} with the \code{deff}, \code{resp_rate}, \code{eligibility_rate} and
+\code{eligible_per_unit} of \code{x$params}.}
 
-\item{...}{Additional arguments passed to methods. Unused arguments are
-rejected.}
+\item{...}{Arguments passed to methods. An unused argument is an error.}
 
-\item{n}{Gross planned sample size, counted as units issued. Required
-unless it can be derived from \code{weights}, \code{strata$n}, or \code{x}.}
+\item{n}{Gross planned sample size, in issued units. Required unless it
+is read from \code{weights}, \code{strata$n} or \code{x}.}
 
-\item{deff}{Design effect to apply directly, instead of building one
-from components. A published DEFT is squared first. See \code{\link[=varcomp]{varcomp()}}
-for that and for removing the published survey's weighting loss.}
+\item{deff}{Design effect applied directly, instead of one built from
+components. A published DEFT is squared first. \code{\link[=varcomp]{varcomp()}} converts a
+published DEFT and removes the weighting loss of the published survey.}
 
 \item{resp_rate}{Expected response rate among eligible units, in (0, 1].
-Default 1. It nets \code{n} down to the units the design expects to analyze
-before the design effect is applied. When \code{x} is a plan, its own rate is
-used unless you override it here. An override re-evaluates the plan at
-that rate, so the take that responds and with it the clustering factor
-follow. On an allocation or a cluster plan it is the ultimate-unit rate,
-one value or one per stratum, and PSU and SSU response stay the plan's.
-See the nonresponse section of \link{svyplan-package} for what the rate
-counts.}
+Default 1. It reduces \code{n} to the units expected to be analyzed before
+the design effect applies. With a plan as \code{x}, the rate of the plan
+applies unless \code{resp_rate} is given. A given rate recomputes the plan
+at that rate, including the take that responds and the clustering
+factor. On an allocation or a cluster plan, it is the rate of the
+ultimate units, one value or one per stratum, and the PSU and SSU rates
+of the plan are kept. See the nonresponse section of \link{svyplan-package}
+for what the rate counts.}
 
-\item{eligibility_rate}{Share of issued units in scope, in (0, 1].
-Default 1. It nets \code{n} down with \code{resp_rate}. When \code{x} is a plan, its
-own value is used unless you override it here. An override re-evaluates
-the plan, so on an allocation the population weights and the population
-variance follow it too.}
+\item{eligibility_rate}{Proportion of issued units in scope, in
+(0, 1]. Default 1. It reduces \code{n} with \code{resp_rate}. With a plan as
+\code{x}, the value of the plan applies unless \code{eligibility_rate} is given.
+A given value recomputes the plan, and on an allocation the population
+weights and the population variance with it.}
 
-\item{eligible_per_unit}{Expected eligible units per issued unit (> 0),
-default 1, for the default, \code{svyplan_deff} and \code{svyplan_varcomp}
-methods. It may exceed 1, as adults per household. A plan passed as \code{x}
-carries its own.}
+\item{eligible_per_unit}{Average number of eligible units per issued
+unit, a positive number, default 1, for the default, \code{svyplan_deff} and
+\code{svyplan_varcomp} methods. It can exceed 1, as adults per household. A
+plan given as \code{x} uses its own value.}
 
 \item{icc, take, var_ratio, weights, strata, aux_r2}{Design components, with
-the same meaning as in \code{\link[=design_effect]{design_effect()}}. \code{aux_r2} is refused beside
-\code{deff}, which already carries any calibration gain.}
+the same meaning as in \code{\link[=design_effect]{design_effect()}}. \code{aux_r2} must not be given
+with \code{deff}, which already includes any calibration gain.}
 
 \item{continuous}{For an \code{\link[=n_cluster]{n_cluster()}} result, \code{TRUE} reads the continuous
 optimum, its total and design effect. The default \code{FALSE} reads the
 field design.}
 }
 \value{
-A numeric scalar: the effective sample size,
-\code{n * resp_rate * eligibility_rate * eligible_per_unit / deff}. It is not
-rounded, and it can exceed \code{n} when the design effect is below 1 (a
-stratification gain, for instance).
+A numeric scalar, the effective sample size
+\code{n * resp_rate * eligibility_rate * eligible_per_unit / deff}. It is
+not rounded, and it exceeds the net count
+\code{n * resp_rate * eligibility_rate * eligible_per_unit} when the design
+effect is below 1, as for a stratification gain.
 }
 \description{
-Convert a planned sample size into the simple-random-sample size that would
-give the same precision,
-\code{n * resp_rate * eligibility_rate * eligible_per_unit / deff}. This is
-the mirror of \code{\link[=design_effect]{design_effect()}} and takes the same arguments.
+Computes the size of a simple random sample with the same precision as a
+planned design, \code{n * resp_rate * eligibility_rate * eligible_per_unit / deff}. It takes the arguments of \code{\link[=design_effect]{design_effect()}}.
 }
 \details{
-The design effect is built exactly as in \code{\link[=design_effect]{design_effect()}}, from
-whichever of the clustering, weighting, stratification, and auxiliary
-calibration components you supply. \code{n} is the gross planned sample size. It is taken from the
-arguments when it can be (the length of \code{weights}, the total of
-\code{strata$n}, or the total of the plan you pass as \code{x}), and must be given
-explicitly otherwise.
+The design effect is built as in \code{\link[=design_effect]{design_effect()}}, from the clustering,
+weighting, stratification and calibration components given. \code{n} is the
+gross size, in issued units. It is read from the length of \code{weights},
+the total of \code{strata$n} or the total of the plan given as \code{x}, and must
+be given otherwise.
 
-Sizes are counted as units \strong{issued}, so nonresponse and units out of
-scope have to be taken off before the design effect is applied. A design
-that issues \code{n} and analyzes \code{n * resp_rate * eligibility_rate} of them,
-times \code{eligible_per_unit} when a unit holds several eligible members,
-carries the information of that count divided by \code{deff} in simple random
-draws. This is the identity the allocation and precision
-functions plan on, and the one reported in the \code{n_eff} column of an
-\code{\link[=n_alloc]{n_alloc()}} table. Passing a plan as \code{x} picks up the response and
-eligibility rates it was built with, so \code{effective_n(plan)} and that
-column agree. Supply \code{resp_rate} yourself when you pass a bare \code{n} that
-has not already been netted down.
+Response and eligibility reduce \code{n} before the design effect applies. A
+design that issues \code{n} units and analyzes
+\code{n * resp_rate * eligibility_rate * eligible_per_unit} of them has the
+precision of that count divided by \code{deff} in simple random sampling. The
+allocation and precision functions plan on this identity. The \code{n_eff}
+column of an \code{\link[=n_alloc]{n_alloc()}} table applies it in each stratum, with the
+design effect of that stratum. \code{effective_n()} of the allocation applies
+it to the whole sample, with the variance ratio of the allocation from
+\code{\link[=design_effect]{design_effect()}}, so it is not the sum of that column. A plan given as
+\code{x} supplies its response and eligibility rates. With a bare \code{n} that is
+not net of response, \code{resp_rate} must be given.
 
-A \code{take} passed as a component is read as the take that responds, so
-\code{resp_rate} nets \code{n} but not \code{take}. A cluster plan nets its own take
-instead. At \code{resp_rate = 0.8}, a \code{\link[=prec_cluster]{prec_cluster()}} plan of 20 units per
-PSU reads a clustering factor of \code{1 + icc * 15}, from the 16 units
-expected to respond, whereas \code{take = 20} as a component reads
-\code{1 + icc * 19}. Pass \code{take = 16} to match the plan from components.
+A \code{take} given as a component is the take that responds, so \code{resp_rate}
+reduces \code{n} and not \code{take}. A cluster plan reduces its own take. At
+\code{resp_rate = 0.8}, a \code{\link[=prec_cluster]{prec_cluster()}} plan of 20 units per PSU has the
+clustering factor \code{1 + icc * 15}, from the 16 units expected to respond,
+and \code{take = 20} as a component gives \code{1 + icc * 19}. \code{take = 16} gives
+the factor of the plan.
 
-The design effect it divides by is a without-FPC planning quantity, so
-for an \code{\link[=n_alloc]{n_alloc()}} result the effective size inherits that scale. It
-answers how many simple random draws carry the same information under
-the planning model, not how many the finite-population variance from
-\code{\link[=prec_alloc]{prec_alloc()}} would imply once sampling fractions are material. For
-a joint design from \code{\link[=n_alloc_joint]{n_alloc_joint()}}, use \code{\link[=prec_alloc_joint]{prec_alloc_joint()}} for
-measure-specific precision.
+The design effect is a planning quantity without finite population
+correction, and for an \code{\link[=n_alloc]{n_alloc()}} result the effective size is on the
+same scale. It counts the simple random draws with the same precision
+under the planning model, not the count implied by the variance of
+\code{\link[=prec_alloc]{prec_alloc()}} when the sampling fractions are large. For a joint design
+from \code{\link[=n_alloc_joint]{n_alloc_joint()}}, \code{\link[=prec_alloc_joint]{prec_alloc_joint()}} gives the precision of each
+measure.
 
-\code{effective_n()} is a planning tool. To compute the effective sample size
-realized by collected data, use \code{survey::svymean(..., deff = TRUE)} with
-the actual weights, strata, and clusters.
+\code{effective_n()} is a planning tool. For collected data,
+\code{survey::svymean(..., deff = TRUE)} computes the design effect from the
+weights, strata and clusters.
 }
 \section{Methods (by class)}{
 \itemize{
-\item \code{effective_n(default)}: Build the design effect from planning components.
+\item \code{effective_n(default)}: Builds the design effect from planning
+components.
 
-\item \code{effective_n(svyplan_deff)}: Apply a design effect already built by
+\item \code{effective_n(svyplan_deff)}: Applies a design effect built by
 \code{\link[=design_effect]{design_effect()}}.
 
-\item \code{effective_n(svyplan_cluster)}: Use the total sample size and design features of
-a \code{\link[=n_cluster]{n_cluster()}} or \code{\link[=prec_cluster]{prec_cluster()}} allocation. The total is netted by
-every stage's response rate and by \code{eligible_per_unit}, so the result
-counts eligible respondents, as the \code{cv} does.
+\item \code{effective_n(svyplan_cluster)}: Uses the total and the design of an
+\code{\link[=n_cluster]{n_cluster()}} or \code{\link[=prec_cluster]{prec_cluster()}} result. The response rate of every
+stage and \code{eligible_per_unit} reduce the total, so the result counts
+eligible respondents, as \code{cv} does.
 
-\item \code{effective_n(svyplan_prec)}: Use the total and design features of a
+\item \code{effective_n(svyplan_prec)}: Uses the total and the design of a
 \code{\link[=prec_cluster]{prec_cluster()}} result, or the stratum counts of a \code{\link[=prec_alloc]{prec_alloc()}}
-result as for an allocation. \code{prec_alloc(x, n = x$detail$n_int)}
-gives the whole stratum counts. On a cluster frame it keeps the
-plan's continuous takes, and the field design also passes the whole
-takes, as in \code{take_2 = x$detail$take_2_int}. Other \code{svyplan_prec}
-types carry the \code{deff} you supplied rather than one to be derived, and
-are rejected.
+result as for an allocation. \code{prec_alloc(x, n = x$detail$n_int)} gives
+the whole stratum counts. On a cluster frame it keeps the continuous
+takes of the plan, and the field design also requires the whole takes,
+as in \code{take_2 = x$detail$take_2_int}. The other \code{svyplan_prec} types
+store the \code{deff} given as input, and are an error.
 
-\item \code{effective_n(svyplan_varcomp)}: Use the design features of a \code{\link[=varcomp]{varcomp()}}
-estimate. \code{n} and the stage takes are your design choice.
+\item \code{effective_n(svyplan_varcomp)}: Uses the design of a \code{\link[=varcomp]{varcomp()}} estimate. \code{n}
+and the stage takes are design choices and are required.
 
-\item \code{effective_n(svyplan_alloc)}: Use the total and design features of an
-\code{\link[=n_alloc]{n_alloc()}} allocation, dividing by the allocation's own variance
-ratio. The frame needs \code{mean} alongside \code{N} and \code{sd}, since without
-the stratum means the population variance that ratio divides by is
-not identified. Each stratum's response, eligibility and PSU response
-rates, from the arguments or the frame, net its own count down, so the
-result is the population variance over the plan's variance without
-FPC. It reads the whole stratum counts and, on a cluster frame, the
+\item \code{effective_n(svyplan_alloc)}: Uses the total and the design of an \code{\link[=n_alloc]{n_alloc()}}
+result, and divides by the variance ratio of the allocation. The frame
+requires \code{mean} with \code{N} and \code{sd}, because without the stratum means
+the population variance of that ratio is not identified. The response,
+eligibility and PSU response rates of each stratum, from the arguments
+or the frame, reduce the count of that stratum, so the result is the
+population variance over the variance of the plan without finite
+population correction. It reads the whole stratum counts and, on a cluster frame, the
 whole takes, as \code{print()} does, and the continuous allocation with
 \code{continuous = TRUE}. A scalar \code{n} rescales
 the continuous allocation and keeps its stratum shares. An allocation
-from stratum sizes alone reads its whole counts throughout.
+from stratum sizes alone reads its whole counts in every case.
 
-\item \code{effective_n(svyplan_n)}: Single-indicator sizing results carry the \code{deff}
-supplied at creation rather than deriving one, and are rejected.
+\item \code{effective_n(svyplan_n)}: A sizing result stores the \code{deff} given as
+input and is an error.
 
 }}
 \examples{
-# From a design effect you already built
-effective_n(design_effect(icc = 0.05, take = 25), n = 1200)
-
-# Straight from the components
+# 1200 households in clusters of 25, homogeneity 0.05
 effective_n(n = 1200, icc = 0.05, take = 25)
 
-# Include the anticipated calibration gain once
+# The same design with an expected calibration gain
 effective_n(n = 1200, icc = 0.05, take = 25, aux_r2 = 0.25)
 
-# From planned weights, where n is the number of units
+# From a design effect already built
+effective_n(design_effect(icc = 0.05, take = 25), n = 1200)
+
+# From planned weights, where n is the number of weights
 effective_n(weights = rep(c(1, 4), c(300, 100)))
 
 # From a planned allocation
@@ -258,7 +254,7 @@ effective_n(n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05,
 
 }
 \seealso{
-\code{\link[=design_effect]{design_effect()}} for the design effect itself.
+\code{\link[=design_effect]{design_effect()}} for the design effect and its components.
 
 Other design input functions:
 \code{\link[=design_df]{design_df()}},

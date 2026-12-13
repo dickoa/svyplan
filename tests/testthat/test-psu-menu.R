@@ -49,7 +49,7 @@ test_that("the sweep reproduces the R closure on sizes that are not whole", {
   }
 })
 
-test_that("each state carries the sums its variance is built from", {
+test_that("each state has the sums of its variance", {
   r <- menu_register(3)
   N <- sum(r$sizes)
   part <- .psu_menu_part(r$sizes, N, r$take, 1e-9, 0.5, m = 2L)
@@ -91,7 +91,7 @@ test_that("the sweep stops at the first event at or above f_stop", {
   expect_true(all(cut$states$f <= cut$f_end))
 })
 
-test_that("the sweep refuses settings it cannot list", {
+test_that("settings that the sweep cannot list are an error", {
   expect_error(.psu_menu_part(c(10, Inf), 20, 5, 1e-9, 0.5), "invalid PSU")
   expect_error(.psu_menu_part(c(10, 10), 20, 5, 0.6, 0.5), "invalid part")
   expect_error(

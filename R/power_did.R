@@ -1,12 +1,13 @@
 #' Power analysis for difference-in-differences designs
 #'
-#' Compute sample size, power, or minimum detectable effect (MDE) for a
-#' two-group, two-period difference-in-differences (DiD) contrast.
+#' Computes the sample size, the power or the minimum detectable effect
+#' (MDE) of a two-group, two-period difference-in-differences (DiD)
+#' contrast.
 #'
-#' `treat` and `control` already determine the contrast, so `effect` is
-#' optional. Leave `n` or `power` as `NULL` to solve for it. Leaving both
-#' `n` and `power` supplied while `effect` is `NULL` solves for the MDE
-#' instead. Exactly one quantity must remain unknown.
+#' `treat` and `control` determine the contrast, so `effect` is optional.
+#' `n` or `power` left `NULL` is solved for. With both `n` and `power`
+#' given and `effect = NULL`, the MDE is solved for. Exactly one quantity is
+#' unknown.
 #'
 #' @param treat Numeric length-2 vector for treated group outcomes:
 #'   `c(baseline, endline)`.
@@ -15,77 +16,74 @@
 #' @param outcome Outcome scale: `"mean"` (default) or `"prop"`.
 #' @param var Outcome variance. Applies to `outcome = "mean"` only. Under
 #'   `outcome = "prop"` the cell variances follow from `treat` and `control`,
-#'   so supplying it is an error rather than a silent no-op. They stay fixed
-#'   at those cells when the effect is solved for, so the detectable effect
-#'   is a linear approximation and can exceed the range a difference of
-#'   proportions allows at a very small `n` (above 2 at `n = 2`).
-#'   Length 1: common variance for all four cells.
-#'   Length 2: group-specific variances `c(var_treat, var_control)`,
-#'   assumed equal across waves.
-#'   Length 4: cell-specific variances in order
+#'   so `var` is an error there. The cell variances stay at those values
+#'   when the effect is solved for, so the detectable effect is a linear
+#'   approximation and can exceed 2, the largest difference-in-differences
+#'   of proportions, at a very small `n`. A value of length 1 is a common
+#'   variance for the four cells. Length 2 gives the variance of each group,
+#'   `c(var_treat, var_control)`, equal across waves. Length 4 gives the
+#'   variance of each cell, in the order
 #'   `c(var_treat_baseline, var_treat_endline, var_control_baseline,
 #'   var_control_endline)`.
-#' @param sd Outcome standard deviation, an alternative spelling of `var`
-#'   taking the same lengths. Supply at most one of `var` or `sd`.
-#' @param effect Absolute DiD effect size to detect (> 0). Defaults to the
-#'   contrast implied by `treat` and `control`,
-#'   `|(treat[2] - treat[1]) - (control[2] - control[1])|`, so it only needs
-#'   to be supplied to plan for an effect other than the one those paths
-#'   describe. Supplying a value that disagrees with them warns. Leave `NULL`
-#'   with both `n` and `power` given to solve for the MDE.
-#' @param n Per-arm sample size per wave. Scalar (equal treated/control)
-#'   or length-2 vector `c(n_treat, n_control)`. Leave `NULL` to solve
-#'   for n.
-#' @param power Target power, in (0, 1). When solving for sample size or MDE,
-#'   it must exceed `alpha`, the power at zero effect. Leave `NULL` to solve
-#'   for power.
+#' @param sd Outcome standard deviation, an alternative to `var` with the
+#'   same lengths. At most one of `var` and `sd` is given.
+#' @param effect Absolute DiD effect to detect, positive. By default, the
+#'   contrast of `treat` and `control`,
+#'   `|(treat[2] - treat[1]) - (control[2] - control[1])|`, so a value is
+#'   given only to plan for another effect, and a value that differs from
+#'   the contrast gives a warning. `NULL` with both `n` and `power` given
+#'   solves for the MDE.
+#' @param n Per-arm sample size per wave, a scalar for equal arms or a
+#'   length-2 vector `c(n_treat, n_control)`, or `NULL` to solve for it.
+#' @param power Target power, in (0, 1), or `NULL` to solve for the power.
+#'   When the sample size or the MDE is solved, it must exceed `alpha`, the
+#'   power at zero effect.
 #' @param alpha Significance level, default 0.05.
-#' @param N Population size for finite population correction.
-#'   A scalar applies to both arms. Use a length-2 vector
-#'   `c(N_treat, N_control)` for arm-specific population sizes.
-#'   `Inf` (default) disables FPC.
-#' @param deff Design effect multiplier (> 0).
-#' @param resp_rate Expected response rate among eligible units, in (0, 1\].
-#'   Default 1 (no adjustment). The required sample size is inflated by
-#'   `1 / resp_rate`. See the nonresponse section of [svyplan-package] for what
-#'   the rate counts.
+#' @param N Population size for the finite population correction. A scalar
+#'   applies to both arms, and a length-2 vector `c(N_treat, N_control)`
+#'   gives the size of each arm. `Inf` (default) applies no correction.
+#' @param deff Design effect, positive.
+#' @param resp_rate Expected response rate among eligible units, in (0, 1\],
+#'   1 by default. The required sample size is increased by the factor
+#'   `1 / resp_rate`. The nonresponse section of [svyplan-package] defines
+#'   the rate.
 #' @param eligibility_rate Share of issued units in scope, such as dwellings
-#'   found occupied, in (0, 1\]. Default 1. With a finite `N`, the population
-#'   in scope is `N * eligibility_rate`. See the nonresponse section of
-#'   [svyplan-package].
+#'   found occupied, in (0, 1\], 1 by default. With a finite `N`, the
+#'   population in scope is `N * eligibility_rate`, as the nonresponse
+#'   section of [svyplan-package] describes.
 #' @param eligible_per_unit Eligible units per sampled unit, a positive
-#'   number, default 1, such as children under five per household, and it can
-#'   exceed 1. `n` and `N` stay in sampled units, while each group's precision
-#'   is computed on its eligible respondents out of
-#'   `N * eligibility_rate * eligible_per_unit` eligible units. Above 1, `deff`
-#'   must carry the correlation among the eligible units of one sampled unit.
-#'   See the section on eligible units in [n_prop()].
-#' @param alternative Character: `"two.sided"` (default) or `"one.sided"`.
-#'   Use `"two.sided"` when the intervention could plausibly move the
-#'   outcome in either direction (the usual default). Use `"one.sided"`
-#'   when only one direction is of interest, which requires a smaller
-#'   sample for the same power.
-#' @param ratio Allocation ratio `n_treat / n_control` (default 1).
-#'   Used only when solving for `n` (`n = NULL`).
+#'   number, 1 by default, such as children under five per household, which
+#'   can exceed 1. `n` and `N` stay in sampled units, and the precision of
+#'   each group is computed on its eligible respondents out of
+#'   `N * eligibility_rate * eligible_per_unit` eligible units. Above 1,
+#'   `deff` must include the correlation among the eligible units of one
+#'   sampled unit, as the section on eligible units in [n_prop()]
+#'   describes.
+#' @param alternative `"two.sided"` (default), when the intervention can
+#'   change the outcome in either direction, or `"one.sided"`, when only one
+#'   direction matters. A one-sided test requires a smaller sample for the
+#'   same power.
+#' @param ratio Allocation ratio `n_treat / n_control`, 1 by default. It
+#'   applies when `n` is solved, and with `n` given it is an error.
 #' @param overlap Panel overlap fraction in \eqn{[0, 1]} within each arm
 #'   across baseline and endline.
 #' @param overlap_cor Correlation between baseline and endline outcomes within
 #'   overlapping units, in \eqn{[0, 1]}.
 #' @param overlap_draw How the shared units of each arm are drawn,
-#'   `"fixed"` (default) for a fixed count drawn with the rest of each
-#'   round's sample, or `"independent"` for a retained panel topped up at
-#'   each round by a fresh sample drawn independently of it from the whole
-#'   frame. It changes only the finite population terms. See
-#'   [overlap_model].
+#'   `"fixed"` (default) for a fixed count drawn with the rest of the
+#'   sample of each round, or `"independent"` for a retained panel completed
+#'   at each round by a new sample drawn independently of it from the whole
+#'   frame. It changes only the finite population terms, as [overlap_model]
+#'   describes.
 #' @param plan Optional [svyplan()] object providing design defaults.
-#' @param ... Additional arguments passed to methods. Unused arguments are rejected.
+#' @param ... Arguments passed to methods. An unused argument is an error.
 #'
 #' @return A `svyplan_power` object with components:
 #' \describe{
 #'   \item{`n`}{Per-arm sample size (scalar or length-2).}
 #'   \item{`power`}{Achieved power.}
-#'   \item{`power_int`}{When the size was solved, the power at the whole
-#'     per-group size that `print()` shows.}
+#'   \item{`power_int`}{Power at the whole sizes when solving for `n`.
+#'     For unequal sizes, `n_int` contains the pair used.}
 #'   \item{`effect`}{DiD effect size.}
 #'   \item{`type`}{`"did_prop"` or `"did_mean"`.}
 #'   \item{`solved`}{Which quantity was solved for
@@ -94,81 +92,67 @@
 #' }
 #'
 #' @details
-#' Positive overlap is checked within each arm across its two waves:
-#' `(2 - overlap) * n_arm * resp_rate <= N_arm`. Arm-specific populations
-#' and unequal treatment/control sizes are allowed. The allocation ratio
-#' does not constrain the within-arm overlap. Supplied sizes must fit these
-#' bounds, and sample-size searches stop at the most restrictive arm bound.
-#' A solved pair is rounded up, which keeps the requested ratio. An arm
-#' bound the rounded pair breaks lowers the larger size to what the bound
-#' holds, or lowers the smaller size and raises its partner, and a target
-#' no whole pair within the bounds reaches is refused.
-#' Zero overlap retains the independent-wave convention.
+#' With positive fixed overlap, each arm must satisfy
+#' `(2 - overlap) * n_arm * resp_rate <= N_arm` at both supplied and
+#' solved sizes. The arms can differ in population and sample size.
+#' The allocation ratio does not constrain overlap within an arm.
+#' With independent draws, [overlap_model] gives the separate bounds.
+#' Rounding and adjustments to satisfy the bounds can change the ratio.
 #'
 #' The DiD estimand is
 #' `(treat_endline - treat_baseline) - (control_endline - control_baseline)`.
 #'
-#' Per-arm variance of the before-after change accounts for panel overlap:
+#' For each arm the numerator of the change variance is
 #'
 #' \deqn{V_{\text{arm}} = V_{\text{pre}} + V_{\text{post}}
 #'   - 2 \cdot \text{overlap} \cdot \rho \cdot
 #'   \sqrt{V_{\text{pre}} \cdot V_{\text{post}}}}{V_arm = V_pre + V_post - 2 * overlap * rho * sqrt(V_pre * V_post)}
 #'
-#' A finite arm population does not scale that quantity by an ordinary
-#' \eqn{1 - n/N}. The overlap covariance carries a single \eqn{1/N} rather
-#' than the arm's marginal factor, so each arm splits into a per-unit part
-#' and a census part that are *different* expressions whenever the overlap is
-#' partial:
+#' With positive fixed overlap, the finite population term uses
 #'
 #' \deqn{V_{\text{arm}}^{\text{census}} = V_{\text{pre}} + V_{\text{post}}
 #'   - 2 \rho \sqrt{V_{\text{pre}} \cdot V_{\text{post}}}}{V_arm^census = V_pre + V_post - 2 * rho * sqrt(V_pre * V_post)}
 #'
-#' the same expression with the overlap fraction set to one. The DiD test
-#' statistic variance is then
+#' At zero overlap the census term has no cross product. With independent
+#' draws, \eqn{-V_a^{\text{census}}/N_a}{-V_a^census/N_a} is the population
+#' term in [overlap_model] for arm \eqn{a}. The DiD variance is
 #'
 #' \deqn{V_d = \text{deff} \sum_{a \in \{t, c\}} \left(
 #'   \frac{V_{a}}{n_{a}} - \frac{V_{a}^{\text{census}}}{N_{a}}
 #' \right)}{V_d = deff * sum over arms of ( V_a/n_a - V_a^census/N_a )}
 #'
-#' with the census part dropped for an infinite \eqn{N_a}. The two
-#' expressions coincide only at the extremes. At `overlap = 1` the census
-#' part equals the per-unit numerator and the whole collapses to
-#' \eqn{V_a(1/n_a - 1/N_a)}. At `overlap = 0` the two occasions are
-#' independent populations, the census part loses its cross term as well, and
-#' the result reduces to the classical flat-variance formula. At a partial
-#' overlap it is neither, which is why the correction is written as a
-#' subtracted census term rather than as a factor on \eqn{V_a}.
+#' where \eqn{n_a} is the net size per wave and \eqn{N_a} is the
+#' eligible population of arm \eqn{a}. An infinite population contributes
+#' no census term. At full overlap the arm contribution before `deff` is
+#' \eqn{V_a(1/n_a - 1/N_a)}.
 #'
 #' ## What `treat` and `control` are used for
 #'
-#' Both paths always supply the contrast. Whether they also supply the
-#' variance depends on `outcome`: for `"prop"` the four cell variances are
-#' \eqn{p(1-p)} at each path value, multiplied by \eqn{N/(N-1)} for a finite
-#' arm population, while for `"mean"` the variance comes entirely from `var`
-#' and the paths are used for the contrast alone.
+#' The two paths always give the contrast. They give the variance only for
+#' `outcome = "prop"`, where the four cell variances are \eqn{p(1-p)} at
+#' each path value, multiplied by \eqn{N/(N-1)} for a finite arm
+#' population. For `"mean"`, the variance comes from `var` only.
 #'
-#' Because the contrast is derived, `effect` is redundant with the paths and
-#' is only needed to plan for a different effect than they describe, for
-#' example a conservative target below the change a pilot observed. Doing so
-#' warns, since the printed result then shows an `effect` that the displayed
-#' paths do not produce.
+#' Since the contrast is derived from the paths, `effect` is needed only to
+#' plan for another effect, for example a conservative target below the
+#' change a pilot observed. Such a value gives a warning, because the printed
+#' `effect` then differs from the contrast of the printed paths.
 #'
 #' ## Normal approximation
 #'
 #' Critical values and power come from the standard normal, with the
 #' variance treated as known and no degrees-of-freedom correction, as in
-#' [power_mean()] and [power_prop()]. The cluster count, not the unit
-#' count, is what governs the accuracy of that approximation for a
-#' clustered DiD design: `deff` inflates the variance but does not model
-#' the loss of degrees of freedom, so a design with few clusters per arm
-#' is optimistic here by more than the unit count suggests.
+#' [power_mean()] and [power_prop()]. For a clustered DiD design, the number
+#' of clusters, not of units, determines the accuracy of that
+#' approximation. `deff` inflates the variance but does not represent the
+#' loss of degrees of freedom, so the power of a design with few clusters
+#' per arm is overstated.
 #'
-#' The `df` argument that [n_prop()], [n_mean()] and [n_alloc()] accept has
-#' no counterpart here, and its absence is a decision rather than an
-#' omission. There the quantile is the half-width of a confidence interval
-#' and a t quantile substitutes for a normal one directly. Here it is a
-#' normal deviate for an alternative, and a t-based power calculation is a
-#' different procedure. Passing `df` is an error that says so.
+#' A `df` argument, as in [n_prop()], [n_mean()] and [n_alloc()], is an
+#' error. There the quantile is the half-width of a confidence interval, and
+#' a t quantile replaces the normal one directly. Here it is a normal deviate
+#' for an alternative, and a t-based power calculation is a different
+#' procedure.
 #'
 #' @references
 #' Valliant, R., Dever, J. A., and Kreuter, F. (2018). *Practical Tools for
@@ -199,12 +183,11 @@
 #'   outcome = "mean", var = 100, effect = NULL, n = 500
 #' )
 #'
-#' # Panel overlap reduces required n
+#' # A panel overlap reduces the required n
 #' power_did(
 #'   treat = c(0.50, 0.55), control = c(0.50, 0.48),
 #'   outcome = "prop", effect = 0.07, overlap = 0.5, overlap_cor = 0.6
 #' )
-#'
 #'
 #' # The same contrast measured on about 0.45 children per household
 #' power_did(treat = c(0.30, 0.25), control = c(0.30, 0.29), outcome = "prop",
@@ -320,7 +303,7 @@ power_did.default <- function(
         effect,
         abs(effect_implied)
       ),
-      class = "svyplan_did_effect_override"
+      class = "svyplan_warning_did_effect_override"
     ))
   }
 
@@ -398,12 +381,8 @@ power_did.default <- function(
     params$power <- power
 
     r <- ratio
-    ## Measured against the level variances, as power_mean() does, since
-    ## the change variances are what the overlap may have cancelled.
-    .check_change_variance(
-      var_terms$change[1] / r + var_terms$change[2],
-      sum(var_terms$level)
-    )
+    V_r <- var_terms$change[1] / r + var_terms$change[2]
+    .check_change_variance(V_r)
     power_n2 <- function(n2) {
       n_vec <- if (r == 1) c(n2, n2) else c(r * n2, n2)
       n_eff <- n_vec * rate
@@ -421,7 +400,6 @@ power_did.default <- function(
     if (alternative == "one.sided" && all(is.infinite(N_pair))) {
       z_a <- .z_alpha(alpha, alternative)
       z_b <- qnorm(power)
-      V_r <- var_terms$change[1] / r + var_terms$change[2]
       n2 <- (z_a + z_b)^2 * deff * V_r / effect^2 / rate
       n2 <- max(n2, 2, 2 / r)
     } else {
@@ -593,10 +571,13 @@ power_did.default <- function(
 #' @keywords internal
 #' @noRd
 .did_var_pair <- function(v0, v1, overlap, overlap_cor, overlap_draw, what) {
-  cross <- overlap_cor * sqrt(v0 * v1)
+  if (overlap == 1) {
+    v <- .safe_variance(.panel_change_var(v0, v1, overlap_cor), what)
+    return(list(change = v, census = v))
+  }
+  cross <- overlap_cor * sqrt(v0) * sqrt(v1)
   f <- .overlap_pop_factors(overlap, 1, overlap_draw)
   list(
-    level = v0 + v1,
     change = .safe_variance(v0 + v1 - 2 * overlap * cross, what),
     census = .safe_variance(
       f$marginal[1L] *
@@ -642,8 +623,7 @@ power_did.default <- function(
 
   list(
     change = c(vt$change, vc$change),
-    census = c(vt$census, vc$census),
-    level = c(vt$level, vc$level)
+    census = c(vt$census, vc$census)
   )
 }
 
@@ -669,8 +649,7 @@ power_did.default <- function(
 
   list(
     change = c(vt$change, vc$change),
-    census = c(vt$census, vc$census),
-    level = c(vt$level, vc$level)
+    census = c(vt$census, vc$census)
   )
 }
 

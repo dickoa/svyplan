@@ -130,13 +130,13 @@ test_that("predict() and a summary keep the floors", {
   expect_no_error(capture.output(print(fit), summary(fit)))
 })
 
-test_that("floors are refused where they cannot apply", {
+test_that("floors are an error where they cannot apply", {
   fr <- floor_frame()
   expect_error(
     n_alloc(fr, n = 1000, domains = "province", min_n_domain = 400),
-    "below the 1200 the domain floors need"
+    "below the 1200 the domain floors require"
   )
-  expect_error(n_alloc(fr, n = 1500, min_n_domain = 400), "needs 'domains'")
+  expect_error(n_alloc(fr, n = 1500, min_n_domain = 400), "requires 'domains'")
   expect_error(
     n_alloc(
       transform(fr, zone = "z"),
@@ -314,7 +314,7 @@ test_that("a domain its floor sets is not reported as searched", {
   expect_setequal(routes, c("three-stage", "two-stage", "element"))
 })
 
-test_that("a searched domain keeps its proof beside a floored one", {
+test_that("a searched domain keeps its proof with a floored one", {
   fm <- data.frame(
     stratum = c("A", "B"),
     reg = c("X", "Y"),
@@ -395,7 +395,7 @@ test_that("a floor repair after the search is reported as such", {
 ## refuse only when that design is over the budget. The budgets sit just
 ## above the least one the continuous stage accepts, where rounding needs
 ## the repair.
-test_that("domain floors are refused under a budget only when no design fits", {
+test_that("domain floors under a budget are an error only when no design fits", {
   skip_on_cran()
   fit_at <- function(fr, md, budget) {
     tryCatch(
@@ -481,7 +481,7 @@ test_that("domain floors are refused under a budget only when no design fits", {
 ## take of 15 fielded 120 units for n = 100. The total is now checked after
 ## the floors are restored. Oracle (rung 1): each domain needs 4 PSUs of 15
 ## units to reach 46, so 120 units, while floors of 60 and 30 fit in 105.
-test_that("cluster floors that push the total past n are refused", {
+test_that("cluster floors that push the total past n are an error", {
   fr <- data.frame(
     dom = c("D1", "D1", "D2", "D2"),
     stratum = c("A", "B", "C", "D"),

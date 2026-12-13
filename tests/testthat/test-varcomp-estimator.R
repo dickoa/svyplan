@@ -37,12 +37,12 @@ test_that("each estimator's components reproduce its closed form", {
       tolerance = 1e-10
     )
   }
-  expect_lt(ratio$varb, expansion$varb)
-  expect_equal(ratio$varw, expansion$varw)
+  expect_lt(ratio$between_relvar, expansion$between_relvar)
+  expect_equal(ratio$within_relvar, expansion$within_relvar)
   expect_equal(ratio$unit_relvar, expansion$unit_relvar)
 
   vec <- varcomp(fr$y, stage_id = list(fr$psu), estimator = "ratio")
-  expect_equal(vec$varb, ratio$varb)
+  expect_equal(vec$between_relvar, ratio$between_relvar)
 })
 
 test_that("the estimators agree at equal sizes and under size-proportional draws", {
@@ -51,29 +51,29 @@ test_that("the estimators agree at equal sizes and under size-proportional draws
   eq$y <- 5 + rep(rnorm(20), each = 10) + rnorm(200)
   a <- varcomp(y ~ psu, data = eq)
   b <- varcomp(y ~ psu, data = eq, estimator = "ratio")
-  expect_equal(b$varb, a$varb, tolerance = 1e-12)
+  expect_equal(b$between_relvar, a$between_relvar, tolerance = 1e-12)
   expect_equal(b$icc, a$icc, tolerance = 1e-12)
 
   fr <- .unequal_frame()
   fr$pp <- ave(fr$y, fr$psu, FUN = length) / nrow(fr)
   a <- varcomp(y ~ psu, data = fr, prob = ~pp)
   b <- varcomp(y ~ psu, data = fr, prob = ~pp, estimator = "ratio")
-  expect_equal(b$varb, a$varb, tolerance = 1e-10)
+  expect_equal(b$between_relvar, a$between_relvar, tolerance = 1e-10)
   expect_equal(b$icc, a$icc, tolerance = 1e-10)
 })
 
-test_that("three stages, strata and weights carry the ratio estimator", {
+test_that("three stages, strata and weights support the ratio estimator", {
   fr <- .unequal_frame()
   fr$ssu <- ave(seq_along(fr$y), fr$psu, FUN = function(i) {
     (seq_along(i) - 1) %/% 4
   })
   two <- varcomp(y ~ psu, data = fr, estimator = "ratio")
   three <- varcomp(y ~ psu / ssu, data = fr, estimator = "ratio")
-  expect_equal(three$varb, two$varb, tolerance = 1e-12)
+  expect_equal(three$between_relvar, two$between_relvar, tolerance = 1e-12)
   expect_identical(three$estimator, "ratio")
   expect_lt(
-    three$varw[["varw_1"]],
-    varcomp(y ~ psu / ssu, data = fr)$varw[["varw_1"]]
+    three$within_relvar[["within_relvar_1"]],
+    varcomp(y ~ psu / ssu, data = fr)$within_relvar[["within_relvar_1"]]
   )
 
   fr$st <- ifelse(fr$psu <= 20, "a", "b")
@@ -111,7 +111,7 @@ test_that("a survey design passes the estimator through", {
   )
 })
 
-test_that("the estimator is named in the print and refused on the back-out", {
+test_that("the estimator is named in the print and is an error for a derived icc", {
   fr <- .unequal_frame()
   expect_true(any(grepl(
     "ratio estimator",

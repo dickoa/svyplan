@@ -1,66 +1,49 @@
-#' Multi-indicator sampling precision
+#' Precision for several indicators
 #'
-#' Compute the sampling error (SE, MOE, CV) for multiple survey indicators
-#' given a sample size. This is the inverse of [n_multi()].
+#' Computes the standard error, margin of error and coefficient of
+#' variation of several indicators at given sample sizes, overall or by
+#' domain. This is the inverse of [n_multi()].
 #'
-#' @param indicators For the default method: a data frame where **each row
-#'   is one survey indicator**, in the same format as [n_multi()] but
-#'   with an additional `n` column giving the sample size. This lets you
-#'   answer: "given this sample size, what precision do I get for each
-#'   indicator?"
+#' @param indicators For the default method, a data frame with one row per
+#'   indicator, in the format of [n_multi()], with a required `n` column
+#'   that gives the sample size of each row. Each row gives one estimand,
+#'   `p`, `var` or `sd`, or `r` with `cv_num`, `cv_den` and
+#'   `component_cor`. Details lists every column.
 #'
-#'   At minimum, each row needs:
-#'   \itemize{
-#'     \item `p`, `var`, **or** the ratio quartet `r`, `cv_num`, `cv_den`
-#'       and `component_cor`: what you are measuring (see [n_multi()]).
-#'       Exactly one estimand per row.
-#'     \item `n`: the sample size to evaluate.
-#'   }
+#'   For a `svyplan_n` object, a result of [n_multi()]. Each row is assessed
+#'   at the size the result sets: the common `n`, the size of its domain, or
+#'   under natural domain sampling the expected yield `n * share`. Rows with
+#'   only a respondent floor are left out, because they have no precision.
+#' @param ... Arguments passed to methods. An unused argument is an error.
+#' @param domains Character vector of the columns of `indicators` that
+#'   define the domains, or `NULL` (default) for none. The domain columns
+#'   are kept in the result, for the conversion back to [n_multi()], so none
+#'   can be called `name` or start with a dot.
+#' @param prop_method Interval method for proportion rows, one of `"wald"`
+#'   (default), `"wilson"`, `"logodds"` or `"beta"`, as in [prec_prop()]. A
+#'   `prop_method` column overrides it row by row.
+#' @param resp_rate Default response rate among eligible ultimate units, in
+#'   (0, 1\], for rows whose `resp_rate` column is absent or `NA`. The
+#'   nonresponse section of [svyplan-package] defines the rate.
+#' @param eligibility_rate Default share of issued units that are in scope,
+#'   in (0, 1\], for rows whose `eligibility_rate` column is absent or `NA`.
+#' @param eligible_per_unit Default number of eligible units per sampled
+#'   unit, positive and possibly above 1, for rows whose `eligible_per_unit`
+#'   column is absent or `NA`. [n_multi()] describes the column.
+#' @param plan Optional [svyplan()] object providing design defaults.
 #'
-#'   See the Details section for the full column reference.
-#'
-#'   For `svyplan_n` objects: a result from [n_multi()]. Every row is
-#'   assessed at the size the result chose, the common `n`, a domain's
-#'   quota, or under natural domain sampling its expected yield
-#'   `n * share`. Rows with only a floor are dropped, since they have no
-#'   precision to report.
-#' @param ... Additional arguments passed to methods. Unused arguments are rejected.
-#' @param domains Character vector of column names in `indicators` to treat
-#'   as domain variables, or `NULL` (default) for no domains. All names
-#'   must exist in `indicators`. Domain columns are preserved in the result
-#'   for round-trip conversion back to [n_multi()], so none can be called
-#'   `name` or start with a dot.
-#' @param prop_method Proportion CI method, one of `"wald"`
-#'   (default), `"wilson"`, `"logodds"`, or `"beta"`. This is passed to
-#'   [prec_prop()] for proportion rows and ignored for mean rows.
-#'   An optional `prop_method` column in `indicators` overrides this default
-#'   on a per-row basis.
-#' @param resp_rate Default expected response rate among eligible ultimate
-#'   units, in (0, 1\]. Used for rows whose `resp_rate` column is absent or
-#'   `NA`, and a non-missing row value overrides it. See the nonresponse
-#'   section of [svyplan-package] for what the rate counts.
-#' @param eligibility_rate Default share of issued units in scope, in (0, 1\].
-#'   Used for rows whose `eligibility_rate` column is absent or `NA`, and a
-#'   non-missing row value overrides it. See the nonresponse section of
-#'   [svyplan-package].
-#' @param eligible_per_unit Default eligible units per sampled unit, a positive
-#'   number that can exceed 1. Used for rows whose `eligible_per_unit` column is
-#'   absent or `NA`. Proportion and mean rows. See [n_multi()].
-#' @param plan A [svyplan()] profile providing default design parameters.
-#'
-#' @return A `svyplan_prec` object with a `$detail` data frame containing
-#'   per-indicator precision: `.se`, `.moe`, `.rmoe`, and `.cv`. `.rmoe`
-#'   is `.moe` as a fraction of the row's own estimand, `p` for a
-#'   proportion, `abs(mean)` for a mean and `abs(r)` for a ratio, and `NA` for
-#'   a row carrying none of them. The `domains` columns come first, so each
-#'   row can be joined back to its domain.
+#' @return A `svyplan_prec` object whose `$detail` data frame gives the
+#'   precision of each row, `.se`, `.moe`, `.rmoe` and `.cv`. `.rmoe` is
+#'   `.moe` relative to the estimand of the row, `p` for a proportion,
+#'   `abs(mean)` for a mean and `abs(r)` for a ratio, and `NA` for a mean row
+#'   without `mean`. The domain columns come first, so each row can be
+#'   joined to its domain.
 #'
 #' @details
-#' ## Building the indicators data frame
-#'
-#' The `indicators` data frame uses the same structure as [n_multi()],
-#' with the addition of a required `n` column specifying the sample
-#' size to evaluate. A minimal example:
+#' `prec_multi()` computes the precision of proportion rows as
+#' [prec_prop()] does, of mean rows as [prec_mean()] does and of ratio rows
+#' as [prec_ratio()] does. The table has the format of [n_multi()], which
+#' describes how to build it, with an `n` column in place of the target:
 #'
 #' ```r
 #' indicators <- data.frame(
@@ -70,79 +53,70 @@
 #' )
 #' ```
 #'
-#' See [n_multi()] for a detailed guide on constructing indicator rows
-#' (choosing between `p` and `var`, setting per-row design effects, etc.).
-#'
 #' ## Column reference
 #'
 #' \describe{
-#'   \item{`name`}{Indicator label (optional).}
-#'   \item{`p`}{Expected proportion, in (0, 1). One of `p`, `var` or `r`
-#'     per row (see [n_multi()]).}
-#'   \item{`var`}{Population variance. One of `p`, `var` or `r` per row.}
-#'   \item{`mean`}{Population mean. Required for CV output when `var`
-#'     is specified, because CV = SE / abs(mean).}
-#'   \item{`r`}{Anticipated ratio of two totals, marking a ratio row. It
-#'     requires `cv_num`, `cv_den` and `component_cor` alongside it. Its
-#'     `unit_relvar` comes from those moments, and a value given in that
-#'     column must agree with them. See [prec_ratio()].}
-#'   \item{`cv_num`, `cv_den`}{Coefficients of variation of a ratio row's
-#'     numerator and denominator, strictly positive.}
-#'   \item{`component_cor`}{Correlation between a ratio row's numerator and
-#'     denominator across units, in \eqn{[-1, 1]}.}
-#'   \item{`n`}{Sample size to evaluate (**required**), with one value per
-#'     indicator row.}
-#'   \item{`alpha`}{Significance level (default 0.05). `2 * pnorm(-2)`
+#'   \item{`name`}{Indicator label, optional.}
+#'   \item{`p`}{Anticipated proportion, in (0, 1). One of `p`, `var` and
+#'     `r` per row.}
+#'   \item{`var`, `sd`}{Population variance or standard deviation, for a
+#'     mean. One of `p`, `var` and `r` per row.}
+#'   \item{`mean`}{Population mean. Without it, the `.cv` and `.rmoe` of a
+#'     mean row are `NA`, because the coefficient of variation is
+#'     `SE / abs(mean)`.}
+#'   \item{`r`}{Anticipated ratio of two means, assessed as in
+#'     [prec_ratio()]. It requires `cv_num`, `cv_den` and `component_cor`.
+#'     Its `unit_relvar` is derived from those moments, and a value given in
+#'     that column must agree with them.}
+#'   \item{`cv_num`, `cv_den`}{Coefficients of variation of the numerator
+#'     and the denominator of a ratio row, strictly positive.}
+#'   \item{`component_cor`}{Correlation between the numerator and the
+#'     denominator of a ratio row across units, in \eqn{[-1, 1]}.}
+#'   \item{`n`}{Sample size to assess, required, one value per row.}
+#'   \item{`alpha`}{Significance level, 0.05 by default. `2 * pnorm(-2)`
 #'     gives the multiplier of 2 that the DHS and MICS manuals use in place
 #'     of 1.96.}
-#'   \item{`deff`}{Design effect multiplier (default 1).}
-#'   \item{`N`}{Population size (default `Inf`).}
-#'   \item{`prop_method`}{Proportion CI method: `"wald"` (default),
-#'     `"wilson"`, `"logodds"`, or `"beta"`. Only for rows with `p`.}
+#'   \item{`deff`}{Design effect, 1 by default.}
+#'   \item{`N`}{Population size, `Inf` by default.}
+#'   \item{`prop_method`}{Interval method of a proportion row, `"wald"`,
+#'     `"wilson"`, `"logodds"` or `"beta"`.}
 #'   \item{`df`}{Degrees of freedom of the variance estimator, typically
-#'     sampled PSUs minus strata, and available from [design_df()]. It
-#'     switches that row's interval quantile from normal to t, under every
-#'     proportion method and on mean rows alike. `NA` (the default) applies
-#'     no adjustment.}
-#'   \item{`resp_rate`}{Expected response rate at the ultimate unit
-#'     (default 1). A cluster design spends a rate at stage 1 too, and
-#'     [prec_cluster()] names stage response columns `resp_rate_1`, ..., `resp_rate_{S-1}`.}
-#'   \item{`eligibility_rate`}{Share of the row's issued units in scope, in
-#'     (0, 1\]. `NA` takes the `eligibility_rate` argument.}
-#'   \item{`eligible_per_unit`}{Eligible units per sampled unit for the row's
-#'     estimate, as in [prec_prop()] and [prec_mean()]. Proportion and mean
-#'     rows. The
-#'     several-indicators mode of [prec_cluster()] reads the same column.}
+#'     the number of sampled PSUs minus the number of strata, as
+#'     [design_df()] computes them. A value replaces the normal quantile of
+#'     the row with a t quantile, for proportion and mean rows alike. `NA`
+#'     (default) keeps the normal quantile.}
+#'   \item{`resp_rate`}{Response rate at the ultimate unit, 1 by default.
+#'     The response of a stage, `resp_rate_1` to `resp_rate_{S-1}`, is a
+#'     column of [prec_cluster()].}
+#'   \item{`eligibility_rate`}{Share of the issued units of the row that are
+#'     in scope, in (0, 1\]. `NA` takes the `eligibility_rate` argument.}
+#'   \item{`eligible_per_unit`}{Number of eligible units per sampled unit
+#'     for the estimate of the row, as in [prec_prop()] and [prec_mean()].
+#'     The several-indicators mode of [prec_cluster()] reads the same
+#'     column.}
 #' }
 #'
-#' Domain columns are specified via the `domains` parameter.
-#'
-#' `prec_multi()` delegates proportion rows to [prec_prop()], mean rows to
-#' [prec_mean()] and ratio rows to [prec_ratio()]. Use `prop_method` or a
-#' `indicators$prop_method` column to choose `"wald"`, `"wilson"`,
-#' `"logodds"` or `"beta"` for proportion rows. It is ignored elsewhere.
+#' `min_cases` and `min_respondents` are sizing floors, so they are an
+#' error here and belong to [n_multi()].
 #'
 #' ## A domain that takes most of its PSUs
 #'
-#' A `deff` column carries the clustering of a design whose first stage is
-#' treated as drawn with replacement, and `N` corrects only for the units.
-#' Nothing here knows how many PSUs a domain holds. A small domain, such as
-#' an island district of 16 enumeration areas, can then be given more PSUs
-#' than it has, and a sample that takes most of them is assessed as if
-#' they were a few among many. [n_alloc()] and [prec_alloc()] read `N_1`
-#' in the frame and, with `fpc = "stage"`, apply the stage-by-stage
-#' correction. They size and assess such a domain, as the Details of
-#' [n_alloc()] describe.
+#' A `deff` column represents the clustering of a design whose first stage
+#' is treated as drawn with replacement, and `N` corrects for the units
+#' only. The number of PSUs in a domain is not an input, so a sample that
+#' takes most of the PSUs of a small domain is assessed as a few PSUs among
+#' many. [prec_alloc()] reads `N_1` in the frame and, with `fpc = "stage"`,
+#' applies the correction at each stage, as the Details of [n_alloc()]
+#' describe.
 #'
 #' @family multi-indicator functions
 #' @seealso [n_multi()] for the inverse, [prec_cluster()] for a multistage
-#'   cluster design over the same indicator table, [prec_alloc()] for a
-#'   stratified allocation over the whole population and its domains in one
-#'   call, and [prec_prop()] and [prec_mean()] for single-indicator
-#'   precision.
+#'   cluster design over the same table, [prec_alloc()] for a stratified
+#'   allocation over the population and its domains, and [prec_prop()] and
+#'   [prec_mean()] for one indicator.
 #'
 #' @examples
-#' # Simple mode: precision for three indicators at n = 400
+#' # Precision of three indicators at n = 400
 #' indicators <- data.frame(
 #'   name = c("stunting", "vaccination", "anemia"),
 #'   p    = c(0.30, 0.70, 0.10),
@@ -227,7 +201,7 @@ prec_multi.default <- function(
   .check_resp_rate_column(indicators, FALSE)
   .stop_min_cases_column(
     indicators,
-    "prec_multi() reads the sizes you already have. A floor is a sizing constraint, so it belongs to n_multi()"
+    "prec_multi() computes the precision of given sizes. A floor is a sizing constraint of n_multi()"
   )
 
   if (!"n" %in% names(indicators)) {

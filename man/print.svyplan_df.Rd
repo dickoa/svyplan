@@ -57,8 +57,8 @@
 summary print method.}
 
 \item{...}{For mathematical transformations, additional arguments passed
-to the underlying operation. The other methods do not support
-additional arguments.}
+to the underlying operation. For the other methods, an unused argument
+is an error.}
 
 \item{object}{A \code{svyplan_df} object to summarize.}
 
@@ -73,10 +73,10 @@ is converted through \code{\link[=data.frame]{data.frame()}}.}
 \item{validRN}{Logical. Accepted for compatibility with \code{\link[=data.frame]{data.frame()}} in
 R 4.7.0 and later. Svyplan results already have valid row names.}
 
-\item{e1, e2}{Objects supplied to an arithmetic or comparison operator.}
+\item{e1, e2}{Operands of an arithmetic or comparison operator.}
 
-\item{value}{Replacement value. Replacement is refused, the count being
-derived from the strata and domains it carries.}
+\item{value}{Replacement value. Replacement is an error, since the count
+is derived from its strata and domains.}
 }
 \value{
 \code{print()} returns \code{x} invisibly. \code{summary()} returns a
@@ -93,8 +93,9 @@ mathematical transformations return ordinary numeric results.
 Display and coercion methods for the count that \code{\link[=design_df]{design_df()}} returns.
 \code{print()} shows the headline count and the numbers it was formed from,
 while \code{summary()} gives the additive per-stratum decomposition and the
-separate per-domain counts. The coercion and arithmetic methods let the
-object stand in for the headline count wherever a plain number is expected.
+separate per-domain counts. With the coercion and arithmetic methods, the
+object can be used as the headline count wherever a plain number is
+expected.
 }
 \details{
 A \code{svyplan_df} behaves as the numeric degrees of freedom wherever one is
@@ -105,10 +106,10 @@ The fields are \code{df} for the count itself, \code{n_units} for the units it
 counts and \code{stage} for what those units are (\code{"psu"} or \code{"element"}),
 \code{n_strata} for the constraints subtracted, and the \code{strata} and
 \code{domains} tables, which are \code{NULL} for an unstratified or domain-free
-plan. Naming a field the object does not have is an error listing the
-ones it does.
+plan. A field name that the object does not have is an error that lists
+its fields.
 
-The summary's stratum table is an additive decomposition. A contributing
+The stratum table of the summary is an additive decomposition. A contributing
 stratum uses one constraint and contributes its sampled units minus one.
 A census stratum has no units counted and no constraint, while a singleton
 uses its one constraint and contributes zero. The domain table is printed
@@ -126,5 +127,5 @@ summary(d)
 }
 \seealso{
 \code{\link[=design_df]{design_df()}}, which builds these objects, and
-\link{print.svyplan_deff} for the design effect's counterpart.
+\link{print.svyplan_deff} for the design effect.
 }

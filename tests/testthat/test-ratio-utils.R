@@ -103,7 +103,7 @@ test_that("the cancellation clamp is tighter than any real difference", {
   expect_equal(value, 2e-9, tolerance = 1e-6)
 })
 
-test_that(".check_ratio_relvar refuses a ratio with no sampling variance", {
+test_that(".check_ratio_relvar stops on a ratio with no sampling variance", {
   expect_error(
     .check_ratio_relvar(0, 0.8, 0.8, 1),
     "no sampling variance"
@@ -121,7 +121,7 @@ test_that(".check_ratio_relvar warns just below the threshold and not above", {
   )
 })
 
-test_that("check_component_cor admits negatives and rejects out of range", {
+test_that("check_component_cor accepts negatives and stops out of range", {
   expect_silent(check_component_cor(-1))
   expect_silent(check_component_cor(0))
   expect_silent(check_component_cor(1))
@@ -136,13 +136,13 @@ test_that("check_component_cor admits negatives and rejects out of range", {
 })
 
 test_that(".check_ratio_moments names a missing moment", {
-  expect_error(.check_ratio_moments(NULL, 1.1, 0.6, 0.7), "needs 'r'")
-  expect_error(.check_ratio_moments(2, NULL, 0.6, 0.7), "needs 'r'")
-  expect_error(.check_ratio_moments(2, 1.1, NULL, 0.7), "needs 'r'")
-  expect_error(.check_ratio_moments(2, 1.1, 0.6, NULL), "needs 'r'")
+  expect_error(.check_ratio_moments(NULL, 1.1, 0.6, 0.7), "requires 'r'")
+  expect_error(.check_ratio_moments(2, NULL, 0.6, 0.7), "requires 'r'")
+  expect_error(.check_ratio_moments(2, 1.1, NULL, 0.7), "requires 'r'")
+  expect_error(.check_ratio_moments(2, 1.1, 0.6, NULL), "requires 'r'")
 })
 
-test_that(".check_ratio_moments rejects a zero ratio and a negative CV", {
+test_that(".check_ratio_moments stops on a zero ratio and a negative CV", {
   expect_error(.check_ratio_moments(0, 1.1, 0.6, 0.7), "must not be zero")
   expect_error(
     .check_ratio_moments(2, -1.1, 0.6, 0.7),
@@ -314,7 +314,7 @@ test_that(".n_ratio_from_target uses a t quantile when df is supplied", {
   )
 })
 
-test_that(".n_ratio_from_target refuses a target the frame cannot reach", {
+test_that(".n_ratio_from_target stops on a target the frame cannot reach", {
   relvar <- .ratio_unit_relvar(2, 1.1, 0.6, 0.7)
   expect_error(
     .n_ratio_from_target(2, relvar, NULL, 0.001, NULL, 0.05, 500, 1, 0.5),

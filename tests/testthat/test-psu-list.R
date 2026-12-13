@@ -123,7 +123,7 @@ test_that("a listing without a stop gives every state of every part", {
   }
 })
 
-test_that("a stopped listing leaves out only states above the limit", {
+test_that("a stopped listing excludes only states above the limit", {
   # Each limit is the reduced cost of a state, some of them in the part
   # where every PSU is held, where the bound is nearly tight.
   cut <- 0
@@ -211,7 +211,7 @@ test_that("the stop rule holds for objective rows and a budget price", {
   }
 })
 
-test_that("a stratum the caller holds whole carries no remainder visit", {
+test_that("a stratum that the caller keeps whole has no remainder visit", {
   # One flagged PSU takes j units at f = j / M, so its variance is the
   # stratum-rate one and the bound is exact there.
   frame <- data.frame(

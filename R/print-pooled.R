@@ -110,7 +110,7 @@
       pair("ratio", vec(p[["ratio"]]))
     },
     pair("cor_decay", vec(p[["cor_decay"]])),
-    if (is.finite(p[["N"]] %||% Inf)) pair("N", vec(p[["N"]])),
+    if (any(is.finite(p[["N"]] %||% Inf))) pair("N", vec(p[["N"]])),
     pair("df", vec(p[["df"]]))
   )
 }
@@ -130,7 +130,7 @@
     .pooled_coupled(p[["overlap_rotation"]], p$overlap_draw %||% "fixed") &&
     all(is.finite(p$N %||% Inf)) &&
     any(rho[ov == 0] > 0)
-  if (all(ov * rho == 0) && !rotation) {
+  if (all(ov * rho == 0) && !rotation && is.null(draw)) {
     return(c("none (overlap x overlap_cor = 0)", draw))
   }
   if (identical(type, "change")) {

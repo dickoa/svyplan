@@ -175,7 +175,7 @@ joint_fields <- c(
 
 test_that("a joint design summary keeps its fields and types", {
   s <- summary(joint_contract_fit())
-  expect_s3_class(s, "summary.svyplan_bethel")
+  expect_s3_class(s, "summary.svyplan_alloc_joint")
   expect_identical(names(s), joint_fields)
   expect_identical(
     names(s$overall),

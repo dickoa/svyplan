@@ -241,7 +241,7 @@ test_that("n_alloc: validation errors", {
   )
 })
 
-test_that("n_alloc: rejects conflicting frame columns", {
+test_that("n_alloc: conflicting frame columns are an error", {
   f_both_sv <- data.frame(N = c(100, 200), sd = c(1, 2), var = c(1, 4))
   expect_error(n_alloc(f_both_sv, n = 50), "not both")
   f_both_mp <- data.frame(
@@ -270,7 +270,7 @@ test_that("n_alloc: p must be in [0, 1]", {
   )
 })
 
-test_that("n_alloc: duplicate stratum labels rejected", {
+test_that("n_alloc: duplicate stratum labels are an error", {
   expect_error(
     n_alloc(
       data.frame(
@@ -284,7 +284,7 @@ test_that("n_alloc: duplicate stratum labels rejected", {
   )
 })
 
-test_that("n_alloc: duplicate stratum within domain rejected", {
+test_that("n_alloc: a duplicate stratum within a domain is an error", {
   expect_error(
     n_alloc(
       data.frame(
@@ -313,7 +313,7 @@ test_that("n_alloc: same stratum label across domains is allowed", {
   expect_s3_class(res, "svyplan_alloc")
 })
 
-test_that("n_alloc: max_weight < 1 rejected", {
+test_that("n_alloc: max_weight < 1 is an error", {
   expect_error(
     n_alloc(
       data.frame(N = c(100, 200), sd = c(1, 2), max_weight = c(0.5, 10)),
@@ -398,7 +398,7 @@ test_that("n_alloc: unit_cost column in data", {
   expect_equal(res$detail$unit_cost, frame$unit_cost)
 })
 
-test_that("n_alloc: a 'cost' frame column is rejected in favour of 'unit_cost'", {
+test_that("n_alloc: a 'cost' frame column is an error that names 'unit_cost'", {
   frame <- data.frame(
     N = c(1000, 2000),
     sd = c(10, 20),
@@ -513,7 +513,7 @@ test_that("n_alloc: predict returns cost column", {
   expect_true("cost" %in% names(grid))
 })
 
-test_that("n_alloc: predict rejects multiple mode switches", {
+test_that("n_alloc: several mode switches in predict are an error", {
   frame <- data.frame(
     N = c(1000, 2000, 3000),
     sd = c(10, 20, 15),
@@ -728,7 +728,7 @@ test_that("cluster mode budget solve requires stage costs", {
   expect_silent(n_alloc(fr, budget = 100000))
 })
 
-test_that("cluster columns without icc_1 are rejected", {
+test_that("cluster columns without icc_1 are an error", {
   fr <- data.frame(
     stratum = c("a", "b"),
     N = c(5000, 8000),
@@ -796,7 +796,7 @@ test_that("cv-mode integer allocation meets the cv target", {
   expect_lte(cv_int, 0.02 + 1e-10)
 })
 
-test_that("missing domain values are rejected", {
+test_that("missing domain values are an error", {
   fr <- data.frame(
     stratum = c("a", "b"),
     N = c(5000, 8000),
@@ -1166,7 +1166,7 @@ test_that("the variance share is a partition of the aggregate variance", {
   expect_equal(p$detail$.share, W^2 * p$detail$.se^2 / p$se^2)
 })
 
-test_that("a census leaves the variance share undefined, not zero", {
+test_that("the variance share of a census is undefined, not zero", {
   # .share is term/V. A census drives V to exactly 0, so no stratum holds a
   # share of it. NA is the answer here, and 0 would be a false partition.
   f <- data.frame(N = c(800, 1200), sd = c(3, 4), mean = c(5, 7.5))
@@ -1190,7 +1190,7 @@ test_that("prec_alloc reports the same domain table n_alloc does", {
   expect_equal(assessed$cv, fit$cv)
 })
 
-test_that("stratum CV is absent when the frame carries no mean", {
+test_that("stratum CV is absent when the frame has no mean", {
   d <- prec_alloc(
     data.frame(N = c(800, 1200), sd = c(3, 4)),
     n = c(100, 150)
@@ -1214,7 +1214,7 @@ test_that("a take-all stratum with no variability contributes no variance", {
 
 ## Per-stratum deff and resp_rate
 
-test_that("the four allocation rules carry their response and deff factors", {
+test_that("the four allocation rules include their response and deff factors", {
   f <- data.frame(
     N = c(800, 1200, 1500, 300),
     sd = sqrt(c(9, 16, 25, 4)),
@@ -1250,6 +1250,58 @@ test_that("the four allocation rules carry their response and deff factors", {
   expect_equal(
     n_alloc(f, n = n, alloc = "proportional", deff = d, resp_rate = r)$detail$n,
     prop_to(f$N / r)
+  )
+})
+
+
+test_that("the allocation rules use the eligible count of each stratum", {
+  f <- data.frame(
+    N = c(4000, 3000, 3000),
+    sd = c(10, 15, 8),
+    mean = c(50, 60, 55),
+    unit_cost = c(1, 4, 1)
+  )
+  r <- c(0.7, 0.8, 0.9)
+  el <- c(0.6, 0.9, 1)
+  epu <- c(1, 2, 1.5)
+  d <- c(1.2, 1, 1.5)
+  e <- el * epu
+  lambda <- r * e
+  n <- 600
+  prop_to <- function(a) n * a / sum(a)
+  fit <- function(alloc, ...) {
+    n_alloc(
+      f,
+      n = n,
+      alloc = alloc,
+      resp_rate = r,
+      eligibility_rate = el,
+      eligible_per_unit = epu,
+      deff = d,
+      fpc = "none",
+      ...
+    )$detail$n
+  }
+
+  expect_equal(fit("neyman"), prop_to(f$N * e * f$sd * sqrt(d / lambda)))
+  expect_equal(
+    fit("optimal"),
+    prop_to(f$N * e * f$sd * sqrt(d / (lambda * f$unit_cost)))
+  )
+  expect_equal(
+    fit("power", alloc_q = 0.3),
+    prop_to(f$sd / f$mean * (f$N * e * f$mean)^0.3 * sqrt(d / lambda))
+  )
+  expect_equal(fit("proportional"), prop_to(f$N / r))
+  expect_equal(
+    n_alloc(
+      data.frame(N = c(100, 400)),
+      n = 30,
+      alloc = "power",
+      alloc_q = 1,
+      eligibility_rate = c(1, 0.25)
+    )$detail$n,
+    c(10, 20)
   )
 })
 
@@ -1332,7 +1384,7 @@ test_that("per-stratum values reach the domain and precision tables", {
   expect_equal(assessed$domains, fit$domains)
 })
 
-test_that("malformed per-stratum values are rejected", {
+test_that("malformed per-stratum values are an error", {
   f <- data.frame(N = c(800, 1200, 1500), sd = c(3, 4, 5))
   expect_error(
     n_alloc(f, n = 300, deff = c(1, 2)),
@@ -1390,7 +1442,7 @@ test_that("N_1 bounds the classic cluster allocation and its integerization", {
   expect_equal(odd$.frac_1, odd$n_1 / odd$N_1)
 })
 
-test_that("a missing N_1 leaves the unbounded approximation alone", {
+test_that("a missing N_1 does not change the unbounded approximation", {
   fr <- data.frame(
     stratum = c("A", "B"),
     N = c(50000, 60000),

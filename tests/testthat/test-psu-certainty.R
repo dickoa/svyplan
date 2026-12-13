@@ -342,7 +342,7 @@ test_that("a register and a bare PSU count are alternatives", {
   )
 })
 
-test_that("the register is refused when it cannot describe the frame", {
+test_that("a register that does not describe the frame is an error", {
   z <- .psu_fixture()
 
   expect_error(
@@ -416,7 +416,7 @@ test_that("the register is refused when it cannot describe the frame", {
   )
 })
 
-test_that("a PSU smaller than its take is refused unless flagged certainty", {
+test_that("a PSU smaller than its take is an error unless flagged certainty", {
   psu <- data.frame(
     psu_id = c(sprintf("A%02d", 1:20), sprintf("B%02d", 1:10)),
     stratum = rep(c("A", "B"), c(20, 10)),
@@ -485,7 +485,7 @@ test_that("a PSU smaller than its take is refused unless flagged certainty", {
   expect_true(all(fit$psu$N[!fit$psu$certainty] >= 25))
 })
 
-test_that("the register refuses designs this model does not describe", {
+test_that("designs outside the register model are an error", {
   z <- .psu_fixture()
 
   three <- z$frame
@@ -642,7 +642,7 @@ test_that("a larger allocation lowers the threshold and buys certainty", {
   expect_gt(sum(large$psu$certainty), sum(small$psu$certainty))
 })
 
-test_that("prec_alloc refuses the register outside a joint allocation", {
+test_that("a register is an error in prec_alloc outside a joint allocation", {
   z <- .psu_fixture()
   expect_error(
     prec_alloc(z$frame, n = c(300, 200, 130, 80), psu = z$psu),
@@ -751,7 +751,7 @@ test_that("an allocation with no register prints exactly as before", {
   expect_false(any(grepl("PSU register|PSUs|certainty", out)))
 })
 
-test_that("summary carries the split by stratum and how the search ended", {
+test_that("summary reports the split by stratum and the end of the search", {
   z <- .psu_fixture(seed = 2L)
   fit <- n_alloc_joint(
     z$frame,
@@ -965,7 +965,7 @@ test_that("stage costs price the design and move the allocation", {
   expect_lt(moved$detail$n[4], fit$detail$n[4])
 })
 
-test_that("stage costs are refused when they are not a usable pair", {
+test_that("stage costs that are not a usable pair are an error", {
   z <- .psu_fixture()
   half <- z$frame
   half$cost_1 <- 400
@@ -1134,7 +1134,7 @@ test_that("prec_alloc requires one allocation per stratum", {
 
 test_that(
   "the precision a register fit claims is the one it achieves",
-  .quiet_single_draw({
+  .quiet_lonely_psu({
     # Registers on which an earlier planner reported precision computed at
     # another allocation's design effect.
     for (k in c(4, 25, 53, 60, 74, 89, 99, 115, 119)) {
@@ -1242,7 +1242,7 @@ test_that("an SRS varcomp() overstates it when PSU sizes are unequal", {
   )
 }
 
-test_that("a single-PSU stratum carries no between-PSU variance", {
+test_that("a single-PSU stratum has no between-PSU variance", {
   # Stratum B's allocation is below the take, so its PSU is not certainty by
   # the threshold. Drawing one PSU from one gives it probability one, which
   # makes it certainty by the field design. Its ICC is never charged.
@@ -1280,7 +1280,7 @@ test_that("a single-PSU stratum carries no between-PSU variance", {
   expect_equal(cvs, rep(cvs[1], 3), tolerance = 1e-12)
 })
 
-test_that("a missing ICC is refused where it would be read", {
+test_that("a missing ICC is an error where it would be read", {
   z <- .single_psu_case(0.1)
   z$measures$icc_1[1] <- NA
   expect_error(
@@ -1348,7 +1348,7 @@ test_that("closing one PSU under the draw can uncover the next", {
 
 test_that(
   "no fitted plan leaves a remainder PSU at probability one",
-  .quiet_single_draw({
+  .quiet_lonely_psu({
     skip_on_cran()
     # samplyr refuses such a plan, so this is the contract that lets a fit go
     # straight to draw().
@@ -1387,7 +1387,7 @@ test_that("the classification closes under the planned draw", {
 
 test_that(
   "wide registers plan no remainder PSU at probability one",
-  .quiet_single_draw({
+  .quiet_lonely_psu({
     # Registers where an earlier planner's repair added a remainder PSU after
     # the classification was closed and the larger draw reached one.
     for (seed in c(95, 106)) {
@@ -1475,7 +1475,7 @@ test_that("summary counts the certainty PSUs by source", {
 
 test_that(
   "a cutoff of one is the rule without a cutoff",
-  .quiet_single_draw({
+  .quiet_lonely_psu({
     for (z in c(list(.psu_fixture()), lapply(1:8, .psu_random_register))) {
       plain <- .fit_psu(z)
       one <- .fit_psu(z, certainty_cutoff = 1)
@@ -1487,7 +1487,7 @@ test_that(
 
 test_that(
   "a cutoff relaxes both the threshold and the draw",
-  .quiet_single_draw({
+  .quiet_lonely_psu({
     skip_on_cran()
     cases <- c(list(.psu_fixture()), lapply(1:15, .psu_random_register))
     for (cutoff in c(0.9, 0.8, 0.7)) {
@@ -1597,7 +1597,7 @@ test_that("summary shows the cutoff only where it relaxes the rule", {
   expect_false("cutoff" %in% names(summary(.fit_psu(z))$certainty))
 })
 
-test_that("a cutoff is refused outside (0, 1] and without a register", {
+test_that("a cutoff outside (0, 1] or without a register is an error", {
   z <- .psu_fixture()
   for (bad in list(0, 1.2, -0.5, NA_real_, c(0.8, 0.9), "0.8")) {
     expect_error(.fit_psu(z, certainty_cutoff = bad), "certainty_cutoff")
@@ -1638,7 +1638,7 @@ test_that("a cutoff is refused outside (0, 1] and without a register", {
 
 test_that(
   "n_alloc_joint() of a register fit's precision re-plans the register",
-  .quiet_single_draw({
+  .quiet_lonely_psu({
     cases <- c(
       lapply(1:15, .psu_random_register),
       lapply(c(1, 4, 9, 17, 23), function(s) .psu_fixture(seed = s))
@@ -1778,7 +1778,7 @@ test_that("a zoned plan draws two PSUs from every zone", {
   }
 })
 
-test_that("the zones add certainty of their own", {
+test_that("zoning adds certainty PSUs", {
   z <- .psu_random_register(1)
   zoned <- .fit_psu(z, n_psu_per_zone = 2)
   plain <- .fit_psu(z)
@@ -1788,7 +1788,7 @@ test_that("the zones add certainty of their own", {
   )
 })
 
-test_that("zones carry through every route back to a plan", {
+test_that("zones pass through every route back to a plan", {
   z <- .psu_fixture()
   fit <- .fit_psu(z, n_psu_per_zone = 2)
   expect_identical(prec_alloc_joint(fit)$params$n_psu_per_zone, 2)
@@ -1898,21 +1898,22 @@ test_that("zones are grouped in twos and threes for the variance", {
   # Zones pair in order and an odd count ends in a triple. Strata with a
   # single zone are grouped together in frame order.
   expect_identical(
-    .psu_variance_groups(zone, idx),
+    .psu_variance_strata(zone, idx),
     c(1L, 1L, 2L, 2L, 2L, 3L, 4L, 4L, 3L, 3L, NA)
   )
   # A lone single-zone stratum joins the next stratum with zones, or the
-  # previous one when it comes last, and no group exceeds three.
+  # previous one when it comes last, and no variance stratum exceeds three
+  # zones.
   expect_identical(
-    .psu_variance_groups(c(1L, 1:4), list(1L, 2:5)),
+    .psu_variance_strata(c(1L, 1:4), list(1L, 2:5)),
     c(1L, 1L, 2L, 2L, 2L)
   )
   expect_identical(
-    .psu_variance_groups(c(1:3, 1L, NA), list(1:3, 4L, 5L)),
+    .psu_variance_strata(c(1:3, 1L, NA), list(1:3, 4L, 5L)),
     c(1L, 1L, 2L, 2L, NA)
   )
   # A design with a single zone has no partner for it.
-  expect_identical(.psu_variance_groups(c(1L, NA), list(1L, 2L)), c(1L, NA))
+  expect_identical(.psu_variance_strata(c(1L, NA), list(1L, 2L)), c(1L, NA))
 })
 
 test_that("every zone of a one-per-zone plan has a variance partner", {
@@ -1924,19 +1925,19 @@ test_that("every zone of a one-per-zone plan has a variance partner", {
   for (z in cases) {
     fit <- .fit_psu(z, n_psu_per_zone = 1)
     p <- fit$psu
-    expect_identical(is.na(p$.variance_group), is.na(p$.zone))
+    expect_identical(is.na(p$.variance_stratum), is.na(p$.zone))
     zones <- unique(p[
       !is.na(p$.zone),
-      c("stratum", ".zone", ".variance_group")
+      c("stratum", ".zone", ".variance_stratum")
     ])
     if (nrow(zones) == 0L) {
       next
     }
     expect_identical(
-      sort(unique(zones$.variance_group)),
-      seq_len(max(zones$.variance_group))
+      sort(unique(zones$.variance_stratum)),
+      seq_len(max(zones$.variance_stratum))
     )
-    size <- table(zones$.variance_group)
+    size <- table(zones$.variance_stratum)
     if (nrow(zones) == 1L) {
       expect_identical(as.integer(size), 1L)
     } else {
@@ -1944,16 +1945,18 @@ test_that("every zone of a one-per-zone plan has a variance partner", {
     }
   }
   # Two PSUs per zone need no collapsing.
-  expect_null(.fit_psu(.psu_fixture(), n_psu_per_zone = 2)$psu$.variance_group)
+  expect_null(
+    .fit_psu(.psu_fixture(), n_psu_per_zone = 2)$psu$.variance_stratum
+  )
 })
 
-test_that("one PSU per zone carries through every route back to a plan", {
+test_that("one PSU per zone passes through every route back to a plan", {
   z <- .psu_fixture()
   fit <- .fit_psu(z, n_psu_per_zone = 1)
   assessed <- prec_alloc_joint(fit)
   expect_identical(assessed$params$n_psu_per_zone, 1)
   expect_identical(assessed$psu$.zone, fit$psu$.zone)
-  expect_identical(assessed$psu$.variance_group, fit$psu$.variance_group)
+  expect_identical(assessed$psu$.variance_stratum, fit$psu$.variance_stratum)
   expect_equal(
     assessed$detail$.achieved,
     fit$operational$constraints$.achieved,
@@ -1991,7 +1994,7 @@ test_that("predict() sweeps the zone setting, NA meaning no zones", {
   }
 })
 
-test_that("zone_order sets the cut and is refused when it cannot", {
+test_that("zone_order sets the cut and is an error when it cannot", {
   z <- .psu_fixture()
   by_size <- .fit_psu(z, n_psu_per_zone = 2)
   ordered <- z
@@ -2033,7 +2036,7 @@ test_that("a register fit sized to targets has no budget to vary", {
   )
 })
 
-test_that("a variance ratio other than one is refused with a register", {
+test_that("a variance ratio other than one is an error with a register", {
   z <- .psu_fixture()
   base <- .fit_psu(z)
   for (one in list(1, NA_real_)) {
@@ -2075,7 +2078,7 @@ test_that("a variance ratio other than one is refused with a register", {
   }
 })
 
-test_that("PSU-level response is refused with a register by its own name", {
+test_that("PSU-level response with a register is an error that names it", {
   z <- .psu_fixture()
   m <- z$measures
   m$resp_rate_1 <- 0.9
@@ -2205,7 +2208,7 @@ test_that("the field design effect is the stratum one at the stratum rate", {
 
 test_that(
   "the field design is assessed on its own takes",
-  .quiet_single_draw({
+  .quiet_lonely_psu({
     # The certainty takes are rounded up one by one and the remainder gets
     # what is left, far below the stratum rate on this register.
     set.seed(36)
@@ -2241,7 +2244,7 @@ test_that(
 
 test_that(
   "no remainder is left without a draw",
-  .quiet_single_draw({
+  .quiet_lonely_psu({
     # On this register the rounded-up certainty takes exceed the allocation
     # in two strata, each with a remainder of one PSU.
     for (seed in c(10, 52, 58)) {
@@ -2366,7 +2369,7 @@ test_that("a stratum drawing one PSU from its remainder warns by name", {
     )
   }
 
-  expect_warning(fit <- plan(), class = "svyplan_single_draw")
+  expect_warning(fit <- plan(), class = "svyplan_warning_lonely_psu")
   expect_warning(plan(), "stratum 'Small' draws a single PSU")
   expect_warning(plan(), "n_psu_per_zone = 2")
   expect_identical(fit$detail$n_psu_draw[fit$detail$stratum == "Small"], 1)

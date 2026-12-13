@@ -74,7 +74,7 @@ test_that("mean cv is NA when mu not provided", {
   expect_true(is.na(res$cv))
 })
 
-test_that("n_mean rejects N = 1", {
+test_that("n_mean requires N above 1", {
   expect_error(n_mean(var = 100, moe = 2, N = 1), "greater than 1")
 })
 
@@ -191,7 +191,7 @@ test_that("pooled and change results give NA, not Inf, at a zero level", {
   expect_setequal(checked, c("pooled", "pooled_n", "change"))
 })
 
-test_that("n_multi takes a zero mean on a moe row and refuses it on a cv row", {
+test_that("n_multi accepts a zero mean on a moe row and not on a cv row", {
   m <- n_multi(data.frame(name = c("a", "b"), var = 4, mean = c(0, 5), moe = 1))
   expect_equal(m$detail$.n[1], n_mean(var = 4, moe = 1)$n)
   expect_true(is.na(m$detail$.cv_achieved[1]))

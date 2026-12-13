@@ -250,7 +250,7 @@ test_that("the evaluator matches the shipped assessment on any state", {
   }
 })
 
-test_that("a register take below one expected respondent is refused", {
+test_that("a register take below one expected respondent is an error", {
   # At an allowed take the variance never falls below the stratum rate.
   z <- .psu_fixture(4, take = 1)
   expect_error(

@@ -29,394 +29,316 @@ n_prop(p, ...)
 \method{n_prop}{svyplan_prec}(p, ..., moe = NULL, cv = NULL, rmoe = NULL)
 }
 \arguments{
-\item{p}{For the default method: expected proportion, in (0, 1).
-For \code{svyplan_prec} objects: a precision result from \code{\link[=prec_prop]{prec_prop()}}.}
+\item{p}{For the default method, the expected proportion, in (0, 1).
+For a \code{svyplan_prec} object, a precision result from \code{\link[=prec_prop]{prec_prop()}},
+whose inputs are reused.}
 
-\item{...}{Additional arguments passed to methods. Unused arguments are rejected.}
+\item{...}{For a \code{svyplan_prec} object, arguments of the default method
+that replace the stored values. An unused argument is an error.}
 
-\item{moe}{Desired margin of error, the half-width of the confidence
-interval on the proportion scale. For example, \code{moe = 0.05} means
-the 95 percent CI should be no wider than +/- 5 percentage points.
-Specify exactly one of \code{moe}, \code{cv}, or \code{rmoe}.}
+\item{moe}{Target margin of error, the half-width of the confidence
+interval on the proportion scale. \code{moe = 0.05} requests a half-width of
+5 percentage points. Give exactly one of \code{moe}, \code{cv} and \code{rmoe}.}
 
-\item{cv}{Target coefficient of variation (relative standard error).
-For example, \code{cv = 0.10} means the standard error should be at
-most 10 percent of the estimate. Use \code{cv} when you want precision
-to scale with the estimate (common in economic surveys). Use \code{moe}
-when you want a fixed absolute precision (common in health surveys).
-Specify exactly one of \code{moe}, \code{cv}, or \code{rmoe}.}
+\item{cv}{Target coefficient of variation, \code{se / p}. \code{cv = 0.10} requests
+a standard error of at most 10 percent of \code{p}, so the precision scales
+with the proportion. Accepted by \code{method = "wald"} only. Give exactly
+one of \code{moe}, \code{cv} and \code{rmoe}.}
 
-\item{rmoe}{Target margin of error relative to \code{p}, so \code{rmoe = 0.12}
-asks for a 95 percent interval whose half-width is 12 percent of the
-proportion. It is \code{moe / p}, and therefore fixes the same interval \code{moe} does
-while scaling with the estimate the way \code{cv} does. See the precision
-quantities section of \code{\link[=prec_prop]{prec_prop()}}. Specify exactly one of \code{moe},
-\code{cv}, or \code{rmoe}.}
+\item{rmoe}{Target margin of error relative to \code{p}, \code{moe / p}.
+\code{rmoe = 0.12} requests a half-width of 12 percent of \code{p}. See "The four
+precision quantities" in \code{\link[=prec_prop]{prec_prop()}}. Give exactly one of \code{moe}, \code{cv}
+and \code{rmoe}.}
 
 \item{alpha}{Significance level, default 0.05. \code{alpha = 2 * pnorm(-2)}
 gives the multiplier of 2 that the DHS and MICS manuals use in place
 of 1.96.}
 
-\item{N}{Population size. \code{Inf} (default) means no finite population
-correction.}
+\item{N}{Population size, in sampled units. \code{Inf} (default) applies no
+finite population correction.}
 
-\item{deff}{Design effect multiplier (> 0). Accounts for the loss of
-precision from a complex design (clustering, unequal weights)
-compared to simple random sampling. A DEFF of 1.5 means 50 percent
-more interviews are needed for the same precision. Estimate from a
-previous survey, use \code{\link[=design_effect]{design_effect()}} to compute it, or apply a
-rule of thumb (1.5 to 2.0 for typical cluster designs). Values < 1
-are valid for efficient designs (e.g., stratified sampling with
-Neyman allocation). A published DEFT is squared first. See
-\code{\link[=varcomp]{varcomp()}} for that and for removing the published survey's
-weighting loss.}
+\item{deff}{Design effect, a positive number. It multiplies the variance
+of simple random sampling of the same size. At a fixed size,
+\code{deff = 1.5} multiplies the variance by 1.5. With \code{N = Inf},
+\code{method = "wald"} and no binding \code{min_cases}, it multiplies the size by
+1.5. A value below 1 is valid, for
+example for a stratified design with Neyman allocation. A published
+DEFT is squared first. \code{\link[=varcomp]{varcomp()}} converts a published DEFT and
+removes the weighting loss of the published survey, and
+\code{\link[=design_effect]{design_effect()}} computes a design effect from design inputs.}
 
 \item{resp_rate}{Expected response rate among eligible units, in (0, 1].
-Default 1 (no adjustment). The required sample size is inflated by
-\code{1 / resp_rate}. Estimate from response rates observed in similar surveys
-in the same population. See the nonresponse section of \link{svyplan-package}
-for what the rate counts and what this adjustment does and does not claim.}
+Default 1. The sample size is divided by \code{resp_rate}. See the
+nonresponse section of \link{svyplan-package} for what the rate counts and
+what the adjustment assumes.}
 
-\item{eligibility_rate}{Share of issued units in scope, such as dwellings
-found occupied, in (0, 1]. Default 1. With a finite \code{N}, the population
-in scope is \code{N * eligibility_rate}. See the nonresponse section of
-\link{svyplan-package}.}
+\item{eligibility_rate}{Proportion of issued units in scope, such as
+dwellings found occupied, in (0, 1]. Default 1. With a finite \code{N}, the
+population in scope is \code{N * eligibility_rate}. See the nonresponse
+section of \link{svyplan-package}.}
 
-\item{eligible_per_unit}{Eligible units per sampled unit, a positive number,
-default 1. In a household survey of married women it is the average
-number of married women per household, and it can exceed 1. \code{n} and
-\code{N} stay in sampled units, while the precision is computed on the
-eligible respondents out of \code{N * eligibility_rate * eligible_per_unit}
-eligible units, which must exceed 1 when \code{N} is finite. See Details.}
+\item{eligible_per_unit}{Average number of eligible units per sampled
+unit, such as married women per household, a positive number that can
+exceed 1. Default 1. \code{n} and \code{N} stay in sampled units. With a finite
+\code{N}, \code{N * eligibility_rate * eligible_per_unit} must exceed 1. See
+"Eligible units per sampled unit".}
 
-\item{method}{One of \code{"wald"} (default), \code{"wilson"}, \code{"logodds"}, or
-\code{"beta"}.}
+\item{method}{Confidence interval method.
+\itemize{
+\item \code{"wald"} (default), the normal approximation (Cochran, 1977, Ch. 3).
+The only method that accepts a \code{cv} target.
+\item \code{"wilson"}, the score interval of Wilson (1927).
+\item \code{"logodds"}, the normal interval on the logit scale, transformed
+back to the proportion scale.
+\item \code{"beta"}, the Korn and Graubard (1998) interval, the Clopper-Pearson
+limits evaluated at the effective sample size.
+\code{survey::svyciprop(method = "beta")} computes the same interval for
+the same effective sample size.
+}
 
-\item{df}{Degrees of freedom of the variance estimator the planned design
-will have, typically sampled PSUs minus strata, and available from
-\code{\link[=design_df]{design_df()}} where the plan is in hand. It widens the interval for a
-variance estimated from few clusters. \code{NULL} (default) applies no
-adjustment, treating the variance as known. See Details, including for
-what an unset \code{df} means under \code{method = "beta"}, where the reference
-is the value a simple random sample would have rather than infinity.}
+See "Choosing a method".}
 
-\item{min_cases}{Minimum expected number of positive cases the sample
-must yield, an alternative constraint to precision for a rare outcome.
-The returned \code{n} satisfies both. \code{NULL} (default) sizes on precision
-alone. See Details.}
+\item{df}{Degrees of freedom of the variance estimator of the planned
+design, typically sampled PSUs minus strata, as \code{\link[=design_df]{design_df()}} returns
+them for a plan. A finite \code{df} replaces the normal quantile by the t
+quantile, which widens the interval. \code{NULL} (default) treats the
+variance as known. See "Degrees of freedom" for its meaning under
+\code{method = "beta"}.}
+
+\item{min_cases}{Minimum expected number of positive cases, a constraint
+applied together with the precision target. \code{NULL} (default) applies
+none. See "A minimum expected number of cases".}
 
 \item{plan}{Optional \code{\link[=svyplan]{svyplan()}} object providing design defaults.}
 }
 \value{
 A \code{svyplan_n} object with \code{type = "proportion"}:
 \describe{
-\item{\code{n}}{Required sample size, continuous and gross. It already carries
-\code{deff} and the \code{1 / (resp_rate * eligibility_rate * eligible_per_unit)}
-inflation, so it counts the units to release, not the completed
-interviews. \verb{$n} and \code{as.double()} keep the unrounded value, which is
-what makes the round trip through \code{\link[=prec_prop]{prec_prop()}} exact, whereas \code{print()}
-and \code{as.integer()} round it up to the whole units you would field. Take
-the field figure from \code{as.integer()} rather than from \verb{$n}. A target
-whose rounded-up size exceeds a finite \code{N} is refused.}
-\item{\code{se}, \code{moe}, \code{cv}, \code{rmoe}}{Precision the design achieves at that \code{n},
-the same values \code{\link[=prec_prop]{prec_prop()}} reports for the same inputs. \code{se} is
-the sampling standard error and \code{cv} is \code{se / p}, so both are the
-same under all four methods. \code{moe} is half the length of the
-interval the chosen \code{method} builds, which equals
-\code{q * se} under \code{"wald"} alone, with \code{q} defined in Details. Where
-\code{\link[=confint]{confint()}} truncates a Wald interval at 0 or 1, \code{moe} stays
-\code{q * se} and exceeds half the reported width (see Details). For the
-three asymmetric methods it is not an offset from either limit, so read
-the limits with \code{\link[=confint]{confint()}}. \code{rmoe} is \code{moe / p}, so a target
-stated as a relative margin of error reads back in the units it
-was stated in.}
+\item{\code{n}}{Required sample size, continuous and gross. It includes
+\code{deff} and the division by
+\code{resp_rate * eligibility_rate * eligible_per_unit}, so it counts the
+units to issue, not the completed interviews. \verb{$n} and \code{as.double()}
+return the unrounded value, and \code{\link[=prec_prop]{prec_prop()}} at that value reproduces
+\code{se}, \code{moe}, \code{cv} and \code{rmoe} exactly. \code{print()} and \code{as.integer()}
+round it up to the whole number of units to field. With a finite \code{N},
+the size rounded up must not exceed \code{N}.}
+\item{\code{se}, \code{moe}, \code{cv}, \code{rmoe}}{Precision at that \code{n}, as \code{\link[=prec_prop]{prec_prop()}}
+reports it. \code{cv} is \code{se / p}. \code{moe} is half the length of the
+interval of the chosen method, and equals \code{q * se} under \code{"wald"}
+only, with \code{q} defined in "Degrees of freedom". Where \code{\link[=confint]{confint()}}
+truncates a Wald interval at 0 or 1, \code{moe} exceeds half the reported
+width. The three other intervals can be asymmetric about \code{p}, and
+\code{\link[=confint]{confint()}} returns their limits. \code{rmoe} is \code{moe / p}.}
 \item{\code{method}}{The interval method used.}
-\item{\code{expected_cases}}{Positive cases the design expects to yield,
+\item{\code{expected_cases}}{Expected number of positive respondents,
 \code{n * resp_rate * eligibility_rate * eligible_per_unit * p}.}
-\item{\code{binding}}{Which constraint set the size, \code{"precision"} or
-\code{"min_cases"}. \code{NULL} when no \code{min_cases} was given, there being
-nothing for precision to bind against.}
-\item{\code{params}}{The validated inputs (\code{p}, \code{alpha}, \code{N}, \code{deff},
-\code{resp_rate}, \code{eligibility_rate} and \code{eligible_per_unit} when not 1, \code{df}, \code{min_cases} when given, and whichever of \code{moe},
-\code{cv}, or \code{rmoe} was the target). \code{\link[=predict]{predict()}}, \code{\link[=confint]{confint()}} and the
-\code{\link[=prec_prop]{prec_prop()}} round trip read the design back from here.}
+\item{\code{binding}}{The constraint that sets \code{n}, \code{"precision"} or
+\code{"min_cases"}. \code{NULL} without \code{min_cases}.}
+\item{\code{params}}{The validated inputs: \code{p}, \code{alpha}, \code{N}, \code{deff},
+\code{resp_rate}, \code{df}, the target among \code{moe}, \code{cv} and \code{rmoe},
+\code{eligibility_rate} and \code{eligible_per_unit} when not 1, and
+\code{min_cases} when given.
+\code{\link[=predict]{predict()}}, \code{\link[=confint]{confint()}} and \code{\link[=prec_prop]{prec_prop()}} read the design from
+them.}
 }
 }
 \description{
-Compute the required sample size for estimating a population proportion
-with a specified margin of error or coefficient of variation.
+Computes the sample size required to estimate a population proportion
+to a target margin of error, relative margin of error or coefficient of
+variation. \code{\link[=prec_prop]{prec_prop()}} computes the precision of a given sample size.
 }
 \details{
-Four confidence interval methods are available:
-\itemize{
-\item \strong{Wald} (\code{"wald"}): Standard normal approximation
-(Cochran, 1977, Ch. 3). Supports \code{moe}, \code{rmoe}, and \code{cv} targets,
-with optional finite population correction.
-\item \strong{Wilson} (\code{"wilson"}): Wilson (1927) score interval. \code{moe} and
-\code{rmoe} targets only, with optional finite population correction.
-\item \strong{Log-odds} (\code{"logodds"}): Log-odds (logit) transform interval.
-\code{moe} and \code{rmoe} targets only, with optional finite population
-correction.
-\item \strong{Beta} (\code{"beta"}): Korn-Graubard (1998) interval, the Clopper-Pearson
-limits evaluated at the effective sample size, optionally widened for
-the degrees of freedom of the variance estimator via \code{df}. \code{moe} and
-\code{rmoe} targets only, with optional finite population correction. This
-is the method
-\code{survey::svyciprop(method = "beta")} reports, and the two agree exactly
-on a design where they see the same effective size.
-}
+The four methods use one variance,
+\eqn{\mathrm{deff}\,\frac{N_\mathrm{elig}}{N_\mathrm{elig}-1}\,p(1-p)(1/n_\mathrm{net}-1/N_\mathrm{elig})}{deff N_elig/(N_elig-1) p(1-p)(1/n_net-1/N_elig)},
+where \eqn{n_\mathrm{net}}{n_net} is the expected number of eligible
+respondents, \code{n * resp_rate * eligibility_rate * eligible_per_unit}, and
+\eqn{N_\mathrm{elig}}{N_elig} the eligible population,
+\code{N * eligibility_rate * eligible_per_unit}. They differ only in the interval built around it, so they
+give close sizes when the margin of error is small and differ where the
+normal approximation is poor, near 0 and 1.
 
-All four read one variance,
-\eqn{\mathrm{deff}\,\frac{N}{N-1}\,p(1-p)(1/n-1/N)}{deff N/(N-1) p(1-p)(1/n-1/N)}. They differ only in
-the interval built around it, so they agree closely whenever the margin
-of error is small and diverge only where the normal approximation itself
-is doubtful. In practice the choice matters for a rare or near-universal
-outcome and is immaterial otherwise. See the section below.
+The design effect and the finite population correction enter every
+method through the effective sample size
+\eqn{n_\mathrm{eff}=n_\mathrm{net}/(\mathrm{deff}\cdot\mathrm{fpc})}{n_eff=n_net/(deff * fpc)},
+the size of an infinite-population simple random sample with the same
+variance. For \code{"wald"} this gives the usual closed form. For the three
+other methods it is an approximation that applies \code{deff} and \code{N} to the
+interval as they apply to the variance. The margin of error is zero
+under all four when \eqn{n_\mathrm{net} = N_\mathrm{elig}}{n_net = N_elig}.
+Issuing the whole frame with incomplete response gives a positive
+variance.
 
-The design effect and the finite population correction enter every method
-through the effective sample size
-\eqn{n_\mathrm{eff}=n_\mathrm{net}/(\mathrm{deff}\cdot\mathrm{fpc})}{n_eff=n_net/(deff * fpc)}, the
-size at which an infinite-population simple random sample would carry the
-same variance. For Wald this reproduces the usual closed form exactly, and
-for the other three it is the approximation that keeps \code{deff} and \code{N}
-acting on the interval as they act on the variance. A census therefore
-yields a zero margin of error under all four.
-
-The Wilson, log-odds, and beta intervals are not symmetric about \code{p}, so
-the reported \code{moe} is half the interval's length rather than an offset
-either limit sits at. For the limits themselves, use \code{\link[=confint]{confint()}}, which
-returns the interval the chosen method actually produces. The gap matters
-most for the beta method at a rare outcome, where the upper arm can be
-several times the lower one.
-
-When called on a \code{svyplan_prec} object, parameters are extracted from the
-stored result. Any argument of the default method (e.g. \code{method}, \code{deff},
-\code{N}) can be overridden through \code{...}. Unknown argument names are an
-error. Passing a different \code{method} evaluates the stored precision
-target under that formula. The round-trip will not be exact because the
-precision was computed under the original method.
+On a \code{svyplan_prec} object, \code{n_prop()} reuses the stored inputs. An
+argument of the default method passed through \code{...} replaces the stored
+value. With a different \code{method}, the stored target is solved under the
+new method, so the round trip is not exact.
 \subsection{Choosing a method}{
 
-Reach for Wald unless you have a reason not to. It is the only method
-that also solves a \code{cv} target, and it is what survey texts and sample
-size tables conventionally report. \code{moe} and \code{rmoe} targets are available
-under all four.
+\code{"wald"} is the default. It is the only method that solves a \code{cv}
+target, and sample size tables conventionally use it. The four methods
+converge slowly as the sample grows. With \code{alpha = 0.05}, \code{deff = 1},
+\code{N = Inf} and \code{p} from 0.1 to 0.9, the widest and narrowest margins of
+error differ by 8.2 percent at \code{n = 100}, 3.8 percent at 500, 2.7 percent
+at 1000 and 1.2 percent at 5000.
 
-How much the choice costs depends on the sample size, and the four
-methods converge on each other slowly. With \code{alpha = 0.05}, \code{deff = 1},
-\code{N = Inf}, \code{resp_rate = 1}, no supplied \code{df}, and \code{p} from 0.1 to 0.9,
-the widest and narrowest margins of error differ by 8.2 percent at
-\code{n = 100}, 3.8 percent at 500, 2.7 percent at 1000, and 1.2 percent at
-5000. Below a few thousand the choice is worth a moment. At larger survey
-sizes its effect on required size is often modest over this range.
+The choice matters for a rare or near-universal outcome. As \code{p}
+approaches 0 or 1, the Wald interval loses coverage and can extend past
+the boundary. \code{\link[=confint]{confint()}} then truncates it, and \code{moe} exceeds half the
+reported width. The Wilson and log-odds intervals lie inside
+\eqn{(0, 1)} and the beta interval inside \eqn{[0, 1]} by construction.
+For a prevalence near 2 percent, the Wilson interval keeps its nominal
+coverage far better than the Wald interval (Brown, Cai and DasGupta,
+2001).
 
-The case that decides it is a rare or near-universal outcome. As \code{p}
-approaches 0 or 1 the Wald interval loses coverage and can extend past 0
-or 1. \code{\link[=confint]{confint()}} truncates it at the boundary when it does, and \code{moe}
-is then no longer half the reported interval's length. Wilson and
-log-odds lie strictly inside \eqn{(0, 1)} and beta inside \eqn{[0, 1]},
-all three by construction, so none of them needs that truncation.
-Planning a survey for a 2 percent prevalence is the case that justifies
-\code{method = "wilson"}, since the score interval keeps its nominal coverage
-far better there.
+The log-odds interval is centered on the estimate on the logit scale.
+Its limits, transformed back, are an interval for the proportion or for
+its odds, not for an odds ratio, and it does not size a logistic
+regression. Wilson is preferred unless the results are reported on the
+logit or odds scale.
 
-Log-odds is the narrower case again. It respects the parameter space like
-Wilson but keeps the estimate at the center of the interval on the logit
-scale. Back-transforming its limits gives an interval for the proportion,
-or equivalently for its odds. It is not an interval for an odds ratio and
-does not size a logistic regression. Prefer Wilson unless reporting on the
-logit or odds scale is itself useful.
+The beta interval suits a small expected number of outcomes in the
+category nearest a boundary, as for a rare outcome in a domain of a
+clustered survey. Near \code{p = 1} the same reasoning applies to the
+negative outcomes. It is the widest interval over most of the range,
+but for a very rare outcome and a small sample the log-odds interval is
+wider. All four methods apply \code{df} through the same t quantile, so \code{df}
+alone is not a reason to choose \code{"beta"}.
 
-Reach for \code{"beta"} when the expected number of outcomes in the category
-nearest a boundary is small in absolute terms, not merely when \code{p} is
-numerically close to a boundary. Rare-outcome domain estimates in a
-clustered survey are the standard case. Near \code{p = 1}, apply the same
-reasoning to expected negative outcomes. Beta is the widest over most
-of the range, and so the most demanding to plan for, but not
-everywhere. For a very
-rare outcome at a small sample, log-odds is wider still. Nor is it the
-only method that answers to a variance estimated from few clusters. All
-four read \code{df} through the same t quantile and widen by it, so \code{df}
-alone is not a reason to choose beta.
-
-A note on where the methods bind. For \emph{sizing}, the sizes differ by the
-measured few-percent amounts over the range above. That does not make the
-interval methods inferentially interchangeable. When the reported
-interval's width is the binding requirement, size under the method you
-will report. Compare methods with separate \code{\link[=n_prop]{n_prop()}} or \code{\link[=prec_prop]{prec_prop()}}
-calls, or with separately constructed objects. \code{\link[=predict]{predict()}} varies the
-permitted planning parameters while keeping an object's method fixed. For
-\emph{assessing} an achieved design, method choice can dominate when realized
-counts are sparse or the estimate lies near a boundary.
+When the width of the reported interval is the requirement, the sample
+is sized under the method that will be reported. \code{\link[=predict]{predict()}} keeps the
+method of an object fixed, so methods are compared with separate calls.
 }
 
 \subsection{A minimum expected number of cases}{
 
-For a rare outcome in a small domain the constraint that actually binds
-is often not a margin of error but an expected count. An indicator may
-require 30 positive cases on average, or a subgroup analysis may need a
-planning floor for its expected events. \code{min_cases} states that requirement
-directly. The size it demands is
+An indicator for a rare outcome in a small domain may require a minimum
+expected number of positive cases rather than a margin of error.
+\code{min_cases} sets that floor. The size it requires is
 \deqn{n_\mathrm{cases} = \mathrm{min\_cases} / (p \cdot
       \mathrm{resp\_rate} \cdot \mathrm{eligibility\_rate} \cdot
       \mathrm{eligible\_per\_unit}),}{n_cases = min_cases / (p * resp_rate * eligibility_rate * eligible_per_unit),}
-and the result is the larger of that and the size precision asks for.
-Thus the count floor holds in expectation. The realized count is random,
-and the calculation does not control the probability of observing at
-least \code{min_cases}. Such an assurance constraint is outside this function's
-scope. \code{binding} says which planning constraint decided, and
-\code{expected_cases} reports the expected positive count either way.
+and \code{n} is the larger of this size and the size for the precision
+target. The floor applies to the expected count. The realized count is
+random, and the function does not control the probability of observing
+at least \code{min_cases}.
 
-\code{deff} does not enter this size, and that is deliberate rather than an
-omission. A design effect describes how precisely the proportion is
-estimated and the number of positive cases that turn up in a sample of
-\eqn{n} is a property of the sample size and the prevalence alone. The
-response rate does enter, because the cases are counted among
-respondents and the returned \code{n} is gross, on the same footing as every
-other size the package reports.
-
-\code{expected_cases} is reported on every proportion result, with or without
-\code{min_cases}. It is the expected number of positive respondents after the
-response-rate adjustment, not an observed count or an assurance
-probability. It does not incorporate \code{deff} and is not an effective event
-count. It helps interpret a rare positive outcome, but it is not a complete
-interval diagnostic. Near \code{p = 1}, inspect the expected negative count
-instead. The \code{min_cases} constraint acts only on expected positive cases.
+\code{deff} does not enter \eqn{n_\mathrm{cases}}{n_cases}, because the
+expected number of cases depends only on the sample size and the
+prevalence. \code{resp_rate} enters, because cases are counted among
+respondents. \code{expected_cases} is
+reported with or without \code{min_cases} and does not include \code{deff}. Both
+count positive cases only. Near \code{p = 1}, the expected number of negative
+cases is the relevant count.
 }
 
 \subsection{Finite population correction}{
 
-Setting \code{N} to a finite value reduces the required sample size when
-the sampling fraction (n/N) is non-negligible. As a rule of thumb,
-FPC has little effect when n/N < 5 percent. The Wald FPC uses the
-Cochran (1977, Ch. 3) form with an \code{N/(N-1)} factor to account for
-the Bernoulli finite-population variance. This differs from
-\code{\link[=n_mean]{n_mean()}}, where no \code{N/(N-1)} adjustment is needed because the
-variance is already defined on \code{N-1} degrees of freedom.
+A finite \code{N} reduces the sample size when the sampling fraction is not
+negligible, usually above 5 percent. The correction has the form of
+Cochran (1977, Ch. 3), with the factor \code{N/(N-1)} of the variance of a
+proportion. \code{\link[=n_mean]{n_mean()}} has no such factor, because its population
+variance is defined with \code{N - 1} in the denominator.
 }
 
 \subsection{Eligible units per sampled unit}{
 
 A household survey samples households and measures persons, such as the
-married women or the children under five in each sampled household.
-\code{eligible_per_unit} is their average number per household. The sample size
-and \code{N} stay in households. The precision is computed on
+married women or the children under five of each household.
+\code{eligible_per_unit} is their average number per household. \code{n} and \code{N}
+stay in households. The precision is computed on
 \code{n * resp_rate * eligibility_rate * eligible_per_unit} eligible
 respondents out of \code{N * eligibility_rate * eligible_per_unit} eligible
-persons, so the sampling fraction is the household one,
-\code{n * resp_rate / N}. \code{expected_cases} counts eligible
-respondents with the trait.
+persons, so the sampling fraction is the household fraction
+\code{n * resp_rate / N}. \code{expected_cases} counts eligible respondents with
+the trait.
 
-With \code{N = Inf}, a rate at or below 1 gives the same \code{n} as passing
-\code{resp_rate * eligible_per_unit} as the response rate. With a finite \code{N} that
-folded rate understates the sampling fraction, so it asks for slightly
-more households.
+With \code{N = Inf}, passing \code{resp_rate * eligible_per_unit} as the response
+rate, when it is at most 1, gives the same \code{n}. With a finite \code{N}, that
+product understates the sampling fraction and gives slightly more
+households.
 
-A survey that reports households selected, occupied and interviewed and
-an individual response rate, as DHS and MICS do, gives the four inputs
-directly. \code{eligibility_rate} is the households occupied over the
-households selected, \code{resp_rate} the published household response rate
-times the individual rate, and \code{eligible_per_unit} the eligible persons
-per interviewed household (see the nonresponse section of
-\link{svyplan-package}). Folding the individual rate into \code{eligible_per_unit}
-instead gives the same \code{n} only at \code{N = Inf}, and a slightly smaller one
-with a finite \code{N}.
+The nonresponse section of \link{svyplan-package} reads the four inputs from
+the household table of a DHS or MICS report. Including the individual
+response rate in \code{eligible_per_unit} instead of \code{resp_rate} gives the
+same \code{n} at \code{N = Inf} and a slightly smaller one with a finite \code{N}.
 
-Above 1, several eligible persons come from each sampled household and
-resemble each other. \code{deff} then carries that correlation, as a design
-effect published at the person level does. For an outcome the whole
-household shares, such as poverty counted per person, the precision is
-closer to that of the household count than this calculation implies.
+Above 1, the eligible persons of one household are correlated, and
+\code{deff} must include that correlation, as a design effect published at
+the person level does. For an outcome shared by the whole household,
+such as poverty counted per person, the precision is closer to that of
+the household count than this calculation gives.
 }
 
 \subsection{Degrees of freedom}{
 
 Write \eqn{q} for the interval quantile. By default
 \eqn{q = \Phi^{-1}(1-\alpha/2)}{q = qnorm(1 - alpha/2)}, which treats the
-variance as known. Supplying \code{df} instead gives
-\eqn{q = t_{1-\alpha/2}(\mathrm{df})}{q = qt(1 - alpha/2, df)}.
+variance as known. With \code{df},
+\eqn{q = t_{1-\alpha/2}(\mathrm{df})}{q = qt(1 - alpha/2, df)}. \code{df} is
+not derived, because in \code{\link[=n_cluster]{n_cluster()}} it depends on the PSU count being
+solved for. \code{\link[=design_df]{design_df()}} returns it for a plan.
 
-Supplying \code{df} says the variance will be estimated from a design with
-that many degrees of freedom, and switches the quantile to
-\eqn{t_{1-\alpha/2}(\mathrm{df})}{t_(1-alpha/2)(df)}. It is opt-in rather than derived. In
-\code{\link[=n_cluster]{n_cluster()}} the df depends on the PSU count being solved for, so an
-automatic version would need a fixed point. Read it off a plan you
-already have with \code{\link[=design_df]{design_df()}}, or pass a count directly.
+\code{"wald"}, \code{"wilson"} and \code{"logodds"} use \eqn{q} in the half-width, and
+for them \code{NULL} and \code{Inf} both give the normal quantile. \code{"beta"} scales
+the effective sample size by the squared ratio of two t quantiles
+(Korn and Graubard, 1998, eq. 2.2). Its reference is
+\eqn{n_\mathrm{net} - 1}{n_net - 1}, the degrees of freedom of a simple
+random sample of the expected respondents. At a fixed sample size, a
+\code{df} at or above that reference does not change the interval, as \code{NULL}
+does.
 
-The three interval methods and the Korn-Graubard one apply that quantile
-widening by different routes. \code{"wald"}, \code{"wilson"} and \code{"logodds"}
-substitute the quantile in the half-width. \code{"beta"} instead scales the
-effective sample size by the squared ratio of the two t quantiles
-(Korn and Graubard, 1998, eq. 2.2), which is the same widening expressed
-on the sample size rather than on the interval.
+In sizing, a finite \code{df} under \code{"beta"} also requires at least \code{df + 1}
+expected respondents, below the census, so a \code{df} larger than the
+unadjusted solution increases \code{n}. With a finite \code{df}, \code{"beta"}
+returns no fewer than about 5 expected respondents (7 at
+\code{alpha = 0.01}), because below that size the adjusted interval can
+narrow as the sample decreases. A margin met at that minimum returns the
+minimum, and \code{\link[=prec_prop]{prec_prop()}} at that size reports the narrower margin.
 
-The two routes differ in what an \emph{unset} \code{df} means, because they differ
-in what they measure it against. For the three substituting methods
-\code{NULL} and \code{Inf} are the same statement, the normal quantile. For
-\code{"beta"} the reference is the value a simple random sample of the same
-size would have, \code{n - 1}, so \code{NULL} is equivalent to \code{df = n - 1}. A \code{df}
-above \code{n - 1}, \code{Inf} included, leaves the interval as it is without one,
-since the reference is never taken below \code{df}.
-
-With \code{df} set, \code{"beta"} sizes a sample of at least \code{df + 1} respondents,
-the fewest a design with \code{df} degrees of freedom can have, and never
-fewer than about 5 (7 at \code{alpha = 0.01}). Below that size the adjusted
-interval can narrow as the sample shrinks, so no smaller size is a
-solution.
-A margin wide enough to be met at that floor returns the floor, and
-\code{\link[=prec_prop]{prec_prop()}} at that size reports the narrower margin it achieves.
-
-The reported \code{se} is the sampling standard error from the common variance
-above, and \code{cv = se / p}. Neither depends on \code{method}, \code{alpha}, or \code{df}.
-The margin of error reads the interval construction and is therefore
-method-specific. Under \code{"wald"}, \code{moe = q * se}. The other three methods
-are asymmetric, so their half-length has no universal \code{q * se} identity.
-
-\code{df} is deliberately absent from the power functions. There the
-quantile is a normal deviate for an alternative rather than an interval
-half-width, and a t-based power calculation is a different procedure,
-not a substituted quantile.
+At a fixed \code{n}, \code{se} and \code{cv} do not depend on \code{method}, \code{alpha} or \code{df}.
+These arguments change the solved \code{n}, and the precision reported at
+it. Under \code{"wald"}, \code{moe = q * se}.
 }
 }
 \examples{
-# Wald, absolute margin of error
-n_prop(p = 0.3, moe = 0.05)
+# Absolute margin of error
+res <- n_prop(p = 0.3, moe = 0.05)
+res
+as.integer(res)
 
-# Wald, target CV with finite population
+# The same target with a design effect, then also a response rate
+n_prop(p = 0.3, moe = 0.05, deff = 1.5)
+n_prop(p = 0.3, moe = 0.05, deff = 1.5, resp_rate = 0.8)
+
+# Target CV with a finite population
 n_prop(p = 0.5, cv = 0.10, N = 10000)
+
+# MICS-style relative margin of error, 12 percent of the proportion
+n_prop(p = 0.2, rmoe = 0.12, deff = 1.5, resp_rate = 0.9)
 
 # Wilson score interval
 n_prop(p = 0.1, moe = 0.03, method = "wilson")
 
-# Korn-Graubard interval for a rare outcome, and the asymmetric limits
-# it implies
+# Korn-Graubard interval for a rare outcome, and its asymmetric limits
 rare <- n_prop(p = 0.02, moe = 0.01, method = "beta")
 confint(rare)
 
-# The same, allowing for a variance estimated from 30 PSUs in 5 strata
+# The same, with a variance estimated from 30 PSUs in 5 strata
 n_prop(p = 0.02, moe = 0.01, method = "beta", df = 25)
 
-# A margin this wide is met by the fewest respondents 25 df allow
-n_prop(p = 0.5, moe = 0.4, method = "beta", df = 25)
-
-# With design effect and response rate
-n_prop(p = 0.3, moe = 0.05, deff = 1.5, resp_rate = 0.8)
-
-# At least 30 expected cases of a rare outcome, whatever precision asks
+# At least 30 expected cases of a rare outcome
 rare <- n_prop(p = 0.02, moe = 0.02, min_cases = 30)
 rare$binding
 rare$expected_cases
-
-# MICS-style relative margin of error, 12\% of the proportion
-n_prop(p = 0.2, rmoe = 0.12, deff = 1.5, resp_rate = 0.9)
 
 # Households to sample for married women, 0.41 per household
 n_prop(p = 0.28, cv = 0.05, deff = 2.5, resp_rate = 0.9,
        eligible_per_unit = 0.41)
 
-# From a report's household table: 96\% of selected dwellings occupied,
-# 94\% of occupied households and 93\% of eligible women interviewed, and
-# 1.13 women aged 15 to 49 per interviewed household
+# From a report's household table: 96 percent of selected dwellings
+# occupied, 94 percent of occupied households and 93 percent of eligible
+# women interviewed, and 1.13 women aged 15 to 49 per interviewed
+# household
 n_prop(p = 0.22, moe = 0.04, deff = 1.5, N = 6600,
        eligibility_rate = 0.96, resp_rate = 0.94 * 0.93,
        eligible_per_unit = 1.13)

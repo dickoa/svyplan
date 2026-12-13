@@ -1,77 +1,72 @@
 #' Recruitment size for a panel that loses units between waves
 #'
-#' Compute how many units to recruit so that a panel still delivers a
-#' required responding sample after several waves of attrition, either for a
-#' fixed panel followed to a chosen wave or for a rotating panel at
-#' equilibrium. The requirement and the estimand both come from an existing sizing
-#' or precision result, so the panel arithmetic is stated once and the
-#' design it serves is stated where it always was.
+#' Computes the number of units to recruit so that a panel still has a
+#' required responding sample after several waves of attrition, for a fixed
+#' panel followed to a given wave or for a rotating panel at equilibrium. The
+#' requirement and the estimand come from an existing sizing or precision
+#' result.
 #'
 #' @param target A `svyplan_n` or `svyplan_prec` result for a mean, a
 #'   proportion or a ratio of totals, from [n_mean()], [n_prop()],
-#'   [n_ratio()], [prec_mean()], [prec_prop()] or [prec_ratio()]. It
-#'   supplies two things: the responding sample the panel
-#'   must deliver, and the estimand whose precision is reported at every
-#'   wave. Its own `resp_rate` is removed first, so the requirement is a
-#'   count of respondents and no response is counted twice. The panel's
-#'   `resp_rate` is the only recruitment response that reaches the answer.
-#'   Where the two differ the target's is reported as unused, at the call
-#'   and again in `summary()`. Clustered, allocation, multi-indicator,
-#'   multidomain, change and two-phase results are refused, their
-#'   stage-specific and occasion-specific sizes not being one responding
+#'   [n_ratio()], [prec_mean()], [prec_prop()] or [prec_ratio()]. It gives
+#'   the responding sample the panel must have and the estimand whose
+#'   precision is reported at every wave. Its own `resp_rate` is removed
+#'   first, so the requirement is a count of respondents and no response is
+#'   counted twice. Only the `resp_rate` of the panel applies at
+#'   recruitment. When the two differ, the rate of the target is reported as
+#'   unused, at the call and in `summary()`. Clustered, allocation,
+#'   multi-indicator, multidomain, change and two-phase results are an
+#'   error, because their stage or occasion sizes are not one responding
 #'   count.
 #' @param retention Conditional retention, one value per wave transition,
 #'   each in (0, 1\]. `retention[j]` is the share of wave `j` respondents who
 #'   respond again at wave `j + 1`. Its length plus one is the number of
 #'   waves in a unit's life, so a five-wave panel takes four values.
-#' @param ... Additional arguments are not supported and produce an error.
+#' @param ... An unused argument is an error.
 #' @param resp_rate Response rate among eligible units at recruitment, wave 1,
 #'   in (0, 1\], `1` by default. It is separate from `retention` because the
-#'   first wave is where most of a panel's loss happens, and an average rate
-#'   spread over the waves would under-issue. See the nonresponse section of
-#'   [svyplan-package] for what the rate counts and what this adjustment does
-#'   and does not claim.
+#'   first wave has most of the loss of a panel, and an average rate over
+#'   the waves would give too small an issue. The nonresponse section of
+#'   [svyplan-package] defines the rate and what the adjustment assumes.
 #' @param eligibility_rate Share of issued units in scope at recruitment, such
-#'   as dwellings found occupied, in (0, 1\]. Default 1. Units leaving scope
-#'   after wave 1 belong in `retention`. It converts respondents to issued
-#'   units only. With a finite `N` the population each wave's precision is
-#'   evaluated on stays the target's, `N` times the target's own eligibility,
-#'   since the target's respondent requirement was solved against it. See the
-#'   nonresponse section of [svyplan-package].
+#'   as dwellings found occupied, in (0, 1\], 1 by default. Units leaving
+#'   scope after wave 1 enter `retention`. It converts respondents to issued
+#'   units only. With a finite `N`, the precision of each wave is computed
+#'   on the population of the target, `N` times the eligibility rate of the
+#'   target, against which its respondent requirement was solved.
 #' @param design `"fixed"` for one cohort followed across its waves, or
 #'   `"rotating"` for equal cohorts entering every period and leaving at
 #'   the end of their life. The two return different quantities, described
-#'   under Value. This argument names the panel type. It never accepts a
-#'   `survey.design` or a [svyplan()] object.
+#'   under Value. It names the panel type, and a `survey.design` or a
+#'   [svyplan()] object is an error.
 #' @param target_wave The wave at which the target must be met, defaulting
-#'   to the last. Sizing to reach a precision at wave 3 of a five-wave panel
-#'   is a legitimate request, and waves 4 and 5 are still reported. It must
-#'   be absent for a rotating design, whose target is a period rather
-#'   than a wave.
+#'   to the last. A precision can be reached at wave 3 of a five-wave panel,
+#'   and waves 4 and 5 are still reported. It must be absent for a rotating
+#'   design, whose target is a period rather than a wave.
 #' @param assurance Probability in (0, 1), or `NULL` (default). The
 #'   recruitment above is an expected-value calculation, which does not
 #'   guarantee that the target will be reached. The shortfall probability
-#'   depends on the response distribution and integer rounding. Supplying a level reports, next
-#'   to it, the recruitment for which the required respondents arrive with
-#'   at least that probability. Not available when the target has
-#'   `eligible_per_unit` other than 1. See Details.
+#'   depends on the response distribution and on integer rounding. With a
+#'   level, the result also gives the recruitment for which the required
+#'   respondents arrive with at least that probability. It is an error for a
+#'   target with `eligible_per_unit` other than 1, as Details explains.
 #'
-#' @param start How a rotating design's cohorts are brought in, or `NULL`
-#'   (default). `"gradual"` recruits one cohort a period, so the design
-#'   fills up over a life (Lynn, 2012, gradual start). `"immediate"` selects
-#'   one cohort for every place in the life at the first period, each at its
-#'   own wave and at its first visit, so the sample is full at once. Supplying
-#'   either reports what the design delivers at each period of the start-up
-#'   until it settles. The default plans no start-up, which is what the
-#'   recruitment above describes either way. Not available for a fixed
-#'   panel, which recruits one cohort.
-#' @param rotation The rotation a rotating design's cohorts follow, a
-#'   [design_rotation()] result or anything it accepts, such as `"2-2-2"`.
+#' @param start How the cohorts of a rotating design are introduced, or
+#'   `NULL` (default). `"gradual"` recruits one cohort a period, so the
+#'   design fills over a life (Lynn, 2012, gradual start). `"immediate"`
+#'   selects one cohort for every place in the life at the first period,
+#'   each at its own wave and at its first visit, so the sample is full at
+#'   once. Either value adds the respondents and the precision of each
+#'   period of the start-up until equilibrium. The default reports no
+#'   start-up, and the recruitment is the same with either value. An error
+#'   for a fixed panel, which recruits one cohort.
+#' @param rotation The rotation of the cohorts of a rotating design, a
+#'   [design_rotation()] result or any input it accepts, such as `"2-2-2"`.
 #'   `NULL` (default) is a life without a break, one period per wave. A
 #'   unit is interviewed at every in-sample period, so the rotation has one
 #'   more in-sample period than `retention` has values, and its in-sample
-#'   entries are all 1. See the section on a life with a gap. Not available
-#'   for a fixed panel.
+#'   entries are all 1, as the section on a life with a gap describes. An
+#'   error for a fixed panel.
 #'
 #' @return A `svyplan_panel` object, with `$solved` naming the direction it
 #'   was solved in. [prec_panel()] returns the same class with `$solved`
@@ -79,52 +74,52 @@
 #' \describe{
 #'   \item{`n_issued`}{Fixed panels only. Units to issue to the one cohort.}
 #'   \item{`n_entrants`, `n_in_sample`, `n_cohorts`}{Rotating panels only.
-#'     Entrants per period once the design is running, the units the
-#'     design holds across every live cohort, and how many cohorts that is.
-#'     The first two are different budget lines and are named separately for
-#'     that reason. For a life without a gap, `n_in_sample` is also the
-#'     cumulative recruitment that reaching the full sample takes, whether
-#'     the cohorts are taken on at once or phased in over the first
-#'     `n_cohorts` periods. With a gap, cohorts out of sample are held too,
+#'     Entrants per period at equilibrium, the units in sample across every
+#'     live cohort, and the number of those cohorts. The first two are
+#'     different budget lines, hence the two fields. For a life without a
+#'     gap, `n_in_sample` is also the cumulative recruitment that reaches the
+#'     full sample, whether the cohorts start at once or over the first
+#'     `n_cohorts` periods. With a gap, cohorts out of sample are also held,
 #'     so that recruitment is `n_held`, reached after `length(rotation)`
 #'     periods.}
 #'   \item{`n_held`, `rotation`}{Rotating panels only. The units selected
 #'     and not yet past their last interview, those out of sample in a gap
 #'     included, and the rotation they follow. `n_held` equals
-#'     `n_in_sample` for a life without a break, and it is what a finite
-#'     population has to supply.}
+#'     `n_in_sample` for a life without a break, and a finite population
+#'     must contain it.}
 #'   \item{`n_target`}{The responding sample the target requires. Counts
-#'     sampled units, as `n_resp` and the per-wave `n_resp` do. A target with
-#'     `eligible_per_unit` holds that many eligible units per responding
+#'     sampled units, as `n_resp` and the `n_resp` of each wave do. A target
+#'     with `eligible_per_unit` has that many eligible units per responding
 #'     unit on average, and its precision is computed on that product.}
 #'   \item{`n_resp`}{The responding sample the design delivers where the
-#'     target is stated: at `target_wave` for a fixed panel, pooled across
-#'     the live cohorts for a rotating one. It is what `se`, `moe`, `cv` and
-#'     `rmoe` are computed on.}
+#'     target is stated, at `target_wave` for a fixed panel and over all the
+#'     live cohorts for a rotating one. `se`, `moe`, `cv` and `rmoe` are
+#'     computed on it.}
 #'   \item{`n_assured`, `assured_feasible`}{Recruitment meeting the target
 #'     with probability at least `assurance`, when a level was given, and
-#'     whether a finite population can supply it. See Details.}
+#'     whether a finite population contains it, as Details describes.}
 #'   \item{`se`, `moe`, `cv`, `rmoe`}{Precision of the embedded estimand at
 #'     `n_resp`. For a fixed panel sized in the usual direction these
 #'     reproduce the target's own precision exactly.}
-#'   \item{`waves`}{One row per wave of a unit's life: the conditional
-#'     `retention` into it, the cumulative response probability `q`, the
-#'     share `loss_share` of the whole life's loss that happens at it,
-#'     the expected respondents `n_resp`, and the precision an estimate
-#'     using only those respondents would have. For a rotating design the
-#'     rows are the cohorts alive at one period and `n_resp` sums to the
-#'     period's sample.}
+#'   \item{`waves`}{One row per wave of the life of a unit, with the
+#'     conditional `retention` into the wave, `resp_prob`, the probability
+#'     that an issued unit is in scope and responds at that wave (\eqn{q_w}
+#'     in Details), `loss_share`, the share of the loss over the whole life
+#'     that occurs at the wave, the expected respondents `n_resp`, and the
+#'     precision of an estimate from those respondents only. For a rotating
+#'     design, the rows are the cohorts alive at one period, and `n_resp`
+#'     sums to the sample of the period.}
 #'   \item{`start`, `periods`, `period_visits`}{Present when `start` was
 #'     given. `periods` has one row per period of the start-up and one past
-#'     equilibrium: the entrants taken on, the units in sample, the expected
-#'     respondents, the precision they buy, and `equilibrium` marking the
-#'     period from which the design holds one cohort at every wave. That is
-#'     the composition rather than the count. Where no wave loses anyone, the
-#'     counts coincide from the first period and the mix still does not.
-#'     `period_visits` has one row per period and `visit`, a cohort's
-#'     interview count, which is what its retention follows. It is where the
-#'     reason for the precision at a period can be read. Both are
-#'     continuous, as `waves` is.}
+#'     equilibrium, with the entrants, the units in sample, the expected
+#'     respondents, their precision, and `equilibrium`, which marks the
+#'     period from which the design has one cohort at every wave. That is
+#'     the composition rather than the count. When no wave loses a unit, the
+#'     counts are equal from the first period, but the composition is not.
+#'     `period_visits` has one row per period and `visit`, the interview
+#'     count of a cohort, on which its retention depends. It shows the
+#'     composition behind the precision of each period. Both are continuous,
+#'     as `waves` is.}
 #'   \item{`target`}{The embedded object, unchanged.}
 #' }
 #'
@@ -143,36 +138,37 @@
 #'       n_{\text{target}} / \sum_{s} q_s.}{fixed: n_issued = n_target / q_w,
 #'       and rotating: n_entrants = n_target / sum_s q_s.}
 #'
-#' Both are exact expected values under the stated rates. They are not the
-#' same quantity and the object never writes one over the other. The fixed
-#' figure is the whole issue to one cohort, while the rotating figure is
-#' what enters at each period, with `n_in_sample` the separate line for
-#' the units every live cohort holds at once.
+#' Both are exact expected values under the stated rates. They are
+#' different quantities, kept in separate fields. The fixed figure is the
+#' whole issue to one cohort, and the rotating figure is the number that
+#' enters at each period, with `n_in_sample` the separate line for the
+#' units of every live cohort at one period.
 #'
-#' A rotating panel pools every live cohort into one period, so with
+#' A rotating panel combines every live cohort at one period, so with
 #' \eqn{m} entrants per period its responding sample is
-#' \eqn{m \sum_s q_s}{m * sum_s q_s} rather than one cohort's count at its
-#' final wave. On the example below the two differ by a factor of five.
+#' \eqn{m \sum_s q_s}{m * sum_s q_s} rather than the count of one cohort at
+#' its last wave. In the example below, the two differ by a factor above
+#' five.
 #'
 #' ## Where a panel loses its sample
 #'
-#' `waves$loss_share` divides the whole life's loss across the waves. It is
-#' usually concentrated at recruitment, 61 percent of it in the example
-#' below, which is the argument for `resp_rate` and `retention` being
-#' separate arguments rather than one average rate.
+#' `waves$loss_share` divides the loss over the whole life among the waves.
+#' It is usually concentrated at recruitment, 61 percent of it in the
+#' example below, the reason for `resp_rate` and `retention` being separate
+#' arguments rather than one average rate.
 #'
 #' ## Bringing a rotating design up to equilibrium
 #'
-#' A rotating design's recruitment describes it at equilibrium (Lynn,
-#' 2012), which it reaches once one cohort is at every wave of the life.
-#' Getting there is a design decision, and `start` reports what each choice
-#' delivers in the start-up period before it (Kalton, 2009).
+#' The recruitment of a rotating design describes it at equilibrium (Lynn,
+#' 2012), reached once one cohort is at every wave of the life. The way to
+#' reach it is a design decision, and `start` reports the result of each
+#' choice in the start-up periods before it (Kalton, 2009).
 #'
-#' A **gradual** start recruits one cohort a period, so the sample climbs
-#' over a full life before it is the design's own. An **immediate** start
+#' A **gradual** start recruits one cohort a period, so the sample grows
+#' over a full life before it reaches equilibrium. An **immediate** start
 #' selects one cohort for every place in the life at the first period. Each
 #' is at its own wave of the pattern and at its first visit, and together
-#' they hold the whole sample from the first period.
+#' they form the whole sample from the first period.
 #' [design_overlap()] gives the same mature membership-overlap profile under
 #' either start. During a gradual start, realized overlap is higher until
 #' every life stage is represented because no full set of cohorts has yet
@@ -180,24 +176,24 @@
 #' describe both the early membership mix and its response and precision
 #' path.
 #'
-#' The point of reporting it is that an immediate start is **not** at
-#' equilibrium at its first period even though it has the full sample in
-#' the field. Every unit there is at its first visit, so that period holds
+#' An immediate start is **not** at equilibrium at its first period,
+#' although it has the full sample in the field. Every unit there is at its
+#' first visit, so that period has
 #'
 #' \deqn{R_1 - m \sum_s q_s = m \sum_s (q_1 - q_s) \ge 0,}{
 #'       R_1 - m sum_s q_s = m sum_s (q_1 - q_s) >= 0,}
 #'
-#' at least as many respondents as the design ever holds again, and strictly
-#' more as soon as any wave retains less than all of the one before. The two
-#' coincide exactly when every `retention` is 1, whatever `resp_rate` is,
-#' since it cancels from both sides. Where they differ the early precision is
-#' temporarily better. On the example below the first period holds 1172
-#' respondents against the design's 1001, `moe` 0.0287 against 0.0310,
-#' converging down as the interview mix matures. A gradual start approaches
-#' the same figure from below. Either way the early periods rest on a
-#' different response composition from the rest of the series, which
-#' `period_visits` is there to expose and which is what nonresponse
-#' weighting has to carry.
+#' at least as many respondents as the design has at any later period, and
+#' strictly more as soon as a wave retains less than all of the one before.
+#' The two are equal when every `retention` is 1, for any `resp_rate`,
+#' since it cancels from both sides. Otherwise the early precision is
+#' temporarily better. In the example below, the first period has 1,170
+#' respondents against 999 at equilibrium, `moe` 0.0287 against 0.0310,
+#' and the count decreases as the interview mix matures. A gradual start
+#' approaches the same figure from below. With either start, the early
+#' periods have a different response composition from the rest of the
+#' series, which `period_visits` shows and which nonresponse weighting must
+#' take into account.
 #'
 #' ## A life with a gap
 #'
@@ -228,64 +224,61 @@
 #' assembled exactly, by convolving one distribution per cohort, rather than
 #' approximated by a binomial on their mean rate.
 #'
-#' The level counts responding sampled units. It is refused for a target
+#' The level counts responding sampled units. It is an error for a target
 #' with `eligible_per_unit` other than 1, since a mean yield per unit does
 #' not give the distribution of eligible respondents. When each sampled unit
-#' holds one eligible unit or none, independently, size the target in
-#' eligible units and pass that share as `eligibility_rate`, which the
-#' binomial carries.
+#' has one eligible unit or none, independently, the target can be sized in
+#' eligible units, with that share as `eligibility_rate`, which enters the
+#' binomial.
 #'
-#' The level is marginal. For a rotating design it holds at one period,
-#' and consecutive periods share cohorts, so the chance that every
-#' period of a run clears its target is lower and is not computed here.
+#' The level is marginal. For a rotating design, it applies at one period,
+#' and consecutive periods share cohorts, so the probability that every
+#' period of a run reaches its target is lower and is not computed.
 #'
-#' A requested level can be out of reach. Where the assured recruitment
-#' exceeds a finite `N`, not even a census of the frame delivers the target
-#' that often. The recruitment it would take is still reported, that being
-#' the number a planner needs in order to argue for a larger frame or a
-#' smaller target, and `assured_feasible` is `FALSE` alongside a warning.
-#' Neither the expected design nor its precision is affected, which is why
-#' this is not an error: `assurance` is an addition to a plan that stands
-#' without it. A warning alone would not do, though, since it does not
-#' survive into the object a script reads.
+#' A requested level can be out of reach. When the assured recruitment
+#' exceeds a finite `N`, even a census of the frame does not reach the
+#' target with that probability. The recruitment is still reported, as the
+#' figure that justifies a larger frame or a smaller target, and
+#' `assured_feasible` is `FALSE`, with a warning. Neither the expected
+#' design nor its precision changes, so this is not an error, and the flag
+#' records in the object what the warning reports at the call.
 #'
 #' ## What the rates are, and what they are not
 #'
-#' This is arithmetic on declared rates. Where the rates come from is the
-#' planner's problem: attrition modeling, attrition weighting and any
-#' adjustment for informative dropout are outside what the package does.
+#' The computation uses the rates as given. Attrition modeling, attrition
+#' weighting and adjustments for informative dropout are outside the
+#' package.
 #'
-#' Two assumptions are worth stating because they push in opposite
-#' directions. A unit lost at wave \eqn{j} is treated as lost for good, so a
-#' panel whose nonrespondents return at a later wave will do better than
-#' planned here and this over-issues. And the rates are one set for the
-#' whole sample. Where response differs by domain, recruitment should be
-#' solved separately within groups of similar attrition, which
-#' over-represents the hard-to-retain groups at wave 1. Call `n_panel()`
-#' once per group and hand the results on as a named vector.
+#' Two assumptions act in opposite directions. A unit lost at wave \eqn{j}
+#' is treated as lost for good, so a panel whose nonrespondents return at a
+#' later wave has more respondents than planned, and the issue is larger
+#' than needed. The rates are also one set for the whole sample. When
+#' response differs by domain, recruitment is solved separately within
+#' groups of similar attrition, which over-represents the groups with low
+#' retention at wave 1, with one call to `n_panel()` per group.
 #'
-#' A target's constraints hold where the target is stated. Sizing to a
-#' `min_cases` floor at wave 3 of a five-wave panel leaves waves 4 and 5
-#' with fewer expected cases than the floor, which is a consequence of
+#' The constraints of a target apply at the wave where it is stated. Sizing
+#' to a `min_cases` floor at wave 3 of a five-wave panel gives waves 4 and 5
+#' fewer expected cases than the floor, which is a consequence of
 #' `target_wave` and not a failure of the constraint.
 #'
 #' The `deff` of the embedded target is applied unchanged at every wave. A
 #' panel adds a within-unit correlation over time that a cross-sectional
-#' design effect does not describe, and that correlation works for a change
-#' and against a pooled average, so a design serving either should carry a
-#' design effect chosen for that estimand.
+#' design effect does not describe. That correlation reduces the variance of
+#' a change and increases the variance of a pooled average, so a design for
+#' either estimate uses a design effect chosen for it.
 #'
 #' ## One class for both directions
 #'
 #' `n_panel()` and [prec_panel()] both return `svyplan_panel`, unlike the
 #' rest of the package where the two directions return `svyplan_n` and
-#' `svyplan_prec`. A panel's recruitment and its precision move together
-#' across the waves and are only readable side by side, so the object holds
-#' both whichever direction produced it. [n_panel()] records its direction in
-#' `$solved`, and [prec_panel()] leaves it absent. The
+#' `svyplan_prec`. The recruitment and the precision of a panel change
+#' together across the waves and are read together, so the object contains
+#' both in either direction. [n_panel()] records its direction in
+#' `$solved`, and [prec_panel()] does not set it. The
 #' class is a sibling of `svyplan_n`, not a subtype: `$n_issued` is a count
-#' of units to release, and the methods registered for an analysis sample
-#' would each answer a different question about it.
+#' of units to release, and each method registered for an analysis sample
+#' would compute a different quantity from it.
 #'
 #' @references
 #' Kalton, G. (2009). Designs for surveys over time. In D. Pfeffermann and
@@ -300,8 +293,7 @@
 #' Surveys*, 21--33. Wiley.
 #'
 #' @family repeated survey functions
-#' @seealso [prec_panel()] for the same design from a recruitment you
-#'   already have, [design_overlap()] for the overlap a rotation produces,
+#' @seealso [prec_panel()] for the same design at a given recruitment, [design_overlap()] for the overlap a rotation produces,
 #'   [design_schedule()] for turning a rotating plan into an operational
 #'   schedule, [n_change()] for sizing the change between two occasions.
 #'
@@ -329,7 +321,7 @@
 #' )
 #' c(entrants = rot$n_entrants, in_sample = rot$n_in_sample)
 #'
-#' # Sizing to reach the target earlier: waves past it carry fewer units
+#' # Sizing to reach the target earlier, with fewer respondents at later waves
 #' n_panel(target, retention = c(0.878, 0.963, 0.936, 0.956),
 #'         resp_rate = 0.728, target_wave = 3)$waves$n_resp
 #'
@@ -357,7 +349,7 @@
 #' c(in_sample = gap$n_in_sample, held = gap$n_held)
 #' gap$periods[c("period", "n_entrants", "n_in_sample", "equilibrium")]
 #'
-#' # Request at least a 95% probability of reaching the respondent target
+#' # Recruitment with a probability of at least 0.95 of reaching the target
 #' n_panel(target, retention = c(0.9, 0.9), resp_rate = 0.8,
 #'         assurance = 0.95)$n_assured
 #'
@@ -459,7 +451,7 @@ n_panel <- function(
   }
   n <- if (inherits(target, "svyplan_n")) target$n else target$params$n
   if (!is.numeric(n) || length(n) != 1L || !is.finite(n) || n <= 0) {
-    stop("'target' must carry a single positive sample size", call. = FALSE)
+    stop("'target' must have a single positive sample size", call. = FALSE)
   }
   list(
     object = target,
@@ -864,7 +856,7 @@ n_panel <- function(
       where,
       .fmt_count_n(N)
     ),
-    class = "svyplan_assurance_unattainable"
+    class = "svyplan_warning_assurance_unattainable"
   ))
   invisible(FALSE)
 }
@@ -969,7 +961,7 @@ n_panel <- function(
   waves <- data.frame(
     wave = seq_len(k),
     retention = c(NA_real_, as.numeric(retention)),
-    q = q,
+    resp_prob = q,
     loss_share = if (total_loss > 0) loss / total_loss else rep(NA_real_, k),
     n_resp = n_wave,
     se = vapply(prec, function(z) z$se, numeric(1L)),
@@ -1228,7 +1220,7 @@ n_panel <- function(
     i <- over[which.max(counts[over])]
     stop(
       sprintf(
-        "the panel's %s holds %.1f respondents, more than the %g eligible units the target describes (N = %g at its eligibility_rate = %g). The panel's eligibility_rate is %g. Give both the same rate, or raise 'N'",
+        "the panel's %s has %.1f respondents, more than the %g eligible units the target describes (N = %g at its eligibility_rate = %g). The panel's eligibility_rate is %g. Give both the same rate, or raise 'N'",
         names(counts)[i],
         counts[[i]],
         room,
@@ -1240,4 +1232,21 @@ n_panel <- function(
     )
   }
   invisible(TRUE)
+}
+
+#' The response probability by wave of a panel plan
+#'
+#' Stops on a plan whose `$waves` lacks `resp_prob`, the layout of an
+#' earlier version, rather than reading it as missing.
+#' @keywords internal
+#' @noRd
+.panel_resp_prob <- function(x) {
+  out <- x$waves[["resp_prob"]]
+  if (is.null(out)) {
+    stop(
+      "'$waves' has no column 'resp_prob', the layout of an earlier version of svyplan. Rebuild the panel plan with n_panel() or prec_panel()",
+      call. = FALSE
+    )
+  }
+  out
 }

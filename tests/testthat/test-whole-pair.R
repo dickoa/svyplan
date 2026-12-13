@@ -321,7 +321,7 @@ test_that("a whole size stays within a large fractional frame", {
       ratio = 1,
       moe = prec_change(var = 1, N = N, n = c(2e9 + 0.1, 2e9 + 0.1))$moe
     ),
-    "holds only before rounding up"
+    "contains only before rounding up"
   )
   expect_identical(
     .whole_floor(c(2e9 + 0.5, 10.5, 1000 - 1e-10, Inf)),
@@ -329,7 +329,7 @@ test_that("a whole size stays within a large fractional frame", {
   )
 })
 
-test_that("a single size the frame holds only before rounding up is refused", {
+test_that("a single size the frame contains only before rounding up is an error", {
   ## Oracle: the assessment refuses 11 units from N = 10.5.
   N <- 10.5
   expect_error(prec_mean(var = 1, N = N, n = 11), "exceeds the population")
@@ -352,7 +352,7 @@ test_that("a single size the frame holds only before rounding up is refused", {
     }
   )
   for (f in calls) {
-    expect_error(f(), "holds only before rounding up")
+    expect_error(f(), "contains only before rounding up")
   }
   expect_identical(
     as.integer(n_mean(
@@ -571,7 +571,7 @@ test_that("the reported pairs keep the ratio and reach the target", {
   )
   expect_error(
     power_did(treat = c(50, 50.05), control = c(50, 50), var = 100, N = 100.4),
-    "which the frame holds only before rounding up"
+    "which the frame contains only before rounding up"
   )
 })
 
@@ -584,7 +584,7 @@ test_that("the reported pairs keep the ratio and reach the target", {
 ## size ranked above the returned one, from the rounded-up size up to the
 ## partner's, then down to the returned one, has no partner the frame takes
 ## that meets the target, and the returned partner is the least that does.
-test_that("a frame that refuses the rounded pair takes a smaller small size", {
+test_that("a frame that excludes the rounded pair gives a smaller small size", {
   skip_on_cran()
   ranked_first <- function(eval_pair, n, got, cap) {
     s <- which.min(n)
@@ -723,7 +723,7 @@ test_that("the downward pair scan stops when a partner without a cap misses", {
 
 ## The rounded-up size check rewrapped the frame's refusal as a new error,
 ## so a class the refusal carried was lost.
-test_that("a whole size the frame refuses keeps the class of its refusal", {
+test_that("a whole size the frame excludes keeps the class of its error", {
   refuse <- function(n) {
     stop(errorCondition("the frame holds 10 units", class = "frame_full"))
   }
@@ -810,12 +810,12 @@ test_that("the pair scan ends at 2^53", {
   expect_error(
     .whole_pair(c(2^53 - 2, 2^53), 0, meets, fits = function(n) NULL),
     "above 2\\^53",
-    class = "svyplan_count_range"
+    class = "svyplan_error_count_range"
   )
   expect_identical(steps, c(-2, -1, 0))
   expect_error(
     .whole_pair(c(2^53, 2^53 + 4), 0, meets, fits = function(n) NULL),
-    class = "svyplan_count_range"
+    class = "svyplan_error_count_range"
   )
 })
 
@@ -838,7 +838,7 @@ test_that("a frame past 2^53 bounds the partner search at 2^53", {
   expect_error(
     .whole_pair(c(50.5, 2^53 - 1e9), 0, meets, arm_one, N = c(50.75, 2^54)),
     "above 2\\^53",
-    class = "svyplan_count_range"
+    class = "svyplan_error_count_range"
   )
   expect_true(all(seen <= 2^53))
 

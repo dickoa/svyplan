@@ -1279,7 +1279,7 @@
         call = NULL,
         nodes = out$nodes
       ),
-      class = c("svyplan_plan_unknown", "error", "condition")
+      class = c("svyplan_error_search_limit", "error", "condition")
     ))
   }
   out

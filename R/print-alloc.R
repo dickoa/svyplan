@@ -1,23 +1,23 @@
 #' Summarize stratified allocation results
 #'
 #' `summary()` separates a classic [n_alloc()] or [prec_alloc()] result into
-#' the overall answer, the per-stratum allocation, achieved precision,
+#' the overall result, the per-stratum allocation, achieved precision,
 #' allocation bounds, domains, and assumptions. The design summary evaluates
 #' the whole-unit field allocation. The precision summary evaluates the
-#' supplied allocation exactly. Joint results from [n_alloc_joint()] or
+#' given allocation exactly. Joint results from [n_alloc_joint()] or
 #' [prec_alloc_joint()] have a diagnostic summary with constraint,
 #' objective, optimization, and bound tables.
 #'
 #' @param object A classic result from [n_alloc()] or [prec_alloc()], or a
 #'   joint result from [n_alloc_joint()] or [prec_alloc_joint()].
-#' @param x A `summary.svyplan_alloc` or `summary.svyplan_bethel` object.
-#' @param ... Additional arguments are not supported.
+#' @param x A `summary.svyplan_alloc` or `summary.svyplan_alloc_joint` object.
+#' @param ... An unused argument is an error.
 #'
 #' @return For a classic allocation, `summary()` returns a
 #'   `summary.svyplan_alloc` object with fields `kind`, `question`, `basis`,
 #'   `method`, `mode`, `overall`, `continuous`, `allocation`, `precision`, `bounds`,
 #'   `domains`, and `assumptions`. For a joint allocation or assessment it
-#'   returns a `summary.svyplan_bethel` object as described in Details.
+#'   returns a `summary.svyplan_alloc_joint` object as described in Details.
 #'   Numeric quantities remain unformatted. Formatting is applied by the summary print
 #'   methods. `print()` returns the summary invisibly. The summaries of
 #'   other `svyplan_n` results are described in [summary.svyplan_n]. Any
@@ -28,8 +28,8 @@
 #' For `n_alloc()`, `overall`, `allocation`, `precision`, and `domains`
 #' describe `$detail$n_int` and the operational cluster takes when present.
 #' The mathematical optimum remains in `continuous`. For `prec_alloc()`, the
-#' same fields describe `$detail$n`, the allocation actually supplied to the
-#' precision calculation. `continuous` is `NULL`, and `bounds` is `NULL`
+#' same fields describe `$detail$n`, the allocation given to the precision
+#' calculation. `continuous` is `NULL`, and `bounds` is `NULL`
 #' unless bounds were given, then one row per stratum with `.within_bounds`.
 #' `basis` is
 #' `"field design"` for a fit and, for an assessment, `"continuous optimum"`,
@@ -62,8 +62,8 @@
 #' fit the objective is held fixed for `.sensitivity`, and
 #' `.objective_sensitivity` is the local change in the objective per unit
 #' relaxation with the budget held fixed. `sensitivity_note` states both,
-#' and why slopes are missing when they are. A row with no slope shares its
-#' price with another active row. Under the sum rule the objective
+#' and the reason when slopes are missing. A row with no slope shares its
+#' shadow price with another active row. Under the sum rule the objective
 #' `.contribution` and `.share` columns add up across components. Under the
 #' worst rule there is no `.share`, and `.binding` marks the component that
 #' sets the objective.
@@ -83,7 +83,7 @@
 #' @seealso [n_alloc()] and [prec_alloc()] for classic allocation,
 #'   [n_alloc_joint()] and [prec_alloc_joint()] for joint allocation,
 #'   [strata_bound()] for constructing the strata to allocate over, and
-#'   [design_df()] for the degrees of freedom the allocation leaves.
+#'   [design_df()] for the degrees of freedom of the allocation.
 #'
 #' @name summary.svyplan_alloc
 NULL
@@ -121,7 +121,7 @@ summary.svyplan_prec <- function(object, ...) {
 #' @noRd
 .summary_bethel_alloc <- function(object, kind) {
   p <- object$params
-  problem <- p$problem
+  problem <- .joint_problem(object)
   budget <- p[["budget"]]
   budget_residual <- p[["budget_residual"]]
   if (is.null(problem) || is.null(problem$stratum_ids)) {
@@ -243,7 +243,7 @@ summary.svyplan_prec <- function(object, ...) {
       integer(1)
     )
   }
-  structure(out, class = c("summary.svyplan_bethel", "list"))
+  structure(out, class = c("summary.svyplan_alloc_joint", "list"))
 }
 
 #' The certainty split by stratum, which the printed line points at
@@ -467,7 +467,7 @@ summary.svyplan_prec <- function(object, ...) {
 #' @noRd
 .bethel_summary_allocation <- function(object, design) {
   p <- object$params
-  problem <- p$problem
+  problem <- .joint_problem(object)
   take <- problem$stage$take
   if (design) {
     d <- object$detail
@@ -541,7 +541,7 @@ summary.svyplan_prec <- function(object, ...) {
 #' @noRd
 .bethel_summary_bounds <- function(object, allocation, design) {
   p <- object$params
-  problem <- p$problem
+  problem <- .joint_problem(object)
   lower <- problem$lower * problem$stage$take
   upper <- problem$upper * problem$stage$take
   if (design) {
@@ -594,7 +594,7 @@ summary.svyplan_prec <- function(object, ...) {
 #' @noRd
 .bethel_summary_optimization <- function(object) {
   opt <- object$optimization
-  ids <- object$params$problem$constraint_ids
+  ids <- .joint_problem(object)$constraint_ids
   solver_ids <- .bethel_solver_ids(
     object,
     length(opt$constraint_scale %||% numeric(0))
@@ -643,10 +643,10 @@ summary.svyplan_prec <- function(object, ...) {
     kkt_tolerance = opt$kkt_tolerance,
     diagnostics = diagnostics,
     active_precision = unname(active_precision),
-    active_lower = object$params$problem$stratum_ids[
+    active_lower = .joint_problem(object)$stratum_ids[
       opt$active_lower %||% integer(0)
     ],
-    active_upper = object$params$problem$stratum_ids[
+    active_upper = .joint_problem(object)$stratum_ids[
       opt$active_upper %||% integer(0)
     ],
     multiplier_identifiable = identifiable,
@@ -675,11 +675,11 @@ summary.svyplan_prec <- function(object, ...) {
 #' @keywords internal
 #' @noRd
 .bethel_solver_ids <- function(object, n) {
-  ids <- object$params$problem$constraint_ids
+  ids <- .joint_problem(object)$constraint_ids
   if (n <= length(ids)) {
     return(ids[seq_len(n)])
   }
-  obj <- object$params$problem$objective
+  obj <- .joint_problem(object)$objective
   extra <- if (identical(obj$rule, "worst")) {
     paste0("worst: ", obj$component[colSums(obj$A) > 0])
   } else {
@@ -693,7 +693,7 @@ summary.svyplan_prec <- function(object, ...) {
 #' @noRd
 .bethel_summary_assumptions <- function(object) {
   p <- object$params
-  problem <- p$problem
+  problem <- .joint_problem(object)
   K <- length(problem$constraint_ids)
   H <- length(problem$stratum_ids)
   model <- NULL
@@ -1273,7 +1273,7 @@ summary.svyplan_prec <- function(object, ...) {
 
 #' @rdname summary.svyplan_alloc
 #' @export
-print.summary.svyplan_bethel <- function(x, ...) {
+print.summary.svyplan_alloc_joint <- function(x, ...) {
   .check_unused_dots(...)
   cat(.lines_summary_bethel(x), sep = "\n")
   invisible(x)

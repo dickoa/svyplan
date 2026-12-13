@@ -3,25 +3,26 @@
 #' Display and coercion methods for the composed design effect that
 #' [design_effect()] returns. `print()` gives the overall value, its
 #' components when there are several, and its basis, while `summary()` gives
-#' the decomposition as a table and the assumptions behind each component. The coercion and arithmetic methods let the object stand
-#' in for the overall value wherever a plain number is expected.
+#' the decomposition as a table and the assumptions of each component. With
+#' the coercion and arithmetic methods, the object can be used as the
+#' overall value wherever a plain number is expected.
 #'
 #' @param x A `svyplan_deff` object from [design_effect()], or its summary for
 #'   the summary print method.
 #' @param object A `svyplan_deff` object to summarize.
-#' @param value Replacement value. Replacement is refused, a design effect
-#'   being the product of the components it carries.
+#' @param value Replacement value. Replacement is an error, since a design
+#'   effect is the product of its components.
 #' @param row.names,optional Standard [as.data.frame()] arguments.
 #' @param stringsAsFactors Logical. Retained for compatibility when a result
 #'   is converted through [data.frame()].
 #' @param validRN Logical. Accepted for compatibility with [data.frame()] in
 #'   R 4.7.0 and later. Svyplan results already have valid row names.
-#' @param e1,e2 Objects supplied to an arithmetic or comparison operator.
+#' @param e1,e2 Operands of an arithmetic or comparison operator.
 #' @param name,i A field name, one of those listed under Details. `[[` also
 #'   accepts a numeric index, which reads the underlying numeric vector.
-#' @param ... For mathematical transformations, additional arguments passed to
-#'   the underlying operation. The other methods do not support additional
-#'   arguments.
+#' @param ... For mathematical transformations, additional arguments passed
+#'   to the underlying operation. For the other methods, an unused argument
+#'   is an error.
 #'
 #' @return `print()` returns `x` invisibly. `summary()` returns a
 #'   `summary.svyplan_deff` object containing the overall value, named
@@ -39,12 +40,12 @@
 #' arithmetically combined, with the components dropped by any such
 #' operation.
 #'
-#' The decomposition is reached by name, under one set of names shared by
-#' every access route: `deff` for the overall value and `deff_<component>`
+#' The components are accessed by name, with one set of names for every
+#' access route: `deff` for the overall value and `deff_<component>`
 #' for each part, so `d$deff_cluster`, `d[["deff_cluster"]]`,
 #' `as.list(d)$deff_cluster`, and `as.data.frame(d)$deff_cluster` are the
-#' same number. Naming a field that this design effect does not have is an
-#' error listing the ones it does. The overall value is always present, so a
+#' same number. A field name that the design effect does not have is an
+#' error that lists its fields. The overall value is always present, so a
 #' one-component design effect reports it twice, once as `deff` and once as
 #' the component it is made of.
 #'
@@ -443,14 +444,14 @@ as.double.svyplan_strata <- function(x, ...) {
 
 #' Assign observations to strata
 #'
-#' Apply strata boundaries from a [strata_bound()] result to a numeric
-#' vector, returning a factor of stratum assignments.
+#' Applies the boundaries of a [strata_bound()] result to a numeric vector
+#' and returns a factor of stratum assignments.
 #'
 #' @param object A `svyplan_strata` object.
 #' @param newdata Numeric vector to stratify.
 #' @param labels Labels for the resulting factor levels. Default `NULL`
 #'   generates labels from the boundary intervals.
-#' @param ... Additional arguments are not supported and produce an error.
+#' @param ... An unused argument is an error.
 #'
 #' @return A factor of stratum assignments with length equal to
 #'   `length(newdata)`. Values beyond the original training range are
@@ -614,24 +615,24 @@ print.svyplan_twophase <- function(x, ...) {
 #' Analyze a two-phase allocation
 #'
 #' `print()` on a [n_twophase()] result gives the design as it would be
-#' fielded: the two phase sizes in whole units, the precision and cost they
-#' buy, the per-stratum subsampling fractions, and which of the two designs
-#' to run. Its `nu` is the fielded fraction, each stratum's `n_int` over the
-#' whole pool phase 1 classifies, times `resp_rate * eligibility_rate`, so a
-#' stratum that takes its whole pool reads that product. `summary()` gives
-#' what that answer was
-#' chosen against: the continuous optimum beside the fielded one, the full
+#' fielded, with the two phase sizes in whole units, their precision and
+#' cost, the per-stratum subsampling fractions, and the recommended design
+#' of the two. Its `nu` is the fielded fraction, the `n_int` of each stratum
+#' over the whole pool classified at phase 1, times
+#' `resp_rate * eligibility_rate`, so a stratum whose whole pool is taken
+#' has that product. `summary()` gives the alternatives the result is
+#' compared with, the continuous optimum with the fielded one, the full
 #' stratum table with the continuous `nu` and issue, the single-phase
 #' comparator in whole units and at its continuous optimum, whether it
 #' reaches the target, and the planning assumptions.
 #'
 #' @param object A `svyplan_twophase` object.
 #' @param x A `summary.svyplan_twophase` object.
-#' @param ... Additional arguments are not supported and produce an error.
+#' @param ... An unused argument is an error.
 #' @return `summary()` returns an object of class
 #'   `summary.svyplan_twophase`. Its `print()` method returns it invisibly.
-#' @seealso [n_twophase()] for the planner, and [print.svyplan] for the
-#'   printed block this expands on.
+#' @seealso [n_twophase()] for the design, and [print.svyplan] for the
+#'   printed block.
 #'
 #' @examples
 #' frame <- data.frame(
@@ -679,25 +680,26 @@ print.summary.svyplan_twophase <- function(x, ...) {
 #' Display and coercion methods for the count that [design_df()] returns.
 #' `print()` shows the headline count and the numbers it was formed from,
 #' while `summary()` gives the additive per-stratum decomposition and the
-#' separate per-domain counts. The coercion and arithmetic methods let the
-#' object stand in for the headline count wherever a plain number is expected.
+#' separate per-domain counts. With the coercion and arithmetic methods, the
+#' object can be used as the headline count wherever a plain number is
+#' expected.
 #'
 #' @param x A `svyplan_df` object from [design_df()], or its summary for the
 #'   summary print method.
 #' @param object A `svyplan_df` object to summarize.
-#' @param value Replacement value. Replacement is refused, the count being
-#'   derived from the strata and domains it carries.
+#' @param value Replacement value. Replacement is an error, since the count
+#'   is derived from its strata and domains.
 #' @param row.names,optional Standard [as.data.frame()] arguments.
 #' @param stringsAsFactors Logical. Retained for compatibility when a result
 #'   is converted through [data.frame()].
 #' @param validRN Logical. Accepted for compatibility with [data.frame()] in
 #'   R 4.7.0 and later. Svyplan results already have valid row names.
-#' @param e1,e2 Objects supplied to an arithmetic or comparison operator.
+#' @param e1,e2 Operands of an arithmetic or comparison operator.
 #' @param name,i A field name, one of those listed under Details. `[[` also
 #'   accepts a numeric index, which reads the underlying numeric vector.
 #' @param ... For mathematical transformations, additional arguments passed
-#'   to the underlying operation. The other methods do not support
-#'   additional arguments.
+#'   to the underlying operation. For the other methods, an unused argument
+#'   is an error.
 #'
 #' @return `print()` returns `x` invisibly. `summary()` returns a
 #'   `summary.svyplan_df` object containing the overall count, its inputs,
@@ -718,10 +720,10 @@ print.summary.svyplan_twophase <- function(x, ...) {
 #' counts and `stage` for what those units are (`"psu"` or `"element"`),
 #' `n_strata` for the constraints subtracted, and the `strata` and
 #' `domains` tables, which are `NULL` for an unstratified or domain-free
-#' plan. Naming a field the object does not have is an error listing the
-#' ones it does.
+#' plan. A field name that the object does not have is an error that lists
+#' its fields.
 #'
-#' The summary's stratum table is an additive decomposition. A contributing
+#' The stratum table of the summary is an additive decomposition. A contributing
 #' stratum uses one constraint and contributes its sampled units minus one.
 #' A census stratum has no units counted and no constraint, while a singleton
 #' uses its one constraint and contributes zero. The domain table is printed
@@ -729,7 +731,7 @@ print.summary.svyplan_twophase <- function(x, ...) {
 #' counts, not additional contributions to the overall design.
 #'
 #' @seealso [design_df()], which builds these objects, and
-#'   [print.svyplan_deff] for the design effect's counterpart.
+#'   [print.svyplan_deff] for the design effect.
 #'
 #' @examples
 #' d <- design_df(n_psu = 300, n_strata = 20)
@@ -772,11 +774,13 @@ summary.svyplan_df <- function(object, ...) {
           format(nominal),
           unit_label
         )
-      } else if (is.null(attr(object, "strata", exact = TRUE)$n_groups)) {
+      } else if (
+        is.null(attr(object, "strata", exact = TRUE)$n_variance_strata)
+      ) {
         sprintf("counted %s minus contributing strata", unit_label)
       } else {
         sprintf(
-          "counted %s minus variance groups (zones, or collapsed zones)",
+          "counted %s minus variance strata (zones, or collapsed zones)",
           unit_label
         )
       },

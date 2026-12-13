@@ -112,8 +112,8 @@ test_that("n_cluster 3-stage CV mode", {
 
 test_that("n_cluster accepts svyplan_varcomp", {
   vc <- .new_svyplan_varcomp(
-    varb = 0.01,
-    varw = 1.0,
+    between_relvar = 0.01,
+    within_relvar = 1.0,
     icc = 0.05,
     var_ratio = 1.0,
     unit_relvar = 1.0,
@@ -135,7 +135,7 @@ test_that("n_cluster round-trips with prec_cluster", {
   expect_equal(cv_check, plan$cv, tolerance = 1e-6)
 })
 
-test_that("n_cluster rejects boundary icc values", {
+test_that("boundary icc values are an error in n_cluster", {
   expect_error(
     n_cluster(stage_cost = c(500, 50), icc = 0, budget = 1e5, unit_relvar = 1),
     "stay away from 0 and 1"
@@ -146,7 +146,7 @@ test_that("n_cluster rejects boundary icc values", {
   )
 })
 
-test_that("n_cluster rejects near-boundary icc values", {
+test_that("near-boundary icc values are an error in n_cluster", {
   expect_error(
     n_cluster(
       stage_cost = c(500, 50),
@@ -167,10 +167,10 @@ test_that("n_cluster rejects near-boundary icc values", {
   )
 })
 
-test_that("n_cluster rejects svyplan_varcomp with near-zero icc", {
+test_that("a svyplan_varcomp with near-zero icc is an error in n_cluster", {
   vc <- .new_svyplan_varcomp(
-    varb = 1e-12,
-    varw = 1,
+    between_relvar = 1e-12,
+    within_relvar = 1,
     icc = 1e-12,
     var_ratio = 1,
     unit_relvar = 1,
@@ -298,7 +298,7 @@ test_that("svyplan_cluster has se/moe/cv fields", {
   expect_true(res$cv > 0)
 })
 
-test_that("n_cluster rejects invalid unit_relvar", {
+test_that("an invalid unit_relvar is an error in n_cluster", {
   expect_error(
     n_cluster(stage_cost = c(500, 50), icc = 0.05, unit_relvar = -1, cv = 0.05),
     "must be positive"
@@ -318,7 +318,7 @@ test_that("n_cluster rejects invalid unit_relvar", {
   )
 })
 
-test_that("n_cluster rejects invalid var_ratio", {
+test_that("an invalid var_ratio is an error in n_cluster", {
   expect_error(
     n_cluster(
       stage_cost = c(500, 50),
@@ -433,7 +433,7 @@ test_that("fixed_cost 2-stage budget mode reduces n1, n2 unchanged", {
   expect_equal(fc$params$fixed_cost, 5000)
 })
 
-test_that("fixed_cost 2-stage CV mode leaves n unchanged, adds to cost", {
+test_that("fixed_cost in 2-stage CV mode does not change n and adds to cost", {
   base <- n_cluster(
     stage_cost = c(500, 50),
     icc = 0.05,
@@ -489,7 +489,7 @@ test_that("fixed_cost 3-stage CV mode adds to cost", {
   expect_equal(fc$cost, base$cost + 10000, tolerance = 1e-6)
 })
 
-test_that("fixed_cost validation rejects bad inputs", {
+test_that("invalid fixed_cost inputs are an error", {
   expect_error(
     n_cluster(
       stage_cost = c(500, 50),
@@ -619,7 +619,7 @@ test_that("n_cluster reorders named icc vector", {
   expect_equal(swapped$cv, ref$cv)
 })
 
-test_that("n_cluster rejects bad names in icc", {
+test_that("invalid names in icc are an error in n_cluster", {
   expect_error(
     n_cluster(
       stage_cost = c(500, 50),
@@ -687,7 +687,7 @@ test_that("n_cluster accepts named cost vectors and reorders", {
   expect_equal(named3$n, ref3$n)
 })
 
-test_that("n_cluster rejects bad names in cost", {
+test_that("invalid names in cost are an error in n_cluster", {
   expect_error(
     n_cluster(
       stage_cost = c(a = 500, a = 50),
@@ -864,7 +864,7 @@ test_that("n_cluster 3-stage fixed stage_2 CV mode", {
   )
 })
 
-test_that("n_cluster rejects all stages fixed (2-stage)", {
+test_that("n_cluster requires a free stage (2-stage)", {
   expect_error(
     n_cluster(
       stage_cost = c(500, 50),
@@ -877,7 +877,7 @@ test_that("n_cluster rejects all stages fixed (2-stage)", {
   )
 })
 
-test_that("n_cluster rejects wrong-length stage_n for 2-stage", {
+test_that("a stage_n of the wrong length is an error for 2-stage", {
   expect_error(
     n_cluster(
       stage_cost = c(500, 50),
@@ -890,7 +890,7 @@ test_that("n_cluster rejects wrong-length stage_n for 2-stage", {
   )
 })
 
-test_that("n_cluster rejects all stages fixed (3-stage)", {
+test_that("n_cluster requires a free stage (3-stage)", {
   expect_error(
     n_cluster(
       stage_cost = c(500, 100, 50),
@@ -1188,7 +1188,7 @@ test_that("prec_cluster accepts named icc and reorders", {
   expect_equal(swapped$cv, ref$cv)
 })
 
-test_that("budget mode rejects budgets below one realizable PSU", {
+test_that("budget mode requires a budget of at least one realizable PSU", {
   expect_error(
     suppressWarnings(n_cluster(
       stage_cost = c(1, 1000),
@@ -1256,7 +1256,7 @@ test_that("cost-optimal stage_2 below 1 is clamped with a warning", {
   expect_gte(res$n[["stage_1"]], 1)
 })
 
-test_that("fixed stage sizes below 1 are rejected", {
+test_that("fixed stage sizes below 1 are an error", {
   expect_error(
     n_cluster(
       stage_cost = c(500, 50),
@@ -1324,7 +1324,7 @@ test_that("operational cv designs meet the target at whole units", {
   }
 })
 
-test_that("3-stage operational budget design fits and beats naive ceiling", {
+test_that("3-stage operational budget design fits and is more precise than the naive ceiling", {
   x <- n_cluster(
     stage_cost = c(500, 100, 50),
     icc = c(0.01, 0.05),
@@ -1641,7 +1641,7 @@ test_that("the binding indicator drives the multi-indicator three-stage search",
 
 ## The two entry modes refuse each other's arguments
 
-test_that("the several-indicators mode refuses the scalar design inputs", {
+test_that("the scalar design inputs are an error in the several-indicators mode", {
   ind <- data.frame(name = "y", p = 0.3, cv = 0.05, icc_1 = 0.05)
   base <- list(x = ind, stage_cost = c(500, 50))
   refused <- list(
@@ -1660,7 +1660,7 @@ test_that("the several-indicators mode refuses the scalar design inputs", {
     expect_error(
       do.call(n_cluster, c(base, refused[nm])),
       sprintf(
-        "'%s' is carried by the 'indicators' column '%s'",
+        "'%s' is supplied in the 'indicators' column '%s'",
         nm,
         columns[[nm]]
       ),
@@ -1669,11 +1669,11 @@ test_that("the several-indicators mode refuses the scalar design inputs", {
   }
   expect_error(
     do.call(n_cluster, c(base, refused[c("icc", "cv")])),
-    "'icc', 'cv' are carried by the 'indicators' columns 'icc_1', 'cv'"
+    "'icc', 'cv' are supplied in the 'indicators' columns 'icc_1', 'cv'"
   )
 })
 
-test_that("the scalar mode refuses the several-indicators arguments", {
+test_that("the several-indicators arguments are an error in the scalar mode", {
   base <- list(stage_cost = c(500, 50), icc = 0.05, cv = 0.05, unit_relvar = 1)
   refused <- list(
     domains = "region",
@@ -1711,11 +1711,11 @@ test_that("a profile supplies only the defaults the entry mode accepts", {
   )
 })
 
-test_that("n_cluster.data.frame() rejects scalar icc/cv and indicators= directs to first argument", {
+test_that("scalar icc/cv are an error in n_cluster.data.frame() and indicators= directs to the first argument", {
   ind <- data.frame(name = "y", p = 0.3, cv = 0.05, icc_1 = 0.05)
   expect_error(
     n_cluster(ind, icc = 0.05, cv = 0.05, unit_relvar = 1),
-    "carried by the 'indicators' columns"
+    "supplied in the 'indicators' columns"
   )
   expect_error(
     n_cluster(indicators = ind, stage_cost = c(500, 50)),
@@ -1753,7 +1753,7 @@ test_that("a budget below one PSU at the optimal take gets a one-PSU design", {
   expect_lte(three$operational$cost, 2493)
 })
 
-test_that("a budget below the cheapest PSU is refused with that cost", {
+test_that("a budget below the cheapest PSU is an error that gives that cost", {
   expect_error(
     n_cluster(
       stage_cost = c(2000, 2),
@@ -1906,7 +1906,7 @@ test_that("a fixed PSU count and ultimate take leave the SSU take free", {
   }
 })
 
-test_that("a clamped three-stage take leaves the other at its restricted optimum", {
+test_that("with one three-stage take clamped, the other is at its restricted optimum", {
   skip_on_cran()
   free_psu <- suppressWarnings(n_cluster(
     stage_cost = c(500, 50, 5),
@@ -2134,10 +2134,10 @@ test_that("a Korn-Graubard cycle under a budget returns the design nearest its t
   best <- c(Inf, NA, NA)
   for (n1 in 1:31) {
     for (take in seq_len(floor((15500 / n1 - 500) / 20))) {
-      moe <- prec_cluster(
+      moe <- .quiet_lonely_psu(prec_cluster(
         transform(ind, n_1 = n1, take_2 = take),
         stage_cost = c(500, 20)
-      )$detail$.moe
+      ))$detail$.moe
       if (max(moe / 0.05) < best[1]) best <- c(max(moe / 0.05), n1, take)
     }
   }
@@ -2183,10 +2183,10 @@ test_that("each domain settles its own Korn-Graubard cycle", {
     best <- c(Inf, NA, NA)
     for (n1 in 1:31) {
       for (take in seq_len(floor((15500 / n1 - 500) / 20))) {
-        moe <- prec_cluster(
+        moe <- .quiet_lonely_psu(prec_cluster(
           transform(rows, n_1 = n1, take_2 = take),
           stage_cost = c(500, 20)
-        )$detail$.moe
+        ))$detail$.moe
         if (max(moe / rows$moe) < best[1]) {
           best <- c(max(moe / rows$moe), n1, take)
         }

@@ -539,7 +539,7 @@
         ),
         call = NULL
       ),
-      class = c("svyplan_count_range", "error", "condition")
+      class = c("svyplan_error_count_range", "error", "condition")
     ))
   }
   as.integer(x)
@@ -621,7 +621,7 @@
         ),
         call = NULL
       ),
-      class = c("svyplan_count_range", "error", "condition")
+      class = c("svyplan_error_count_range", "error", "condition")
     ))
   }
   invisible(NULL)
@@ -633,7 +633,7 @@
 .stop_count_range <- function(what, where) {
   stop(
     sprintf(
-      "%s counts at most %s units %s, and this design needs more. Plan with fewer units there",
+      "%s counts at most %s units %s, and this design requires more. Plan with fewer units there",
       what,
       format(.Machine$integer.max, big.mark = ","),
       where

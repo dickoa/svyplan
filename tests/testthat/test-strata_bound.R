@@ -22,7 +22,7 @@ test_that("validates n_strata", {
   )
 })
 
-test_that("validates whole-number controls without rejecting whole doubles", {
+test_that("validates whole-number controls and accepts whole doubles", {
   expect_error(
     strata_bound(x_unif, n_strata = 3, n = 100.5, method = "cumrootf"),
     "'n' must be an integer"
@@ -742,7 +742,7 @@ test_that("print shows allocation label", {
   expect_true(any(grepl("^  allocation +power, alloc_q = 0\\.3$", out_pow)))
 })
 
-test_that("print is the header the table does not already carry", {
+test_that("print is the header that the table does not already contain", {
   res <- strata_bound(x_lnorm, n_strata = 4, n = 100)
   out <- capture.output(print(res))
   expect_length(out, 4L + 3L + 1L + 4L)
@@ -982,7 +982,7 @@ test_that("n_alloc() at a floor of two finds the same whole allocation", {
   }
 })
 
-test_that("one sampled stratum beside a take-all stratum needs no search", {
+test_that("one sampled stratum with a take-all stratum requires no search", {
   set.seed(3)
   x <- round(stats::rlnorm(60, 3, 0.8), 1)
   cut <- stats::quantile(x, 0.95)
@@ -1034,7 +1034,7 @@ test_that("cv-mode rules and the n mode keep their rounding", {
   expect_identical(sum(fixed$strata$n), 20L)
 })
 
-test_that("a strata search at its node limit says so in print", {
+test_that("print reports a strata search at its node limit", {
   set.seed(1)
   fit <- strata_bound(stats::rlnorm(300, 3, 1), n_strata = 3, cv = 0.05)
   expect_identical(fit$search$status, "optimal")
@@ -1162,7 +1162,7 @@ test_that("deff and resp_rate default to the identity", {
   )
 })
 
-test_that("a scalar deff leaves the boundaries where they were", {
+test_that("a scalar deff does not move the boundaries", {
   set.seed(3)
   x <- rlnorm(4000, 6, 1)
   plain <- strata_bound(x, n_strata = 4, cv = 0.05, method = "lh")$boundaries
@@ -1229,7 +1229,7 @@ test_that("strata_bound accepts a plan", {
   )
 })
 
-test_that("controls the chosen method cannot use are rejected", {
+test_that("controls that the chosen method does not use are an error", {
   x <- rlnorm(500, meanlog = 5, sdlog = 1)
   expect_error(
     strata_bound(x, n_strata = 3, n = 100, method = "geo", n_restart = 99),
@@ -1320,7 +1320,7 @@ test_that("kozak converges by its stopping rule and matches LH on a smooth frame
   expect_lte(kz$n, lh$n)
 })
 
-test_that("the half-population default below the stratum floor is refused", {
+test_that("the half-population default below the stratum floor is an error", {
   expect_error(
     strata_bound(1:6, 3, method = "cumrootf"),
     "half the population, 3 units, below the minimum feasible 6"
@@ -1332,7 +1332,7 @@ test_that("the half-population default below the stratum floor is refused", {
   expect_s3_class(strata_bound(1:12, 3, method = "cumrootf"), "svyplan_strata")
 })
 
-test_that("a sample larger than the population is refused before the search", {
+test_that("a sample larger than the population is an error before the search", {
   set.seed(1)
   x <- rlnorm(200)
   expect_error(
@@ -1455,7 +1455,7 @@ test_that("cumrootf keeps its cuts inside the data", {
   )
 })
 
-test_that("a cv target with a take-all stratum is refused at a zero mean", {
+test_that("a cv target with a take-all stratum is an error at a zero mean", {
   expect_error(
     strata_bound(
       c(-30, -10:10, 30),
@@ -1623,7 +1623,7 @@ test_that("predict() labels every stratum apart", {
 
 ## The refusal sat inside the take_all_above branch, so without it the call
 ## returned a census with cv Inf.
-test_that("a cv target at mean zero is refused with or without a take-all", {
+test_that("a cv target at mean zero is an error with or without a take-all", {
   x <- c(-10, -5, -1, 1, 5, 10)
   msg <- "a 'cv' target is undefined when 'x' has mean zero"
   expect_error(strata_bound(x, n_strata = 2, cv = 0.05, method = "lh"), msg)

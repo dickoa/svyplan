@@ -339,7 +339,7 @@ test_that("the slopes of a fit do not depend on a measure's unit", {
   expect_equal(slopes[[3]], slopes[[1]], tolerance = 1e-6)
 })
 
-test_that("a register budget fit leaves the objective slope missing", {
+test_that("the objective slope of a register budget fit is missing", {
   frame <- data.frame(
     stratum = c("A", "B"),
     N = c(2000, 1600),
@@ -396,7 +396,7 @@ test_that("a budget fit saved before the objective slope still prints", {
 
 ## Slope status across modes and routes
 
-test_that("a shared price leaves the other targets their own slopes", {
+test_that("with a shared price, the other targets keep their slopes", {
   ## The two Age rows are one constraint, and Oil binds on its own. Oracle
   ## for Oil's slope: centered refits.
   ref <- bethel_reference()

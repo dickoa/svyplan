@@ -31,15 +31,14 @@ prec_twophase(frame, ...)
 \method{prec_twophase}{svyplan_twophase}(frame, ...)
 }
 \arguments{
-\item{frame}{For the default method: the phase-2 stratum frame described
-in \code{\link[=n_twophase]{n_twophase()}}, with an extra \code{nu} column giving the subsampling
-fraction actually used in each stratum, unless \code{n} gives the issue.
-For \code{svyplan_twophase}
-objects: a result from \code{\link[=n_twophase]{n_twophase()}}.}
+\item{frame}{For the default method, the phase-2 stratum frame described
+in \code{\link[=n_twophase]{n_twophase()}}, with a \code{nu} column that gives the subsampling
+fraction of each stratum, unless \code{n} gives the issue. For a
+\code{svyplan_twophase} object, a result of \code{\link[=n_twophase]{n_twophase()}}.}
 
 \item{...}{For a \code{\link[=n_twophase]{n_twophase()}} result, named arguments of the default
-method that replace the fit's own, such as \code{n_phase1} to read the
-design at its whole phase-1 size. Unused arguments are rejected.}
+method that replace those of the fit, such as \code{n_phase1} to assess the
+design at its whole phase-1 size. An unused argument is an error.}
 
 \item{n_phase1}{Phase-1 sample size, counted as units issued. \code{nu} is a
 share of that same base, so with phase-1 nonresponse the largest
@@ -47,12 +46,11 @@ usable \code{nu} is \code{r_1 = resp_rate * eligibility_rate} rather than 1.}
 
 \item{n}{Optional phase-2 issue per stratum, in frame order or named by
 \code{frame$stratum} (every stratum once), used in place of the \code{nu}
-column. Zero is allowed for a stratum phase 1 left empty.}
+column. Zero is allowed for a stratum with no classified unit.}
 
 \item{phase1_cost, between, mu, N, phase1_deff, resp_rate, eligibility_rate, fixed_cost, plan}{As
-in \code{\link[=n_twophase]{n_twophase()}}. The per-stratum phase-2 design effect and response
-rate travel in the frame's \code{deff} and \code{resp_rate} columns, as they do
-there.}
+in \code{\link[=n_twophase]{n_twophase()}}. The phase-2 design effect and response rate of each
+stratum are the \code{deff} and \code{resp_rate} columns of \code{frame}, as there.}
 
 \item{alpha}{Significance level for the reported margin of error. The
 default is 0.05. A two-phase design is sized against a cv, but the
@@ -60,21 +58,21 @@ half-width it achieves follows from the standard error either way, so
 \verb{$moe} is reported alongside \verb{$cv}.}
 
 \item{min_n_stratum, max_n_stratum, n_classified}{As in \code{\link[=n_twophase]{n_twophase()}}.
-The issue is assessed whatever the bounds, and
-\code{detail$.within_bounds} reports whether each stratum meets them, a
-\code{take_all} stratum its whole pool, and \code{.bound_source} names the bound a
-stratum misses. Issue above an observed pool is refused.}
+The issue is assessed whether or not it meets the bounds.
+\code{detail$.within_bounds} reports whether each stratum meets them, and a
+\code{take_all} stratum its whole pool. \code{.bound_source} names the bound a
+stratum misses. An issue above an observed pool is an error.}
 }
 \value{
-A \code{svyplan_prec} object with \code{type = "twophase"}, carrying
+A \code{svyplan_prec} object with \code{type = "twophase"}, with
 \verb{$se}, \verb{$moe}, \verb{$rmoe}, \verb{$cv}, and the per-stratum table in \verb{$detail}.
 \verb{$moe} is the \code{alpha}-level half-width \verb{z * $se}, and \verb{$rmoe} states it
 as a fraction of the population mean the design estimates. With
-\code{n_classified}, \verb{$variance} holds the phase-1 and phase-2 terms.
+\code{n_classified}, \verb{$variance} gives the phase-1 and phase-2 terms.
 
 The print shows both phase sizes as evaluated. A fit is read back at
-its continuous optimum, as the print says, so \verb{$cv} is the fit's
-\verb{$cv}. The whole design the fit fields, and the cv it achieves, are
+its continuous optimum, as the print states, so \verb{$cv} is the \verb{$cv} of
+the fit. The whole design the fit fields, and the cv it achieves, are
 the fit's \verb{$operational$n} and \verb{$operational$cv}. A whole \code{n_phase1}
 given alone keeps the fit's continuous rates \code{nu}, so the phase-2
 sizes stay continuous. The field design is assessed from both stored
@@ -82,8 +80,8 @@ counts, with \code{nu} set to \verb{$operational$n_int} over the expected
 issued units \code{n_phase1 * share}, as in the example.
 }
 \description{
-Achieved precision for a two-phase design you already have, the inverse
-of \code{\link[=n_twophase]{n_twophase()}}.
+Computes the precision of a given two-phase design, the inverse of
+\code{\link[=n_twophase]{n_twophase()}}.
 }
 \examples{
 frame <- data.frame(
@@ -106,7 +104,7 @@ prec_twophase(field, n_phase1 = n1, phase1_cost = 1)$cv
 res$operational$cv
 
 # Ten units in two strata of five, all of the phase-1 sample measured:
-# an SRS of 4, whose variance S2 * (1/4 - 1/10) needs the exact 'between'
+# an SRS of 4, whose variance S2 * (1/4 - 1/10) requires the exact 'between'
 small <- data.frame(share = c(0.5, 0.5), sd = c(2, 2), mean = c(10, 20),
                     nu = c(1, 1))
 S2 <- (sum(4 * small$sd^2) + sum(5 * (small$mean - 15)^2)) / 9

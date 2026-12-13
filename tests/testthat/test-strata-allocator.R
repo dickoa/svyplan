@@ -30,23 +30,23 @@ test_that("bounded allocation handles simultaneous lower and upper pressure", {
   expect_true(all(n_h <= c(354, 58, 87, 1)))
 })
 
-test_that("bounded allocation rejects infeasible totals", {
+test_that("infeasible totals are an error in bounded allocation", {
   expect_error(
     svyplan:::.rna_alloc(c(1, 2), 2.9, c(2, 1), c(5, 5)),
     "feasible range is 3 to 10",
-    class = "svyplan_alloc_infeasible"
+    class = "svyplan_error_alloc_infeasible"
   )
   expect_error(
     svyplan:::.rna_alloc(c(1, 2), 10.1, c(2, 1), c(5, 5)),
     "feasible range is 3 to 10",
-    class = "svyplan_alloc_infeasible"
+    class = "svyplan_error_alloc_infeasible"
   )
 })
 
 ## An infeasible total must be refused rather than met by collapsing a stratum
 ## to a single unit, which lowers its own minimum from two to one.
 
-test_that("a boundary search refuses to reach a total through a singleton stratum", {
+test_that("a boundary search that reaches a total only through a singleton stratum is an error", {
   set.seed(1)
   x <- c(rlnorm(160), rlnorm(40, 4, 0.2))
   threshold <- as.numeric(quantile(x, 0.8))
@@ -110,7 +110,7 @@ test_that("a take-all stratum of one unit stays legal", {
 ## Ties can leave no valid stratification at all. Filtering candidates is not
 ## enough there, because the search has nothing to fall back to.
 
-test_that("data admitting no valid stratification is refused, not approximated", {
+test_that("data that admit no valid stratification are an error, not approximated", {
   x <- c(rep(1, 10), 2, rep(3, 10), 4)
 
   for (method in c("lh", "kozak", "cumrootf", "geo")) {
@@ -141,7 +141,7 @@ test_that("data admitting no valid stratification is refused, not approximated",
   expect_equal(sum(res$strata$n), 8)
 })
 
-test_that("the fixed-n floor is refused before any boundary is searched", {
+test_that("a fixed n below the floor is an error before any boundary is searched", {
   set.seed(7)
   x <- c(runif(60, 1, 10), 100)
 

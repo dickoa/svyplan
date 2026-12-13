@@ -94,7 +94,7 @@ test_that("effective_n validates its inputs", {
   expect_error(effective_n(n = 100, icc = 1.5, take = 10), "in \\[0, 1\\]")
 })
 
-test_that("effective_n rejects unused arguments", {
+test_that("an unused argument of effective_n is an error", {
   expect_error(
     effective_n(n = 100, icc = 0.05, take = 10, methd = "kish"),
     "unused argument.*methd"
@@ -132,7 +132,7 @@ test_that("effective_n takes a response rate for a bare n", {
   expect_error(effective_n(n = 1000, deff = 2, resp_rate = 0), "resp_rate")
 })
 
-test_that("a cluster plan carries its own response rate", {
+test_that("a cluster plan uses its own response rate", {
   plan <- n_cluster(
     stage_cost = c(500, 50),
     icc = 0.05,
@@ -274,7 +274,7 @@ test_that("effective_n() equals S^2 / V on constrained frames", {
   }
 })
 
-test_that("one rate in every stratum leaves the variance ratio unchanged", {
+test_that("one rate in every stratum does not change the variance ratio", {
   fr <- data.frame(
     stratum = c("a", "b"),
     N = c(1000, 2000),
@@ -353,11 +353,11 @@ test_that("a precision allocation evaluates its own whole stratum counts", {
   expect_equal(as.double(design_effect(whole)), 8 / effective_n(whole))
   expect_error(
     design_effect(whole, strata = data.frame(N = 1, n = 1)),
-    "carries its own strata"
+    "has its strata"
   )
   expect_error(
     effective_n(whole, strata = data.frame(N = 1, n = 1)),
-    "carries its own strata"
+    "has its strata"
   )
 })
 
@@ -512,7 +512,7 @@ test_that("a cluster plan's override is the unit rate, stage response kept", {
   )
 })
 
-test_that("a generalized precision allocation is refused before any rate is read", {
+test_that("a generalized precision allocation is an error before any rate is read", {
   fr <- data.frame(stratum = c("A", "B"), N = c(1000, 2000))
   x <- prec_alloc_joint(
     fr,

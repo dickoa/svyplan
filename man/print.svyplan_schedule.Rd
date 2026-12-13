@@ -38,7 +38,7 @@
 \item{x}{An \code{svyplan_schedule}, or the \code{summary.svyplan_schedule} object
 \code{summary()} returns.}
 
-\item{...}{Additional arguments are not supported and produce an error.}
+\item{...}{An unused argument is an error.}
 
 \item{object}{An \code{svyplan_schedule}.}
 
@@ -46,28 +46,28 @@
 \code{\link[=as.data.frame]{as.data.frame()}} arguments.}
 
 \item{name, i, value}{Standard replacement arguments for \verb{$<-}, \verb{[[<-}, and
-\verb{[<-}. These operations are refused because they would break
-reconciliation within the schedule object.}
+\verb{[<-}. These operations are an error, because they would break the
+consistency of the schedule object.}
 }
 \value{
 \code{print()} returns its argument invisibly, \code{summary()} an object of
-class \code{summary.svyplan_schedule} carrying the schedule and its four
+class \code{summary.svyplan_schedule} with the schedule and its four
 tables, \code{format()} one descriptive string, and \code{as.data.frame()} the
 issue profile.
 
-Direct field and table replacement with \verb{$<-}, \verb{[[<-}, or \verb{[<-} is refused
-because the metadata and tables describe one reconciled design. Recompute
-with \code{\link[=design_schedule]{design_schedule()}} to change the plan, or extract a table first to
-modify a plain data frame.
+Direct replacement of a field or a table with \verb{$<-}, \verb{[[<-} or \verb{[<-} is
+an error, because the metadata and tables describe one consistent
+design. A changed plan is computed again with \code{\link[=design_schedule]{design_schedule()}}, and
+an extracted table is a plain data frame that can be modified.
 }
 \description{
-\code{print()} states the issue profile as a run of takes rather than as one
-row per period, because a schedule's periods are mostly identical and
-its length is set by the reporting horizon rather than by the design.
-\code{summary()} gives the period-by-period tables: the issue profile in
-full, the selections, the overlap the rotation produces, and the
+\code{print()} gives the issue profile as runs of periods with the same issue
+rather than as one row per period, because most periods of a schedule
+are identical and its length is set by the reporting horizon rather than
+by the design. \code{summary()} gives the period-by-period tables, the issue
+profile in full, the selections, the overlap of the rotation, and the
 interviews owed after the horizon. \code{\link[=as.data.frame]{as.data.frame()}} returns the issue
-profile, and every table stays reachable as a field.
+profile, and every table is also a field of the object.
 }
 \examples{
 panel <- n_panel(
@@ -90,7 +90,7 @@ schedule
 s <- summary(schedule)
 s
 
-# every table stays reachable as a field
+# every table is also a field
 schedule$selections
 schedule$tail_commitments
 
@@ -100,6 +100,6 @@ as.data.frame(schedule)
 }
 \seealso{
 \code{\link[=design_schedule]{design_schedule()}}, which builds these objects, \code{\link[=n_panel]{n_panel()}} for
-the rotating plan they schedule, and \code{\link[=print.svyplan_overlap]{print.svyplan_overlap()}} for the
-rotation the life describes.
+the rotating plan, and \code{\link[=print.svyplan_overlap]{print.svyplan_overlap()}} for the overlap of the
+rotation.
 }

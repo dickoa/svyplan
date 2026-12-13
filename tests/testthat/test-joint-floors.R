@@ -262,7 +262,7 @@ test_that("a take-all stratum counts toward its region's floor", {
   expect_identical(as.numeric(fit$detail$n_int), c(4, 2, 6))
 })
 
-test_that("a floored budget is refused below the cheapest floored design", {
+test_that("a floored budget below the cheapest floored design is an error", {
   ## A takes its only unit at 1e10, and the floor of 3 in region S costs 3.
   frame <- data.frame(
     stratum = c("A", "B", "C"),
@@ -293,7 +293,7 @@ test_that("a floored budget is refused below the cheapest floored design", {
   expect_lte(fit$operational$cost, 1e10 + 3)
 })
 
-test_that("joint floors refuse what they cannot hold", {
+test_that("joint floors that the strata cannot contain are an error", {
   frame <- data.frame(
     stratum = letters[1:3],
     N = c(9, 8, 9),
@@ -381,7 +381,7 @@ test_that("a binding floor's slope matches a refit on both sides", {
   expect_identical(budget_fit(0)$domain_floors$.objective_sensitivity, 0)
 })
 
-test_that("joint floors are refused off the element route", {
+test_that("joint floors are an error outside the element route", {
   floor <- data.frame(domain = "region", level = "N", min_n = 4)
   measures <- data.frame(
     stratum = c("A", "B"),
@@ -556,7 +556,7 @@ test_that("the kept sizes of a falling load match a listing of every size", {
   expect_gt(checked, 50L)
 })
 
-test_that("a floor leaves the whole search as strong as without it", {
+test_that("the whole search with a floor is as strong as without it", {
   skip_on_cran()
   ## Oracles: a slack floor leaves the optimum unchanged, and a binding one
   ## is certified within the gap the search reports.

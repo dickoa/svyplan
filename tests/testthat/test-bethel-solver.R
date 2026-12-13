@@ -156,7 +156,7 @@ test_that("duplicate active constraints do not invent multiplier splits", {
   expect_true(all(is.na(fit$lambda)))
 })
 
-test_that("integer cleanup leaves no feasible one-unit deletion", {
+test_that("after integer cleanup, no one-unit deletion is feasible", {
   A <- matrix(c(20, 15, 8, 10, 5, 18), nrow = 3)
   problem <- .new_bethel_problem(
     A = A,

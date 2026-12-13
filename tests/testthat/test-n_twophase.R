@@ -95,7 +95,7 @@ test_that("prec_twophase inverts n_twophase", {
   expect_equal(pr$cv, fit$cv, tolerance = 1e-8)
 })
 
-test_that("the single-phase comparison is reported and can win", {
+test_that("the single-phase comparison is reported and can be cheaper", {
   fit <- n_twophase(frame4, phase1_cost = 1, budget = 50000)
   expect_true(is.finite(fit$single_phase$n))
   expect_true(is.logical(fit$single_phase$better))
@@ -187,11 +187,11 @@ test_that("input validation is specific", {
   )
   expect_error(
     n_twophase(beside, phase1_cost = 1, budget = 1000),
-    "must not carry an 'N' column beside 'share'"
+    "must not have an 'N' column with 'share'"
   )
   expect_error(
     prec_twophase(beside, n_phase1 = 500, n = c(50, 50)),
-    "must not carry an 'N' column beside 'share'"
+    "must not have an 'N' column with 'share'"
   )
   no_mean <- frame4[, setdiff(names(frame4), "mean")]
   expect_error(
@@ -347,7 +347,7 @@ test_that("issued and responding are reported as separate quantities", {
   expect_true(all(fit$responding <= fit$n))
 })
 
-test_that("prec_twophase honours response and round trips", {
+test_that("prec_twophase applies response and round trips", {
   fr <- transform(
     frame4,
     resp_rate = c(0.9, 0.7, 0.85, 0.6),
@@ -376,7 +376,7 @@ test_that("prec_twophase honours response and round trips", {
   expect_false(isTRUE(all.equal(no_r$cv, fit$cv)))
 })
 
-test_that("the single-phase comparator carries its own response rate", {
+test_that("the single-phase comparator has a separate response rate", {
   a <- n_twophase(frame4, phase1_cost = 1, budget = 50000)
   b <- n_twophase(
     frame4,
@@ -691,7 +691,7 @@ test_that("a stratum with no variance the pool cannot reach is reported", {
   expect_true(is.finite(fit$cv))
 })
 
-test_that("take_all rejects numbers that are not 0 or 1", {
+test_that("take_all errors on numbers that are not 0 or 1", {
   legacy <- data.frame(
     stratum = c("A", "B"),
     N = c(100, 100),
@@ -822,7 +822,7 @@ test_that("assurance reports a phase-2 issue the phase-1 pool cannot supply", {
   expect_true(all(ok$operational$assured <= ok$operational$pool))
 })
 
-test_that("svyplan can carry the two-phase screening cost", {
+test_that("svyplan can store the two-phase screening cost", {
   plan <- svyplan(phase1_cost = 1, N = 1e5)
   frame <- data.frame(
     stratum = c("A", "B"),
@@ -845,7 +845,7 @@ test_that("a two-phase scenario equals a direct refit", {
   expect_equal(grid$cv_int[2], direct$cv)
 })
 
-test_that("the census term carries design effects but not response", {
+test_that("the census term includes design effects but not response", {
   # issuing phase 2 to everyone still leaves the variance nonresponse costs
   fr <- data.frame(
     stratum = c("A", "B"),
@@ -995,7 +995,7 @@ test_that("the two-phase variance is non-negative before it is clamped", {
   }
 })
 
-test_that("prec_twophase refuses a phase-2 issue the pool cannot supply", {
+test_that("prec_twophase errors on a phase-2 issue above the pool", {
   fr <- data.frame(
     stratum = c("A", "B"),
     share = c(60, 40) / sum(c(60, 40)),
@@ -1116,7 +1116,7 @@ test_that("a two-phase assurance level prints as itself", {
   )
 }
 
-test_that("print carries one reading of the design, not two", {
+test_that("print shows one reading of the design, not two", {
   plan <- n_twophase(.tp_frame(), phase1_cost = 1, budget = 50000)
   out <- capture.output(print(plan))
   expect_length(out, 14L)
@@ -1221,7 +1221,7 @@ test_that("summary keeps the whole operational record", {
   ))
 })
 
-test_that("summary carries the continuous optimum and the comparator", {
+test_that("summary reports the continuous optimum and the comparator", {
   plan <- n_twophase(.tp_frame(), phase1_cost = 1, budget = 50000)
   sm <- summary(plan)
   expect_s3_class(sm, "summary.svyplan_twophase")
@@ -1286,7 +1286,7 @@ test_that("prec_twophase reports the half-width its own se implies", {
   expect_equal(r$cv, r$se / r$params$mu, tolerance = 1e-8)
 })
 
-test_that("prec_twophase alpha moves the margin and leaves the se alone", {
+test_that("prec_twophase alpha changes the margin and not the se", {
   frame <- data.frame(
     stratum = c("A", "B"),
     share = c(6000, 4000) / sum(c(6000, 4000)),
@@ -1312,7 +1312,7 @@ test_that("prec_twophase alpha moves the margin and leaves the se alone", {
   ))
 })
 
-test_that("a two-phase plan carries its alpha back through prec_twophase", {
+test_that("a two-phase plan keeps its alpha through prec_twophase", {
   plan <- n_twophase(.tp_frame(), phase1_cost = 1, budget = 50000)
   r <- prec_twophase(plan)
 
@@ -1370,7 +1370,7 @@ test_that("the fielded two-phase design reaches its cv target", {
   }
 })
 
-test_that("print() rejects arguments it does not use", {
+test_that("print() errors on arguments it does not use", {
   fit <- n_twophase(frame4, phase1_cost = 1, budget = 50000)
   expect_error(print(fit, bogus_arg = 1), "bogus_arg")
 })
@@ -1617,7 +1617,7 @@ test_that("a take_all stratum takes its whole pool in the whole design", {
   expect_equal(o$n_int, oracle$n_int)
 })
 
-test_that("pins hold with unequal response and a zero-variance pinned stratum", {
+test_that("pins are kept with unequal response and a zero-variance pinned stratum", {
   frames <- list(
     list(
       N = 120,
@@ -1947,7 +1947,7 @@ test_that("a mixed frame matches the brute-force oracle with the floor", {
   }
 })
 
-test_that("the floor leaves the other strata's optimum unchanged", {
+test_that("the floor does not change the optimum of the other strata", {
   # Closed form: the floor is a fixed cost c_h, so at a fixed phase-1 size
   # the other fractions are the ones the frame without that stratum's cost
   # gives, and in cv mode the phase-1 size does not move at all.
@@ -2146,7 +2146,7 @@ test_that("a single-phase comparator at zero cost does not stop the fit", {
 
 ## A degenerate two-phase design within its frame, and its round trip
 
-test_that("a degenerate design never asks for more phase-1 units than N", {
+test_that("a degenerate design never requires more phase-1 units than N", {
   f <- data.frame(
     stratum = c("A", "B"),
     share = c(1, 99) / sum(c(1, 99)),
@@ -2165,7 +2165,7 @@ test_that("a degenerate design never asks for more phase-1 units than N", {
   expect_equal(free$n[["n_phase1"]], 100)
 })
 
-test_that("a two-phase precision result takes overrides and refuses bad costs", {
+test_that("a two-phase precision result takes overrides and errors on bad costs", {
   f <- data.frame(
     stratum = c("A", "B"),
     share = c(5000, 5000) / sum(c(5000, 5000)),
@@ -2227,7 +2227,7 @@ test_that("assurance counts the planned respondents without rounding dust", {
   expect_equal(.assure_size(14.2, 0.14, 0.95), .assure_size(15, 0.14, 0.95))
 })
 
-test_that("a two-phase design without a mean says its cv is undefined", {
+test_that("a two-phase design without a mean reports its cv as undefined", {
   ft <- data.frame(
     stratum = c("A", "B"),
     share = c(500, 500) / sum(c(500, 500)),
@@ -2266,7 +2266,7 @@ test_that("an assured phase 1 beyond a finite frame is flagged and capped", {
       assurance = 0.95
     ),
     "1005 units in phase 1, more than the population of 1000",
-    class = "svyplan_assurance_unattainable"
+    class = "svyplan_warning_assurance_unattainable"
   )
   o <- fit$operational
   expect_gt(o$assured_phase1, 1000)

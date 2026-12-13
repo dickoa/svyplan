@@ -135,7 +135,7 @@ test_that("multistage population and ultimate-unit bounds are converted", {
   )
 })
 
-test_that("fixed-take stage validation rejects ambiguous and free-stage inputs", {
+test_that("ambiguous and free-stage inputs are an error in fixed-take stage validation", {
   z <- .bethel_multistage_fixture(2L)
   z$frame$unit_cost <- 1
   expect_error(

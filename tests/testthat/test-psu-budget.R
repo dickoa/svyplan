@@ -92,7 +92,7 @@ best_within <- function(plans, budget, hard) {
 
 test_that(
   "a budget plan is the best plan of the whole menus",
-  .quiet_single_draw({
+  .quiet_lonely_psu({
     skip_on_cran()
     for (seed in 1:12) {
       z <- budget_register(seed)
@@ -135,7 +135,7 @@ test_that(
   })
 )
 
-test_that("a budget below the cheapest plan is refused with its cost", {
+test_that("a budget below the cheapest plan is an error that gives its cost", {
   for (seed in c(2, 3, 5)) {
     z <- budget_register(seed)
     plans <- budget_plans(z)
@@ -163,7 +163,7 @@ test_that("a budget below the cheapest plan is refused with its cost", {
 
 test_that(
   "the cheapest plan can hold a PSU below the threshold",
-  .quiet_single_draw({
+  .quiet_lonely_psu({
     # With 12 units a stratum, holding the large PSU for 2 and drawing one
     # costs 2 visits and 12 units (100), drawing two costs 2 and 20 (140).
     frame <- data.frame(
@@ -423,7 +423,7 @@ test_that("a node limit without a plan is unknown, not infeasible", {
     .psu_plan(ev, fit$detail$n / fr$N, 1, budget = 34800),
     error = function(e) e
   )
-  expect_s3_class(e, "svyplan_plan_unknown")
+  expect_s3_class(e, "svyplan_error_search_limit")
   expect_match(conditionMessage(e), "found in 1 search node, so whether")
   expect_identical(.plan_error_status(e), "unknown")
   for (msg in c(
@@ -500,7 +500,7 @@ test_that("predict() reuses a lower budget's plan in a register grid", {
     }
     stop(structure(
       list(message = "no plan", call = NULL),
-      class = c("svyplan_plan_unknown", "error", "condition")
+      class = c("svyplan_error_search_limit", "error", "condition")
     ))
   })
   expect_no_warning(

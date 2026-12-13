@@ -150,8 +150,8 @@ test_that("n_ratio equals n_mean on the equivalent variance", {
   expect_equal(ratio$se, mean_route$se, tolerance = 1e-10)
 })
 
-test_that("n_ratio rejects an incomplete or invalid moment set", {
-  expect_error(n_ratio(r = 2, cv_num = 1.1, cv = 0.05), "needs 'r'")
+test_that("an incomplete or invalid moment set is an error in n_ratio", {
+  expect_error(n_ratio(r = 2, cv_num = 1.1, cv = 0.05), "requires 'r'")
   expect_error(
     n_ratio(r = 0, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7, cv = 0.05),
     "must not be zero"
@@ -184,7 +184,7 @@ test_that("the component moments are named-only", {
   expect_error(n_ratio(2, 1.1, 0.6, 0.7, cv = 0.05), "unused")
 })
 
-test_that("n_ratio rejects an unused argument", {
+test_that("an unused argument to n_ratio is an error", {
   expect_error(
     n_ratio(
       r = 2,
@@ -198,7 +198,7 @@ test_that("n_ratio rejects an unused argument", {
   )
 })
 
-test_that("n_ratio refuses a degenerate ratio and warns near it", {
+test_that("a degenerate ratio is an error in n_ratio, with a warning near it", {
   expect_error(
     n_ratio(r = 2, cv_num = 0.8, cv_den = 0.8, component_cor = 1, cv = 0.05),
     "no sampling variance"
@@ -209,7 +209,7 @@ test_that("n_ratio refuses a degenerate ratio and warns near it", {
   )
 })
 
-test_that("n_ratio refuses a target the frame cannot deliver", {
+test_that("a target beyond the frame is an error in n_ratio", {
   expect_error(
     n_ratio(
       r = 2,
@@ -294,7 +294,7 @@ test_that("every formal is reachable through a plan without an R-level error", {
   }
 })
 
-test_that("the result carries the moments and the derived coefficient", {
+test_that("the result stores the moments and the derived coefficient", {
   res <- n_ratio(
     r = 2,
     cv_num = 1.1,
@@ -395,7 +395,7 @@ test_that("existing result schemas are untouched by ratio support", {
   expect_false("r" %in% names(mean_res$params))
 })
 
-test_that("confint is symmetric and centred on r", {
+test_that("confint is symmetric and centered on r", {
   res <- n_ratio(
     r = 2,
     cv_num = 1.1,
@@ -454,7 +454,7 @@ test_that("predict varies the moments and recomputes the coefficient", {
   expect_true(all(diff(grid$n) < 0))
 })
 
-test_that("predict switches the target and honours df", {
+test_that("predict switches the target and applies df", {
   res <- n_ratio(
     r = 2,
     cv_num = 1.1,
@@ -492,7 +492,7 @@ test_that("df moves the size only when the target is a margin of error", {
   expect_gt(moe_grid$n[1L], moe_grid$n[2L])
 })
 
-test_that("predict rejects a column the estimand does not have", {
+test_that("a column the estimand does not have is an error in predict", {
   res <- n_ratio(
     r = 2,
     cv_num = 1.1,

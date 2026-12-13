@@ -572,7 +572,7 @@
   scale <- .indicator_scale(indicators[, nms, drop = FALSE])
   if (any(set & (is.na(scale) | scale == 0))) {
     stop(
-      "'rmoe' rows need the estimand it is relative to: 'p' for a proportion, 'mean' for a mean, or 'r' for a ratio, and not zero",
+      "'rmoe' rows require the estimand it is relative to: 'p' for a proportion, 'mean' for a mean, or 'r' for a ratio, and not zero",
       call. = FALSE
     )
   }
@@ -760,7 +760,7 @@
   if (length(bad) > 0L) {
     stop(
       sprintf(
-        "'min_cases' counts positive cases and applies to proportion rows only. Row(s) %s carry a %s",
+        "'min_cases' counts positive cases and applies to proportion rows only. Row(s) %s have a %s",
         paste(bad, collapse = ", "),
         if (any(.is_ratio_row(indicators)[bad])) "ratio" else "mean"
       ),
@@ -837,7 +837,7 @@
   }
   if (all(floor_only)) {
     stop(
-      "'indicators' needs at least one row with an estimate and a target. A row with only 'min_respondents' raises the size those rows set",
+      "'indicators' requires at least one row with an estimate and a target. A row with only 'min_respondents' raises the size those rows set",
       call. = FALSE
     )
   }
@@ -863,7 +863,7 @@
     if (length(bare) > 0L) {
       stop(
         sprintf(
-          "domain(s) %s carry only 'min_respondents'. Every domain needs a row with an estimate and a target, which the floor then raises",
+          "domain(s) %s have only 'min_respondents'. Every domain requires a row with an estimate and a target, which the floor then raises",
           paste(sQuote(bare), collapse = ", ")
         ),
         call. = FALSE
@@ -876,7 +876,7 @@
     if (length(hit) > 0L) {
       stop(
         sprintf(
-          "row(s) %s carry '%s' but no 'p', 'var' or 'r'. A row with only 'min_respondents' has no estimate to target",
+          "row(s) %s have '%s' but no 'p', 'var' or 'r'. A row with only 'min_respondents' has no estimate to target",
           paste(hit, collapse = ", "),
           col
         ),
@@ -930,8 +930,8 @@
     stop("'df' values must be numbers >= 1", call. = FALSE)
   }
   vals <- values("alpha")
-  if (any(vals <= 0 | vals >= 1)) {
-    stop("'alpha' values must be in (0, 1)", call. = FALSE)
+  if (any(vals < .alpha_min | vals >= 1)) {
+    stop("'alpha' values must be in [1e-10, 1)", call. = FALSE)
   }
   vals <- values("deff")
   if (any(vals <= 0) || any(!is.finite(vals))) {

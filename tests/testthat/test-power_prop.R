@@ -118,7 +118,7 @@ test_that("finite-population Wald power uses the Bernoulli population variance",
   expect_equal(got$power, 0.4751009, tolerance = 1e-7)
 })
 
-test_that("Wald overlap refuses unattainable Bernoulli correlations", {
+test_that("Wald overlap errors on unattainable Bernoulli correlations", {
   expect_error(
     power_prop(
       0.01,
@@ -539,7 +539,7 @@ test_that("arcsine MDE round-trips to the requested power", {
   }
 })
 
-test_that("arcsine MDE rejects reflected roots", {
+test_that("arcsine MDE excludes reflected roots", {
   res <- power_prop(p1 = 0.05, n = 20, power = 0.80, method = "arcsine")
   expect_gt(res$effect, 0.05)
   chk <- power_prop(
@@ -552,7 +552,7 @@ test_that("arcsine MDE rejects reflected roots", {
   expect_equal(chk$power, 0.80, tolerance = 1e-4)
 })
 
-test_that("supplied-n power and mde modes reject gross draws above N", {
+test_that("supplied-n power and mde modes error on gross draws above N", {
   expect_error(
     power_prop(
       p1 = 0.3,
@@ -712,7 +712,7 @@ test_that("the log-odds pooled null is weighted by the allocation", {
   expect_gt(n2, n2_flat * 1.1)
 })
 
-test_that("equal allocation leaves the log-odds pooled null at the midpoint", {
+test_that("equal allocation puts the log-odds pooled null at the midpoint", {
   z_a <- qnorm(0.975)
   z_b <- qnorm(0.80)
   p1 <- 0.1
@@ -819,7 +819,7 @@ test_that("log-odds sizing inverts to its target power at any allocation", {
   }
 })
 
-test_that("the log-odds pooled null carries the finite population correction", {
+test_that("the log-odds pooled null includes the finite population correction", {
   for (N in list(c(5000, 5000), c(4000, 1500))) {
     res <- power_prop(p1 = 0.1, p2 = 0.2, ratio = 4, N = N, method = "logodds")
     back <- power_prop(

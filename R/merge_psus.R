@@ -2,23 +2,23 @@
 #'
 #' @description
 #' `merge_psus()` recodes primary sampling unit (PSU) ids so that every PSU
-#' holds at least `min_size` units, merging small PSUs with their neighbors
-#' in the current row order. A PSU register for [n_alloc_joint()] must not
-#' hold a PSU smaller than its stratum's take, and merging small enumeration
-#' areas before the register is built is the usual remedy.
+#' contains at least `min_size` units, by merging small PSUs with their
+#' neighbors in the row order. A PSU register for [n_alloc_joint()] must not
+#' contain a PSU smaller than the take of its stratum, and small enumeration
+#' areas are usually merged before the register is built.
 #'
-#' It is a vector function. Apply it within each stratum, after sorting the
-#' frame so that neighbors in row order are neighbors on the ground, and
-#' build the register from the merged ids, so the register and the frame
-#' agree.
+#' It is a vector function, applied within each stratum after the frame is
+#' sorted so that neighbors in row order are neighbors on the ground. The
+#' register is then built from the merged ids, so that the register and the
+#' frame agree.
 #'
 #' @param id The PSU id of each row. Any atomic type.
-#' @param min_size The smallest size a PSU may have, a positive number.
-#'   Usually the largest take `take_2`.
-#' @param size The size each row contributes, for a frame with one row per
+#' @param min_size Smallest size of a PSU, a positive number, usually the
+#'   largest take `take_2`.
+#' @param size The size of each row, for a frame with one row per
 #'   PSU or with weighted rows. `NULL` (default) counts rows.
 #'
-#' @return A vector like `id`, each row's merged PSU id. A merged PSU takes
+#' @return A vector like `id`, with the merged PSU id of each row. A merged PSU takes
 #'   the id of its first PSU in row order, so its type and class are those of
 #'   `id` and every merged PSU traces to one source PSU.
 #'
@@ -29,19 +29,20 @@
 #' `min_size`, and a remainder below `min_size` at the end of the run joins
 #' the merged PSU before it. A run that is below `min_size` in total joins
 #' the PSU before it, or the one after it when it opens the stratum. A
-#' stratum below `min_size` in total becomes one PSU, which [n_alloc_joint()]
-#' refuses as smaller than its take unless the register flags it as
-#' certainty.
+#' stratum below `min_size` in total becomes one PSU, which is an error in
+#' [n_alloc_joint()] as smaller than its take, unless the register marks it
+#' as certainty.
 #'
 #' Merging is by order only, so neighbors in row order are neighbors on
 #' the ground only as far as the sort makes them so. Valliant, Dever and
 #' Kreuter (2018, sec. 10.3) form PSUs to a minimum size from contiguous
 #' areas.
 #'
-#' Called on a whole frame, `merge_psus()` sees one stratum and can merge
-#' PSUs of different strata. Apply it per stratum, with `split()` or a
-#' grouped `dplyr::mutate()`. A merge that crosses strata gives one id to
-#' PSUs of two strata, which [n_alloc_joint()] refuses as a duplicated `psu_id`.
+#' On a whole frame, `merge_psus()` treats the frame as one stratum and can
+#' merge PSUs of different strata. It is applied per stratum with `split()`
+#' or a grouped `dplyr::mutate()`. A merge across strata gives one id to
+#' PSUs of two strata, which is an error in [n_alloc_joint()] as a
+#' duplicated `psu_id`.
 #'
 #' @references
 #' Valliant, R., Dever, J. A., and Kreuter, F. (2018). *Practical Tools for

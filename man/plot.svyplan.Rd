@@ -47,9 +47,9 @@
 \item{x}{A svyplan object.}
 
 \item{...}{Additional graphical parameters passed to \code{\link[=barplot]{barplot()}}
-(for strata) or \code{\link[=plot]{plot()}} (for power and the budget frontier). These
-override the defaults, so you can set \code{main}, \code{col}, \code{ylab}, \code{xlab},
-\code{ylim}, etc.}
+(for strata) or \code{\link[=plot]{plot()}} (for power and the budget frontier). They
+replace the defaults, for example \code{main}, \code{col}, \code{ylab}, \code{xlab} and
+\code{ylim}.}
 
 \item{npoints}{Number of points in the grid: the power curve (default
 101) or the budget frontier (default 25, since each point is a solve).}
@@ -62,14 +62,13 @@ that meets the hard targets up to twice the fitted budget.}
 \code{x}, invisibly.
 }
 \description{
-Visualize sampling fractions per stratum or power curves from svyplan
-results.
+Draws the sampling fractions by stratum, a power curve or a budget
+frontier from a svyplan result.
 }
 \details{
 \code{plot.svyplan_strata()} draws a bar chart of per-stratum sampling
-fractions (\code{f = n / N}) using \code{\link[=barplot]{barplot()}}. This shows how
-intensively each stratum is sampled. Under Neyman allocation,
-high-variance strata get higher fractions. A dashed horizontal line
+fractions (\code{f = n / N}) with \code{\link[=barplot]{barplot()}}. Under Neyman allocation,
+strata with a higher variance have higher fractions. A dashed horizontal line
 marks the overall sampling fraction (\code{n / N}). Defaults:
 \code{col = "grey40"}, \code{ylab = "Sampling fraction (f)"}, \code{las = 2}.
 
@@ -80,15 +79,15 @@ line at the significance level. Defaults: \code{ylim = c(0, 1)},
 \code{type = "l"}, \code{xlab = "Sample size (per group)"}, \code{ylab = "Power"}.
 
 \code{plot.svyplan_alloc_joint()} draws the budget frontier for a fixed-budget
-joint allocation (\code{\link[=n_alloc_joint]{n_alloc_joint()}} with \code{objective} and \code{budget}). It shows
-what precision each budget buys on the objective indicator over the range
-where the hard targets remain fundable. The fitted design is a filled dot.
-The curve is the same one \code{\link[=predict]{predict()}} returns as a table, so read exact
-numbers there. Its shape is the point, since the objective falls as
-\code{1 / cost}, so the marginal return on budget flattens, and the plot
-shows where. A fit with a \code{psu} register draws its field designs, their
-cost and objective, as its grid reports them. Other results have nothing to
-draw and produce an error naming what is plottable.
+joint allocation (\code{\link[=n_alloc_joint]{n_alloc_joint()}} with \code{objective} and \code{budget}). It
+shows the precision of the objective indicator at each budget, over the
+budgets that meet the hard targets. The fitted design is a filled dot.
+\code{\link[=predict]{predict()}} returns the same curve as a table, with the exact values.
+Without a finite population correction, the objective falls as
+\code{1 / cost}, so each further unit of budget improves it less. A fit with a
+\code{psu} register draws its field designs, their cost and objective, as its
+grid reports them. For other results, \code{plot()} is an error that names
+the plottable classes.
 }
 \examples{
 # Sampling fraction per stratum
@@ -107,7 +106,7 @@ plot(pw)
 # Custom line width and color
 plot(pw, lwd = 2, col = "darkred")
 
-# Budget frontier: what each budget buys on the objective indicator
+# Budget frontier: the objective indicator at each budget
 frame <- data.frame(
   stratum = c("A", "B", "C"),
   N = c(4000, 3000, 3000),

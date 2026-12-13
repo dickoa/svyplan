@@ -22,9 +22,18 @@ sweep_cases <- function() {
     icc_1 = 0.1
   )
   tg <- data.frame(name = "y", cv = 0.05)
-  ft <- n_alloc_joint(fr_cl, m, targets = tg)
-  fb <- n_alloc_joint(fr_cl, m, objective = "y", budget = 20000)
-  fx <- n_alloc_joint(transform(fr_cl, take_2 = 10), m, targets = tg)
+  ft <- .quiet_lonely_psu(n_alloc_joint(fr_cl, m, targets = tg))
+  fb <- .quiet_lonely_psu(n_alloc_joint(
+    fr_cl,
+    m,
+    objective = "y",
+    budget = 20000
+  ))
+  fx <- .quiet_lonely_psu(n_alloc_joint(
+    transform(fr_cl, take_2 = 10),
+    m,
+    targets = tg
+  ))
   tp <- data.frame(
     stratum = c("A", "B"),
     share = c(0.6, 0.4),

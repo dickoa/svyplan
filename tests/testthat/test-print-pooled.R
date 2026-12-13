@@ -372,3 +372,20 @@ test_that("the effective size counts the eligible units the precision uses", {
   )
   expect_equal(oracle$se, change$precision[["se"]], tolerance = 1e-12)
 })
+
+test_that("change results print both occasion populations", {
+  fit <- n_change(var = 1, moe = 0.4, N = c(200, 300))
+  expect_output(print(fit), "N = (200, 300)", fixed = TRUE)
+  expect_output(print(prec_change(fit)), "N = (200, 300)", fixed = TRUE)
+})
+
+test_that("independent draws report the retained share at zero correlation", {
+  fit <- n_change(
+    var = 1,
+    moe = 0.25,
+    N = 100,
+    overlap = 0.5,
+    overlap_draw = "independent"
+  )
+  expect_output(print(fit), "overlap = 0.5", fixed = TRUE)
+})

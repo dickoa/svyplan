@@ -197,7 +197,7 @@ test_that("a rule allocation rounds within the budget", {
   )
 })
 
-test_that("a domain floor is met within the budget or refused", {
+test_that("a domain floor is met within the budget or is an error", {
   ## A takes 1e10 and D at least one unit, so B + C = 3 needs 1e10 + 4.
   frame <- data.frame(
     stratum = c("A", "D", "B", "C"),

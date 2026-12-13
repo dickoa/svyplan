@@ -151,7 +151,7 @@ routes <- list(
   )
 )
 
-test_that("the review's disjoint pair is refused at its whole size", {
+test_that("the review's disjoint pair is an error at its whole size", {
   moe <- stats::qnorm(0.975) * sqrt(1 / (2 * 500.25) - 1 / 1001)
   expect_false(fits_whole(500.25, 0, 1001))
   expect_error(
@@ -163,11 +163,11 @@ test_that("the review's disjoint pair is refused at its whole size", {
       overlap = rotation,
       overlap_cor = 1
     ),
-    "n = 500.25 per occasion, which the frame holds only before rounding up"
+    "n = 500.25 per occasion, which the frame contains only before rounding up"
   )
 })
 
-test_that("a solved size is refused exactly when its whole size cannot fit", {
+test_that("a solved size is an error exactly when its whole size cannot fit", {
   seen <- character(0)
   for (route in names(routes)) {
     r <- routes[[route]]

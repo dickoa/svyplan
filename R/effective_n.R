@@ -1,79 +1,76 @@
 #' Effective sample size
 #'
-#' Convert a planned sample size into the simple-random-sample size that would
-#' give the same precision,
-#' `n * resp_rate * eligibility_rate * eligible_per_unit / deff`. This is
-#' the mirror of [design_effect()] and takes the same arguments.
+#' Computes the size of a simple random sample with the same precision as a
+#' planned design, `n * resp_rate * eligibility_rate * eligible_per_unit /
+#' deff`. It takes the arguments of [design_effect()].
 #'
-#' @param x A `svyplan_deff` from [design_effect()], a [n_cluster()] or
-#'   [prec_cluster()] allocation, a [varcomp()] estimate, an [n_alloc()] or
-#'   [prec_alloc()] allocation, or `NULL` (default) to build the design effect
-#'   from the component arguments. A [n_prop()] or [n_mean()] result is not one
-#'   of these, since its design effect is the `deff` you supplied rather than
-#'   something to be derived, so pass `n = x$n` with the `deff`,
-#'   `resp_rate`, `eligibility_rate` and `eligible_per_unit` stored in
-#'   `x$params`.
-#' @param ... Additional arguments passed to methods. Unused arguments are
-#'   rejected.
+#' @param x A `svyplan_deff` from [design_effect()], an [n_cluster()] or
+#'   [prec_cluster()] result, a [varcomp()] estimate, an [n_alloc()] or
+#'   [prec_alloc()] result, or `NULL` (default) to build the design effect
+#'   from the component arguments. An [n_prop()] or [n_mean()] result is an
+#'   error, because its design effect is an input. For such a result, give
+#'   `n = x$n` with the `deff`, `resp_rate`, `eligibility_rate` and
+#'   `eligible_per_unit` of `x$params`.
+#' @param ... Arguments passed to methods. An unused argument is an error.
 #'
-#' @return A numeric scalar: the effective sample size,
-#'   `n * resp_rate * eligibility_rate * eligible_per_unit / deff`. It is not
-#'   rounded, and it can exceed `n` when the design effect is below 1 (a
-#'   stratification gain, for instance).
+#' @return A numeric scalar, the effective sample size
+#'   `n * resp_rate * eligibility_rate * eligible_per_unit / deff`. It is
+#'   not rounded, and it exceeds the net count
+#'   `n * resp_rate * eligibility_rate * eligible_per_unit` when the design
+#'   effect is below 1, as for a stratification gain.
 #'
 #' @details
-#' The design effect is built exactly as in [design_effect()], from
-#' whichever of the clustering, weighting, stratification, and auxiliary
-#' calibration components you supply. `n` is the gross planned sample size. It is taken from the
-#' arguments when it can be (the length of `weights`, the total of
-#' `strata$n`, or the total of the plan you pass as `x`), and must be given
-#' explicitly otherwise.
+#' The design effect is built as in [design_effect()], from the clustering,
+#' weighting, stratification and calibration components given. `n` is the
+#' gross size, in issued units. It is read from the length of `weights`,
+#' the total of `strata$n` or the total of the plan given as `x`, and must
+#' be given otherwise.
 #'
-#' Sizes are counted as units **issued**, so nonresponse and units out of
-#' scope have to be taken off before the design effect is applied. A design
-#' that issues `n` and analyzes `n * resp_rate * eligibility_rate` of them,
-#' times `eligible_per_unit` when a unit holds several eligible members,
-#' carries the information of that count divided by `deff` in simple random
-#' draws. This is the identity the allocation and precision
-#' functions plan on, and the one reported in the `n_eff` column of an
-#' [n_alloc()] table. Passing a plan as `x` picks up the response and
-#' eligibility rates it was built with, so `effective_n(plan)` and that
-#' column agree. Supply `resp_rate` yourself when you pass a bare `n` that
-#' has not already been netted down.
+#' Response and eligibility reduce `n` before the design effect applies. A
+#' design that issues `n` units and analyzes
+#' `n * resp_rate * eligibility_rate * eligible_per_unit` of them has the
+#' precision of that count divided by `deff` in simple random sampling. The
+#' allocation and precision functions plan on this identity. The `n_eff`
+#' column of an [n_alloc()] table applies it in each stratum, with the
+#' design effect of that stratum. `effective_n()` of the allocation applies
+#' it to the whole sample, with the variance ratio of the allocation from
+#' [design_effect()], so it is not the sum of that column. A plan given as
+#' `x` supplies its response and eligibility rates. With a bare `n` that is
+#' not net of response, `resp_rate` must be given.
 #'
-#' A `take` passed as a component is read as the take that responds, so
-#' `resp_rate` nets `n` but not `take`. A cluster plan nets its own take
-#' instead. At `resp_rate = 0.8`, a [prec_cluster()] plan of 20 units per
-#' PSU reads a clustering factor of `1 + icc * 15`, from the 16 units
-#' expected to respond, whereas `take = 20` as a component reads
-#' `1 + icc * 19`. Pass `take = 16` to match the plan from components.
+#' A `take` given as a component is the take that responds, so `resp_rate`
+#' reduces `n` and not `take`. A cluster plan reduces its own take. At
+#' `resp_rate = 0.8`, a [prec_cluster()] plan of 20 units per PSU has the
+#' clustering factor `1 + icc * 15`, from the 16 units expected to respond,
+#' and `take = 20` as a component gives `1 + icc * 19`. `take = 16` gives
+#' the factor of the plan.
 #'
-#' The design effect it divides by is a without-FPC planning quantity, so
-#' for an [n_alloc()] result the effective size inherits that scale. It
-#' answers how many simple random draws carry the same information under
-#' the planning model, not how many the finite-population variance from
-#' [prec_alloc()] would imply once sampling fractions are material. For
-#' a joint design from [n_alloc_joint()], use [prec_alloc_joint()] for
-#' measure-specific precision.
+#' The design effect is a planning quantity without finite population
+#' correction, and for an [n_alloc()] result the effective size is on the
+#' same scale. It counts the simple random draws with the same precision
+#' under the planning model, not the count implied by the variance of
+#' [prec_alloc()] when the sampling fractions are large. For a joint design
+#' from [n_alloc_joint()], [prec_alloc_joint()] gives the precision of each
+#' measure.
 #'
-#' `effective_n()` is a planning tool. To compute the effective sample size
-#' realized by collected data, use `survey::svymean(..., deff = TRUE)` with
-#' the actual weights, strata, and clusters.
+#' `effective_n()` is a planning tool. For collected data,
+#' `survey::svymean(..., deff = TRUE)` computes the design effect from the
+#' weights, strata and clusters.
 #'
 #' @family design input functions
-#' @seealso [design_effect()] for the design effect itself.
+#' @seealso [design_effect()] for the design effect and its components.
 #'
 #' @examples
-#' # From a design effect you already built
-#' effective_n(design_effect(icc = 0.05, take = 25), n = 1200)
-#'
-#' # Straight from the components
+#' # 1200 households in clusters of 25, homogeneity 0.05
 #' effective_n(n = 1200, icc = 0.05, take = 25)
 #'
-#' # Include the anticipated calibration gain once
+#' # The same design with an expected calibration gain
 #' effective_n(n = 1200, icc = 0.05, take = 25, aux_r2 = 0.25)
 #'
-#' # From planned weights, where n is the number of units
+#' # From a design effect already built
+#' effective_n(design_effect(icc = 0.05, take = 25), n = 1200)
+#'
+#' # From planned weights, where n is the number of weights
 #' effective_n(weights = rep(c(1, 4), c(300, 100)))
 #'
 #' # From a planned allocation
@@ -94,37 +91,38 @@ effective_n <- function(x = NULL, ...) {
   UseMethod("effective_n")
 }
 
-#' @describeIn effective_n Build the design effect from planning components.
+#' @describeIn effective_n Builds the design effect from planning
+#'   components.
 #'
-#' @param n Gross planned sample size, counted as units issued. Required
-#'   unless it can be derived from `weights`, `strata$n`, or `x`.
-#' @param deff Design effect to apply directly, instead of building one
-#'   from components. A published DEFT is squared first. See [varcomp()]
-#'   for that and for removing the published survey's weighting loss.
+#' @param n Gross planned sample size, in issued units. Required unless it
+#'   is read from `weights`, `strata$n` or `x`.
+#' @param deff Design effect applied directly, instead of one built from
+#'   components. A published DEFT is squared first. [varcomp()] converts a
+#'   published DEFT and removes the weighting loss of the published survey.
 #' @param resp_rate Expected response rate among eligible units, in (0, 1\].
-#'   Default 1. It nets `n` down to the units the design expects to analyze
-#'   before the design effect is applied. When `x` is a plan, its own rate is
-#'   used unless you override it here. An override re-evaluates the plan at
-#'   that rate, so the take that responds and with it the clustering factor
-#'   follow. On an allocation or a cluster plan it is the ultimate-unit rate,
-#'   one value or one per stratum, and PSU and SSU response stay the plan's.
-#'   See the nonresponse section of [svyplan-package] for what the rate
-#'   counts.
-#' @param eligibility_rate Share of issued units in scope, in (0, 1\].
-#'   Default 1. It nets `n` down with `resp_rate`. When `x` is a plan, its
-#'   own value is used unless you override it here. An override re-evaluates
-#'   the plan, so on an allocation the population weights and the population
-#'   variance follow it too.
-#' @param eligible_per_unit Expected eligible units per issued unit (> 0),
-#'   default 1, for the default, `svyplan_deff` and `svyplan_varcomp`
-#'   methods. It may exceed 1, as adults per household. A plan passed as `x`
-#'   carries its own.
+#'   Default 1. It reduces `n` to the units expected to be analyzed before
+#'   the design effect applies. With a plan as `x`, the rate of the plan
+#'   applies unless `resp_rate` is given. A given rate recomputes the plan
+#'   at that rate, including the take that responds and the clustering
+#'   factor. On an allocation or a cluster plan, it is the rate of the
+#'   ultimate units, one value or one per stratum, and the PSU and SSU rates
+#'   of the plan are kept. See the nonresponse section of [svyplan-package]
+#'   for what the rate counts.
+#' @param eligibility_rate Proportion of issued units in scope, in
+#'   (0, 1\]. Default 1. It reduces `n` with `resp_rate`. With a plan as
+#'   `x`, the value of the plan applies unless `eligibility_rate` is given.
+#'   A given value recomputes the plan, and on an allocation the population
+#'   weights and the population variance with it.
+#' @param eligible_per_unit Average number of eligible units per issued
+#'   unit, a positive number, default 1, for the default, `svyplan_deff` and
+#'   `svyplan_varcomp` methods. It can exceed 1, as adults per household. A
+#'   plan given as `x` uses its own value.
 #' @param continuous For an [n_cluster()] result, `TRUE` reads the continuous
 #'   optimum, its total and design effect. The default `FALSE` reads the
 #'   field design.
 #' @param icc,take,var_ratio,weights,strata,aux_r2 Design components, with
-#'   the same meaning as in [design_effect()]. `aux_r2` is refused beside
-#'   `deff`, which already carries any calibration gain.
+#'   the same meaning as in [design_effect()]. `aux_r2` must not be given
+#'   with `deff`, which already includes any calibration gain.
 #'
 #' @export
 effective_n.default <- function(
@@ -183,7 +181,7 @@ effective_n.default <- function(
   )
 }
 
-#' @describeIn effective_n Apply a design effect already built by
+#' @describeIn effective_n Applies a design effect built by
 #'   [design_effect()].
 #' @export
 effective_n.svyplan_deff <- function(
@@ -204,10 +202,10 @@ effective_n.svyplan_deff <- function(
   )
 }
 
-#' @describeIn effective_n Use the total sample size and design features of
-#'   a [n_cluster()] or [prec_cluster()] allocation. The total is netted by
-#'   every stage's response rate and by `eligible_per_unit`, so the result
-#'   counts eligible respondents, as the `cv` does.
+#' @describeIn effective_n Uses the total and the design of an
+#'   [n_cluster()] or [prec_cluster()] result. The response rate of every
+#'   stage and `eligible_per_unit` reduce the total, so the result counts
+#'   eligible respondents, as `cv` does.
 #' @export
 effective_n.svyplan_cluster <- function(
   x,
@@ -237,14 +235,13 @@ effective_n.svyplan_cluster <- function(
   )
 }
 
-#' @describeIn effective_n Use the total and design features of a
+#' @describeIn effective_n Uses the total and the design of a
 #'   [prec_cluster()] result, or the stratum counts of a [prec_alloc()]
-#'   result as for an allocation. `prec_alloc(x, n = x$detail$n_int)`
-#'   gives the whole stratum counts. On a cluster frame it keeps the
-#'   plan's continuous takes, and the field design also passes the whole
-#'   takes, as in `take_2 = x$detail$take_2_int`. Other `svyplan_prec`
-#'   types carry the `deff` you supplied rather than one to be derived, and
-#'   are rejected.
+#'   result as for an allocation. `prec_alloc(x, n = x$detail$n_int)` gives
+#'   the whole stratum counts. On a cluster frame it keeps the continuous
+#'   takes of the plan, and the field design also requires the whole takes,
+#'   as in `take_2 = x$detail$take_2_int`. The other `svyplan_prec` types
+#'   store the `deff` given as input, and are an error.
 #' @export
 effective_n.svyplan_prec <- function(
   x,
@@ -278,8 +275,8 @@ effective_n.svyplan_prec <- function(
   )
 }
 
-#' @describeIn effective_n Use the design features of a [varcomp()]
-#'   estimate. `n` and the stage takes are your design choice.
+#' @describeIn effective_n Uses the design of a [varcomp()] estimate. `n`
+#'   and the stage takes are design choices and are required.
 #' @export
 effective_n.svyplan_varcomp <- function(
   x,
@@ -310,18 +307,18 @@ effective_n.svyplan_varcomp <- function(
   )
 }
 
-#' @describeIn effective_n Use the total and design features of an
-#'   [n_alloc()] allocation, dividing by the allocation's own variance
-#'   ratio. The frame needs `mean` alongside `N` and `sd`, since without
-#'   the stratum means the population variance that ratio divides by is
-#'   not identified. Each stratum's response, eligibility and PSU response
-#'   rates, from the arguments or the frame, net its own count down, so the
-#'   result is the population variance over the plan's variance without
-#'   FPC. It reads the whole stratum counts and, on a cluster frame, the
+#' @describeIn effective_n Uses the total and the design of an [n_alloc()]
+#'   result, and divides by the variance ratio of the allocation. The frame
+#'   requires `mean` with `N` and `sd`, because without the stratum means
+#'   the population variance of that ratio is not identified. The response,
+#'   eligibility and PSU response rates of each stratum, from the arguments
+#'   or the frame, reduce the count of that stratum, so the result is the
+#'   population variance over the variance of the plan without finite
+#'   population correction. It reads the whole stratum counts and, on a cluster frame, the
 #'   whole takes, as `print()` does, and the continuous allocation with
 #'   `continuous = TRUE`. A scalar `n` rescales
 #'   the continuous allocation and keeps its stratum shares. An allocation
-#'   from stratum sizes alone reads its whole counts throughout.
+#'   from stratum sizes alone reads its whole counts in every case.
 #' @export
 effective_n.svyplan_alloc <- function(
   x,
@@ -339,8 +336,8 @@ effective_n.svyplan_alloc <- function(
   .effective_n_alloc(x, n, resp_rate, eligibility_rate, weights, aux_r2)
 }
 
-#' @describeIn effective_n Single-indicator sizing results carry the `deff`
-#'   supplied at creation rather than deriving one, and are rejected.
+#' @describeIn effective_n A sizing result stores the `deff` given as
+#'   input and is an error.
 #' @export
 effective_n.svyplan_n <- function(
   x,

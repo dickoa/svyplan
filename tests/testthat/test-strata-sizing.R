@@ -253,7 +253,7 @@ test_that("boundaries inside one partition give one objective value", {
 
 ## LH stops on the partition, not on numeric drift inside one.
 
-test_that("the search stops on its own rather than spending the whole budget", {
+test_that("the search stops before spending the whole budget", {
   set.seed(3)
   x <- rlnorm(2000, 6, 1)
 

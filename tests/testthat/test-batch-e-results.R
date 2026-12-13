@@ -201,7 +201,7 @@ test_that("prec_cluster() of a fit at an explicit n is not called the continuous
   expect_true(prec_cluster(fit)$params$continuous_optimum)
 })
 
-test_that("stage labels read as words and population sizes carry stage names", {
+test_that("stage labels read as words and population sizes have stage names", {
   fit <- n_cluster(
     c(ea = 500, hh = 50),
     icc = 0.05,
@@ -342,7 +342,7 @@ test_that("the summary of a register precision assessment prints", {
       targets = data.frame(name = "a", cv = 0.2),
       psu = psu
     ),
-    class = "svyplan_single_draw"
+    class = "svyplan_warning_lonely_psu"
   )
   out <- expect_no_error(capture.output(print(summary(prec_alloc_joint(fit)))))
   expect_true(any(grepl(
@@ -351,7 +351,7 @@ test_that("the summary of a register precision assessment prints", {
   )))
 })
 
-test_that("the precision functions and confint() refuse an allocation", {
+test_that("an allocation is an error in the precision functions and confint()", {
   frame <- data.frame(
     stratum = c("A", "B"),
     N = c(6000, 9000),
@@ -421,7 +421,7 @@ test_that("effective_n() takes aux_r2 wherever it builds a design effect", {
   )
 })
 
-test_that("a domain summary flags the field binding beside the field precision", {
+test_that("a domain summary flags the field binding with the field precision", {
   tab <- data.frame(
     region = rep(c("N", "S"), each = 2),
     name = rep(c("a", "b"), 2),

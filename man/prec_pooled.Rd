@@ -4,7 +4,7 @@
 \alias{prec_pooled}
 \alias{prec_pooled.default}
 \alias{prec_pooled.svyplan_n}
-\title{Precision of the average of several occasions of a repeated survey}
+\title{Precision of the average of several occasions}
 \usage{
 prec_pooled(var = NULL, ...)
 
@@ -37,314 +37,317 @@ prec_pooled(var = NULL, ...)
 \method{prec_pooled}{svyplan_n}(var, ...)
 }
 \arguments{
-\item{var}{For the default method: the population variance \eqn{S^2} on
-one occasion, taken to be the same on each. Supply this, \code{p} or \code{r}.
-For \code{svyplan_n} objects: a sample size result from \code{\link[=n_pooled]{n_pooled()}}.}
+\item{var}{For the default method, the population variance \eqn{S^2} on
+one occasion, the same on every occasion. Give exactly one of \code{var},
+\code{sd}, \code{p} and \code{r}. For a \code{svyplan_n} object, a size result from
+\code{\link[=n_pooled]{n_pooled()}}, whose inputs are reused.}
 
-\item{...}{Additional arguments passed to methods. Unused arguments are rejected.}
+\item{...}{For a \code{svyplan_n} object, arguments of the default method that
+replace the stored values. An unused argument is an error.}
 
-\item{n}{Sample size per occasion, gross units drawn.}
+\item{n}{Size per occasion, the units issued on each occasion.}
 
-\item{occasions}{Number of occasions entering the average, at least 2.}
+\item{occasions}{Number of occasions in the average, at least 2.}
 
 \item{sd}{Population standard deviation on one occasion, an alternative
-spelling of \code{var}. Supply exactly one of \code{var} or \code{sd}.}
+to \code{var}.}
 
-\item{p}{The proportion being averaged, as an alternative to \code{var}. The
-occasion variance is then \eqn{Np(1-p)/(N-1)}, the same finite
-population variance \code{\link[=prec_prop]{prec_prop()}} uses, and \code{mu} is determined and must
-not be supplied.}
+\item{p}{The proportion being averaged, an alternative to \code{var}. The
+variance on one occasion is then
+\eqn{N_{elig} p(1-p)/(N_{elig}-1)}{N_elig p(1-p)/(N_elig-1)}, with
+\eqn{N_{elig}}{N_elig} the eligible population defined in Details, as in \code{\link[=prec_prop]{prec_prop()}}. \code{mu} is
+then \code{p} and must not be supplied.}
 
 \item{r}{The ratio of totals being averaged, \code{mean(y) / mean(x)} as in
-\code{\link[=n_ratio]{n_ratio()}}, taken to be the same on each occasion, as an alternative
-to \code{var} and \code{p}. \code{mu} is then \code{r} and must not be supplied. See the
-section on a ratio of totals.}
+\code{\link[=n_ratio]{n_ratio()}}, the same on every occasion, an alternative to \code{var} and
+\code{p}. \code{mu} is then \code{r} and must not be supplied. See the section on a
+ratio of totals.}
 
-\item{cv_num}{Coefficient of variation of the ratio's numerator
-variable. Used with \code{r} only.}
+\item{cv_num}{Coefficient of variation of the numerator variable of the
+ratio. Used with \code{r} only.}
 
-\item{cv_den}{Coefficient of variation of the ratio's denominator
-variable. Used with \code{r} only.}
+\item{cv_den}{Coefficient of variation of the denominator variable of the
+ratio. Used with \code{r} only.}
 
-\item{component_cor}{Correlation between the ratio's numerator and
-denominator on one unit, in \eqn{[-1, 1]}. Used with \code{r} only. It is
-not \code{overlap_cor}, which correlates the occasions.}
+\item{component_cor}{Correlation between the numerator and the
+denominator of the ratio on one unit, in \eqn{[-1, 1]}. Used with \code{r}
+only. It is not \code{overlap_cor}, which correlates the occasions.}
 
-\item{mu}{The level being averaged, on the \code{var} scale. Required only for
-the relative measures: \code{cv} and \code{rmoe} are defined against it and are
-\code{NA} without it. Determined by \code{p} on the proportion scale.}
+\item{mu}{The level being averaged, on the scale of \code{var}. Required only
+for \code{cv} and \code{rmoe}, which are \code{NA} without it.}
 
 \item{alpha}{Significance level, default 0.05.}
 
-\item{N}{Population size. \code{Inf} (default) means no finite population
-correction.}
+\item{N}{Population size, in sampled units. \code{Inf} (default) applies no
+finite population correction.}
 
-\item{deff}{Design effect multiplier (> 0), applied to the variance of
-the pooled estimate rather than to any one occasion. See Details.}
+\item{deff}{Design effect of the pooled estimate, a positive number. It
+multiplies the variance of the average, not the variance of one
+occasion.}
 
-\item{resp_rate}{Expected response rate among eligible units, in (0, 1].
-Default 1 (no adjustment). It applies to every occasion and with
-\code{eligibility_rate} nets each size down to
-\code{n * resp_rate * eligibility_rate} before the covariance is formed. It is a
-single round's response, not attrition across a panel. See the nonresponse
-section of \link{svyplan-package} for what the rate counts.}
+\item{resp_rate}{Expected response rate among eligible units, in (0, 1],
+the same on every occasion. Default 1. It is the response of one
+occasion, not the attrition of a panel. See the nonresponse section of
+\link{svyplan-package}.}
 
-\item{eligibility_rate}{Share of issued units in scope, in (0, 1].
-Default 1. It applies to every occasion, and with a finite \code{N} the
-population in scope is \code{N * eligibility_rate}. See the nonresponse
-section of \link{svyplan-package}.}
+\item{eligibility_rate}{Proportion of issued units in scope, such as
+dwellings found occupied, in (0, 1], the same on every occasion.
+Default 1. See the nonresponse section of \link{svyplan-package}.}
 
-\item{eligible_per_unit}{Eligible units per sampled unit, a positive
-number, default 1, such as women aged 15 to 49 per household, and it can
-exceed 1. It applies to every occasion. \code{n} and \code{N} stay in sampled
-units, while the precision is computed on the eligible respondents out
-of \code{N * eligibility_rate * eligible_per_unit} eligible units. Above 1,
-\code{deff} must carry the correlation among the eligible units of one
-sampled unit. See the section on eligible units in \code{\link[=n_prop]{n_prop()}}.}
+\item{eligible_per_unit}{Average number of eligible units per sampled
+unit, such as women aged 15 to 49 per household, a positive number that
+can exceed 1, the same on every occasion. Default 1. \code{n} and \code{N} stay
+in sampled units. Above 1, \code{deff} must include the correlation among
+the eligible units of one sampled unit. See the section on eligible
+units in \code{\link[=n_prop]{n_prop()}}.}
 
-\item{overlap}{Fraction of one occasion's \strong{responding} sample carried
-into a later one, in \eqn{[0, 1]}. One number, meaning the same overlap at
-every lag, or one per lag, so \code{overlap[1]} is the consecutive-occasion
-figure. A \code{\link[=design_overlap]{design_overlap()}} result is accepted directly at
-\code{resp_rate = 1}. See Details on why not below it. \code{0} (default) makes
-the occasions independent, and the pooled variance is then a single
-occasion's divided by \code{occasions}.}
+\item{overlap}{Fraction of the responding sample of one occasion that
+responds again at a later occasion. Accepted forms:
+\itemize{
+\item a number in \eqn{[0, 1]}, the same overlap at every lag;
+\item one number per lag, \code{occasions - 1} numbers, so \code{overlap[1]} is the
+overlap of consecutive occasions;
+\item a \code{\link[=design_overlap]{design_overlap()}} result. The result for a rotation is an issued
+overlap and requires \code{resp_rate = 1}. The result for a rotating
+\code{\link[=n_panel]{n_panel()}} plan is an overlap between respondents and is accepted at
+any \code{resp_rate}. See the section on issued and responding overlap.
+}
+
+\code{0} (default) makes the occasions independent, and the pooled variance
+is then the variance of one occasion divided by \code{occasions}.}
 
 \item{overlap_cor}{Correlation between two occasions among the units they
-share, in \eqn{[0, 1]}. One number for every lag, or one per lag. Default
-0, which makes overlap irrelevant, since it is the product
-\code{overlap * overlap_cor} that moves the variance. Supply this or
-\code{cor_decay}, not both. For a ratio it is the correlation of the ratio's
-linearized variable.}
+share, in \eqn{[0, 1]}, one number for every lag or one per lag.
+Default 0, with which \code{overlap} does not change the variance under
+\code{overlap_draw = "fixed"}. Give
+\code{overlap_cor} or \code{cor_decay}, not both. For a ratio, it is the
+correlation of the linearized variable.}
 
-\item{cor_decay}{Correlation at lag \eqn{m} taken as
-\eqn{\rho^m}{rho^m}, an alternative to stating \code{overlap_cor} lag by
-lag. It is the shape most panels have, a correlation falling away with
-distance, and a single number is rarely the right one over a long
-horizon.}
+\item{cor_decay}{Correlation at lag \eqn{m} taken as \eqn{\rho^m}{rho^m},
+a correlation that decreases with the lag, an alternative to
+\code{overlap_cor}.}
 
-\item{overlap_draw}{How the shared units are drawn, \code{"fixed"} (default)
-for a fixed count drawn with the rest of each occasion's sample, or
-\code{"independent"} for a retained panel topped up on each occasion by a
-fresh sample drawn independently of it from the whole frame. The
-second is defined for two occasions, or for more when no lag overlaps.
-See Details.}
+\item{overlap_draw}{How the shared units are drawn.
+\itemize{
+\item \code{"fixed"} (default), a fixed count drawn with the rest of the sample
+of each occasion, as in a rotating panel.
+\item \code{"independent"}, a retained panel completed on each occasion by a
+fresh sample drawn independently from the whole frame. With a
+positive overlap at some lag, it requires \code{occasions = 2}.
+}
 
-\item{df}{Degrees of freedom of the variance estimator the planned design
-will have, typically sampled PSUs minus strata, and available from
-\code{\link[=design_df]{design_df()}}. It switches the interval quantile from normal to t.
-\code{NULL} (default) applies no adjustment.}
+See the section on drawing the shared units.}
+
+\item{df}{Degrees of freedom of the variance estimator of the planned
+design, typically sampled PSUs minus strata, as \code{\link[=design_df]{design_df()}} returns
+them for a plan. A finite \code{df} replaces the normal quantile by the t
+quantile. \code{NULL} (default) treats the variance as known.}
 
 \item{plan}{Optional \code{\link[=svyplan]{svyplan()}} object providing design defaults.}
 }
 \value{
 A \code{svyplan_prec} object with \code{type = "pooled"}:
 \describe{
-\item{\code{se}}{Standard error of the pooled estimate, computed on the net
-sizes \code{n * resp_rate * eligibility_rate}.}
-\item{\code{moe}}{Margin of error, \code{q * se}, with \code{q} defined in Details.}
+\item{\code{se}}{Standard error of the pooled estimate.}
+\item{\code{moe}}{Margin of error, \code{q * se}, with \code{q} the normal quantile
+\code{qnorm(1 - alpha / 2)}, or the t quantile \code{qt(1 - alpha / 2, df)}
+with \code{df}.}
 \item{\code{cv}}{Standard error relative to the level, \code{se / abs(mu)}. \code{NA}
-when \code{mu} is neither supplied nor determined by \code{p}, or is zero.}
+when the level is unknown or zero.}
 \item{\code{rmoe}}{Margin of error relative to the level, \code{moe / abs(mu)},
-\code{NA} exactly when \code{cv} is.}
-\item{\code{params}}{The validated inputs. Dispersion is always stored as
-\code{var}, and \code{overlap} and \code{overlap_cor} as resolved vectors of one
-entry per lag, whatever form they were supplied in, alongside the
-\code{overlap_basis} they were resolved under and, when \code{overlap} was a
-\code{\link[=design_overlap]{design_overlap()}} object, that object as \code{overlap_rotation}. A
-ratio keeps \code{r}, its
-three moments and its \code{unit_relvar}, \code{var} then being the variance of
-its linearized variable.}
+\code{NA} when \code{cv} is.}
+\item{\code{params}}{The validated inputs. The dispersion is stored as
+\code{var}. \code{overlap} and \code{overlap_cor} have one entry per lag in any
+input form, with the \code{overlap_basis} they were resolved under. A
+\code{\link[=design_overlap]{design_overlap()}} input is kept as \code{overlap_rotation}. For a ratio,
+\code{params} keeps \code{r}, its three moments and its \code{unit_relvar}, and
+\code{var} is the variance of the linearized variable.}
 }
 
-Nothing here is rounded, so passing a continuous \code{n} back from
-\code{\link[=n_pooled]{n_pooled()}} reproduces its \code{se}, \code{moe}, \code{cv} and \code{rmoe} exactly.
-The print shows \code{n} per occasion as evaluated, and for a fit it says
-that \code{n} is the continuous optimum. For a fit \code{res}, the whole sample
-to field on each occasion is \code{ceiling(res$n)}, and \code{prec_pooled(res, n = ceiling(res$n))}
-gives its precision.
+No value is rounded, so the continuous \code{n} of an \code{\link[=n_pooled]{n_pooled()}} result
+reproduces its \code{se}, \code{moe}, \code{cv} and \code{rmoe}. For a result \code{res} of
+\code{\link[=n_pooled]{n_pooled()}}, \code{prec_pooled(res, n = ceiling(res$n))} gives the precision
+of the whole size to issue.
 }
 \description{
-Compute the sampling error (SE, margin of error, CV) for the average of
-several occasions of a repeated survey, the equal-weight mean of the
-occasion estimates, given the size of each occasion and how far
-consecutive occasions overlap. An annual average from quarterly rounds is
-the ordinary case, and that average is what "pooled" names here. This is
-the inverse of \code{\link[=n_pooled]{n_pooled()}}.
+Computes the standard error, margin of error and coefficient of
+variation of the equal-weight average of several occasions of a repeated
+survey, such as an annual average of quarterly rounds, given the size of
+each occasion and the overlap between occasions. \code{\link[=n_pooled]{n_pooled()}} computes
+the size per occasion for a target.
 }
 \details{
-Here \code{q} is \code{qnorm(1 - alpha / 2)} by default and
-\code{qt(1 - alpha / 2, df)} when \code{df} is supplied.
-
 The estimand is the equal-weight mean of the occasion estimates,
-\eqn{\bar y = T^{-1}\sum_t \bar y_t}{ybar = (1/T) sum_t ybar_t}. Three
-things share that name and this is none of the other two. It is not a
-pooled variance, and it is not the pooling of the rotating cohorts that
-make up one occasion, which \code{\link[=n_panel]{n_panel()}} describes.
+\eqn{\bar y = T^{-1}\sum_t \bar y_t}{ybar = (1/T) sum_t ybar_t}. It is
+neither a pooled variance nor the combination of the rotation groups of
+one occasion, which \code{\link[=n_panel]{n_panel()}} describes.
 
-Writing \eqn{T} for \code{occasions}, \eqn{n} for the size net of response and
-eligibility, \eqn{N} for the population in scope, \code{N * eligibility_rate},
-\eqn{o_m} for the overlap at lag \eqn{m} and \eqn{\rho_m} for the
-correlation there, the occasions carry
+Let \eqn{T} be the number of occasions, \eqn{n_{net}}{n_net} the net
+size \code{n * resp_rate * eligibility_rate * eligible_per_unit},
+\eqn{N_{elig}}{N_elig} the eligible population
+\code{N * eligibility_rate * eligible_per_unit}, and \eqn{o_m} and
+\eqn{\rho_m} the overlap and the correlation at lag \eqn{m}. Under
+\code{overlap_draw = "fixed"}, the occasion means have
 
-\deqn{Var(\bar y_t) = \frac{S^2}{n}\Big(1 - \frac{n}{N}\Big), \qquad
-      Cov(\bar y_t, \bar y_s) = \rho_m S^2
-      \Big(\frac{o_m}{n} - \frac{1}{N}\Big),}{Var(ybar_t) = S^2/n (1 - n/N),   Cov(ybar_t, ybar_s) = rho_m S^2 (o_m/n - 1/N),}
+\deqn{Var(\bar y_t) = \frac{S^2}{n_{net}}\Big(1 - \frac{n_{net}}{N_{elig}}\Big),}{Var(ybar_t) = S^2/n_net (1 - n_net/N_elig),}
+\deqn{Cov_m = \rho_m S^2\Big(\frac{o_m}{n_{net}} - \frac{c_m}{N_{elig}}\Big),}{Cov_m = rho_m S^2 (o_m/n_net - c_m/N_elig),}
 
-the same kernel \code{\link[=prec_change]{prec_change()}} takes a difference on, and the average of
-them has
+the covariance that \code{\link[=prec_change]{prec_change()}} uses for a difference, with
+\eqn{c_m} defined in the section on a rotation and a numeric overlap. Their
+average has the variance
 
-\deqn{V = \frac{1}{T^2}\Big[\,T\,Var(\bar y_t)
-      + 2\sum_{m=1}^{T-1}(T-m)\,Cov_m\Big].}{V = (1/T^2) [ T Var(ybar_t) + 2 sum_m (T - m) Cov_m ].}
+\deqn{V = \frac{deff}{T^2}\Big[\,T\,Var(\bar y_t)
+      + 2\sum_{m=1}^{T-1}(T-m)\,Cov_m\Big].}{V = (deff/T^2) [ T Var(ybar_t) + 2 sum_m (T - m) Cov_m ].}
 
-Two boundaries fix the whole. A fresh sample each occasion pools to
-\eqn{Var(\bar y_t)/T}{Var(ybar_t)/T}, independent averaging, and a full
-panel measured with correlation 1 pools to
-\eqn{Var(\bar y_t)}{Var(ybar_t)}, the same units every time and averaging
-buys nothing.
+\code{deff} is therefore the design effect of the pooled estimate, which in
+general differs from the design effect of one occasion. Two cases bound
+\eqn{V}. Fresh samples on every occasion give
+\eqn{Var(\bar y_t)/T}{Var(ybar_t)/T}. A full panel with correlation 1
+gives \eqn{Var(\bar y_t)}{Var(ybar_t)}, since the same units are
+measured on every occasion.
+\subsection{A rotation and a numeric overlap}{
 
-\code{deff} multiplies the assembled variance. It is the design effect of the
-pooled estimate, which is not in general any one occasion's.
-\subsection{A rotation against a bare overlap}{
+A lag at which the occasions share no unit enters according to the type
+of \code{overlap}, not its values.
+\itemize{
+\item With a numeric \code{overlap}, \eqn{c_m = 1} when \eqn{o_m > 0} and
+\eqn{c_m = 0} otherwise. A lag of zero overlap has zero covariance,
+population term included, as for independent samples. \code{\link[=prec_change]{prec_change()}}
+applies the same rule at \code{overlap = 0}.
+\item With a \code{\link[=design_overlap]{design_overlap()}} result, the cohorts of the rotation are drawn
+without replacement from each other, and \eqn{c_m = 1} at every lag.
+Under \code{overlap_draw = "fixed"}, a lag that shares no unit keeps the
+population term
+\eqn{-\rho_m S^2/N}{-rho_m S^2/N} of two disjoint samples. This covers
+the gap of a rotation such as \code{"2-2-2"}, the lags past the life of a
+cohort, and a horizon too short for any lag to share a unit.
+}
 
-A lag that shares no unit enters according to the type of \code{overlap},
-never its values. A bare number describes overlap only, and a zero lag
-contributes exactly zero, population term included, as for independent
-draws. This is the rule \code{\link[=prec_change]{prec_change()}} applies at \code{overlap = 0}, and
-under it a fresh sample each occasion pools to
-\eqn{Var(\bar y_t)/T}{Var(ybar_t)/T}. A \code{\link[=design_overlap]{design_overlap()}} object
-describes a rotation, whose cohorts are drawn without replacement from
-each other. Under \code{overlap_draw = "fixed"} its lags that share no unit
-keep the population term \eqn{-\rho_m S^2/N}{-rho_m S^2/N} of two
-disjoint samples, whatever the horizon, which covers the gap of a
-rotation such as \code{"2-2-2"}, lags past a cohort's life, and a horizon so
-short that no lag shares a unit. No unit is then taken twice within the
-horizon.
-
-The two readings differ on a small frame. With \code{N = 8}, \code{n = 4}, three
-occasions and \code{overlap_cor = 1}, the object \code{design_overlap("2-2-2")}
-gives a pooled variance of 1/12, the value an enumeration of the rotation
-gives under this sampling and covariance model, while the bare
-\code{c(0.5, 0)} it resolves to gives 0.25. \code{as.numeric()} on the object
-discards the rotation, and the result is then the bare reading. The
-object is stored as \code{params$overlap_rotation} and passed back by
-\code{\link[=n_pooled]{n_pooled()}}, \code{\link[=prec_pooled]{prec_pooled()}} and \code{\link[=predict]{predict()}} unless \code{overlap} is
-replaced, in which case the replacement's type decides.
+The two readings differ on a small frame. With \code{var = 1}, \code{N = 8},
+\code{n = 4}, three occasions and \code{overlap_cor = 1}, \code{design_overlap("2-2-2")}
+gives a pooled variance of 1/72, the value of an exact enumeration of the
+rotation, and the numeric \code{c(0.5, 0)} it resolves to gives 1/24.
+\code{as.numeric()} on the result keeps only the numeric reading. The result
+is stored as \code{params$overlap_rotation}, and \code{\link[=n_pooled]{n_pooled()}}, \code{\link[=prec_pooled]{prec_pooled()}}
+and \code{\link[=predict]{predict()}} pass it back unless \code{overlap} is replaced. The type of
+the replacement then decides.
 }
 
 \subsection{A ratio of totals}{
 
-A ratio \eqn{R = \bar Y / \bar X}{R = Ybar / Xbar} enters through its
-linearized variable \eqn{z = (y - Rx)/\bar X}{z = (y - R x) / Xbar},
-whose variance is \eqn{R^2 L}, with \eqn{L} the unit relative variance
-\code{\link[=n_ratio]{n_ratio()}} reports. That variance takes the place of \code{var} here and is
-what \code{params$var} records, and \code{overlap_cor} and \code{cor_decay} describe the
-correlation of \eqn{z} between occasions. A ratio whose level moves
-between occasions is outside the model, as a moving mean is.
+A ratio enters through its linearized variable, as \link{overlap_model}
+describes, and \code{overlap_cor} and \code{cor_decay} give the correlation of that
+variable between occasions. A ratio whose level changes between occasions
+is outside the model, as is a mean whose level changes.
 
-What is sized is the equal-weight average of the occasion ratios. A ratio
-of the pooled totals, \eqn{\sum_t \hat Y_t / \sum_t \hat X_t}{sum_t Yhat_t / sum_t Xhat_t},
-is a different estimator even at one level. To first order its error is
-\eqn{\sum_t w_t(\hat R_t - R)}{sum_t w_t (Rhat_t - R)}, with
-\eqn{w_t} the occasion's share of the denominator total, so it has the
-variance computed here only when the denominator totals are equal across
-occasions. Otherwise its variance differs, and over independent
-occasions it is larger, equal weights being the ones that minimize it
-there. Over two independent occasions whose denominator totals stand 1
-to 3, it is 25 percent larger than the equal-weight average's. Sizing an annual rate defined on pooled
-totals with this function treats the denominator totals as equal, which
-is close for a stable population and is an approximation to state where
-it is not.
+The estimand is the equal-weight average of the occasion ratios. The
+ratio of the pooled totals,
+\eqn{\sum_t \hat Y_t / \sum_t \hat X_t}{sum_t Yhat_t / sum_t Xhat_t}, is
+a different estimator, even at a constant level. To first order its
+error is \eqn{\sum_t w_t(\hat R_t - R)}{sum_t w_t (Rhat_t - R)}, with
+\eqn{w_t} the share of occasion \eqn{t} in the denominator total. Its
+variance therefore equals the variance computed here only when the
+denominator totals are equal across occasions. Over independent
+occasions with unequal totals its variance is larger, because equal
+weights minimize it there. With two occasions whose denominator totals
+are in the ratio 1 to 3, it is 25 percent larger. Sizing an annual rate
+defined on pooled totals with these functions treats the denominator
+totals as equal, which is close for a stable population.
 }
 
-\subsection{Overlap works against a pooled estimate, when it works at all}{
+\subsection{Overlap and the sign of the covariance}{
 
-A covariance is subtracted in a difference and added in a sum, so
-whichever sign it carries, it moves a change and a pooled average in
-opposite directions. \strong{When the covariance is positive}, which is the
-ordinary case, overlap improves a change and inflates a pooled average,
-and planners routinely get that backwards.
+A covariance is subtracted in a change and added in a sum, so overlap
+moves the variance of a change and the variance of a pooled average in
+opposite directions. With a positive covariance, overlap reduces the
+variance of a change and increases the variance of a pooled average.
 
-The covariance is positive exactly when
-\eqn{o_m > n/N}{o_m > n/N}: shared units above what independent draws
-from the same finite population would already give the two occasions.
-Without a finite population correction any positive overlap qualifies,
-so the ordinary case is the only case there. With one, an overlap
-\emph{below} the sampling fraction means the occasions are negatively
-coordinated, sharing fewer units than chance, and \strong{the directions
-reverse}: at \code{N = 1000}, \code{n = 500}, \code{overlap = 0.25} and
-\code{overlap_cor = 0.8}, two occasions have a pooled variance of 0.030
-against 0.050 for independent ones, while the change variance rises from
-0.200 to 0.280. The kernel is a valid covariance throughout.
+With a positive correlation \eqn{\rho_m}, the covariance at lag
+\eqn{m} is positive when \eqn{o_m > n_{net}/N_{elig}}{o_m > n_net/N_elig},
+that is when the occasions share more units than independent samples
+from the same finite population would. Without
+a finite population correction, every positive overlap satisfies this
+condition. With one, an overlap below the sampling fraction gives a
+negative covariance, and both directions reverse. With \code{var = 100},
+\code{N = 1000}, \code{n = 500}, \code{overlap = 0.25} and \code{overlap_cor = 0.8}, two
+occasions have a pooled variance of 0.030 against 0.050 for independent
+samples, and the variance of the change rises from 0.200 to 0.280.
 
-The level at a single occasion is unaffected either way, being a function
-of that occasion's size alone, so it is a reference line rather than a
-third position. What trades off is the change against the pooled
-estimate. \code{\link[=prec_change]{prec_change()}} and this page size the two arms.
+Under \code{overlap_draw = "fixed"}, the variance of the level at one
+occasion depends only on the size of that occasion, so overlap does not
+change it. Under \code{"independent"}, the population term of an occasion
+depends on the overlap, as the section on drawing the shared units
+gives. The trade-off is between
+the change and the pooled estimate, which \code{\link[=n_change]{n_change()}} and \code{\link[=n_pooled]{n_pooled()}}
+size.
 }
 
-\subsection{Issued overlap and respondent overlap}{
+\subsection{Issued and responding overlap}{
 
-A bare number is the overlap between the \strong{responding} samples, as
-\link{overlap_model} defines it. \code{\link[=design_overlap]{design_overlap()}} reports the overlap
-between the \strong{issued} ones, and the two coincide only at full response,
-so its result is accepted here at \code{resp_rate = 1} and refused below it.
-
-\code{eligibility_rate} does not enter this check. Eligibility is a fixed
-attribute of a unit, so a unit out of scope at one occasion is out of
-scope at the others, and the share of the eligible sample carried over
-is the issued share whenever eligibility does not depend on the rotation
-group. A \code{\link[=design_overlap]{design_overlap()}} result is therefore accepted at
-\code{resp_rate = 1} whatever the eligibility rate.
+A numeric \code{overlap} is the overlap between the responding samples, as
+defined in \link{overlap_model}. For a rotation, \code{\link[=design_overlap]{design_overlap()}} reports
+the overlap between the issued samples. The two are equal only at full
+response, so that result requires \code{resp_rate = 1}. For a rotating
+\code{\link[=n_panel]{n_panel()}} plan, \code{\link[=design_overlap]{design_overlap()}} reports the overlap between
+respondents, which is accepted at any \code{resp_rate}. \code{eligibility_rate}
+does not enter this condition. Eligibility is a fixed attribute of a
+unit, so the retained share of the eligible sample equals the issued
+share when eligibility does not depend on the rotation group.
 }
 
-\subsection{When the inputs do not describe a covariance}{
+\subsection{Conditions on the inputs}{
 
-Each positive-overlap lag must also satisfy
-\code{(2 - overlap[lag]) * n * resp_rate <= N}: the two responding samples
-cannot require more distinct units than the frame contains. This bound
-applies even at zero outcome correlation, and not at all under
-\code{overlap_draw = "independent"}, where each part fits the frame on its
-own. A lag of a rotation object that shares no unit is checked too, its
-two disjoint samples needing \code{2 * n * resp_rate <= N}. These
-pairwise bounds and the covariance check below are necessary conditions,
-not a proof that an arbitrary overlap vector can be realized by a
-complete multi-occasion schedule.
+Each lag with a positive overlap must satisfy
+\eqn{(2 - o_m)\,n_{net} \le N_{elig}}{(2 - o_m) n_net <= N_elig}, so that the two responding
+samples fit in the frame. The condition applies even at zero
+correlation. It does not apply under \code{overlap_draw = "independent"},
+where each part of the sample fits the frame separately. A lag of a
+\code{\link[=design_overlap]{design_overlap()}} result that shares no unit requires
+\eqn{2\,n_{net} \le N_{elig}}{2 n_net <= N_elig}.
 
-A lag's covariance changes sign once its overlap falls below the sampling
-fraction \code{n / N}, and a covariance whose sign varies across lags need not
-be a valid covariance at all. This is checked on the assembled matrix,
-because a kernel that fails it can still return a positive pooled
-variance, and a design refused here is one whose stated overlap,
-correlation and sampling fraction cannot hold together. High sampling
-fractions are where it bites, from about \code{n / N = 0.6} upwards over a
-long horizon, and much of that region is also a rotation that would
-exhaust its own population, and the message says so when it does.
+The assembled covariance matrix of the occasions must also be positive
+semidefinite. The check is on the matrix, because an invalid matrix can
+still give a positive pooled variance. It fails for lag overlaps and
+correlations that no schedule realizes, such as an overlap of 0.9 at lag
+1 and 0 at lag 2 with \code{overlap_cor = 1} and \code{N = Inf}. A finite
+population can make the same profile valid. A
+sampling fraction above the overlap makes the covariance at that lag
+negative. A negative covariance is valid in itself, as in the example
+with \code{overlap = 0.25} above, but negative covariances at several lags
+can make the matrix invalid.
+
+When a rotation also draws more units than the population contains, the
+error message reports it. These pairwise bounds and the matrix check are
+necessary conditions. They do not prove that a complete schedule
+realizes an arbitrary vector of lag overlaps.
 }
 
-\subsection{How the shared units are drawn}{
+\subsection{Drawing the shared units}{
 
-The covariance and the two \code{overlap_draw} forms are those of
-\link{overlap_model}. With \eqn{w} the lag-1 overlap, an occasion's
-population term becomes \eqn{(w^2 + (1 - w)^2)/N} and the covariance's
-\eqn{w^2/N}, the factors \code{\link[=prec_change]{prec_change()}} gives at equal sizes. Beyond two
-occasions those terms depend on how each occasion's sample splits into
-independently drawn panels, which the lag overlaps do not determine, so
-\code{"independent"} is refused there unless no lag overlaps.
-
-The average moves more than the change. At equal variances, half the
-units retained and \code{overlap_cor = 0.8}, the variance of the two-occasion
-average under \code{"independent"} is 4.2\% higher than under \code{"fixed"} at a
-sampling fraction of 5\% and 9.0\% higher at 10\%.
+The covariance under each value of \code{overlap_draw} is the one of
+\link{overlap_model}. Under \code{"independent"}, with \eqn{w} the overlap at lag
+1, the population term of an occasion becomes
+\eqn{(w^2 + (1 - w)^2)/N_{elig}}{(w^2 + (1 - w)^2)/N_elig} and the
+population term of the covariance \eqn{w^2/N_{elig}}{w^2/N_elig}, the
+factors that \code{\link[=prec_change]{prec_change()}} uses at equal sizes. The
+pooled variance is then larger than under \code{"fixed"} by a term of order
+\eqn{S^2/N_{elig}}{S^2/N_elig}. The term does not depend on the sample
+size, so its share of the variance grows with the sampling fraction. Beyond two occasions,
+these terms depend on how the sample of each occasion splits into
+independently drawn panels, which the lag overlaps do not determine.
+\code{"independent"} therefore requires two occasions unless no lag overlaps.
 }
 }
 \examples{
 # Four independent quarterly rounds averaged into an annual figure
-prec_pooled(var = 100, n = 500, occasions = 4)
+res <- prec_pooled(var = 100, n = 500, occasions = 4)
+res
+res$moe
 
-# The same rounds from a rotating panel: overlap inflates the average
-prec_pooled(var = 100, n = 500, occasions = 4, overlap = 0.75,
-            cor_decay = 0.8)
+# The same rounds with three quarters of each sample retained
+prec_pooled(var = 100, n = 500, occasions = 4, cor_decay = 0.8)
+prec_pooled(var = 100, n = 500, occasions = 4, cor_decay = 0.8,
+            overlap = 0.75)
 
 # An annual average of a proportion measured monthly
 prec_pooled(p = 0.3, n = 1200, occasions = 12, overlap = 0.75,
@@ -354,24 +357,24 @@ prec_pooled(p = 0.3, n = 1200, occasions = 12, overlap = 0.75,
 prec_pooled(r = 0.0615, cv_num = 4.9, cv_den = 0.73, component_cor = 0.15,
             n = 16000, occasions = 4, overlap = 0.75, cor_decay = 0.8)
 
-# Overlap read off a rotation schedule, at full response
+# Overlap of a rotation, at full response
 prec_pooled(var = 100, n = 500, occasions = 8,
             overlap = design_overlap("4", max_lag = 7), cor_decay = 0.8)
 
 # A year of four quarters under a 2-2-2 rotation, below full response.
-# The issued overlap is refused here, so the respondent overlap is
-# stated, under response independent between occasions
+# A design_overlap() result requires full response, so the responding
+# overlap is given, under response independent between occasions.
 prec_pooled(p = 0.3, n = 1600, occasions = 4, resp_rate = 0.8,
             overlap = 0.8 * as.double(design_overlap("2-2-2"))[1:3],
             cor_decay = 0.8)
 
-# Round-trip from n_pooled
-res <- n_pooled(var = 100, moe = 1, occasions = 4, overlap = 0.5,
+# Round trip from n_pooled()
+fit <- n_pooled(var = 100, moe = 1, occasions = 4, overlap = 0.5,
                 cor_decay = 0.7)
-prec_pooled(res)
-prec_pooled(res, n = ceiling(res$n))
+prec_pooled(fit)
+prec_pooled(fit, n = ceiling(fit$n))
 
-# Two occasions on a small frame, a retained panel plus independent draws
+# Two occasions on a small frame, a retained panel and independent draws
 prec_pooled(var = 100, n = 40, occasions = 2, N = 400, overlap = 0.5,
             overlap_cor = 0.78, overlap_draw = "independent")
 
@@ -380,10 +383,10 @@ prec_pooled(var = 100, n = 40, occasions = 2, N = 400, overlap = 0.5,
 Kish, L. (1965). \emph{Survey Sampling}. Wiley. Chapter 12.
 }
 \seealso{
-\code{\link[=n_pooled]{n_pooled()}} for the inverse (compute n from a precision
-target), \code{\link[=prec_change]{prec_change()}} for the other arm of the trade-off,
-\code{\link[=design_overlap]{design_overlap()}} for the overlap a rotation schedule gives,
-\code{\link[=prec_mean]{prec_mean()}} and \code{\link[=prec_prop]{prec_prop()}} for a single occasion.
+\code{\link[=n_pooled]{n_pooled()}} for the size per occasion that reaches a target,
+\code{\link[=prec_change]{prec_change()}} for a change between occasions, \code{\link[=design_overlap]{design_overlap()}} for
+the overlap of a rotation, \code{\link[=prec_mean]{prec_mean()}} and \code{\link[=prec_prop]{prec_prop()}} for one
+occasion.
 
 Other repeated survey functions:
 \code{\link[=design_overlap]{design_overlap()}},

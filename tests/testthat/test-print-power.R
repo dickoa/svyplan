@@ -145,7 +145,7 @@ test_that("the yield is the fielded size times the rates", {
   )
 })
 
-test_that("power and effect say which one was solved", {
+test_that("power and effect report which one was solved", {
   fits <- pw_fits()
   for (nm in c("prop_n", "prop_ratio", "mean_overlap", "did_prop")) {
     x <- fits[[nm]]

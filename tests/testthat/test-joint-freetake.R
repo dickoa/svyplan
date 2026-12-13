@@ -70,13 +70,13 @@ test_that("a nonbinding budget buys only the required take outside the objective
     icc_1 = 0.05
   )
   objective <- data.frame(name = "y", domain = "region", level = "a")
-  fit <- n_alloc_joint(
+  fit <- .quiet_lonely_psu(n_alloc_joint(
     frame,
     measures,
     objective = objective,
     budget = 300,
     fpc = "none"
-  )
+  ))
   expect_equal(fit$detail$n_1, c(10, 1))
   expect_equal(fit$detail$take_2, c(10, 1))
   expect_identical(fit$optimization$classification, "optimal")
@@ -486,7 +486,7 @@ test_that("free-take 2-stage prints, summarizes, and exports design_df cleanly",
   expect_equal(nrow(df$strata), 2L)
 })
 
-test_that("free-take 2-stage rejects invalid inputs clearly", {
+test_that("invalid free-take 2-stage inputs are a clear error", {
   # 1-stage with take_2_min
   f1 <- data.frame(stratum = "A", N = 1000)
   m1 <- data.frame(stratum = "A", name = "y", mean = 50, sd = 10)
@@ -884,7 +884,7 @@ test_that("a free-take census design is reached under the unit correction", {
   expect_true(all(fit$constraints$.ratio <= 1 + 1e-6))
 })
 
-test_that("a free-take budget is refused only below the dual bound", {
+test_that("a free-take budget is an error only below the dual bound", {
   skip_on_cran()
   frame <- data.frame(
     stratum = c("A", "B"),
@@ -933,7 +933,7 @@ test_that("a free-take budget is refused only below the dual bound", {
     )
   }
   expect_error(run(low * 0.999), "costs at least")
-  expect_error(run(0.5 * (low + high)), class = "svyplan_plan_unknown")
+  expect_error(run(0.5 * (low + high)), class = "svyplan_error_search_limit")
   fit <- run(high * 1.002)
   expect_identical(fit$optimization$classification, "feasible")
   expect_lte(fit$params$achieved$cost, high * 1.002 * (1 + 1e-6))
@@ -1112,7 +1112,7 @@ register_bound_fixture <- function() {
 
 field_cols <- c("n_1", "take_2", "take_2_int", "n_int")
 
-test_that("take bounds give one fit as arguments or frame columns, and arguments win", {
+test_that("take bounds give one fit as arguments or frame columns, and arguments take precedence", {
   fx <- bound_fixture()
   fit <- function(frame, ...) {
     n_alloc_joint(frame, fx$measures, targets = fx$targets, ...)

@@ -15,7 +15,7 @@ takeall_fixture <- function(sd_a) {
   )
 }
 
-test_that("a take-all stratum leaves the budget allocation of the others exact", {
+test_that("with a take-all stratum, the budget allocation of the others is exact", {
   ## Oracle: 200 free units split as N_h S_h, 1:2, and the relvar
   ## sum_h N_h^2 S_h^2 (1 / n_h - 1 / N_h) / 2050^2.
   n_free <- 200 * c(1, 2) / 3
@@ -39,7 +39,7 @@ test_that("a take-all stratum leaves the budget allocation of the others exact",
   }
 })
 
-test_that("a take-all stratum leaves the cost-minimum allocation of the others exact", {
+test_that("with a take-all stratum, the cost-minimum allocation of the others is exact", {
   ## Oracle: minimizing n_B + n_C subject to
   ## sum_h N_h^2 S_h^2 / n_h - sum_h N_h S_h^2 <= V gives
   ## n_h = N_h S_h sum(N S) / (V + sum N S^2), with V = (0.05 * 2050)^2.
@@ -192,7 +192,7 @@ test_that("a PSU census keeps the within-PSU variance however small", {
   }
 })
 
-test_that("a census beside a low-variance stratum keeps the target's small variance", {
+test_that("a census with a low-variance stratum keeps the small variance of the target", {
   ## Oracle: the relvar of the sampled stratum,
   ## W_B^2 S_B^2 (1 / 10 - 1 / 100), set to 2.25e-17, so the CV is
   ## sqrt(2.25e-17). The census stratum contributes nothing.
@@ -214,7 +214,7 @@ test_that("a census beside a low-variance stratum keeps the target's small varia
   expect_equal(unname(assessed$cv) / sqrt(2.25e-17), 1, tolerance = 1e-9)
 })
 
-test_that("a census beside a low-variance stratum still spends the budget", {
+test_that("a census with a low-variance stratum still spends the budget", {
   ## Stratum A is fixed at its census, stratum B's relvar falls as n_B
   ## grows, and the budget of 110 buys n_B = 10 at unit cost.
   frame <- data.frame(stratum = c("A", "B"), N = 100)
@@ -238,7 +238,7 @@ test_that("a census beside a low-variance stratum still spends the budget", {
   }
 })
 
-test_that("the share a correction leaves is exact one unit short of a census", {
+test_that("the share after the correction is exact one unit short of a census", {
   ## Oracle: (P - n) / P is 1 / P exactly when n = P - 1, which 1 - n / P
   ## gives only to about 1e-7 relative at P = 1e9. The free-take between-PSU
   ## term reads this share at the PSU count itself.
@@ -336,7 +336,7 @@ test_that("a free-take assessment below a stratum's floor reads the design given
 ## the cheapest target design with most of the budget unspent. Both rules
 ## now refuse it, whether the stratum is fixed by take_all or by equal
 ## bounds. A component that moves keeps the fit working beside it.
-test_that("an objective no free stratum moves is refused", {
+test_that("an objective that no free stratum changes is an error", {
   fr <- data.frame(stratum = c("A", "B"), N = c(100, 1000))
   ms <- rbind(
     data.frame(stratum = c("A", "B"), name = "y1", sd = c(10, 0), mean = 100),

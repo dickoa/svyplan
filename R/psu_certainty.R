@@ -300,8 +300,8 @@
 
 #' Remainder PSUs whose inclusion probability reaches the cutoff under a draw
 #'
-#' The tolerance is samplyr's, so a plan svyplan returns is one samplyr can
-#' field without refusing it.
+#' The tolerance equals the one applied at selection, so a returned plan is
+#' not refused when drawn.
 #' @keywords internal
 #' @noRd
 .psu_crossing <- function(
@@ -556,13 +556,13 @@
   take
 }
 
-#' Variance groups of a one-PSU-per-zone design, fixed before selection
+#' Variance strata of a one-PSU-per-zone design, fixed before selection
 #'
-#' The groups depend on the design only, never on sample values (Valliant, Dever
+#' The variance strata depend on the design only, never on sample values (Valliant, Dever
 #' and Kreuter 2018, sec. 15.5.3).
 #' @keywords internal
 #' @noRd
-.psu_variance_groups <- function(zone, idx_of) {
+.psu_variance_strata <- function(zone, idx_of) {
   n_zone <- vapply(
     idx_of,
     function(i) {
@@ -585,7 +585,7 @@
     }
   } else if (length(lone) == 1L) {
     # The lone zone is the partner's first or last zone, and the partner's
-    # zones are grouped again, so no group exceeds three.
+    # zones are grouped again, so no variance stratum exceeds three zones.
     h <- lone
     after <- zoned[zoned > h]
     before <- zoned[zoned < h]
@@ -919,13 +919,13 @@
   many <- length(labels) > 1L
   warning(warningCondition(
     sprintf(
-      "%s %s %s a single PSU outside certainty, so no within-stratum variance can be estimated there. Set n_psu_per_zone = 2 to draw at least two, or collapse %s with a neighbor",
+      "%s %s %s a single PSU outside certainty, so no within-stratum variance can be estimated there. Set n_psu_per_zone = 2 to draw at least two, or collapse %s with a neighboring stratum",
       if (many) "strata" else "stratum",
       paste0("'", labels, "'", collapse = ", "),
       if (many) "each draw" else "draws",
       if (many) "them" else "it"
     ),
-    class = "svyplan_single_draw"
+    class = "svyplan_warning_lonely_psu"
   ))
   invisible(NULL)
 }
@@ -964,8 +964,8 @@
   fit$operational$n <- sum(op$n_int)
   fit$operational$n_certain <- sum(op$n_certain_int)
   fit$operational$n_psu_draw <- sum(op$n_psu_draw)
-  # Under n_psu_per_zone = 1 a single draw is the design, and $psu$.variance_group
-  # groups it for variance estimation.
+  # Under n_psu_per_zone = 1 a single draw is the design, and
+  # $psu$.variance_stratum collapses its zones for variance estimation.
   if (x$zone_m != 1L) {
     .warn_single_draw(fit$detail$stratum[op$n_psu_draw == 1])
   }
@@ -1053,7 +1053,7 @@
     }
     fit$psu$.zone <- zone
     if (x$zone_m == 1L) {
-      fit$psu$.variance_group <- .psu_variance_groups(zone, x$idx_of)
+      fit$psu$.variance_stratum <- .psu_variance_strata(zone, x$idx_of)
     }
   }
 
@@ -1075,7 +1075,7 @@
   fit$params$measures <- x$measures
   fit$params$unit_cost <- x$unit_cost
   fit$params$psu <- x$psu
-  fit$stages <- .bethel_plan_stages(fit, fit$params$problem)
+  fit$stages <- .bethel_plan_stages(fit, .joint_problem(fit))
   # As supplied, so a rebuild resolves it against the frame the same way.
   fit$params$certainty_cutoff <- x$certainty_cutoff
   fit$params$n_psu_per_zone <- x$n_psu_per_zone
@@ -1499,7 +1499,7 @@
     }
     out$psu$.zone <- zone
     if (zone_m == 1L) {
-      out$psu$.variance_group <- .psu_variance_groups(zone, idx_of)
+      out$psu$.variance_stratum <- .psu_variance_strata(zone, idx_of)
     }
   }
   out$params$psu <- psu

@@ -14,7 +14,7 @@
 \item{labels}{Labels for the resulting factor levels. Default \code{NULL}
 generates labels from the boundary intervals.}
 
-\item{...}{Additional arguments are not supported and produce an error.}
+\item{...}{An unused argument is an error.}
 }
 \value{
 A factor of stratum assignments with length equal to
@@ -22,8 +22,8 @@ A factor of stratum assignments with length equal to
 assigned to the lowest or highest stratum.
 }
 \description{
-Apply strata boundaries from a \code{\link[=strata_bound]{strata_bound()}} result to a numeric
-vector, returning a factor of stratum assignments.
+Applies the boundaries of a \code{\link[=strata_bound]{strata_bound()}} result to a numeric vector
+and returns a factor of stratum assignments.
 }
 \examples{
 set.seed(1103)

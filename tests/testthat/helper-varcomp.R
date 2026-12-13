@@ -3,6 +3,8 @@
 quiet_unidentified <- function(expr) {
   withCallingHandlers(
     expr,
-    svyplan_component_unidentified = function(w) invokeRestart("muffleWarning")
+    svyplan_warning_component_unidentified = function(w) {
+      invokeRestart("muffleWarning")
+    }
   )
 }

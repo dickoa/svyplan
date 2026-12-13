@@ -232,7 +232,7 @@ test_that("a panel summary adds the standing sample, the loss and the start-up",
     sprintf("%.0f%% of the loss over the life", 100 * gap$waves$loss_share[1])
   )
   w <- lg_aligned(out, "Waves alive at one period")
-  expect_identical(w$q, .fmt_sig(s$waves$q))
+  expect_identical(w$resp_prob, .fmt_sig(s$waves$resp_prob))
   p1 <- lg_aligned(out, "By period, immediate start")
   p2 <- lg_aligned(out, "By period, immediate start, continued")
   expect_identical(as.numeric(p1$entrants), round(s$periods$entrants))

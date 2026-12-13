@@ -25,7 +25,7 @@
         list(
           message = "Bankier allocation requires finite nonzero 'mean' (or 'p') values in every stratum"
         ),
-        class = c("svyplan_alloc_infeasible", "error", "condition")
+        class = c("svyplan_error_alloc_infeasible", "error", "condition")
       ))
     }
     if (
@@ -181,7 +181,7 @@
           hi_total
         )
       ),
-      class = c("svyplan_alloc_infeasible", "error", "condition")
+      class = c("svyplan_error_alloc_infeasible", "error", "condition")
     ))
   }
 
@@ -585,7 +585,7 @@
       deff,
       resp_rate
     ),
-    svyplan_alloc_infeasible = function(e) NULL
+    svyplan_error_alloc_infeasible = function(e) NULL
   )
   if (is.null(res)) {
     return(Inf)

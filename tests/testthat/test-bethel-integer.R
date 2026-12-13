@@ -50,7 +50,7 @@ test_that("a joint allocation is the cheapest whole allocation", {
   for (seed in 1:20) {
     z <- joint_frame(seed)
     fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
-    plans <- every_plan(fit$params$problem)
+    plans <- every_plan(.joint_problem(fit))
     label <- paste("seed", seed)
     expect_equal(
       fit$operational$cost,
@@ -78,7 +78,7 @@ test_that("a joint budget buys the best whole allocation", {
         objective = c("y", "x"),
         budget = budget
       )
-      plans <- every_plan(fit$params$problem, budget)
+      plans <- every_plan(.joint_problem(fit), budget)
       label <- paste("seed", seed, "hard", hard)
       expect_equal(
         fit$operational$objective_value,
@@ -124,7 +124,7 @@ test_that("a two-stage joint allocation is the cheapest in whole PSUs", {
       measures = measures,
       targets = data.frame(name = "y", cv = 0.08)
     )
-    plans <- every_plan(fit$params$problem)
+    plans <- every_plan(.joint_problem(fit))
     expect_equal(
       fit$operational$cost,
       min(plans$cost[plans$ok]),
@@ -144,8 +144,8 @@ test_that("a search stopped at its node limit reports a valid bound", {
     targets = z$targets,
     control = list(max_nodes = 1)
   )
-  best <- min(every_plan(fit$params$problem)$cost[
-    every_plan(fit$params$problem)$ok
+  best <- min(every_plan(.joint_problem(fit))$cost[
+    every_plan(.joint_problem(fit))$ok
   ])
   sr <- fit$optimization$search
   expect_identical(fit$operational$status, "limit")
@@ -264,7 +264,7 @@ test_that("a budget at the floor solves cleanly when a target parallels the obje
     expect_identical(as.integer(fit$detail$n_int), as.integer(b))
     expect_true(fit$operational$all_pass)
     opt <- fit$optimization
-    expect_equal(opt$constraint_scale[1], fit$params$problem$bound[1])
+    expect_equal(opt$constraint_scale[1], .joint_problem(fit)$bound[1])
     expect_length(opt$constraint_residual, 2L)
   }
   expect_equal(

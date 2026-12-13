@@ -202,14 +202,14 @@ test_that("a large PSU frame does not overflow a modest multistage design", {
   ))
 })
 
-test_that("an integer count past the range is refused, not made NA", {
+test_that("an integer count past the range is an error, not NA", {
   j <- n_alloc_joint(
     data.frame(stratum = "A", N = 1e10),
     measures = data.frame(stratum = "A", name = "y", p = 0.3),
     targets = data.frame(name = "y", cv = 0.1),
     min_n_stratum = 3e9
   )
-  expect_error(as.integer(j), class = "svyplan_count_range")
+  expect_error(as.integer(j), class = "svyplan_error_count_range")
   expect_identical(j$operational$n, 3e9)
   frac <- n_alloc_joint(
     data.frame(stratum = "A", N = 1e10),

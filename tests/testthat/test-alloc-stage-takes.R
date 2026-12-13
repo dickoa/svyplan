@@ -197,7 +197,7 @@ test_that("a three-stage take rises past the PSU universe as a two-stage one doe
 
 ## A response floor the stage size cannot hold
 
-test_that("a free take whose floor exceeds its stage size is refused", {
+test_that("a free take whose floor exceeds its stage size is an error", {
   f <- data.frame(
     stratum = "A",
     N = 40,
@@ -271,7 +271,7 @@ test_that("a two-stage whole take stays within the PSU size under the stage corr
 
 ## A fixed take above its stage size under the stage correction
 
-test_that("a fixed take above its stage size is refused under the stage correction", {
+test_that("a fixed take above its stage size is an error under the stage correction", {
   f2 <- data.frame(
     stratum = "A",
     N = 40,
@@ -364,7 +364,7 @@ test_that("stage sizes cap continuous and whole takes under every correction", {
   expect_length(checked, 18L)
 })
 
-test_that("a total past what the stages hold is refused before allocation", {
+test_that("a total past what the stages contain is an error before allocation", {
   f <- data.frame(
     stratum = "A",
     N = 40,
@@ -774,7 +774,7 @@ test_that("a smaller take product counts toward whole capacity when it holds mor
   )
 })
 
-test_that("fixed takes beyond one PSU's room are refused, and the field keeps them", {
+test_that("fixed takes beyond one PSU's room are an error, and the field keeps them", {
   f <- data.frame(
     stratum = "A",
     N = 40,
@@ -789,7 +789,7 @@ test_that("fixed takes beyond one PSU's room are refused, and the field keeps th
   )
   expect_error(
     n_alloc(transform(f, take_2 = 32), n = 8, alloc = "optimal", fpc = "none"),
-    "need 32 units per PSU, more than one PSU holds"
+    "require 32 units per PSU, more than one PSU holds"
   )
   ## 31 fits with a final take of one, which the clamp may not go below.
   fit <- suppressWarnings(n_alloc(
@@ -1365,7 +1365,7 @@ test_that("a whole-size window disjoint from row bounds offers no targets", {
   expect_true(all(targets_a <= 2000))
 })
 
-test_that("a domain floor above what its strata hold in whole units is refused first", {
+test_that("a domain floor above what its strata contain in whole units is an error first", {
   ## Each stratum holds 1,000 whole units, one per PSU, since N_2 / N_1 and
   ## N / N_2 both round down to 1, while 2,250 fit continuously.
   f <- data.frame(
@@ -1580,7 +1580,7 @@ cap_measures <- function(sd_A = 10, icc = 0.1) {
 }
 cap_target <- data.frame(name = "y", cv = 0.05)
 
-test_that("every solver refuses a fixed take above N / N_1 under fpc = 'stage'", {
+test_that("a fixed take above N / N_1 under fpc = 'stage' is an error in every solver", {
   msg <- "^take_2 = 20 in stratum 'A' exceeds the 10 units per parent unit at that stage$"
   e <- cap_frame(20, 5)
   e$sd <- c(10, 12)
@@ -1616,12 +1616,12 @@ test_that("no joint fit is classified optimal with a failing constraint", {
       for (take_B in c(5, NA)) {
         for (sd_A in c(10, 60)) {
           for (icc in c(0.05, 0.3)) {
-            fit <- n_alloc_joint(
+            fit <- .quiet_lonely_psu(n_alloc_joint(
               cap_frame(take_A, take_B),
               cap_measures(sd_A, icc),
               targets = cap_target,
               fpc = fpc
-            )
+            ))
             if (identical(fit$optimization$classification, "optimal")) {
               expect_true(all(fit$constraints$.pass))
             }

@@ -1,5 +1,6 @@
 
-<!-- README.md is generated from README.Rmd. Please edit README.Rmd. -->
+
+<!-- README.md is generated from README.qmd. Please edit that file -->
 
 # svyplan <img src="man/figures/svyplan_hex.png" alt="svyplan logo" align="right" width="140" />
 
@@ -12,18 +13,16 @@ status](https://www.r-pkg.org/badges/version/svyplan)](https://CRAN.R-project.or
 coverage](https://codecov.io/gl/dickoa/svyplan/branch/main/graph/badge.svg)](https://app.codecov.io/gl/dickoa/svyplan?branch=main)
 <!-- badges: end -->
 
-`svyplan` helps you determine survey sample sizes, allocate samples
-across strata and clusters, and assess expected precision or power.
-Start with anticipated outcome variability and design assumptions, then
-compare plans under different precision targets, budgets, and response
-rates.
+`svyplan` computes survey sample sizes, allocates samples across strata
+and clusters, and assesses expected precision or power. Start with
+anticipated outcome variability and design assumptions, then compare
+plans under different precision targets, budgets, and response rates.
 
-The results describe a planned design. svyplan reports stratum-level
-design quantities such as sizes, sampling fractions and base weights. It
-never draws a sample and never attaches selection probabilities or
-weights to units. Use a selection package such as
-[sondage](https://cran.r-project.org/package=sondage) to draw the
-sample. Analysis of the realized sample belongs to
+svyplan reports sample sizes, sampling fractions and base weights by
+stratum. It never draws a sample and never attaches selection
+probabilities or weights to units. To draw a sample, use the sample
+sizes with [sondage](https://cran.r-project.org/package=sondage).
+Analyze the sample with
 [survey](https://cran.r-project.org/package=survey) or
 [srvyr](https://cran.r-project.org/package=srvyr).
 
@@ -90,7 +89,7 @@ The interval is an expected interval under the planning values. Survey
 data and realized design features determine the interval after
 collection.
 
-Uncertain assumptions should be varied rather than treated as exact:
+Compare the required sizes at several response rates.
 
 ``` r
 predict(
@@ -121,9 +120,8 @@ predict(
 `vignette("svyplan")` walks through a first plan and
 `vignette("joint-allocation")` works through the three input tables, a
 budget, and a zoned PSU register. The book [Survey Sampling Design with
-R](https://www.ahmadoudicko.com/sampling-design-r-book/) works through
-each task in a chapter and illustrates the transition from planning to
-sample selection with `samplyr`.
+R](https://www.ahmadoudicko.com/sampling-design-r-book/) covers each
+task in a chapter, from planning to sample selection.
 
 Function reference pages document every argument and returned component.
 The [package website](https://dickoa.gitlab.io/svyplan) collects the

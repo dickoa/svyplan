@@ -16,7 +16,7 @@ nm <- function(...) {
   suppressMessages(do.call(n_cluster, args))
 }
 
-test_that("n_multi rejects non-data-frame", {
+test_that("n_multi errors on non-data-frame", {
   expect_error(nm(list(p = 0.3)), "non-empty data frame")
   expect_error(nm(data.frame()), "non-empty data frame")
 })
@@ -80,12 +80,12 @@ test_that("n_multi requires moe or cv column", {
   )
 })
 
-test_that("n_multi rejects p outside (0,1)", {
+test_that("n_multi errors on p outside (0,1)", {
   expect_error(nm(data.frame(p = 0, moe = 0.05)), "must be in \\(0, 1\\)")
   expect_error(nm(data.frame(p = 1, moe = 0.05)), "must be in \\(0, 1\\)")
 })
 
-test_that("n_multi rejects rows with both p and var set", {
+test_that("n_multi errors on rows with both p and var set", {
   df <- data.frame(p = 0.3, var = 10, moe = 0.05)
   expect_error(nm(df), "only one of")
 })
@@ -118,21 +118,21 @@ test_that("var + cv requires mean", {
   expect_error(nm(df, stage_cost = c(500, 50)), "'mean' is required")
 })
 
-test_that("n_multi rejects negative cv in multistage", {
+test_that("n_multi errors on negative cv in multistage", {
   expect_error(
     nm(data.frame(p = 0.3, cv = -0.1, icc_1 = 0.05), stage_cost = c(500, 50)),
     "positive"
   )
 })
 
-test_that("n_multi rejects icc_1 outside [0, 1]", {
+test_that("n_multi errors on icc_1 outside [0, 1]", {
   expect_error(
     nm(data.frame(p = 0.3, cv = 0.1, icc_1 = 1.5), stage_cost = c(500, 50)),
     "\\[0, 1\\]"
   )
 })
 
-test_that("n_multi rejects near-boundary icc values in multistage mode", {
+test_that("n_multi errors on near-boundary icc values in multistage mode", {
   expect_error(
     nm(data.frame(p = 0.3, cv = 0.1, icc_1 = 0), stage_cost = c(500, 50)),
     "stay away from 0 and 1"
@@ -156,7 +156,7 @@ test_that("n_multi rejects near-boundary icc values in multistage mode", {
   )
 })
 
-test_that("n_multi rejects negative moe", {
+test_that("n_multi errors on negative moe", {
   expect_error(
     nm(data.frame(p = 0.3, moe = -0.05)),
     "positive"
@@ -247,11 +247,11 @@ test_that("simple mode validates prop_method values", {
 test_that("simple proportion mode keeps n_prop method restrictions", {
   expect_error(
     nm(data.frame(p = 0.05, cv = 0.2), prop_method = "wilson"),
-    "Wilson method requires 'moe' \\(not 'cv'\\)"
+    "method = \"wilson\" requires a 'moe' or 'rmoe' target"
   )
   expect_error(
     nm(data.frame(p = 0.05, cv = 0.2, prop_method = "logodds")),
-    "Log-odds method requires 'moe' \\(not 'cv'\\)"
+    "method = \"logodds\" requires a 'moe' or 'rmoe' target"
   )
 })
 
@@ -477,7 +477,7 @@ test_that("natural domain sampling validates its shares", {
   )
   expect_error(
     nm(base, domains = "region", domain_sampling = "natural"),
-    "needs a 'share' column"
+    "requires a 'share' column"
   )
 
   over <- base
@@ -503,7 +503,7 @@ test_that("natural domain sampling validates its shares", {
   )
 })
 
-test_that("a share that varies inside one domain is refused", {
+test_that("a share that varies inside one domain is an error", {
   df <- data.frame(
     name = rep(c("a", "b"), each = 2),
     p = rep(0.3, 4),
@@ -538,7 +538,7 @@ test_that("multistage domains report no aggregate stage vector", {
   expect_equal(res$operational$total_n, sum(res$operational$domains$.total_n))
 })
 
-test_that("natural domain sampling is refused for multistage designs", {
+test_that("natural domain sampling is an error for multistage designs", {
   df <- data.frame(
     name = rep("a", 2),
     p = c(0.3, 0.3),
@@ -1082,7 +1082,7 @@ test_that("print.svyplan_cluster works for multi type with domains", {
 })
 
 
-test_that("the indicators cluster mode rejects invalid allocation", {
+test_that("the indicators cluster mode errors on invalid allocation", {
   df <- data.frame(p = 0.3, moe = 0.05)
   expect_error(
     nm(df, stage_cost = c(500, 50), allocation = "yes"),
@@ -1322,7 +1322,7 @@ test_that("joint budget: output has correct structure", {
   expect_true(isTRUE(res$params$joint))
 })
 
-test_that("joint allocation without budget is refused (CV mode)", {
+test_that("joint allocation without budget is an error (CV mode)", {
   df <- data.frame(
     p = c(0.3, 0.1),
     cv = c(0.10, 0.15),
@@ -1331,11 +1331,11 @@ test_that("joint allocation without budget is refused (CV mode)", {
   )
   expect_error(
     nm(df, stage_cost = c(500, 50), allocation = "joint", domains = "region"),
-    "needs 'budget'"
+    "requires 'budget'"
   )
 })
 
-test_that("joint allocation without domains is refused", {
+test_that("joint allocation without domains is an error", {
   df <- data.frame(
     p = c(0.3, 0.1),
     cv = c(0.10, 0.15),
@@ -1343,11 +1343,11 @@ test_that("joint allocation without domains is refused", {
   )
   expect_error(
     nm(df, stage_cost = c(500, 50), budget = 80000, allocation = "joint"),
-    "needs 'domains'"
+    "requires 'domains'"
   )
 })
 
-test_that("cluster arguments are rejected by the simple API", {
+test_that("cluster arguments are an error in the simple API", {
   df <- data.frame(
     p = c(0.3, 0.5),
     moe = c(0.05, 0.05)
@@ -1592,29 +1592,29 @@ test_that("uniform resp_rate matches no resp_rate", {
   expect_equal(res1$cv, res2$cv, tolerance = 1e-6)
 })
 
-test_that("min_n_domain validation: rejects non-numeric", {
+test_that("min_n_domain validation: errors on non-numeric", {
   df <- data.frame(p = 0.3, moe = 0.05)
   expect_error(nm(df, min_n_domain = "100"), "positive numeric scalar")
 })
 
-test_that("min_n_domain validation: rejects negative", {
+test_that("min_n_domain validation: errors on negative", {
   df <- data.frame(p = 0.3, moe = 0.05)
   expect_error(nm(df, min_n_domain = -10), "positive numeric scalar")
 })
 
-test_that("min_n_domain validation: rejects NA", {
+test_that("min_n_domain validation: errors on NA", {
   df <- data.frame(p = 0.3, moe = 0.05)
   expect_error(nm(df, min_n_domain = NA_real_), "positive numeric scalar")
 })
 
-test_that("min_n_domain validation: rejects length > 1", {
+test_that("min_n_domain validation: errors on length > 1", {
   df <- data.frame(p = 0.3, moe = 0.05)
   expect_error(nm(df, min_n_domain = c(100, 200)), "positive numeric scalar")
 })
 
-test_that("min_n_domain without domains is refused", {
+test_that("min_n_domain without domains is an error", {
   df <- data.frame(p = 0.3, moe = 0.05)
-  expect_error(nm(df, min_n_domain = 9999), "'min_n_domain' needs 'domains'")
+  expect_error(nm(df, min_n_domain = 9999), "'min_n_domain' requires 'domains'")
 })
 
 test_that("min_n_domain: simple + domains floor applied", {
@@ -1765,7 +1765,7 @@ test_that("min_n_domain: joint feasibility error when budget too small for all d
       min_n_domain = 1500,
       domains = "region"
     ),
-    "not achievable for all domains within budget: they need 2\\.265e\\+05 together"
+    "not achievable for all domains within budget: they require 2\\.265e\\+05 together"
   )
 })
 
@@ -1874,14 +1874,14 @@ test_that("min_n_domain: print shows min_n_domain for cluster domains", {
   expect_output(print(res), "min_n_domain = 50")
 })
 
-test_that("n_multi rejects negative var", {
+test_that("n_multi errors on negative var", {
   df <- data.frame(var = -10, mean = 5, moe = 1)
   expect_error(nm(df), "var.*positive")
   df2 <- data.frame(var = 0, mean = 5, moe = 1)
   expect_error(nm(df2), "var.*positive")
 })
 
-test_that("n_multi rejects a zero mu and plans for a negative one", {
+test_that("n_multi errors on a zero mu and plans for a negative one", {
   # a CV has no scale at a mean of zero
   df <- data.frame(var = 10, mean = 0, cv = 0.1)
   expect_error(nm(df), "must be non-zero on a row with a 'cv' target")
@@ -1891,7 +1891,7 @@ test_that("n_multi rejects a zero mu and plans for a negative one", {
   expect_equal(negative$n, positive$n)
 })
 
-test_that("n_multi rejects N = 1 in simple mode", {
+test_that("n_multi errors on N = 1 in simple mode", {
   df <- data.frame(p = 0.3, moe = 0.05, N = 1)
   expect_error(nm(df), "greater than 1")
 })
@@ -1951,22 +1951,22 @@ test_that("n_multi joint domains with fixed_cost", {
   expect_equal(fc$params$fixed_cost, 10000)
 })
 
-test_that("n_multi rejects negative unit_relvar", {
+test_that("n_multi errors on negative unit_relvar", {
   tgt <- data.frame(p = 0.3, cv = 0.10, icc_1 = 0.02, unit_relvar = -1)
   expect_error(nm(tgt, stage_cost = c(500, 50)), "unit_relvar.*positive")
 })
 
-test_that("n_multi rejects zero unit_relvar", {
+test_that("n_multi errors on zero unit_relvar", {
   tgt <- data.frame(p = 0.3, cv = 0.10, icc_1 = 0.02, unit_relvar = 0)
   expect_error(nm(tgt, stage_cost = c(500, 50)), "unit_relvar.*positive")
 })
 
-test_that("n_multi rejects negative var_ratio_1", {
+test_that("n_multi errors on negative var_ratio_1", {
   tgt <- data.frame(p = 0.3, cv = 0.10, icc_1 = 0.02, var_ratio_1 = -1)
   expect_error(nm(tgt, stage_cost = c(500, 50)), "var_ratio_1.*positive")
 })
 
-test_that("n_multi rejects negative var_ratio_2", {
+test_that("n_multi errors on negative var_ratio_2", {
   tgt <- data.frame(
     p = 0.3,
     cv = 0.10,
@@ -1977,7 +1977,7 @@ test_that("n_multi rejects negative var_ratio_2", {
   expect_error(nm(tgt, stage_cost = c(500, 100, 50)), "var_ratio_2.*positive")
 })
 
-test_that("n_multi rejects wrong length stage_n for 2-stage", {
+test_that("n_multi errors on wrong length stage_n for 2-stage", {
   df <- data.frame(p = 0.30, cv = 0.10, icc_1 = 0.05)
   expect_error(
     nm(df, stage_cost = c(500, 50), budget = 50000, stage_n = c(NA, NA, 5)),
@@ -1985,7 +1985,7 @@ test_that("n_multi rejects wrong length stage_n for 2-stage", {
   )
 })
 
-test_that("n_multi rejects fixing all stages 2-stage", {
+test_that("n_multi errors on fixing all stages 2-stage", {
   df <- data.frame(p = 0.30, cv = 0.10, icc_1 = 0.05)
   expect_error(
     nm(df, stage_cost = c(500, 50), budget = 50000, stage_n = c(100, 10)),
@@ -1993,7 +1993,7 @@ test_that("n_multi rejects fixing all stages 2-stage", {
   )
 })
 
-test_that("n_multi rejects fixing all stages 3-stage", {
+test_that("n_multi errors on fixing all stages 3-stage", {
   df <- data.frame(p = 0.30, cv = 0.10, icc_1 = 0.05, icc_2 = 0.10)
   expect_error(
     nm(
@@ -2240,7 +2240,7 @@ test_that("n_multi 3-stage budget infeasibility with fixed stages", {
   )
 })
 
-test_that("refusals point at the indicator-table call forms", {
+test_that("the errors name the indicator-table call forms", {
   df <- data.frame(p = 0.3, cv = 0.1)
   expect_error(
     n_multi(df, stage_cost = c(500, 50)),
@@ -2309,7 +2309,7 @@ test_that("3-stage mode requires icc_2", {
   )
 })
 
-test_that("missing domain values are rejected in n_multi", {
+test_that("missing domain values are an error in n_multi", {
   tg <- data.frame(
     region = c("N", NA),
     p = c(0.3, 0.4),
@@ -2349,7 +2349,7 @@ test_that("achieved precision is method-consistent for nonbinding rows", {
   )
 })
 
-test_that("n_multi cluster results carry accurate operational metrics", {
+test_that("n_multi cluster results report accurate operational metrics", {
   tg <- data.frame(p = c(0.3, 0.15), cv = c(0.1, 0.12), icc_1 = c(0.02, 0.05))
   x <- n_cluster(tg, stage_cost = c(500, 50))
   op <- x$operational
@@ -2360,7 +2360,7 @@ test_that("n_multi cluster results carry accurate operational metrics", {
   expect_identical(as.integer(x), setNames(as.integer(op$n), names(op$n)))
 })
 
-test_that("near-miss indicator columns are rejected with the intended name", {
+test_that("a near-miss indicator column is an error that gives the intended name", {
   expect_error(
     n_multi(data.frame(indicator = "a", p = 0.3, moe = 0.05)),
     "Did you mean .*name"
@@ -2413,7 +2413,7 @@ test_that("the dispersion may be given as sd or var, but not both", {
   )
 })
 
-test_that("stage-specific indicator columns are rejected when given unstaged", {
+test_that("a stage-specific indicator column without its stage number is an error", {
   expect_error(
     n_cluster(
       data.frame(name = "a", p = 0.3, cv = 0.05, icc = 0.05),
@@ -2459,7 +2459,7 @@ test_that("extra indicator columns and domain names are still allowed", {
   )
 })
 
-test_that("prec_multi rejects near-miss columns too", {
+test_that("prec_multi errors on near-miss columns too", {
   expect_error(
     prec_multi(data.frame(indicator = "a", p = 0.3, n = 500)),
     "Did you mean .*name"
@@ -2540,7 +2540,7 @@ test_that("a per-row prop_method column may name beta", {
 test_that("beta needs a MOE target and a valid df", {
   expect_error(
     n_multi(data.frame(name = "a", p = 0.05, cv = 0.15), prop_method = "beta"),
-    "requires 'moe'"
+    "requires a 'moe' or 'rmoe' target"
   )
   expect_error(
     n_multi(
@@ -2576,7 +2576,7 @@ test_that("a per-row case floor raises only that row's size", {
   expect_lt(res$detail$.cv_achieved[2L], res$detail$.cv_target[2L])
 })
 
-test_that("a slack case floor leaves the multi-indicator size alone", {
+test_that("a slack case floor does not change the multi-indicator size", {
   ind <- data.frame(
     name = c("a", "b"),
     p = c(0.3, 0.02),
@@ -2600,7 +2600,7 @@ test_that("a case floor can make a row binding that was not", {
   expect_equal(n_multi(ind)$n, 200 / 0.02)
 })
 
-test_that("a case floor carries into domain mode", {
+test_that("a case floor applies in domain mode", {
   ind <- data.frame(
     name = rep(c("a", "b"), 2),
     region = rep(c("N", "S"), each = 2),
@@ -2613,7 +2613,7 @@ test_that("a case floor carries into domain mode", {
   expect_lt(res$domains$.n[res$domains$region == "S"], 3000)
 })
 
-test_that("a case floor is refused where it has no size to raise", {
+test_that("a case floor is an error where there is no size to raise", {
   expect_error(
     n_multi(data.frame(
       name = "m",
@@ -2640,7 +2640,7 @@ test_that("a case floor is refused where it has no size to raise", {
   )
   expect_error(
     prec_multi(data.frame(name = "a", p = 0.3, n = 500, min_cases = 30)),
-    "belongs to n_multi"
+    "is a sizing constraint of n_multi"
   )
   expect_error(
     n_multi(data.frame(name = "a", p = 0.3, moe = 0.05, min_cases = -5)),
@@ -2825,7 +2825,7 @@ test_that("respondent floors are validated and stay out of other paths", {
   )
   expect_error(
     n_multi(transform(base, moe = c(0.05, 0.1))),
-    "row\\(s\\) 2 carry 'moe' but no 'p'"
+    "row\\(s\\) 2 have 'moe' but no 'p'"
   )
   expect_error(
     n_multi(transform(base, min_respondents = c(NA, -1))),
@@ -2905,7 +2905,7 @@ test_that("every domain needs a row with an estimate and a target", {
   )
   expect_error(
     n_multi(bare, domains = "region"),
-    "domain\\(s\\) 'B' carry only 'min_respondents'"
+    "domain\\(s\\) 'B' have only 'min_respondents'"
   )
   both <- rbind(bare, transform(bare, region = rev(region)))
   fit <- n_multi(both, domains = "region")
@@ -2958,7 +2958,7 @@ test_that("the floor-only domain check reads multi-column keys exactly", {
   )
   expect_error(
     n_multi(ind, domains = c("a", "b")),
-    "'a = A, b = B/C' carry only 'min_respondents'"
+    "'a = A, b = B/C' have only 'min_respondents'"
   )
 })
 
@@ -3102,7 +3102,7 @@ test_that("a joint split over three free stages returns for 3 and 4 domains", {
 
 ## Column types in an indicator table
 
-test_that("an all-NA column is absent and a non-numeric one is refused", {
+test_that("an all-NA column counts as absent and a non-numeric one is an error", {
   ind <- data.frame(name = c("a", "b"), p = c(0.3, 0.5), cv = 0.05)
   expect_equal(n_multi(transform(ind, resp_rate = NA))$n, n_multi(ind)$n)
   expect_error(
@@ -3122,11 +3122,11 @@ test_that("an all-NA column is absent and a non-numeric one is refused", {
 ## character(0), which passed the is.null() test, so n_multi(<prec>,
 ## min_n_domain = 500) returned n = 300 and dropped the floor without a
 ## word. A zero-length domains is now absent, on both refit routes.
-test_that("a refit without domains refuses min_n_domain", {
+test_that("a refit without domains errors on min_n_domain", {
   pm <- prec_multi(data.frame(name = c("a", "b"), p = c(0.3, 0.4), n = 300))
   expect_error(
     n_multi(pm, min_n_domain = 500),
-    "'min_n_domain' needs 'domains'"
+    "'min_n_domain' requires 'domains'"
   )
   pc <- prec_cluster(
     data.frame(
@@ -3141,7 +3141,7 @@ test_that("a refit without domains refuses min_n_domain", {
   )
   expect_error(
     n_cluster(pc, min_n_domain = 500),
-    "'min_n_domain' needs 'domains'"
+    "'min_n_domain' requires 'domains'"
   )
   pmd <- prec_multi(
     data.frame(name = "a", region = c("N", "S"), p = c(0.3, 0.4), n = 300),

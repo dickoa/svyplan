@@ -41,12 +41,11 @@ prec_alloc_joint(frame, ...)
 \code{\link[=n_alloc_joint]{n_alloc_joint()}}. For \code{svyplan_alloc_joint} objects, an allocation from
 \code{\link[=n_alloc_joint]{n_alloc_joint()}}.}
 
-\item{...}{Additional arguments passed to methods. Unused arguments are
-rejected.}
+\item{...}{Arguments passed to methods. An unused argument is an error.}
 
-\item{n}{Numeric vector of stratum sample sizes (ultimate units) of length
-\code{nrow(frame)}. Required with a raw frame. For a cluster frame, the
-supplied sizes must imply whole PSU counts at the specified takes.
+\item{n}{Numeric vector of stratum sample sizes in ultimate units, one per
+row of \code{frame}. Required with a data frame. For a cluster frame, the
+sizes must give whole PSU counts at the given takes.
 See Details for the defaults when passing an allocation.}
 
 \item{measures}{Long data frame of per-stratum indicator statistics, as in
@@ -57,37 +56,40 @@ See Details for the defaults when passing an allocation.}
 
 \item{objective}{Optional objective specification, as in \code{\link[=n_alloc_joint]{n_alloc_joint()}}.}
 
-\item{budget}{Optional budget used with \code{objective} to compute budget
-residual.}
+\item{budget}{Optional budget, used with \code{objective} to report the
+difference between the budget and the cost.}
 
 \item{objective_rule}{How \code{objective} combines its components, \code{"sum"}
 (default) or \code{"worst"}, as in \code{\link[=n_alloc_joint]{n_alloc_joint()}}.}
 
 \item{psu}{Optional PSU register, as in \code{\link[=n_alloc_joint]{n_alloc_joint()}}.}
 
-\item{certainty_cutoff}{Optional certainty probability cutoff, as in
-\code{\link[=n_alloc_joint]{n_alloc_joint()}}.}
+\item{certainty_cutoff}{Optional inclusion probability at which a PSU is
+taken with certainty, as in \code{\link[=n_alloc_joint]{n_alloc_joint()}}.}
 
 \item{n_psu_per_zone}{Optional \code{1} or \code{2} PSUs per zone, as in
 \code{\link[=n_alloc_joint]{n_alloc_joint()}}.}
 
-\item{unit_cost}{Optional scalar or length-\code{nrow(frame)} per-unit cost.}
+\item{unit_cost}{Cost per unit, a scalar or one value per row of
+\code{frame}.}
 
-\item{alpha}{Significance level, default \code{0.05}.}
+\item{alpha}{Significance level, default 0.05.}
 
-\item{deff}{Default design effect multiplier (\verb{> 0}).}
+\item{deff}{Default design effect, a positive number.}
 
-\item{resp_rate}{Default expected response rate in \verb{(0, 1]}.}
+\item{resp_rate}{Default expected response rate, in (0, 1].}
 
-\item{eligibility_rate}{Default share of issued units in scope in \verb{(0, 1]}.}
+\item{eligibility_rate}{Default proportion of issued units in scope, in
+(0, 1].}
 
-\item{eligible_per_unit}{Default eligible units per sampled unit (\verb{> 0}).
-Available for designs without a PSU register. As in \code{\link[=n_alloc_joint]{n_alloc_joint()}},
-any of these four other than 1 is refused when every row a target or
-the objective uses takes the value from a \code{measures} or \code{frame}
-column, since the argument would be ignored.}
+\item{eligible_per_unit}{Default average number of eligible units per
+sampled unit, a positive number. Not available with a PSU register. As
+in \code{\link[=n_alloc_joint]{n_alloc_joint()}}, any of these four other than 1 is an error when
+every row that a target or the objective uses takes the value from a
+column of \code{measures} or \code{frame}, because the argument would have no
+effect.}
 
-\item{df}{Optional degrees of freedom for MOE and RMOE targets.}
+\item{df}{Optional degrees of freedom for \code{moe} and \code{rmoe} targets.}
 
 \item{min_n_stratum, max_n_stratum}{Optional bounds on the sample size per
 stratum, in the forms \code{\link[=n_alloc_joint]{n_alloc_joint()}} accepts. Ceilings apply to
@@ -96,10 +98,10 @@ element frames only.}
 \item{min_n_domain}{Optional sample floors on the levels of one domain
 column of \code{frame}, as in \code{\link[=n_alloc_joint]{n_alloc_joint()}}. Element frames only.}
 
-\item{fpc}{Finite population correction (\code{"unit"}, \code{"stage"}, or \code{"none"}).
-Leave the default for a PSU register.}
+\item{fpc}{Finite population correction, \code{"unit"} (default), \code{"stage"}
+or \code{"none"}. A PSU register requires the default.}
 
-\item{plan}{Optional \code{\link[=svyplan]{svyplan()}} object providing design defaults.}
+\item{plan}{Optional \code{\link[=svyplan]{svyplan()}} profile with design defaults.}
 }
 \value{
 A \code{svyplan_prec} object with \code{type = "alloc_joint"}, per-constraint
@@ -108,27 +110,32 @@ results in \verb{$detail}, stratum bound checks in \verb{$bounds}, and optional
 supplied whole design is checked against each floor rounded up.
 }
 \description{
-Evaluate achieved precision for every indicator and domain requirement under
-a stratum allocation, or check a fitted \code{\link[=n_alloc_joint]{n_alloc_joint()}} plan.
+Computes the precision of every indicator and domain requirement at given
+stratum sample sizes, or at a fitted \code{\link[=n_alloc_joint]{n_alloc_joint()}} plan.
 }
 \details{
+On an element or cluster frame, the variance of a target is the variance
+of \code{\link[=prec_alloc]{prec_alloc()}}, computed over the strata of its domain level with the
+shares \eqn{W_h} of that level and the \code{p}, \code{mean}, \code{sd} or \code{var} of the
+indicator in \code{measures}. A PSU register separates the certainty PSUs from
+the remainder.
 \itemize{
-\item An element design is assessed at counts that break a stratum bound, as
-long as they lie within the population. \verb{$bounds} reports each bound, and
-the bounds do not enter the variance.
+\item An element design is assessed at counts outside a stratum bound, if
+they are within the population. \verb{$bounds} reports each bound, and the
+bounds do not enter the variance.
 \item For an element or cluster fit, \code{prec_alloc_joint(fit)} assesses the
-continuous design. Supply \code{n = fit$detail$n_int} to assess its whole
+continuous design, and \code{n = fit$detail$n_int} assesses its whole
 counts. A free-take fit uses its stored whole takes with explicit \code{n}.
 \item For a register fit, \code{prec_alloc_joint(fit)} assesses the stored whole
 field design, including its certainty split, remainder draw, and
 per-PSU takes, and so does \code{n = fit$detail$n_int}, as on the other
 fits. Any other \code{n}, or a supplied \code{frame}, \code{psu}, \code{certainty_cutoff},
-or \code{n_psu_per_zone}, reconstructs the assessment. A raw \code{frame} with
-\code{psu} needs explicit totals and a fixed \code{take_2} in the frame.
+or \code{n_psu_per_zone}, computes the assessment again. A data frame with
+\code{psu} requires the totals \code{n} and a fixed \code{take_2} in the frame.
 }
 
-Pass an assessment to \code{\link[=predict.svyplan]{predict.svyplan()}} to vary assumptions such as
-response, variance, or cost. Leave \code{n} out of the scenario grid to hold the
+\code{\link[=predict.svyplan]{predict.svyplan()}} varies the assumptions of an assessment, such as the
+response, the variance or the cost. A scenario grid without \code{n} keeps the
 allocation fixed. See \code{vignette("joint-allocation")} for worked designs.
 }
 \examples{
@@ -167,9 +174,9 @@ predict(assessment, data.frame(resp_rate = c(1, 0.8)))
 
 }
 \seealso{
-\code{\link[=n_alloc_joint]{n_alloc_joint()}} to reoptimize an assessment, \code{\link[=design_df]{design_df()}} for
-the field design's degrees of freedom, and \code{\link[=prec_alloc]{prec_alloc()}} for
-classic single-indicator allocation precision.
+\code{\link[=n_alloc_joint]{n_alloc_joint()}} to optimize an assessment again,
+\code{\link[=design_df]{design_df()}} for the degrees of freedom of the field design, and
+\code{\link[=prec_alloc]{prec_alloc()}} for the allocation of one indicator.
 
 Other stratified design functions:
 \code{\link[=merge_psus]{merge_psus()}},

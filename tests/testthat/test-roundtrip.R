@@ -142,32 +142,32 @@ test_that("prec_multi.svyplan_n forwards prop_method overrides", {
   )
 })
 
-test_that("n_prop rejects wrong prec type", {
+test_that("a wrong prec type is an error in n_prop", {
   p1 <- prec_mean(var = 100, n = 400)
   expect_error(n_prop(p1), "type 'proportion'")
 })
 
-test_that("n_mean rejects wrong prec type", {
+test_that("a wrong prec type is an error in n_mean", {
   p1 <- prec_prop(p = 0.3, n = 400)
   expect_error(n_mean(p1), "type 'mean'")
 })
 
-test_that("n_cluster rejects wrong prec type", {
+test_that("a wrong prec type is an error in n_cluster", {
   p1 <- prec_prop(p = 0.3, n = 400)
   expect_error(n_cluster(p1), "type 'cluster'")
 })
 
-test_that("prec_prop rejects wrong n type", {
+test_that("a wrong n type is an error in prec_prop", {
   s1 <- n_mean(var = 100, moe = 2)
   expect_error(prec_prop(s1), "type 'proportion'")
 })
 
-test_that("prec_mean rejects wrong n type", {
+test_that("a wrong n type is an error in prec_mean", {
   s1 <- n_prop(p = 0.3, moe = 0.05)
   expect_error(prec_mean(s1), "type 'mean'")
 })
 
-test_that("prec_multi rejects non-multi svyplan_n", {
+test_that("a non-multi svyplan_n is an error in prec_multi", {
   s1 <- n_prop(p = 0.3, moe = 0.05)
   expect_error(prec_multi(s1), "type 'multi'")
 })

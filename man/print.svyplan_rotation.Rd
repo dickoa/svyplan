@@ -52,7 +52,7 @@
 \arguments{
 \item{x}{A \code{svyplan_rotation} object.}
 
-\item{...}{Additional arguments are not supported and produce an error.}
+\item{...}{An unused argument is an error.}
 
 \item{row.names, optional, stringsAsFactors, validRN}{Standard
 \code{as.data.frame()} arguments.}
@@ -61,41 +61,41 @@
 periods covered and an optional \code{\link[=n_panel]{n_panel()}} result, as for
 \code{\link[=plot.svyplan_rotation]{plot.svyplan_rotation()}}.}
 
-\item{name}{Field to extract: \code{take} (the takes, as \code{as.double()} gives
-them), \code{spec}, \code{life}, \code{in_sample}, \code{unbroken} or \code{equal_take}.}
+\item{name}{Field to extract: \code{size} (the sizes, as \code{as.double()} gives
+them), \code{spec}, \code{life}, \code{in_sample}, \code{unbroken} or \code{equal_size}.}
 
-\item{i, value}{Index and replacement value. A name reads a field, as \code{$}
-does, and a number reads a take. Replacement is refused: build the
-pattern you mean with \code{\link[=design_rotation]{design_rotation()}}.}
+\item{i, value}{Index and replacement value. A name returns a field, as
+\code{$} does, and a number returns a size. Replacement is an error, and a
+new pattern is built with \code{\link[=design_rotation]{design_rotation()}}.}
 
-\item{e1, e2}{Operands. Arithmetic and comparison return bare numerics,
-since moved takes no longer have the life, standing sample and spec the
-rotation records.}
+\item{e1, e2}{Operands. Arithmetic and comparison return plain numbers,
+since changed sizes no longer match the life, the units in sample and
+the spec of the rotation.}
 }
 \value{
 The method-specific result:
 \describe{
 \item{\code{print()}}{Returns \code{x} invisibly.}
 \item{\code{format()}}{Returns a string.}
-\item{\code{as.double()}}{Returns the take vector.}
+\item{\code{as.double()}}{Returns the size vector.}
 \item{\code{as.list()}}{Returns the fields as a named list.}
-\item{\code{$} and \code{[[}}{Return one field of the pattern, or one take for a
+\item{\code{$} and \code{[[}}{Return one field of the pattern, or one size for a
 numeric \code{[[} index.}
-\item{\code{Ops()} and \code{Math()}}{Return bare numerics.}
+\item{\code{Ops()} and \code{Math()}}{Return plain numbers.}
 \item{\code{as.data.frame()}}{Returns one row per interview, ordered by
 panel and then period, with columns:
 \describe{
 \item{\code{period}}{The period of the interview.}
-\item{\code{panel}}{The panel, numbered in the chart's order: under an
+\item{\code{panel}}{The panel, numbered in the order of the chart: under an
 immediate start the start-up panels first, the one with the
 shortest remaining life first, then one new panel per period.
 Each panel here is one cohort, the units at the same wave at
-every period, so the chart needs no separate cohort column.}
+every period, so the chart has no separate cohort column.}
 \item{\code{entry}}{The period the panel is selected. A start-up panel
 whose remaining life starts out of sample is selected in period 1
 and first interviewed later.}
 \item{\code{startup}}{\code{TRUE} for a panel of an immediate start.}
-\item{\code{rotation_group}}{The rotation group the panel takes over,
+\item{\code{rotation_group}}{The rotation group the panel occupies,
 as defined on \code{\link[=plot.svyplan_rotation]{plot.svyplan_rotation()}}.}
 \item{\code{wave}}{The place of the interview in the rotation pattern,
 counting in-sample periods only.}
@@ -103,8 +103,8 @@ counting in-sample periods only.}
 except for a start-up panel.}
 \item{\code{life_stage}}{The period of the full life, out-of-sample
 periods counted.}
-\item{\code{take}}{The take at that period, 1 under an equal take.}
-\item{\code{n}}{Units interviewed, \code{take} times the panel's entrants.
+\item{\code{size}}{The size at that period, 1 under an equal size.}
+\item{\code{n}}{Units interviewed, \code{size} times the entrants of the panel.
 Present only when \code{panel_plan} is given.}
 }
 The attributes \code{rotation}, \code{start}, \code{horizon} and
@@ -113,11 +113,11 @@ field, describe the table.}
 }
 }
 \description{
-A \code{svyplan_rotation} from \code{\link[=design_rotation]{design_rotation()}} is a numeric vector of takes,
-one entry per period of a unit's life. \code{as.double()} gives that vector
-bare. \code{as.data.frame()} lays the pattern out over time as the table of
-cells \code{\link[=plot.svyplan_rotation]{plot.svyplan_rotation()}} draws, one row per interview of every
-panel in the periods drawn.
+A \code{svyplan_rotation} from \code{\link[=design_rotation]{design_rotation()}} is a numeric vector of sizes,
+one entry per period of the life of a unit. \code{as.double()} returns that
+vector without attributes. \code{as.data.frame()} lays the pattern out over
+time as the table of cells drawn by \code{\link[=plot.svyplan_rotation]{plot.svyplan_rotation()}}, one row
+per interview of every panel in the periods drawn.
 }
 \examples{
 cps <- design_rotation("4-8-4")
@@ -129,11 +129,11 @@ cps$life
 cps$in_sample
 cps$unbroken
 
-# Arithmetic returns plain takes, never a rotation with stale fields
+# Arithmetic returns plain sizes, never a rotation with stale fields
 2 * cps
 
-# The cells of an immediate start: a start-up panel's first interview can
-# be at a later wave
+# The cells of an immediate start: the first interview of a start-up
+# panel can be at a later wave
 cells <- as.data.frame(design_rotation("2-2-2"), start = "immediate",
                        horizon = 8)
 head(cells, 8)
@@ -145,5 +145,5 @@ subset(cells, period == 6 & wave == 1)
 \seealso{
 \code{\link[=design_rotation]{design_rotation()}}, which builds these objects,
 \code{\link[=plot.svyplan_rotation]{plot.svyplan_rotation()}} for the chart of the cell table, and
-\code{\link[=design_overlap]{design_overlap()}} for the lag profile one produces.
+\code{\link[=design_overlap]{design_overlap()}} for its lag profile.
 }

@@ -6,9 +6,9 @@
 ## margin for a chosen n is known in closed form.
 moe_at <- function(n) sqrt(0.25 / n) * stats::qnorm(0.975)
 
-test_that("a solved size past 2^53 is refused on every sizing route", {
+test_that("a solved size past 2^53 is an error on every sizing route", {
   range <- "exceeds 2\\^53"
-  cls <- "svyplan_count_range"
+  cls <- "svyplan_error_count_range"
   expect_error(n_prop(p = 0.5, moe = moe_at(2^53 + 1e6)), range, class = cls)
   expect_error(n_mean(var = 1, moe = 1e-8), range, class = cls)
   expect_error(n_change(var = 100, moe = 1e-7, ratio = 2), class = cls)
@@ -62,8 +62,8 @@ test_that("a solved size at or below 2^53 is returned", {
 ## The guard read finite sizes only, so a margin of 1e-200 returned n = Inf,
 ## and it read each stage or stratum, so totals of 1e16 built from in-range
 ## parts were returned.
-test_that("an infinite size and a total past 2^53 are refused", {
-  cls <- "svyplan_count_range"
+test_that("an infinite size and a total past 2^53 are an error", {
+  cls <- "svyplan_error_count_range"
   expect_error(n_mean(var = 1, moe = 1e-200), "size Inf exceeds", class = cls)
   expect_error(
     power_mean(

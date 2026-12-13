@@ -1,50 +1,52 @@
 #' Precision of a joint constrained stratified allocation
 #'
-#' Evaluate achieved precision for every indicator and domain requirement under
-#' a stratum allocation, or check a fitted [n_alloc_joint()] plan.
+#' Computes the precision of every indicator and domain requirement at given
+#' stratum sample sizes, or at a fitted [n_alloc_joint()] plan.
 #'
 #' @param frame For the default method, a stratum-level data frame as in
 #'   [n_alloc_joint()]. For `svyplan_alloc_joint` objects, an allocation from
 #'   [n_alloc_joint()].
-#' @param n Numeric vector of stratum sample sizes (ultimate units) of length
-#'   `nrow(frame)`. Required with a raw frame. For a cluster frame, the
-#'   supplied sizes must imply whole PSU counts at the specified takes.
+#' @param n Numeric vector of stratum sample sizes in ultimate units, one per
+#'   row of `frame`. Required with a data frame. For a cluster frame, the
+#'   sizes must give whole PSU counts at the given takes.
 #'   See Details for the defaults when passing an allocation.
 #' @param measures Long data frame of per-stratum indicator statistics, as in
 #'   [n_alloc_joint()].
-#' @param ... Additional arguments passed to methods. Unused arguments are
-#'   rejected.
+#' @param ... Arguments passed to methods. An unused argument is an error.
 #' @param targets Optional precision targets data frame, as in
 #'   [n_alloc_joint()].
 #' @param objective Optional objective specification, as in [n_alloc_joint()].
-#' @param budget Optional budget used with `objective` to compute budget
-#'   residual.
+#' @param budget Optional budget, used with `objective` to report the
+#'   difference between the budget and the cost.
 #' @param objective_rule How `objective` combines its components, `"sum"`
 #'   (default) or `"worst"`, as in [n_alloc_joint()].
 #' @param psu Optional PSU register, as in [n_alloc_joint()].
-#' @param certainty_cutoff Optional certainty probability cutoff, as in
-#'   [n_alloc_joint()].
+#' @param certainty_cutoff Optional inclusion probability at which a PSU is
+#'   taken with certainty, as in [n_alloc_joint()].
 #' @param n_psu_per_zone Optional `1` or `2` PSUs per zone, as in
 #'   [n_alloc_joint()].
-#' @param unit_cost Optional scalar or length-`nrow(frame)` per-unit cost.
-#' @param alpha Significance level, default `0.05`.
-#' @param deff Default design effect multiplier (`> 0`).
-#' @param resp_rate Default expected response rate in `(0, 1]`.
-#' @param eligibility_rate Default share of issued units in scope in `(0, 1]`.
-#' @param eligible_per_unit Default eligible units per sampled unit (`> 0`).
-#'   Available for designs without a PSU register. As in [n_alloc_joint()],
-#'   any of these four other than 1 is refused when every row a target or
-#'   the objective uses takes the value from a `measures` or `frame`
-#'   column, since the argument would be ignored.
-#' @param df Optional degrees of freedom for MOE and RMOE targets.
+#' @param unit_cost Cost per unit, a scalar or one value per row of
+#'   `frame`.
+#' @param alpha Significance level, default 0.05.
+#' @param deff Default design effect, a positive number.
+#' @param resp_rate Default expected response rate, in (0, 1\].
+#' @param eligibility_rate Default proportion of issued units in scope, in
+#'   (0, 1\].
+#' @param eligible_per_unit Default average number of eligible units per
+#'   sampled unit, a positive number. Not available with a PSU register. As
+#'   in [n_alloc_joint()], any of these four other than 1 is an error when
+#'   every row that a target or the objective uses takes the value from a
+#'   column of `measures` or `frame`, because the argument would have no
+#'   effect.
+#' @param df Optional degrees of freedom for `moe` and `rmoe` targets.
 #' @param min_n_stratum,max_n_stratum Optional bounds on the sample size per
 #'   stratum, in the forms [n_alloc_joint()] accepts. Ceilings apply to
 #'   element frames only.
 #' @param min_n_domain Optional sample floors on the levels of one domain
 #'   column of `frame`, as in [n_alloc_joint()]. Element frames only.
-#' @param fpc Finite population correction (`"unit"`, `"stage"`, or `"none"`).
-#'   Leave the default for a PSU register.
-#' @param plan Optional [svyplan()] object providing design defaults.
+#' @param fpc Finite population correction, `"unit"` (default), `"stage"`
+#'   or `"none"`. A PSU register requires the default.
+#' @param plan Optional [svyplan()] profile with design defaults.
 #'
 #' @return A `svyplan_prec` object with `type = "alloc_joint"`, per-constraint
 #'   results in `$detail`, stratum bound checks in `$bounds`, and optional
@@ -52,27 +54,33 @@
 #'   supplied whole design is checked against each floor rounded up.
 #'
 #' @details
-#' * An element design is assessed at counts that break a stratum bound, as
-#'   long as they lie within the population. `$bounds` reports each bound, and
-#'   the bounds do not enter the variance.
+#' On an element or cluster frame, the variance of a target is the variance
+#' of [prec_alloc()], computed over the strata of its domain level with the
+#' shares \eqn{W_h} of that level and the `p`, `mean`, `sd` or `var` of the
+#' indicator in `measures`. A PSU register separates the certainty PSUs from
+#' the remainder.
+#'
+#' * An element design is assessed at counts outside a stratum bound, if
+#'   they are within the population. `$bounds` reports each bound, and the
+#'   bounds do not enter the variance.
 #' * For an element or cluster fit, `prec_alloc_joint(fit)` assesses the
-#'   continuous design. Supply `n = fit$detail$n_int` to assess its whole
+#'   continuous design, and `n = fit$detail$n_int` assesses its whole
 #'   counts. A free-take fit uses its stored whole takes with explicit `n`.
 #' * For a register fit, `prec_alloc_joint(fit)` assesses the stored whole
 #'   field design, including its certainty split, remainder draw, and
 #'   per-PSU takes, and so does `n = fit$detail$n_int`, as on the other
 #'   fits. Any other `n`, or a supplied `frame`, `psu`, `certainty_cutoff`,
-#'   or `n_psu_per_zone`, reconstructs the assessment. A raw `frame` with
-#'   `psu` needs explicit totals and a fixed `take_2` in the frame.
+#'   or `n_psu_per_zone`, computes the assessment again. A data frame with
+#'   `psu` requires the totals `n` and a fixed `take_2` in the frame.
 #'
-#' Pass an assessment to [predict.svyplan()] to vary assumptions such as
-#' response, variance, or cost. Leave `n` out of the scenario grid to hold the
+#' [predict.svyplan()] varies the assumptions of an assessment, such as the
+#' response, the variance or the cost. A scenario grid without `n` keeps the
 #' allocation fixed. See `vignette("joint-allocation")` for worked designs.
 #'
 #' @family stratified design functions
-#' @seealso [n_alloc_joint()] to reoptimize an assessment, [design_df()] for
-#'   the field design's degrees of freedom, and [prec_alloc()] for
-#'   classic single-indicator allocation precision.
+#' @seealso [n_alloc_joint()] to optimize an assessment again,
+#'   [design_df()] for the degrees of freedom of the field design, and
+#'   [prec_alloc()] for the allocation of one indicator.
 #'
 #' @examples
 #' frame <- data.frame(
@@ -207,7 +215,7 @@ prec_alloc_joint.default <- function(
   if (!is.null(psu)) {
     if (!identical(fpc, "unit")) {
       stop(
-        "'fpc' is not available with a PSU register: the certainty split and its size-proportional remainder need their own variance decomposition, which is not derived here. Drop 'fpc', or drop 'psu' and give 'N_1' instead",
+        "'fpc' is not available with a PSU register: the certainty split and its size-proportional remainder require a separate variance decomposition, which is not derived here. Drop 'fpc', or drop 'psu' and give 'N_1' instead",
         call. = FALSE
       )
     }

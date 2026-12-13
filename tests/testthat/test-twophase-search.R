@@ -146,7 +146,7 @@ test_that("cv designs reach the enumerated least cost", {
 ## S3. A fixed phase 1 with a take-all stratum, by enumeration: the take-all
 ## stratum issues its whole pool and the other takes what the budget leaves.
 
-test_that("a fixed phase 1 spends what the budget leaves after the pinned pool", {
+test_that("a fixed phase 1 spends the budget left after the pinned pool", {
   set.seed(3)
   wrong <- integer()
   for (i in seq_len(60L)) {
@@ -457,7 +457,7 @@ test_that("a fixed phase 1 whose whole take-all pool fits the budget is planned"
 
 ## Oracle: enum_tenths(). The first stratum has no variance and costs
 ## nothing, so its unit is free at every phase-1 size.
-test_that("a free stratum without variance leaves every budget planned", {
+test_that("a free stratum without variance gives a plan at every budget", {
   w10 <- c(5, 3, 2)
   S <- c(0, 5, 5)
   m <- c(12, 12, 35)

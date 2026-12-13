@@ -6,22 +6,36 @@
 \description{
 \code{\link[=n_change]{n_change()}}, \code{\link[=prec_change]{prec_change()}}, \code{\link[=n_pooled]{n_pooled()}}, \code{\link[=prec_pooled]{prec_pooled()}},
 \code{\link[=power_prop]{power_prop()}}, \code{\link[=power_mean]{power_mean()}} and \code{\link[=power_did]{power_did()}} share one model for the
-units that two occasions have in common. This page states it once. Each
-function's own page keeps what is specific to its estimand: the bound it
-checks, the variance it forms and the gaps it reports.
+units observed on both occasions. A rotation determines the issued
+overlap. A previous survey can provide an estimate of the correlation.
 }
+\section{Level, change and average}{
+
+With fixed overlap, the precision of a level depends on the sample
+size at that occasion alone. Use \code{\link[=n_mean]{n_mean()}}, \code{\link[=n_prop]{n_prop()}}, \code{\link[=prec_mean]{prec_mean()}}
+or \code{\link[=prec_prop]{prec_prop()}} for a level. At given marginal variances, positive
+covariance reduces the variance of a change and increases the variance
+of an average. For a common design use the largest required size.
+
+With equal sizes and positive correlation, the covariance under fixed
+positive overlap is positive when the overlap exceeds the sampling
+fraction. At zero correlation the covariance is zero. With independent
+draws, overlap can still change the marginal variances on a finite
+frame. See \code{\link[=prec_pooled]{prec_pooled()}} for the comparison.
+}
+
 \section{Responding overlap, not issued overlap}{
 
-The sizes enter the covariance after \code{resp_rate} has netted them down, so
+The sizes enter the covariance after \code{resp_rate} has reduced them, so
 \code{overlap} is the overlap between the two \strong{responding} samples, not
 between the issued ones. The two coincide at \code{resp_rate = 1}. Below it,
-converting an issued-sample overlap into this one needs an assumption
-about how response at one occasion depends on response at another, which
-the package does not make. Under independent response the responding
-overlap is the lower quantity, about \code{resp_rate} times the issued one.
-Supply the figure you expect among respondents. \code{\link[=design_overlap]{design_overlap()}}
-computes the issued figure a rotation schedule gives and states the
-conversion.
+converting an issued-sample overlap into this one requires an assumption
+on how response at one occasion depends on response at another, which
+the package does not make. Under independent response, the responding
+overlap is the lower of the two, about \code{resp_rate} times the issued one.
+The value given is the overlap expected among respondents.
+\code{\link[=design_overlap]{design_overlap()}} computes the issued overlap of a rotation and states
+the conversion.
 }
 
 \section{A model form, not a design-based covariance}{
@@ -29,45 +43,60 @@ conversion.
 The covariance is a correlation \code{overlap_cor} between occasions among the
 units the occasions share, with simple random sampling otherwise. It is
 not the design-based covariance of two waves of a complex design, which
-carries the pairwise inclusion probabilities of the master sample the
+depends on the pairwise inclusion probabilities of the master sample the
 waves were coordinated from. Under a clustered or unequal-probability
-master the two can differ materially, and the functions plan from the
+master, the two can differ materially, and the functions plan from the
 schedule rather than measure a realization. \code{overlap} and \code{overlap_cor}
-are asserted rather than derived, and nothing checks them against a
+are inputs, not derived values, and they are not checked against a
 rotation pattern.
+}
+
+\section{A ratio of totals}{
+
+A ratio \eqn{R = \bar Y / \bar X}{R = Ybar / Xbar}, such as an
+unemployment rate, enters through its linearized variable
+\eqn{z = (y - Rx)/\bar X}{z = (y - R x) / Xbar}, whose variance on each
+occasion is \eqn{R^2 L}, with \eqn{L} the unit relative variance that
+\code{\link[=n_ratio]{n_ratio()}} reports. That variance replaces \code{var} in every formula and is
+stored as \code{params$var}. \code{overlap_cor} is then the correlation of \eqn{z}
+between occasions, not of the numerator. The two are close when the
+denominator is stable, as for an unemployment rate over a stable labor
+force, and the first can be derived from the correlations of the two
+components between occasions where those are known. \code{deff} is the design
+effect of the estimate in \eqn{z}.
 }
 
 \section{The finite frame}{
 
-Positive overlap on a finite frame must also fit the population:
+With \code{overlap_draw = "fixed"} and positive overlap,
 \eqn{n_1 + n_2 - \mathrm{overlap}\,n_1 \le N}{n1 + n2 - overlap * n1 <= N},
-where the sizes count respondents after \code{resp_rate}. An inconsistent
-design is rejected even when \code{overlap_cor = 0}. In particular, two
-censuses require full overlap. The special \code{overlap = 0} convention
-continues to denote independent samples.
+where the sizes count respondents and \eqn{N} is the eligible population
+\code{N * eligibility_rate * eligible_per_unit}. The bound applies even at
+zero correlation. Two censuses then require full overlap. A numeric
+\code{overlap = 0} denotes independent samples.
 
 The finite population correction applies to the marginal terms but not
-to the overlap covariance, which carries a single \eqn{1/N}. For two
+to the overlap covariance, which has a single \eqn{1/N}. For two
 SRSWOR samples sharing \eqn{k = overlap \cdot n_1}{k = overlap * n_1}
 units,
 
 \deqn{Cov(\bar y_1, \bar y_2) = \rho S_1S_2\{k/(n_1n_2) - 1/N\}.}{Cov(ybar_1, ybar_2) = rho S_1S_2\{k/(n_1n_2) - 1/N\}.}
 
-At \code{overlap_cor = 1} with equal sizes and variances the population terms
+At \code{overlap_cor = 1} with equal sizes and variances, the population terms
 cancel exactly and the difference variance is
 \eqn{2S^2(1 - overlap)/n}, free of \code{N}.
 }
 
 \section{How the shared units are drawn}{
 
-Under \code{overlap_draw = "fixed"} the shared units are a fixed count,
+Under \code{overlap_draw = "fixed"}, the shared units are a fixed count,
 \code{overlap * n1}, drawn with the rest of the sample, as in a rotating
-panel. Under \code{"independent"} a retained panel of that size is drawn once,
-and each occasion adds a fresh sample drawn from the whole frame
+panel. Under \code{"independent"}, a retained panel of that size is drawn
+once, and each occasion adds a new sample drawn from the whole frame
 independently of it. A unit can then enter twice on one occasion, and
-the frame bound above does not apply, since each part fits the frame on
-its own. Each occasion's mean pools all its units with equal weight, a
-unit drawn twice counting twice. Writing
+the frame bound above does not apply, since each part fits the frame
+separately. The mean of an occasion gives equal weight to all its units,
+and a unit drawn twice counts twice. Writing
 \eqn{w_1 = \mathrm{overlap}}{w_1 = overlap} and \eqn{w_2 = k/n_2} for the
 retained shares, the per-unit part of the variance of a change is
 unchanged and the population part becomes
@@ -75,11 +104,11 @@ unchanged and the population part becomes
 \deqn{-\frac{m_1v_1 + m_2v_2 - 2w_1w_2\rho\sqrt{v_1v_2}}{N}, \qquad
       m_t = w_t^2 + (1 - w_t)^2.}{-(m_1 v_1 + m_2 v_2 - 2 w_1 w_2 rho sqrt(v_1v_2))/N,   m_t = w_t^2 + (1 - w_t)^2.}
 
-At \code{overlap = 0} this is the independent-samples result, so under
+At \code{overlap = 0}, this is the independent-samples result, so under
 \code{"independent"} the zero-overlap rule is a limit and not a special case.
-At \code{overlap = 1} with equal sizes both draws are the same full panel. In
-between, the gap is of order \eqn{1/N} and grows with the sampling
-fraction.
+At \code{overlap = 1} with equal sizes, both draws are the same full panel. In
+between, the difference from \code{"fixed"} is of order \eqn{1/N} and grows
+with the sampling fraction.
 }
 
 \references{

@@ -3,7 +3,7 @@ test_that("minimum-cost Bethel summary separates field and continuous designs", 
   x <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
   s <- summary(x)
 
-  expect_s3_class(s, "summary.svyplan_bethel")
+  expect_s3_class(s, "summary.svyplan_alloc_joint")
   expect_identical(
     names(s),
     c(

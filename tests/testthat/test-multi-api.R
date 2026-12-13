@@ -60,7 +60,7 @@ test_that("simple and cluster round trips cannot be mixed", {
 
 ## A one-domain joint budget fit, and non-Wald round trips
 
-test_that("a one-domain joint budget fit holds min_n_domain", {
+test_that("a one-domain joint budget fit meets min_n_domain", {
   tab <- data.frame(
     name = "y",
     p = 0.3,

@@ -38,23 +38,23 @@ n_twophase(frame, ...)
 }
 \arguments{
 \item{frame}{For the default method, a data frame with one row per
-phase-2 stratum, using the \code{\link[=n_alloc]{n_alloc()}} column vocabulary (\code{share},
-\code{sd}, \code{var}, \code{mean}, \code{p}, \code{unit_cost}, \code{take_all}). Columns:
+phase-2 stratum, with the column names of \code{\link[=n_alloc]{n_alloc()}} (\code{share},
+\code{sd}, \code{var}, \code{mean}, \code{p}, \code{unit_cost}, \code{take_all}):
 \describe{
 \item{\code{share}}{Expected share of the population in the stratum
 (\strong{required}), positive and summing to 1. The population size
-for the finite population correction is the \code{N} argument, so a
-frame \code{N} column is refused.}
-\item{\code{sd} or \code{var}}{Within-stratum spread of the variable of interest.
-Supply \code{sd}, \code{var}, or \code{p} (binary proportion in \verb{[0, 1]}). Do not
-supply both \code{sd} and \code{var}. When \code{p} is supplied without \code{sd} or
-\code{var}, within-stratum SD is derived as \code{sqrt(p * (1 - p))}. A
-stratum with \code{sd = 0} still takes one phase-2 unit, since the
-estimator needs its mean.}
-\item{\code{mean} or \code{p}}{Stratum mean or proportion (in \verb{[0, 1]}). Do not
-supply both. Supply one to derive the between-stratum variance
-component and overall \code{mu}. Omit them, or pass \code{between = 0}, when
-strata are not expected to differ in level.}
+for the finite population correction is the \code{N} argument, so an
+\code{N} column in \code{frame} is an error.}
+\item{\code{sd} or \code{var}}{Within-stratum dispersion of the variable of
+interest, given as \code{sd}, \code{var} or \code{p} (a proportion in \verb{[0, 1]}),
+never both \code{sd} and \code{var}. With \code{p} and neither \code{sd} nor \code{var}, the
+within-stratum standard deviation is \code{sqrt(p * (1 - p))}. A stratum
+with \code{sd = 0} still takes one phase-2 unit, because the estimator
+requires its mean.}
+\item{\code{mean} or \code{p}}{Stratum mean or proportion (in \verb{[0, 1]}), never
+both. Either one gives the between-stratum variance component and
+the overall \code{mu}. Without them, or with \code{between = 0}, the strata
+are assumed to have one level.}
 \item{\code{unit_cost}}{Incremental phase-2 cost per unit. Default 1.
 Zero means the stratum is already measured, which with
 \code{take_all = TRUE} is exactly a phase-1 respondent group.}
@@ -64,11 +64,11 @@ that phase 2 has to measure, under the phase-2 field design. See
 Details for why it is not the same design effect as
 \code{phase1_deff}.}
 \item{\code{resp_rate}}{Expected phase-2 completion rate in this
-stratum, in (0, 1], default 1. It divides the stratum's
-contribution to the variance, so a stratum that responds poorly
-is treated as carrying less information per issued unit.}
-\item{\code{take_all}}{Logical. \code{TRUE} carries every unit phase 1
-successfully classified into phase 2. On the issued-unit scale
+stratum, in (0, 1], default 1. It divides the contribution of the
+stratum to the variance, so a stratum with a low rate provides less
+information per issued unit.}
+\item{\code{take_all}}{Logical. \code{TRUE} takes into phase 2 every unit that
+phase 1 classified in the stratum. On the issued-unit scale
 \code{nu} is measured on, that is \code{nu = r_1}, the phase-1
 classification yield from the \code{resp_rate} and \code{eligibility_rate}
 arguments, and not 1. Among classified units the fraction is
@@ -79,10 +79,9 @@ on the phase-2 issue per stratum, \code{NA} for none. The arguments of
 the same names override them.}
 \item{\code{stratum}}{Optional label.}
 }
-For \code{svyplan_prec} objects: a precision result from \code{\link[=prec_twophase]{prec_twophase()}}.}
+For a \code{svyplan_prec} object, a precision result from \code{\link[=prec_twophase]{prec_twophase()}}.}
 
-\item{...}{Additional arguments passed to methods. Unused arguments are
-rejected.}
+\item{...}{Arguments passed to methods. An unused argument is an error.}
 
 \item{phase1_cost}{Cost per phase-1 unit (> 0). This is paid on every
 unit screened, whether or not it reaches phase 2.}
@@ -90,14 +89,15 @@ unit screened, whether or not it reaches phase 2.}
 \item{cv}{Target coefficient of variation. Specify exactly one of \code{cv}
 or \code{budget}. For a \code{\link[=prec_twophase]{prec_twophase()}} result, leaving both \code{NULL}
 targets the cv that result achieved, also when it came from a budget
-fit. Pass \code{budget} to plan under a budget instead.}
+fit. With \code{budget}, the refit plans under that budget.}
 
 \item{budget}{Total budget. Specify exactly one of \code{cv} or \code{budget}.}
 
 \item{between}{Between-stratum variance component. \code{NULL} (default)
 derives it from the \code{mean} column as \code{sum(W * (mean - ybar)^2)}, or
-uses 0 when no \code{mean} is given. Supply it directly when you know the
-stratification gain but not the stratum means. On a small finite
+uses 0 when no \code{mean} is given. A value given directly applies when
+the stratification gain is known but the stratum means are not. On a
+small finite
 population whose unit variance \code{S2} (divisor \code{N - 1}) is known,
 \code{S2 - sum(W * sd^2)} makes the variance exact, since the default
 mixes divisors and differs from it by a term of order \code{1 / N}.}
@@ -110,82 +110,84 @@ Required in \code{cv} mode when no \code{mean} column is supplied.}
 \code{Inf} (default) applies none.}
 
 \item{n_phase1}{Fixed phase-1 sample size, or \code{NULL} (default) to solve
-for it. Supply it when phase 1 has already run, when it is an existing
-survey or panel, or when its size is set by field capacity rather than
-by this design. The relative allocation across the strata no bound
-holds is \verb{S_h sqrt(d_2h / c_h)} in every mode and does not move. Only the
-overall scale does, pinned by the budget left after phase 1 or by what
-reaching \code{cv} requires at that size, so fixing \code{n_phase1} can only
-match or lose to leaving it free. It becomes infeasible in two ways.
-The budget may not reach phase 2 once phase 1 and any \code{take_all}
-strata are paid for. Or the target \code{cv} may sit below the floor left
-when phase 2 carries every classified unit through, the
-between-stratum component \verb{d_1 A / r_1} plus the phase-2 residual at
-\code{nu_h = r_1}, which no amount of subsampling can beat.}
+for it. A fixed size applies when phase 1 has already run, when it is
+an existing survey or panel, or when field capacity sets its size. The
+relative allocation across the strata without a binding bound is
+\verb{S_h sqrt(d_2h / c_h)} in every mode and does not change. Only the
+overall scale changes, set by the budget left after phase 1 or by the
+size \code{cv} requires, so a fixed \code{n_phase1} gives a design no better than
+a free one. The fixed size is infeasible in two cases. The budget may
+not cover phase 2 once phase 1 and the \code{take_all} strata are paid. Or
+the target \code{cv} may be below the floor reached when phase 2 keeps every
+classified unit, the between-stratum component \verb{d_1 A / r_1} plus the
+phase-2 residual at \code{nu_h = r_1}, which no subsampling fraction
+lowers.}
 
 \item{min_n_stratum}{Optional minimum phase-2 issue per stratum, given as
 one number for every stratum, one per \code{frame} row, or a vector named by
 \code{frame$stratum} where an omitted stratum has no floor. Overrides
-\code{frame$min_n_stratum}. The continuous and the whole design both hold
+\code{frame$min_n_stratum}. Both the continuous and the whole design meet
 it. With \code{n_phase1} free, a floor can raise phase 1 until the expected
-classified pool holds it. A \code{\link[=svyplan]{svyplan()}} profile that sets it is
-refused unless the call gives \code{min_n_stratum} itself, since a
-profile's floors bound single-phase strata.}
+classified pool reaches it. A \code{\link[=svyplan]{svyplan()}} profile that sets it is an
+error unless the call gives \code{min_n_stratum} itself, because the floors
+of a profile apply to single-phase strata.}
 
 \item{max_n_stratum}{Optional maximum phase-2 issue per stratum, in the
 same forms as \code{min_n_stratum}, overriding \code{frame$max_n_stratum}. Each
 stratum takes at most the smaller of its classified pool and its
-ceiling. A ceiling on a \code{take_all} stratum is refused, as is one set by
-a profile unless the call gives \code{max_n_stratum} itself.}
+ceiling. A ceiling on a \code{take_all} stratum is an error, as is one set
+by a profile unless the call gives \code{max_n_stratum} itself.}
 
 \item{n_classified}{Optional units phase 1 classified in each stratum,
 as a vector in frame order, a vector or one-way \code{\link[=table]{table()}} named by
-stratum, or a \code{frame$n_classified} column. It needs a fixed whole
-\code{n_phase1}, caps each stratum's phase-2 issue and sets the realized
+stratum, or a \code{frame$n_classified} column. It requires a fixed whole
+\code{n_phase1}, caps the phase-2 issue of each stratum and sets the realized
 phase-1 shares. With \code{N} finite, \code{N} is below \code{2^53} and the counts sum
 to at most \code{N * eligibility_rate}.}
 
 \item{assurance}{Probability in (0, 1), or \code{NULL} (default). Planning at
 the expected respondent count does not guarantee that the target will
-be reached. The shortfall probability depends on the response distribution
-and integer rounding. Supplying a level reports, alongside the expected design, the
-issued sizes for which the required respondents arrive with at least
-that probability, from the binomial distribution of respondents.
+be reached. The shortfall probability depends on the response
+distribution and on integer rounding. With a level, the result also
+gives the issued sizes for which the required respondents arrive with
+at least that probability, from the binomial distribution of
+respondents.
 
-The level is \strong{marginal}, holding stratum by stratum. When units
-respond independently, every stratum clearing its target at once has
-the product probability and so is lower, materially so with many strata, since three strata at 0.95 give
-about 0.86 together. Raise the level for a familywise guarantee. It is
-also conditional on the phase-1 pool. The assured phase-2 issue is
-compared against what phase 1 supplies, and a stratum needing more
-than its pool is reported in a warning, since the answer there is to
-enlarge phase 1 rather than to over-issue. Phase-1 composition is
-itself random unless phase 1 is a census, so the expected stratum
-shares behind that pool are not simultaneous lower bounds either.}
+The level is marginal, stratum by stratum. When units respond
+independently, the probability that every stratum reaches its target
+is the product of the levels, which is lower: three strata at 0.95
+give about 0.86 together. A familywise guarantee requires a higher
+level. The level is also conditional on the phase-1 pool. The assured
+phase-2 issue is compared with the pool, and a stratum that requires
+more than its pool is reported in a warning, because a larger phase 1,
+not a larger phase-2 issue, resolves it. The phase-1 composition is
+random unless phase 1 is a census, so the expected stratum shares
+behind the pool are not simultaneous lower bounds either.}
 
 \item{screening_assurance}{Optional probability in (0, 1) that phase 1
 classifies enough units for every floor set by \code{min_n_stratum}. The
 allowed shortfall is split equally across those strata (Bonferroni).
 With \code{n_phase1} free it raises phase 1 to the least size that meets
-the level, and with \code{n_phase1} fixed it refuses a size that does not.}
+the level. With \code{n_phase1} fixed, a size that does not meet it is an
+error.}
 
 \item{screening_model}{Distribution of the classified counts for
 \code{screening_assurance}. \code{"binomial"} (default) classifies each phase-1
 unit independently into a stratum with probability
 \code{share * resp_rate * eligibility_rate}. \code{"hypergeometric"} draws
 without replacement from a finite whole \code{N} of at most \code{2^40} (about
-1.1e12) with whole stratum counts \code{N * share}, and needs complete
+1.1e12) with whole stratum counts \code{N * share}, and requires complete
 classification.}
 
 \item{phase1_deff}{Design effect of the phase-1 sample, default 1. It
-multiplies the between-stratum component, which is the part of the
-variance phase 1 is responsible for. Set it above 1 when phase 1 is
-clustered, as an area screener is.}
+multiplies the between-stratum component, the part of the variance
+that phase 1 determines. It exceeds 1 when phase 1 is clustered, as in
+an area screener.}
 
 \item{resp_rate}{Expected phase-1 response, screening or successful
 classification rate among eligible units, in (0, 1], default 1. It is
-a different rate from the frame's \code{resp_rate} column, which is the
-phase-2 completion rate.}
+a different rate from the \code{resp_rate} column of \code{frame}, the phase-2
+completion rate.}
 
 \item{eligibility_rate}{Share of issued phase-1 units in scope, in (0, 1],
 default 1. Its product with \code{resp_rate},
@@ -204,12 +206,11 @@ comparator, in (0, 1], default 1.}
 
 \item{single_cost}{Cost per unit of the single-phase design that skips
 phase 1 and measures the variable of interest directly. \code{NULL} (default)
-uses \code{sum(share * unit_cost)}, which is the right baseline when
-\code{unit_cost} is what measuring one unit costs. In a nonresponse
-follow-up design it is not, since a \code{unit_cost} of 0 there means "already
-measured", not "free", and the right baseline is the cost of one
-completed interview without any follow-up, \code{phase1_cost / resp_rate}.
-Supply it in that case.}
+uses \code{sum(share * unit_cost)}, the baseline when \code{unit_cost} is the
+cost of measuring one unit. In a nonresponse follow-up design, a
+\code{unit_cost} of 0 means "already measured", not "free", and the
+baseline is the cost of one completed interview without follow-up,
+\code{phase1_cost / resp_rate}, given in \code{single_cost}.}
 
 \item{fixed_cost}{Fixed overhead, not depending on sample size.
 Default 0. In budget mode only \code{budget - fixed_cost} is allocatable.}
@@ -226,7 +227,7 @@ issue, \code{sum(W_h * nu_h) * n_phase1}.}
 \strong{respondents}, \verb{r_1 n_a} and \verb{sum(r_\{2h\} W_h nu_h) n_a}. Issued
 and responding are different quantities and neither is an
 effective sample size. There is no single effective size for a
-two-phase design, because the two variance components carry
+two-phase design, because the two variance components have
 different design effects.}
 \item{\code{cv}}{Coefficient of variation achieved.}
 \item{\code{cost}}{Total cost, including \code{fixed_cost}.}
@@ -239,8 +240,8 @@ fraction taken among those classified units is \code{nu / r_1}),
 \code{n_issued}, \code{n_int} (the whole issue of the field design, as in
 \code{operational}), \code{n_resp} (the expected responding part of
 \code{n_issued}), and \code{take_all}, which is \code{TRUE}
-for strata that were supplied pinned \strong{and} for those the
-allocator truncated at \code{r_1}. Only a supplied stratum is held at its
+for strata given as \code{take_all} \strong{and} for those the allocator
+truncated at \code{r_1}. Only a stratum given as \code{take_all} is kept at its
 whole pool in \code{operational}, and a truncated one can be fielded
 below it. When a stratum bound is set, \code{.lower} and \code{.upper} give
 each stratum's whole floor and ceiling, \code{NA} where it has none. With
@@ -250,16 +251,15 @@ each stratum's observed pool and its share of the classified units.}
 variable of interest directly, as \code{c(n = , cv = , cost = )}, its
 whole-unit form \code{n_int}, \code{cv_int} and \code{cost_int} (the units the
 budget buys, or the next unit up to the target), plus
-\code{reaches_target}, and \code{better}, \code{TRUE} when that plainer whole
-design wins against the whole two-phase design in \code{operational}.
-Two-phase sampling is not always an improvement and this
-comparison is the check that says so. In \code{cv} mode a comparator
-that cannot reach the target from a frame of size \code{N} is capped
-there, reports the coefficient of variation a census of it would
-achieve, and never wins on cost alone.}
+\code{reaches_target}, and \code{better}, \code{TRUE} when that whole design is
+better than the whole two-phase design in \code{operational}. Two-phase
+sampling is not always an improvement, and this comparison shows
+when it is not. In \code{cv} mode, a comparator that cannot reach the
+target in a population of size \code{N} is capped at \code{N}, reports the
+coefficient of variation of a census, and is never better on cost
+alone.}
 \item{\code{operational}}{The whole-unit field design: \code{n} (both phases),
-the per-stratum \code{n_int}, and the \code{cost} and \code{cv} it actually
-achieves. It is the cheapest whole design that meets the target in
+the \code{n_int} of each stratum, and its \code{cost} and \code{cv}. It is the cheapest whole design that meets the target in
 cv mode, and the most precise one the budget buys in budget mode,
 over every whole phase-1 size (or the one \code{n_phase1} fixes) and every
 whole phase-2 size its pool allows. A stratum supplied as \code{take_all}
@@ -270,9 +270,8 @@ first, and \code{"infeasible"} when a stratum is left unsampled, and
 stops with an error when no unit can be added. In budget mode a
 stratum whose expected phase-1 yield rounds below one unit, or that
 the budget cannot pay a unit for, is left unsampled with a warning,
-and the operational \code{cv} is then \code{Inf}. With \code{assurance} set it also
-carries
-\code{assured}, the phase-2 issue per stratum at which the planned
+and the operational \code{cv} is then \code{Inf}. With \code{assurance}, it also
+contains \code{assured}, the phase-2 issue per stratum at which the planned
 respondents arrive with that probability, \code{assured_phase1}, the
 phase-1 size at which the planned classified count \verb{r_1 n_phase1}
 arrives with that probability, \code{pool}, the expected classified units
@@ -281,16 +280,16 @@ per stratum at that size, \code{assured_capacity}, the pool capped at
 with a warning, when \code{assured_phase1} exceeds a finite \code{N} or a fixed
 \code{n_phase1}, or when a stratum's \code{assured} issue exceeds its capacity.
 \code{assured_in_budget} states whether \code{assured_cost} fits the budget, \code{NA}
-in cv mode. With \code{screening_assurance} set it carries \code{screening},
+in cv mode. With \code{screening_assurance}, it contains \code{screening},
 with the least phase-1 size that meets the level, the probability
 per floored stratum, their familywise lower bound, and whether the
-design meets the level. With \code{n_classified} it carries \code{variance},
+design meets the level. With \code{n_classified}, it contains \code{variance},
 the phase-1 and phase-2 terms of the variance.}
 \item{\code{params}}{Validated inputs, read back by \code{\link[=prec_twophase]{prec_twophase()}}. They
 include the design decisions a stratum table cannot express, so that
-\code{n_twophase(prec_twophase(fit))} rebuilds this problem, at the cv it
-achieved, rather than a new unconstrained one, namely the \code{take_all} set as \emph{supplied}, a fixed
-\code{n_phase1}, the stratum bounds, observed counts, both assurance
+\code{n_twophase(prec_twophase(fit))} rebuilds this problem at the cv it
+achieved, not a new unconstrained one. They are the \code{take_all} set as
+given, a fixed \code{n_phase1}, the stratum bounds, observed counts, both assurance
 settings, the stratum means, and the comparator settings.
 \code{\link[=predict]{predict()}} refits the design over a grid of scenarios.}
 \item{\code{continuous_status}}{\code{"optimal"} when the continuous design
@@ -301,27 +300,27 @@ those of the whole design.}
 }
 }
 \description{
-Allocate a two-phase (double) sample. Phase 1 draws a large sample and
-measures a variable the frame does not carry. Phase 2 subsamples those
-units and measures the variable of interest on them. Solves for the
-phase sizes and the per-stratum subsampling fractions, either to reach
-a target coefficient of variation or to minimize it under a fixed
-budget.
+Allocates a two-phase (double) sample. Phase 1 draws a large sample and
+measures a variable that the frame does not contain. Phase 2 subsamples
+those units and measures the variable of interest on them. The function
+solves for the phase sizes and the subsampling fraction of each stratum,
+either to reach a target coefficient of variation or to minimize it
+under a fixed budget.
 }
 \details{
-What phase 1 measures decides which design this is. A stratification
-variable observed on the phase-1 sample lets phase 2 be stratified on
-something the frame could not supply. Response status observed in phase
-1 makes the follow-up of nonrespondents a second phase. One allocator
+The variable phase 1 measures defines the design. A stratification
+variable observed on the phase-1 sample allows phase 2 to be stratified
+on a variable absent from the frame. Response status observed in phase 1
+makes the follow-up of nonrespondents a second phase. One allocator
 covers both. Double sampling for stratification subsamples every
-phase-2 stratum, nonresponse follow-up carries the phase-1 respondents
-through untouched and subsamples only the nonrespondents, and the two
-differ only in which strata are marked \code{take_all}.
+phase-2 stratum. Nonresponse follow-up keeps every phase-1 respondent
+and subsamples only the nonrespondents. The two differ only in the
+strata marked \code{take_all}.
 
 Write \eqn{W_h} for the stratum weight, \eqn{S_h} for the within-stratum
 standard deviation, \eqn{c_h} for the incremental phase-2 unit cost,
 \eqn{c_a} for the phase-1 unit cost, and \eqn{\nu_h} for the fraction of
-the phase-1 stratum carried into phase 2. Ignoring the finite population
+the phase-1 stratum taken into phase 2. Ignoring the finite population
 correction,
 
 \deqn{V = \frac{1}{n_a}\left[A + \sum_h \frac{W_h S_h^2}{\nu_h}\right],
@@ -331,20 +330,20 @@ where \eqn{A} is the between-stratum component. Minimizing \eqn{VC},
 which is free of \eqn{n_a}, gives
 
 \deqn{\nu_h = \frac{S_h}{\sqrt{c_h}}
-      \sqrt{\frac{\tilde c_a}{\tilde A}}, \qquad
-      \tilde A = A + \sum_{h \in P} W_h S_h^2, \qquad
-      \tilde c_a = c_a + \sum_{h \in P} c_h W_h,}{nu_h = S_h/sqrt(c_h) sqrt(ctilde_a/Atilde), Atilde = A + sum_(h in P) W_h S_h^2, ctilde_a = c_a + sum_(h in P) c_h W_h,}
+      \sqrt{\frac{\tilde c_a}{\tilde A}},}{nu_h = S_h/sqrt(c_h) sqrt(ctilde_a/Atilde),}
+\deqn{\tilde A = A + \sum_{h \in P} W_h S_h^2, \qquad
+      \tilde c_a = c_a + \sum_{h \in P} c_h W_h,}{Atilde = A + sum_(h in P) W_h S_h^2, ctilde_a = c_a + sum_(h in P) c_h W_h,}
 
 where \eqn{P} is the set of pinned strata. The shape is Neyman-like,
 \eqn{\nu_h \propto S_h/\sqrt{c_h}}{nu_h proportional to S_h/sqrt(c_h)}, but the overall scale is set by the
-\emph{between}-stratum variance, so weak stratification pushes every
-\eqn{\nu_h} up, toward keeping everything phase 1 found.
+\emph{between}-stratum variance, so a weak stratification raises every
+\eqn{\nu_h} toward its cap, where phase 2 keeps every classified unit.
 
 Any \eqn{\nu_h} above the cap is truncated there and the stratum joins
 \eqn{P}, which changes \eqn{\tilde A}{Atilde} and \eqn{\tilde c_a}{ctilde_a} and so the
 remaining strata are re-solved. The cap is \code{r_1} rather than 1.
-Phase 2 can only subsample the units phase 1 succeeded in classifying, so a
-stratum is "take-all" once it keeps all of those, not all of \eqn{N_h}.
+Phase 2 can only subsample the units that phase 1 classified, so a
+stratum is "take-all" once it keeps all of them, not all of \eqn{N_h}.
 Strata are pinned one at a time in decreasing \eqn{S_h/\sqrt{c_h}}{S_h/sqrt(c_h)},
 because pinning lowers the multiplier and can bring others back below
 the cap.
@@ -352,8 +351,8 @@ the cap.
 
 Once phase 1 has run, \code{n_classified} gives the units classified in each
 stratum and \code{n_phase1} the phase-1 size. Phase 2 then draws from those
-pools, and a stratum phase 1 left empty takes no weight. A floor still
-needs enough classified units. The variance adds the phase-1 term, at the
+pools, and a stratum with no classified unit has no weight. A floor
+still requires enough classified units. The variance adds the phase-1 term, at the
 population shares and the classified total, to the phase-2 term at the
 realized shares with a correction within each pool, and
 \code{operational$variance} reports both.
@@ -362,14 +361,14 @@ realized shares with a correction within each pool, and
 \subsection{A stratum without variance}{
 
 The optimum sends \eqn{\nu_h}{nu_h} to zero as \eqn{S_h}{S_h} does, but
-the estimator \eqn{\sum_h w_h \bar y_h}{sum_h w_h ybar_h} needs a phase-2
-mean in every stratum phase 1 populates, so a zero fraction is outside the
+the estimator \eqn{\sum_h w_h \bar y_h}{sum_h w_h ybar_h} requires a
+phase-2 mean in every stratum with classified units, so a zero fraction is outside the
 model rather than its limit (Cochran, 1977, Sect. 12.2). A stratum with
 \code{sd = 0} therefore takes one phase-2 unit, which costs \eqn{c_h}{c_h} and
 adds no variance, and the optimum over the other strata is unchanged. In
-the whole-unit design it needs a pool of at least one unit, as every
+the whole-unit design it requires a pool of at least one unit, as every
 subsampled stratum does. When every stratum has \code{sd = 0} and the strata
-share one mean, nothing is traded, and the result is the smallest design
+share one mean, no trade-off remains, and the result is the smallest design
 that observes every stratum, with cv 0 and a warning.
 }
 
@@ -387,14 +386,13 @@ between-stratum term vanish. The phase-2 terms vanish only when phase 2
 also measures every unit it found. Scaling the whole variance by
 \eqn{1 - n_a/N} would subtract \eqn{1/(\nu_h N)} in place of
 \eqn{1/N} and so report a phase-1 census as a zero-variance design.
-Note that with \code{resp_rate} below 1 a phase-1 census is not a complete
-classification of the frame, and the residual it leaves is real rather
-than an artifact.
+With \code{resp_rate} below 1, a phase-1 census does not classify every unit
+of the frame, so both terms of the variance remain.
 }
 
 \subsection{Two design effects, not one}{
 
-The variance has two components and each carries its own design effect,
+The variance has two components, each with its own design effect,
 
 \deqn{V \approx \frac{1}{n_a}\left[d_1 A
       + \sum_h \frac{d_{2h} W_h S_h^2}{\nu_h}\right],}{V approx 1/n_a [d_1 A + sum_h (d_2h W_h S_h^2)/nu_h ],}
@@ -402,7 +400,8 @@ The variance has two components and each carries its own design effect,
 so the optimum becomes \eqn{\nu_h \propto S_h\sqrt{d_{2h}/c_h}}{nu_h proportional to S_h sqrt(d_2h/c_h)} and
 \eqn{\tilde A}{Atilde} is built from \eqn{d_1 A} and the pinned strata's
 \eqn{d_{2h} W_h S_h^2}{d_2h W_h S_h^2}. Inflating the combined variance by a single
-design effect instead is a different and wrong model.
+design effect is a different model, and an incorrect one for this
+design.
 
 The two are design effects \strong{for different variables}. \code{phase1_deff}
 applies to what phase 1 explains, the between-stratum contrast.
@@ -410,17 +409,15 @@ The \code{deff} column applies to what is left for phase 2 to measure, the
 within-stratum residual. A clustered phase 1 raises the first. A
 stratifier that absorbs geographic variation lowers the second.
 
-They are not independent, and the trap runs in the direction that looks
-attractive. A stratifier built purely from between-cluster structure
-shrinks the residual and so lowers \code{deff}, but it drives the fitted
-values toward constancy within clusters and so raises \code{phase1_deff}
-toward the cluster size. Under a clustered phase 1 the first term can
-then dominate and the design loses to a plain single-phase sample even
-though the residual design effect looks favorable. When the
-stratification explains little, the phase-2 residual is close to the
-whole variance and the stratum \code{deff} should be close to \code{single_deff}.
-Setting it well below with a weak stratifier assumes away the cost of
-the design.
+The two are not independent. A stratifier built only from
+between-cluster structure reduces the residual and so lowers \code{deff}, but
+it makes the stratum nearly constant within a cluster and so raises
+\code{phase1_deff} toward the cluster size. Under a clustered phase 1, the
+first term can then dominate, and the design is worse than a
+single-phase sample although the residual design effect is small. When
+the stratification explains little, the phase-2 residual is close to the
+whole variance, and the stratum \code{deff} is close to \code{single_deff}. A
+value well below it with a weak stratifier understates the variance.
 
 In a clustered design each design effect is evaluated at a take the plan
 itself sets. Divided by the number of clusters, \code{n_phase1} is the take
@@ -430,42 +427,42 @@ clusters, so its \code{deff} belongs at its own take, its \code{n_issued} in
 \verb{$detail} divided by the number of clusters, and at the responding take
 when the stratum has nonresponse. The aggregate \code{n_phase2} is not the
 take of any stratum. A design effect measured in an earlier survey at
-another take has to be converted, for instance as \code{1 + (m - 1) * rho} at
-the new take \code{m} with intraclass correlation \code{rho}. The takes then move with the plan, so the
-plan is repeated until they settle, which takes a few iterations (see
-the examples). The correlation behind the \code{deff} column is the one left
-within a phase-2 stratum. It is lower than the overall correlation, but
-not zero.
+another take is converted, for instance as \code{1 + (m - 1) * rho} at the
+new take \code{m} with intraclass correlation \code{rho}. The takes then change
+with the plan, so the plan is recomputed until they are stable, which
+takes a few iterations, as in the examples. The intraclass correlation
+in the \code{deff} column is the correlation within a phase-2 stratum, lower
+than the overall correlation but not zero.
 }
 
 \subsection{Response rates}{
 
-All costs and sample sizes count units \strong{issued}, so a cost quoted
-per completed interview has to be converted before it is passed in:
-with a contact cost and a completion cost, the issued-basis figure is
-\code{c_contact + resp_rate * c_complete}.
+All costs and sample sizes count units issued. A cost quoted per
+completed interview is converted to the issued basis, which is
+\code{c_contact + resp_rate * c_complete} for a contact cost and a completion
+cost.
 
 Response enters each component separately, \code{d_1} becoming \code{d_1/r_1}
-and \verb{d_\{2h\}} becoming \verb{d_\{2h\}/r_\{2h\}}, so a phase-2 stratum that
-responds poorly is subsampled differently rather than the whole design
-being inflated by one factor. A response rate common to everything
+and \verb{d_\{2h\}} becoming \verb{d_\{2h\}/r_\{2h\}}, so a phase-2 stratum with a low
+response rate is subsampled differently, instead of one factor
+inflating the whole design. A response rate common to everything
 scales the sample needed for a precision target but cancels from the
 relative allocation. Phase- or stratum-specific rates change it.
 
 This is an expected-information calculation and \strong{not} a bias
 adjustment. Dividing by a response rate assumes response is ignorable
-within the strata you supplied, which is a substantive assumption
-about the strata, not a property of the arithmetic. No sample size
-removes nonresponse bias. Where that assumption is uncomfortable,
-modeling the nonresponse as a follow-up phase, as below, is the
-alternative the design itself offers.
+within the strata of \code{frame}, an assumption about the strata and not a
+property of the computation. No sample size removes nonresponse bias.
+When the assumption is doubtful, a follow-up phase for the
+nonrespondents, described below, is the design alternative.
 
 Nonresponse follow-up is the two-stratum case. Respondents take
 \code{unit_cost = 0} and \code{take_all = TRUE}, the nonrespondent stratum is left
 free to be subsampled, and there is no between-stratum component. The
-optimum reduces to
-\eqn{\nu = \sqrt{c_1/(c_2\theta)}}{nu = sqrt(c_1/(c_2 theta))} for a phase-1 response rate
-\eqn{\theta}, which is the standard result.
+optimum reduces to the standard result
+\eqn{\nu = \sqrt{c_1/(c_2\theta)}}{nu = sqrt(c_1/(c_2 theta))}, for a
+phase-1 unit cost \eqn{c_1}, a follow-up unit cost \eqn{c_2} and a
+respondent share \eqn{\theta}.
 }
 
 \subsection{The whole-unit search}{
@@ -479,8 +476,8 @@ distance between the design returned and a bound on the best whole design,
 in cost for cv mode and in variance for budget mode. The print shows a
 search line only when \code{status} is not \code{"optimal"}. With \code{N = Inf} and a
 phase-1 cost far below the phase-2 costs, the range of phase-1 sizes is
-wide, and the search can take from seconds to minutes and stop at a
-limit. A finite \code{N} or a fixed \code{n_phase1} narrows it.
+wide, and the search can be long and stop at a limit. A finite \code{N} or a
+fixed \code{n_phase1} narrows it.
 }
 }
 \examples{
@@ -499,15 +496,15 @@ n_twophase(frame, phase1_cost = 1, budget = 50000)
 n_twophase(frame, phase1_cost = 1, budget = 50000,
            min_n_stratum = c(D = 300), max_n_stratum = c(A = 200))
 
-# Weak stratification pushes the fractions up, strata that reach 1 are
-# reported as take-all, and single-phase sampling wins.
+# A weak stratification raises the fractions, a stratum that reaches 1
+# is reported as take-all, and the single-phase design is better.
 flat <- transform(frame, mean = c(55, 56, 55, 56))
 n_twophase(flat, phase1_cost = 1, budget = 50000)
 
 # A clustered design over 1,000 clusters, with an intraclass correlation
 # of 0.1 and of 0.03 within a phase-2 stratum. Each design effect is
 # evaluated at the take the plan returns, each stratum at its own, so the
-# plan is repeated until the takes settle.
+# plan is recomputed until the takes are stable.
 clustered <- transform(frame, unit_cost = c(2, 5, 1, 9))
 m1 <- m <- 10
 m2 <- rep(10, nrow(clustered))
@@ -523,8 +520,9 @@ for (i in 1:6) {
 rbind(stratum_take = m2, deff = fit$detail$deff)
 fit
 
-# Nonresponse follow-up: respondents are already measured, so they cost
-# nothing more and are all kept. Only the nonrespondents are subsampled.
+# Nonresponse follow-up. Respondents are already measured, so they have
+# no further cost and are all kept. Only the nonrespondents are
+# subsampled.
 theta <- 0.5
 nrfu <- data.frame(
   stratum   = c("respondents", "nonrespondents"),
@@ -533,8 +531,8 @@ nrfu <- data.frame(
   unit_cost = c(0, 200),
   take_all  = c(TRUE, FALSE)
 )
-# a unit_cost of 0 means "already measured", not "free", so the
-# single-phase baseline has to be named: one completed interview
+# A unit_cost of 0 means "already measured", not "free", so the
+# single-phase baseline is given, the cost of one completed interview
 n_twophase(nrfu, phase1_cost = 50, budget = 100000, mu = 1,
            single_cost = 50 / theta)
 

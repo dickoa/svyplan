@@ -1,19 +1,19 @@
 ## A cluster plan without a unit relvariance, and what its readers read
 
-test_that("a cv target without unit_relvar is refused", {
+test_that("a cv target without unit_relvar is an error", {
   expect_error(
     n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05),
-    "a 'cv' target needs 'unit_relvar'.*\\(1 - p\\) / p"
+    "a 'cv' target requires 'unit_relvar'.*\\(1 - p\\) / p"
   )
   vc <- varcomp(deff = 1.8, take = 20)
   expect_error(
     n_cluster(stage_cost = c(500, 50), icc = vc, cv = 0.05),
-    "a 'cv' target needs 'unit_relvar'"
+    "a 'cv' target requires 'unit_relvar'"
   )
   expect_error(
     svyplan(stage_cost = c(500, 50), icc = 0.05) |>
       n_cluster(cv = 0.05),
-    "a 'cv' target needs 'unit_relvar'"
+    "a 'cv' target requires 'unit_relvar'"
   )
 })
 

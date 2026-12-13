@@ -71,16 +71,16 @@ test_that("the panel guard reads every count the precision reads", {
   }
   expect_error(
     at(250, "immediate"),
-    "the panel's start-up period 1 holds 900.0 respondents"
+    "the panel's start-up period 1 has 900.0 respondents"
   )
   expect_error(
     at(350, "gradual"),
-    "the panel's rotating equilibrium holds 1083.3 respondents"
+    "the panel's rotating equilibrium has 1083.3 respondents"
   )
   expect_no_error(at(250, "gradual"))
 })
 
-test_that("each refusal names the argument the caller gave", {
+test_that("each error names the argument the caller gave", {
   fr <- data.frame(
     stratum = c("A", "B"),
     share = c(0.6, 0.4),

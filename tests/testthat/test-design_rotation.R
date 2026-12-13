@@ -2,7 +2,7 @@
 
 ## R1. The two notations, and the string that means both
 
-test_that("an even spell count is refused rather than read as a cycle", {
+test_that("an even spell count is an error, not read as a cycle", {
   expect_error(design_rotation("4-8"), "repeating cycle")
   expect_error(design_rotation("4-8-4-8"), "repeating cycle")
   expect_silent(design_rotation("4-8-4"))
@@ -31,25 +31,25 @@ test_that("a malformed compact spec names itself", {
   expect_error(design_rotation(c("4", "5")), "single non-empty string")
 })
 
-test_that("a life of one period has no lag and is refused", {
+test_that("a life of one period has no lag and is an error", {
   expect_error(design_rotation("1"), "at least two periods")
   expect_error(design_rotation(1), "at least two periods")
   expect_error(design_rotation(TRUE), "at least two periods")
   expect_silent(design_rotation("2"))
 })
 
-test_that("no wave may take more units than the cohort recruited", {
-  expect_error(design_rotation(c(0.5, 1)), "more units at a later period")
-  expect_error(design_rotation(c(1, 2, 1)), "more units at a later period")
+test_that("no period may have a larger size than the first", {
+  expect_error(design_rotation(c(0.5, 1)), "larger size at a later period")
+  expect_error(design_rotation(c(1, 2, 1)), "larger size at a later period")
   # An interim wave subsampled and then the whole cohort again is nested and
-  # stays accepted: the take never exceeds the recruitment.
+  # stays accepted: the size never exceeds the recruitment.
   r <- design_rotation(c(1, 0.5, 1))
   expect_equal(attr(r, "in_sample"), 2.5, tolerance = 1e-12)
-  expect_false(attr(r, "equal_take"))
+  expect_false(attr(r, "equal_size"))
   expect_true(attr(r, "unbroken"))
 })
 
-test_that("an all-1s spec is refused, naming both readings", {
+test_that("an all-1s spec is an error that names both readings", {
   # "1-1-1" is three consecutive periods in one notation and in-out-in in
   # the other, and the two differ at every lag
   expect_error(design_rotation("1-1-1"), "is ambiguous")
@@ -82,19 +82,19 @@ test_that("a pattern is validated as a life like any other rotation", {
 
 ## R2. The object surface
 
-test_that("a rotation carries the life, the take and the two shape flags", {
+test_that("a rotation has the life, the sizes and the two shape flags", {
   cps <- design_rotation("4-8-4")
   expect_s3_class(cps, "svyplan_rotation")
   expect_equal(as.double(cps), c(rep(1, 4), rep(0, 8), rep(1, 4)))
   expect_identical(attr(cps, "life"), 16L)
   expect_equal(attr(cps, "in_sample"), 8)
   expect_false(attr(cps, "unbroken"))
-  expect_true(attr(cps, "equal_take"))
+  expect_true(attr(cps, "equal_size"))
   expect_identical(attr(cps, "spec"), "4-8-4")
 
   panel <- design_rotation("5")
   expect_true(attr(panel, "unbroken"))
-  expect_true(attr(panel, "equal_take"))
+  expect_true(attr(panel, "equal_size"))
 })
 
 test_that("as.data.frame lays one panel's life out at its stages", {
@@ -103,9 +103,9 @@ test_that("as.data.frame lays one panel's life out at its stages", {
   expect_equal(one$period, c(1L, 2L, 5L, 6L))
   expect_equal(one$life_stage, c(1L, 2L, 5L, 6L))
   expect_equal(one$wave, 1:4)
-  expect_equal(one$take, c(1, 1, 1, 1))
+  expect_equal(one$size, c(1, 1, 1, 1))
   half <- as.data.frame(design_rotation(c(1, 1, 0.5, 0.5)), horizon = 4)
-  expect_equal(half$take[half$panel == 1L], c(1, 1, 0.5, 0.5))
+  expect_equal(half$size[half$panel == 1L], c(1, 1, 0.5, 0.5))
 })
 
 test_that("print and format name the spells", {
@@ -116,7 +116,7 @@ test_that("print and format name the spells", {
   expect_match(format(design_rotation("4-8-4")), "^svyplan_rotation \\[")
 })
 
-test_that("the methods reject unused arguments", {
+test_that("an unused argument to the methods is an error", {
   cps <- design_rotation("4-8-4")
   expect_error(print(cps, nope = 1), "unused argument")
   expect_error(as.double(cps, nope = 1), "unused argument")
@@ -136,7 +136,7 @@ test_that("an overlap handed in as a rotation names the fix", {
 
 ## R4. design_overlap() reads the rotation, and the string is sugar for it
 
-test_that("wrapping the input first leaves the overlap unchanged", {
+test_that("passing the input through design_rotation() first gives the same overlap", {
   grid <- list(
     "4-8-4",
     "5",
@@ -160,7 +160,7 @@ test_that("wrapping the input first leaves the overlap unchanged", {
   }
 })
 
-test_that("the overlap carries the rotation it was computed from", {
+test_that("the overlap stores the rotation it was computed from", {
   cps <- design_overlap("4-8-4")
   expect_s3_class(cps$rotation, "svyplan_rotation")
   expect_identical(cps$rotation, design_rotation("4-8-4"))
@@ -168,7 +168,7 @@ test_that("the overlap carries the rotation it was computed from", {
   expect_equal(cps$in_sample, 8)
 })
 
-test_that("the old argument name is refused rather than matched", {
+test_that("the old argument name is an error, not partially matched", {
   expect_error(design_overlap(schedule = "4"), "unused argument")
 })
 
@@ -180,11 +180,11 @@ test_that("the documented fields are reachable with $", {
   expect_identical(r$life, 16L)
   expect_equal(r$in_sample, 8)
   expect_false(r$unbroken)
-  expect_true(r$equal_take)
+  expect_true(r$equal_size)
   expect_error(r$n_occasion, "no field 'n_occasion'.*life")
 })
 
-test_that("arithmetic returns bare takes and replacement is refused", {
+test_that("arithmetic returns plain sizes and replacement is an error", {
   r <- design_rotation("5")
   expect_false(inherits(2 * r, "svyplan_rotation"))
   expect_equal(2 * r, rep(2, 5))
@@ -213,7 +213,7 @@ test_that("an overlap passed as a rotation names x$rotation", {
 
 ## Stray separators in a pattern
 
-test_that("a pattern with a leading, trailing or doubled hyphen is refused", {
+test_that("a pattern with a leading, trailing or doubled hyphen is an error", {
   for (x in c("4-8-4-", "-4-8-4", "4--8-4")) {
     expect_error(design_rotation(x), "is not a rotation spec")
   }

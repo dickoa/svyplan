@@ -1,6 +1,6 @@
 #' Sample size for a ratio of two totals
 #'
-#' Compute the required sample size for estimating a ratio of two population
+#' Computes the sample size required to estimate a ratio of two population
 #' totals, such as consumption per person or yield per hectare, with a
 #' specified margin of error or coefficient of variation.
 #'
@@ -18,63 +18,57 @@
 #' regression slope.
 #'
 #' A rate whose denominator is a subpopulation count, such as a coverage rate
-#' among an eligible group, is usually easier to plan as a domain proportion
-#' with [n_prop()]. This function earns its place when the denominator is a
-#' continuous per-unit quantity, where there is no domain share to inflate by.
+#' among an eligible group, is a domain proportion, planned with [n_prop()].
+#' This function applies when the denominator is a continuous quantity per
+#' unit, with no domain share to inflate by.
 #'
 #' @section Design effect and clustering:
 #'
 #' `deff` is the design effect of the ratio estimator, or first-order
 #' equivalently of the linearized variable \eqn{e = y - Rx}. It is not the
 #' design effect of the numerator, nor of the denominator, and it cannot be
-#' derived from their design effects. The clustering loss on a ratio is
-#' routinely an order of magnitude away from the loss on either component,
-#' because the correlation that makes a ratio precise also removes much of
-#' the between-cluster variation.
+#' derived from their design effects. The design effect of a ratio can
+#' differ by an order of magnitude from that of either component, because
+#' the correlation that makes a ratio precise also removes much of the
+#' between-cluster variation.
 #'
-#' For a multistage plan, compute the linearized variable from pilot data and
-#' pass its variance components to [n_cluster()] rather than passing a `deff`
-#' here. See [varcomp()] and the example below.
+#' For a multistage plan, the variance components of the linearized
+#' variable, computed from pilot data with [varcomp()], are passed to
+#' [n_cluster()] instead of a `deff` here, as in the last example.
 #'
 #' @param r For the default method: the anticipated ratio, `mean(y) / mean(x)`.
-#'   It may be negative but not zero, since a relative precision has no scale
-#'   at zero. Named `r` rather than `ratio`, which already means an allocation
-#'   ratio in [svyplan()] profiles.
-#'   For `svyplan_prec` objects: a precision result from [prec_ratio()].
-#' @param ... Additional arguments passed to methods. Unused arguments are rejected.
+#'   It can be negative but not zero, since a relative precision has no scale
+#'   at zero. For a `svyplan_prec` object, a precision result of
+#'   [prec_ratio()].
+#' @param ... Arguments passed to methods. An unused argument is an error.
 #' @param cv_num Coefficient of variation of the numerator variable,
-#'   `sd(y) / abs(mean(y))`, taken on the magnitude so it carries no sign.
-#'   It must be strictly positive. A component with no variation at all is
-#'   not a sampling problem, and at `cv_num = 0` the ratio's own variance
-#'   comes entirely from the denominator.
+#'   `sd(y) / abs(mean(y))`, taken on the magnitude, so it has no sign. It
+#'   must be strictly positive.
 #' @param cv_den Coefficient of variation of the denominator variable,
 #'   `sd(x) / abs(mean(x))`.
 #' @param component_cor Correlation between the numerator and denominator
 #'   variables across units, in \eqn{[-1, 1]}. Distinct from `overlap_cor`,
-#'   which is a correlation between occasions. What makes a ratio precise is
-#'   `component_cor * sign(r)` being close to 1 while the two coefficients of
-#'   variation are similar, so for a positive ratio that means a strongly
-#'   positive correlation and for a negative ratio a strongly negative one.
+#'   which is a correlation between occasions. A ratio is precise when
+#'   `component_cor * sign(r)` is close to 1 and the two coefficients of
+#'   variation are similar, so a strongly positive correlation for a
+#'   positive ratio and a strongly negative one for a negative ratio.
 #' @param moe Desired margin of error on the ratio scale, the half-width of
-#'   the confidence interval in the units of `r`. Specify exactly one of
-#'   `moe`, `cv`, or `rmoe`.
-#' @param cv Target coefficient of variation of the estimated ratio. Specify
-#'   exactly one of `moe`, `cv`, or `rmoe`.
-#' @param rmoe Target margin of error relative to `r`, so `rmoe = 0.05` asks
-#'   for an interval whose half-width is 5 percent of the ratio. Specify
-#'   exactly one of `moe`, `cv`, or `rmoe`.
+#'   the confidence interval in the units of `r`. Exactly one of `moe`, `cv`
+#'   and `rmoe` is required.
+#' @param cv Target coefficient of variation of the estimated ratio.
+#' @param rmoe Target margin of error relative to `r`, so `rmoe = 0.05`
+#'   requires an interval whose half-width is 5 percent of the ratio.
 #' @param alpha Significance level, default 0.05.
 #' @param N Population size, in the units the ratio is observed on. `Inf`
 #'   (default) means no finite population correction.
-#' @param deff Design effect of the ratio estimator (> 0). See the section on
-#'   design effect and clustering below, the one place this differs from
-#'   [n_mean()]. A
-#'   published DEFT is squared first. See [varcomp()] for that and for
-#'   removing the published survey's weighting loss.
-#' @param resp_rate Expected response rate among eligible units, in (0, 1\].
-#'   Default 1. The rate is for records usable on both components, not on
-#'   either alone. See the nonresponse section of [svyplan-package] for what
-#'   the rate counts and what this adjustment does and does not claim.
+#' @param deff Design effect of the ratio estimator (> 0), as the section on
+#'   design effect and clustering defines it. A published DEFT is squared
+#'   first. [varcomp()] converts a DEFT and removes the weighting loss of
+#'   the published survey.
+#' @param resp_rate Expected response rate among eligible units, in (0, 1\],
+#'   1 by default. The rate is for records usable on both components, not on
+#'   either alone. The nonresponse section of [svyplan-package] defines the
+#'   rate and what the adjustment assumes.
 #' @param eligibility_rate Share of issued units in scope, such as dwellings
 #'   found occupied, in (0, 1\]. Default 1. With a finite `N`, the population
 #'   in scope is `N * eligibility_rate`. See the nonresponse section of
@@ -84,22 +78,21 @@
 #'   exceed 1. `n` and `N` stay in sampled units, while the precision is
 #'   computed on the eligible respondents out of
 #'   `N * eligibility_rate * eligible_per_unit` eligible units. Above 1, `deff`
-#'   must carry the correlation among the eligible units of one sampled unit.
-#'   See the section on eligible units in [n_prop()].
-#' @param df Degrees of freedom of the variance estimator the planned design
-#'   will have, available from [design_df()]. It switches the interval
+#'   must include the correlation among the eligible units of one sampled
+#'   unit, as the section on eligible units in [n_prop()] describes.
+#' @param df Degrees of freedom of the variance estimator of the planned
+#'   design, available from [design_df()]. It switches the interval
 #'   quantile from normal to t. `NULL` (default) applies no adjustment.
 #' @param plan Optional [svyplan()] object providing design defaults.
 #'
 #' @return A `svyplan_n` object with `type = "ratio"` and
 #'   `method = "linearization"`:
 #' \describe{
-#'   \item{`n`}{Required sample size, continuous and gross. It carries `deff`
-#'     and the `1 / (resp_rate * eligibility_rate * eligible_per_unit)`
-#'     inflation, so it counts
-#'     units to release rather than completed interviews. `print()` and
-#'     `as.integer()` round it up, and a target whose rounded-up size
-#'     exceeds a finite `N` is refused.}
+#'   \item{`n`}{Required sample size, continuous and gross. It includes
+#'     `deff` and the `1 / (resp_rate * eligibility_rate * eligible_per_unit)`
+#'     inflation, so it counts units to release rather than completed
+#'     interviews. `print()` and `as.integer()` round it up, and a target
+#'     whose rounded-up size exceeds a finite `N` is an error.}
 #'   \item{`se`, `moe`, `cv`, `rmoe`}{Precision achieved at that `n`, on the
 #'     ratio scale.}
 #'   \item{`params`}{The inputs, plus `unit_relvar`, the coefficient
@@ -121,19 +114,19 @@
 #' The required responding sample for a target relative standard error
 #' \eqn{c} is
 #'
-#' \deqn{n = \frac{\mathrm{deff} \cdot L_R}{c^2 + \mathrm{deff} \cdot L_R / N}}{n = deff * L_R / (c^2 + deff * L_R / N)}
+#' \deqn{n_{net} = \frac{\mathrm{deff} \cdot L_R}{c^2 + \mathrm{deff} \cdot L_R / N_{elig}}}{n_net = deff * L_R / (c^2 + deff * L_R / N_elig)}
 #'
 #' and the gross sample is that divided by
-#' `resp_rate * eligibility_rate * eligible_per_unit`. Here \eqn{N} is the
-#' eligible population, `N * eligibility_rate * eligible_per_unit`. A
+#' `resp_rate * eligibility_rate * eligible_per_unit`. Here
+#' \eqn{N_{elig}}{N_elig} is the eligible population, `N * eligibility_rate * eligible_per_unit`. A
 #' margin of error converts to \eqn{c} exactly, as
 #' \eqn{c = \mathrm{moe} / (q |R|)}{c = moe / (q * abs(R))}.
 #'
-#' The method is first order. It omits the ratio estimator's
-#' \eqn{O(1/n)} bias and assumes the denominator is far enough from zero
-#' that its sampling distribution does not approach it. A large `cv_den`, a
-#' skewed denominator, or a small effective sample all call for simulation
-#' rather than this approximation. The interval is the symmetric
+#' The method is first order. It omits the \eqn{O(1/n)} bias of the ratio
+#' estimator and assumes the denominator is far enough from zero that its
+#' sampling distribution does not approach it. With a large `cv_den`, a
+#' skewed denominator or a small effective sample, the approximation is
+#' poor and a simulation is more reliable. The interval is the symmetric
 #' \eqn{\hat{R} \pm q \cdot SE}{Rhat +/- q * SE}, not a Fieller interval.
 #'
 #' @references
@@ -144,8 +137,8 @@
 #'
 #' @family sample size and precision functions
 #' @seealso [prec_ratio()] for the inverse, [n_mean()] for a mean,
-#'   [n_cluster()] for a multistage design, [varcomp()] for the linearized
-#'   variable's components.
+#'   [n_cluster()] for a multistage design, [varcomp()] for the components
+#'   of the linearized variable.
 #'
 #' @examples
 #' # Per-capita household consumption: total consumption over total members
@@ -160,12 +153,12 @@
 #' n_ratio(r = 420, cv_num = 1.20, cv_den = 0.45, component_cor = 0.65,
 #'         rmoe = 0.05, deff = 1.3, resp_rate = 0.85)
 #'
-#' # A high correlation between the parts makes the ratio cheap to estimate
+#' # A high correlation between the parts gives a small sample size
 #' n_ratio(r = 420, cv_num = 1.20, cv_den = 1.15, component_cor = 0.95,
 #'         cv = 0.05)
 #'
 #' ## Planning a clustered ratio from pilot data
-#' # The homogeneity that matters belongs to e = y - R * x, not to y or x.
+#' # The homogeneity that enters is that of e = y - R * x, not of y or x.
 #' set.seed(1)
 #' psu <- rep(1:30, each = 20)
 #' x <- stats::rlnorm(600, 1, 0.4)
@@ -173,8 +166,8 @@
 #' R <- mean(y) / mean(x)
 #' e <- y - R * x
 #' vc <- suppressWarnings(varcomp(e, stage_id = list(psu)))
-#' # varcomp reports an infinite unit_relvar because e has mean zero, so take
-#' # the ratios from it and supply the ratio's own coefficient separately.
+#' # varcomp reports an infinite unit_relvar because e has mean zero, so the
+#' # ratios come from it and the relvariance of the ratio is given separately.
 #' n_cluster(stage_cost = c(500, 50), icc = vc$icc,
 #'           unit_relvar = stats::var(e) / mean(y)^2,
 #'           var_ratio = vc$var_ratio, cv = 0.05)

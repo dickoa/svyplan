@@ -46,7 +46,7 @@ rate_label <- c(
   product = "'resp_rate \\* eligibility_rate' = 0.4"
 )
 
-test_that("every fixed-take route refuses a take below one respondent", {
+test_that("a take below one respondent is an error on every fixed-take route", {
   seen <- character()
   for (nm in names(low_rates)) {
     f <- take_frame(low_rates[[nm]])
@@ -72,7 +72,7 @@ test_that("every fixed-take route refuses a take below one respondent", {
   expect_setequal(seen, names(low_rates))
 })
 
-test_that("a rate given as an argument is refused like a column", {
+test_that("a rate given as an argument is an error like a column", {
   f <- take_frame()
   msg <- "'take_2' = 2 at 'resp_rate' = 0.4 .* expects 0.8 responses"
   expect_error(n_alloc(element_view(f), cv = 0.05, resp_rate = 0.4), msg)
@@ -121,7 +121,7 @@ test_that("an intermediate stage take is netted by its own rate", {
   expect_error(n_alloc_joint(f, m, targets = take_target), msg)
 })
 
-test_that("a register refuses a take below one respondent", {
+test_that("a take below one respondent is an error with a register", {
   set.seed(1)
   psu <- data.frame(
     stratum = rep(c("A", "B"), c(250, 400)),
@@ -190,8 +190,16 @@ test_that("a positive icc never lowers the size on an allowed take", {
   f <- take_frame(list(resp_rate = 0.4), take = NA)
   f$cost_1 <- 1
   f$cost_2 <- 100
-  j0 <- n_alloc_joint(f, take_measures(1e-6), targets = take_target)
-  j1 <- n_alloc_joint(f, take_measures(0.3), targets = take_target)
+  j0 <- .quiet_lonely_psu(n_alloc_joint(
+    f,
+    take_measures(1e-6),
+    targets = take_target
+  ))
+  j1 <- .quiet_lonely_psu(n_alloc_joint(
+    f,
+    take_measures(0.3),
+    targets = take_target
+  ))
   expect_gte(sum(j1$n), sum(j0$n) - 1e-8)
   seen <- c(seen, "free")
   expect_setequal(seen, c("fixed 5", "fixed 6", "free"))

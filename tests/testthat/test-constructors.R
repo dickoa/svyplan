@@ -96,7 +96,7 @@ test_that("design-effect constructor produces a numeric result class", {
 
 ## The rates table of an allocation
 
-test_that("an allocation constructor refuses a rates value that is not a table", {
+test_that("a rates value that is not a table is an error in the allocation constructor", {
   base <- list(n = 1, stages = 1L, params = list(), se = 1, moe = 1, cv = 1)
   expect_error(do.call(.new_svyplan_alloc, c(base, list(rates = "junk"))))
 })

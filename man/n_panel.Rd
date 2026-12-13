@@ -20,16 +20,15 @@ n_panel(
 \arguments{
 \item{target}{A \code{svyplan_n} or \code{svyplan_prec} result for a mean, a
 proportion or a ratio of totals, from \code{\link[=n_mean]{n_mean()}}, \code{\link[=n_prop]{n_prop()}},
-\code{\link[=n_ratio]{n_ratio()}}, \code{\link[=prec_mean]{prec_mean()}}, \code{\link[=prec_prop]{prec_prop()}} or \code{\link[=prec_ratio]{prec_ratio()}}. It
-supplies two things: the responding sample the panel
-must deliver, and the estimand whose precision is reported at every
-wave. Its own \code{resp_rate} is removed first, so the requirement is a
-count of respondents and no response is counted twice. The panel's
-\code{resp_rate} is the only recruitment response that reaches the answer.
-Where the two differ the target's is reported as unused, at the call
-and again in \code{summary()}. Clustered, allocation, multi-indicator,
-multidomain, change and two-phase results are refused, their
-stage-specific and occasion-specific sizes not being one responding
+\code{\link[=n_ratio]{n_ratio()}}, \code{\link[=prec_mean]{prec_mean()}}, \code{\link[=prec_prop]{prec_prop()}} or \code{\link[=prec_ratio]{prec_ratio()}}. It gives
+the responding sample the panel must have and the estimand whose
+precision is reported at every wave. Its own \code{resp_rate} is removed
+first, so the requirement is a count of respondents and no response is
+counted twice. Only the \code{resp_rate} of the panel applies at
+recruitment. When the two differ, the rate of the target is reported as
+unused, at the call and in \code{summary()}. Clustered, allocation,
+multi-indicator, multidomain, change and two-phase results are an
+error, because their stage or occasion sizes are not one responding
 count.}
 
 \item{retention}{Conditional retention, one value per wave transition,
@@ -37,60 +36,57 @@ each in (0, 1]. \code{retention[j]} is the share of wave \code{j} respondents wh
 respond again at wave \code{j + 1}. Its length plus one is the number of
 waves in a unit's life, so a five-wave panel takes four values.}
 
-\item{...}{Additional arguments are not supported and produce an error.}
+\item{...}{An unused argument is an error.}
 
 \item{resp_rate}{Response rate among eligible units at recruitment, wave 1,
 in (0, 1], \code{1} by default. It is separate from \code{retention} because the
-first wave is where most of a panel's loss happens, and an average rate
-spread over the waves would under-issue. See the nonresponse section of
-\link{svyplan-package} for what the rate counts and what this adjustment does
-and does not claim.}
+first wave has most of the loss of a panel, and an average rate over
+the waves would give too small an issue. The nonresponse section of
+\link{svyplan-package} defines the rate and what the adjustment assumes.}
 
 \item{eligibility_rate}{Share of issued units in scope at recruitment, such
-as dwellings found occupied, in (0, 1]. Default 1. Units leaving scope
-after wave 1 belong in \code{retention}. It converts respondents to issued
-units only. With a finite \code{N} the population each wave's precision is
-evaluated on stays the target's, \code{N} times the target's own eligibility,
-since the target's respondent requirement was solved against it. See the
-nonresponse section of \link{svyplan-package}.}
+as dwellings found occupied, in (0, 1], 1 by default. Units leaving
+scope after wave 1 enter \code{retention}. It converts respondents to issued
+units only. With a finite \code{N}, the precision of each wave is computed
+on the population of the target, \code{N} times the eligibility rate of the
+target, against which its respondent requirement was solved.}
 
 \item{design}{\code{"fixed"} for one cohort followed across its waves, or
 \code{"rotating"} for equal cohorts entering every period and leaving at
 the end of their life. The two return different quantities, described
-under Value. This argument names the panel type. It never accepts a
-\code{survey.design} or a \code{\link[=svyplan]{svyplan()}} object.}
+under Value. It names the panel type, and a \code{survey.design} or a
+\code{\link[=svyplan]{svyplan()}} object is an error.}
 
 \item{target_wave}{The wave at which the target must be met, defaulting
-to the last. Sizing to reach a precision at wave 3 of a five-wave panel
-is a legitimate request, and waves 4 and 5 are still reported. It must
-be absent for a rotating design, whose target is a period rather
-than a wave.}
+to the last. A precision can be reached at wave 3 of a five-wave panel,
+and waves 4 and 5 are still reported. It must be absent for a rotating
+design, whose target is a period rather than a wave.}
 
 \item{assurance}{Probability in (0, 1), or \code{NULL} (default). The
 recruitment above is an expected-value calculation, which does not
 guarantee that the target will be reached. The shortfall probability
-depends on the response distribution and integer rounding. Supplying a level reports, next
-to it, the recruitment for which the required respondents arrive with
-at least that probability. Not available when the target has
-\code{eligible_per_unit} other than 1. See Details.}
+depends on the response distribution and on integer rounding. With a
+level, the result also gives the recruitment for which the required
+respondents arrive with at least that probability. It is an error for a
+target with \code{eligible_per_unit} other than 1, as Details explains.}
 
-\item{start}{How a rotating design's cohorts are brought in, or \code{NULL}
-(default). \code{"gradual"} recruits one cohort a period, so the design
-fills up over a life (Lynn, 2012, gradual start). \code{"immediate"} selects
-one cohort for every place in the life at the first period, each at its
-own wave and at its first visit, so the sample is full at once. Supplying
-either reports what the design delivers at each period of the start-up
-until it settles. The default plans no start-up, which is what the
-recruitment above describes either way. Not available for a fixed
-panel, which recruits one cohort.}
+\item{start}{How the cohorts of a rotating design are introduced, or
+\code{NULL} (default). \code{"gradual"} recruits one cohort a period, so the
+design fills over a life (Lynn, 2012, gradual start). \code{"immediate"}
+selects one cohort for every place in the life at the first period,
+each at its own wave and at its first visit, so the sample is full at
+once. Either value adds the respondents and the precision of each
+period of the start-up until equilibrium. The default reports no
+start-up, and the recruitment is the same with either value. An error
+for a fixed panel, which recruits one cohort.}
 
-\item{rotation}{The rotation a rotating design's cohorts follow, a
-\code{\link[=design_rotation]{design_rotation()}} result or anything it accepts, such as \code{"2-2-2"}.
+\item{rotation}{The rotation of the cohorts of a rotating design, a
+\code{\link[=design_rotation]{design_rotation()}} result or any input it accepts, such as \code{"2-2-2"}.
 \code{NULL} (default) is a life without a break, one period per wave. A
 unit is interviewed at every in-sample period, so the rotation has one
 more in-sample period than \code{retention} has values, and its in-sample
-entries are all 1. See the section on a life with a gap. Not available
-for a fixed panel.}
+entries are all 1, as the section on a life with a gap describes. An
+error for a fixed panel.}
 }
 \value{
 A \code{svyplan_panel} object, with \verb{$solved} naming the direction it
@@ -99,62 +95,61 @@ absent, since it solves for nothing. Fields:
 \describe{
 \item{\code{n_issued}}{Fixed panels only. Units to issue to the one cohort.}
 \item{\code{n_entrants}, \code{n_in_sample}, \code{n_cohorts}}{Rotating panels only.
-Entrants per period once the design is running, the units the
-design holds across every live cohort, and how many cohorts that is.
-The first two are different budget lines and are named separately for
-that reason. For a life without a gap, \code{n_in_sample} is also the
-cumulative recruitment that reaching the full sample takes, whether
-the cohorts are taken on at once or phased in over the first
-\code{n_cohorts} periods. With a gap, cohorts out of sample are held too,
+Entrants per period at equilibrium, the units in sample across every
+live cohort, and the number of those cohorts. The first two are
+different budget lines, hence the two fields. For a life without a
+gap, \code{n_in_sample} is also the cumulative recruitment that reaches the
+full sample, whether the cohorts start at once or over the first
+\code{n_cohorts} periods. With a gap, cohorts out of sample are also held,
 so that recruitment is \code{n_held}, reached after \code{length(rotation)}
 periods.}
 \item{\code{n_held}, \code{rotation}}{Rotating panels only. The units selected
 and not yet past their last interview, those out of sample in a gap
 included, and the rotation they follow. \code{n_held} equals
-\code{n_in_sample} for a life without a break, and it is what a finite
-population has to supply.}
+\code{n_in_sample} for a life without a break, and a finite population
+must contain it.}
 \item{\code{n_target}}{The responding sample the target requires. Counts
-sampled units, as \code{n_resp} and the per-wave \code{n_resp} do. A target with
-\code{eligible_per_unit} holds that many eligible units per responding
+sampled units, as \code{n_resp} and the \code{n_resp} of each wave do. A target
+with \code{eligible_per_unit} has that many eligible units per responding
 unit on average, and its precision is computed on that product.}
 \item{\code{n_resp}}{The responding sample the design delivers where the
-target is stated: at \code{target_wave} for a fixed panel, pooled across
-the live cohorts for a rotating one. It is what \code{se}, \code{moe}, \code{cv} and
-\code{rmoe} are computed on.}
+target is stated, at \code{target_wave} for a fixed panel and over all the
+live cohorts for a rotating one. \code{se}, \code{moe}, \code{cv} and \code{rmoe} are
+computed on it.}
 \item{\code{n_assured}, \code{assured_feasible}}{Recruitment meeting the target
 with probability at least \code{assurance}, when a level was given, and
-whether a finite population can supply it. See Details.}
+whether a finite population contains it, as Details describes.}
 \item{\code{se}, \code{moe}, \code{cv}, \code{rmoe}}{Precision of the embedded estimand at
 \code{n_resp}. For a fixed panel sized in the usual direction these
 reproduce the target's own precision exactly.}
-\item{\code{waves}}{One row per wave of a unit's life: the conditional
-\code{retention} into it, the cumulative response probability \code{q}, the
-share \code{loss_share} of the whole life's loss that happens at it,
-the expected respondents \code{n_resp}, and the precision an estimate
-using only those respondents would have. For a rotating design the
-rows are the cohorts alive at one period and \code{n_resp} sums to the
-period's sample.}
+\item{\code{waves}}{One row per wave of the life of a unit, with the
+conditional \code{retention} into the wave, \code{resp_prob}, the probability
+that an issued unit is in scope and responds at that wave (\eqn{q_w}
+in Details), \code{loss_share}, the share of the loss over the whole life
+that occurs at the wave, the expected respondents \code{n_resp}, and the
+precision of an estimate from those respondents only. For a rotating
+design, the rows are the cohorts alive at one period, and \code{n_resp}
+sums to the sample of the period.}
 \item{\code{start}, \code{periods}, \code{period_visits}}{Present when \code{start} was
 given. \code{periods} has one row per period of the start-up and one past
-equilibrium: the entrants taken on, the units in sample, the expected
-respondents, the precision they buy, and \code{equilibrium} marking the
-period from which the design holds one cohort at every wave. That is
-the composition rather than the count. Where no wave loses anyone, the
-counts coincide from the first period and the mix still does not.
-\code{period_visits} has one row per period and \code{visit}, a cohort's
-interview count, which is what its retention follows. It is where the
-reason for the precision at a period can be read. Both are
-continuous, as \code{waves} is.}
+equilibrium, with the entrants, the units in sample, the expected
+respondents, their precision, and \code{equilibrium}, which marks the
+period from which the design has one cohort at every wave. That is
+the composition rather than the count. When no wave loses a unit, the
+counts are equal from the first period, but the composition is not.
+\code{period_visits} has one row per period and \code{visit}, the interview
+count of a cohort, on which its retention depends. It shows the
+composition behind the precision of each period. Both are continuous,
+as \code{waves} is.}
 \item{\code{target}}{The embedded object, unchanged.}
 }
 }
 \description{
-Compute how many units to recruit so that a panel still delivers a
-required responding sample after several waves of attrition, either for a
-fixed panel followed to a chosen wave or for a rotating panel at
-equilibrium. The requirement and the estimand both come from an existing sizing
-or precision result, so the panel arithmetic is stated once and the
-design it serves is stated where it always was.
+Computes the number of units to recruit so that a panel still has a
+required responding sample after several waves of attrition, for a fixed
+panel followed to a given wave or for a rotating panel at equilibrium. The
+requirement and the estimand come from an existing sizing or precision
+result.
 }
 \details{
 Writing \eqn{e} for \code{eligibility_rate}, \eqn{r} for \code{resp_rate} and
@@ -171,36 +166,37 @@ and the two designs invert it differently:
       n_{\text{target}} / \sum_{s} q_s.}{fixed: n_issued = n_target / q_w,
       and rotating: n_entrants = n_target / sum_s q_s.}
 
-Both are exact expected values under the stated rates. They are not the
-same quantity and the object never writes one over the other. The fixed
-figure is the whole issue to one cohort, while the rotating figure is
-what enters at each period, with \code{n_in_sample} the separate line for
-the units every live cohort holds at once.
+Both are exact expected values under the stated rates. They are
+different quantities, kept in separate fields. The fixed figure is the
+whole issue to one cohort, and the rotating figure is the number that
+enters at each period, with \code{n_in_sample} the separate line for the
+units of every live cohort at one period.
 
-A rotating panel pools every live cohort into one period, so with
+A rotating panel combines every live cohort at one period, so with
 \eqn{m} entrants per period its responding sample is
-\eqn{m \sum_s q_s}{m * sum_s q_s} rather than one cohort's count at its
-final wave. On the example below the two differ by a factor of five.
+\eqn{m \sum_s q_s}{m * sum_s q_s} rather than the count of one cohort at
+its last wave. In the example below, the two differ by a factor above
+five.
 \subsection{Where a panel loses its sample}{
 
-\code{waves$loss_share} divides the whole life's loss across the waves. It is
-usually concentrated at recruitment, 61 percent of it in the example
-below, which is the argument for \code{resp_rate} and \code{retention} being
-separate arguments rather than one average rate.
+\code{waves$loss_share} divides the loss over the whole life among the waves.
+It is usually concentrated at recruitment, 61 percent of it in the
+example below, the reason for \code{resp_rate} and \code{retention} being separate
+arguments rather than one average rate.
 }
 
 \subsection{Bringing a rotating design up to equilibrium}{
 
-A rotating design's recruitment describes it at equilibrium (Lynn,
-2012), which it reaches once one cohort is at every wave of the life.
-Getting there is a design decision, and \code{start} reports what each choice
-delivers in the start-up period before it (Kalton, 2009).
+The recruitment of a rotating design describes it at equilibrium (Lynn,
+2012), reached once one cohort is at every wave of the life. The way to
+reach it is a design decision, and \code{start} reports the result of each
+choice in the start-up periods before it (Kalton, 2009).
 
-A \strong{gradual} start recruits one cohort a period, so the sample climbs
-over a full life before it is the design's own. An \strong{immediate} start
+A \strong{gradual} start recruits one cohort a period, so the sample grows
+over a full life before it reaches equilibrium. An \strong{immediate} start
 selects one cohort for every place in the life at the first period. Each
 is at its own wave of the pattern and at its first visit, and together
-they hold the whole sample from the first period.
+they form the whole sample from the first period.
 \code{\link[=design_overlap]{design_overlap()}} gives the same mature membership-overlap profile under
 either start. During a gradual start, realized overlap is higher until
 every life stage is represented because no full set of cohorts has yet
@@ -208,24 +204,24 @@ rotated through. The tables \code{periods} and \code{period_visits} therefore
 describe both the early membership mix and its response and precision
 path.
 
-The point of reporting it is that an immediate start is \strong{not} at
-equilibrium at its first period even though it has the full sample in
-the field. Every unit there is at its first visit, so that period holds
+An immediate start is \strong{not} at equilibrium at its first period,
+although it has the full sample in the field. Every unit there is at its
+first visit, so that period has
 
 \deqn{R_1 - m \sum_s q_s = m \sum_s (q_1 - q_s) \ge 0,}{
       R_1 - m sum_s q_s = m sum_s (q_1 - q_s) >= 0,}
 
-at least as many respondents as the design ever holds again, and strictly
-more as soon as any wave retains less than all of the one before. The two
-coincide exactly when every \code{retention} is 1, whatever \code{resp_rate} is,
-since it cancels from both sides. Where they differ the early precision is
-temporarily better. On the example below the first period holds 1172
-respondents against the design's 1001, \code{moe} 0.0287 against 0.0310,
-converging down as the interview mix matures. A gradual start approaches
-the same figure from below. Either way the early periods rest on a
-different response composition from the rest of the series, which
-\code{period_visits} is there to expose and which is what nonresponse
-weighting has to carry.
+at least as many respondents as the design has at any later period, and
+strictly more as soon as a wave retains less than all of the one before.
+The two are equal when every \code{retention} is 1, for any \code{resp_rate},
+since it cancels from both sides. Otherwise the early precision is
+temporarily better. In the example below, the first period has 1,170
+respondents against 999 at equilibrium, \code{moe} 0.0287 against 0.0310,
+and the count decreases as the interview mix matures. A gradual start
+approaches the same figure from below. With either start, the early
+periods have a different response composition from the rest of the
+series, which \code{period_visits} shows and which nonresponse weighting must
+take into account.
 }
 
 \subsection{A life with a gap}{
@@ -258,66 +254,63 @@ so the distribution is Poisson-binomial rather than binomial. It is
 assembled exactly, by convolving one distribution per cohort, rather than
 approximated by a binomial on their mean rate.
 
-The level counts responding sampled units. It is refused for a target
+The level counts responding sampled units. It is an error for a target
 with \code{eligible_per_unit} other than 1, since a mean yield per unit does
 not give the distribution of eligible respondents. When each sampled unit
-holds one eligible unit or none, independently, size the target in
-eligible units and pass that share as \code{eligibility_rate}, which the
-binomial carries.
+has one eligible unit or none, independently, the target can be sized in
+eligible units, with that share as \code{eligibility_rate}, which enters the
+binomial.
 
-The level is marginal. For a rotating design it holds at one period,
-and consecutive periods share cohorts, so the chance that every
-period of a run clears its target is lower and is not computed here.
+The level is marginal. For a rotating design, it applies at one period,
+and consecutive periods share cohorts, so the probability that every
+period of a run reaches its target is lower and is not computed.
 
-A requested level can be out of reach. Where the assured recruitment
-exceeds a finite \code{N}, not even a census of the frame delivers the target
-that often. The recruitment it would take is still reported, that being
-the number a planner needs in order to argue for a larger frame or a
-smaller target, and \code{assured_feasible} is \code{FALSE} alongside a warning.
-Neither the expected design nor its precision is affected, which is why
-this is not an error: \code{assurance} is an addition to a plan that stands
-without it. A warning alone would not do, though, since it does not
-survive into the object a script reads.
+A requested level can be out of reach. When the assured recruitment
+exceeds a finite \code{N}, even a census of the frame does not reach the
+target with that probability. The recruitment is still reported, as the
+figure that justifies a larger frame or a smaller target, and
+\code{assured_feasible} is \code{FALSE}, with a warning. Neither the expected
+design nor its precision changes, so this is not an error, and the flag
+records in the object what the warning reports at the call.
 }
 
 \subsection{What the rates are, and what they are not}{
 
-This is arithmetic on declared rates. Where the rates come from is the
-planner's problem: attrition modeling, attrition weighting and any
-adjustment for informative dropout are outside what the package does.
+The computation uses the rates as given. Attrition modeling, attrition
+weighting and adjustments for informative dropout are outside the
+package.
 
-Two assumptions are worth stating because they push in opposite
-directions. A unit lost at wave \eqn{j} is treated as lost for good, so a
-panel whose nonrespondents return at a later wave will do better than
-planned here and this over-issues. And the rates are one set for the
-whole sample. Where response differs by domain, recruitment should be
-solved separately within groups of similar attrition, which
-over-represents the hard-to-retain groups at wave 1. Call \code{n_panel()}
-once per group and hand the results on as a named vector.
+Two assumptions act in opposite directions. A unit lost at wave \eqn{j}
+is treated as lost for good, so a panel whose nonrespondents return at a
+later wave has more respondents than planned, and the issue is larger
+than needed. The rates are also one set for the whole sample. When
+response differs by domain, recruitment is solved separately within
+groups of similar attrition, which over-represents the groups with low
+retention at wave 1, with one call to \code{n_panel()} per group.
 
-A target's constraints hold where the target is stated. Sizing to a
-\code{min_cases} floor at wave 3 of a five-wave panel leaves waves 4 and 5
-with fewer expected cases than the floor, which is a consequence of
+The constraints of a target apply at the wave where it is stated. Sizing
+to a \code{min_cases} floor at wave 3 of a five-wave panel gives waves 4 and 5
+fewer expected cases than the floor, which is a consequence of
 \code{target_wave} and not a failure of the constraint.
 
 The \code{deff} of the embedded target is applied unchanged at every wave. A
 panel adds a within-unit correlation over time that a cross-sectional
-design effect does not describe, and that correlation works for a change
-and against a pooled average, so a design serving either should carry a
-design effect chosen for that estimand.
+design effect does not describe. That correlation reduces the variance of
+a change and increases the variance of a pooled average, so a design for
+either estimate uses a design effect chosen for it.
 }
 
 \subsection{One class for both directions}{
 
 \code{n_panel()} and \code{\link[=prec_panel]{prec_panel()}} both return \code{svyplan_panel}, unlike the
 rest of the package where the two directions return \code{svyplan_n} and
-\code{svyplan_prec}. A panel's recruitment and its precision move together
-across the waves and are only readable side by side, so the object holds
-both whichever direction produced it. \code{\link[=n_panel]{n_panel()}} records its direction in
-\verb{$solved}, and \code{\link[=prec_panel]{prec_panel()}} leaves it absent. The
+\code{svyplan_prec}. The recruitment and the precision of a panel change
+together across the waves and are read together, so the object contains
+both in either direction. \code{\link[=n_panel]{n_panel()}} records its direction in
+\verb{$solved}, and \code{\link[=prec_panel]{prec_panel()}} does not set it. The
 class is a sibling of \code{svyplan_n}, not a subtype: \verb{$n_issued} is a count
-of units to release, and the methods registered for an analysis sample
-would each answer a different question about it.
+of units to release, and each method registered for an analysis sample
+would compute a different quantity from it.
 }
 }
 \examples{
@@ -344,7 +337,7 @@ rot <- n_panel(
 )
 c(entrants = rot$n_entrants, in_sample = rot$n_in_sample)
 
-# Sizing to reach the target earlier: waves past it carry fewer units
+# Sizing to reach the target earlier, with fewer respondents at later waves
 n_panel(target, retention = c(0.878, 0.963, 0.936, 0.956),
         resp_rate = 0.728, target_wave = 3)$waves$n_resp
 
@@ -372,7 +365,7 @@ gap <- n_panel(target, retention = c(0.9, 0.85, 0.9), resp_rate = 0.75,
 c(in_sample = gap$n_in_sample, held = gap$n_held)
 gap$periods[c("period", "n_entrants", "n_in_sample", "equilibrium")]
 
-# Request at least a 95\% probability of reaching the respondent target
+# Recruitment with a probability of at least 0.95 of reaching the target
 n_panel(target, retention = c(0.9, 0.9), resp_rate = 0.8,
         assurance = 0.95)$n_assured
 
@@ -403,8 +396,7 @@ longitudinal surveys. In P. Lynn (ed.), \emph{Methodology of Longitudinal
 Surveys}, 21--33. Wiley.
 }
 \seealso{
-\code{\link[=prec_panel]{prec_panel()}} for the same design from a recruitment you
-already have, \code{\link[=design_overlap]{design_overlap()}} for the overlap a rotation produces,
+\code{\link[=prec_panel]{prec_panel()}} for the same design at a given recruitment, \code{\link[=design_overlap]{design_overlap()}} for the overlap a rotation produces,
 \code{\link[=design_schedule]{design_schedule()}} for turning a rotating plan into an operational
 schedule, \code{\link[=n_change]{n_change()}} for sizing the change between two occasions.
 

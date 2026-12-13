@@ -38,7 +38,7 @@ test_that("svyplan with extended defaults", {
   expect_equal(plan$defaults$overlap_cor, 0.6)
 })
 
-test_that("svyplan rejects ambiguous method parameter", {
+test_that("an ambiguous method parameter is an error in svyplan", {
   expect_error(svyplan(method = "arcsine"), "unknown default")
 })
 
@@ -121,18 +121,18 @@ test_that("svyplan validates related cluster defaults together", {
   )
 })
 
-test_that("svyplan rejects unknown defaults", {
+test_that("unknown defaults are an error in svyplan", {
   expect_error(svyplan(p = 0.3), "unknown default")
   expect_error(svyplan(var = 100), "unknown default")
   expect_error(svyplan(n = 400), "unknown default")
   expect_error(svyplan(effect = 5), "unknown default")
 })
 
-test_that("svyplan rejects unnamed arguments", {
+test_that("unnamed arguments are an error in svyplan", {
   expect_error(svyplan(0.05), "all arguments.*must be named")
 })
 
-test_that("svyplan rejects duplicate names", {
+test_that("duplicate names are an error in svyplan", {
   expect_error(do.call(svyplan, list(deff = 1, deff = 2)), "unique")
 })
 
@@ -187,7 +187,7 @@ test_that("n_prop uses plan defaults", {
   expect_equal(res$params$N, 10000)
 })
 
-test_that("n_prop explicit override wins over plan", {
+test_that("n_prop explicit override takes precedence over plan", {
   plan <- svyplan(deff = 1.5, resp_rate = 0.9)
   res <- n_prop(p = 0.3, moe = 0.05, plan = plan, deff = 2.0)
   ref <- n_prop(p = 0.3, moe = 0.05, deff = 2.0, resp_rate = 0.9)
@@ -221,7 +221,7 @@ test_that("n_mean uses plan defaults", {
   expect_equal(res$n, ref$n)
 })
 
-test_that("n_mean explicit override wins over plan", {
+test_that("n_mean explicit override takes precedence over plan", {
   plan <- svyplan(deff = 1.8)
   res <- n_mean(var = 100, moe = 2, plan = plan, deff = 1.0)
   ref <- n_mean(var = 100, moe = 2, deff = 1.0)
@@ -251,7 +251,7 @@ test_that("power_prop uses plan defaults", {
   expect_equal(res$n, ref$n)
 })
 
-test_that("power_prop explicit alpha wins over plan", {
+test_that("power_prop explicit alpha takes precedence over plan", {
   plan <- svyplan(alpha = 0.10)
   res <- power_prop(p1 = 0.30, p2 = 0.35, plan = plan, alpha = 0.05)
   ref <- power_prop(p1 = 0.30, p2 = 0.35, alpha = 0.05)
@@ -431,7 +431,7 @@ test_that("invalid plan argument errors", {
   )
 })
 
-test_that("plan with explicit default value (deff=1) -- explicit wins", {
+test_that("plan with explicit default value (deff=1) -- explicit takes precedence", {
   plan <- svyplan(deff = 1.8)
   res <- n_prop(p = 0.3, moe = 0.05, plan = plan, deff = 1)
   ref <- n_prop(p = 0.3, moe = 0.05, deff = 1)
@@ -805,7 +805,7 @@ test_that("plan prop_method outside a function's choices is ignored", {
   )
 })
 
-test_that("svyplan carries min_n_domain separately from min_n_stratum", {
+test_that("svyplan stores min_n_domain separately from min_n_stratum", {
   plan <- svyplan(min_n_stratum = 20, min_n_domain = 300)
   expect_equal(plan$defaults$min_n_stratum, 20)
   expect_equal(plan$defaults$min_n_domain, 300)
@@ -896,7 +896,7 @@ test_that("documented plan defaults match accepted defaults", {
 
 ## A sizing result given as a sizing function's input
 
-test_that("every sizing function refuses a sizing result as its input", {
+test_that("a sizing result as input is an error in every sizing function", {
   methods <- ls(asNamespace("svyplan")[[".__S3MethodsTable__."]])
   sizing <- sub(
     "\\.svyplan_prec$",
@@ -983,7 +983,7 @@ test_that("every sizing function refuses a sizing result as its input", {
 
 ## Plan profile validation
 
-test_that("a profile refuses empty and non-numeric values and unnamed updates", {
+test_that("empty and non-numeric values and unnamed updates are an error in a profile", {
   expect_error(svyplan(N = numeric(0)), "'N' must have at least one value")
   expect_identical(names(svyplan(N = NULL)$defaults), character(0))
   expect_error(svyplan(df = TRUE), "'df' must be a single number >= 1")

@@ -1,154 +1,135 @@
 #' Sampling precision for a mean
 #'
-#' Compute the sampling error (SE, margin of error, CV) for estimating a
-#' population mean given a sample size. This is the inverse of [n_mean()].
+#' Computes the standard error, margin of error and coefficient of
+#' variation of an estimated population mean for a given sample size.
+#' [n_mean()] computes the sample size for a precision target.
 #'
-#' @param var For the default method: population variance \eqn{S^2}.
-#'   For `svyplan_n` objects: a sample size result from [n_mean()].
-#' @param ... Additional arguments passed to methods. Unused arguments are rejected.
-#' @param sd Population standard deviation, an alternative spelling of
-#'   `var`. Supply exactly one of `var` or `sd`. Stratum frames and
-#'   published survey reports usually quote standard deviations.
-#' @param n Sample size, measured as gross units drawn and bounded by a
-#'   finite `N`.
-#' @param mu Population mean. Required for the CV component. It may be zero,
-#'   and `cv` and `rmoe` are then `NA`.
-#' @param cv Target relative standard error, supplied instead of `mu` to solve
-#'   for the smallest mean the design measures that precisely. Supply at most
-#'   one of `mu`, `cv` or `rmoe`. Omitting all three leaves `cv` undefined.
-#' @param rmoe Target margin of error relative to the mean, supplied instead
-#'   of `mu` to solve for the smallest mean whose interval is that narrow
-#'   relative to it, `mu = moe / rmoe`. Supply at most one of `mu`, `cv` or
-#'   `rmoe`.
+#' @param var For the default method, the population variance \eqn{S^2}.
+#'   Give exactly one of `var` and `sd`. For a `svyplan_n` object, a sample
+#'   size result from [n_mean()], whose inputs are reused.
+#' @param ... For a `svyplan_n` object, arguments of the default method that
+#'   replace the stored values. An unused argument is an error.
+#' @param sd Population standard deviation, an alternative to `var`.
+#' @param n Sample size in sampled units, gross of response and
+#'   eligibility. With a finite `N`, `n` must not exceed `N`.
+#' @param mu Population mean, used for `cv` and `rmoe`. It can be zero, and
+#'   `cv` and `rmoe` are then `NA`.
+#' @param cv Target coefficient of variation, given instead of `mu` to solve
+#'   for the smallest mean estimated with that coefficient of variation.
+#'   Give at most one of `mu`, `cv` and `rmoe`.
+#' @param rmoe Target margin of error relative to the mean, `moe / abs(mu)`,
+#'   given instead of `mu` to solve for the smallest mean estimated with
+#'   that relative margin. Give at most one of `mu`, `cv` and `rmoe`.
 #' @param alpha Significance level, default 0.05.
-#' @param N Population size. `Inf` (default) means no finite population
-#'   correction.
-#' @param deff Design effect multiplier (> 0). Values < 1 are valid for
-#'   efficient designs (e.g., stratified sampling with Neyman allocation).
-#'   A published DEFT is squared first. See [varcomp()] for that and for
-#'   removing the published survey's weighting loss.
+#' @param N Population size, in sampled units. `Inf` (default) applies no
+#'   finite population correction.
+#' @param deff Design effect, a positive number. A value below 1 is valid,
+#'   for example for a stratified design with Neyman allocation. A
+#'   published DEFT is squared first. [varcomp()] converts a published
+#'   DEFT and removes the weighting loss of the published survey.
 #' @param resp_rate Expected response rate among eligible units, in (0, 1\].
-#'   Default 1 (no adjustment). The net sample is
-#'   `n * resp_rate * eligibility_rate * eligible_per_unit`. See the
-#'   nonresponse section of [svyplan-package] for what the rate counts.
-#' @param eligibility_rate Share of issued units in scope, such as dwellings
-#'   found occupied, in (0, 1\]. Default 1. With a finite `N`, the population
-#'   in scope is `N * eligibility_rate`. See the nonresponse section of
-#'   [svyplan-package].
-#' @param eligible_per_unit Eligible units per sampled unit, a positive
-#'   number, default 1, such as women aged 15 to 49 per household, and it can
-#'   exceed 1. `n` and `N` stay in sampled units, while the precision is
-#'   computed on the eligible respondents out of
-#'   `N * eligibility_rate * eligible_per_unit` eligible units. Above 1, `deff`
-#'   must carry the correlation among the eligible units of one sampled unit.
-#'   See the section on eligible units in [n_prop()].
-#' @param df Degrees of freedom of the variance estimator the planned design
-#'   will have, typically sampled PSUs minus strata, and available from
-#'   [design_df()]. It switches the interval quantile from normal to t.
-#'   `NULL` (default) applies no adjustment. See [n_prop()] for the full
-#'   account.
+#'   Default 1. See the nonresponse section of [svyplan-package] for what
+#'   the rate counts.
+#' @param eligibility_rate Proportion of issued units in scope, such as
+#'   dwellings found occupied, in (0, 1\]. Default 1. See the nonresponse
+#'   section of [svyplan-package].
+#' @param eligible_per_unit Average number of eligible units per sampled
+#'   unit, such as women aged 15 to 49 per household, a positive number that
+#'   can exceed 1. Default 1. `n` and `N` stay in sampled units. Above 1,
+#'   `deff` must include the correlation among the eligible units of one
+#'   sampled unit. See the section on eligible units in [n_prop()].
+#' @param df Degrees of freedom of the variance estimator of the planned
+#'   design, typically sampled PSUs minus strata, as [design_df()] returns
+#'   them for a plan. A finite `df` replaces the normal quantile by the t
+#'   quantile, which widens the interval. `NULL` (default) treats the
+#'   variance as known.
 #' @param plan Optional [svyplan()] object providing design defaults.
 #'
 #' @return A `svyplan_prec` object with `type = "mean"`:
 #' \describe{
-#'   \item{`se`}{Standard error of the planned estimate, computed on the
-#'     net sample `n * resp_rate * eligibility_rate * eligible_per_unit`.}
-#'   \item{`moe`}{Margin of error, `q * se`, with `q` defined in Details. The
-#'     interval is symmetric, so the limits are `mu - moe` and
-#'     `mu + moe`.}
-#'   \item{`cv`}{Relative standard error, `se / abs(mu)`. `NA` when `mu` is
-#'     not supplied or is zero, since a relative standard error needs a
-#'     mean to be relative to.}
-#'   \item{`rmoe`}{Margin of error relative to the mean, `moe / abs(mu)`.
-#'     `NA` exactly when `cv` is.}
-#'   \item{`solved`}{`"mu"` when the mean was solved for, and absent
-#'     otherwise. The solved value is in `params$mu`, and an `rmoe` target
-#'     is kept in `params$rmoe`.}
-#'   \item{`params`}{The validated inputs (`var`, `n`, `alpha`, `N`,
-#'     `deff`, `resp_rate`, `eligibility_rate` and `eligible_per_unit` when not 1, `df`, and `mu` when given or solved for). Dispersion
-#'     is always stored as `var`, including when you supplied `sd`.
-#'     [predict()], [confint()] and the [n_mean()] round trip read the
-#'     design back from here.}
+#'   \item{`se`}{Standard error of the estimated mean.}
+#'   \item{`moe`}{Margin of error, `q * se`, with `q` defined in Details.
+#'     The interval is symmetric, with limits `mu - moe` and `mu + moe`.}
+#'   \item{`cv`}{Coefficient of variation, `se / abs(mu)`. `NA` when `mu`
+#'     is not given or is zero.}
+#'   \item{`rmoe`}{Margin of error relative to the mean, `moe / abs(mu)`,
+#'     `NA` when `cv` is.}
+#'   \item{`solved`}{`"mu"` when the mean was solved for, absent otherwise.
+#'     The solved value is in `params$mu`, and an `rmoe` target in
+#'     `params$rmoe`.}
+#'   \item{`params`}{The validated inputs, including `mu` when given or
+#'     solved for, and `eligibility_rate` and `eligible_per_unit` when they
+#'     differ from 1. The dispersion is stored as `var`, also when `sd` was
+#'     given. [predict()], [confint()] and [n_mean()] read the design from
+#'     `params`.}
 #' }
 #'
-#' Nothing here is rounded: `n` is taken as given, so passing a
-#' continuous `n` back from [n_mean()] reproduces its `se`, `moe`, `cv`
-#' and `rmoe` exactly.
-#' The print shows `n` as evaluated, and for a fit it says that `n` is
-#' the continuous optimum. For a fit `res`, the whole sample to field is
-#' `ceiling(res$n)`, and `prec_mean(res, n = ceiling(res$n))` gives its
-#' precision.
+#' No value is rounded, so the continuous `n` of an [n_mean()] result
+#' reproduces its `se`, `moe`, `cv` and `rmoe`. For a result `res` of
+#' [n_mean()], `prec_mean(res, n = ceiling(res$n))` gives the precision of
+#' the whole sample to field.
 #'
 #' @details
-#' Computes the standard error for the given sample size and design
-#' parameters, then derives the margin of error and coefficient of
-#' variation. The effective sample size is
-#' `n * resp_rate * eligibility_rate * eligible_per_unit / deff`, with
-#' optional finite population correction.
-#' The quantile `q` is `qnorm(1 - alpha / 2)` by default and
-#' `qt(1 - alpha / 2, df)` when `df` is supplied.
+#' Let \eqn{n_\mathrm{net}}{n_net} be the net size
+#' `n * resp_rate * eligibility_rate * eligible_per_unit` and
+#' \eqn{N_\mathrm{elig}}{N_elig} the eligible population
+#' `N * eligibility_rate * eligible_per_unit`. The standard error is
 #'
-#' Supplying `cv` in place of `mu` solves the same equation in the remaining
-#' direction, returning the smallest mean the design measures that precisely.
-#' The standard error of a mean does not involve the mean, so this is a
-#' division rather than a search, and only the magnitude is recoverable: `cv`
-#' is defined against `abs(mu)`, and the positive root is returned. See
-#' [prec_prop()] for the proportion case, where the same reading answers which
-#' estimates a fielded design can carry.
+#' \deqn{se = \sqrt{\frac{deff\,S^2}{n_\mathrm{net}}\Big(1 - \frac{n_\mathrm{net}}{N_\mathrm{elig}}\Big)},}{se = sqrt(deff S^2 / n_net * (1 - n_net / N_elig)),}
 #'
-#' ## Round-trip with n_mean
+#' and the margin of error is `q * se`, with `q` the quantile
+#' `qnorm(1 - alpha / 2)`, or `qt(1 - alpha / 2, df)` with `df`. `df`
+#' changes the margin of error, not the standard error or the coefficient
+#' of variation.
 #'
-#' `prec_mean()` is the inverse of [n_mean()]: if you compute
-#' `res <- n_mean(var = 100, moe = 2)` and then call `prec_mean(res)`,
-#' you will recover `moe = 2`. You can also pass an `svyplan_n` object
-#' directly: `prec_mean(res)`.
+#' With `cv` or `rmoe` in place of `mu`, the function returns the smallest
+#' absolute mean that the design estimates with that precision,
+#' `se / cv` or `moe / rmoe`. The standard error of a mean does not depend
+#' on the mean, so only its magnitude is determined, and the positive value
+#' is returned. At a census, \eqn{n_\mathrm{net} = N_\mathrm{elig}}{n_net = N_elig},
+#' the standard error is zero and `mu` is required. [prec_prop()] solves
+#' the same question for a proportion.
 #'
 #' ## Precision of a total
 #'
-#' A separate `prec_total()` is not needed. The precision of the
-#' estimated total \eqn{\hat{Y} = N \bar{y}}{Yhat = N ybar} is a rescaling of the
-#' mean precision:
-#'
-#' - \eqn{SE(\hat{Y}) = N \times SE(\bar{y})}{SE(Yhat) = N * SE(ybar)}
-#' - \eqn{MOE(\hat{Y}) = N \times MOE(\bar{y})}{MOE(Yhat) = N * MOE(ybar)}
-#' - \eqn{CV(\hat{Y}) = CV(\bar{y})}{CV(Yhat) = CV(ybar)}
-#'
-#' Call `prec_mean()` and multiply `$se` and `$moe` by \eqn{N} for
-#' the total. The `$cv` component is identical.
-#' See Examples below.
+#' The total \eqn{\hat Y = N \bar y}{Yhat = N ybar} has
+#' \eqn{SE(\hat Y) = N \times SE(\bar y)}{SE(Yhat) = N * SE(ybar)} and
+#' \eqn{MOE(\hat Y) = N \times MOE(\bar y)}{MOE(Yhat) = N * MOE(ybar)}, and
+#' the same coefficient of variation as the mean. Multiply `se` and `moe`
+#' of the result by \eqn{N} for the total.
 #'
 #' @family sample size and precision functions
-#' @seealso [n_mean()] for the inverse (compute n from a precision target),
-#'   [prec_prop()] for proportions, [prec_multi()] for several indicators
-#'   or for one indicator in several domains, [prec_alloc()] for a
-#'   stratified allocation as a whole and by domain.
+#' @seealso [n_mean()] for the sample size for a target, [prec_prop()] for
+#'   a proportion, [prec_multi()] for several indicators or for one
+#'   indicator in several domains, [prec_alloc()] for a stratified
+#'   allocation as a whole and by domain.
 #'
 #' @examples
-#' # Precision with n = 400
-#' prec_mean(var = 100, n = 400, mu = 50)
+#' # Precision of a mean of 50 from 400 units
+#' res <- prec_mean(var = 100, n = 400, mu = 50)
+#' res
+#' res$moe
 #'
-#' # Without mu (CV will be NA)
+#' # Without mu, cv and rmoe are NA
 #' prec_mean(var = 100, n = 400)
 #'
-#' # Smallest mean 400 units can report at a 5 percent CV
+#' # Smallest mean that 400 units estimate with a 5 percent cv
 #' prec_mean(var = 100, n = 400, cv = 0.05)$params$mu
 #'
-#' # Smallest mean 400 units can report within 10 percent of itself
+#' # Smallest mean that 400 units estimate within 10 percent of itself
 #' prec_mean(var = 100, n = 400, rmoe = 0.10)$params$mu
 #'
-#' # Round-trip from n_mean, then the whole sample to field
-#' res <- n_mean(var = 100, moe = 2)
-#' prec_mean(res)
-#' prec_mean(res, n = ceiling(res$n))
+#' # Round trip from n_mean(), then the whole sample to field
+#' fit <- n_mean(var = 100, moe = 2)
+#' prec_mean(fit)
+#' prec_mean(fit, n = ceiling(fit$n))
 #'
-#' ## Precision of a total
-#' # Precision of a mean, then scale to total
+#' # Precision of a total over N = 10000 units
 #' N <- 10000
 #' p <- prec_mean(var = 2500, n = 400, mu = 300, N = N)
-#' p$moe * N   # MOE for the estimated total
-#' p$se * N    # SE for the estimated total
-#' p$cv        # CV is the same for mean and total
-#'
+#' p$moe * N
+#' p$se * N
+#' p$cv
 #'
 #' # The same households measured on about 2.6 women each
 #' prec_mean(var = 16, n = 400, deff = 1.8, resp_rate = 0.9,

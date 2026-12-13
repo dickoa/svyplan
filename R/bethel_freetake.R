@@ -2309,7 +2309,7 @@
         ),
         call = NULL
       ),
-      class = c("svyplan_plan_unknown", "error", "condition")
+      class = c("svyplan_error_search_limit", "error", "condition")
     ))
   }
   list(
@@ -2382,7 +2382,7 @@
           ),
           call = NULL
         ),
-        class = c("svyplan_plan_unknown", "error", "condition")
+        class = c("svyplan_error_search_limit", "error", "condition")
       ))
     }
     start_x <- cheapest$n_1_int
@@ -2730,7 +2730,7 @@
           ),
           call = NULL
         ),
-        class = c("svyplan_plan_unknown", "error", "condition")
+        class = c("svyplan_error_search_limit", "error", "condition")
       ))
     }
     if (!fit$status %in% c("optimal", "feasible")) {

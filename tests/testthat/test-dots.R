@@ -1,4 +1,4 @@
-test_that("planning and precision functions reject unused arguments", {
+test_that("an unused argument is an error in planning and precision functions", {
   frame <- data.frame(N = c(100, 200), sd = c(10, 15))
   targets_n <- data.frame(p = 0.3, moe = 0.05)
   targets_p <- data.frame(p = 0.3, n = 100)
@@ -49,7 +49,7 @@ test_that("planning and precision functions reject unused arguments", {
   )
 })
 
-test_that("power and design-effect functions reject unused arguments", {
+test_that("an unused argument is an error in power and design-effect functions", {
   expect_error(power_prop(0.3, p2 = 0.4, powr = 0.9), "unused argument.*powr")
   expect_error(power_mean(1, effect = 0.1, powr = 0.9), "unused argument.*powr")
   expect_error(
@@ -73,7 +73,7 @@ test_that("power and design-effect functions reject unused arguments", {
   )
 })
 
-test_that("varcomp rejects unused arguments but retains its survey formula", {
+test_that("an unused argument is an error in varcomp, which keeps its survey formula", {
   d <- data.frame(y = 1:12, psu = rep(1:3, each = 4))
 
   expect_error(
@@ -120,7 +120,7 @@ test_that("round-trip overrides remain supported and validated", {
   )
 })
 
-test_that("prediction and display methods reject unused arguments", {
+test_that("an unused argument is an error in prediction and display methods", {
   result <- n_prop(0.3, moe = 0.05)
 
   expect_error(

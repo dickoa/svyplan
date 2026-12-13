@@ -71,7 +71,7 @@ test_that("a missing warm start value leaves the cv search exact", {
   expect_equal(cost[1] * n[1] + cost[2] * prod(n), want)
 })
 
-test_that("the stage search refuses arguments of the wrong shape", {
+test_that("arguments of the wrong shape are an error in the stage search", {
   R <- matrix(c(0.04, 0.9), 1L)
   one <- matrix(1, 1, 2)
   inf <- matrix(Inf, 1, 2)
@@ -314,7 +314,7 @@ test_that("a fit records whether its whole-unit search finished", {
   )
 })
 
-test_that("a search stopped before any design says feasibility is unknown", {
+test_that("a search stopped before any design reports feasibility as unknown", {
   R <- matrix(c(0.04, 0.3, 0.9), 1L)
   e <- tryCatch(
     .stage_solve_discrete(
@@ -330,7 +330,7 @@ test_that("a search stopped before any design says feasibility is unknown", {
     ),
     error = identity
   )
-  expect_s3_class(e, "svyplan_plan_unknown")
+  expect_s3_class(e, "svyplan_error_search_limit")
   expect_match(conditionMessage(e), "whether one exists is unknown")
 })
 
@@ -409,7 +409,7 @@ test_that("a joint allocation past the integer range keeps its counts", {
   expect_error(.whole_storage(2^53 + 2), "exceeds 2\\^53")
 })
 
-test_that("searches that count in integers refuse a larger design", {
+test_that("searches that count in integers exclude a larger design", {
   expect_error(
     n_cluster(c(1, 1e-6), icc = 0.5, cv = 1e-5, unit_relvar = 1),
     "counts at most 2,147,483,647 units at stage 1"
@@ -605,7 +605,7 @@ test_that("a scenario whose search finds nothing reads unknown", {
   local_mocked_bindings(n_cluster.default = function(...) {
     stop(structure(
       list(message = "no design", call = NULL),
-      class = c("svyplan_plan_unknown", "error", "condition")
+      class = c("svyplan_error_search_limit", "error", "condition")
     ))
   })
   grid <- predict(g, data.frame(cv = c(.05, .1)))
@@ -644,7 +644,7 @@ test_that("a several-indicator scenario whose search finds nothing reads unknown
   local_mocked_bindings(n_cluster.data.frame = function(...) {
     stop(structure(
       list(message = "no design", call = NULL),
-      class = c("svyplan_plan_unknown", "error", "condition")
+      class = c("svyplan_error_search_limit", "error", "condition")
     ))
   })
   grid <- predict(m, data.frame(budget = c(20000, 30000)))

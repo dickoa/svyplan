@@ -237,7 +237,7 @@ test_that("a row may declare only one estimand", {
   )
 })
 
-test_that("an incomplete ratio quartet is refused", {
+test_that("an incomplete ratio quartet is an error", {
   expect_error(
     n_multi(data.frame(r = 420, cv_num = 1.2, cv = 0.05)),
     "column\\(s\\) .*'cv_den'.*are absent"
@@ -250,7 +250,7 @@ test_that("an incomplete ratio quartet is refused", {
       component_cor = 0.65,
       cv = 0.05
     )),
-    "row 1 sets 'r' but leaves .*cv_num.* missing"
+    "row 1 sets 'r' but not .*cv_num"
   )
 })
 
@@ -280,10 +280,10 @@ test_that("unit_relvar alone does not make a row a ratio", {
   )
 })
 
-test_that("min_cases is refused on a ratio row and names it", {
+test_that("min_cases on a ratio row is an error that names the row", {
   expect_error(
     n_multi(ratio_row(cv = 0.05, min_cases = 50)),
-    "Row\\(s\\) 1 carry a ratio"
+    "Row\\(s\\) 1 have a ratio"
   )
 })
 

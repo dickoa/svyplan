@@ -14,7 +14,7 @@
   cost <- plan$defaults$unit_cost
   if (!is.null(cost) && length(cost) > 1L) {
     stop(
-      "'plan' carries a vector 'unit_cost'; strata_bound() orders costs from the lowest to the highest stratum, not by allocation-frame row, so pass 'unit_cost' explicitly here",
+      "'plan' has a vector 'unit_cost'; strata_bound() orders costs from the lowest to the highest stratum, not by allocation-frame row, so pass 'unit_cost' explicitly here",
       call. = FALSE
     )
   }
@@ -23,243 +23,210 @@
 
 #' Strata boundaries for survey design
 #'
-#' Determine where to cut a continuous stratification variable to form
-#' useful strata. Supports four methods: cumulative root frequency
-#' (Dalenius-Hodges), geometric progression, coordinate optimization inspired
-#' by Lavall\enc{é}{e}e-Hidiroglou, and Kozak's random search.
+#' Computes the cutpoints of a continuous stratification variable that
+#' minimize the variance of a stratified estimate of its mean or total, by
+#' the cumulative root frequency rule of Dalenius and Hodges, a geometric
+#' progression, a coordinate search after Lavall\enc{é}{e}e and Hidiroglou,
+#' or the random search of Kozak.
 #'
-#' @param x Numeric vector: finite stratification variable values. Must not
-#'   contain missing values.
-#' @param n_strata Required integer: number of strata (including take-all if
-#'   `take_all_above` is specified). Must be >= 2. Every sampled stratum must
-#'   hold at least two population units, so a request that only sparse or tied
-#'   data could satisfy is refused rather than met with a stratum that carries
-#'   no within-stratum variance. A take-all stratum is enumerated instead of
-#'   sampled, so one unit is enough there.
-#' @param ... Arguments passed to the default method. Unused arguments are
-#'   rejected, and every argument after `n_strata` must be named.
-#'   Unused arguments are rejected.
-#' @param n Target total sample size, supplied as a whole number. Specify at
-#'   most one of `n` or `cv`. Required for methods `"lh"` and `"kozak"`.
-#'   With neither, methods `"cumrootf"` and `"geo"` report the allocation at
-#'   half the population size.
-#' @param cv Target coefficient of variation (relative standard error).
-#'   For example, `cv = 0.05` means the standard error of the estimated
-#'   population total or mean should be at most 5 percent of the estimate.
-#'   Specify at most one of `n` or `cv`. Required for methods `"lh"` and
-#'   `"kozak"`.
-#' @param method Stratification method: `"cumrootf"` (Dalenius-Hodges),
-#'   `"geo"` (geometric), `"lh"` (LH-inspired coordinate optimization), or
-#'   `"kozak"` (Kozak's random search). `"lh"` is a coordinate search in
-#'   the spirit of the published method, not its recurrence. Default `"lh"`.
-#' @param alloc Allocation rule: `"proportional"`, `"neyman"`,
-#'   `"optimal"`, or `"power"` (Bankier allocation). Default `"neyman"`.
-#'   See Details.
-#' @param alloc_q Bankier allocation exponent, used only when `alloc = "power"`.
-#'   Numeric scalar in \eqn{[0, 1]}. At `alloc_q = 1` the allocation equals
-#'   Neyman. At `alloc_q = 0` weights are proportional to population CVs.
-#'   This does not generally equalize stratum CVs.
-#'   Default 0.5.
-#' @param unit_cost Per-stratum unit costs, ordered from lowest to highest
-#'   stratum. Scalar (equal costs) or vector of length `n_strata`.
-#'   Default `NULL` (equal unit costs, \eqn{c_h = 1} for all strata),
-#'   in which case `"optimal"` and `"neyman"` coincide. Under `"optimal"`
-#'   with unequal costs and a `cv` target, the boundaries minimize the cost
-#'   of the design rather than its size.
-#' @param take_all_above Take-all threshold. Units with `x >= take_all_above` form a
-#'   census stratum. With a response rate below 1 its respondents are a
-#'   subsample, so its variance counts against a `cv` target.
-#' @param deff Design effect multiplier (> 0), default 1. Inflates the
-#'   variance of the stratified mean exactly as it does in [n_alloc()], so
-#'   that `cv` and `n` mean the same thing in both. A scalar value leaves the
-#'   boundaries unchanged. See Details.
-#' @param resp_rate Expected response rate among eligible units, in (0, 1\],
-#'   default 1. With a response rate below 1, `n` is the sample fielded and
-#'   `n * resp_rate` the number expected to respond, matching [n_alloc()].
-#'   See the nonresponse section of [svyplan-package] for what the rate
-#'   counts.
-#' @param eligibility_rate Share of issued units in scope, in (0, 1\],
-#'   default 1. It joins `resp_rate`, so `n * resp_rate * eligibility_rate`
-#'   is the number expected to respond, and the correction reads the
-#'   population in scope, `N * eligibility_rate`, as in [n_alloc()].
-#' @param n_class Positive whole number of histogram bins. Applies to
-#'   `method = "cumrootf"` only. Supplying it with another method is an
-#'   error rather than a silent no-op.
-#'   Default `NULL` (Freedman-Diaconis rule).
-#' @param max_iter Positive whole number, the iteration cap. For
-#'   `method = "lh"` it counts sweeps over the boundaries (default 200). For
-#'   `"kozak"` it caps the moves in each run (default 10,000), which
-#'   normally stops earlier on its own convergence rule. Supplying it with
-#'   another method is an error rather than a silent no-op.
-#' @param n_restart Positive whole number of Kozak runs from each starting
-#'   boundary set. Applies to `method = "kozak"` only. Supplying it with
-#'   another method is an error rather than a silent no-op. Default `NULL`
-#'   (= 5).
-#' @param plan Optional [svyplan()] object providing design defaults. It can
-#'   supply `alloc`, `alloc_q`, `deff`, `resp_rate`, `eligibility_rate`, and
-#'   a scalar `unit_cost`. A profile carrying a *vector* `unit_cost` is rejected,
-#'   because this function orders costs from the lowest to the highest
-#'   stratum while [n_alloc()] orders them by frame row, so a vector written
-#'   for one would be silently misapplied by the other.
+#' @param x Numeric vector of finite values of the stratification variable,
+#'   without missing values.
+#' @param n_strata Number of strata, a whole number of at least 2, including
+#'   the take-all stratum when `take_all_above` is given. Every sampled
+#'   stratum must contain at least two population units, so a request that
+#'   only sparse or tied data could meet is an error, not a partition with a
+#'   stratum without variance. A take-all stratum is enumerated, so one unit
+#'   is enough there.
+#' @param ... Arguments passed to the default method. An unused argument is
+#'   an error, and every argument after `n_strata` must be named.
+#' @param n Target total sample size, a whole number. At most one of `n` and
+#'   `cv` is given, and methods `"lh"` and `"kozak"` require one. With
+#'   neither, methods `"cumrootf"` and `"geo"` report the allocation at half
+#'   the population size.
+#' @param cv Target coefficient of variation of the estimated mean or total
+#'   of `x`. `cv = 0.05` requires a standard error of at most 5 percent of
+#'   the estimate.
+#' @param method Stratification method: `"cumrootf"` (Dalenius and
+#'   Hodges), `"geo"` (geometric progression), `"lh"` (coordinate search,
+#'   default) or `"kozak"` (random search). See Details.
+#' @param alloc Allocation rule, `"proportional"`, `"neyman"` (default),
+#'   `"optimal"` or `"power"` (Bankier). See Details.
+#' @param alloc_q Exponent of the Bankier allocation, in \eqn{[0, 1]}, used
+#'   by `alloc = "power"` only. Default 0.5. `alloc_q = 1` gives the Neyman
+#'   allocation, and `alloc_q = 0` an allocation proportional to the
+#'   population coefficients of variation. The rule does not in general
+#'   equalize the stratum coefficients of variation.
+#' @param unit_cost Unit costs of the strata, from the lowest to the highest
+#'   stratum, a scalar or `n_strata` values. `NULL` (default) gives equal
+#'   costs, under which `"optimal"` and `"neyman"` are the same. Under
+#'   `"optimal"` with unequal costs and a `cv` target, the boundaries
+#'   minimize the cost of the design rather than its size.
+#' @param take_all_above Take-all threshold. Units with
+#'   `x >= take_all_above` form a census stratum. With a response rate below
+#'   1, its respondents are a subsample, so its variance counts against a
+#'   `cv` target.
+#' @param deff Design effect, a positive number, default 1. It multiplies
+#'   the variance of the stratified mean as in [n_alloc()], so that `cv` and
+#'   `n` have the same meaning in both functions. A scalar does not move the
+#'   boundaries. See Details.
+#' @param resp_rate Expected response rate among eligible units, in
+#'   (0, 1\], default 1. `n` is the sample fielded, as in [n_alloc()]. See
+#'   the nonresponse section of [svyplan-package] for what the rate counts.
+#' @param eligibility_rate Proportion of issued units in scope, in (0, 1\],
+#'   default 1. `n * resp_rate * eligibility_rate` is the number of
+#'   respondents, and the finite population correction uses the population
+#'   in scope, `N * eligibility_rate`, as in [n_alloc()].
+#' @param n_class Number of histogram classes, a positive whole number, for
+#'   `method = "cumrootf"` only. Default `NULL`, the Freedman-Diaconis rule.
+#'   It is an error with another method.
+#' @param max_iter Iteration limit, a positive whole number. For
+#'   `method = "lh"` it counts the sweeps over the boundaries (default 200).
+#'   For `"kozak"` it limits the moves of each run (default 10,000), which
+#'   usually stop earlier by the convergence rule. It is an error with
+#'   another method.
+#' @param n_restart Number of Kozak runs from each set of starting
+#'   boundaries, a positive whole number, for `method = "kozak"` only.
+#'   Default `NULL`, that is 5. It is an error with another method.
+#' @param plan Optional [svyplan()] profile with design defaults: `alloc`,
+#'   `alloc_q`, `deff`, `resp_rate`, `eligibility_rate` and a scalar
+#'   `unit_cost`. A profile with a *vector* `unit_cost` is an error, because
+#'   `strata_bound()` orders costs from the lowest to the highest stratum
+#'   and [n_alloc()] by frame row.
 #'
 #' @return A `svyplan_strata` object with components:
 #' \describe{
-#'   \item{boundaries}{Numeric vector of cutpoints (length `n_strata - 1`).}
+#'   \item{boundaries}{Numeric vector of `n_strata - 1` cutpoints.}
 #'   \item{n_strata}{Number of strata.}
 #'   \item{n}{Total sample size.}
-#'   \item{cv}{Coefficient of variation achieved by the integer
-#'     allocation in `$strata$n` (the continuous optimum's cv is kept in
-#'     `params$cv_continuous`, and the requested target, if any, in
-#'     `params$cv_target`).}
-#'   \item{strata}{Data frame with per-stratum summaries: `stratum`,
-#'     `lower`, `upper`, `N`, `share`, `sd`, `mean`, `n`, and `take_all`.
-#'     The `N`, `sd`, and `mean` columns are exactly what [n_alloc()]
-#'     expects, so the table can be passed straight to it.}
-#'   \item{method}{Algorithm used.}
-#'   \item{alloc}{Allocation method name (character).}
-#'   \item{params}{List of additional parameters.}
-#'   \item{converged}{Logical (for iterative methods). For `"kozak"`, whether
-#'     the best run stopped on its no-change rule rather than at `max_iter`,
-#'     or the boundary sets were enumerated. `TRUE` when a take-all stratum
-#'     leaves one sampled stratum, which has no boundary to search.}
-#'   \item{search}{In `cv` mode with `alloc = "neyman"` or `"optimal"`, how
-#'     the whole allocation in `$strata$n` was chosen, with the fields of
+#'   \item{cv}{Coefficient of variation of the whole allocation in
+#'     `$strata$n`. `params$cv_continuous` is the coefficient of variation
+#'     of the continuous optimum, and `params$cv_target` the target.}
+#'   \item{strata}{Data frame with one row per stratum: `stratum`, `lower`,
+#'     `upper`, `N`, `share`, `sd`, `mean`, `n` and `take_all`. Its `N`,
+#'     `sd` and `mean` are the columns of [n_alloc()], which accepts the
+#'     table as `frame`.}
+#'   \item{method}{Method used.}
+#'   \item{alloc}{Allocation rule.}
+#'   \item{params}{List of the other inputs.}
+#'   \item{converged}{Logical, for the iterative methods. For `"kozak"`,
+#'     `TRUE` when the best run stopped by its convergence rule rather than
+#'     at `max_iter`, or when the boundary sets were enumerated. `TRUE` when
+#'     a take-all stratum gives a single sampled stratum, which has no
+#'     boundary to search.}
+#'   \item{search}{In `cv` mode with `alloc = "neyman"` or `"optimal"`, the
+#'     search for the whole allocation in `$strata$n`, with the fields of
 #'     `$optimization$search` in [n_alloc()]: `family` (`"whole units"`),
-#'     `status` (`"optimal"` when the search proved the allocation the best,
-#'     `"gap"` when it stopped within 1e-6 of the bound at its node limit,
-#'     `"limit"` when its node limit came first with a larger gap), a lower
-#'     `bound` on the
-#'     sample (`"neyman"`) or cost (`"optimal"`) and the relative `gap` to
-#'     it, `nodes` and `max_nodes`, and the stratum sizes listed (`states`)
-#'     and kept (`kept`). `NULL` in the other modes, which round.}
+#'     `status` (`"optimal"` when the search proved the allocation best,
+#'     `"gap"` when it stopped within `1e-6` of the bound at its node limit,
+#'     `"limit"` when it reached its node limit with a larger gap), a lower
+#'     `bound` on the sample (`"neyman"`) or the cost (`"optimal"`) and the
+#'     relative `gap` to it, `nodes` and `max_nodes`, and the numbers of
+#'     stratum sizes listed (`states`) and kept (`kept`). `NULL` in the
+#'     other modes, which round.}
 #' }
 #'
 #' @details
-#' ## Choosing a method
+#' ## Methods
 #'
-#' The four methods differ in approach and use case:
+#' - `"cumrootf"`, the cumulative root frequency rule of Dalenius and
+#'   Hodges (1959). It does not iterate and does not require `n` or `cv`.
+#' - `"geo"`, the geometric progression of Gunning and Horgan (2004). It
+#'   does not iterate and requires `x > 0`. Its spacing is regular on the
+#'   log scale, which suits right-skewed positive variables such as income.
+#' - `"lh"`, a coordinate search after Lavall\enc{é}{e}e and Hidiroglou
+#'   (1988). It starts from quantile boundaries and repeats bounded
+#'   one-dimensional minimizations. It requires `n` or `cv`. It is a local
+#'   search, neither the published recurrence nor a global optimum.
+#' - `"kozak"`, the random search of Kozak (2004), as described by
+#'   Baillargeon and Rivest (2011, section 3.3). Each iteration moves one
+#'   boundary, chosen at random, by a random number of positions among the
+#'   distinct values of `x`, and keeps the move only when it lowers the
+#'   objective on a feasible partition. A run stops when the boundaries have
+#'   not changed for a set number of iterations, and is then reported as
+#'   converged. That rule does not certify a local optimum, and the method
+#'   returns the best partition of its runs, without a guarantee of global
+#'   optimality. It requires `n` or `cv`.
 #'
-#' - **cumrootf**: Dalenius-Hodges (1959) cumulative root frequency rule.
-#'   Non-iterative, does not require `n` or `cv`. Best for a quick
-#'   first look at reasonable boundary positions.
-#' - **geo**: Gunning-Horgan (2004) geometric progression. Non-iterative,
-#'   requires `x > 0`. Works well for right-skewed positive variables
-#'   (e.g. income, revenue) where a log-scale spacing is natural.
-#' - **lh** (default): coordinate-wise optimization inspired by
-#'   Lavall\enc{é}{e}e-Hidiroglou (1988). It starts from quantile boundaries
-#'   and repeatedly performs bounded one-dimensional minimizations. Requires
-#'   `n` or `cv`. This is a local heuristic, not the published LH recurrence
-#'   and not a globally optimal algorithm.
-#' - **kozak**: Kozak's (2004) random search, as described by Baillargeon
-#'   and Rivest (2011, section 3.3). Each iteration moves one randomly chosen
-#'   boundary by a random number of positions among the distinct values of
-#'   `x`, and keeps the move only when it lowers the objective on a feasible
-#'   partition. A run stops once the boundaries have not changed for a set
-#'   number of consecutive iterations, and is then reported converged. That
-#'   rule does not certify a local optimum, and the method returns the best
-#'   partition found across its runs, with no global-optimality guarantee.
-#'   Requires `n` or `cv`.
-#'
-#'   The tuning defaults follow the current \pkg{stratification} package, not
-#'   the 2011 paper, which uses a maximum step of 3, a stopping count of 100,
-#'   three runs, and enumeration below 1,000 boundary sets. Here the maximum
-#'   step is a tenth of the distinct values, rounded up and capped at 100,
-#'   and the stopping count is ten times the step, between 50 and 500.
-#'   `n_restart` runs start from each of the cumulative root frequency,
-#'   geometric (when `x > 0`) and quantile boundaries. When there are at most
-#'   10,000 possible boundary sets they are all evaluated instead, which gives
-#'   the exact optimum.
-#'
-#' In summary, `"lh"` is the faster iterative heuristic. `"kozak"` spends more
-#' computation on random moves from several starting points, and is exact on
-#' small problems. Use `"cumrootf"` or `"geo"` when you do not yet have `n`
-#' or `cv`.
+#'   The settings follow the current \pkg{stratification} package, not the
+#'   2011 paper, which uses a largest step of 3, a stopping count of 100,
+#'   three runs and enumeration below 1,000 boundary sets. Here the largest
+#'   step is a tenth of the distinct values, rounded up and at most 100, and
+#'   the stopping count is ten times the step, between 50 and 500.
+#'   `n_restart` runs start from each of the cumulative root frequency, the
+#'   geometric (when `x > 0`) and the quantile boundaries. With at most
+#'   10,000 possible boundary sets, all are evaluated, which gives the exact
+#'   optimum.
 #'
 #' ## Allocation rules
 #'
-#' Allocation is controlled by the `alloc` parameter. Four methods are
-#' available:
-#'
-#' - **proportional**: \eqn{n_h \propto N_h}{n_h ~ N_h}.
-#' - **neyman**: \eqn{n_h \propto N_h S_h}{n_h ~ N_h * S_h}.
-#'   Minimizes the national CV when unit costs are equal.
-#' - **optimal**: \eqn{n_h \propto N_h S_h / \sqrt{c_h}}{n_h ~ N_h * S_h / sqrt(c_h)}.
-#'   Accounts for differential unit costs.
-#' - **power**: Bankier (1988) allocation,
+#' - `"proportional"`, \eqn{n_h \propto N_h}{n_h ~ N_h}.
+#' - `"neyman"`, \eqn{n_h \propto N_h S_h}{n_h ~ N_h * S_h}, which minimizes
+#'   the variance at equal unit costs.
+#' - `"optimal"`, \eqn{n_h \propto N_h S_h / \sqrt{c_h}}{n_h ~ N_h * S_h / sqrt(c_h)},
+#'   with the unit costs \eqn{c_h}.
+#' - `"power"`, the allocation of Bankier (1988),
 #'   \eqn{n_h \propto (S_h/|\mu_h|)(N_h|\mu_h|)^q}{n_h ~ (S_h / abs(mean_h)) * (N_h * abs(mean_h))^alloc_q}.
-#'   The population CV and default allocation measure `N * abs(mean)` are
-#'   recomputed for each candidate partition. Stratum means must be
-#'   nonzero, and `x` may not take both signs. At `alloc_q = 1` this gives
-#'   Neyman allocation. At `alloc_q = 0` it
-#'   allocates in proportion to population CVs. The rule does not generally
-#'   equalize stratum CVs. For a custom measure, first construct the strata,
-#'   then supply an `alloc_measure` column to [n_alloc()].
+#'   The population coefficient of variation and the default measure
+#'   `N * abs(mean)` are computed again for each candidate partition. The
+#'   stratum means must not be zero, and `x` must not take both signs. A
+#'   different size measure is given as an `alloc_measure` column to
+#'   [n_alloc()], on strata built first.
 #'
-#' With `n`, the whole allocation of `"neyman"` and equal-cost `"optimal"`
-#' has the least variance among whole counts that sum to `n` (Wright, 2014;
-#' Friedrich et al., 2015). For `"power"`, the whole counts minimize the
-#' criterion of the rule and not the variance. `"proportional"` and `"optimal"`
-#' with unequal costs round the continuous allocation by ORIC (Cont and
-#' Heidari, 2014), which keeps `sum(n) = n`. With `cv` and `alloc = "neyman"`,
-#' `$strata$n` is the smallest whole allocation that meets the target at the
-#' chosen boundaries, and with `"optimal"` the cheapest one. Each sampled
-#' stratum keeps at least two units (one in a stratum of one unit), and a
-#' take-all stratum its census, bounds that recursive Neyman allocation
-#' enforces (Weso\enc{ł}{l}owski et al., 2022). The search that finds it
-#' is reported in `$search`. `"proportional"` and `"power"` are rules
-#' rather than optima, so with `cv` each of their strata is rounded up.
+#' With `n`, the whole allocation of `"neyman"`, and of `"optimal"` with
+#' equal costs, has the smallest variance among the whole sizes that add up
+#' to `n` (Wright, 2014; Friedrich et al., 2015). For `"power"`, the whole
+#' sizes minimize the criterion of the rule, not the variance.
+#' `"proportional"`, and `"optimal"` with unequal costs, round the
+#' continuous allocation by ORIC (Cont and Heidari, 2014), which keeps
+#' `sum(n) = n`. With `cv`, `$strata$n` is the smallest whole allocation
+#' that meets the target at the boundaries under `"neyman"`, and the
+#' cheapest under `"optimal"`. Each sampled stratum has at least two units,
+#' or one in a stratum of one unit, and a take-all stratum its census,
+#' bounds that recursive Neyman allocation applies (Weso\enc{ł}{l}owski et
+#' al., 2022). `$search` reports the search. `"proportional"` and `"power"`
+#' are rules, not optima, so with `cv` each of their strata is rounded up.
 #'
-#' ## What the boundaries are optimal for
+#' ## The variable of the boundaries
 #'
-#' Every quantity the search reads comes from `x`. The stratum standard
-#' deviations \eqn{S_h} are the standard deviations of `x` inside each
-#' candidate stratum, and the variance being minimized is that of the
-#' estimated total or mean **of `x`**. The boundaries returned are therefore
-#' optimal for estimating `x` itself.
+#' The search reads `x` only. \eqn{S_h} is the standard deviation of `x` in
+#' a candidate stratum, and the variance minimized is the variance of the
+#' estimated mean or total of `x`, so the boundaries are optimal for `x`.
+#' For a study variable `y` other than `x`, the boundaries are a proxy, as
+#' good as the relation between `y` and `x`, because no model of
+#' \eqn{E(y \mid x)}{E(y | x)} or \eqn{Var(y \mid x)}{Var(y | x)} enters.
+#' The reported `$cv` is the coefficient of variation for `x`, not for the
+#' indicators of the survey. With several study variables, no single `x` is
+#' optimal for all of them.
 #'
-#' Surveys rarely measure `x`. It is an auxiliary variable already on the
-#' frame, and the study variable `y` is what will be collected. Nothing here
-#' models \eqn{E(y \mid x)}{E(y | x)} or \eqn{\mathrm{Var}(y \mid x)}{Var(y | x)}, so for any `y`
-#' other than `x` these boundaries are a proxy, good in proportion to how
-#' closely `y` tracks `x`. A frame with household expenditure stratified for
-#' a poverty rate is the usual case, and it is a reasonable one. A frame
-#' stratified on establishment size for a variable unrelated to size is not.
+#' ## Design effect, response and the boundaries
 #'
-#' Two consequences worth planning around. The reported `$cv` is the CV for
-#' `x`, not for the survey's own indicators, so it bounds what the design
-#' achieves only to the extent that `y` and `x` share a stratum structure.
-#' And with several study variables no single `x` is optimal for all of
-#' them. Choose the `x` closest to the indicator that matters most, or
-#' compare the boundary sets a few candidate `x` produce before committing.
+#' With \eqn{r} the response rate, \eqn{e} the eligibility rate and
+#' \eqn{W_h = N_h / N}, the variance is
 #'
-#' ## Design effect, response rate, and the boundaries
+#' \deqn{deff \sum_h W_h^2S_h^2\Big(\frac{1}{n_h r e} - \frac{1}{N_h e}\Big),}{deff sum_h W_h^2 S_h^2 (1/(n_h r e) - 1/(N_h e)),}
 #'
-#' The variance evaluated here is the one the rest of the package uses,
-#' \eqn{\mathrm{deff}\sum_h W_h^2S_h^2(1/(n_h r)-1/N_h)}{deff sum_h W_h^2S_h^2(1/(n_h r)-1/N_h)} with response rate
-#' \eqn{r}, so `cv = 0.05` means the same thing to `strata_bound()` and
-#' [n_alloc()], and `$n` is a fielded sample in both. Handing `$strata` to
-#' [n_alloc()] with the same `cv`, `deff`, and `resp_rate` reproduces this
-#' function's continuous total.
+#' the variance of [n_alloc()], so `cv = 0.05` has the same meaning in both
+#' functions and `$n` is a fielded sample in both.
 #'
-#' A *scalar* `deff` scales the variance of every candidate boundary set
-#' equally, so it does not move the boundaries. It changes the `n` a `cv`
-#' target needs and the `cv` a given `n` achieves. Expect the cutpoints to
-#' shift only by the local search's own tolerance. Boundaries would respond
-#' to a design effect that varied across strata, which a scalar argument
-#' cannot express.
+#' A *scalar* `deff` multiplies the variance of every candidate boundary
+#' set by the same factor, so it does not move the boundaries. It changes
+#' the `n` that a `cv` target requires and the `cv` that a given `n` gives.
+#' The cutpoints move only within the tolerance of the local search. A
+#' design effect that differs between strata would move them, and a scalar
+#' argument cannot express it.
 #'
-#' The reported `$cv` is that of the integer allocation in `$strata$n`.
-#' The top-level `n` of [n_alloc()] is a continuous optimum, so it differs
-#' from the total here by the passage to whole units, not by the model.
-#' Without a take-all stratum, and with `min_n_stratum = 2`, its whole
-#' allocation in `$detail$n_int` matches the one found here for `"neyman"`,
-#' `"optimal"`, and fixed-`n` `"power"`.
+#' The reported `$cv` is the coefficient of variation of the whole
+#' allocation in `$strata$n`. The top-level `n` of [n_alloc()] is a
+#' continuous optimum, so it differs from the total here by the rounding to
+#' whole units, not by the model. Without a take-all stratum and with
+#' `min_n_stratum = 2`, the whole allocation `$detail$n_int` of
+#' [n_alloc()] equals the allocation here for `"neyman"`, `"optimal"` and
+#' `"power"` with a fixed `n`.
 #'
 #' @family stratified design functions
 #' @seealso [predict.svyplan_strata] to assign new data to strata,
-#'   [n_alloc()] to distribute a sample across an existing set of strata,
-#'   which accepts `$strata` directly, and [svyplan()] for reusable design
-#'   defaults.
+#'   [n_alloc()] to allocate a sample to the strata in `$strata`, and
+#'   [svyplan()] for design defaults.
 #'
 #' @references
 #' Dalenius, T. and Hodges, J. L., Jr. (1959). Minimum variance
@@ -309,7 +276,7 @@
 #' # LH (default, iterative)
 #' strata_bound(x, n_strata = 4, n = 100)
 #'
-#' # Bankier allocation balances population CVs and stratum totals
+#' # Bankier allocation
 #' strata_bound(x, n_strata = 4, n = 100, alloc = "power", alloc_q = 0.5)
 #'
 #' # With take-all stratum
@@ -321,10 +288,10 @@
 #'                    resp_rate = 0.85)
 #' sb
 #'
-#' # The strata table hands straight to n_alloc()
+#' # The strata table is a frame for n_alloc()
 #' n_alloc(sb$strata, cv = 0.08, deff = 1.8, resp_rate = 0.85)
 #'
-#' # Or carry the design assumptions in a profile
+#' # The same design assumptions in a profile
 #' plan <- svyplan(deff = 1.8, resp_rate = 0.85)
 #' strata_bound(x, n_strata = 4, cv = 0.08, plan = plan)
 #'

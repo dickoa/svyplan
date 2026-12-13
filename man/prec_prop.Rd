@@ -28,234 +28,198 @@ prec_prop(p, ...)
 \method{prec_prop}{svyplan_n}(p, ...)
 }
 \arguments{
-\item{p}{For the default method: expected proportion, in (0, 1). Leave
-it \code{NULL} and give \code{cv} or \code{rmoe} to solve for it instead.
-For \code{svyplan_n} objects: a sample size result from \code{\link[=n_prop]{n_prop()}}.}
+\item{p}{For the default method, the expected proportion, in (0, 1).
+With \code{p = NULL}, give \code{cv} or \code{rmoe} to solve for the proportion. For a
+\code{svyplan_n} object, a sample size result from \code{\link[=n_prop]{n_prop()}}, whose inputs
+are reused.}
 
-\item{...}{Additional arguments passed to methods. Unused arguments are rejected.}
+\item{...}{For a \code{svyplan_n} object, arguments of the default method
+that replace the stored values. An unused argument is an error.}
 
-\item{n}{Sample size, measured as gross units drawn and bounded by a
-finite \code{N}.}
+\item{n}{Sample size in sampled units, gross of response and
+eligibility. With a finite \code{N}, \code{n} must not exceed \code{N}.}
 
-\item{cv}{Target relative standard error, supplied instead of \code{p} to solve
-for the smallest proportion the design measures that precisely. Specify
-exactly one of \code{p}, \code{cv}, or \code{rmoe}.}
+\item{cv}{Target coefficient of variation, given instead of \code{p} to solve
+for the smallest proportion estimated with that coefficient of
+variation. Give exactly one of \code{p}, \code{cv} and \code{rmoe}.}
 
 \item{rmoe}{Target margin of error relative to the proportion, \code{moe / p},
-supplied instead of \code{p} to solve for the smallest proportion the design
-can report at that relative half-width. Unlike the \code{cv} solve this one
-reads the interval rather than the variance and so depends on \code{method}.
-Specify exactly one of \code{p}, \code{cv}, or \code{rmoe}.}
+given instead of \code{p} to solve for the smallest proportion estimated
+with that relative half-width. The solution depends on \code{method}. Give
+exactly one of \code{p}, \code{cv} and \code{rmoe}.}
 
 \item{alpha}{Significance level, default 0.05. \code{alpha = 2 * pnorm(-2)}
 gives the multiplier of 2 that the DHS and MICS manuals use in place
 of 1.96.}
 
-\item{N}{Population size. \code{Inf} (default) means no finite population
-correction.}
+\item{N}{Population size, in sampled units. \code{Inf} (default) applies no
+finite population correction.}
 
-\item{deff}{Design effect multiplier (> 0). Values < 1 are valid for
-efficient designs (e.g., stratified sampling with Neyman allocation).
-A published DEFT is squared first. See \code{\link[=varcomp]{varcomp()}} for that and for
-removing the published survey's weighting loss.}
+\item{deff}{Design effect, a positive number. A value below 1 is valid,
+for example for a stratified design with Neyman allocation. A
+published DEFT is squared first. \code{\link[=varcomp]{varcomp()}} converts a published
+DEFT and removes the weighting loss of the published survey.}
 
 \item{resp_rate}{Expected response rate among eligible units, in (0, 1].
-Default 1 (no adjustment). The net sample is
-\code{n * resp_rate * eligibility_rate * eligible_per_unit}.
-See the nonresponse section of \link{svyplan-package} for what the rate counts.}
+Default 1. The net sample is
+\code{n * resp_rate * eligibility_rate * eligible_per_unit}. See the
+nonresponse section of \link{svyplan-package} for what the rate counts.}
 
-\item{eligibility_rate}{Share of issued units in scope, such as dwellings
-found occupied, in (0, 1]. Default 1. With a finite \code{N}, the population
-in scope is \code{N * eligibility_rate}. See the nonresponse section of
-\link{svyplan-package}.}
+\item{eligibility_rate}{Proportion of issued units in scope, such as
+dwellings found occupied, in (0, 1]. Default 1. With a finite \code{N}, the
+population in scope is \code{N * eligibility_rate}. See the nonresponse
+section of \link{svyplan-package}.}
 
-\item{eligible_per_unit}{Eligible units per sampled unit, a positive number,
-default 1. \code{n} and \code{N} stay in sampled units, and a finite
-\code{N * eligibility_rate * eligible_per_unit} must exceed 1. See
-\code{\link[=n_prop]{n_prop()}}.}
+\item{eligible_per_unit}{Average number of eligible units per sampled
+unit, a positive number, default 1. \code{n} and \code{N} stay in sampled units.
+With a finite \code{N}, \code{N * eligibility_rate * eligible_per_unit} must
+exceed 1. See \code{\link[=n_prop]{n_prop()}}.}
 
-\item{method}{One of \code{"wald"} (default), \code{"wilson"}, \code{"logodds"}, or
-\code{"beta"} (Korn-Graubard). See \code{\link[=n_prop]{n_prop()}} for how to choose.}
+\item{method}{Confidence interval method, \code{"wald"} (default),
+\code{"wilson"}, \code{"logodds"} or \code{"beta"} (Korn-Graubard). See \code{\link[=n_prop]{n_prop()}}
+for the methods and how to choose.}
 
-\item{df}{Degrees of freedom of the variance estimator, typically sampled
-PSUs minus strata, and available from \code{\link[=design_df]{design_df()}}. It switches the
-interval quantile from normal to t under every method. \code{NULL}
-(default) applies no adjustment. See \code{\link[=n_prop]{n_prop()}}.}
+\item{df}{Degrees of freedom of the variance estimator, typically
+sampled PSUs minus strata, as \code{\link[=design_df]{design_df()}} returns them. A finite \code{df}
+replaces the normal quantile by the t quantile under every method.
+\code{NULL} (default) treats the variance as known. See \code{\link[=n_prop]{n_prop()}}.}
 
 \item{plan}{Optional \code{\link[=svyplan]{svyplan()}} object providing design defaults.}
 }
 \value{
 A \code{svyplan_prec} object with \code{type = "proportion"}:
 \describe{
-\item{\code{se}}{Sampling standard error of the planned estimate, computed on
-the net sample \code{n * resp_rate * eligibility_rate * eligible_per_unit}. It
-describes the estimator, so it is the same under all four methods and
-moves only with \code{p}, \code{n}, \code{deff}, \code{N}, and the factors of the net
-sample.}
-\item{\code{moe}}{Half the length of the interval the chosen \code{method}
-builds at that standard error. Only under \code{"wald"} is this
-\code{q * se}, with \code{q} defined in \code{\link[=n_prop]{n_prop()}}. Where \code{\link[=confint]{confint()}}
-truncates a Wald interval at 0 or 1, \code{moe} stays \code{q * se} and
-exceeds half the reported width. The other three close at a
-different half-width, which is the whole of what distinguishes
-them. None of the three is symmetric about \code{p}, so \code{p - moe} and
-\code{p + moe} are not the endpoints. Use \code{\link[=confint]{confint()}} for those.}
-\item{\code{cv}}{Relative standard error, \code{se / p}, and therefore also the
-same under all four methods.}
+\item{\code{se}}{Standard error of the estimate, computed on the net sample
+\code{n * resp_rate * eligibility_rate * eligible_per_unit}. At a given
+\code{p}, it does not depend on \code{method}.}
+\item{\code{moe}}{Half the length of the interval of the chosen method. It
+equals \code{q * se} under \code{"wald"} only, with \code{q} defined in \code{\link[=n_prop]{n_prop()}}.
+Where \code{\link[=confint]{confint()}} truncates a Wald interval at 0 or 1, \code{moe} exceeds
+half the reported width. The three other intervals can be asymmetric
+about \code{p}, so \code{p - moe} and \code{p + moe} are not their limits in general.
+\code{\link[=confint]{confint()}} returns the limits.}
+\item{\code{cv}}{Coefficient of variation, \code{se / p}. At a given \code{p}, it does
+not depend on \code{method}.}
 \item{\code{rmoe}}{Margin of error relative to the proportion, \code{moe / p}.
-It reads the interval, so like \code{moe} it is method-specific.}
+It depends on \code{method}.}
 \item{\code{method}}{The interval method used.}
-\item{\code{expected_cases}}{Positive cases the design expects to yield,
-\code{n * resp_rate * eligibility_rate * eligible_per_unit * p}, the same
-quantity \code{\link[=n_prop]{n_prop()}} reports and the one its \code{min_cases} constraint
-acts on.}
-\item{\code{solved}}{\code{"p"} when the proportion was solved for, and absent
-otherwise. The solved value is in \code{params$p}, whichever of \code{cv} or
-\code{rmoe} asked for it.}
-\item{\code{params}}{The validated inputs (\code{p}, \code{n}, \code{alpha}, \code{N},
-\code{deff}, \code{resp_rate}, \code{eligibility_rate} and \code{eligible_per_unit} when not 1, \code{df}, and \code{rmoe} when the proportion was solved
-from one). \code{\link[=predict]{predict()}}, \code{\link[=confint]{confint()}} and the
-\code{\link[=n_prop]{n_prop()}} round trip read the design back from here.}
+\item{\code{expected_cases}}{Expected number of positive respondents,
+\code{n * resp_rate * eligibility_rate * eligible_per_unit * p}, the
+count that the \code{min_cases} constraint of \code{\link[=n_prop]{n_prop()}} uses.}
+\item{\code{solved}}{\code{"p"} when the proportion was solved for, absent
+otherwise. The solved value is \code{params$p}.}
+\item{\code{params}}{The validated inputs: \code{p}, \code{n}, \code{alpha}, \code{N}, \code{deff},
+\code{resp_rate}, \code{df}, \code{eligibility_rate} and \code{eligible_per_unit} when
+not 1, and \code{rmoe} when the proportion was solved from it.
+\code{\link[=predict]{predict()}}, \code{\link[=confint]{confint()}} and \code{\link[=n_prop]{n_prop()}} read the design from them.}
 }
 
-Nothing here is rounded: \code{n} is taken as given, so passing a
-continuous \code{n} back from \code{\link[=n_prop]{n_prop()}} reproduces its \code{se}, \code{moe}, \code{cv}
-and \code{rmoe} exactly.
-The print shows \code{n} as evaluated, and for a fit it says that \code{n} is
-the continuous optimum. For a fit \code{res}, the whole sample to field is
-\code{ceiling(res$n)}, and \code{prec_prop(res, n = ceiling(res$n))} gives its
-precision.
+\code{prec_prop()} does not round \code{n}, so the continuous \code{n} of an
+\code{\link[=n_prop]{n_prop()}} result reproduces its \code{se}, \code{moe}, \code{cv} and \code{rmoe} exactly.
+For a result \code{res}, the whole sample to field is \code{ceiling(res$n)}, and
+\code{prec_prop(res, n = ceiling(res$n))} gives its precision.
 }
 \description{
-Compute the sampling error (SE, margin of error, CV) for estimating a
-population proportion given a sample size. This is the inverse of
-\code{\link[=n_prop]{n_prop()}}.
+Computes the standard error, margin of error and coefficient of
+variation of an estimated proportion for a given sample size, or the
+smallest proportion that the sample size estimates to a target
+precision. \code{\link[=n_prop]{n_prop()}} computes the sample size for a target.
 }
 \details{
-Computes the standard error for the given sample size and design
-parameters, then derives the margin of error and coefficient of
-variation. The variance equation is
-\code{se^2 = deff * p * (1 - p) * fpc(n_net) / n_net}, where
+The variance is
+\code{se^2 = deff * p * (1 - p) * fpc / n_net}, where
 \code{n_net = n * resp_rate * eligibility_rate * eligible_per_unit} is the
-expected number of eligible respondents, out of an eligible population
-of \code{N_elig = N * eligibility_rate * eligible_per_unit}. \code{deff}
-multiplies the SRS variance at the realized sample size, and the finite
-population correction uses the actual sampling fraction \code{n_net / N_elig}. Equivalently, \code{se^2 = p * (1 - p) / n_eff} with the
-effective sample size \code{n_eff = n_net / (deff * fpc(n_net))}, the size at
-which an infinite-population simple random sample would carry the same
-variance.
+expected number of eligible respondents,
+\code{N_elig = N * eligibility_rate * eligible_per_unit} the eligible
+population, and \code{fpc = (N_elig - n_net) / (N_elig - 1)} the correction of
+Cochran (1977, Ch. 3) for a proportion. Equivalently,
+\code{se^2 = p * (1 - p) / n_eff} with the effective sample size
+\code{n_eff = n_net / (deff * fpc)}. The four methods use this variance and
+differ only in the interval built around it, so all four respond to
+\code{deff} and \code{N}. The margin of error is zero under all four when
+\code{n_net = N_elig}. Issuing the whole frame with incomplete response
+gives a positive variance.
 
-The FPC uses the Cochran (1977, Ch. 3) form. The finite-population
-correction for a Bernoulli proportion is
-\code{(N_elig - n_net) / (N_elig - 1)}, not the simpler \code{1 - n_net / N_elig}
-used for means. All four methods read the
-same variance through \code{n_eff}, so all four respond to \code{deff} and \code{N}
-and all four return zero at a census. They differ only in the interval
-built around that variance. See \code{\link[=n_prop]{n_prop()}} for how to choose.
+For a fixed design, the choice of method can change the assessed
+precision substantially when the expected counts are small or \code{p} is
+near 0 or 1.
 
-That division of labor is worth stating plainly, because it decides what
-each returned quantity answers. \code{se} and \code{cv} describe the estimator and
-are identical under all four methods, and changing \code{method} on the same
-design does not move them. \code{moe} and \code{rmoe} describe the interval and are
-the only place the methods differ. Reading \code{se} back out of a half-width as
-\code{moe / q} would make the reported standard error of the estimate change
-when nothing but the interval construction had.
+On a \code{svyplan_n} object, \code{prec_prop()} reuses the stored inputs. An
+argument of the default method passed through \code{...} replaces the stored
+value. With a different \code{method}, the stored sample size is evaluated
+under the new method, so the round trip is not exact.
 \subsection{The four precision quantities}{
 
-The package reports the same precision four ways, along two axes. One
-axis is what is being described, the estimator's sampling variance or
-the interval drawn around it. The other is whether it is stated in the
-estimand's units or as a fraction of it.\tabular{lll}{
+svyplan reports precision in four quantities. Two describe the sampling
+variance of the estimator and two the interval around it, each in the
+units of the estimate or relative to it.\tabular{lll}{
     \tab Absolute \tab Relative \cr
    Sampling \tab \code{se} \tab \code{cv} \cr
    Interval \tab \code{moe} \tab \code{rmoe} \cr
 }
 
 
-The sampling row is free of \code{alpha} and of \code{method}. The interval row
-depends on both: \code{alpha} fixes the confidence level and \code{method} fixes
-the construction, and \code{rmoe = moe / p} inherits each. \code{rmoe = q * cv}
-holds under \code{"wald"} alone, where \code{q} is the interval quantile the
-design uses, normal by default and \code{t} on \code{df} degrees of freedom when
-\code{df} is supplied. Under the other three the interval does not close at
-\code{q * se}, and reading a relative margin of error off the CV that way
-overstates the precision by 4 to 10 percent at \code{p = 0.02}, \code{n = 900},
-\code{deff = 2}.
+At a given \code{p} and \code{n}, \code{se} and \code{cv} depend on neither \code{alpha} nor
+\code{method}. \code{moe} and \code{rmoe} depend on both, through the confidence level and the construction of
+the interval. \code{rmoe = q * cv} holds under \code{"wald"} only, where \code{q} is
+the interval quantile, normal by default and t with \code{df}. Under the
+three other methods, a relative margin of error computed as \code{q * cv}
+overstates the precision, by 4 to 10 percent at \code{p = 0.02}, \code{n = 900}
+and \code{deff = 2}. \code{\link[=n_prop]{n_prop()}} accepts \code{moe}, \code{rmoe} and \code{cv} as the target,
+\code{cv} under \code{"wald"} only, and both functions report the four quantities.
+}
 
-\code{\link[=n_prop]{n_prop()}} takes any of \code{moe}, \code{rmoe}, and \code{cv} as the target, \code{cv}
-under \code{"wald"} alone for the reason above, and all four quantities are
-reported back by both functions.
+\subsection{Smallest proportion for a target precision}{
 
-\verb{$moe} is half the length of that interval, which equals \code{q * se} under
-\code{"wald"} alone. Only the Wald interval is symmetric about \code{p}, so for the
-other three \code{p - moe} and \code{p + moe} are not the limits. Use \code{\link[=confint]{confint()}}
-for those. The \code{"beta"} method makes this most visible, since its interval
-is deliberately asymmetric for a rare outcome.
+With \code{n} and \code{cv} instead of \code{p}, \code{prec_prop()} returns the smallest
+proportion that the sample estimates with that coefficient of variation.
+\code{se / p} decreases as \code{p} increases, so every larger proportion meets
+the target, and the result is the planning form of a publication
+threshold. The solution is \code{p = 1 / (1 + n_eff * cv^2)}. It does not
+depend on \code{method}, because \code{cv} describes the variance and not the
+interval. Every positive \code{cv} has a solution in (0, 1). A census is an
+error, because it has no sampling variance. \code{expected_cases} is
+reported at the solved proportion, for comparison with the \code{min_cases}
+floor of \code{\link[=n_prop]{n_prop()}}.
 
-Supplying \code{cv} in place of \code{p} solves the same equation in the remaining
-direction. \code{\link[=n_prop]{n_prop()}} fixes the proportion and the precision and returns
-the sample size. This function fixes the proportion and the sample size and
-returns the precision. Giving \code{n} and \code{cv} returns the proportion. That
-third reading answers which estimates a fielded design can carry. Because
-\code{se(p) / p} falls as \code{p} rises, the solution is a floor, and every larger
-proportion meets the target. It is the planning form of a publication
-threshold. \code{expected_cases} is reported alongside it, so the precision
-floor and the \code{min_cases} floor \code{\link[=n_prop]{n_prop()}} applies can be read together.
-
-The solution is closed form, \code{p = 1 / (1 + n_eff * cv^2)}, and because
-\code{cv} reads the sampling variance rather than an interval, it is the same
-under all four methods: \code{method} changes the interval this design would
-report, not the smallest proportion it can measure to a given relative
-standard error. Every positive \code{cv} has a root in (0, 1), so no target is
-unattainable. A census is an error, having no sampling variance for any
-proportion to be measured against.
-
-Giving \code{n} and \code{rmoe} asks the same question of the interval instead of
-the variance, and the answer is method-specific. It is the smallest
-proportion the design can report at a relative margin of error of \code{rmoe}
-under the chosen construction. There is no closed form, and two properties the
-\code{cv} solve does not share bound it. The Wilson and Korn-Graubard
-half-widths do not vanish as \code{p} approaches 1, so their relative margin
-of error has a positive floor and a target below it is refused with the
-floor named. The back-transformed log-odds half-width turns upward once
-the logit spread outgrows \code{logit(p)}, near \code{p = 0.999} at \code{n = 1500} but
-as low as \code{p = 0.97} at \code{n = 30}, so under \code{"logodds"} the target is met
-on an interval rather than on every larger proportion, and the reported
-root is its lower end.
-
-When called on a \code{svyplan_n} object, parameters are extracted from the
-stored result. Any argument of the default method (e.g. \code{method}, \code{deff},
-\code{N}) can be overridden through \code{...}. Unknown argument names are an
-error. Passing a different \code{method} evaluates the stored sample
-size under that formula. The round-trip will not be exact because \code{n}
-was determined under the original method.
+With \code{n} and \code{rmoe}, the solution depends on \code{method}, and so do the
+\code{se} and \code{cv} reported at it. Under \code{"wald"} it is
+\code{p = 1 / (1 + n_eff * (rmoe / q)^2)}. The three other methods solve it
+numerically. Under \code{"wilson"} and \code{"beta"} the half-width does not vanish as \code{p}
+approaches 1, so the relative margin of error has a positive minimum,
+and a smaller target is an error that reports the minimum. Under
+\code{"logodds"} the half-width, transformed back, increases again near
+\code{p = 1} (near \code{p = 0.999} at \code{n = 1500}, and near \code{p = 0.97} at
+\code{n = 30}), so the target is met on an interval of proportions, and
+\code{prec_prop()} returns its lower end.
 }
 }
 \examples{
 # Precision with n = 400
 prec_prop(p = 0.3, n = 400)
 
-# With design effect and response rate
+# The same sample with a design effect, then also a response rate
+prec_prop(p = 0.3, n = 400, deff = 1.5)
 prec_prop(p = 0.3, n = 400, deff = 1.5, resp_rate = 0.8)
 
 # Korn-Graubard interval for a rare outcome in a clustered design
 rare <- prec_prop(p = 0.02, n = 900, deff = 2, method = "beta", df = 25)
 confint(rare)
 
-# Smallest proportion 1500 units can report at a 10 percent CV
+# Smallest proportion that 1500 units estimate with a 10 percent CV
 floor <- prec_prop(n = 1500, cv = 0.10, N = 2e6)
 floor$params$p
 
-# The same question of the interval: a 20 percent relative margin of
-# error under the Korn-Graubard construction
+# The same question for a 20 percent relative margin of error under the
+# Korn-Graubard interval
 prec_prop(n = 1500, rmoe = 0.20, method = "beta", N = 2e6)$params$p
 
-# How that floor moves with the sample size
+# How that smallest proportion changes with the sample size
 predict(floor, expand.grid(n = c(500, 1500, 5000)))
 
 # A monthly estimate from a quarterly sample of 1600 fielded over three
-# months rests on a third of it, with the design effect of the coarser
-# strata a month is published for
+# months uses a third of the sample, with the design effect of the
+# coarser strata for which a month is published
 prec_prop(p = 0.3, n = 1600 / 3, deff = 2.1)
 
 # 6000 households and 0.41 married women per household

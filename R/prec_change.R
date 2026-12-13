@@ -1,231 +1,171 @@
-#' Sampling precision for a change between two occasions
+#' Precision for a change between two occasions
 #'
-#' Compute the sampling error (SE, margin of error, CV) for the change in a
-#' mean, a proportion or a ratio of totals between two occasions of the same
-#' population, given
-#' the size of each occasion and how far the two samples overlap. This is
-#' the inverse of [n_change()].
+#' Computes the standard error, margin of error and coefficient of
+#' variation of the change in a mean, a proportion or a ratio of totals
+#' between two occasions of the same population, given the size of each
+#' occasion and the overlap of the two samples. This is the inverse of
+#' [n_change()].
 #'
-#' @param var For the default method: the population variance \eqn{S^2} on
-#'   each occasion, one value for both or one per occasion. Supply this, `p`
-#'   or `r`. For `svyplan_n` objects: a sample size result from
+#' @param var For the default method, the population variance \eqn{S^2} on
+#'   each occasion, one value for both or one per occasion. One of `var`,
+#'   `sd`, `p` and `r` is given. For a `svyplan_n` object, a result of
 #'   [n_change()].
-#' @param ... Additional arguments passed to methods. Unused arguments are rejected.
-#' @param n Sample size, gross units drawn, either one size for both
-#'   occasions or one per occasion. Two sizes make `overlap` directional,
-#'   since it counts the shared units against the first occasion.
+#' @param ... Arguments passed to methods. An unused argument is an error.
+#' @param n Sample size, gross units drawn, one size for both occasions or
+#'   one per occasion. With two sizes, `overlap` is directional, since it
+#'   counts the shared units against the first occasion.
 #' @param sd Population standard deviation on each occasion, an alternative
-#'   spelling of `var`. Supply exactly one of `var` or `sd`.
-#' @param p The two occasion proportions, `c(p1, p2)`, as an alternative to
-#'   `var`. The occasion variances are then \eqn{Np(1-p)/(N-1)}, the same
-#'   finite population variance [prec_prop()] uses, and the change is
-#'   \eqn{p_2 - p_1}, so `change` is determined and must not be supplied.
+#'   to `var`.
+#' @param p The two occasion proportions, `c(p1, p2)`, an alternative to
+#'   `var`. The occasion variances are then \eqn{Np(1-p)/(N-1)}, the finite
+#'   population variance of [prec_prop()], and the change is
+#'   \eqn{p_2 - p_1}, so `change` is an error.
 #' @param r The two occasion ratios of totals, `c(r1, r2)`, each
-#'   `mean(y) / mean(x)` as in [n_ratio()], as an alternative to `var` and
-#'   `p`. The change is \eqn{r_2 - r_1}, so `change` is determined and must
-#'   not be supplied. See the section on a ratio of totals.
-#' @param cv_num Coefficient of variation of the ratio's numerator
-#'   variable, one value for both occasions or one per occasion. Used with
+#'   `mean(y) / mean(x)` as in [n_ratio()], an alternative to `var` and `p`.
+#'   The change is \eqn{r_2 - r_1}, so `change` is an error. [overlap_model]
+#'   gives the variance of a ratio.
+#' @param cv_num Coefficient of variation of the numerator variable of the
+#'   ratio, one value for both occasions or one per occasion. Used with `r`
+#'   only.
+#' @param cv_den Coefficient of variation of the denominator variable of
+#'   the ratio, one value for both occasions or one per occasion. Used with
 #'   `r` only.
-#' @param cv_den Coefficient of variation of the ratio's denominator
-#'   variable, one value for both occasions or one per occasion. Used with
-#'   `r` only.
-#' @param component_cor Correlation between the ratio's numerator and
-#'   denominator on one unit, in \eqn{[-1, 1]}, one value or one per
-#'   occasion. Used with `r` only. It is not `overlap_cor`, which
-#'   correlates the occasions.
-#' @param change Expected change, \eqn{\mu_2 - \mu_1}, on the `var` scale.
-#'   It may be negative. Required only for the relative measures: `cv` and
-#'   `rmoe` are defined against it and are `NA` without it. Determined by
-#'   `p` on the proportion scale.
+#' @param component_cor Correlation between the numerator and the
+#'   denominator of the ratio on one unit, in \eqn{[-1, 1]}, one value or
+#'   one per occasion. Used with `r` only. It is not `overlap_cor`, the
+#'   correlation between occasions.
+#' @param change Expected change, \eqn{\mu_2 - \mu_1}, on the `var` scale,
+#'   possibly negative. Required only for the relative measures `cv` and
+#'   `rmoe`, which are defined against it and are `NA` without it.
 #' @param alpha Significance level, default 0.05.
-#' @param N Population size. `Inf` (default) means no finite population
-#'   correction. One value covers both occasions, and two are accepted only at
-#'   `overlap = 0`, where the occasions are independent and may legitimately
-#'   be different populations. A positive `overlap` requires a single `N`,
-#'   since units can only be shared by samples drawn from one population.
-#' @param deff Design effect multiplier (> 0), applied to the variance of
-#'   the change rather than to either occasion separately.
-#' @param resp_rate Expected response rate among eligible units, in (0, 1\].
-#'   Default 1 (no adjustment). It applies to both occasions, and with
-#'   `eligibility_rate` nets each size down to
-#'   `n * resp_rate * eligibility_rate` before the variance is formed. It is a
-#'   single round's response, not attrition across a panel. See the nonresponse
-#'   section of [svyplan-package] for what the rate counts.
-#' @param eligibility_rate Share of issued units in scope, in (0, 1\].
-#'   Default 1. It applies to both occasions, and with a finite `N` the
-#'   population in scope is `N * eligibility_rate`. See the nonresponse
-#'   section of [svyplan-package].
+#' @param N Population size, `Inf` (default) for no finite population
+#'   correction. One value applies to both occasions. Two different values
+#'   are accepted only at `overlap = 0`, where the occasions are independent
+#'   and can be different populations, because a positive overlap requires
+#'   samples drawn from one population.
+#' @param deff Design effect of the change, positive, applied to the
+#'   variance of the change and not to either occasion.
+#' @param resp_rate Expected response rate among eligible units, in (0, 1\],
+#'   1 by default. One rate applies to both occasions. It is the response
+#'   of one round, not the attrition of a panel. See the nonresponse section
+#'   of [svyplan-package].
+#' @param eligibility_rate Share of issued units in scope, in (0, 1\], 1 by
+#'   default. It applies to both occasions, and with a finite `N`, the
+#'   population in scope is `N * eligibility_rate`.
 #' @param eligible_per_unit Eligible units per sampled unit, a positive
-#'   number, default 1, such as women aged 15 to 49 per household, and it can
-#'   exceed 1. It applies to both occasions. `n` and `N` stay in sampled
-#'   units, while the precision is computed on the eligible respondents out
-#'   of `N * eligibility_rate * eligible_per_unit` eligible units. Above 1,
-#'   `deff` must carry the correlation among the eligible units of one
-#'   sampled unit. See the section on eligible units in [n_prop()].
-#' @param overlap Fraction of the first occasion's **responding** sample
-#'   carried into the second, in \eqn{[0, 1]}, measured against the first
-#'   occasion as `n12 / n1`, so it cannot exceed `n[2] / n[1]`. `0` (default)
-#'   drops the covariance entirely and reproduces the two-independent-samples
-#'   result. `1` means every responding unit of the first occasion is
-#'   measured again, which is a full panel when the occasions are the same
-#'   size and a subsample of the second when it is larger. See Details on
-#'   what a response rate below 1 does to this reading.
+#'   number, 1 by default, such as women aged 15 to 49 per household, which
+#'   can exceed 1. It applies to both occasions. `n` and `N` stay in sampled
+#'   units, and the precision is computed on the eligible respondents out of
+#'   `N * eligibility_rate * eligible_per_unit` eligible units. Above 1,
+#'   `deff` must include the correlation among the eligible units of one
+#'   sampled unit, as the section on eligible units in [n_prop()] describes.
+#' @param overlap Fraction of the **responding** sample of the first
+#'   occasion that is also in the second, in \eqn{[0, 1]}, measured against
+#'   the first occasion as `n12 / n1`, so it cannot exceed `n[2] / n[1]`. `0`
+#'   (default) drops the covariance and gives the result of two independent
+#'   samples. `1` measures every responding unit of the first occasion again,
+#'   a full panel when the occasions have the same size and a subsample of
+#'   the second when it is larger. The issued and responding overlaps are
+#'   equal at full response only, as [overlap_model] states.
 #' @param overlap_cor Correlation between the two occasions among the
-#'   overlapping units, in \eqn{[0, 1]}. Default 0, which makes overlap
-#'   worthless, since it is the product `overlap * overlap_cor` that buys precision
-#'   on a change, so a full panel of uncorrelated measurements buys nothing.
-#'   On the proportion scale two Bernoulli marginals bound the correlation
-#'   they can have, and a value above that bound is rejected. For a ratio it
-#'   is the correlation of the ratio's linearized variable. See the section
-#'   on a ratio of totals.
+#'   overlapping units, in \eqn{[0, 1]}. At the default 0 the covariance
+#'   is zero. With independent draws, overlap can still affect the finite
+#'   population correction. For proportions the two marginals bound the
+#'   correlation. With positive overlap, a value above that bound is an
+#'   error. For ratios use the correlation of the linearized variable.
 #' @param overlap_draw How the shared units are drawn. `"fixed"` (default)
-#'   draws them as a fixed count with the rest of each occasion's sample,
-#'   as a rotating panel does. `"independent"` draws a retained panel once
-#'   and, on each occasion, a fresh sample from the whole frame
+#'   draws them as a fixed count with the rest of the sample of each
+#'   occasion, as in a rotating panel. `"independent"` draws a retained panel
+#'   once and, on each occasion, a new sample from the whole frame
 #'   independently of it. The two differ only in the finite population
-#'   terms. See [overlap_model].
-#' @param df Degrees of freedom of the variance estimator the planned design
-#'   will have, typically sampled PSUs minus strata, and available from
-#'   [design_df()]. It switches the interval quantile from normal to t.
-#'   `NULL` (default) applies no adjustment.
+#'   terms, which [overlap_model] gives.
+#' @param df Degrees of freedom of the variance estimator of the planned
+#'   design, typically the number of sampled PSUs minus the number of
+#'   strata, as [design_df()] computes them. It replaces the normal quantile
+#'   of the interval with a t quantile. `NULL` (default) applies no
+#'   adjustment.
 #' @param plan Optional [svyplan()] object providing design defaults.
 #'
 #' @return A `svyplan_prec` object with `type = "change"`:
 #' \describe{
 #'   \item{`se`}{Standard error of the estimated change, computed on the net
-#'     sizes `n * resp_rate * eligibility_rate`.}
-#'   \item{`moe`}{Margin of error, `q * se`, with `q` defined in Details. The interval
-#'     is symmetric about the change, so the limits are `change - moe` and
-#'     `change + moe`.}
+#'     sizes `n * resp_rate * eligibility_rate * eligible_per_unit`.}
+#'   \item{`moe`}{Margin of error, `q * se`, with `q` the normal quantile
+#'     `qnorm(1 - alpha / 2)`, or `qt(1 - alpha / 2, df)` with `df`. The
+#'     interval is symmetric about the change, so its limits are
+#'     `change - moe` and `change + moe`.}
 #'   \item{`cv`}{Standard error relative to the change, `se / abs(change)`.
-#'     `NA` when `change` is neither supplied nor determined by `p`, or is
-#'     zero. A change near zero makes it large by construction, which is a
-#'     statement about the estimand and not about the design.}
+#'     `NA` when `change` is neither given nor determined by `p`, or is zero.
+#'     A change near zero makes it large by definition, a property of the
+#'     estimand and not of the design.}
 #'   \item{`rmoe`}{Margin of error relative to the change,
 #'     `moe / abs(change)`, `NA` exactly when `cv` is.}
-#'   \item{`params`}{The validated inputs. Dispersion is always stored as
-#'     `var`, a pair, including when you supplied `sd` or `p`. `p` is kept as
-#'     well when the proportion scale was used, and it is what the
-#'     [n_change()] round trip reads the scale back from. A ratio keeps
-#'     `r`, its three moments and the `unit_relvar` of each occasion, `var`
-#'     then being the variance of its linearized variable. `overlap_share`
-#'     is the variance as a share of the variance of two independent
-#'     samples of the same sizes, finite-population terms included.}
+#'   \item{`params`}{The validated inputs. The dispersion is always stored as
+#'     `var`, a pair, also when `sd` or `p` was given. `p` is also kept on the
+#'     proportion scale, and the [n_change()] round trip reads the scale from
+#'     it. A ratio keeps `r`, its three moments and the `unit_relvar` of each
+#'     occasion, `var` then being the variance of its linearized variable.
+#'     `overlap_share` is the variance as a share of the variance of two
+#'     independent samples of the same sizes, finite population terms
+#'     included.}
 #' }
 #'
-#' Nothing here is rounded, so passing a continuous `n` back from
-#' [n_change()] reproduces its `se`, `moe`, `cv` and `rmoe` exactly.
-#' The print shows `n` per occasion as evaluated, and for a fit it says
-#' that `n` is the continuous optimum. For a fit `res`, the whole sample
-#' to field on each occasion is `ceiling(res$n)`, and `prec_change(res, n = ceiling(res$n))`
-#' gives its precision.
+#' For a fit `res` from [n_change()], `prec_change(res)` evaluates the
+#' continuous sizes. Use `prec_change(res, n = as.integer(res))` for the
+#' whole sizes.
 #'
 #' @details
-#' ## Level or change
+#' The estimand is the net change between occasion estimates. A gross
+#' flow, such as the share moving from employment to unemployment, is a
+#' proportion among respondents observed on both occasions.
 #'
-#' A repeated survey publishes three things, and each is read by its own
-#' function. The level at one occasion is [prec_mean()] or [prec_prop()] and
-#' is a function of that occasion's size alone. The change between two
-#' occasions is this function, which overlap improves while the covariance
-#' it induces is positive (see the finite population case below). The
-#' average of
-#' several occasions is [prec_pooled()], which overlap works against,
-#' because the covariance it induces is subtracted in a difference and added
-#' in a sum.
-#'
-#' Here `q` is `qnorm(1 - alpha / 2)` by default and
-#' `qt(1 - alpha / 2, df)` when `df` is supplied.
-#'
-#' The estimand is the change in one population measured twice, not a
-#' difference between two populations. It is a net change between occasion
-#' estimates. A gross flow, such as the share moving from employed to
-#' unemployed, is measured on the units responding at both occasions and is
-#' a proportion sized on that matched sample. Writing \eqn{v_1, v_2} for the
-#' occasion variances, \eqn{n_1, n_2} for the net sizes, net of response and
-#' eligibility, and \eqn{k} for the shared units, the expression is piecewise
-#' in `overlap`. \eqn{N}, \eqn{N_1} and \eqn{N_2} are the populations in
-#' scope, `N * eligibility_rate`. At
-#' `overlap = 0` the two occasions are treated as independent, which is what
-#' also lets them come from different populations. Two cohorts of one
-#' rotation that share no unit are disjoint rather than independent, and
-#' their change variance is larger than this by
-#' \eqn{2\rho\sqrt{v_1v_2}/N}{2 rho sqrt(v_1v_2)/N}, which matters only at a
-#' sizable sampling fraction:
+#' Let \eqn{v_1, v_2} be the occasion variances, \eqn{n_1, n_2} the net
+#' sizes and \eqn{N_1, N_2} the eligible populations,
+#' `N * eligibility_rate * eligible_per_unit`. At zero overlap the
+#' occasions are independent and can have different populations.
 #'
 #' \deqn{V = \frac{v_1}{n_1}\Big(1 - \frac{n_1}{N_1}\Big)
 #'         + \frac{v_2}{n_2}\Big(1 - \frac{n_2}{N_2}\Big).}{V = v_1/n_1 (1 - n_1/N_1 ) + v_2/n_2 (1 - n_2/N_2 ).}
 #'
-#' Above zero the occasions share one population of size \eqn{N} and the
-#' covariance enters:
+#' Two cohorts of one rotation that share no unit are disjoint rather than
+#' independent, and their change variance exceeds this one by
+#' \eqn{2\rho\sqrt{v_1v_2}/N}{2 rho sqrt(v_1v_2)/N}, which matters only at a
+#' large sampling fraction. With positive fixed overlap, the
+#' two samples come from one population of size \eqn{N}, giving
 #'
 #' \deqn{V = \frac{v_1}{n_1} + \frac{v_2}{n_2}
 #'       - \frac{2\rho\,\mathrm{overlap}\sqrt{v_1v_2}}{n_2}
-#'       - \frac{v_1 + v_2 - 2\rho\sqrt{v_1v_2}}{N},}{V = v_1/n_1 + v_2/n_2 - (2 rho overlap sqrt(v_1v_2))/n_2 - (v_1 + v_2 - 2 rho sqrt(v_1v_2))/N,}
+#'       - \frac{v_1 + v_2 - 2\rho\sqrt{v_1v_2}}{N}.}{V = v_1/n_1 + v_2/n_2 - (2 rho overlap sqrt(v_1v_2))/n_2
+#'       - (v_1 + v_2 - 2 rho sqrt(v_1v_2))/N.}
 #'
-#' a per-unit part less a population part. The marginal terms carry their
-#' own finite population correction, whereas the overlap covariance does
-#' not, since
-#' \eqn{Cov(\bar y_1, \bar y_2) = \rho S_1 S_2 \{k/(n_1n_2) - 1/N\}}{Cov(ybar_1, ybar_2) = rho S_1 S_2 \{k/(n_1n_2) - 1/N\}} enters
-#' the population once as \eqn{1/N}. The two expressions agree at
-#' \eqn{\rho = 0} and differ otherwise, because the second keeps the
-#' population term the first drops along with the rest of the covariance.
-#' At `overlap = 1` and `overlap_cor = 1` with equal sizes and variances the
-#' population terms cancel exactly and the whole reduces to
-#' \eqn{2S^2(1 - \mathrm{overlap})/n}{2S^2(1 - overlap)/n}, which is zero, the same units being
-#' measured twice and the change is observed rather than estimated.
+#' For independent draws, [overlap_model] gives the population term
+#' that replaces the last term. With full overlap, equal sizes and
+#' unit correlation, the variance is zero if the occasion variances agree.
 #'
 #' `deff` multiplies the assembled variance. It is the design effect of the
-#' change, which is not in general either occasion's design effect, and a
-#' clustered design measuring the same clusters twice will have a smaller
-#' one than a design that reclusters.
+#' change, in general different from the design effect of either occasion.
+#' When the same clusters are measured twice, positive correlation
+#' between cluster effects can reduce the variance of the change. The
+#' design effect of one occasion may then overstate the design effect of
+#' the change.
 #'
-#' ## A ratio of totals
-#'
-#' A ratio \eqn{R = \bar Y / \bar X}{R = Ybar / Xbar}, such as an
-#' unemployment rate, enters through its linearized variable
-#' \eqn{z = (y - Rx)/\bar X}{z = (y - R x) / Xbar}, whose variance on each
-#' occasion is \eqn{R^2 L}, with \eqn{L} the unit relative variance
-#' [n_ratio()] reports. That variance takes the place of `var` in every
-#' formula here and is what `params$var` records. `overlap_cor` is then the
-#' correlation of \eqn{z} between the occasions, not of the numerator. The
-#' two are close when the denominator is stable, as for an unemployment
-#' rate over a steady labor force, and the first can be derived from the
-#' cross-occasion correlations of the two components where those are known.
-#' `deff` is the design effect of the change in \eqn{z}.
-#'
-#' ## What the overlap covariance assumes
-#'
-#' `overlap` is the overlap between the responding samples, the covariance
-#' is a model form rather than the design-based covariance of a complex
-#' master sample, and a positive overlap must fit a finite frame. Under
-#' `overlap_draw = "independent"` the population part of the variance takes
-#' the form [overlap_model] gives. At equal sizes and variances, half the
-#' units retained and `overlap_cor = 0.8`, the change variance under
-#' `"independent"` is 0.8% lower than under `"fixed"` at a sampling
-#' fraction of 5% and 1.7% lower at 10%. [prec_pooled()] shows the larger
-#' gap of an average.
-#'
-#' ## Round-trip with n_change
-#'
-#' `prec_change()` is the inverse of [n_change()]: computing
+#' `prec_change()` is the inverse of [n_change()]:
 #' `res <- n_change(var = 100, moe = 2, overlap = 0.5, overlap_cor = 0.6)`
-#' and then `prec_change(res)` recovers `moe = 2`.
+#' and then `prec_change(res)` gives `moe = 2`.
 #'
 #' @references
 #' Kish, L. (1965). *Survey Sampling*. Wiley. Chapter 12.
 #'
 #' @family repeated survey functions
-#' @seealso [n_change()] for the inverse (compute n from a precision
-#'   target), [prec_mean()] and [prec_prop()] for a single occasion,
-#'   [power_mean()] and [power_prop()] to frame the same overlap as a
-#'   hypothesis test.
+#' @seealso [n_change()] for the inverse, [prec_mean()] and [prec_prop()]
+#'   for a single occasion, and [power_mean()] and [power_prop()] for the
+#'   same overlap in a hypothesis test.
 #'
 #' @examples
 #' # Two independent occasions of 500: the flat two-sample result
 #' prec_change(var = 100, n = 500)
 #'
-#' # A half-overlapping panel, correlated 0.6, buys precision
+#' # A half-overlapping panel, correlated 0.6, gives a smaller margin
 #' prec_change(var = 100, n = 500, overlap = 0.5, overlap_cor = 0.6)
 #'
 #' # A change in a proportion: variances and the change come from p
@@ -236,7 +176,7 @@
 #'             component_cor = 0.15, n = 16000, overlap = 0.8,
 #'             overlap_cor = 0.54)
 #'
-#' # Relative measures need the change on the var scale
+#' # Relative measures require the change on the var scale
 #' prec_change(var = 100, n = 500, change = 5)$cv
 #'
 #' # Unequal occasions: overlap counts against the first
@@ -247,7 +187,7 @@
 #' prec_change(res)
 #' prec_change(res, n = ceiling(res$n))
 #'
-#' # A small frame: a retained panel topped up by independent fresh draws
+#' # A small frame, with a retained panel completed by independent new draws
 #' prec_change(var = c(100, 164), n = 40, N = 400, overlap = 0.5,
 #'             overlap_cor = 0.78, overlap_draw = "independent")
 #'
@@ -297,7 +237,7 @@ prec_change.default <- function(
   }
   .check_unused_dots(...)
   check_resp_rate(eligibility_rate, "eligibility_rate")
-  N_frame <- .check_power_N(N)
+  N_frame <- unname(.check_power_N(N))
   check_eligible_per_unit(eligible_per_unit)
   check_eligible_population(N_frame, eligible_per_unit, eligibility_rate)
   N_pair <- N_frame * eligibility_rate * eligible_per_unit
@@ -321,7 +261,7 @@ prec_change.default <- function(
   check_overlap(overlap)
   check_overlap_cor(overlap_cor)
   overlap_draw <- match.arg(overlap_draw)
-  .check_overlap_N(overlap, N_pair)
+  .check_overlap_N(overlap, N_frame)
   .check_overlap_n(overlap, n = n)
   .check_bernoulli_cor(inputs$p, overlap_cor, overlap)
   .check_gross_n(

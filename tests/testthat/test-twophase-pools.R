@@ -173,7 +173,7 @@ test_that("prec_twophase() reads an infeasible continuous design and issued coun
   expect_no_match(capture.output(print(pr2))[1], "continuous optimum")
 })
 
-test_that("n_classified rejects totals above N * eligibility_rate and warns on zero variance", {
+test_that("n_classified errors on totals above N * eligibility_rate and warns on zero variance", {
   f <- data.frame(share = c(.3, .7), mean = c(40, 60), sd = c(10, 15))
   expect_error(
     n_twophase(
@@ -482,7 +482,7 @@ test_that("the classified total is held to the whole eligible population", {
 
 ## A rate taken as k / N gives back less than k when multiplied by N
 ## (2.4e-7 short at N = 2.2e9), so every count rebuilt from it must hold k.
-test_that("a rate given as a count over N holds that exact count", {
+test_that("a rate given as a count over N gives that exact count", {
   N <- 2.2e9
   k <- 1760000054
   f <- data.frame(stratum = c("a", "b"), share = 0.5, mean = c(1, 2), sd = 1)
@@ -622,7 +622,7 @@ test_that("counts given as a table equal the same counts as a vector", {
 
 ## A two-way table has as many cells as four strata but no stratum names,
 ## so its cells must not be read in frame row order.
-test_that("a multiway table or a matrix is refused as per-stratum values", {
+test_that("a multiway table or a matrix as per-stratum values is an error", {
   f <- data.frame(
     stratum = c("a", "b", "c", "d"),
     share = 0.25,
@@ -715,7 +715,7 @@ test_that("a census classified from exact counts is accepted", {
 ## rose from 90.9 to 263.2 only because the phase-1 counts were given.
 ## With the population shares (0.5, 0.5) and costs (10, 100) the unit
 ## cost is 55, so a budget of 5000 buys 5000 / 55 units.
-test_that("n_classified leaves the single-phase comparator unchanged", {
+test_that("n_classified does not change the single-phase comparator", {
   fr <- data.frame(
     stratum = c("A", "B"),
     share = c(0.5, 0.5),
@@ -834,7 +834,7 @@ test_that("a rate and a count agree on the observed pool", {
 ## refused an exact floor of k units, and at 1e9 the free route did. Oracle
 ## (rung 2): the eligible pool k is the capacity of a census, so a floor of k
 ## is met and a floor of k + 1 is not, on both routes.
-test_that("a census holds a floor of exactly its eligible pool", {
+test_that("a census meets a floor of exactly its eligible pool", {
   frame <- data.frame(share = 1, sd = 10, mean = 50)
   at_floor <- function(N, eligible, floor, n_phase1 = NULL) {
     tryCatch(
@@ -928,7 +928,7 @@ test_that("hypergeometric screening reads a whole partition of N", {
 ## Above 2^53 a sum of counts can round down onto n_phase1, so c(2^53, 1)
 ## passed as at most n_phase1 = 2^53. Below that limit sums of whole counts
 ## are exact, and the limit check is exact too.
-test_that("observed counts are refused from 2^53", {
+test_that("observed counts from 2^53 are an error", {
   frame <- data.frame(share = c(0.5, 0.5), sd = 2, mean = c(10, 20))
   below <- "must be below 2\\^53"
   expect_error(
@@ -967,7 +967,7 @@ test_that("observed counts are refused from 2^53", {
 ## At N = 1e16 the rates of k and k + 1 eligible units are one number, so
 ## k + 1 counts passed the eligible total k / N. Below 2^53 the rate check
 ## is exact.
-test_that("a finite N with observed counts is refused from 2^53", {
+test_that("a finite N from 2^53 with observed counts is an error", {
   frame <- data.frame(share = 1, sd = 1, mean = 10)
   k <- 8000000000000001
   past <- "finite 'N' with 'n_classified' must be below 2\\^53"

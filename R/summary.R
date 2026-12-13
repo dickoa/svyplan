@@ -2,16 +2,16 @@
 
 #' Summarize sample size and cluster results
 #'
-#' `print()` gives the answer of [n_prop()], [n_mean()], [n_ratio()],
-#' [n_multi()], [n_cluster()], [n_change()], and [n_pooled()]. `summary()` gives
-#' what follows from it,
-#' read at the design that is fielded: the whole sample size or the whole
-#' stage sizes in `$operational`, beside the continuous solution they round.
+#' `print()` gives the result of [n_prop()], [n_mean()], [n_ratio()],
+#' [n_multi()], [n_cluster()], [n_change()] and [n_pooled()]. `summary()`
+#' gives the quantities derived from it at the fielded design, the whole
+#' sample size or the whole stage sizes in `$operational`, with the
+#' continuous solution they round.
 #'
 #' @param object A result of [n_prop()], [n_mean()], [n_ratio()],
 #'   [n_multi()], [n_cluster()], [n_change()], or [n_pooled()].
 #' @param x A `summary.svyplan_n` or `summary.svyplan_cluster` object.
-#' @param ... Additional arguments are not supported and produce an error.
+#' @param ... An unused argument is an error.
 #'
 #' @return `summary()` returns a list of class `summary.svyplan_n` or
 #'   `summary.svyplan_cluster` whose numbers are unformatted. Formatting is
@@ -50,10 +50,10 @@
 #'
 #' The precision is that of the matching `prec_*()` function evaluated at
 #' the field size, so it can be slightly better than the target the
-#' continuous size meets exactly. Each indicator's target and achieved
-#' precision are reported on the scale the target was stated in (`moe`,
-#' `rmoe` or `cv`). A row with only a respondent floor has no precision and
-#' reads `NA`. An interval method other than Wald adds its limits, at the
+#' continuous size meets exactly. The target and achieved precision of each
+#' indicator are reported on the scale of the target (`moe`, `rmoe` or
+#' `cv`). A row with only a respondent floor has no precision and is
+#' `NA`. An interval method other than Wald adds its limits, at the
 #' confidence level the size was planned for (`1 - alpha`).
 #'
 #' ## Derived sizes
@@ -63,14 +63,14 @@
 #' `eligible_per_unit`. The effective size divides the units analyzed by the
 #' design effect. For a cluster design the design effect and the effective
 #' size are the planning quantities of [design_effect()] and
-#' [effective_n()], which leave out finite population corrections. A
-#' multi-indicator cluster design has no single design effect and the
+#' [effective_n()], without finite population corrections. A
+#' multi-indicator cluster design has no single design effect, and the
 #' summary reports none.
 #'
 #' ## Binding indicator
 #'
 #' The binding indicator of `n_multi()` is the row whose requirement sets
-#' the size, and `binding_cause` says what set it: `"precision"`,
+#' the size, and `binding_cause` gives the requirement that set it: `"precision"`,
 #' `"min_cases"`, `"min_respondents"` or `"min_n_domain"`. For a
 #' multi-indicator cluster design it is the row with the largest ratio of
 #' achieved to target cv at the field design, which need not be the row with
@@ -80,19 +80,19 @@
 #' ## Domains
 #'
 #' A domain is labeled by its value when one column defines domains, and by
-#' `column=value` pairs joined by commas when several do. A value holding a
-#' comma, an equals sign, a quote or a backslash is quoted, so two domains
-#' never share a label. `domain_values` holds the domain columns, one row
-#' per row of `domains`.
+#' `column=value` pairs joined by commas when several do. A value
+#' containing a comma, an equals sign, a quote or a backslash is quoted, so
+#' two domains never share a label. `domain_values` has the domain columns,
+#' one row per row of `domains`.
 #'
 #' ## Assumptions of a multi-indicator cluster design
 #'
-#' The `indicators` table carries each row's design quantities:
+#' The `indicators` table has the design quantities of each row:
 #' `unit_relvar`, `icc_1` through `icc_{S-1}`, `var_ratio_1` through
 #' `var_ratio_{S-1}`, and the response rates, with `alpha` when a row
 #' states a `moe` or `rmoe`. A quantity equal on every row is also
 #' listed in `assumptions`, and the print shows the ones that vary in a
-#' table of their own.
+#' separate table.
 #'
 #' @examples
 #' summary(n_prop(p = 0.3, moe = 0.05, deff = 1.5, resp_rate = 0.8,

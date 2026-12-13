@@ -110,7 +110,7 @@ test_that("the merged id keeps the type and class of the input", {
   expect_identical(merge_psus(character(0), 2), character(0))
 })
 
-test_that("merge_psus() refuses inputs it cannot read", {
+test_that("inputs that merge_psus() cannot read are an error", {
   expect_error(merge_psus(c("a", NA), 2), "missing")
   expect_error(merge_psus(list("a", "b"), 2), "atomic")
   for (bad in list(0, c(2, 3), NA_real_, "2", Inf)) {
@@ -121,7 +121,7 @@ test_that("merge_psus() refuses inputs it cannot read", {
   }
 })
 
-test_that("a register refused for small PSUs plans after merging", {
+test_that("a register that is an error with small PSUs plans after merging", {
   # Ten PSUs per stratum, three of them smaller than the take of 8.
   sizes <- c(60, 5, 4, 70, 55, 3, 65, 80, 50, 45)
   register <- data.frame(
@@ -167,7 +167,7 @@ test_that("a register refused for small PSUs plans after merging", {
   expect_true(all(plan$psu$take_2 <= plan$psu$N))
 })
 
-test_that("a register naming a PSU twice is refused", {
+test_that("a register naming a PSU twice is an error", {
   psu <- data.frame(
     psu_id = c("P1", "P2", "P2", "P3"),
     stratum = c("A", "A", "B", "B"),

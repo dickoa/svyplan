@@ -541,7 +541,7 @@ test_that("the C step-down sums its starting load as the R scan does", {
   expect_identical(.menu_step_down(p, 1:3), .menu_step_down_r(p, 1:3))
 })
 
-test_that("a cheap optimum beside a ceiling of 3e8 is found with no start", {
+test_that("a cheap optimum with a ceiling of 3e8 is found with no start", {
   # The optimum 0.00032 is about 1e-12 of the ceiling cost.
   p <- .menu_problem(
     c(0.0002, 1e8, 0.00012, 0.00015, 2e8),
@@ -592,7 +592,7 @@ test_that("the search with groups out of order matches the compiled one and enum
 
 ## Native entry points check their indices
 
-test_that("the native menu entries refuse indices outside their groups", {
+test_that("indices outside their groups are an error in the native menu entries", {
   cost <- c(1, 2, 3, 4)
   C <- matrix(c(4, 3, 2, 1), ncol = 1)
   ends <- c(2L, 4L)

@@ -11,12 +11,12 @@ schedule_panel_plan <- function(start = "immediate", life = 4L) {
 schedule_active_counts <- function(x) {
   tab <- x$schedule[x$schedule$active, , drop = FALSE]
   e <- x$n_entrants
-  q <- x$response_model$q
+  q <- x$response_model$resp_prob
   out <- data.frame(
     period = tab$period,
     visit = tab$visit,
-    n_issued = e * tab$relative_take,
-    n_resp = e * tab$relative_take * q[tab$visit]
+    n_issued = e * tab$relative_size,
+    n_resp = e * tab$relative_size * q[tab$visit]
   )
   out <- aggregate(
     cbind(n_issued, n_resp) ~ period + visit,
@@ -256,7 +256,7 @@ test_that("a gradual start has one start-up panel and reaches composition at L",
   expect_true(is.na(x$panel_parameters$block_width))
 })
 
-test_that("inputs that cannot be scheduled are refused", {
+test_that("inputs that cannot be scheduled are an error", {
   rotating <- schedule_panel_plan()
   fixed <- n_panel(
     n_prop(p = 0.5, moe = 0.03),
@@ -453,12 +453,12 @@ test_that("the schedule is validated at construction", {
       z$n_in_sample <- 1
       z
     },
-    relative_take = function(z) {
-      z$schedule$relative_take[] <- 0.5
+    relative_size = function(z) {
+      z$schedule$relative_size[] <- 0.5
       z
     },
     response = function(z) {
-      z$response_model$q[[2L]] <- z$response_model$q[[1L]]
+      z$response_model$resp_prob[[2L]] <- z$response_model$resp_prob[[1L]]
       z
     },
     eligibility = function(z) {
@@ -519,7 +519,7 @@ test_that("a panel with eligibility below one gives a valid schedule", {
     refreshment = "entrant_register",
     rounding = "ceiling"
   )
-  expect_equal(x$response_model$q, plan$waves$q)
+  expect_equal(x$response_model$resp_prob, plan$waves$resp_prob)
   expect_equal(x$response_model$eligibility_rate, 0.9)
   expect_invisible(svyplan:::.validate_schedule_schema(unclass(x)))
 })
@@ -654,7 +654,7 @@ test_that("print states the issue profile as runs, not one row per period", {
   expect_identical(nrow(summary(mk(24L))$issue), 24L)
 })
 
-test_that("each horizon policy states its own profile", {
+test_that("each horizon policy gives a different profile", {
   mk <- function(h, policy) {
     design_schedule(
       schedule_panel_plan(),
@@ -696,7 +696,7 @@ test_that("the life line keeps the branch where equilibrium is not reached", {
   )
 })
 
-test_that("summary carries every table print no longer shows", {
+test_that("summary returns every table that print does not show", {
   x <- design_schedule(
     schedule_panel_plan(),
     6L,
@@ -714,7 +714,7 @@ test_that("summary carries every table print no longer shows", {
   expect_true(any(grepl("Issue profile", out, fixed = TRUE)))
   expect_true(any(grepl("Overlap the rotation produces", out, fixed = TRUE)))
   # Whole units, and the same ones the issue profile shows: the standing
-  # sample is the cohorts times the take each was rounded to.
+  # sample is the cohorts times their entrants, each rounded up.
   shown <- ceiling(x$n_entrants) * x$n_cohorts
   expect_true(any(grepl(
     sprintf("^  units in sample +%d across %d cohorts$", shown, x$n_cohorts),
@@ -765,11 +765,11 @@ test_that("the schedule lays out the rotation the panel was planned on", {
       refreshment = "entrant_register",
       rounding = "ceiling"
     ),
-    "must carry its rotation"
+    "must have its rotation"
   )
 })
 
-test_that("the manifest computes its own overlap from the rotation", {
+test_that("the manifest computes the overlap from the rotation", {
   out <- design_schedule(
     schedule_panel_plan(),
     6,
@@ -803,7 +803,7 @@ test_that("the manifest computes its own overlap from the rotation", {
   )
 }
 
-test_that("a 2-2-2 startup holds six panels and interviews four", {
+test_that("a 2-2-2 startup selects six panels and interviews four", {
   x <- .gapped_schedule()
   s <- x$schedule
   expect_identical(x$panel_parameters$k, 6L)
@@ -923,7 +923,7 @@ test_that("a gapped schedule matches an enumeration of its grid", {
   }
 })
 
-test_that("truncate_lives refuses a horizon before a startup panel's first interview", {
+test_that("under truncate_lives, a horizon before the first interview of a startup panel is an error", {
   expect_error(
     .gapped_schedule(horizon = 2, policy = "truncate_lives"),
     "which the last of them has at period 3"
@@ -938,7 +938,7 @@ test_that("truncate_lives refuses a horizon before a startup panel's first inter
   )
 })
 
-test_that("the version-3 validator refuses each broken rule", {
+test_that("the version-3 validator stops on each broken rule", {
   x <- unclass(.gapped_schedule())
   held <- which(!x$schedule$active & !is.na(x$schedule$life_stage))[[1L]]
   live <- which(x$schedule$active)
@@ -1150,7 +1150,7 @@ test_that("take counts PSUs and the units drawn for each cohort", {
     .c_schedule(plan, 8, take = 14, retain_psus = "open"),
     "TRUE or FALSE"
   )
-  expect_error(.c_schedule(plan, 8, retain_psus = TRUE), "needs 'take'")
+  expect_error(.c_schedule(plan, 8, retain_psus = TRUE), "requires 'take'")
 })
 
 test_that("retained PSUs keep their groups and take new cohorts", {
@@ -1243,7 +1243,7 @@ test_that("retained and replaced PSUs field the same units", {
   }
 })
 
-test_that("subrounds split each group into its own months", {
+test_that("subrounds split each group into one panel per month", {
   for (start in c("immediate", "gradual")) {
     for (retain in c(FALSE, TRUE)) {
       plan <- .c_plan("5", start)
@@ -1383,7 +1383,7 @@ test_that("subrounds split any rotation and keep its reporting grid", {
   }
 })
 
-test_that("the validator refuses broken PSU and subround rules", {
+test_that("the validator stops on broken PSU and subround rules", {
   x <- unclass(.c_schedule(
     .c_plan("5"),
     4,
@@ -1466,7 +1466,7 @@ test_that("the schedule's interviews are the cell table's, column for column", {
         reporting <- (a$panel - 1L) %/% s + 1L
         d <- as.data.frame(rot, start = start, horizon = 14)
         lab <- paste(spec, start, s)
-        # every chart panel is one cohort, and a cohort holds s panels
+        # every chart panel is one cohort, and a cohort has s panels
         expect_identical(a$cohort, reporting, label = lab)
         expect_identical(
           sort(paste(
@@ -1523,7 +1523,7 @@ test_that("a cohort is the units at the same wave at every period", {
           held$period - held$life_stage + 1L + offset,
           label = lab
         )
-        # a cohort keeps one wave per period, and holds s panels
+        # a cohort keeps one wave per period, and has s panels
         w <- unique(held[held$active, c("period", "cohort", "wave")])
         expect_identical(
           anyDuplicated(w[c("period", "cohort")]),
@@ -1602,7 +1602,7 @@ test_that("a schedule names selections, cohorts and retained PSUs", {
 
 ## Rounding must not hold more units than the population
 
-test_that("a rounded schedule beyond the finite population is refused", {
+test_that("a rounded schedule beyond the finite population is an error", {
   panel <- n_panel(
     prec_prop(n = 90, p = 0.5, N = 100),
     retention = 1,
@@ -1617,7 +1617,7 @@ test_that("a rounded schedule beyond the finite population is refused", {
       refreshment = "entrant_register",
       take = 30
     ),
-    "holds 120 frame units at period 1 \\(2 panels of 2 PSUs of 30 units\\), more than the population of 100"
+    "gives 120 frame units at period 1 \\(2 panels of 2 PSUs of 30 units\\), more than the population of 100"
   )
   expect_error(
     design_schedule(
@@ -1644,9 +1644,9 @@ test_that("a rounded schedule beyond the finite population is refused", {
       refreshment = "entrant_register",
       subrounds = 30
     ),
-    "holds 120 frame units"
+    "gives 120 frame units"
   )
-  # a gap holds units too: 2-2-2 holds six cohorts, four of them in sample
+  # units are also held in a gap: 2-2-2 has six cohorts, four of them in sample
   gap <- n_panel(
     prec_prop(n = 64, p = 0.5, N = 100),
     retention = c(1, 1, 1),
@@ -1662,7 +1662,7 @@ test_that("a rounded schedule beyond the finite population is refused", {
       refreshment = "entrant_register",
       take = 17
     ),
-    "holds 102 frame units"
+    "gives 102 frame units"
   )
   # control: rounding up to the population itself is allowed
   ok <- n_panel(
@@ -1781,7 +1781,7 @@ test_that("a plan with an assurance declares which count it fields", {
       "entrant_register",
       entrants = "assured"
     ),
-    "needs a plan with an assurance"
+    "requires a plan with an assurance"
   )
   expect_identical(
     design_schedule(

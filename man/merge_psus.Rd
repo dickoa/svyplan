@@ -9,28 +9,28 @@ merge_psus(id, min_size, size = NULL)
 \arguments{
 \item{id}{The PSU id of each row. Any atomic type.}
 
-\item{min_size}{The smallest size a PSU may have, a positive number.
-Usually the largest take \code{take_2}.}
+\item{min_size}{Smallest size of a PSU, a positive number, usually the
+largest take \code{take_2}.}
 
-\item{size}{The size each row contributes, for a frame with one row per
+\item{size}{The size of each row, for a frame with one row per
 PSU or with weighted rows. \code{NULL} (default) counts rows.}
 }
 \value{
-A vector like \code{id}, each row's merged PSU id. A merged PSU takes
+A vector like \code{id}, with the merged PSU id of each row. A merged PSU takes
 the id of its first PSU in row order, so its type and class are those of
 \code{id} and every merged PSU traces to one source PSU.
 }
 \description{
 \code{merge_psus()} recodes primary sampling unit (PSU) ids so that every PSU
-holds at least \code{min_size} units, merging small PSUs with their neighbors
-in the current row order. A PSU register for \code{\link[=n_alloc_joint]{n_alloc_joint()}} must not
-hold a PSU smaller than its stratum's take, and merging small enumeration
-areas before the register is built is the usual remedy.
+contains at least \code{min_size} units, by merging small PSUs with their
+neighbors in the row order. A PSU register for \code{\link[=n_alloc_joint]{n_alloc_joint()}} must not
+contain a PSU smaller than the take of its stratum, and small enumeration
+areas are usually merged before the register is built.
 
-It is a vector function. Apply it within each stratum, after sorting the
-frame so that neighbors in row order are neighbors on the ground, and
-build the register from the merged ids, so the register and the frame
-agree.
+It is a vector function, applied within each stratum after the frame is
+sorted so that neighbors in row order are neighbors on the ground. The
+register is then built from the merged ids, so that the register and the
+frame agree.
 }
 \details{
 PSUs are taken in order of first appearance. A PSU of at least
@@ -39,19 +39,20 @@ merged in order, closing a merged PSU as soon as its size reaches
 \code{min_size}, and a remainder below \code{min_size} at the end of the run joins
 the merged PSU before it. A run that is below \code{min_size} in total joins
 the PSU before it, or the one after it when it opens the stratum. A
-stratum below \code{min_size} in total becomes one PSU, which \code{\link[=n_alloc_joint]{n_alloc_joint()}}
-refuses as smaller than its take unless the register flags it as
-certainty.
+stratum below \code{min_size} in total becomes one PSU, which is an error in
+\code{\link[=n_alloc_joint]{n_alloc_joint()}} as smaller than its take, unless the register marks it
+as certainty.
 
 Merging is by order only, so neighbors in row order are neighbors on
 the ground only as far as the sort makes them so. Valliant, Dever and
 Kreuter (2018, sec. 10.3) form PSUs to a minimum size from contiguous
 areas.
 
-Called on a whole frame, \code{merge_psus()} sees one stratum and can merge
-PSUs of different strata. Apply it per stratum, with \code{split()} or a
-grouped \code{dplyr::mutate()}. A merge that crosses strata gives one id to
-PSUs of two strata, which \code{\link[=n_alloc_joint]{n_alloc_joint()}} refuses as a duplicated \code{psu_id}.
+On a whole frame, \code{merge_psus()} treats the frame as one stratum and can
+merge PSUs of different strata. It is applied per stratum with \code{split()}
+or a grouped \code{dplyr::mutate()}. A merge across strata gives one id to
+PSUs of two strata, which is an error in \code{\link[=n_alloc_joint]{n_alloc_joint()}} as a
+duplicated \code{psu_id}.
 }
 \examples{
 listing <- data.frame(

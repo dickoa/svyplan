@@ -20,7 +20,7 @@ test_that("prec_ratio reports the closed-form precision", {
   expect_equal(res$method, "linearization")
 })
 
-test_that("prec_ratio carries deff, response, and the FPC", {
+test_that("prec_ratio applies deff, response, and the FPC", {
   res <- prec_ratio(
     r = 2,
     n = 500,
@@ -60,7 +60,7 @@ test_that("prec_ratio uses a t quantile when df is supplied", {
   expect_equal(student$moe, qt(0.975, 9) * student$se, tolerance = 1e-10)
 })
 
-test_that("a census leaves no sampling error", {
+test_that("a census has no sampling error", {
   expect_warning(
     res <- prec_ratio(
       r = 2,
@@ -88,7 +88,7 @@ test_that("prec_ratio has no solved field", {
   expect_null(res$solved)
 })
 
-test_that("prec_ratio rejects a sample larger than the frame", {
+test_that("a sample larger than the frame is an error in prec_ratio", {
   expect_error(
     prec_ratio(
       r = 2,
@@ -105,7 +105,7 @@ test_that("prec_ratio rejects a sample larger than the frame", {
 test_that("prec_ratio validates its moments and its n", {
   expect_error(
     prec_ratio(r = 2, n = 400, cv_num = 1.1, cv_den = 0.6),
-    "needs 'r'"
+    "requires 'r'"
   )
   expect_error(
     prec_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7),
@@ -227,7 +227,7 @@ test_that("a round trip can override a design parameter", {
   expect_equal(prec$se, 2 * sqrt(RELVAR * 2 / size$n), tolerance = 1e-10)
 })
 
-test_that("round-trip methods refuse the wrong estimand", {
+test_that("the wrong estimand is an error in the round-trip methods", {
   mean_size <- n_mean(var = 100, mu = 50, cv = 0.05)
   mean_prec <- prec_mean(var = 100, mu = 50, n = 400)
 
@@ -285,7 +285,7 @@ test_that("every prec_ratio formal is reachable through a plan", {
   }
 })
 
-test_that("confint on a precision result is centred on r", {
+test_that("confint on a precision result is centered on r", {
   res <- prec_ratio(
     r = 2,
     n = 400,

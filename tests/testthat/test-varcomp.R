@@ -22,13 +22,13 @@ test_that("varcomp 2-stage SRS vector interface matches formula", {
   result_vector <- varcomp(frame$income, stage_id = list(frame$district))
 
   expect_equal(
-    result_vector$varb,
-    result_formula$varb,
+    result_vector$between_relvar,
+    result_formula$between_relvar,
     tolerance = 1e-10
   )
   expect_equal(
-    result_vector$varw,
-    result_formula$varw,
+    result_vector$within_relvar,
+    result_formula$within_relvar,
     tolerance = 1e-10
   )
   expect_equal(result_vector$icc, result_formula$icc, tolerance = 1e-10)
@@ -47,15 +47,22 @@ test_that("unstratified variance components have explicit export schemas", {
 
   expect_identical(
     names(two_df),
-    c("stages", "varb", "varw", "icc", "var_ratio", "unit_relvar")
+    c(
+      "stages",
+      "between_relvar",
+      "within_relvar",
+      "icc",
+      "var_ratio",
+      "unit_relvar"
+    )
   )
   expect_identical(
     names(three_df),
     c(
       "stages",
-      "varb",
-      "varw_1",
-      "varw_2",
+      "between_relvar",
+      "within_relvar_1",
+      "within_relvar_2",
       "icc_1",
       "icc_2",
       "var_ratio_1",
@@ -86,8 +93,8 @@ test_that("varcomp 2-stage SRS known values", {
   B2 <- S2U1 / tbarU^2
   W2 <- M * sum(Ni^2 * S2Ui) / tU^2
 
-  expect_equal(result$varb, B2, tolerance = 1e-10)
-  expect_equal(result$varw, W2, tolerance = 1e-10)
+  expect_equal(result$between_relvar, B2, tolerance = 1e-10)
+  expect_equal(result$within_relvar, W2, tolerance = 1e-10)
   expect_equal(result$icc, B2 / (B2 + W2), tolerance = 1e-10)
 })
 
@@ -110,8 +117,8 @@ test_that("varcomp 2-stage PPS known values", {
   B2 <- S2U1 / tU^2
   W2 <- sum(Ni^2 * cl_vars / pp) / tU^2
 
-  expect_equal(result$varb, B2, tolerance = 1e-10)
-  expect_equal(result$varw, W2, tolerance = 1e-10)
+  expect_equal(result$between_relvar, B2, tolerance = 1e-10)
+  expect_equal(result$within_relvar, W2, tolerance = 1e-10)
 })
 
 test_that("varcomp 2-stage PPS with formula prob", {
@@ -172,8 +179,8 @@ test_that("varcomp.survey.design matches formula interface", {
   result <- varcomp(dsgn, ~income)
 
   expect_s3_class(result, "svyplan_varcomp")
-  expect_equal(result$varb, ref$varb, tolerance = 1e-10)
-  expect_equal(result$varw, ref$varw, tolerance = 1e-10)
+  expect_equal(result$between_relvar, ref$between_relvar, tolerance = 1e-10)
+  expect_equal(result$within_relvar, ref$within_relvar, tolerance = 1e-10)
   expect_equal(result$icc, ref$icc, tolerance = 1e-10)
 })
 
@@ -232,7 +239,7 @@ test_that("an explicit strata argument overrides the design's own", {
   expect_setequal(as.character(override$strata$stratum), c("a", "b"))
 })
 
-test_that("varcomp.survey.design feeds into n_cluster", {
+test_that("varcomp.survey.design gives an icc for n_cluster", {
   skip_if_not_installed("survey")
   set.seed(2)
   frame <- data.frame(
@@ -261,8 +268,16 @@ test_that("3-stage varcomp with non-nested SSU IDs matches nested", {
   res_nested <- varcomp(y, stage_id = list(psu_id, ssu_id_nested), prob = pp)
 
   expect_equal(res_non$icc, res_nested$icc, tolerance = 1e-10)
-  expect_equal(res_non$varb, res_nested$varb, tolerance = 1e-10)
-  expect_equal(res_non$varw, res_nested$varw, tolerance = 1e-10)
+  expect_equal(
+    res_non$between_relvar,
+    res_nested$between_relvar,
+    tolerance = 1e-10
+  )
+  expect_equal(
+    res_non$within_relvar,
+    res_nested$within_relvar,
+    tolerance = 1e-10
+  )
 })
 
 test_that("all-singleton 2-stage returns icc = 1 with warning", {
@@ -289,14 +304,14 @@ test_that("varcomp.survey.design validates inputs", {
   expect_error(varcomp(dsgn_nocl, ~y), "no clusters")
 })
 
-test_that("varcomp rejects mismatched stage_id length", {
+test_that("a mismatched stage_id length is an error in varcomp", {
   expect_error(
     varcomp(1:10, stage_id = list(1:5)),
     "same as outcome vector"
   )
 })
 
-test_that("varcomp rejects empty stage_id", {
+test_that("an empty stage_id is an error in varcomp", {
   expect_error(
     varcomp(1:10, stage_id = list()),
     "must not be empty"
@@ -344,14 +359,14 @@ test_that("varcomp 3-stage PPS constant y gives finite icc with warning", {
   expect_true(all(is.finite(res$var_ratio)))
 })
 
-test_that("varcomp rejects NA in outcome vector", {
+test_that("NA in the outcome vector is an error in varcomp", {
   expect_error(
     varcomp(c(1, 2, NA), stage_id = list(c(1, 1, 2))),
     "must not contain NA"
   )
 })
 
-test_that("varcomp rejects empty outcome vector", {
+test_that("an empty outcome vector is an error in varcomp", {
   expect_error(
     varcomp(numeric(0), stage_id = list(integer(0))),
     "non-empty numeric"
@@ -381,8 +396,12 @@ test_that("varcomp accepts '/' and '%in%' for multi-stage formula", {
   res_slash <- varcomp(y ~ psu / ssu, data = frame, prob = ~pp)
   res_in <- varcomp(y ~ ssu %in% psu, data = frame, prob = ~pp)
   expect_equal(res_slash$icc, res_in$icc, tolerance = 1e-10)
-  expect_equal(res_slash$varb, res_in$varb, tolerance = 1e-10)
-  expect_equal(res_slash$varw, res_in$varw, tolerance = 1e-10)
+  expect_equal(
+    res_slash$between_relvar,
+    res_in$between_relvar,
+    tolerance = 1e-10
+  )
+  expect_equal(res_slash$within_relvar, res_in$within_relvar, tolerance = 1e-10)
 })
 
 test_that("3-stage SRS works without prob", {
@@ -413,8 +432,12 @@ test_that("3-stage SRS differs from PPS with uniform prob only in the between te
   vc_srs <- varcomp(y ~ psu / ssu, data = frame)
   vc_pps <- varcomp(y ~ psu / ssu, data = frame, prob = ~pp)
   # SRS divides the spread of PSU totals by M - 1, the PPS expression by M.
-  expect_equal(vc_srs$varb, vc_pps$varb * M / (M - 1), tolerance = 1e-10)
-  expect_equal(vc_srs$varw, vc_pps$varw, tolerance = 1e-10)
+  expect_equal(
+    vc_srs$between_relvar,
+    vc_pps$between_relvar * M / (M - 1),
+    tolerance = 1e-10
+  )
+  expect_equal(vc_srs$within_relvar, vc_pps$within_relvar, tolerance = 1e-10)
   expect_equal(vc_srs$unit_relvar, vc_pps$unit_relvar, tolerance = 1e-10)
   expect_equal(vc_srs$icc[["icc_2"]], vc_pps$icc[["icc_2"]], tolerance = 1e-10)
   expect_equal(
@@ -428,8 +451,8 @@ test_that("3-stage SRS differs from PPS with uniform prob only in the between te
   w_srs <- varcomp(y ~ psu / ssu, data = frame, weights = ~w)
   w_pps <- varcomp(y ~ psu / ssu, data = frame, prob = ~pp, weights = ~w)
   # A sample at equal draw probabilities is an SRS of the PSUs.
-  expect_equal(w_srs$varb, w_pps$varb, tolerance = 1e-10)
-  expect_equal(w_srs$varw, w_pps$varw, tolerance = 1e-10)
+  expect_equal(w_srs$between_relvar, w_pps$between_relvar, tolerance = 1e-10)
+  expect_equal(w_srs$within_relvar, w_pps$within_relvar, tolerance = 1e-10)
 })
 
 test_that("3-stage SRS between term matches the 2-stage one on the same PSUs", {
@@ -441,7 +464,7 @@ test_that("3-stage SRS between term matches the 2-stage one on the same PSUs", {
   )
   vc3 <- varcomp(frame$y, stage_id = list(frame$psu, frame$ssu))
   vc2 <- varcomp(frame$y, stage_id = list(frame$psu))
-  expect_equal(vc3$varb, vc2$varb, tolerance = 1e-12)
+  expect_equal(vc3$between_relvar, vc2$between_relvar, tolerance = 1e-12)
 })
 
 test_that("3-stage SRS works with vector interface", {
@@ -471,8 +494,8 @@ test_that("survey.design census of PSUs matches frame", {
     fpc = ~N
   )
   result <- varcomp(dsgn, ~income)
-  expect_equal(result$varb, ref$varb, tolerance = 1e-12)
-  expect_equal(result$varw, ref$varw, tolerance = 1e-12)
+  expect_equal(result$between_relvar, ref$between_relvar, tolerance = 1e-12)
+  expect_equal(result$within_relvar, ref$within_relvar, tolerance = 1e-12)
   expect_equal(result$icc, ref$icc, tolerance = 1e-12)
   expect_equal(result$unit_relvar, ref$unit_relvar, tolerance = 1e-12)
   ## Without fpc the same PSUs are a with-replacement sample.
@@ -500,8 +523,8 @@ test_that(
       weights = rep(7, 200)
     )
     result <- varcomp(dsgn, ~income, weights = rep(7, 200))
-    expect_lt(result$varb, ref$varb)
-    expect_equal(result$varw, ref$varw, tolerance = 1e-12)
+    expect_lt(result$between_relvar, ref$between_relvar)
+    expect_equal(result$within_relvar, ref$within_relvar, tolerance = 1e-12)
   })
 )
 
@@ -598,7 +621,7 @@ test_that("3-stage survey.design census of PSUs matches frame", {
   )
   result <- varcomp(dsgn, ~y)
   expect_equal(result$icc, ref$icc, tolerance = 1e-12)
-  expect_equal(result$varw, ref$varw, tolerance = 1e-12)
+  expect_equal(result$within_relvar, ref$within_relvar, tolerance = 1e-12)
   expect_equal(result$unit_relvar, ref$unit_relvar, tolerance = 1e-12)
 })
 
@@ -624,7 +647,7 @@ test_that("3-stage weighted components stay finite and bounded", {
   expect_true(all(res$var_ratio > 0))
 })
 
-test_that("survey.design method rejects non-finite weights", {
+test_that("non-finite weights are an error in the survey.design method", {
   skip_if_not_installed("survey")
   frame <- data.frame(y = rnorm(50), cl = rep(1:10, each = 5))
   dsgn <- survey::svydesign(ids = ~cl, data = frame, weights = rep(1, 50))
@@ -670,7 +693,14 @@ test_that("strata works for 3-stage and the vector interface", {
   vc <- varcomp(d$y, stage_id = list(d$psu, d$ssu), strata = d$dom)
   expect_equal(vc$stages, 3L)
   expect_true(all(
-    c("icc_1", "icc_2", "var_ratio_1", "var_ratio_2", "varw_1", "varw_2") %in%
+    c(
+      "icc_1",
+      "icc_2",
+      "var_ratio_1",
+      "var_ratio_2",
+      "within_relvar_1",
+      "within_relvar_2"
+    ) %in%
       names(vc$strata)
   ))
 })
@@ -689,7 +719,7 @@ test_that("strata works on survey.design objects", {
   expect_equal(vc$strata, ref$strata)
 })
 
-test_that("stratified varcomp is rejected where a pooled one is needed", {
+test_that("a stratified varcomp is an error where an overall one is required", {
   set.seed(3)
   d <- data.frame(
     region = rep(c("N", "S"), each = 200),
@@ -739,7 +769,7 @@ test_that("strata validates inputs", {
   )
 })
 
-test_that("single-PSU data is rejected with a clear message", {
+test_that("single-PSU data is an error with a clear message", {
   y <- rnorm(20)
   expect_error(varcomp(y, stage_id = list(rep(1, 20))), "at least two PSUs")
   d <- data.frame(
@@ -756,15 +786,15 @@ test_that("single-PSU data is rejected with a clear message", {
     "n_alloc_joint\\(psu =\\), leave its icc_1 NA"
   )
   ## The stratum's error kept its message and lost its class, so a caller
-  ## catching svyplan_single_psu missed it only when the data had strata.
+  ## catching svyplan_error_single_psu missed it only when the data had strata.
   expect_error(
     varcomp(y ~ psu, data = d, strata = ~region),
     "stratum 'Solo'",
-    class = "svyplan_single_psu"
+    class = "svyplan_error_single_psu"
   )
   expect_error(
     varcomp(y, stage_id = list(rep(1, 20))),
-    class = "svyplan_single_psu"
+    class = "svyplan_error_single_psu"
   )
   # The register hint is for strata only. An unstratified call has no
   # stratum to leave out.
@@ -829,7 +859,7 @@ test_that("named per-PSU probabilities are matched by PSU id", {
     stage_id = list(psu),
     prob = c("3" = 0.5, "1" = 0.2, "2" = 0.3)
   )
-  expect_equal(a$varb, b$varb)
+  expect_equal(a$between_relvar, b$between_relvar)
   expect_equal(a$icc, b$icc)
   expect_error(
     varcomp(
@@ -853,8 +883,8 @@ test_that("formula and vector 'weights' match the survey.design method", {
   ref <- varcomp(dsgn, ~y, weights = ~w)
 
   frm <- varcomp(y ~ psu, data = s, weights = ~w)
-  expect_equal(frm$varb, ref$varb, tolerance = 1e-12)
-  expect_equal(frm$varw, ref$varw, tolerance = 1e-12)
+  expect_equal(frm$between_relvar, ref$between_relvar, tolerance = 1e-12)
+  expect_equal(frm$within_relvar, ref$within_relvar, tolerance = 1e-12)
   expect_equal(frm$icc, ref$icc, tolerance = 1e-12)
 
   vec <- varcomp(s$y, stage_id = list(s$psu), weights = s$w)
@@ -875,7 +905,7 @@ test_that("'weights' works with a PPS first stage and with strata", {
   dsgn <- survey::svydesign(ids = ~psu, weights = ~w, data = s)
   ref <- varcomp(dsgn, ~y, prob = pp, weights = ~w)
   frm <- varcomp(y ~ psu, data = s, weights = ~w, prob = pp)
-  expect_equal(frm$varb, ref$varb, tolerance = 1e-12)
+  expect_equal(frm$between_relvar, ref$between_relvar, tolerance = 1e-12)
   expect_equal(frm$icc, ref$icc, tolerance = 1e-12)
 
   ref_s <- varcomp(dsgn, ~y, strata = ~region, weights = ~w)
@@ -944,7 +974,7 @@ test_that("a zero-mean outcome keeps icc and var_ratio, which do not use the mea
     res <- varcomp(y, stage_id = list(psu_id)),
     "mean is approximately zero"
   )
-  expect_true(is.infinite(res$varb))
+  expect_true(is.infinite(res$between_relvar))
   expect_true(is.infinite(res$unit_relvar))
 
   # the same components read off a shifted copy, where nothing is degenerate
@@ -967,8 +997,8 @@ test_that("a mean left just off zero by rounding is still treated as zero", {
     res <- varcomp(y, stage_id = list(psu_id)),
     "mean is approximately zero"
   )
-  expect_true(is.infinite(res$varb))
-  expect_true(is.infinite(res$varw))
+  expect_true(is.infinite(res$between_relvar))
+  expect_true(is.infinite(res$within_relvar))
   expect_true(is.infinite(res$unit_relvar))
 
   shifted <- varcomp(y + 100, stage_id = list(psu_id))
@@ -982,12 +1012,12 @@ test_that("relvariances do not depend on the outcome's unit of measurement", {
   ref <- varcomp(y, stage_id = list(psu_id))
   tiny <- varcomp(y * 1e-9, stage_id = list(psu_id))
 
-  expect_equal(tiny$varb, ref$varb)
+  expect_equal(tiny$between_relvar, ref$between_relvar)
   expect_equal(tiny$unit_relvar, ref$unit_relvar)
   expect_equal(tiny$icc, ref$icc)
 })
 
-test_that("the two degenerate outcomes are told apart", {
+test_that("a zero mean and a constant outcome give different warnings", {
   psu_id <- rep(seq_len(4), each = 4)
   collect <- function(expr) {
     msgs <- character()
@@ -1044,8 +1074,8 @@ test_that("varcomp inverts the two-stage clustering identity", {
 
 test_that("a design effect identifies icc and var_ratio and nothing else", {
   vc <- varcomp(deff = 1.8, take = 20)
-  expect_identical(vc$varb, NA_real_)
-  expect_identical(vc$varw, NA_real_)
+  expect_identical(vc$between_relvar, NA_real_)
+  expect_identical(vc$within_relvar, NA_real_)
   expect_identical(vc$unit_relvar, NA_real_)
   expect_null(vc$strata)
 })
@@ -1066,7 +1096,7 @@ test_that("re-planning at another take moves the design effect", {
 
 test_that("design_effect does not read the source take back", {
   vc <- varcomp(deff = 1.8, take = 20)
-  expect_error(design_effect(vc), "supply the take you are planning for")
+  expect_error(design_effect(vc), "give the planned take")
   expect_error(design_effect(vc), "take = 20")
 })
 
@@ -1169,7 +1199,7 @@ test_that("a published DEFT is squared and its weighting loss divided out", {
 test_that("a design effect below var_ratio gives a negative icc and warns", {
   expect_warning(
     vc <- varcomp(deff = 0.8, take = 20),
-    "beat simple random sampling"
+    "design effect without clustering is 'var_ratio'"
   )
   expect_lt(vc$icc, 0)
   expect_equal(vc$icc, (0.8 - 1) / 19)
@@ -1191,7 +1221,7 @@ test_that("an icc above 1 warns rather than being clamped", {
   expect_gt(vc$icc, 1)
 })
 
-test_that("the back-out validates its inputs", {
+test_that("the derivation validates its inputs", {
   expect_error(varcomp(deff = 1.8), "'take' is required")
   expect_error(varcomp(deff = 1.8, take = 1), "must exceed 1")
   expect_error(varcomp(deff = 1.8, take = 0.5), "must exceed 1")
@@ -1209,7 +1239,7 @@ test_that("the back-out validates its inputs", {
   )
 })
 
-test_that("a design-effect back-out is two-stage, and a take vector gives PSU sizes", {
+test_that("an icc derived from a design effect is two-stage, and a take vector gives PSU sizes", {
   vc <- varcomp(deff = 1.8, take = c(20, 4))
   expect_identical(vc$stages, 2L)
   take <- sum(c(20, 4)^2) / sum(c(20, 4))
@@ -1217,7 +1247,7 @@ test_that("a design-effect back-out is two-stage, and a take vector gives PSU si
   expect_error(varcomp(deff = 1.8, take = 20, take_3 = 4), "unused argument")
 })
 
-test_that("the two back-out entry points do not mix", {
+test_that("the two derivation entry points do not combine", {
   expect_error(
     varcomp(deff = 1.8, se = 0.02, take = 20),
     "either 'deff' or 'se'"
@@ -1240,7 +1270,7 @@ test_that("the two back-out entry points do not mix", {
   )
 })
 
-test_that("back-out arguments and data do not mix", {
+test_that("derivation arguments and data do not combine", {
   set.seed(88)
   y <- rnorm(40)
   psu <- rep(1:8, each = 5)
@@ -1275,7 +1305,7 @@ test_that("a design effect without unit_relvar plans a budget but no cv", {
   expect_true(is.na(prec_cluster(n = c(40, 20), icc = vc)$cv))
   expect_error(
     n_cluster(stage_cost = c(500, 50), icc = vc, cv = 0.05),
-    "a 'cv' target needs 'unit_relvar'"
+    "a 'cv' target requires 'unit_relvar'"
   )
 
   res <- n_cluster(
@@ -1305,7 +1335,7 @@ test_that("a plan supplies the unit relvariance a design effect cannot", {
   )
 })
 
-test_that("an estimated varcomp refuses a supplied unit relvariance", {
+test_that("a unit relvariance given with an estimated varcomp is an error", {
   set.seed(77)
   frame <- data.frame(y = rnorm(200, 50, 10), psu = rep(1:20, each = 10))
   vc <- varcomp(y ~ psu, data = frame)
@@ -1324,7 +1354,7 @@ test_that("an estimated varcomp refuses a supplied unit relvariance", {
   )
 })
 
-test_that("a varcomp refuses a supplied variance ratio", {
+test_that("a variance ratio given with a varcomp is an error", {
   set.seed(77)
   frame <- data.frame(y = rnorm(200, 50, 10), psu = rep(1:20, each = 10))
   est <- varcomp(y ~ psu, data = frame)
@@ -1387,13 +1417,16 @@ test_that("a profile's components yield to a varcomp passed as icc", {
   )
 })
 
-test_that("a backed-out varcomp prints and exports its provenance", {
+test_that("a derived varcomp prints and exports its source", {
   vc <- varcomp(deff = 1.8, take = 20, cv_take = 0.3)
   out <- capture.output(print(vc))
   expect_match(out[1], "from a design effect")
   expect_match(out[4], "^  basis +deff = 1.8 at take = 21.8")
   expect_match(out[4], "nominal 20")
-  expect_match(out[5], "^  note +varb, varw and unit_relvar are not identified")
+  expect_match(
+    out[5],
+    "^  note +between_relvar, within_relvar and unit_relvar are not identified"
+  )
   expect_match(format(vc), "from deff")
 
   df <- as.data.frame(vc)
@@ -1406,7 +1439,7 @@ test_that("a backed-out varcomp prints and exports its provenance", {
   expect_false(grepl("nominal", plain[4]))
 })
 
-test_that("a backed-out icc drives the cluster functions", {
+test_that("a derived icc is accepted by the cluster functions", {
   vc <- varcomp(deff = 2.0, take = 25)
   deff_at_10 <- as.double(design_effect(vc, take = 10))
   expect_equal(effective_n(vc, n = 1000, take = 10), 1000 / deff_at_10)
@@ -1418,7 +1451,7 @@ test_that("a backed-out icc drives the cluster functions", {
   )
 })
 
-test_that("the back-out refuses data arguments alongside a design effect", {
+test_that("data arguments with a design effect are an error", {
   expect_error(
     varcomp(deff = 1.8, take = 20, weights = rep(1, 4)),
     "without 'weights'"
@@ -1464,7 +1497,7 @@ test_that("two-stage probs recover the conditional weights exactly", {
   )
   ref <- varcomp(s$y, stage_id = list(s$psu), weights = s$w_within)
   expect_equal(auto$icc, ref$icc, tolerance = 1e-12)
-  expect_equal(auto$varb, ref$varb, tolerance = 1e-12)
+  expect_equal(auto$between_relvar, ref$between_relvar, tolerance = 1e-12)
 
   # The full design weight is a different, wrong answer, which is what makes
   # the recovery worth doing rather than a refactor.
@@ -1645,8 +1678,16 @@ test_that("the PPS second stage follows the one-draw formulas", {
     W2 <- W2 + sum(q_j * (t_j / q_j - sum(d$y))^2) / p_i[[as.character(i)]]
     W3 <- W3 + sum(Q_j^2 * S_j / q_j) / p_i[[as.character(i)]]
   }
-  expect_equal(vc$varw[["varw_1"]], W2 / t_U^2, tolerance = 1e-12)
-  expect_equal(vc$varw[["varw_2"]], W3 / t_U^2, tolerance = 1e-12)
+  expect_equal(
+    vc$within_relvar[["within_relvar_1"]],
+    W2 / t_U^2,
+    tolerance = 1e-12
+  )
+  expect_equal(
+    vc$within_relvar[["within_relvar_2"]],
+    W3 / t_U^2,
+    tolerance = 1e-12
+  )
 })
 
 test_that("drawing SSUs by size removes the size effect from var_ratio_2", {
@@ -1656,7 +1697,7 @@ test_that("drawing SSUs by size removes the size effect from var_ratio_2", {
   derived <- pps$var_ratio[[1]] * (1 - pps$icc[[1]])
   expect_equal(pps$var_ratio[["var_ratio_2"]], derived, tolerance = 0.1)
   expect_gt(srs$var_ratio[["var_ratio_2"]], 2 * derived)
-  expect_equal(srs$varb, pps$varb)
+  expect_equal(srs$between_relvar, pps$between_relvar)
   expect_equal(srs$icc[[1]], pps$icc[[1]])
   expect_equal(srs$var_ratio[[1]], pps$var_ratio[[1]])
 })
@@ -1683,7 +1724,7 @@ test_that("a stratified frame takes the second-stage prob per stratum", {
   )
 })
 
-test_that("a second-stage prob is refused where it has no meaning", {
+test_that("a second-stage prob is an error where it has no meaning", {
   fr <- .vc_unequal_frame()
   expect_error(
     varcomp(y ~ psu, data = fr, prob = list(~psu_share, ~ssu_share)),
@@ -1729,7 +1770,9 @@ test_that(
       rnorm(A, 0, 3)[pop$psu] +
       rnorm(A * M, 0, 2)[(pop$psu - 1) * M + pop$ssu] +
       rnorm(nrow(pop), 0, 6)
-    truth <- varcomp(y ~ psu / ssu, data = pop)$varw[["varw_1"]]
+    truth <- varcomp(y ~ psu / ssu, data = pop)$within_relvar[[
+      "within_relvar_1"
+    ]]
     draw <- function() {
       idx <- unlist(lapply(sample(A, a), function(i) {
         unlist(lapply(sample(M, m), function(j) {
@@ -1740,8 +1783,12 @@ test_that(
       one <- rep((M / m) * (Nij / n), nrow(s))
       two <- cbind(rep(M / m, nrow(s)), rep(Nij / n, nrow(s)))
       c(
-        one = varcomp(y ~ psu / ssu, data = s, weights = one)$varw[["varw_1"]],
-        two = varcomp(y ~ psu / ssu, data = s, weights = two)$varw[["varw_1"]]
+        one = varcomp(y ~ psu / ssu, data = s, weights = one)$within_relvar[[
+          "within_relvar_1"
+        ]],
+        two = varcomp(y ~ psu / ssu, data = s, weights = two)$within_relvar[[
+          "within_relvar_1"
+        ]]
       )
     }
     bias <- rowMeans(replicate(200, draw())) / truth - 1
@@ -1756,7 +1803,7 @@ test_that(
   quiet_unidentified({
     skip_on_cran()
     ## The oracle is the exact expectation over every SRS sample of 2 PSUs, 2 SSUs each.
-    ## The unbiased quantity is varb times the squared estimated total over a^2.
+    ## The unbiased quantity is between_relvar times the squared estimated total over a^2.
     M <- c(3, 4, 3)
     fr <- do.call(
       rbind,
@@ -1768,7 +1815,7 @@ test_that(
       c(0, 6, 13, 21)[fr$ssu] +
       c(-0.5, 0.2, 0.4)[fr$el] * fr$ssu
     frame <- varcomp(fr$y, stage_id = list(fr$psu, fr$ssu))
-    target <- frame$varb * sum(fr$y)^2 / 3^2
+    target <- frame$between_relvar * sum(fr$y)^2 / 3^2
     pick <- function(i, n) {
       units <- fr[fr$psu == i, ]
       out <- list()
@@ -1805,7 +1852,10 @@ test_that(
               stage_id = list(s$psu, s$ssu),
               weights = cbind(s$w2, s$w3)
             )
-            c(v$varb, v$varb * sum(s$w2 * s$w3 * s$y)^2 / 2^2)
+            c(
+              v$between_relvar,
+              v$between_relvar * sum(s$w2 * s$w3 * s$y)^2 / 2^2
+            )
           },
           grid[[1]],
           grid[[2]]
@@ -1856,7 +1906,7 @@ test_that("every interface takes the stage-3 weight the same way", {
     )
   )
   for (fit in fits) {
-    expect_equal(fit$varw, ref$varw, tolerance = 1e-12)
+    expect_equal(fit$within_relvar, ref$within_relvar, tolerance = 1e-12)
     expect_equal(fit$icc, ref$icc, tolerance = 1e-12)
   }
   # Two probability columns take every element of a sampled SSU, so the
@@ -1918,7 +1968,7 @@ test_that("nested IDs holding a dot do not merge different units", {
   expect_equal(unname(vc$icc[2]), 0.8)
 })
 
-test_that("two weight columns on a two-stage survey design are refused", {
+test_that("two weight columns on a two-stage survey design are an error", {
   skip_if_not_installed("survey")
   fr <- data.frame(
     psu = rep(1:6, each = 4),
@@ -1949,29 +1999,36 @@ test_that(
     v2 <- varcomp(d2, ~y)
     ref2 <- varcomp(s$y, stage_id = list(s$psu), weights = 1 / s$p2)
     expect_equal(v2$stages, 2L)
-    expect_equal(v2$varb, ref2$varb)
-    expect_equal(v2$varb, 0.03310787, tolerance = 1e-6)
+    expect_equal(v2$between_relvar, ref2$between_relvar)
+    expect_equal(v2$between_relvar, 0.03310787, tolerance = 1e-6)
     d3 <- survey::svydesign(~ psu + id, probs = ~ p1 + p2 + p3, data = s)
     v3 <- suppressWarnings(varcomp(d3, ~y))
     expect_equal(v3$stages, 3L)
     ## Each SSU is one element drawn at rate 0.5, so the SSU-stage noise
     ## is the element-stage noise of the two-stage reading: 3 (1 - 1/2)
     ## times the spread of the SSU totals, which leaves 661.33 * 9 / 424^2.
-    expect_equal(v3$varb, v2$varb)
-    expect_equal(v3$varb, (2389 + 1 / 3 - 1728) * 9 / 424^2, tolerance = 1e-12)
+    expect_equal(v3$between_relvar, v2$between_relvar)
+    expect_equal(
+      v3$between_relvar,
+      (2389 + 1 / 3 - 1728) * 9 / 424^2,
+      tolerance = 1e-12
+    )
     collapsed <- varcomp(
       s$y,
       stage_id = list(s$psu),
       weights = 1 / (s$p2 * s$p3)
     )
-    expect_false(isTRUE(all.equal(v3$varb, collapsed$varb)))
+    expect_false(isTRUE(all.equal(v3$between_relvar, collapsed$between_relvar)))
     dw <- survey::svydesign(~ psu + id, weights = ~ I(rep(1, 9)), data = s)
     seen <- character()
     withCallingHandlers(varcomp(dw, ~y), warning = function(w) {
       seen <<- c(seen, conditionMessage(w))
       invokeRestart("muffleWarning")
     })
-    expect_true(any(grepl("does not say whether that ID is the element", seen)))
+    expect_true(any(grepl(
+      "does not identify whether that ID is the element",
+      seen
+    )))
     set.seed(3)
     b <- data.frame(
       psu = rep(1:6, each = 8),
@@ -1992,7 +2049,7 @@ test_that(
       ~y
     )
     expect_equal(element$stages, 3L)
-    expect_equal(element$varb, many$varb)
+    expect_equal(element$between_relvar, many$between_relvar)
   })
 )
 
@@ -2029,12 +2086,12 @@ test_that("PPS sample components have the frame components as expectation", {
   for (i in 1:4) {
     for (j in 1:4) {
       s <- draw(i, j, 1:3, 1:3, w = TRUE)
-      e_b <- e_b + p[i] * p[j] * s$v$varb * mean(s$z)^2
-      e_w <- e_w + p[i] * p[j] * s$v$varw * mean(s$z)^2
+      e_b <- e_b + p[i] * p[j] * s$v$between_relvar * mean(s$z)^2
+      e_w <- e_w + p[i] * p[j] * s$v$within_relvar * mean(s$z)^2
     }
   }
-  expect_equal(e_b, vf$varb * big_t^2, tolerance = 1e-12)
-  expect_equal(e_w, vf$varw * big_t^2, tolerance = 1e-12)
+  expect_equal(e_b, vf$between_relvar * big_t^2, tolerance = 1e-12)
+  expect_equal(e_w, vf$within_relvar * big_t^2, tolerance = 1e-12)
   ## Two of three units per draw: the unclamped between term is unbiased,
   ## and the package returns it clamped at zero.
   subs <- utils::combn(3, 2, simplify = FALSE)
@@ -2047,15 +2104,19 @@ test_that("PPS sample components have the frame components as expectation", {
           s <- draw(i, j, a, b, w = TRUE)
           noise <- vapply(s$ys, function(x) 9 * (1 - 2 / 3) * var(x) / 2, 1)
           x <- var(s$z) - mean(noise / s$pp^2)
-          expect_equal(s$v$varb * mean(s$z)^2, max(x, 0), tolerance = 1e-12)
+          expect_equal(
+            s$v$between_relvar * mean(s$z)^2,
+            max(x, 0),
+            tolerance = 1e-12
+          )
           e_x <- e_x + p[i] * p[j] / 9 * x
-          e_w <- e_w + p[i] * p[j] / 9 * s$v$varw * mean(s$z)^2
+          e_w <- e_w + p[i] * p[j] / 9 * s$v$within_relvar * mean(s$z)^2
         }
       }
     }
   }
-  expect_equal(e_x, vf$varb * big_t^2, tolerance = 1e-12)
-  expect_equal(e_w, vf$varw * big_t^2, tolerance = 1e-12)
+  expect_equal(e_x, vf$between_relvar * big_t^2, tolerance = 1e-12)
+  expect_equal(e_w, vf$within_relvar * big_t^2, tolerance = 1e-12)
 })
 
 test_that("a three-stage PPS sample keeps the frame components as expectation", {
@@ -2086,12 +2147,12 @@ test_that("a three-stage PPS sample keeps the frame components as expectation", 
         sum(frame$y[frame$psu == i]) / p[i],
         sum(frame$y[frame$psu == j]) / p[j]
       )
-      e <- e + p[i] * p[j] * c(v$varb, v$varw) * mean(z)^2
+      e <- e + p[i] * p[j] * c(v$between_relvar, v$within_relvar) * mean(z)^2
     }
   }
   expect_equal(
     e,
-    c(vf$varb, vf$varw) * big_t^2,
+    c(vf$between_relvar, vf$within_relvar) * big_t^2,
     tolerance = 1e-12,
     ignore_attr = TRUE
   )
@@ -2111,16 +2172,19 @@ test_that("a PPS sample reading follows its formula and keeps SRS and frames", {
   s2 <- tapply(d$y, d$draw, var)
   z <- t_hat / q_psu
   noise <- 5^2 * (1 - 4 / 5) * s2 / 4
-  expect_equal(a$varb, max(var(z) - mean(noise / q_psu^2), 0) / mean(z)^2)
-  expect_equal(a$varw, mean(5^2 * s2 / q_psu^2) / mean(z)^2)
+  expect_equal(
+    a$between_relvar,
+    max(var(z) - mean(noise / q_psu^2), 0) / mean(z)^2
+  )
+  expect_equal(a$within_relvar, mean(5^2 * s2 / q_psu^2) / mean(z)^2)
   unit <- varcomp(d$y, stage_id = list(d$draw), prob = q, weights = rep(1, 24))
   frame <- varcomp(d$y, stage_id = list(d$draw), prob = q)
   expect_identical(unit$input, "weighted")
   expect_identical(frame$input, "frame")
-  expect_false(isTRUE(all.equal(unit$varb, frame$varb)))
+  expect_false(isTRUE(all.equal(unit$between_relvar, frame$between_relvar)))
   srs_w <- varcomp(d$y, stage_id = list(d$draw), weights = rep(1, 24))
   srs_f <- varcomp(d$y, stage_id = list(d$draw))
-  expect_equal(srs_w$varb, srs_f$varb)
+  expect_equal(srs_w$between_relvar, srs_f$between_relvar)
 })
 
 test_that(
@@ -2144,7 +2208,9 @@ test_that(
       el = 1:9,
       comb = 1 / (p1 * p2 * p3)
     )
-    fields <- function(v) list(v$stages, v$varb, v$varw, v$icc)
+    fields <- function(v) {
+      list(v$stages, v$between_relvar, v$within_relvar, v$icc)
+    }
     ref_three <- suppressWarnings(
       varcomp(
         wd$y,
@@ -2171,7 +2237,7 @@ test_that(
     expect_equal(fields(v), fields(ref_three))
     expect_warning(
       expect_error(varcomp(dc, ~y), "one combined weight"),
-      "does not say whether that ID is the element"
+      "does not identify whether that ID is the element"
     )
     d3 <- survey::svydesign(~ psu + id + el, probs = ~ p1 + p2 + p3, data = wd)
     expect_warning(v <- varcomp(d3, ~y, weights = ~ w2 + w3), "singletons")
@@ -2194,7 +2260,11 @@ test_that("a standard error of a proportion identifies unit_relvar", {
   expect_equal(vc$unit_relvar, 0.7 / 0.3)
   out <- capture.output(print(vc))
   expect_match(out, "^  unit_relvar +2.333 \\(from p\\)$", all = FALSE)
-  expect_match(out, "^  note +varb and varw are not identified", all = FALSE)
+  expect_match(
+    out,
+    "^  note +between_relvar and within_relvar are not identified",
+    all = FALSE
+  )
   # A mean comes without its own mean, so nothing identifies it there.
   expect_warning(
     mean_vc <- varcomp(se = 2, var = 100, n = 1000, take = 20),
@@ -2236,7 +2306,7 @@ test_that("a frame's singleton PSU adds no within variance", {
 ## then accepted and replaced by 2.333 without a word. It is now refused,
 ## and a profile value is dropped, as for an estimated varcomp. A back-out
 ## without p still takes an explicit unit_relvar.
-test_that("a back-out from p refuses a supplied unit relvariance", {
+test_that("a unit relvariance given with a derivation from p is an error", {
   vc <- varcomp(se = 0.021, p = 0.30, n = 1200, take = 20)
   expect_equal(vc$unit_relvar, 0.7 / 0.3)
   msg <- "'unit_relvar' is set by the varcomp\\(\\) result"
@@ -2310,10 +2380,10 @@ test_that("unit_relvar of a PPS sample is continuous as the weights reach 1", {
 ## The PSU's between-SSU variance is filled from the other PSUs, whose
 ## variances of weighted SSU totals scale as (M / m)^2 = 16, and it then
 ## enters at its own m^2 = 1 where its factor is (20 / 1)^2. Its share of
-## varw_1 fell by 1/25 (ratio 0.904). The fixture gives every PSU the same
-## unit-scale spread of SSU totals, so a lone SSU must leave varw_1 as it
+## within_relvar_1 fell by 1/25 (ratio 0.904). The fixture gives every PSU the same
+## unit-scale spread of SSU totals, so a lone SSU must leave within_relvar_1 as it
 ## is with five (rung 1).
-test_that("a lone SSU's PSU takes the others' spread on its own scale", {
+test_that("the PSU of a single SSU has the spread of the others on its scale", {
   mk <- function(m1) {
     do.call(
       rbind,
@@ -2339,7 +2409,7 @@ test_that("a lone SSU's PSU takes the others' spread on its own scale", {
     suppressWarnings(varcomp(y ~ psu / ssu, data = mk(m1), weights = ~ w2 + w3))
   }
   expect_equal(
-    unname(fit(1)$varw[1] / fit(5)$varw[1]),
+    unname(fit(1)$within_relvar[1] / fit(5)$within_relvar[1]),
     1,
     tolerance = 1e-12
   )
@@ -2413,12 +2483,16 @@ test_that("the unit relvariance of a sample follows the stated estimator", {
     c(0.35604252549359944, 0.31807488998976008),
     tolerance = 1e-12
   )
-  ## varb and varw keep the plain squared mean, so the identity holds for
+  ## between_relvar and within_relvar keep the plain squared mean, so the identity holds for
   ## the uncorrected unit relvariance.
   plain <- with(s, sum(w * (y - weighted.mean(y, w))^2) / sum(w))
   tb <- with(s, tapply(w * (y - weighted.mean(y, w)), psu, sum))
   plain <- (plain + 12 * var(tb) / sum(s$w)^2) / weighted.mean(s$y, s$w)^2
-  expect_equal((srs$varb + srs$varw) / plain, srs$var_ratio, tolerance = 1e-12)
+  expect_equal(
+    (srs$between_relvar + srs$within_relvar) / plain,
+    srs$var_ratio,
+    tolerance = 1e-12
+  )
 })
 
 test_that("a survey design's first-stage fraction scales the correction", {
@@ -2511,7 +2585,7 @@ test_that("the sample estimator has less bias than the frame formula", {
   )
 })
 
-test_that("a sample of four or more stages is refused, unit weights included", {
+test_that("a sample of four or more stages is an error, unit weights included", {
   d <- expand.grid(e = 1:2, c = 1:2, b = 1:2, a = 1:3)
   d$y <- seq_len(nrow(d))
   expect_error(

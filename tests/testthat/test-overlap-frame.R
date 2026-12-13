@@ -64,7 +64,7 @@ test_that("positive overlap must fit the finite responding frame", {
   expect_s3_class(prec_change(var = 1, n = 1000, overlap = .5), "svyplan_prec")
 })
 
-test_that("power evaluation and MDE reject contradictory frame overlaps", {
+test_that("contradictory frame overlaps are an error in power evaluation and MDE", {
   for (solve_power in c(TRUE, FALSE)) {
     expect_error(
       power_mean(
@@ -318,4 +318,24 @@ test_that("feasible change variance agrees with exhaustive coordinated SRS", {
     overlap_cor = cor(y1, y2)
   )
   expect_equal(fit$se^2, mean((changes - mean(changes))^2), tolerance = 1e-10)
+})
+
+test_that("a named pair of equal N is one population and adds no names", {
+  N <- c(before = 300, after = 300)
+  for (r in c(1, 1.2)) {
+    fit <- n_change(var = 1, moe = 0.3, N = N, overlap = 0.5, ratio = r)
+    expect_null(names(fit$n))
+    expect_null(names(fit$se))
+    expect_null(names(fit$moe))
+    expect_equal(prec_change(fit)$moe, 0.3)
+  }
+  expect_silent(power_mean(var = 1, effect = 1, N = N, overlap = 0.5))
+  expect_silent(power_prop(0.2, p2 = 0.6, N = N, overlap = 0.5))
+})
+
+test_that("overlapping population counts must agree exactly", {
+  expect_error(
+    prec_change(var = 1, n = 60, N = c(1e8, 1e8 + 1), overlap = 0.5),
+    "one population"
+  )
 })

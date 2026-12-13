@@ -1,73 +1,72 @@
 #' Power analysis for proportions
 #'
-#' Compute sample size, power, or minimum detectable effect (MDE) for a
-#' two-sample test of proportions. Leave exactly one of `n`, `power`, or
-#' `p2` as `NULL` to solve for that quantity.
+#' Computes the sample size, the power or the minimum detectable effect
+#' (MDE) of a two-sample test of proportions. The quantity solved for is
+#' the one of `n`, `power` and `p2` left `NULL`, exactly one of them.
 #'
 #' @param p1 Baseline proportion, in (0, 1).
-#' @param p2 Alternative proportion, in (0, 1). Leave `NULL` to solve for
-#'   the minimum detectable effect (MDE). The solver searches both above and
+#' @param p2 Alternative proportion, in (0, 1), or `NULL` to solve for the
+#'   minimum detectable effect (MDE). The solver searches both above and
 #'   below `p1` and returns the alternative closest to `p1` that achieves the
 #'   target power. When `p1` is near 0 or 1, the MDE may only be detectable
 #'   in one direction.
 #' @param n Per-group sample size, measured as gross units drawn and bounded
-#'   by the corresponding finite `N`. Scalar (equal groups) or length-2 vector
-#'   `c(n1, n2)` for unequal groups. Leave `NULL` to solve for sample size.
-#' @param power Target power, in (0, 1). When solving for sample size or MDE,
-#'   it must exceed `alpha`, the power at zero effect. Leave `NULL` to solve
-#'   for power.
+#'   by the corresponding finite `N`, or `NULL` to solve for it. A scalar
+#'   for equal groups, or a length-2 vector `c(n1, n2)` for unequal groups.
+#' @param power Target power, in (0, 1), or `NULL` to solve for the power.
+#'   When the sample size or the MDE is solved, it must exceed `alpha`, the
+#'   power at zero effect.
 #' @param alpha Significance level, default 0.05.
-#' @param N Population size for finite population correction. A scalar applies
-#'   to both groups. A length-2 vector `c(N1, N2)` sets group-specific
-#'   population sizes. `Inf` disables FPC for the corresponding group.
-#' @param deff Design effect multiplier (> 0). Values < 1 are valid for
-#'   efficient designs (e.g., stratified sampling with Neyman allocation).
-#' @param resp_rate Expected response rate among eligible units, in (0, 1\].
-#'   Default 1 (no adjustment). The required sample size is inflated by
-#'   `1 / resp_rate`. See the nonresponse section of [svyplan-package] for what
-#'   the rate counts.
+#' @param N Population size for the finite population correction. A scalar
+#'   applies to both groups, and a length-2 vector `c(N1, N2)` gives the size
+#'   of each group. `Inf` applies no correction to that group.
+#' @param deff Design effect, positive. A value below 1 is valid for an
+#'   efficient design, such as stratified sampling with Neyman allocation.
+#' @param resp_rate Expected response rate among eligible units, in (0, 1\],
+#'   1 by default. The required sample size is increased by the factor
+#'   `1 / resp_rate`. The nonresponse section of [svyplan-package] defines
+#'   the rate.
 #' @param eligibility_rate Share of issued units in scope, such as dwellings
-#'   found occupied, in (0, 1\]. Default 1. With a finite `N`, the population
-#'   in scope is `N * eligibility_rate`. See the nonresponse section of
-#'   [svyplan-package].
+#'   found occupied, in (0, 1\], 1 by default. With a finite `N`, the
+#'   population in scope is `N * eligibility_rate`, as the nonresponse
+#'   section of [svyplan-package] describes.
 #' @param eligible_per_unit Eligible units per sampled unit, a positive
-#'   number, default 1, such as children under five per household, and it can
-#'   exceed 1. `n` and `N` stay in sampled units, while each group's precision
-#'   is computed on its eligible respondents out of
-#'   `N * eligibility_rate * eligible_per_unit` eligible units. Above 1, `deff`
-#'   must carry the correlation among the eligible units of one sampled unit.
-#'   See the section on eligible units in [n_prop()].
-#' @param alternative Character: `"two.sided"` (default) or `"one.sided"`.
-#'   Use `"two.sided"` when either an increase or decrease matters (the
-#'   usual default). Use `"one.sided"` when only one direction is of
-#'   interest (e.g. "has the intervention *reduced* stunting?"), which
-#'   requires a smaller sample for the same power.
-#' @param ratio Allocation ratio n1/n2 (default 1). Only used when solving
-#'   for n (`n = NULL`). For example, `ratio = 2` means group 1 gets twice
-#'   the sample of group 2.
-#' @param overlap Panel overlap fraction in \eqn{[0, 1]}, for repeated surveys.
-#'   Defined as the fraction of group 1 that also appears in group 2
-#'   (`overlap = n12 / n1`). Only supported with `method = "wald"`.
+#'   number, 1 by default, such as children under five per household, which
+#'   can exceed 1. `n` and `N` stay in sampled units, and the precision of
+#'   each group is computed on its eligible respondents out of
+#'   `N * eligibility_rate * eligible_per_unit` eligible units. Above 1,
+#'   `deff` must include the correlation among the eligible units of one
+#'   sampled unit, as the section on eligible units in [n_prop()]
+#'   describes.
+#' @param alternative `"two.sided"` (default), when an increase and a
+#'   decrease both matter, or `"one.sided"`, when only one direction does,
+#'   such as a reduction of stunting. A one-sided test requires a smaller
+#'   sample for the same power.
+#' @param ratio Allocation ratio `n1 / n2`, 1 by default, so `ratio = 2`
+#'   gives group 1 twice the sample of group 2. It applies when `n` is
+#'   solved, and with `n` given it is an error.
+#' @param overlap Fraction of group 1 respondents also observed in group 2,
+#'   in \eqn{[0, 1]}. Positive overlap requires `method = "wald"`.
 #' @param overlap_cor Correlation between occasions in \eqn{[0, 1]}.
 #' @param overlap_draw How the shared units are drawn, `"fixed"` (default)
-#'   for a fixed count drawn with the rest of each occasion's sample, or
-#'   `"independent"` for a retained panel topped up on each occasion by a
-#'   fresh sample drawn independently of it from the whole frame. It changes
-#'   only the finite population terms. See [overlap_model].
+#'   for a fixed count drawn with the rest of the sample of each occasion,
+#'   or `"independent"` for a retained panel completed on each occasion by a
+#'   new sample drawn independently of it from the whole frame. It changes
+#'   only the finite population terms, as [overlap_model] describes.
 #' @param method Variance method: `"wald"` (default), `"arcsine"`, or
 #'   `"logodds"`. The arcsine square-root transform is variance-stabilizing.
 #'   The log-odds transform is not, because its variance still depends on the
-#'   proportion. Both provide alternatives to the Wald calculation near a
+#'   proportion. Both are alternatives to the Wald calculation near a
 #'   boundary (Valliant, 2018, sections 4.3.4 and 4.3.5).
 #' @param plan Optional [svyplan()] object providing design defaults.
-#' @param ... Additional arguments passed to methods. Unused arguments are rejected.
+#' @param ... Arguments passed to methods. An unused argument is an error.
 #'
 #' @return A `svyplan_power` object with components:
 #' \describe{
 #'   \item{`n`}{Per-group sample size (scalar or length-2 for unequal groups).}
 #'   \item{`power`}{Achieved power.}
-#'   \item{`power_int`}{When the size was solved, the power at the whole
-#'     per-group size that `print()` shows.}
+#'   \item{`power_int`}{Power at the whole sizes when solving for `n`.
+#'     For unequal sizes, `n_int` contains the pair used.}
 #'   \item{`effect`}{Difference in proportions (`abs(p2 - p1)`).}
 #'   \item{`type`}{`"proportion"`.}
 #'   \item{`solved`}{Which quantity was solved for
@@ -79,21 +78,20 @@
 #' ## Choosing a method
 #'
 #' \describe{
-#'   \item{`"wald"` (default)}{Standard Wald test. Appropriate for
-#'     proportions from 0.2 to 0.8. The only method that
-#'     supports panel `overlap`.}
-#'   \item{`"arcsine"`}{Arcsine-transformed test. The arcsine variance
-#'     \eqn{1/(4n)} is approximately constant in \eqn{p}, making it
-#'     more accurate when either proportion is below 0.15 or above 0.85.}
+#'   \item{`"wald"` (default)}{Wald test, for proportions from 0.2 to 0.8.
+#'     The only method that accepts a panel `overlap`.}
+#'   \item{`"arcsine"`}{Test on the arcsine scale, whose variance
+#'     \eqn{1/(4n)} is approximately constant in \eqn{p}, so it is more
+#'     accurate when either proportion is below 0.15 or above 0.85.}
 #'   \item{`"logodds"`}{Log-odds (logit) test with separate null and
-#'     alternative variances. Also suitable for rare or extreme
-#'     proportions. Uses Valliant Eq (4.23)/(4.24).}
+#'     alternative variances, also for rare or extreme proportions, from
+#'     Valliant et al. (2018), equations 4.23 and 4.24.}
 #' }
 #'
 #' For proportions from 0.2 to 0.8, all three methods give similar
-#' results. Near a boundary, the arcsine and log-odds calculations avoid
-#' relying on the untransformed Wald scale. Their operating characteristics
-#' still depend on the design and the planning values supplied.
+#' results. Near a boundary, the arcsine and log-odds calculations do not
+#' use the untransformed Wald scale, but their operating characteristics
+#' still depend on the design and the planning values.
 #'
 #' ## Null variance convention
 #'
@@ -102,23 +100,23 @@
 #' power shift. [stats::power.prop.test()] instead evaluates the critical
 #' value under the null, using the pooled variance
 #' \eqn{\bar{p} \bar{q} (1/n_1 + 1/n_2)}{pbar qbar (1/n_1 + 1/n_2)} with
-#' \eqn{\bar{p} = (p_1 + p_2) / 2}{pbar = (p_1 + p_2) / 2}. Both conventions are standard, and they
-#' differ by a few tenths of a percent in the resulting size:
+#' \eqn{\bar{p} = (p_1 + p_2) / 2}{pbar = (p_1 + p_2) / 2}. In this example the sizes differ
+#' by less than one percent.
 #'
 #' ```r
 #' power_prop(p1 = 0.3, p2 = 0.4, power = 0.8)$n   # 353.2
 #' power.prop.test(p1 = 0.3, p2 = 0.4, power = 0.8)$n   # 355.9
 #' ```
 #'
-#' The unpooled form is used here because it is the variance the package
-#' reports everywhere else. It is the same expression that `deff`, the
+#' The unpooled form is used here because the package reports that variance
+#' everywhere else. It is the same expression that `deff`, the
 #' finite population correction, and `resp_rate` act on in [n_prop()] and
 #' [prec_prop()], so a power calculation and a precision calculation for the
 #' same design stay on one scale. The pooled form has no finite-population
 #' analogue that keeps that correspondence.
 #'
-#' `method = "logodds"` does carry a pooled null, because the statistic it
-#' powers has one. It refers the log-odds difference to a critical value
+#' `method = "logodds"` has a pooled null, because the statistic it tests
+#' has one. It compares the log-odds difference with a critical value
 #' computed under the null and a power shift computed under the alternative,
 #' rejecting when
 #'
@@ -128,9 +126,9 @@
 #' with the two variances
 #'
 #' \deqn{V_0 = d \left( \frac{f_1}{n_1 \bar{p} \bar{q}}
-#'                    + \frac{f_2}{n_2 \bar{p} \bar{q}} \right), \qquad
-#'       V_A = d \left( \frac{f_1}{n_1 p_1 q_1}
-#'                    + \frac{f_2}{n_2 p_2 q_2} \right),}{V_0 = d ( f_1/(n_1 pbar qbar) + f_2/(n_2 pbar qbar) ), V_A = d ( f_1/(n_1 p_1 q_1) + f_2/(n_2 p_2 q_2) ),}
+#'                    + \frac{f_2}{n_2 \bar{p} \bar{q}} \right),}{V_0 = d ( f_1/(n_1 pbar qbar) + f_2/(n_2 pbar qbar) ),}
+#' \deqn{V_A = d \left( \frac{f_1}{n_1 p_1 q_1}
+#'                    + \frac{f_2}{n_2 p_2 q_2} \right),}{V_A = d ( f_1/(n_1 p_1 q_1) + f_2/(n_2 p_2 q_2) ),}
 #'
 #' where \eqn{d} is `deff` and \eqn{f_i} the finite population correction of
 #' group \eqn{i}. Under the null the two groups share one proportion, and the
@@ -141,50 +139,43 @@
 #'               = \frac{r p_1 + p_2}{r + 1},}{pbar = (n_1 p_1 + n_2 p_2)/(n_1 + n_2) = (r p_1 + p_2)/(r + 1),}
 #'
 #' with \eqn{r} the allocation `ratio`. At `ratio = 1` this is
-#' \eqn{(p_1 + p_2) / 2}. Away from it the weighted and unweighted nulls give
-#' materially different sizes, so the weighting is not a refinement. Sizing
-#' `p1 = 0.1` against `p2 = 0.2` at `ratio = 4` needs 523 and 131, against
-#' 457 and 115 for an unweighted null: 14 percent more fieldwork, because the
-#' larger group is the one with the smaller proportion and pulls the pooled
-#' null toward it. Both the size-solving and the power-computing path use this
-#' \eqn{\bar{p}}{pbar}, so `power_prop()` inverts itself under any allocation.
+#' \eqn{(p_1 + p_2) / 2}. At other ratios, the weighted and unweighted nulls
+#' give materially different sizes, because the larger group moves the
+#' pooled null toward its own proportion. The size and the power are both
+#' computed with this \eqn{\bar{p}}{pbar}, so `power_prop()` is its own
+#' inverse under any allocation.
 #'
 #' ## Normal approximation
 #'
 #' All three methods compute critical values and power from the standard
 #' normal, with no degrees-of-freedom correction and the variance treated
-#' as known. This is the convention for survey-scale samples and is what
-#' lets `deff`, a finite `N`, and `resp_rate` enter the variance directly.
-#' The choice of `method` addresses accuracy in \eqn{p}, not in \eqn{n}:
+#' as known. This is the convention for survey-scale samples, and it allows
+#' `deff`, a finite `N` and `resp_rate` to enter the variance directly.
+#' The choice of `method` concerns the accuracy in \eqn{p}, not in \eqn{n}.
 #' `"arcsine"` and `"logodds"` improve the normal approximation for an
-#' extreme proportion, but none of the three is exact at small `n`. Under
-#' `"logodds"` the alternative variance grows without bound as `p2`
-#' approaches 0 or 1 while the null variance stays bounded. Two-sided power
-#' then climbs toward 1 at a small `n`, carried by rejections in the wrong
-#' direction: `n = 5`, `p1 = 0.5`, `p2 = 0.9999` reports 0.95. Read such
-#' a result as the limit of the approximation, which holds only when
-#' `n * p2 * (1 - p2)` is not small.
+#' extreme proportion, but none of the three is exact at a small `n`. Under
+#' `"logodds"`, the alternative variance grows without bound as `p2`
+#' approaches 0 or 1, while the null variance stays bounded. The two-sided
+#' power then approaches 1 at a small `n`, through rejections in the wrong
+#' direction (0.95 at `n = 5`, `p1 = 0.5`, `p2 = 0.9999`). Such a result is
+#' outside the range of the approximation, which requires
+#' `n * p2 * (1 - p2)` not to be small.
 #'
-#' The `df` argument that [n_prop()], [n_mean()] and [n_alloc()] accept has
-#' no counterpart here, and its absence is a decision rather than an
-#' omission. There the quantile is the half-width of a confidence interval
-#' and a t quantile substitutes for a normal one directly. Here it is a
-#' normal deviate for an alternative, and a t-based power calculation is a
-#' different procedure. Passing `df` is an error that says so.
+#' A `df` argument, as in [n_prop()], [n_mean()] and [n_alloc()], is an
+#' error. There the quantile is the half-width of a confidence interval, and
+#' a t quantile replaces the normal one directly. Here it is a normal deviate
+#' for an alternative, and a t-based power calculation is a different
+#' procedure.
 #'
 #' ## Overlap on a finite frame
 #'
-#' At positive overlap on a finite frame, the responding samples must obey
-#' `n1_net + n2_net - overlap * n1_net <= N`. This bound applies to supplied
-#' sizes and to the sample-size search, independently of `overlap_cor`.
-#' The whole sizes round the solved pair up, which keeps the requested
-#' ratio, and add units only where the rounded pair misses the target. A
-#' frame that cannot hold the rounded pair lowers the larger size to what
-#' it holds, or lowers the smaller size and raises its partner, and a
-#' target no whole pair within the frame reaches is
-#' refused. A target requiring a larger union is unattainable at that
-#' overlap.
-#' Zero overlap retains the independent-samples convention.
+#' With positive fixed overlap the union of the responding samples
+#' cannot exceed the eligible population, even at zero correlation.
+#' With independent draws the bounds apply separately, as in
+#' [overlap_model]. The same bounds apply to supplied and solved sizes.
+#' The function rounds each size up and adjusts the pair if necessary
+#' to attain the target power within the frame. The resulting ratio
+#' can differ from `ratio`.
 #'
 #' @references
 #' Valliant, R., Dever, J. A., and Kreuter, F. (2018). *Practical Tools for
@@ -203,7 +194,7 @@
 #'   share.
 #'
 #' @examples
-#' # Sample size to detect a 5pp change from 30%
+#' # Sample size to detect a change of 5 percentage points from 30 percent
 #' power_prop(p1 = 0.30, p2 = 0.35)
 #'
 #' # Power given n = 500
@@ -212,7 +203,7 @@
 #' # MDE with n = 1000
 #' power_prop(p1 = 0.30, n = 1000)
 #'
-#' # Arcsine transform for rare proportions
+#' # Arcsine transform for a low proportion
 #' power_prop(p1 = 0.15, p2 = 0.18, alternative = "one.sided",
 #'            method = "arcsine")
 #'
@@ -222,8 +213,6 @@
 #'
 #' # Allocation ratio 2:1
 #' power_prop(p1 = 0.30, p2 = 0.35, ratio = 2)
-#'
-#'
 #' # Households per round to detect a change in a child indicator, with
 #' # about 0.45 children under five per household
 #' power_prop(p1 = 0.30, p2 = 0.25, deff = 1.5, resp_rate = 0.9,

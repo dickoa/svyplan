@@ -194,7 +194,7 @@
 \arguments{
 \item{x}{A svyplan object.}
 
-\item{...}{Additional arguments are not supported and produce an error.}
+\item{...}{An unused argument is an error.}
 
 \item{row.names, optional}{Standard \code{\link[=as.data.frame]{as.data.frame()}} arguments.}
 
@@ -217,39 +217,39 @@ returns itself from \code{summary()}, so it prints as \code{print()} does.
 \description{
 Display and coercion methods shared by every result the package returns.
 \code{print()} gives the human-readable design, while \code{as.integer()},
-\code{as.double()}, and \code{as.data.frame()} extract it in the shapes a
-downstream package can consume.
+\code{as.double()} and \code{as.data.frame()} return it in the shapes used by
+other packages.
 }
 \details{
 \subsection{Print and coercion}{
 
-Constrained designs (\code{n_cluster()}, \code{n_alloc()})
-carry two representations: the continuous design in the top-level
+Constrained designs (\code{n_cluster()}, \code{n_alloc()}) have two
+representations: the continuous design in the top-level
 fields (\code{n}, \code{cv}, \code{cost}, ...) and the whole-unit field design in
 \verb{$operational}, whose cost and precision are recomputed from the
 integer design. \code{print()} shows the field design. For \code{n_cluster()} the
 continuous optimum is read in \code{summary()} (see \link{summary.svyplan_n}). For
-\code{n_alloc()} the print also shows the allocation rule's continuous design
-as a diagnostic, which a two-stage frame with a finite population
-correction can improve on (see \code{\link[=n_alloc]{n_alloc()}}).
+\code{n_alloc()}, the print also shows the continuous design of the
+allocation rule, which a two-stage frame with a finite population
+correction can improve on, as \code{\link[=n_alloc]{n_alloc()}} describes.
 
 \code{as.integer(x)} returns the operational design in the same shape as
 \code{x$n}: the named integer stage vector for \code{svyplan_cluster} objects,
 the operational total for allocation results, the sum of the ceiled
 quotas for \code{n_multi()} with separate domain quotas, and the ceiled scalar
 otherwise. A count past R's integer range has no integer form, and
-\code{as.integer(x)} then stops with an error of class \code{svyplan_count_range}.
-\code{x$operational$n} keeps such a field count as a double. A sizing function
-refuses a solved size above \code{2^53}, where whole counts stop being exact,
-with the same class. \code{as.double(x)}
-returns the continuous counterpart of the same shape. For \code{svyplan_strata}, both coercions return the total sample
+\code{as.integer(x)} then stops with an error of class \code{svyplan_error_count_range}.
+\code{x$operational$n} keeps such a field count as a double. In the sizing
+functions, a solved size above \code{2^53}, where whole counts are no longer
+exact, is an error of the same class. \code{as.double(x)} returns the
+continuous counterpart of the same shape. For \code{svyplan_strata}, both coercions return the total sample
 size. Boundary cutpoints remain available in \verb{$boundaries}. For a
 two-phase design, both return the named pair \code{n_phase1}, \code{n_phase2},
 the field design from \code{as.integer()} and the continuous optimum from
 \code{as.double()}.
 
-\code{as.data.frame()} returns the tabular form of a result, intended as
-the stable handoff to downstream packages. For \code{svyplan_alloc}
+\code{as.data.frame()} returns the tabular form of a result, the stable form
+for other packages. For \code{svyplan_alloc}
 (\code{\link[=n_alloc]{n_alloc()}} results): the stratum allocation table (\verb{$detail}). For
 \code{svyplan_n}: the per-domain table (\verb{$domains}, falling back
 to \verb{$detail}) for \code{n_multi()} results, and a one-row summary
@@ -259,15 +259,15 @@ column and one row per occasion for a two-occasion \code{n_change()}. For
 the per-domain table when domains are present, otherwise a stage
 table with columns \code{stage}, \code{n}, and \code{n_int}, where \code{n} is the continuous
 optimum and \code{n_int} is the constraint-preserving operational design.
-For \code{svyplan_prec}, detail-bearing multi-indicator and allocation results
-return \verb{$detail}. Single-indicator results return their sample size and
+For \code{svyplan_prec}, multi-indicator and allocation results with a
+\verb{$detail} return it. Single-indicator results return their sample size and
 precision measures in one row. For \code{svyplan_varcomp}, stratified results
 return \verb{$strata}, while unstratified results return one row containing the
 two- or three-stage components. For \code{svyplan_power}, one row contains the
 two group sizes, their integer counterparts, power, effect, type, and the
 quantity that was solved for.
 
-A planning profile from \code{\link[=svyplan]{svyplan()}} prints the defaults it holds, and
+A planning profile from \code{\link[=svyplan]{svyplan()}} prints its defaults, and
 \code{format()} gives their count on one line. With the
 survey package loaded, \code{survey::SE()} and \code{survey::cv()} return the
 standard error and coefficient of variation stored in a result, and \code{NA}
@@ -275,11 +275,11 @@ when it has none.
 }
 }
 \examples{
-# print leads with the operational (whole-unit) design
+# print starts with the operational (whole-unit) design
 n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05,
           unit_relvar = (1 - 0.3) / 0.3)
 
-# the tabular handoff to downstream packages
+# the tabular form for other packages
 as.data.frame(n_prop(p = 0.3, moe = 0.05))
 
 }

@@ -112,12 +112,12 @@
   out
 }
 
-# Grids over random registers meet strata that draw one PSU. The warning
+# Grids and fixtures meet strata that draw one PSU. The warning
 # is incidental to what they test, so it is muffled by class and every other
 # warning still surfaces.
-.quiet_single_draw <- function(code) {
+.quiet_lonely_psu <- function(code) {
   withCallingHandlers(
     code,
-    svyplan_single_draw = function(w) invokeRestart("muffleWarning")
+    svyplan_warning_lonely_psu = function(w) invokeRestart("muffleWarning")
   )
 }

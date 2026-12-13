@@ -1,7 +1,7 @@
 #' Survey plan profile
 #'
-#' Create a reusable profile that captures shared design defaults
-#' for survey sample size and power calculations. A plan can be passed
+#' Creates a reusable profile of shared design defaults for survey sample
+#' size and power calculations. A plan can be passed
 #' to functions like [n_prop()], [n_mean()], [power_prop()], or
 #' [n_cluster()] either through the `plan` argument or by piping the plan
 #' in as the first argument, as the examples show.
@@ -26,26 +26,28 @@
 #' ```r
 #' plan <- svyplan(deff = 1.8, resp_rate = 0.85)
 #' n_prop(p = 0.3, moe = 0.05, plan = plan)           # uses plan defaults
-#' n_prop(p = 0.3, moe = 0.05, plan = plan, deff = 2)  # deff = 2 wins
+#' n_prop(p = 0.3, moe = 0.05, plan = plan, deff = 2)  # deff = 2 applies
 #' ```
 #'
 #' Defaults fill the called function's arguments. The indicator tables of
-#' [n_multi()], [prec_multi()], [n_cluster()] and [prec_cluster()] carry
-#' some inputs as columns, and there a default fills a column the table
-#' lacks while a column the table has wins: `alpha`, `N`, `deff` and `df`
+#' [n_multi()], [prec_multi()], [n_cluster()] and [prec_cluster()] have
+#' some inputs as columns. A default then fills a column absent from the
+#' table, and a column of the table takes precedence over the default: `alpha`, `N`, `deff` and `df`
 #' for [n_multi()] and [prec_multi()], and `alpha`, `df` and `prop_method`
-#' for a cluster table. The columns of an allocation frame win the same
-#' way, and a `deff` or rate default fills only the rows where its column
-#' is `NA`. A default is also unused beside its alternative in the call,
+#' for a cluster table. The columns of an allocation frame take precedence
+#' in the same way, and a `deff` or rate default fills only the rows where
+#' its column is `NA`. A default is also unused with its alternative in the
+#' call,
 #' `cor_decay` for `overlap_cor` or `n` for `ratio`. A default outside a
 #' function's model is ignored,
 #' such as `deff` for a cluster table, whose clustering comes from `icc`.
-#' Three defaults stop a function that has no single place for them.
-#' [n_twophase()] and [prec_twophase()] take a design effect per phase
-#' (`phase1_deff`, `single_deff`), so a profile `deff` stops there. A
-#' function without `eligibility_rate` would size from the units issued as
-#' if all were in scope, and one without `eligible_per_unit` would count
-#' eligible persons where the profile counts households, so either stops.
+#' Three defaults are an error in a function that has no single place for
+#' them. [n_twophase()] and [prec_twophase()] take a design effect per phase
+#' (`phase1_deff`, `single_deff`), so a `deff` in the profile is an error
+#' there. A function without `eligibility_rate` would size from the units
+#' issued as if all were in scope, and one without `eligible_per_unit`
+#' would count eligible persons where the profile counts households, so
+#' either is an error.
 #' `prop_method` must
 #' be `"wald"`, `"wilson"`, `"logodds"`, or `"beta"` (validated at
 #' construction)
@@ -54,28 +56,28 @@
 #' `svyplan(prop_method = "wilson")` applies to `n_prop()` but is ignored
 #' by `power_prop()`, which has no Wilson method).
 #'
-#' `resp_rate`, `N` and `stage_n` may hold one value per stage, for
-#' [n_cluster()] and [prec_cluster()]. Only those two read them by stage.
-#' Any other function given such a profile stops rather than read the
-#' values as something else, such as one response rate per stratum in
-#' [n_alloc()].
+#' `resp_rate`, `N` and `stage_n` can have one value per stage, for
+#' [n_cluster()] and [prec_cluster()], the only functions that read them by
+#' stage. In any other function, such a profile is an error, so the values
+#' are never read as something else, such as one response rate per stratum
+#' in [n_alloc()].
 #'
 #' All stored defaults are validated when the profile is created or updated.
-#' When both `stage_cost` and `icc` are supplied, their lengths must describe
+#' When both `stage_cost` and `icc` are given, their lengths must describe
 #' the same number of stages. Length checks that depend on call-specific data,
 #' such as matching `unit_cost` to an allocation frame, occur when the plan is
 #' used. `unit_cost` is ordered by allocation-frame row, whereas
 #' [strata_bound()] orders costs from the lowest to the highest stratum, so
-#' only a scalar `unit_cost` reaches that function from a profile. A vector
-#' one is rejected there rather than applied to the wrong strata.
+#' only a scalar `unit_cost` passes to that function from a profile. A
+#' vector is an error there, so it is never applied to the wrong strata.
 #'
 #' Estimand-specific values (`p`, `var`, `mu`, `moe`, `cv`, `n`, `power`,
-#' `effect`) should be passed directly to each function, not stored in
-#' the plan.
+#' `effect`) are arguments of each function, and a profile with one of them
+#' is an error.
 #'
-#' When piping, the plan is detected automatically. The function's
-#' original first argument (e.g., `p` in [n_prop()]) can be passed
-#' either positionally or by name.
+#' With a pipe, the plan is detected automatically. The original first
+#' argument of the function (for example `p` in [n_prop()]) can be passed
+#' by position or by name.
 #'
 #' @family design input functions
 #' @seealso [n_prop()], [n_mean()], [n_cluster()], [power_prop()],

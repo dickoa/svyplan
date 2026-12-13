@@ -2,7 +2,7 @@
 % Please edit documentation in R/tradeoff_alloc.R
 \name{tradeoff_alloc}
 \alias{tradeoff_alloc}
-\title{Trade the precision of one objective component for another's}
+\title{Trade the precision of one objective component for another}
 \usage{
 tradeoff_alloc(
   object,
@@ -24,52 +24,54 @@ at most 1. One row per value.}
 \item{baseline}{\code{"field"} (default) compares with the whole design of
 \code{object}, \code{"continuous"} with its continuous design.}
 
-\item{control}{Search settings as in \code{\link[=n_alloc_joint]{n_alloc_joint()}}. The default is the
-fit's own.}
+\item{control}{Search settings as in \code{\link[=n_alloc_joint]{n_alloc_joint()}}. The default is
+the setting of the fit.}
 }
 \value{
 A data frame, one row per \code{cv_mult}, with \code{requested_cv} for
-\code{improve} and \code{baseline_allow_cv}, \code{estimated_allow_cv}, the continuous
-design's \code{continuous_improve_cv}, \code{continuous_allow_cv},
-\code{continuous_cost} and \code{continuous_status}, the whole design's
+\code{improve}, \code{baseline_allow_cv} and \code{estimated_allow_cv}, for the
+continuous design \code{continuous_improve_cv}, \code{continuous_allow_cv},
+\code{continuous_cost} and \code{continuous_status}, for the whole design
 \code{field_improve_cv}, \code{field_allow_cv}, \code{field_cost}, \code{field_status} and
-\code{field_allow_lower_bound}, a CV no whole design within the budget beats,
-and the list columns \code{components} (each component's baseline, cap,
-continuous and field CV) and \code{n_continuous} and \code{n_field} (the
-allocations, \code{NULL} when none). A status is \code{"optimal"}, \code{"feasible"},
+\code{field_allow_lower_bound}, a CV below which no whole design within the
+budget goes, and the list columns \code{components} (the baseline, cap,
+continuous and field CV of each component) and \code{n_continuous} and
+\code{n_field} (the allocations, \code{NULL} when none). A status is \code{"optimal"}, \code{"feasible"},
 \code{"limit"} or \code{"gap"} as in \code{\link[=n_alloc_joint]{n_alloc_joint()}}, \code{"infeasible"} when no
-design meets the caps within the budget, or \code{"unknown"} when the solve
-could not tell.
+design meets the caps within the budget, or \code{"unknown"} when the solver
+cannot determine either.
 }
 \description{
-Tighten the CV of one component of a budget fit and see what a second
-component gives up, at the same budget, with every other component held
-at its baseline CV.
+Computes the coefficient of variation that a second component of a budget
+fit gives up when the coefficient of variation of one component is
+reduced, at the same budget and with every other component kept at its
+baseline coefficient of variation.
 }
 \details{
 Each row refits \code{object} with the CV of \code{improve} capped at \code{cv_mult}
 times its baseline, the CV of every component other than \code{allow} capped
 at its baseline, and the relative variance of \code{allow} as the objective.
-The fit's targets, stratum bounds, sample floors and budget all hold. A
-component whose baseline CV is 0, a census, keeps its strata at their
-upper counts. The refit is a sum-rule budget fit, so its continuous and
-whole designs, statuses and search bound mean what they mean in
-\code{\link[=n_alloc_joint]{n_alloc_joint()}}.
+The targets, stratum bounds, sample floors and budget of the fit all
+apply. A component whose baseline CV is 0, a census, keeps its strata at
+their upper counts. The refit is a budget fit under the sum rule, so its
+continuous and whole designs, statuses and search bound have the meaning
+they have in \code{\link[=n_alloc_joint]{n_alloc_joint()}}.
 
-With \code{baseline = "continuous"} and slopes the fit reports as
+With \code{baseline = "continuous"} and slopes that the fit reports as
 \code{"available"}, \code{estimated_allow_cv} is the first-order estimate from the
-frontier's normal, and it is \code{NA} otherwise. The normal is the priorities
+normal of the frontier, and it is \code{NA} otherwise. The normal is the priorities
 under the sum rule and \verb{$optimization$objective_weights} under the worst
 rule. A binding target whose variance is a fixed combination of the
-components' variances adds its multiplier to each component in that
-combination. Both comparisons leave out the moves that would shift a
-stratum at its bound or the total of a level held at its sample floor.
+variances of the components adds its multiplier to each component in
+that combination. Both comparisons exclude the moves that would shift a
+stratum at its bound or the total of a level kept at its sample floor.
 The estimate is \code{NA} when the exchange would break such a
-target, as one on the estimate of \code{allow} does, and when the components'
-variances are linearly dependent, as an overall component and those of
-all its domains are. It is also \code{NA} when those moves leave the variance
-of \code{improve} or of \code{allow} unchanged to first order, as they do for a
-level held at its floor whose strata no other component or target uses.
+target, as a target on the estimate of \code{allow} does, and when the
+variances of the components are linearly dependent, as an overall
+component and the components of all its domains are. It is also \code{NA}
+when those moves do not change the variance of \code{improve} or of \code{allow}
+to first order, as for a level kept at its floor whose strata no other
+component or target uses.
 }
 \examples{
 frame <- data.frame(stratum = c("A", "B", "C"), N = c(4000, 3000, 2000),

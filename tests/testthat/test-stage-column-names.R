@@ -1,6 +1,6 @@
 ## Stage columns named by unit are refused at every table entry point
 
-test_that("a frame with unit-named stage columns is refused", {
+test_that("a frame with unit-named stage columns is an error", {
   fr <- data.frame(
     stratum = c("A", "B"),
     N = c(4000, 6000),
@@ -29,7 +29,7 @@ test_that("a frame with unit-named stage columns is refused", {
   expect_s3_class(n_alloc(ok, n = 400), "svyplan_alloc")
 })
 
-test_that("joint tables with unit-named stage columns are refused", {
+test_that("joint tables with unit-named stage columns are an error", {
   frame <- data.frame(
     stratum = c("A", "B"),
     N = c(4000, 6000),
@@ -78,7 +78,7 @@ test_that("joint tables with unit-named stage columns are refused", {
   )
 })
 
-test_that("indicator tables with unit-named stage columns are refused", {
+test_that("indicator tables with unit-named stage columns are an error", {
   ind <- data.frame(name = "a", p = 0.3, cv = 0.1, icc_psu = 0.05)
   expect_error(n_cluster(ind, stage_cost = c(500, 50)), "'x' has .*icc_psu")
   expect_error(n_multi(ind), "'indicators' has .*icc_psu")
@@ -177,7 +177,7 @@ test_that("named stage vectors are put in stage order", {
   )
 })
 
-test_that("unknown names on stage vectors are refused", {
+test_that("unknown names on stage vectors are an error", {
   sc <- c(500, 100, 20)
   icc <- c(0.05, 0.1)
   expect_error(

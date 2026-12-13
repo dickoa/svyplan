@@ -1,13 +1,13 @@
 #' @keywords internal
 #'
 #' @section Where svyplan stops:
-#' svyplan stops at the plan. It decides how many units, allocated where, to
-#' what precision. It reports stratum-level design quantities such as sizes,
-#' sampling fractions and base weights. It never draws a sample and never
-#' attaches selection probabilities or weights to units.
+#' svyplan computes the plan, the number of units, their allocation and
+#' their precision. It reports stratum-level design quantities such as
+#' sizes, sampling fractions and base weights. It does not draw a sample
+#' and does not attach selection probabilities or weights to units.
 #'
-#' When the plan is settled, \pkg{sondage} draws it. Analysis of the realized
-#' sample belongs to \pkg{survey} or \pkg{srvyr}.
+#' Use the sample sizes with \pkg{sondage} to draw a sample. Analyze the
+#' sample with \pkg{survey} or \pkg{srvyr}.
 #'
 #' @section Nonresponse adjustment:
 #' `eligibility_rate` and `resp_rate` together turn the units issued into
@@ -15,9 +15,9 @@
 #' scope, such as dwellings found occupied. `resp_rate` is the response rate
 #' among eligible units, the rate defined by the Standard Definitions of the
 #' American Association for Public Opinion Research (AAPOR) and published in
-#' survey reports, which leaves units out of scope out of its denominator. A
-#' unit whose eligibility was never established counts against both, in the
-#' share the survey estimates to be in scope, AAPOR's e.
+#' survey reports, whose denominator excludes units out of scope. A unit
+#' whose eligibility was never established enters both, in the share the
+#' survey estimates to be in scope, the e of AAPOR.
 #'
 #' A plan combines four quantities. `eligibility_rate` is the share of
 #' issued units in scope. `resp_rate` is the response rate among them, such
@@ -28,16 +28,17 @@
 #' multiplies `resp_rate` when the indicator is about persons.
 #'
 #' `N` counts the issued frame units, vacant dwellings included. The
-#' population the estimate describes is `N * eligibility_rate`, which is what
-#' the finite population correction reads, and in [n_alloc()] the stratum
-#' weights too. The caps on the sample stay in frame units.
+#' population of the estimate is `N * eligibility_rate * eligible_per_unit`,
+#' used in the finite
+#' population correction and, in [n_alloc()], in the stratum weights. The
+#' caps on the sample stay in frame units.
 #'
 #' A survey that publishes households selected, occupied and interviewed,
 #' as DHS and MICS do, gives `eligibility_rate` as the households occupied
 #' over the households selected, and `resp_rate` as its household response
 #' rate. Passing the households interviewed over the households selected as
 #' `resp_rate`, with `eligibility_rate` left at 1, gives the same size when
-#' `N` is infinite. With a finite `N` it asks for slightly more units, since
+#' `N` is infinite. With a finite `N`, it gives slightly more units, since
 #' it counts the units out of scope as part of the population.
 #'
 #' Dividing by `resp_rate` is an expected-information calculation. It sets the
@@ -45,62 +46,69 @@
 #' assumes response is ignorable under the adjustment planned for analysis.
 #' No sample-size inflation removes nonresponse bias, and this calculation
 #' does not include variance from response weights. Informative nonresponse
-#' calls for modeling, weighting, follow-up design, or sensitivity analysis
-#' over `resp_rate`. [n_twophase()] provides the package's explicit
-#' nonresponse follow-up design, and [predict()] supports sensitivity grids.
+#' requires modeling, weighting, follow-up design, or sensitivity analysis
+#' over `resp_rate`. [n_twophase()] provides the nonresponse follow-up
+#' design of the package, and [predict()] supports sensitivity grids.
 #'
 #' @section Which function:
-#' Each row identifies a planning problem and the functions that address it.
-#' The paired `prec_` functions evaluate precision under the corresponding
-#' sizing model.
+#' The paired `prec_` functions compute precision under the same assumptions.
 #'
 #' \tabular{ll}{
-#'   **I want to size, or evaluate** \tab **Functions** \cr
-#'   a proportion, a mean or a ratio of two totals \tab `n_prop()`/`prec_prop()`, `n_mean()`/`prec_mean()`, `n_ratio()`/`prec_ratio()` \cr
-#'   several indicators at once, taking the most demanding \tab `n_multi()`/`prec_multi()` \cr
-#'   a multistage cluster design (two or more stages), for one indicator or a table of them \tab `n_cluster()`/`prec_cluster()` \cr
-#'   a classic stratum allocation across strata or domains, under a budget, total `n`, or target \tab `n_alloc()`/`prec_alloc()`, `strata_bound()` \cr
-#'   a joint allocation for multiple indicators, overlapping domains, or a PSU register \tab `n_alloc_joint()`/`prec_alloc_joint()`, `tradeoff_alloc()`, `merge_psus()` \cr
-#'   a two-phase design that screens or follows up \tab `n_twophase()`/`prec_twophase()` \cr
-#'   a change between two occasions of a repeated survey \tab `n_change()`/`prec_change()` \cr
-#'   the average of several occasions of a repeated survey \tab `n_pooled()`/`prec_pooled()` \cr
-#'   a panel that must still deliver a sample after attrition \tab `n_panel()`/`prec_panel()` \cr
-#'   the overlap and field schedule a rotation pattern produces \tab `design_rotation()`, `design_overlap()`, `design_schedule()` \cr
-#'   the power of a two-group comparison or a difference-in-differences \tab `power_prop()`, `power_mean()`, `power_did()` \cr
-#'   the design effect, effective size or degrees of freedom of a plan \tab `design_effect()`, `effective_n()`, `design_df()`, `varcomp()`
+#'   **Planning task** \tab **Functions** \cr
+#'   Proportion \tab `n_prop()`, `prec_prop()` \cr
+#'   Mean \tab `n_mean()`, `prec_mean()` \cr
+#'   Ratio of totals \tab `n_ratio()`, `prec_ratio()` \cr
+#'   Several indicators \tab `n_multi()`, `prec_multi()` \cr
+#'   Multistage cluster sampling \tab `n_cluster()`, `prec_cluster()` \cr
+#'   Stratum boundaries \tab `strata_bound()` \cr
+#'   Allocation by stratum \tab `n_alloc()`, `prec_alloc()` \cr
+#'   Joint allocation \tab `n_alloc_joint()`, `prec_alloc_joint()` \cr
+#'   Precision trade-offs \tab `tradeoff_alloc()` \cr
+#'   Merging small PSUs \tab `merge_psus()` \cr
+#'   Two-phase sampling \tab `n_twophase()`, `prec_twophase()` \cr
+#'   Change between occasions \tab `n_change()`, `prec_change()` \cr
+#'   Average over occasions \tab `n_pooled()`, `prec_pooled()` \cr
+#'   Panel recruitment \tab `n_panel()`, `prec_panel()` \cr
+#'   Rotation and overlap \tab `design_rotation()`, `design_overlap()` \cr
+#'   Fieldwork schedule \tab `design_schedule()` \cr
+#'   Power for two groups \tab `power_prop()`, `power_mean()` \cr
+#'   Difference-in-differences \tab `power_did()` \cr
+#'   Design effect and effective size \tab `design_effect()`, `effective_n()` \cr
+#'   Degrees of freedom \tab `design_df()` \cr
+#'   Variance components \tab `varcomp()`
 #' }
 #'
 #' @section Notation:
-#' Argument names spell out what a quantity is rather than reproducing the
-#' symbol used in any one textbook. Readers coming from the standard
-#' references can map them as follows.
+#' Argument names state what a quantity is rather than reproducing the
+#' symbol of one textbook. The list gives the symbols of the standard
+#' references.
 #'
-#' \tabular{lll}{
-#'   **Argument** \tab **Symbol** \tab **Meaning** \cr
-#'   `icc` \tab \eqn{\delta} \tab Measure of homogeneity in the multistage
-#'     sampling variance decomposition. For two stages, \eqn{V_b/(V_b+V_w)},
-#'     in \eqn{[0, 1]} for nonnegative components with a positive sum.
-#'     Written \eqn{\delta} by Valliant, Dever, and Kreuter (2018).
-#'     Related to conventional ICCs and Kish's \emph{roh}, but not generally
-#'     numerically identical. See [varcomp()] for the definitions. \cr
-#'   `var_ratio` \tab \eqn{k} \tab Ratio of the stage components' unit
-#'     variance to the analysis variable's. Defaults to 1. \cr
-#'   `unit_relvar` \tab \eqn{V} \tab Unit relvariance, \eqn{S^2/\bar{y}^2}{S^2/ybar^2},
-#'     that is the squared population coefficient of variation. \cr
-#'   `deff` \tab \eqn{DEFF} \tab Design effect. \cr
-#'   `n_1` \tab \eqn{n_1} \tab Number of PSUs selected at stage 1. \cr
-#'   `take_2`, ..., `take_S` \tab \eqn{n_2, \ldots, n_S} \tab Units selected
-#'     \emph{per} parent unit at stages 2 through \eqn{S}. \cr
-#'   `moe` \tab \eqn{e} \tab Margin of error, the half-width of the
-#'     confidence interval. \cr
-#'   `cv` \tab \eqn{CV} \tab Coefficient of variation, the relative standard
-#'     error. \cr
-#'   `overlap`, `overlap_cor` \tab \eqn{\gamma}, \eqn{\rho} \tab Panel
-#'     overlap fraction and the correlation between occasions. \cr
-#'   `alloc_measure` \tab \eqn{X_h} \tab Positive stratum measure for Bankier
-#'     allocation, supplied as a frame column. Defaults to \eqn{N_h|\mu_h|}. \cr
-#'   `alloc_q` \tab \eqn{q} \tab Bankier allocation exponent, used only
-#'     when `alloc = "power"`. It is unrelated to statistical power. \cr
+#' \describe{
+#'   \item{`icc` (\eqn{\delta})}{Measure of homogeneity in the multistage
+#'     sampling variance decomposition. For two stages, \eqn{V_b/(V_b+V_w)}, in
+#'     \eqn{[0, 1]} for nonnegative components with a positive sum. Written
+#'     \eqn{\delta} by Valliant, Dever, and Kreuter (2018). Related to
+#'     conventional ICCs and Kish's \emph{roh}, but not generally numerically
+#'     identical. See [varcomp()] for the definitions.}
+#'   \item{`var_ratio` (\eqn{k})}{Ratio of the unit variance of the stage
+#'     components to that of the analysis variable. Defaults to 1.}
+#'   \item{`unit_relvar` (\eqn{V})}{Unit relvariance,
+#'     \eqn{S^2/\bar{y}^2}{S^2/ybar^2}, that is the squared population
+#'     coefficient of variation.}
+#'   \item{`deff` (\eqn{DEFF})}{Design effect.}
+#'   \item{`n_1` (\eqn{n_1})}{Number of PSUs selected at stage 1.}
+#'   \item{`take_2`, ..., `take_S` (\eqn{n_2, \ldots, n_S})}{Units selected
+#'     \emph{per} parent unit at stages 2 through \eqn{S}.}
+#'   \item{`moe` (\eqn{e})}{Margin of error, the half-width of the confidence
+#'     interval.}
+#'   \item{`cv` (\eqn{CV})}{Coefficient of variation, the relative standard
+#'     error.}
+#'   \item{`overlap`, `overlap_cor` (\eqn{\gamma}, \eqn{\rho})}{Panel overlap
+#'     fraction and the correlation between occasions.}
+#'   \item{`alloc_measure` (\eqn{X_h})}{Positive stratum measure for Bankier
+#'     allocation, supplied as a frame column. Defaults to \eqn{N_h|\mu_h|}.}
+#'   \item{`alloc_q` (\eqn{q})}{Bankier allocation exponent, used only when
+#'     `alloc = "power"`. It is unrelated to statistical power.}
 #' }
 #'
 #' Dispersion may be given as either `var` or `sd` wherever a mean is being

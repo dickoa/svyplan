@@ -32,66 +32,98 @@ prec_alloc(frame, ...)
 \method{prec_alloc}{svyplan_alloc_joint}(frame, ...)
 }
 \arguments{
-\item{frame}{For the default method, a stratum-level data frame as in
-\code{\link[=n_alloc]{n_alloc()}}. For \code{svyplan_alloc} objects, a result from \code{\link[=n_alloc]{n_alloc()}}.
-Assess a joint allocation from \code{\link[=n_alloc_joint]{n_alloc_joint()}} with \code{\link[=prec_alloc_joint]{prec_alloc_joint()}}.}
+\item{frame}{For the default method, a data frame with one row per
+stratum, as in \code{\link[=n_alloc]{n_alloc()}}. For the \code{svyplan_alloc} method, a result
+from \code{\link[=n_alloc]{n_alloc()}}. A joint allocation from \code{\link[=n_alloc_joint]{n_alloc_joint()}} is assessed
+by \code{\link[=prec_alloc_joint]{prec_alloc_joint()}}.}
 
-\item{...}{Additional arguments passed to methods. Unused arguments are
-rejected.}
+\item{...}{Arguments passed to methods. An unused argument is an error.}
 
-\item{n}{Numeric vector of stratum sample sizes counting issued units,
-in frame row order or named by \code{frame$stratum} (every stratum once).
-No entry may exceed its stratum's \code{N}, or, when
-the frame gives \code{N_1}, \code{N_1} times the product of the stratum's takes.
-This holds whatever \code{fpc} is.}
+\item{n}{Numeric vector of stratum sample sizes in issued units, in the
+row order of \code{frame} or named by \code{frame$stratum} with every stratum
+once. Under every \code{fpc}, an entry must not exceed the \code{N} of its
+stratum or, when the frame gives \code{N_1}, \code{N_1} times the product of the
+takes of the stratum.}
 
-\item{domains}{Optional character vector of domain column names in \code{frame}.}
+\item{domains}{Character vector of columns of \code{frame} that define
+domains, or \code{NULL} (default).}
 
-\item{alpha}{Significance level, default \code{0.05}.}
+\item{alpha}{Significance level, default 0.05.}
 
-\item{deff}{Design effect multiplier (\verb{> 0}), scalar or length \code{nrow(frame)}.}
+\item{deff}{Design effect, a positive number, one value or one per row
+of \code{frame}.}
 
-\item{resp_rate}{Expected response rate among eligible units in \verb{(0, 1]}.}
+\item{resp_rate}{Expected response rate among eligible units, in
+(0, 1].}
 
-\item{eligibility_rate}{Share of issued units in scope in \verb{(0, 1]}.}
+\item{eligibility_rate}{Proportion of issued units in scope, in (0, 1].}
 
-\item{eligible_per_unit}{Eligible units per sampled unit (\verb{> 0}). These
-four combine with frame columns of the same name as in \code{\link[=n_alloc]{n_alloc()}}.}
+\item{eligible_per_unit}{Average number of eligible units per sampled
+unit, a positive number. These four arguments combine with the columns
+of \code{frame} of the same name as in \code{\link[=n_alloc]{n_alloc()}}.}
 
-\item{df}{Optional degrees of freedom for interval quantiles.}
+\item{df}{Degrees of freedom of the interval quantile, or \code{NULL}
+(default) for the normal quantile.}
 
-\item{unit_cost}{Optional scalar or length-\code{nrow(frame)} per-unit cost.}
+\item{unit_cost}{Cost per sampled unit, a scalar or one value per row of
+\code{frame}.}
 
-\item{min_n_stratum, max_n_stratum}{Optional bounds on issued units per
-stratum, in the forms \code{\link[=n_alloc]{n_alloc()}} accepts. Ceilings apply to element
-frames only.}
+\item{min_n_stratum, max_n_stratum}{Bounds on the issued units of each
+stratum, in the forms of \code{\link[=n_alloc]{n_alloc()}}. Ceilings apply to element frames
+only.}
 
-\item{fpc}{Finite population correction (\code{"unit"}, \code{"stage"}, or \code{"none"}).}
+\item{fpc}{Finite population correction, \code{"unit"} (default), \code{"stage"}
+or \code{"none"}, as in \code{\link[=n_alloc]{n_alloc()}}.}
 
-\item{plan}{Optional \code{\link[=svyplan]{svyplan()}} object providing design defaults.}
+\item{plan}{Optional \code{\link[=svyplan]{svyplan()}} profile with design defaults.}
 }
 \value{
-A \code{svyplan_prec} object with \code{type = "alloc"}, overall \code{se}, \code{moe},
-\code{cv}, and \code{rmoe}, stratum table \verb{$detail}, and optional \verb{$domains}.
+A \code{svyplan_prec} object with \code{type = "alloc"}, the precision of
+the whole population \code{se}, \code{moe}, \code{cv} and \code{rmoe}, the stratum table
+\verb{$detail} with the columns of \code{\link[=n_alloc]{n_alloc()}}, and \verb{$domains} when
+\code{domains} is set.
 }
 \description{
-Compute the expected sampling precision of a stratum allocation over the
-whole population and by domain. This is the inverse of \code{\link[=n_alloc]{n_alloc()}}.
+Computes the expected precision of given stratum sample sizes, for the
+whole population and for each domain. \code{\link[=n_alloc]{n_alloc()}} computes the
+allocation for a target.
 }
 \details{
-Passing a fitted allocation assesses its continuous counts and takes by
-default. For a clustered field design, supply \code{n = fit$detail$n_int}
-and any changed whole takes as named \code{take_2}, ..., \code{take_S} arguments
-in \code{...}. The whole take columns are \code{take_2_int}, ..., \code{take_S_int}.
-When a stratum bound is set, by argument or by a \code{min_n_stratum},
-\code{max_n_stratum}, \code{max_weight}, \code{min_weight} or \code{take_all} column, \code{detail$.within_bounds}
-reports whether each count lies within it, \code{.bound_source} names the bound
-a count misses, and the precision uses the
-supplied counts and the population sizes either way. A bound that no count
-could satisfy, such as a floor above the stratum population, is refused as
-in \code{\link[=n_alloc]{n_alloc()}}. On a frame with \code{n_step}, \code{n_int} follows the steps when
-they reach the rounded total of the counts, and is the plain rounding of
-the counts otherwise.
+Let \eqn{N_h} be the size of stratum \eqn{h}, \eqn{S_h} its standard
+deviation, \eqn{\mu_h} its mean, \eqn{d_h} its design effect, \eqn{r_h}
+its response rate, \eqn{e_h} its product
+\code{eligibility_rate * eligible_per_unit},
+\eqn{\lambda_h = r_h e_h}{lambda_h = r_h e_h} and
+\eqn{W_h = N_h e_h / \sum_g N_g e_g}{W_h = N_h e_h / sum_g N_g e_g} its
+share of the eligible population. On an element frame under
+\code{fpc = "unit"}, the variance of the estimated mean is
+
+\deqn{V = \sum_h W_h^2 \frac{S_h^2 d_h}{n_h\lambda_h}\Big(1 - \frac{n_h\lambda_h}{N_h e_h}\Big),}{V = sum_h W_h^2 S_h^2 d_h / (n_h lambda_h) (1 - n_h lambda_h / (N_h e_h)),}
+
+without the last factor under \code{fpc = "none"}. \code{se} is
+\eqn{\sqrt V}{sqrt(V)}, and \code{cv} divides it by the absolute value of
+the population mean \eqn{\sum_h W_h \mu_h}{sum_h W_h mu_h}. On a cluster frame under
+\code{fpc = "unit"}, \eqn{S_h^2} is multiplied by the clustering component of
+the stratum, computed as in \code{\link[=design_effect]{design_effect()}}. Under \code{fpc = "stage"}, the
+variance of each stratum has the stage form of \code{\link[=prec_cluster]{prec_cluster()}}, with a
+correction at every stage. The precision of a stratum in \verb{$detail} is
+the precision of the mean of that stratum, without the weight
+\eqn{W_h}.
+
+For a fitted allocation, \code{prec_alloc()} assesses its continuous sizes and
+takes by default. The field design of a cluster frame is assessed with
+\code{n = fit$detail$n_int} and the whole takes as named arguments \code{take_2},
+..., \code{take_S}, from the columns \code{take_2_int}, ..., \code{take_S_int}.
+
+When a bound of the strata is set, by an argument or by a column
+\code{min_n_stratum}, \code{max_n_stratum}, \code{max_weight}, \code{min_weight} or
+\code{take_all}, \code{detail$.within_bounds} reports whether each size is within
+it, and \code{.bound_source} names the bound that a size does not meet. The
+precision uses the given sizes and the population sizes in both cases. A
+bound that no size can satisfy, such as a floor above the stratum
+population, is an error, as in \code{\link[=n_alloc]{n_alloc()}}. On a frame with \code{n_step},
+\code{n_int} follows the steps when they reach the rounded total of the
+sizes, and is the rounding of the sizes otherwise.
 }
 \examples{
 frame <- data.frame(
@@ -111,8 +143,8 @@ prec_alloc(fit, n = fit$detail$n_int, take_2 = fit$detail$take_2_int)
 
 }
 \seealso{
-\code{\link[=n_alloc]{n_alloc()}} for the inverse allocator and \code{\link[=prec_alloc_joint]{prec_alloc_joint()}} for
-joint multivariate allocation precision.
+\code{\link[=n_alloc]{n_alloc()}} for the allocation for a target, and
+\code{\link[=prec_alloc_joint]{prec_alloc_joint()}} for a joint allocation.
 
 Other stratified design functions:
 \code{\link[=merge_psus]{merge_psus()}},

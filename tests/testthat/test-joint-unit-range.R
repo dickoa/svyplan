@@ -201,7 +201,7 @@ test_that("equal worst caps still give a budget slope", {
   }
 })
 
-test_that("an objective whose mean dwarfs its sd, or the reverse, is refused", {
+test_that("an objective whose mean is negligible against its sd, or the reverse, is an error", {
   skip_on_cran()
   ## A relative variance is free of the unit, so these are refused at any
   ## unit. Inside the range a lone component scales by 1 / k^2 and its
@@ -322,13 +322,13 @@ test_that("an objective measured in a unit near 1e-157 gives the unit-1 fit", {
 test_that("free-take designs do not depend on the measure's unit", {
   skip_on_cran()
   cheapest <- function(k) {
-    n_alloc_joint(
+    .quiet_lonely_psu(n_alloc_joint(
       unit_ft_frame,
       unit_ft_measures(k),
       targets = data.frame(name = "y1", cv = 0.08),
       take_2_min = 6,
       take_2_max = 18
-    )
+    ))
   }
   one <- cheapest(1)
   for (k in c(1e-19, 1e-100, 1e-158)) {
@@ -368,7 +368,7 @@ test_that("free-take designs do not depend on the measure's unit", {
   }
 })
 
-test_that("a unit whose variances leave the double range is refused", {
+test_that("a unit whose variances are outside the double range is an error", {
   refused <- "variances outside the range of double precision.*another unit"
   expect_error(
     n_alloc_joint(

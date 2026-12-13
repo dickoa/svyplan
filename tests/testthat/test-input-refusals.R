@@ -1,6 +1,6 @@
 ## Inputs a configuration cannot use are refused, the usable forms kept
 
-test_that("single-stage indicator tables refuse cluster stage columns", {
+test_that("cluster stage columns are an error in single-stage indicator tables", {
   ind <- data.frame(name = "a", p = 0.3, cv = 0.1)
   for (col in c("icc_1", "var_ratio_1", "N_1", "take_2", "n_1")) {
     bad <- ind
@@ -14,7 +14,7 @@ test_that("single-stage indicator tables refuse cluster stage columns", {
   expect_equal(n_multi(ind)$n, n_prop(p = 0.3, cv = 0.1)$n)
 })
 
-test_that("cluster tables refuse columns past the last stage and deff", {
+test_that("columns past the last stage and deff are an error in cluster tables", {
   ind <- data.frame(name = "a", p = 0.3, cv = 0.1, icc_1 = 0.05)
   sc <- c(500, 50)
   expect_error(
@@ -45,25 +45,25 @@ test_that("cluster tables refuse columns past the last stage and deff", {
   )
 })
 
-test_that("domain options without domains are refused", {
+test_that("domain options without domains are an error", {
   ind <- data.frame(name = "a", p = 0.3, cv = 0.1, icc_1 = 0.05)
   sc <- c(500, 50)
   expect_error(
     n_cluster(ind, stage_cost = sc, allocation = "joint"),
-    "needs 'domains' and 'budget'"
+    "requires 'domains' and 'budget'"
   )
   dom <- rbind(transform(ind, region = "N"), transform(ind, region = "S"))
   expect_error(
     n_cluster(dom, stage_cost = sc, domains = "region", allocation = "joint"),
-    "needs 'budget'$"
+    "requires 'budget'$"
   )
   expect_error(
     n_cluster(ind, stage_cost = sc, min_n_domain = 100),
-    "'min_n_domain' needs 'domains'"
+    "'min_n_domain' requires 'domains'"
   )
   expect_error(
     n_multi(transform(ind, icc_1 = NULL), min_n_domain = 500),
-    "'min_n_domain' needs 'domains'"
+    "'min_n_domain' requires 'domains'"
   )
   j <- n_cluster(
     dom,
@@ -75,7 +75,7 @@ test_that("domain options without domains are refused", {
   expect_equal(j$params$allocation, "joint")
 })
 
-test_that("an argument beside a frame column of the same name is refused", {
+test_that("an argument with a frame column of the same name is an error", {
   fc <- data.frame(
     stratum = c("A", "B"),
     N = c(4000, 6000),
@@ -146,7 +146,7 @@ test_that("predict() varies resp_rate and deff over a frame column", {
   )
 })
 
-test_that("eligibility arguments beside complete frame columns are refused", {
+test_that("eligibility arguments with complete frame columns are an error", {
   fc <- data.frame(
     stratum = c("A", "B"),
     N = c(4000, 6000),
@@ -170,7 +170,7 @@ test_that("eligibility arguments beside complete frame columns are refused", {
 
 ## An indicator row without a target
 
-test_that("an indicator row without a target is refused", {
+test_that("an indicator row without a target is an error", {
   tab <- data.frame(
     name = c("a", "b"),
     mean = 1,
@@ -193,7 +193,7 @@ test_that("an indicator row without a target is refused", {
 
 ## A classic precision assessment refuses an allocation the frame cannot hold
 
-test_that("prec_alloc() refuses a stratum count above its population", {
+test_that("a stratum count above its population is an error in prec_alloc()", {
   f <- data.frame(stratum = c("A", "B"), N = c(100, 200), sd = 1, mean = 1)
   bound <- "population bound for stratum: A$"
   expect_error(prec_alloc(f, n = c(110, 190)), bound)
@@ -234,7 +234,7 @@ test_that("prec_alloc() keeps a census and a fit at the bound", {
   expect_equal(prec_alloc(n_alloc(f, n = 300))$se, 0)
 })
 
-test_that("prec_alloc() refuses more PSUs than N_1 holds at the takes", {
+test_that("more PSUs than N_1 at the takes is an error in prec_alloc()", {
   fc <- data.frame(
     stratum = c("A", "B"),
     N = c(1000, 2000),
@@ -245,7 +245,7 @@ test_that("prec_alloc() refuses more PSUs than N_1 holds at the takes", {
     mean = 1
   )
   expect_equal(prec_alloc(fc, n = c(500, 500))$se, 0.0335824, tolerance = 1e-6)
-  psu <- "needs more PSUs than 'N_1' holds at its takes for stratum: A$"
+  psu <- "requires more PSUs than 'N_1' at its takes for stratum: A$"
   for (fpc in c("unit", "stage", "none")) {
     expect_error(prec_alloc(fc, n = c(1000, 500), fpc = fpc), psu)
   }
@@ -305,4 +305,28 @@ test_that("a precision grid fails only the rows above the population", {
   )
   expect_equal(g$se[1], pr$se)
   expect_true(is.na(g$se[2]))
+})
+
+## A significance level below 1e-10, where 1 - alpha / 2 loses accuracy in
+## double precision and a quantile at it becomes infinite
+
+test_that("alpha below 1e-10 is an error on every route", {
+  calls <- list(
+    function(a) n_prop(p = 0.3, moe = 0.05, alpha = a),
+    function(a) prec_mean(var = 1, n = 100, alpha = a),
+    function(a) power_prop(p1 = 0.3, p2 = 0.4, alpha = a),
+    function(a) svyplan(alpha = a),
+    function(a) n_multi(data.frame(name = "a", p = 0.3, moe = 0.05, alpha = a)),
+    function(a) {
+      n_alloc_joint(
+        data.frame(stratum = c("a", "b"), N = c(100, 200)),
+        data.frame(stratum = c("a", "b"), name = "y", p = c(0.3, 0.4)),
+        targets = data.frame(name = "y", moe = 0.1, alpha = a)
+      )
+    }
+  )
+  for (f in calls) {
+    expect_error(f(1e-11), "alpha.* must .*\\[1e-10, 1\\)")
+    expect_no_error(f(1e-10))
+  }
 })

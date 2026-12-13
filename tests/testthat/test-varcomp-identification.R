@@ -30,11 +30,11 @@ test_that("the noise share and threshold of a two-stage sample are their definit
   expect_identical(d$identified, d$noise_share <= d$threshold)
 })
 
-test_that("the unfloored value is varb while the floor is slack", {
+test_that("the unfloored value is between_relvar while the floor is slack", {
   s <- vi_sample(vi_frame(0.2), 4, a = 30, b = 20)
   expect_no_warning(vc <- varcomp(y ~ psu, data = s, weights = ~w))
   expect_true(vc$diagnostics$identified)
-  expect_equal(vc$diagnostics$unfloored, vc$varb, tolerance = 1e-12)
+  expect_equal(vc$diagnostics$unfloored, vc$between_relvar, tolerance = 1e-12)
 })
 
 test_that("a floored sample keeps its negative estimate and warns", {
@@ -57,10 +57,10 @@ test_that("a floored sample keeps its negative estimate and warns", {
   s <- vi_sample(fr, floored[1], a = 10, b = 5)
   w <- expect_warning(
     vc <- varcomp(y ~ psu, data = s, weights = ~w),
-    class = "svyplan_component_unidentified"
+    class = "svyplan_warning_component_unidentified"
   )
   expect_match(conditionMessage(w), "floored, and 'icc' is 0")
-  expect_identical(vc$varb, 0)
+  expect_identical(vc$between_relvar, 0)
   expect_identical(vc$icc, 0)
   expect_lt(vc$diagnostics$unfloored, 0)
   expect_false(vc$diagnostics$identified)
@@ -77,17 +77,17 @@ test_that("an unidentified sample that is not floored warns without the floor se
   expect_false(d$identified)
   w <- expect_warning(
     varcomp(y ~ psu, data = s, weights = ~w),
-    class = "svyplan_component_unidentified"
+    class = "svyplan_warning_component_unidentified"
   )
   expect_match(
     conditionMessage(w),
     "between-PSU component is not identified from this sample"
   )
   expect_no_match(conditionMessage(w), "floored")
-  expect_equal(vc$diagnostics$unfloored, vc$varb, tolerance = 1e-12)
+  expect_equal(vc$diagnostics$unfloored, vc$between_relvar, tolerance = 1e-12)
 })
 
-test_that("a frame and a backed-out icc carry no diagnostics", {
+test_that("a frame and a derived icc have no diagnostics", {
   fr <- vi_frame(0.05, A = 20, M = 10)
   expect_no_warning(vc <- varcomp(y ~ psu, data = fr))
   expect_null(vc$diagnostics)
@@ -100,7 +100,7 @@ test_that("a PPS sample reports the same pair", {
   s$pp <- 1 / 20
   expect_no_warning(vc <- varcomp(y ~ psu, data = s, prob = ~pp, weights = ~w))
   expect_true(vc$diagnostics$identified)
-  expect_equal(vc$diagnostics$unfloored, vc$varb, tolerance = 1e-12)
+  expect_equal(vc$diagnostics$unfloored, vc$between_relvar, tolerance = 1e-12)
 })
 
 test_that("a three-stage sample reports both stages on their degrees of freedom", {
@@ -156,7 +156,7 @@ test_that("a stratified sample warns once per stage and names its strata", {
   warnings <- list()
   vc <- withCallingHandlers(
     varcomp(y ~ psu, data = s, weights = ~w, strata = ~st),
-    svyplan_component_unidentified = function(w) {
+    svyplan_warning_component_unidentified = function(w) {
       warnings[[length(warnings) + 1L]] <<- w
       invokeRestart("muffleWarning")
     }
@@ -189,7 +189,7 @@ test_that("the rule fires on a frame without clustering and not on a clustered o
 
 test_that("the SSU component is floored once, as its diagnostic reads it", {
   ## Rung 3, band fixed in advance: on a frame with no SSU effect the mean
-  ## of varw_1 over 300 samples lies within 15% of the frame value.
+  ## of within_relvar_1 over 300 samples lies within 15% of the frame value.
   A <- 20
   B <- 10
   C <- 10
@@ -215,11 +215,11 @@ test_that("the SSU component is floored once, as its diagnostic reads it", {
         weights = ~ w2 + w3
       ))
       d <- v$diagnostics[v$diagnostics$stage == "ssu", ]
-      c(v$varw[[1]], d$noise_share, v$icc[[2]])
+      c(v$within_relvar[[1]], d$noise_share, v$icc[[2]])
     },
     numeric(3)
   ))
-  expect_lt(abs(mean(out[, 1]) / truth$varw[[1]] - 1), 0.15)
+  expect_lt(abs(mean(out[, 1]) / truth$within_relvar[[1]] - 1), 0.15)
   expect_identical(out[, 2] >= 1, out[, 3] == 0)
   expect_gt(sum(out[, 3] == 0), 10)
 })

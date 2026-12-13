@@ -28,11 +28,11 @@ prec_ratio(r = NULL, ...)
 \method{prec_ratio}{svyplan_n}(r, ...)
 }
 \arguments{
-\item{r}{For the default method: the anticipated ratio, \code{mean(y) / mean(x)}.
-May be negative, but not zero.
-For \code{svyplan_n} objects: a sample size result from \code{\link[=n_ratio]{n_ratio()}}.}
+\item{r}{For the default method, the anticipated ratio,
+\code{mean(y) / mean(x)}, negative or positive but not zero. For a
+\code{svyplan_n} object, a sample size result of \code{\link[=n_ratio]{n_ratio()}}.}
 
-\item{...}{Additional arguments passed to methods. Unused arguments are rejected.}
+\item{...}{Arguments passed to methods. An unused argument is an error.}
 
 \item{n}{Sample size to evaluate, gross of nonresponse. The responding
 sample is \code{n * resp_rate * eligibility_rate * eligible_per_unit}.}
@@ -51,14 +51,13 @@ units, in \eqn{[-1, 1]}.}
 \item{N}{Population size. \code{Inf} (default) means no finite population
 correction.}
 
-\item{deff}{Design effect of the ratio estimator (> 0). See \code{\link[=n_ratio]{n_ratio()}}
-for what this is the design effect of. A published DEFT is squared
-first. See \code{\link[=varcomp]{varcomp()}} for that and for removing the published
-survey's weighting loss.}
+\item{deff}{Design effect of the ratio estimator (> 0), as defined in
+\code{\link[=n_ratio]{n_ratio()}}. A published DEFT is squared first, and \code{\link[=varcomp]{varcomp()}}
+removes the weighting loss of the published survey.}
 
-\item{resp_rate}{Expected response rate among eligible units, in (0, 1].
-Default 1. See the nonresponse section of \link{svyplan-package} for what the
-rate counts.}
+\item{resp_rate}{Expected response rate among eligible units, in (0, 1],
+1 by default. The nonresponse section of \link{svyplan-package} defines the
+rate.}
 
 \item{eligibility_rate}{Share of issued units in scope, such as dwellings
 found occupied, in (0, 1]. Default 1. With a finite \code{N}, the population
@@ -70,8 +69,8 @@ number, default 1, such as women aged 15 to 49 per household, and it can
 exceed 1. \code{n} and \code{N} stay in sampled units, while the precision is
 computed on the eligible respondents out of
 \code{N * eligibility_rate * eligible_per_unit} eligible units. Above 1, \code{deff}
-must carry the correlation among the eligible units of one sampled unit.
-See the section on eligible units in \code{\link[=n_prop]{n_prop()}}.}
+must include the correlation among the eligible units of one sampled
+unit, as the section on eligible units in \code{\link[=n_prop]{n_prop()}} describes.}
 
 \item{df}{Degrees of freedom of the variance estimator, switching the
 interval quantile from normal to t. \code{NULL} (default) applies none.}
@@ -91,48 +90,32 @@ A \code{svyplan_prec} object with \code{type = "ratio"} and
 
 Nothing here is rounded, so passing a continuous \code{n} back from
 \code{\link[=n_ratio]{n_ratio()}} reproduces its \code{se}, \code{moe}, \code{cv} and \code{rmoe} exactly.
-The print shows \code{n} as evaluated, and for a fit it says that \code{n} is
+The print shows \code{n} as evaluated, and for a fit it states that \code{n} is
 the continuous optimum. For a fit \code{size}, the whole sample to field is
 \code{ceiling(size$n)}, and \code{prec_ratio(size, n = ceiling(size$n))} gives its
 precision.
 }
 \description{
-Evaluate the standard error, margin of error, and coefficient of variation
-a planned design achieves for a ratio of two population totals.
+Computes the standard error, margin of error and coefficient of variation
+of a ratio of two population totals at a given sample size.
 }
 \details{
+Unlike \code{\link[=prec_mean]{prec_mean()}}, the function has no mode that solves for the level
+of the estimand, because the relative standard error of a ratio does not
+depend on \code{r}.
+
 At a gross sample \code{n}, with
 \code{n_net = n * resp_rate * eligibility_rate * eligible_per_unit},
-\code{n_eff = n_net / deff}, and \eqn{N} the eligible population,
+\code{n_eff = n_net / deff}, and \eqn{N_{elig}}{N_elig} the eligible population,
 \code{N * eligibility_rate * eligible_per_unit},
 
-\deqn{SE(\hat{R}) = |R| \sqrt{L_R (1 - n_{net}/N) / n_{eff}}}{SE(Rhat) = abs(R) * sqrt(L_R * (1 - n_net/N) / n_eff)}
+\deqn{SE(\hat{R}) = |R| \sqrt{L_R (1 - n_{net}/N_{elig}) / n_{eff}}}{SE(Rhat) = abs(R) * sqrt(L_R * (1 - n_net/N_elig) / n_eff)}
 
 where \eqn{L_R} is the unit relative variance defined in \code{\link[=n_ratio]{n_ratio()}}. The
 interval is the symmetric first-order one and is not a Fieller interval.
-The method omits the ratio estimator's bias and assumes a denominator
-safely away from zero.
+The method omits the bias of the ratio estimator and assumes a
+denominator far from zero.
 }
-\section{Why there is no solve-for-level mode}{
-
-
-\code{\link[=prec_mean]{prec_mean()}} accepts a target \code{cv} and solves for the smallest detectable
-\code{mu}, because the standard error of a mean does not involve the mean. That
-inverse does not exist here. The relative standard error of a ratio,
-
-\deqn{CV(\hat{R}) = \sqrt{\mathrm{deff} \cdot L_R (1/n_{net} - 1/N)}}{CV(Rhat) = sqrt(deff * L_R * (1/n_net - 1/N))}
-
-does not involve the magnitude of \code{R} at all, so either every non-zero
-ratio with those component moments meets a \code{cv} target or none does.
-
-A \code{moe} target is algebraically invertible, giving
-\eqn{|R| = \mathrm{moe} / (q \sqrt{L_R \cdot fpc / n_{eff}})}{abs(R) = moe / (q * sqrt(L_R * fpc / n_eff))}, and is still
-not offered. It recovers only the magnitude, so it cannot return the
-estimand that was asked for, and the question it answers, the largest
-ratio whose absolute margin of error stays inside a bound at a fixed
-sample size, is not one survey planning asks.
-}
-
 \examples{
 # Precision of an issued sample of 1200
 prec_ratio(r = 420, n = 1200, cv_num = 1.20, cv_den = 0.45,
@@ -142,7 +125,7 @@ prec_ratio(r = 420, n = 1200, cv_num = 1.20, cv_den = 0.45,
 prec_ratio(r = 420, n = 1200, cv_num = 1.20, cv_den = 0.45,
            component_cor = 0.65, deff = 1.3, resp_rate = 0.85)
 
-# Round trip: a size and the precision it buys agree exactly
+# Round trip: a size and its precision agree exactly
 size <- n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
                 cv = 0.05)
 prec_ratio(size)$cv

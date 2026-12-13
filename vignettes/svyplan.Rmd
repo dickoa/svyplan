@@ -22,9 +22,9 @@ knitr::opts_chunk$set(
 )
 ```
 
-`svyplan` helps you plan survey sample sizes, allocate a sample across a
-design, and assess expected precision or power. You supply anticipated outcome
-variability, design features, and response assumptions. This vignette shows
+`svyplan` computes survey sample sizes, allocates a sample across a design,
+and assesses expected precision or power. The inputs are the anticipated
+outcome variability, the design features and the response assumptions. This vignette shows
 how to calculate a sample size, check its precision, and compare planning
 assumptions.
 
@@ -98,7 +98,8 @@ n_prop(
 ```
 
 The single-stage sizing and precision functions share most of these
-arguments. Check the help for the inputs supported by your estimand.
+arguments. The help page of each function lists the inputs it supports for
+each estimand.
 
 | Argument | Meaning | Default |
 |:---|:---|:---|
@@ -119,8 +120,8 @@ stage-indexed `resp_rate` vector.
 
 ## Check expected precision
 
-Every core `n_*()` function has a paired `prec_*()` function. Passing the
-sample-size result carries its assumptions into the precision calculation:
+Every core `n_*()` function has a paired `prec_*()` function. When the
+sample-size result is passed, the precision calculation uses its assumptions:
 
 ```{r precision-check}
 coverage_precision <- prec_prop(coverage)
@@ -179,9 +180,9 @@ n_prop(p = 0.70, moe = 0.05, plan = design)
 n_mean(var = 100, moe = 2, plan = design)
 ```
 
-An explicit function argument overrides the corresponding profile value. This
-lets a common profile hold the defaults while an indicator supplies its own
-design effect or response rate:
+An explicit function argument overrides the corresponding profile value. A
+common profile then sets the defaults, and an indicator gives its own design
+effect or response rate:
 
 ```{r plan-override}
 n_prop(p = 0.70, moe = 0.05, plan = design, deff = 2)
@@ -193,9 +194,9 @@ Profiles can also be piped into functions whose first argument accepts them:
 design |> n_prop(p = 0.70, moe = 0.05)
 ```
 
-A profile can also carry cluster context. Stage costs, the intraclass
+A profile can also store cluster context. Stage costs, the intraclass
 correlation and the unit relvariance stored in the profile are read by
-`n_cluster()`, which needs the last for a `cv` target:
+`n_cluster()`, which requires the last for a `cv` target:
 
 ```{r plan-cluster}
 cluster_design <- svyplan(
@@ -210,23 +211,31 @@ n_cluster(cv = 0.05, plan = cluster_design)
 
 ## Which function
 
-Each row names a planning problem and the functions that address it. The
-paired `prec_` function evaluates precision under the same sizing model.
+The paired `prec_` functions compute precision under the same assumptions.
 
-| **I want to size, or evaluate** | **Functions** |
+| **Planning task** | **Functions** |
 |:---|:---|
-| a proportion, a mean or a ratio of two totals | `n_prop()`/`prec_prop()`, `n_mean()`/`prec_mean()`, `n_ratio()`/`prec_ratio()` |
-| several indicators at once, taking the most demanding | `n_multi()`/`prec_multi()` |
-| a multistage cluster design (two or more stages), for one indicator or a table of them | `n_cluster()`/`prec_cluster()` |
-| a classic stratum allocation across strata or domains, under a budget, total `n`, or target | `n_alloc()`/`prec_alloc()`, `strata_bound()` |
-| a joint allocation for multiple indicators, overlapping domains, or a PSU register | `n_alloc_joint()`/`prec_alloc_joint()`, `tradeoff_alloc()`, `merge_psus()` |
-| a two-phase design that screens or follows up | `n_twophase()`/`prec_twophase()` |
-| a change between two occasions of a repeated survey | `n_change()`/`prec_change()` |
-| the average of several occasions of a repeated survey | `n_pooled()`/`prec_pooled()` |
-| a panel that must still deliver a sample after attrition | `n_panel()`/`prec_panel()` |
-| the overlap and field schedule a rotation pattern produces | `design_rotation()`, `design_overlap()`, `design_schedule()` |
-| the power of a two-group comparison or a difference-in-differences | `power_prop()`, `power_mean()`, `power_did()` |
-| the design effect, effective size or degrees of freedom of a plan | `design_effect()`, `effective_n()`, `design_df()`, `varcomp()` |
+| Proportion | `n_prop()`, `prec_prop()` |
+| Mean | `n_mean()`, `prec_mean()` |
+| Ratio of totals | `n_ratio()`, `prec_ratio()` |
+| Several indicators | `n_multi()`, `prec_multi()` |
+| Multistage cluster sampling | `n_cluster()`, `prec_cluster()` |
+| Stratum boundaries | `strata_bound()` |
+| Allocation by stratum | `n_alloc()`, `prec_alloc()` |
+| Joint allocation | `n_alloc_joint()`, `prec_alloc_joint()` |
+| Precision trade-offs | `tradeoff_alloc()` |
+| Merging small PSUs | `merge_psus()` |
+| Two-phase sampling | `n_twophase()`, `prec_twophase()` |
+| Change between occasions | `n_change()`, `prec_change()` |
+| Average over occasions | `n_pooled()`, `prec_pooled()` |
+| Panel recruitment | `n_panel()`, `prec_panel()` |
+| Rotation and overlap | `design_rotation()`, `design_overlap()` |
+| Fieldwork schedule | `design_schedule()` |
+| Power for two groups | `power_prop()`, `power_mean()` |
+| Difference-in-differences | `power_did()` |
+| Design effect and effective size | `design_effect()`, `effective_n()` |
+| Degrees of freedom | `design_df()` |
+| Variance components | `varcomp()` |
 
 Sizing for a regression coefficient is not implemented, and there is no
 `n_reg()`. The survey-specific part of that calculation, the variance

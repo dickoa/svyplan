@@ -1,49 +1,49 @@
 #' Print, format and coerce a rotation pattern
 #'
-#' A `svyplan_rotation` from [design_rotation()] is a numeric vector of takes,
-#' one entry per period of a unit's life. `as.double()` gives that vector
-#' bare. `as.data.frame()` lays the pattern out over time as the table of
-#' cells [plot.svyplan_rotation()] draws, one row per interview of every
-#' panel in the periods drawn.
+#' A `svyplan_rotation` from [design_rotation()] is a numeric vector of sizes,
+#' one entry per period of the life of a unit. `as.double()` returns that
+#' vector without attributes. `as.data.frame()` lays the pattern out over
+#' time as the table of cells drawn by [plot.svyplan_rotation()], one row
+#' per interview of every panel in the periods drawn.
 #'
 #' @param x A `svyplan_rotation` object.
-#' @param e1,e2 Operands. Arithmetic and comparison return bare numerics,
-#'   since moved takes no longer have the life, standing sample and spec the
-#'   rotation records.
-#' @param i,value Index and replacement value. A name reads a field, as `$`
-#'   does, and a number reads a take. Replacement is refused: build the
-#'   pattern you mean with [design_rotation()].
-#' @param name Field to extract: `take` (the takes, as `as.double()` gives
-#'   them), `spec`, `life`, `in_sample`, `unbroken` or `equal_take`.
+#' @param e1,e2 Operands. Arithmetic and comparison return plain numbers,
+#'   since changed sizes no longer match the life, the units in sample and
+#'   the spec of the rotation.
+#' @param i,value Index and replacement value. A name returns a field, as
+#'   `$` does, and a number returns a size. Replacement is an error, and a
+#'   new pattern is built with [design_rotation()].
+#' @param name Field to extract: `size` (the sizes, as `as.double()` gives
+#'   them), `spec`, `life`, `in_sample`, `unbroken` or `equal_size`.
 #' @param row.names,optional,stringsAsFactors,validRN Standard
 #'   `as.data.frame()` arguments.
 #' @param start,horizon,panel_plan How the first panels enter, the
 #'   periods covered and an optional [n_panel()] result, as for
 #'   [plot.svyplan_rotation()].
-#' @param ... Additional arguments are not supported and produce an error.
+#' @param ... An unused argument is an error.
 #' @return The method-specific result:
 #' \describe{
 #'   \item{`print()`}{Returns `x` invisibly.}
 #'   \item{`format()`}{Returns a string.}
-#'   \item{`as.double()`}{Returns the take vector.}
+#'   \item{`as.double()`}{Returns the size vector.}
 #'   \item{`as.list()`}{Returns the fields as a named list.}
-#'   \item{`$` and `[[`}{Return one field of the pattern, or one take for a
+#'   \item{`$` and `[[`}{Return one field of the pattern, or one size for a
 #'     numeric `[[` index.}
-#'   \item{`Ops()` and `Math()`}{Return bare numerics.}
+#'   \item{`Ops()` and `Math()`}{Return plain numbers.}
 #'   \item{`as.data.frame()`}{Returns one row per interview, ordered by
 #'     panel and then period, with columns:
 #'     \describe{
 #'       \item{`period`}{The period of the interview.}
-#'       \item{`panel`}{The panel, numbered in the chart's order: under an
+#'       \item{`panel`}{The panel, numbered in the order of the chart: under an
 #'         immediate start the start-up panels first, the one with the
 #'         shortest remaining life first, then one new panel per period.
 #'         Each panel here is one cohort, the units at the same wave at
-#'         every period, so the chart needs no separate cohort column.}
+#'         every period, so the chart has no separate cohort column.}
 #'       \item{`entry`}{The period the panel is selected. A start-up panel
 #'         whose remaining life starts out of sample is selected in period 1
 #'         and first interviewed later.}
 #'       \item{`startup`}{`TRUE` for a panel of an immediate start.}
-#'       \item{`rotation_group`}{The rotation group the panel takes over,
+#'       \item{`rotation_group`}{The rotation group the panel occupies,
 #'         as defined on [plot.svyplan_rotation()].}
 #'       \item{`wave`}{The place of the interview in the rotation pattern,
 #'         counting in-sample periods only.}
@@ -51,8 +51,8 @@
 #'         except for a start-up panel.}
 #'       \item{`life_stage`}{The period of the full life, out-of-sample
 #'         periods counted.}
-#'       \item{`take`}{The take at that period, 1 under an equal take.}
-#'       \item{`n`}{Units interviewed, `take` times the panel's entrants.
+#'       \item{`size`}{The size at that period, 1 under an equal size.}
+#'       \item{`n`}{Units interviewed, `size` times the entrants of the panel.
 #'         Present only when `panel_plan` is given.}
 #'     }
 #'     The attributes `rotation`, `start`, `horizon` and
@@ -62,7 +62,7 @@
 #'
 #' @seealso [design_rotation()], which builds these objects,
 #'   [plot.svyplan_rotation()] for the chart of the cell table, and
-#'   [design_overlap()] for the lag profile one produces.
+#'   [design_overlap()] for its lag profile.
 #'
 #' @examples
 #' cps <- design_rotation("4-8-4")
@@ -74,11 +74,11 @@
 #' cps$in_sample
 #' cps$unbroken
 #'
-#' # Arithmetic returns plain takes, never a rotation with stale fields
+#' # Arithmetic returns plain sizes, never a rotation with stale fields
 #' 2 * cps
 #'
-#' # The cells of an immediate start: a start-up panel's first interview can
-#' # be at a later wave
+#' # The cells of an immediate start: the first interview of a start-up
+#' # panel can be at a later wave
 #' cells <- as.data.frame(design_rotation("2-2-2"), start = "immediate",
 #'                        horizon = 8)
 #' head(cells, 8)
@@ -136,7 +136,7 @@ as.data.frame.svyplan_rotation <- function(
   start <- .check_chart_start(start, panel_plan)
   w <- as.double(x)
   horizon <- .whole_arg(horizon, "horizon", length(w) + 4L)
-  out <- .rotation_cells(w, start, horizon, .chart_take(panel_plan, w))
+  out <- .rotation_cells(w, start, horizon, .chart_entrants(panel_plan, w))
   if (!is.null(row.names)) {
     rownames(out) <- row.names
   }
@@ -168,9 +168,9 @@ as.data.frame.svyplan_rotation <- function(
 #' @export
 as.list.svyplan_rotation <- function(x, ...) {
   .check_unused_dots(...)
-  fields <- c("spec", "life", "in_sample", "unbroken", "equal_take")
+  fields <- c("spec", "life", "in_sample", "unbroken", "equal_size")
   c(
-    list(take = as.double(x)),
+    list(size = as.double(x)),
     stats::setNames(
       lapply(fields, function(f) attr(x, f, exact = TRUE)),
       fields
@@ -228,64 +228,63 @@ Math.svyplan_rotation <- function(x, ...) {
 #'
 #' A `svyplan_overlap` from [design_overlap()] is a numeric vector of
 #' overlap fractions indexed by lag, so `x[1]` and `x[12]` are plain
-#' numbers ready for an `overlap` argument. `$` reaches the counts and the
-#' rotation behind them.
+#' numbers in the form of an `overlap` argument. `$` returns the counts and
+#' the rotation of the overlap.
 #'
 #' @param x A `svyplan_overlap` object.
-#' @param e1,e2 Operands. Arithmetic and comparison return bare numerics,
-#'   the counts and the rotation describing the profile as computed and not
-#'   whatever it was transformed into.
+#' @param e1,e2 Operands. Arithmetic and comparison return plain numbers,
+#'   since the counts and the rotation describe the computed profile and not
+#'   a transformed one.
 #' @param i Lag to extract, by position or by its name, so `x[12]` and
-#'   `x[["12"]]` are both the twelve-period overlap. The result is a bare
-#'   number, carrying neither the class nor the lag as a name. A field name
-#'   in `[[` reads that field, as `$` does.
-#' @param value Replacement value. Replacement is refused, an overlap being
-#'   computed from a rotation rather than assembled.
+#'   `x[["12"]]` are both the twelve-period overlap. The result is a plain
+#'   number, with neither the class nor the lag as a name. A field name in
+#'   `[[` returns that field, as `$` does.
+#' @param value Replacement value. Replacement is an error, since an
+#'   overlap is computed from a rotation.
 #' @param name Field to extract: `overlap`, `shared`, `in_sample`,
 #'   `basis`, `rotation`, `lag`, `life`, `window` or `visits`.
 #' @param row.names,optional,stringsAsFactors,validRN Standard
 #'   `as.data.frame()` arguments.
-#' @param ... Additional arguments are not supported and produce an error.
+#' @param ... An unused argument is an error.
 #' @return The method-specific result:
 #' \describe{
 #'   \item{`print()`}{Returns `x` invisibly.}
 #'   \item{`format()`}{Returns a string.}
 #'   \item{`as.double()`}{Returns the overlap vector.}
 #'   \item{`as.data.frame()`}{Returns one row per lag.}
-#'   \item{`Ops()` and `Math()`}{Return bare numerics.}
+#'   \item{`Ops()` and `Math()`}{Return plain numbers.}
 #' }
 #' Replacement is an error.
 #'
 #' @details
 #' The values, the shared counts and the rotation describe one design, so
-#' nothing may move the values while leaving the rest. Subsetting and
-#' arithmetic return bare numerics, and replacement is an error. That also
-#' settles `pmax()` and `pmin()`, which copy the attributes of their first
-#' argument without dispatching to any method and would otherwise return
-#' something still labeled an overlap whose counts no longer follow from its
-#' values. They assign through `[<-`, so they are refused here too. Convert
-#' with `as.double(x)` and they work as usual.
+#' the values cannot change without the rest. Subsetting and arithmetic
+#' return plain numbers, and replacement is an error. `pmax()` and `pmin()`
+#' copy the attributes of their first argument without dispatching to a
+#' method, and would return an object labeled as an overlap whose counts no
+#' longer follow from its values. They assign through `[<-`, so they are an
+#' error too. After `as.double(x)`, they work as usual.
 #'
 #' @seealso [design_overlap()], which builds these objects,
-#'   [design_rotation()] for the pattern behind them,
+#'   [design_rotation()] for the pattern,
 #'   [plot.svyplan_overlap()] for the bar chart by lag, and
-#'   [print.svyplan_schedule()] for the operational schedule a rotation
-#'   becomes.
+#'   [print.svyplan_schedule()] for the operational schedule of a
+#'   rotation.
 #'
 #' @examples
 #' cps <- design_overlap("4-8-4")
 #' cps
 #'
-#' # one lag, as a bare number, which is what the overlap arguments take
+#' # one lag, as a plain number, the form of the overlap arguments
 #' cps[1]
 #' cps[["12"]]
 #'
-#' # the fields behind the values
+#' # the fields of the overlap
 #' cps$shared
 #' cps$rotation
 #' as.data.frame(cps)
 #'
-#' # arithmetic drops the class rather than carrying stale counts
+#' # arithmetic drops the class and the counts
 #' as.double(cps)[1:3]
 #'
 #' @name print.svyplan_overlap
@@ -302,7 +301,7 @@ print.svyplan_overlap <- function(x, ...) {
 #' The rotation a result was computed from
 #'
 #' One accessor, so a reader never has to know whether the life and the
-#' takes ride on the overlap or on the rotation it came from.
+#' sizes ride on the overlap or on the rotation it came from.
 #' @keywords internal
 #' @noRd
 .overlap_rotation <- function(x) attr(x, "rotation", exact = TRUE)
@@ -467,26 +466,25 @@ as.data.frame.svyplan_overlap <- function(
 #'
 #' Display and coercion methods for the object [n_panel()] and
 #' [prec_panel()] return. `print()` gives the number to recruit, the
-#' responding sample it is expected to leave, the precision at the target
-#' and the wave-by-wave table. `summary()` adds what the design implies
-#' around that answer: the standing sample a rotating design holds, the
-#' response and retention it assumes, where the life's loss falls, and the
-#' start-up a design passes through on its way to equilibrium.
-#' The coercions return the recruitment count, which is a number of units to
-#' release and not the analysis sample. Those differ by the whole of the
-#' panel's attrition, and it is why `svyplan_panel` is a sibling of
-#' `svyplan_n` rather than a subtype.
+#' expected responding sample, the precision at the target and the
+#' wave-by-wave table. `summary()` adds the quantities derived from the
+#' design, the units in sample of a rotating design, the assumed response
+#' and retention, the distribution of the loss over the life, and the
+#' start-up periods before equilibrium. The coercions return the
+#' recruitment count, a number of units to release and not the analysis
+#' sample. The two differ by the whole attrition of the panel, so
+#' `svyplan_panel` is a sibling of `svyplan_n` rather than a subtype.
 #'
 #' @param x A `svyplan_panel` object, or the `summary.svyplan_panel` object
 #'   `summary()` returns.
 #' @param object A `svyplan_panel` object.
 #' @param row.names,optional,stringsAsFactors,validRN Standard
 #'   `as.data.frame()` arguments.
-#' @param ... Additional arguments are not supported and produce an error.
+#' @param ... An unused argument is an error.
 #' @return The method-specific result:
 #' \describe{
 #'   \item{`print()`}{Returns its argument invisibly.}
-#'   \item{`summary()`}{Returns a `summary.svyplan_panel` object carrying the
+#'   \item{`summary()`}{Returns a `summary.svyplan_panel` object with the
 #'     plan, full wave table, the table by period, and the visits in sample
 #'     at each period.}
 #'   \item{`format()`}{Returns a string.}
@@ -506,7 +504,7 @@ as.data.frame.svyplan_overlap <- function(
 #' summary(plan)
 #'
 #' # A rotating design reaching equilibrium: the table by period shows the
-#' # start-up before it gets there
+#' # start-up before it
 #' rot <- n_panel(
 #'   n_prop(p = 0.5, moe = 0.031),
 #'   retention = c(0.878, 0.963, 0.936, 0.956),
@@ -521,8 +519,8 @@ as.data.frame.svyplan_overlap <- function(
 #' as.data.frame(plan)
 #'
 #' @seealso [n_panel()] and [prec_panel()], which build these objects, and
-#'   [print.svyplan_schedule()] for the operational schedule a rotating plan
-#'   becomes.
+#'   [print.svyplan_schedule()] for the operational schedule of a rotating
+#'   plan.
 #'
 #' @name print.svyplan_panel
 NULL
@@ -573,7 +571,7 @@ print.summary.svyplan_panel <- function(x, ...) {
 .panel_shown <- function(x) {
   op <- .panel_operational(x)
   recruit <- .panel_recruit(op)
-  wave <- recruit * x$waves$q
+  wave <- recruit * .panel_resp_prob(x)
   list(
     recruit = recruit,
     whole = attr(op, "whole", exact = TRUE),
@@ -591,6 +589,7 @@ print.summary.svyplan_panel <- function(x, ...) {
 #' @keywords internal
 #' @noRd
 .panel_operational <- function(x) {
+  .panel_resp_prob(x)
   recruit <- .whole_count(.panel_recruit(x))
   if (recruit == .panel_recruit(x)) {
     return(structure(x, whole = TRUE))
@@ -608,7 +607,7 @@ print.summary.svyplan_panel <- function(x, ...) {
   w <- .panel_operational(x)$waves
   out <- data.frame(wave = w$wave, retention = w$retention)
   if (!brief) {
-    out$q <- w$q
+    out$resp_prob <- w$resp_prob
     out$loss <- w$loss_share
   }
   out$n_resp <- .panel_shown(x)$wave

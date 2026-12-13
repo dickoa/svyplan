@@ -40,7 +40,7 @@ test_that("the population caps a stratum at its last whole step", {
   expect_identical(d$n_int, c(28L, 72L))
 })
 
-test_that("a floor raised past the cap is refused by name", {
+test_that("a floor raised past the cap is an error that names it", {
   f <- data.frame(
     stratum = c("a", "b"),
     N = c(30, 1e5),
@@ -65,7 +65,7 @@ test_that("a census stratum keeps its whole population", {
   expect_identical(d$n_step, c(1L, 4L))
 })
 
-test_that("a stratum smaller than one step is refused by name", {
+test_that("a stratum smaller than one step is an error that names it", {
   f <- data.frame(stratum = c("a", "b"), N = c(3, 2000), n_step = 4)
   expect_error(
     n_alloc(f, n = 40, alloc = "proportional"),
@@ -250,7 +250,7 @@ test_that("the searched cv mode is the smallest design in steps", {
 
 ## S5. Refusals, detail, print and round trips
 
-test_that("a two-stage frame and joint allocation refuse n_step", {
+test_that("n_step is an error with a two-stage frame and in joint allocation", {
   cl <- data.frame(
     stratum = c("a", "b"),
     N = c(1000, 2000),

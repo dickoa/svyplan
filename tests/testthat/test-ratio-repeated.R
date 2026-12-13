@@ -131,7 +131,7 @@ test_that("a ratio panel's schedule records the estimand", {
   )
 })
 
-test_that("the panel refusals name the ratio functions", {
+test_that("the panel errors name the ratio functions", {
   expect_error(n_panel(list(), retention = 0.9), "n_ratio\\(\\)")
   ch <- n_change(var = 100, moe = 2)
   expect_error(
@@ -287,7 +287,7 @@ test_that("a ratio change is stated by r alone", {
     do.call(n_change, c(list(r = c(0.06, 0.07), var = 1, moe = 0.005), m)),
     "exactly one of 'var' \\(or 'sd'\\), 'p', or 'r'"
   )
-  expect_error(n_change(var = 1, cv_num = 2, moe = 0.1), "need 'r'")
+  expect_error(n_change(var = 1, cv_num = 2, moe = 0.1), "require 'r'")
   expect_error(
     do.call(n_change, c(list(r = 0.06, moe = 0.005), m)),
     "two ratios"
@@ -304,7 +304,7 @@ test_that("a ratio change is stated by r alone", {
   )
   expect_error(
     n_change(r = c(0.06, 0.07), cv_den = 1, component_cor = 0, moe = 0.005),
-    "a ratio needs"
+    "a ratio requires"
   )
   expect_error(
     do.call(n_change, c(list(r = c(0.06, 0.06), cv = 0.1), m)),
@@ -452,7 +452,7 @@ test_that("a pooled ratio is stated by r alone", {
   )
   expect_error(
     n_pooled(var = 1, component_cor = 0.2, moe = 0.1, occasions = 4),
-    "need 'r'"
+    "require 'r'"
   )
 })
 

@@ -111,7 +111,7 @@ test_that("a PSU below the take is named by its row when psu_id is absent", {
   )
 })
 
-test_that("a register refuses measures without stratum before reading it", {
+test_that("measures without stratum are an error with a register, before any read", {
   z <- .strict_register()
   m <- .strict_df(z$measures[, setdiff(names(z$measures), "stratum")])
   expect_no_warning(
@@ -134,7 +134,7 @@ test_that("a register refuses measures without stratum before reading it", {
   )
 })
 
-test_that("a register with psu_id and certainty still carries both", {
+test_that("a register with psu_id and certainty still has both", {
   z <- .strict_register()
   psu <- z$psu
   psu$psu_id <- sprintf("p%02d", seq_len(nrow(psu)))

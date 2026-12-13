@@ -5,7 +5,7 @@
 ## The search line of an allocation named a domain by its internal key
 ## (`1_N`) in curly quotes, and two refusals named it by the same key. Each
 ## now shows the domain as summary() labels it, in plain quotes.
-test_that("a search line and two refusals name the domain by its values", {
+test_that("a search line and two errors name the domain by its values", {
   fr <- data.frame(
     stratum = c("A", "B", "C"),
     region = c("N", "N", "S"),
@@ -203,7 +203,7 @@ test_that("summaries keep the inputs that set the size, without a new warning", 
 
 ## prec_twophase(n = ) with a zero or too large issue was refused in terms
 ## of 'nu', an argument the call did not use.
-test_that("prec_twophase() refuses a bad issue in terms of n", {
+test_that("a bad issue is an error in prec_twophase(), stated in terms of n", {
   fr2 <- data.frame(
     stratum = c("A", "B"),
     share = c(0.4, 0.6),

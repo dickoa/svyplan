@@ -106,7 +106,7 @@ test_that("budget objectives use the corrected proportion variance", {
   expect_equal(fit$objective_value, prec_prop(.3, n = 5, N = 20)$cv^2)
 })
 
-test_that("element proportion measures reject undefined finite-population variances", {
+test_that("undefined finite-population variances of element proportion measures are an error", {
   frame <- data.frame(stratum = "S", N = 1)
   measures <- data.frame(stratum = "S", name = "y", p = .3)
   expect_error(

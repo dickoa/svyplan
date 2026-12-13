@@ -1,7 +1,7 @@
 #' Plot svyplan objects
 #'
-#' Visualize sampling fractions per stratum or power curves from svyplan
-#' results.
+#' Draws the sampling fractions by stratum, a power curve or a budget
+#' frontier from a svyplan result.
 #'
 #' @param x A svyplan object.
 #' @param npoints Number of points in the grid: the power curve (default
@@ -10,17 +10,16 @@
 #'   `plot.svyplan_alloc_joint()`. The default sweeps from the cheapest design
 #'   that meets the hard targets up to twice the fitted budget.
 #' @param ... Additional graphical parameters passed to [barplot()]
-#'   (for strata) or [plot()] (for power and the budget frontier). These
-#'   override the defaults, so you can set `main`, `col`, `ylab`, `xlab`,
-#'   `ylim`, etc.
+#'   (for strata) or [plot()] (for power and the budget frontier). They
+#'   replace the defaults, for example `main`, `col`, `ylab`, `xlab` and
+#'   `ylim`.
 #'
 #' @return `x`, invisibly.
 #'
 #' @details
 #' `plot.svyplan_strata()` draws a bar chart of per-stratum sampling
-#' fractions (`f = n / N`) using [barplot()]. This shows how
-#' intensively each stratum is sampled. Under Neyman allocation,
-#' high-variance strata get higher fractions. A dashed horizontal line
+#' fractions (`f = n / N`) with [barplot()]. Under Neyman allocation,
+#' strata with a higher variance have higher fractions. A dashed horizontal line
 #' marks the overall sampling fraction (`n / N`). Defaults:
 #' `col = "grey40"`, `ylab = "Sampling fraction (f)"`, `las = 2`.
 #'
@@ -31,15 +30,15 @@
 #' `type = "l"`, `xlab = "Sample size (per group)"`, `ylab = "Power"`.
 #'
 #' `plot.svyplan_alloc_joint()` draws the budget frontier for a fixed-budget
-#' joint allocation ([n_alloc_joint()] with `objective` and `budget`). It shows
-#' what precision each budget buys on the objective indicator over the range
-#' where the hard targets remain fundable. The fitted design is a filled dot.
-#' The curve is the same one [predict()] returns as a table, so read exact
-#' numbers there. Its shape is the point, since the objective falls as
-#' `1 / cost`, so the marginal return on budget flattens, and the plot
-#' shows where. A fit with a `psu` register draws its field designs, their
-#' cost and objective, as its grid reports them. Other results have nothing to
-#' draw and produce an error naming what is plottable.
+#' joint allocation ([n_alloc_joint()] with `objective` and `budget`). It
+#' shows the precision of the objective indicator at each budget, over the
+#' budgets that meet the hard targets. The fitted design is a filled dot.
+#' [predict()] returns the same curve as a table, with the exact values.
+#' Without a finite population correction, the objective falls as
+#' `1 / cost`, so each further unit of budget improves it less. A fit with a
+#' `psu` register draws its field designs, their cost and objective, as its
+#' grid reports them. For other results, `plot()` is an error that names
+#' the plottable classes.
 #'
 #' @examples
 #' # Sampling fraction per stratum
@@ -58,7 +57,7 @@
 #' # Custom line width and color
 #' plot(pw, lwd = 2, col = "darkred")
 #'
-#' # Budget frontier: what each budget buys on the objective indicator
+#' # Budget frontier: the objective indicator at each budget
 #' frame <- data.frame(
 #'   stratum = c("A", "B", "C"),
 #'   N = c(4000, 3000, 3000),
@@ -264,10 +263,16 @@ plot.svyplan_alloc_joint <- function(x, npoints = 25L, newdata = NULL, ...) {
   }
   .check_npoints(npoints)
 
-  if (is.null(newdata)) {
-    newdata <- data.frame(budget = .budget_grid(x, npoints))
-  }
-  fr <- predict(x, newdata)
+  # One lonely-PSU warning per drawn budget is noise; predict() keeps them.
+  fr <- withCallingHandlers(
+    {
+      if (is.null(newdata)) {
+        newdata <- data.frame(budget = .budget_grid(x, npoints))
+      }
+      predict(x, newdata)
+    },
+    svyplan_warning_lonely_psu = function(w) invokeRestart("muffleWarning")
+  )
   fr <- fr[!is.na(fr$.feasible) & fr$.feasible, , drop = FALSE]
   if (nrow(fr) < 2L) {
     stop(
@@ -303,13 +308,13 @@ plot.svyplan_alloc_joint <- function(x, npoints = 25L, newdata = NULL, ...) {
 
 #' Rotation chart of a rotation pattern
 #'
-#' Draw the rotation chart of a [design_rotation()] pattern, one row per
+#' Draws the rotation chart of a [design_rotation()] pattern, one row per
 #' panel and one column per period, with a labeled cell wherever the panel
-#' is interviewed. This is the figure a rotation design is published as in
-#' a survey's methodology report, and the fastest way to see that a pattern
-#' is the one you meant. The chart is drawn from `as.data.frame(x)`, the
-#' table of cells described on [print.svyplan_rotation()], which can be
-#' drawn another way, with ggplot2 for instance.
+#' is interviewed. This is the figure of a rotation design in the
+#' methodology report of a survey, and a check that a pattern is the
+#' intended one. The chart is drawn from `as.data.frame(x)`, the table of
+#' cells described on [print.svyplan_rotation()], which other tools, such
+#' as ggplot2, can also draw.
 #'
 #' @param x A `svyplan_rotation` object from [design_rotation()].
 #' @param start How the first panels enter. `"gradual"` selects one panel
@@ -324,22 +329,22 @@ plot.svyplan_alloc_joint <- function(x, npoints = 25L, newdata = NULL, ...) {
 #'   in units rather than in panel shares, and the cell table gains a column
 #'   `n`. It must have been planned on the rotation drawn.
 #' @param label What each cell shows. `"wave"` (default) writes `W1`, `W2`,
-#'   and so on, `"none"` leaves the cells blank, any other column of the
+#'   and so on, `"none"` draws the cells without a label, any other column of the
 #'   cell table writes its values, and a function of the cell table returns
 #'   one label per row.
 #' @param fill What the cell color shows. `"none"` (default) draws every
 #'   cell in one color. A column of the cell table, such as
 #'   `"rotation_group"` or `"wave"`, or a function of the cell table
-#'   returning one value per row, gives each distinct value its own color.
-#'   A legend for the colors is drawn below the chart unless `label` names
-#'   the same column, the cells then reading their own color.
+#'   returning one value per row, gives each distinct value a different
+#'   color. A legend for the colors is drawn below the chart unless `label`
+#'   names the same column, in which case each cell shows its value.
 #' @param col Cell colors. One color when `fill = "none"`, otherwise at
 #'   least one color per distinct fill value, taken in sorted order of the
 #'   values. Defaults to gray, and to a qualitative palette when `fill` is
 #'   set.
 #' @param rows `"panel"` (default) draws one row per panel.
-#'   `"rotation_group"` draws one row per rotation group, the panels that
-#'   take the group over following one another along the row.
+#'   `"rotation_group"` draws one row per rotation group, with the panels
+#'   that occupy the group one after another along the row.
 #' @param period_labels Optional labels for the periods, one per period
 #'   drawn, such as `toupper(month.abb)`.
 #' @param marker `TRUE` (default) marks the first period with the full
@@ -362,43 +367,42 @@ plot.svyplan_alloc_joint <- function(x, npoints = 25L, newdata = NULL, ...) {
 #' The wave and the interview number differ only for the panels of an
 #' immediate start. Under `"6"`, the panel selected in period 1 with two
 #' periods of its life left is first interviewed then, at wave 5.
-#' `label = "visit"` shows the interview number instead, which is how Lynn
-#' (2012) labels the samples of an immediate start in Figure 5. Attrition
-#' follows the interview number, and that is how [n_panel()] plans it.
+#' `label = "visit"` shows the interview number instead, as Lynn (2012)
+#' labels the samples of an immediate start in Figure 5. Attrition depends
+#' on the interview number, in the charts and in [n_panel()].
 #'
-#' A rotation group is the slot a new panel takes over when the panel
+#' A rotation group is the slot a new panel occupies when the panel
 #' before it rotates out (Steel and McLaren, 2008, and Statistics Canada,
 #' 2017). Kalton (2009) and Hussmanns, Mehran and Verma (1990) also use the
 #' term for a panel itself. Each new panel joins the lowest-numbered group
 #' that is free at every one of its interviews. Under patterns such as
-#' `"6"`, `"2-2-2"` and `"4-8-4"` every group then holds a panel in sample
-#' at every period of a full sample. Under `"3-1-2"` and `"3-2-2"` no
-#' assignment can do that, because no other panel can fill the period a
+#' `"6"`, `"2-2-2"` and `"4-8-4"`, every group then has a panel in sample
+#' at every period of a full sample. Under `"3-1-2"` and `"3-2-2"`, no
+#' assignment achieves this, because no other panel can fill the period a
 #' panel spends out of sample without overlapping it, so there are more
 #' groups than panels in sample and each group has periods with none.
 #'
 #' The dotted line marks the first period with the full sample in the
-#' field, every stage of the life held by one panel. A gradual start
+#' field, with one panel at every stage of the life. A gradual start
 #' reaches it once a whole life has passed, and an immediate start has it
-#' from period 1. From that period on, the overlaps [design_overlap()]
-#' reports are those of the chart. Under an immediate start the interview
-#' mix still changes after that, because every start-up panel begins at its
-#' first interview. [n_panel()] reports the period at which it reaches
-#' equilibrium (Lynn, 2012), the start-up period before it (Kalton, 2009)
-#' being when response and precision still move.
+#' from period 1. From that period on, the overlaps of [design_overlap()]
+#' are those of the chart. Under an immediate start, the interview mix
+#' still changes after that, because every start-up panel begins at its
+#' first interview. [n_panel()] reports the period of equilibrium (Lynn,
+#' 2012). Before it, in the start-up period (Kalton, 2009), response and
+#' precision still change.
 #'
 #' A start-up panel whose remaining life starts out of sample is selected in
 #' period 1 and first interviewed when its life returns to sample, as
 #' [n_panel()] plans it.
 #'
-#' Lynn's Figure 5 labels Samples 1 through 10 only. Its total row of 1,800
-#' through period 10 nevertheless assumes that a new 300-unit sample
-#' continues to enter in periods 6 through 10. This chart draws those
-#' implicit panels 11 through 15 as well, so every displayed total is
-#' supported by the rows above it.
+#' Figure 5 of Lynn labels Samples 1 to 10 only. Its total row of 1,800
+#' through period 10 assumes that a new sample of 300 units enters in each
+#' of periods 6 to 10. This chart also draws those panels, 11 to 15, so
+#' every displayed total is the sum of the rows above it.
 #'
-#' A take that varies over the life shades its cell in proportion, so a
-#' pattern that subsamples later waves is visible as it is drawn.
+#' A size that varies over the life shades its cell in proportion, so a
+#' pattern that subsamples later waves shows in the chart.
 #'
 #' @references
 #' Commission Implementing Regulation (EU) 2019/2240 of 16 December 2019
@@ -430,8 +434,8 @@ plot.svyplan_alloc_joint <- function(x, npoints = 25L, newdata = NULL, ...) {
 #' Methodology, University of Wollongong.
 #'
 #' @seealso [print.svyplan_rotation()] for the cell table,
-#'   [design_overlap()] for the overlaps the chart produces, and
-#'   [n_panel()] for the recruitment that fills it.
+#'   [design_overlap()] for the overlaps of the chart, and [n_panel()] for
+#'   the recruitment.
 #'
 #' @examples
 #' # Two waves in, two out, two in, gradual start
@@ -489,7 +493,7 @@ plot.svyplan_rotation <- function(
   )
   w <- as.double(x)
   horizon <- attr(cells, "horizon", exact = TRUE)
-  entrants <- .chart_take(panel_plan, w)
+  entrants <- .chart_entrants(panel_plan, w)
   lab <- .chart_labels(cells, label)
   fill_col <- .chart_fill(cells, fill, col)
   axis_labels <- .chart_period_labels(period_labels, horizon)
@@ -524,7 +528,7 @@ plot.svyplan_rotation <- function(
   )
 
   y <- n_row - row_id + 1
-  share <- cells$take / max(w)
+  share <- cells$size / max(w)
   rect(
     cells$period - 0.42,
     y - 0.32,
@@ -564,7 +568,7 @@ plot.svyplan_rotation <- function(
   in_sample <- vapply(
     seq_len(horizon),
     function(t) {
-      sum(cells$take[cells$period == t])
+      sum(cells$size[cells$period == t])
     },
     numeric(1L)
   )
@@ -613,16 +617,15 @@ plot.svyplan_rotation <- function(
 
 #' Bar chart of the overlap at each lag
 #'
-#' Draw the overlap of a [design_overlap()] result as a bar per lag, the
-#' profile [print()] reports as a table. The axis names its basis, issued
-#' units for a rotation and respondents for a panel plan. The rotation chart
-#' the overlap comes from is drawn from the rotation, with
-#' [plot.svyplan_rotation()].
+#' Draws the overlap of a [design_overlap()] result as one bar per lag, the
+#' profile that [print()] reports as a table. The axis label gives the
+#' basis, issued units for a rotation and respondents for a panel plan.
+#' [plot.svyplan_rotation()] draws the rotation chart of the overlap.
 #'
 #' @param x A `svyplan_overlap` object from [design_overlap()].
-#' @param ... Graphical parameters passed to [barplot()], which override the
-#'   defaults: `col = "grey40"`, `ylim = c(0, 1)`, and axis labels and a
-#'   title naming the rotation.
+#' @param ... Graphical parameters passed to [barplot()]. They replace the
+#'   defaults, `col = "grey40"`, `ylim = c(0, 1)`, and axis labels and a
+#'   title that name the rotation.
 #'
 #' @return `x`, invisibly.
 #'
@@ -740,12 +743,12 @@ plot.svyplan_overlap <- function(x, ...) {
       wave = wave_at[offset + stage[keep]],
       visit = cumsum(on)[keep],
       life_stage = as.integer(offset + stage[keep]),
-      take = co$w[keep]
+      size = co$w[keep]
     )
   }
   out <- do.call(rbind, rows)
   if (!is.null(entrants)) {
-    out$n <- out$take * entrants
+    out$n <- out$size * entrants
   }
   rownames(out) <- NULL
   out
@@ -806,7 +809,7 @@ plot.svyplan_overlap <- function(x, ...) {
   format(cells[[label]], trim = TRUE, drop0trailing = TRUE)
 }
 
-#' The color of each cell, before take shading
+#' The color of each cell, before size shading
 #' @keywords internal
 #' @noRd
 .chart_fill <- function(cells, fill, col) {
@@ -872,7 +875,7 @@ plot.svyplan_overlap <- function(x, ...) {
 #' @noRd
 .chart_arg_message <- function(arg, presets) {
   sprintf(
-    "'%s' must be %s, a column of the cell table (period, panel, entry, startup, rotation_group, wave, visit, life_stage, take) or a function of it",
+    "'%s' must be %s, a column of the cell table (period, panel, entry, startup, rotation_group, wave, visit, life_stage, size) or a function of it",
     arg,
     presets
   )
@@ -903,7 +906,7 @@ plot.svyplan_overlap <- function(x, ...) {
 #' and the total row would describe two designs.
 #' @keywords internal
 #' @noRd
-.chart_take <- function(panel_plan, w) {
+.chart_entrants <- function(panel_plan, w) {
   if (is.null(panel_plan)) {
     return(NULL)
   }
@@ -1050,17 +1053,17 @@ plot.svyplan_overlap <- function(x, ...) {
     # the integer design is the true floor: the continuous optimum is not
     # itself affordable in whole units
     if (!is.null(floor_fit)) lo <- floor_fit$operational$cost
-  } else if (!is.null(p$problem)) {
+  } else if (!is.null(problem <- .joint_problem(x))) {
     # the cheapest whole design meeting the floors, which a fractional
     # floor rounds up, or every stratum at its lower bound
     lo <- tryCatch(
       .bethel_whole_targets(
-        p$problem,
+        problem,
         .bethel_control(),
         .search_control(p[["control"]])$max_nodes
       )$cost,
       error = function(e) {
-        sum(p$problem$cost * .bethel_floor_cheapest(p$problem))
+        sum(problem$cost * .bethel_floor_cheapest(problem))
       }
     )
   }
@@ -1078,7 +1081,9 @@ plot.svyplan_overlap <- function(x, ...) {
   seen <- character(0L)
   out <- withCallingHandlers(
     .power_curve_grid(x, n_seq),
-    svyplan_did_effect_override = function(w) invokeRestart("muffleWarning"),
+    svyplan_warning_did_effect_override = function(w) {
+      invokeRestart("muffleWarning")
+    },
     warning = function(w) {
       seen <<- union(seen, conditionMessage(w))
       invokeRestart("muffleWarning")

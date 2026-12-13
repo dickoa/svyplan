@@ -1,70 +1,76 @@
 #' Sampling precision for a multistage cluster allocation
 #'
-#' Compute the sampling error (SE, MOE, CV) for a given S-stage cluster sample
-#' allocation (S >= 2). This is the inverse of [n_cluster()].
+#' Computes the coefficient of variation of a cluster design with
+#' \eqn{S \ge 2} stages from the sample size at each stage. [n_cluster()]
+#' computes the stage sizes for a target or a budget.
 #'
-#' @param x First argument used for S3 dispatch. Supply a numeric vector of
-#'   per-stage sample sizes (same as `n`), a data frame of indicators (one row
-#'   per indicator carrying stage sizes `n_1`, `take_2`, ..., `take_S` and
-#'   homogeneities `icc_1`, ..., `icc_{S-1}`), a `svyplan_cluster` allocation
-#'   from [n_cluster()], or a [svyplan()] profile. Leave `NULL` when supplying
-#'   `n` by name.
-#' @param n Numeric vector of per-stage sample sizes of length S >= 2
-#'   (outermost stage 1 to innermost stage S). Optional unique names are
-#'   preserved. Optional when passed as `x` in the default method.
-#' @param ... Additional arguments passed to methods. Unused arguments are
-#'   rejected.
-#' @param icc Numeric vector of stage homogeneities of length `stages - 1`, or
-#'   a `svyplan_varcomp` object.
+#' @param x The first argument, which selects the method:
+#'   - a numeric vector of stage sizes, the same as `n`.
+#'   - a data frame of indicators, one row per indicator with the stage
+#'     sizes `n_1`, `take_2`, ..., `take_S` and the homogeneities `icc_1`,
+#'     ..., `icc_{S-1}`.
+#'   - a `svyplan_cluster` result from [n_cluster()].
+#'   - a [svyplan()] profile.
+#'
+#'   `NULL` when `n` is given by name.
+#' @param n Numeric vector of stage sizes, of length \eqn{S \ge 2}, from
+#'   the outermost stage 1 to the innermost stage \eqn{S}. Unique names are
+#'   kept.
+#' @param ... Arguments passed to methods. An unused argument is an error.
+#' @param icc Numeric vector of length `stages - 1` of stage homogeneity
+#'   measures, or a `svyplan_varcomp` result.
 #' @param unit_relvar Unit relvariance, as in [n_cluster()]. Without it, or
-#'   a `svyplan_varcomp` estimated from data, `$cv` is `NA`. Refused beside
-#'   a `svyplan_varcomp` estimated from data.
-#' @param var_ratio Ratio of stage component unit variance to the analysis
-#'   variable's unit variance, default 1. A scalar supplies stage 1 and derives
-#'   deeper ratios via `k_s = k_{s-1} * (1 - icc_{s-1})`. In a vector, an `NA`
-#'   after the first entry is derived the same way. Refused when `icc` is a
-#'   `svyplan_varcomp`.
-#' @param resp_rate Expected response rate(s) in `(0, 1]`, default 1. A scalar
-#'   applies to the final stage (ultimate units) with earlier stages set to 1.
-#'   A vector of length `stages` supplies stage-1 through stage-S rates. Its
-#'   names, if given, place each rate, as in [n_cluster()].
-#' @param eligibility_rate Share of issued final-stage units in scope, in
-#'   `(0, 1]`. Default 1.
-#' @param eligible_per_unit Eligible units per final-stage unit, a positive
-#'   number, default 1. For the `data.frame` method, an `eligible_per_unit`
-#'   column sets it per row with `NA` falling back to this scalar.
-#' @param N Optional numeric vector of length `stages` giving aggregate
-#'   population counts from stage 1 to stage S (outermost to innermost). Its
-#'   names, if given, place each count, as in [n_cluster()].
-#' @param fpc Which finite population correction the variance carries.
-#'   `"auto"` (default) applies stage-by-stage correction (`"stage"`) whenever
-#'   `N` (or population columns) is supplied, and `"none"` otherwise.
-#'   `"stage"` requires population counts. Supply population counts only
-#'   with `"auto"` or `"stage"`.
-#' @param domains Optional character vector naming domain columns in `x`
-#'   (data frame method).
-#' @param stage_cost Optional per-stage costs (length `stages`), recorded on
-#'   the result so a later round trip to [n_cluster()] can re-solve the
-#'   design. Costs do not enter the precision calculation.
+#'   a [varcomp()] result estimated from data that sets it, `cv` is `NA`.
+#'   It must not be given with such a result.
+#' @param var_ratio Ratio of the unit variance of the stage component to
+#'   the unit variance of the variable, default 1. A scalar gives stage 1,
+#'   and deeper ratios follow `k_s = k_{s-1} * (1 - icc_{s-1})`. In a
+#'   vector, an `NA` after the first entry is derived the same way. It must
+#'   not be given with a [varcomp()] result.
+#' @param resp_rate Expected response rate in (0, 1\], default 1. A scalar
+#'   applies to the final stage, and earlier stages take 1. A vector of
+#'   length `stages` gives the rate of each stage, with names as in
+#'   [n_cluster()].
+#' @param eligibility_rate Proportion of issued final-stage units in scope,
+#'   in (0, 1\]. Default 1.
+#' @param eligible_per_unit Average number of eligible units per
+#'   final-stage unit, a positive number, default 1. In an indicator table,
+#'   an `eligible_per_unit` column gives each row its own value, and `NA`
+#'   takes this argument.
+#' @param N Optional numeric vector of length `stages` of population counts
+#'   from stage 1 to stage \eqn{S}, with names as in [n_cluster()].
+#' @param fpc Finite population correction of the variance, as in
+#'   [n_cluster()]: `"auto"` (default), `"stage"` or `"none"`.
+#' @param domains Optional character vector of the domain columns of an
+#'   indicator table.
+#' @param stage_cost Optional stage costs, of length `stages`, stored on the
+#'   result so that [n_cluster()] can size the design again from it. Costs
+#'   do not enter the precision.
 #' @param plan Optional [svyplan()] object providing design defaults.
 #'
-#' @return A `svyplan_prec` object with `type = "cluster"` and components
-#'   `$se`, `$moe`, and `$cv`. In the single-indicator method, only `$cv` is
-#'   computable (`$se` and `$moe` are `NA`), and only with `unit_relvar`. With an indicator data frame,
-#'   per-indicator precision is in `$detail` (`.se`, `.moe`, `.rmoe`, `.cv`).
-#'   `$params` stores the stage response rates as `resp_rate_1`, ...,
-#'   `resp_rate_{S-1}` and `resp_rate`, the names the allocation frames use.
+#' @return A `svyplan_prec` object with `type = "cluster"` and the
+#'   components `$se`, `$moe` and `$cv`. In the single-indicator method,
+#'   `$se` and `$moe` are `NA`, and `$cv` requires `unit_relvar`. With an
+#'   indicator table, `$detail` gives the precision of each indicator
+#'   (`.se`, `.moe`, `.rmoe`, `.cv`). `$params$resp_rate` has one rate per
+#'   stage, named `resp_rate_1`, ..., `resp_rate_{S-1}` and `resp_rate`,
+#'   the names of the allocation frames. With an indicator table, these are
+#'   the defaults, and the rates of each row are in `$detail`.
 #'
 #' @details
-#' For an \eqn{S}-stage design with gross stage sizes \eqn{n_1, \dots, n_S},
-#' effective stage response multipliers \eqn{r_1, \dots, r_S}, stage
-#' variance components \eqn{R_s = V k_s \delta_s} (\eqn{s < S}) and
-#' \eqn{R_S = V k_{S-1}(1 - \delta_{S-1})}{R_S = V k_(S-1) (1 - delta_(S-1))},
-#' and per-parent population capacities \eqn{M_1 = N_1},
-#' \eqn{M_s = N_s / N_{s-1}}{M_s = N_s / N_(s-1)} for \eqn{1 < s < S}{1 < s < S}
-#' and \eqn{M_S = N e / N_{S-1}}{M_S = N e / N_(S-1)}, where \eqn{e} is
-#' `eligibility_rate * eligible_per_unit` (all infinite under
-#' `fpc = "none"`),
+#' Let \eqn{n_1, \dots, n_S} be the gross stage sizes, \eqn{r_1, \dots,
+#' r_S} the stage response rates, with \eqn{r_S} multiplied by
+#' `eligibility_rate * eligible_per_unit`, \eqn{V} the unit relvariance,
+#' and \eqn{\delta_s} and \eqn{k_s} the homogeneity and the variance ratio
+#' of stage \eqn{s}. The stage variance components are
+#' \eqn{R_s = V k_s \delta_s} for \eqn{s < S} and
+#' \eqn{R_S = V k_{S-1}(1 - \delta_{S-1})}{R_S = V k_(S-1) (1 - delta_(S-1))}.
+#' The population size per parent unit is \eqn{M_1 = N_1},
+#' \eqn{M_s = N_s / N_{s-1}}{M_s = N_s / N_(s-1)} for \eqn{1 < s < S}, and
+#' \eqn{M_S = N e / N_{S-1}}{M_S = N e / N_(S-1)}, with \eqn{e} equal to
+#' `eligibility_rate * eligible_per_unit`. Every \eqn{M_s} is infinite
+#' under `fpc = "none"`. The coefficient of variation is
+#'
 #' \deqn{CV = \sqrt{\sum_{s=1}^{S} \frac{R_s}{\prod_{j=1}^{s} n_j r_j}
 #'   \left(1 - \frac{n_s r_s}{M_s}\right)}.}{CV = sqrt(sum_{s=1}^S (R_s / prod_{j=1}^s (n_j r_j)) (1 - n_s r_s / M_s)).}
 #'
@@ -73,26 +79,34 @@
 #' Designing and Weighting Survey Samples*, 2nd ed. Springer. Chapter 9.
 #'
 #' @family cluster design functions
-#' @seealso [n_cluster()] for the inverse operation, [varcomp()] for
-#'   estimating variance components, and [prec_multi()] for single-stage
-#'   multi-indicator precision.
+#' @seealso [n_cluster()] for the stage sizes for a target or a budget,
+#'   [varcomp()] for the variance components, [prec_multi()] for several
+#'   indicators in one stage.
 #'
 #' @examples
-#' # Direct usage: 2-stage, 3-stage, and 4-stage, for a proportion near 0.3
 #' rv <- (1 - 0.3) / 0.3
-#' prec_cluster(c(50, 12), icc = 0.05, unit_relvar = rv)
+#'
+#' # 50 EAs of 12 households, for a proportion near 0.3
+#' res <- prec_cluster(c(50, 12), icc = 0.05, unit_relvar = rv)
+#' res
+#' res$cv
+#'
+#' # The same design with 20 households per EA
+#' prec_cluster(c(50, 20), icc = 0.05, unit_relvar = rv)
+#'
+#' # Three and four stages
 #' prec_cluster(c(50, 12, 8), icc = c(0.01, 0.05), unit_relvar = rv)
 #' prec_cluster(c(15, 5, 4, 8), icc = c(0.01, 0.03, 0.06), unit_relvar = rv)
 #'
-#' # Round-trip from n_cluster
-#' res <- n_cluster(c(500, 50), icc = 0.05, cv = 0.05, unit_relvar = rv)
-#' prec_cluster(res)
-#' prec_cluster(res$operational$n, icc = 0.05, unit_relvar = rv)
+#' # Round trip from n_cluster()
+#' fit <- n_cluster(c(500, 50), icc = 0.05, cv = 0.05, unit_relvar = rv)
+#' prec_cluster(fit)
+#' prec_cluster(fit$operational$n, icc = 0.05, unit_relvar = rv)
 #'
-#' # Stage finite population correction (auto-enabled when N is supplied)
+#' # Finite population correction of each stage, applied when N is given
 #' prec_cluster(c(12, 20), icc = 0.05, N = c(16, 2400), unit_relvar = rv)
 #'
-#' # Several indicators under one 2-stage allocation
+#' # Several indicators under one two-stage allocation
 #' indicators <- data.frame(
 #'   name   = c("stunting", "anemia"),
 #'   p      = c(0.30, 0.10),
@@ -316,12 +330,7 @@ prec_cluster.default <- function(
     params$var_ratio_input <- var_ratio_input
   }
 
-  if (n[[1L]] <= 1) {
-    warning(
-      "the design has a single PSU, so no between-PSU variance can be estimated",
-      call. = FALSE
-    )
-  }
+  .warn_single_psu(n[[1L]], params[["N"]][1L])
   .new_svyplan_prec(
     se = NA_real_,
     moe = NA_real_,

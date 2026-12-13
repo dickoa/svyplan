@@ -25,87 +25,86 @@ prec_panel(n_recruit, ...)
 \method{prec_panel}{svyplan_panel}(n_recruit, ...)
 }
 \arguments{
-\item{n_recruit}{For the default method: units recruited, meaning the
-whole issue to one cohort for a fixed panel and the entrants per
-period for a rotating one. For \code{svyplan_panel} objects: a result from
-\code{\link[=n_panel]{n_panel()}} or from this function.}
+\item{n_recruit}{For the default method, the units recruited, the whole
+issue to one cohort for a fixed panel and the entrants per period for a
+rotating one. For a \code{svyplan_panel} object, a result of \code{\link[=n_panel]{n_panel()}} or
+of this function.}
 
-\item{...}{Additional arguments passed to methods. Unused arguments are
-rejected. In the \code{svyplan_panel} method, named arguments override the
-stored ones, so a stored plan can be re-read under worse retention.}
+\item{...}{Arguments passed to methods. An unused argument is an error.
+In the \code{svyplan_panel} method, named arguments replace the stored ones,
+so a stored plan can be assessed under a lower retention.}
 
 \item{target}{A \code{svyplan_n} or \code{svyplan_prec} result for a mean, a
 proportion or a ratio of totals. Required in the default method, and
-the same object \code{\link[=n_panel]{n_panel()}} takes. It supplies the estimand each wave's
-precision is computed for, and the responding sample the design is
-compared against.}
+the same object \code{\link[=n_panel]{n_panel()}} takes. It gives the estimand whose
+precision is computed at each wave and the responding sample the design
+is compared with.}
 
 \item{retention}{Conditional retention, one value per wave transition,
-each in (0, 1]. See \code{\link[=n_panel]{n_panel()}}.}
+each in (0, 1], as in \code{\link[=n_panel]{n_panel()}}.}
 
 \item{resp_rate}{Response rate among eligible units at recruitment, wave 1,
-in (0, 1]. Default 1. See the nonresponse section of \link{svyplan-package}
-for what the rate counts.}
+in (0, 1], 1 by default. The nonresponse section of \link{svyplan-package}
+defines the rate.}
 
 \item{eligibility_rate}{Share of issued units in scope at recruitment, in
-(0, 1]. Default 1. It does not change the population a finite \code{N}
-describes, which stays the target's, as on \code{\link[=n_panel]{n_panel()}}. See the
-nonresponse section of \link{svyplan-package}.}
+(0, 1], 1 by default. It does not change the population of a finite
+\code{N}, which is the population of the target, as in \code{\link[=n_panel]{n_panel()}}.}
 
-\item{design}{\code{"fixed"} or \code{"rotating"}. See \code{\link[=n_panel]{n_panel()}}.}
+\item{design}{\code{"fixed"} or \code{"rotating"}, as in \code{\link[=n_panel]{n_panel()}}.}
 
 \item{target_wave}{The wave the headline precision is reported at,
 defaulting to the last. It must be absent for a rotating design, whose
-precision belongs to the pooled period.}
+precision is that of the whole period.}
 
-\item{assurance}{Probability in (0, 1), or \code{NULL} (default). Reports the
-recruitment the target would need at that level, which is what the
-supplied \code{n_recruit} can then be read against. Not available when the
-target has \code{eligible_per_unit} other than 1, as in \code{\link[=n_panel]{n_panel()}}.}
+\item{assurance}{Probability in (0, 1), or \code{NULL} (default). The result
+then gives the recruitment the target requires at that level, to
+compare with \code{n_recruit}. It is an error for a target with
+\code{eligible_per_unit} other than 1, as in \code{\link[=n_panel]{n_panel()}}.}
 
-\item{start}{\code{"gradual"}, \code{"immediate"} or \code{NULL}. See \code{\link[=n_panel]{n_panel()}}. On a
-stored plan this may be overridden, unlike \code{design}. It selects which
-start-up is described and moves no stored quantity, the recruitment being
-fixed before any of it is computed.}
+\item{start}{\code{"gradual"}, \code{"immediate"} or \code{NULL}, as in \code{\link[=n_panel]{n_panel()}}. On
+a stored plan, it can be replaced, unlike \code{design}. It selects the
+start-up described and changes no stored quantity, since the
+recruitment is fixed before the start-up is computed.}
 
-\item{rotation}{\code{NULL} or the rotation a rotating design's cohorts
-follow. See \code{\link[=n_panel]{n_panel()}}. On a stored plan this may be overridden, as
-\code{start} may. It changes the start-up and the units held, and moves no
-stored quantity.}
+\item{rotation}{\code{NULL} or the rotation of the cohorts of a rotating
+design, as in \code{\link[=n_panel]{n_panel()}}. On a stored plan, it can be replaced, as
+\code{start} can. It changes the start-up and the units held, and no stored
+quantity.}
 }
 \value{
 A \code{svyplan_panel} object, the class \code{\link[=n_panel]{n_panel()}} returns, with
 \verb{$solved} absent because nothing was solved for. \verb{$n_resp} and the
-headline \code{se}, \code{moe}, \code{cv} and \code{rmoe} describe the supplied recruitment, and
-\verb{$n_target} the requirement it is being compared against, so a
-recruitment below the requirement reports a \code{moe} above the target's.
+headline \code{se}, \code{moe}, \code{cv} and \code{rmoe} describe the given recruitment,
+and \verb{$n_target} the requirement it is compared with, so a recruitment
+below the requirement gives a \code{moe} above that of the target.
 }
 \description{
-Take a recruitment size a panel already has, or has been budgeted, and
-report the responding sample and the precision it leaves at each wave of
-a unit's life. This is the inverse of \code{\link[=n_panel]{n_panel()}}, running the same rates
-and the same embedded estimand from a size instead of solving for one.
+Computes the responding sample and the precision at each wave of the life
+of a unit, for a given or budgeted recruitment. This is the inverse of
+\code{\link[=n_panel]{n_panel()}}, with the same rates and the same embedded estimand, from a
+size instead of to one.
 }
 \details{
-The precision at a wave is the embedded estimand evaluated at that wave's
-expected respondents with \code{resp_rate = 1}, the panel's own losses having
-already been applied. The design effect, population size, interval method
-and degrees of freedom all come from the target, which is what makes the
-round trip exact:
+The precision at a wave is that of the embedded estimand at the expected
+respondents of the wave, with \code{resp_rate = 1}, since the losses of the
+panel are already applied. The design effect, population size, interval
+method and degrees of freedom come from the target, so the round trip is
+exact:
 \code{prec_panel(n_panel(target, retention, target_wave = w))} reproduces the
 target's own precision at wave \code{w}.
 
-A rotating panel has one precision rather than one per wave, its estimate
-pooling every cohort alive at the period. The per-wave rows of \verb{$waves}
-still report what an estimate from a single cohort would carry, which is
-the wave-1-only estimate a rotating design sometimes publishes, and they
-are not the period's precision.
+A rotating panel has one precision rather than one per wave, since its
+estimate combines every cohort alive at the period. The rows of \verb{$waves}
+still give the precision of an estimate from a single cohort, such as
+the wave-1 estimate some rotating designs publish, and not the precision
+of the period.
 }
 \examples{
 target <- n_prop(p = 0.5, moe = 0.031)
 ret <- c(0.878, 0.963, 0.936, 0.956)
 
-# A budget of 1500 addresses rather than the 1816 the target asks for
+# A budget of 1500 addresses rather than the 1815 the target requires
 short <- prec_panel(1500, target, retention = ret, resp_rate = 0.728)
 short
 
@@ -114,15 +113,14 @@ plan <- n_panel(target, retention = ret, resp_rate = 0.728)
 prec_panel(plan)$moe
 target$moe
 
-# Re-read a stored plan under retention that turned out worse
+# A stored plan assessed under a lower retention
 prec_panel(plan, retention = c(0.80, 0.90, 0.90, 0.92))$waves
 
 }
 \seealso{
-\code{\link[=n_panel]{n_panel()}} for the inverse (solve the recruitment from a
-target), \code{\link[=design_schedule]{design_schedule()}} for turning a rotating plan into an
-operational schedule, \code{\link[=prec_mean]{prec_mean()}} and \code{\link[=prec_prop]{prec_prop()}} for the
-single-period precision the waves are evaluated with.
+\code{\link[=n_panel]{n_panel()}} for the inverse, \code{\link[=design_schedule]{design_schedule()}} for the
+operational schedule of a rotating plan, and \code{\link[=prec_mean]{prec_mean()}} and
+\code{\link[=prec_prop]{prec_prop()}} for the single-period precision computed at each wave.
 
 Other repeated survey functions:
 \code{\link[=design_overlap]{design_overlap()}},

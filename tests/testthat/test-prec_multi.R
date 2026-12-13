@@ -123,7 +123,7 @@ test_that("prec_multi.svyplan_n preserves proportion method from n_multi()", {
   expect_equal(p_res$detail$.cv[1], ref$cv, tolerance = 1e-6)
 })
 
-test_that("prec_multi simple rejects invalid p", {
+test_that("prec_multi simple errors on invalid p", {
   expect_error(
     prec_multi(data.frame(p = 0, n = 100)),
     "p.*\\(0, 1\\)"
@@ -138,7 +138,7 @@ test_that("prec_multi simple rejects invalid p", {
   )
 })
 
-test_that("prec_multi simple rejects invalid var", {
+test_that("prec_multi simple errors on invalid var", {
   expect_error(
     prec_multi(data.frame(var = -10, n = 100)),
     "var.*positive"
@@ -192,19 +192,19 @@ test_that("prec_multi 3-stage requires take_3 column", {
   )
   expect_error(
     prec_cluster(targets, stage_cost = c(500, 100, 50)),
-    "a 3-stage table needs take column\\(s\\) 'take_3'"
+    "a 3-stage table requires take column\\(s\\) 'take_3'"
   )
   expect_error(
     prec_cluster(
       transform(targets, icc_2 = NULL),
       stage_cost = c(500, 100, 50)
     ),
-    "a 3-stage table needs take column\\(s\\) 'take_3'"
+    "a 3-stage table requires take column\\(s\\) 'take_3'"
   )
   expect_error(prec_cluster(targets), "'icc_2'.*past the last stage")
 })
 
-test_that("prec_multi cluster rejects NA in take_2", {
+test_that("prec_multi cluster errors on NA in take_2", {
   targets <- data.frame(
     p = c(0.3, 0.1),
     n_1 = c(50, 50),
@@ -217,7 +217,7 @@ test_that("prec_multi cluster rejects NA in take_2", {
   )
 })
 
-test_that("prec_multi cluster rejects negative unit_relvar", {
+test_that("prec_multi cluster errors on negative unit_relvar", {
   targets <- data.frame(
     p = 0.3,
     n_1 = 50,
@@ -231,7 +231,7 @@ test_that("prec_multi cluster rejects negative unit_relvar", {
   )
 })
 
-test_that("prec_multi cluster rejects zero unit_relvar", {
+test_that("prec_multi cluster errors on zero unit_relvar", {
   targets <- data.frame(
     p = 0.3,
     n_1 = 50,
@@ -245,7 +245,7 @@ test_that("prec_multi cluster rejects zero unit_relvar", {
   )
 })
 
-test_that("prec_multi cluster rejects negative var_ratio_1", {
+test_that("prec_multi cluster errors on negative var_ratio_1", {
   targets <- data.frame(
     p = 0.3,
     n_1 = 50,
@@ -259,7 +259,7 @@ test_that("prec_multi cluster rejects negative var_ratio_1", {
   )
 })
 
-test_that("prec_multi cluster rejects negative var_ratio_2", {
+test_that("prec_multi cluster errors on negative var_ratio_2", {
   targets <- data.frame(
     p = 0.3,
     n_1 = 50,
@@ -275,7 +275,7 @@ test_that("prec_multi cluster rejects negative var_ratio_2", {
   )
 })
 
-test_that("prec_multi cluster rejects missing icc_1", {
+test_that("prec_multi cluster errors on missing icc_1", {
   targets <- data.frame(p = 0.3, n_1 = 50, take_2 = 10)
   expect_error(
     prec_cluster(targets, stage_cost = c(500, 50)),
@@ -283,7 +283,7 @@ test_that("prec_multi cluster rejects missing icc_1", {
   )
 })
 
-test_that("prec_multi cluster rejects icc_1 out of range", {
+test_that("prec_multi cluster errors on icc_1 out of range", {
   targets <- data.frame(p = 0.3, n_1 = 50, take_2 = 2, icc_1 = -2)
   expect_error(
     prec_cluster(targets, stage_cost = c(500, 50)),
@@ -296,7 +296,7 @@ test_that("prec_multi cluster rejects icc_1 out of range", {
   )
 })
 
-test_that("prec_multi cluster rejects NA icc_1", {
+test_that("prec_multi cluster errors on NA icc_1", {
   targets <- data.frame(p = 0.3, n_1 = 50, take_2 = 10, icc_1 = NA_real_)
   expect_error(
     prec_cluster(targets, stage_cost = c(500, 50)),
@@ -304,7 +304,7 @@ test_that("prec_multi cluster rejects NA icc_1", {
   )
 })
 
-test_that("prec_multi 3-stage rejects missing icc_2", {
+test_that("prec_multi 3-stage errors on missing icc_2", {
   targets <- data.frame(
     p = 0.3,
     n_1 = 50,
@@ -318,7 +318,7 @@ test_that("prec_multi 3-stage rejects missing icc_2", {
   )
 })
 
-test_that("prec_multi 3-stage rejects NA icc_2", {
+test_that("prec_multi 3-stage errors on NA icc_2", {
   targets <- data.frame(
     p = 0.3,
     n_1 = 50,
@@ -333,7 +333,7 @@ test_that("prec_multi 3-stage rejects NA icc_2", {
   )
 })
 
-test_that("prec_multi rejects gross n above a finite row N with the label", {
+test_that("prec_multi errors on gross n above a finite row N with the label", {
   tg <- data.frame(
     name = c("ok", "bad"),
     p = c(0.3, 0.4),
@@ -530,7 +530,7 @@ test_that("a cv-target allocation reports .se and .moe on the way back", {
   expect_equal(max(d$.cv - c(0.10, 0.15)), 0, tolerance = 1e-6)
 })
 
-test_that("a prec object carrying no mode round trips on its cv", {
+test_that("a prec object with no mode round trips on its cv", {
   # The indicators round trip reads .moe only on a stored "moe" mode,
   # never on the column being populated. Now that a result built from sizes
   # alone carries a .moe, keying off the column instead would silently

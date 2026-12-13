@@ -56,9 +56,9 @@
 \item{x}{A \code{svyplan_deff} object from \code{\link[=design_effect]{design_effect()}}, or its summary for
 the summary print method.}
 
-\item{...}{For mathematical transformations, additional arguments passed to
-the underlying operation. The other methods do not support additional
-arguments.}
+\item{...}{For mathematical transformations, additional arguments passed
+to the underlying operation. For the other methods, an unused argument
+is an error.}
 
 \item{object}{A \code{svyplan_deff} object to summarize.}
 
@@ -73,10 +73,10 @@ is converted through \code{\link[=data.frame]{data.frame()}}.}
 \item{validRN}{Logical. Accepted for compatibility with \code{\link[=data.frame]{data.frame()}} in
 R 4.7.0 and later. Svyplan results already have valid row names.}
 
-\item{e1, e2}{Objects supplied to an arithmetic or comparison operator.}
+\item{e1, e2}{Operands of an arithmetic or comparison operator.}
 
-\item{value}{Replacement value. Replacement is refused, a design effect
-being the product of the components it carries.}
+\item{value}{Replacement value. Replacement is an error, since a design
+effect is the product of its components.}
 }
 \value{
 \code{print()} returns \code{x} invisibly. \code{summary()} returns a
@@ -93,8 +93,9 @@ transformations return ordinary numeric results.
 Display and coercion methods for the composed design effect that
 \code{\link[=design_effect]{design_effect()}} returns. \code{print()} gives the overall value, its
 components when there are several, and its basis, while \code{summary()} gives
-the decomposition as a table and the assumptions behind each component. The coercion and arithmetic methods let the object stand
-in for the overall value wherever a plain number is expected.
+the decomposition as a table and the assumptions of each component. With
+the coercion and arithmetic methods, the object can be used as the
+overall value wherever a plain number is expected.
 }
 \details{
 A \code{svyplan_deff} behaves as the numeric overall design effect wherever one
@@ -102,12 +103,12 @@ is expected. It can be passed to any \code{deff} argument, compared, and
 arithmetically combined, with the components dropped by any such
 operation.
 
-The decomposition is reached by name, under one set of names shared by
-every access route: \code{deff} for the overall value and \verb{deff_<component>}
+The components are accessed by name, with one set of names for every
+access route: \code{deff} for the overall value and \verb{deff_<component>}
 for each part, so \code{d$deff_cluster}, \code{d[["deff_cluster"]]},
 \code{as.list(d)$deff_cluster}, and \code{as.data.frame(d)$deff_cluster} are the
-same number. Naming a field that this design effect does not have is an
-error listing the ones it does. The overall value is always present, so a
+same number. A field name that the design effect does not have is an
+error that lists its fields. The overall value is always present, so a
 one-component design effect reports it twice, once as \code{deff} and once as
 the component it is made of.
 }

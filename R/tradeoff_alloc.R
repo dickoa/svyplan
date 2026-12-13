@@ -1,32 +1,34 @@
-#' Trade the precision of one objective component for another's
+#' Trade the precision of one objective component for another
 #'
-#' Tighten the CV of one component of a budget fit and see what a second
-#' component gives up, at the same budget, with every other component held
-#' at its baseline CV.
+#' Computes the coefficient of variation that a second component of a budget
+#' fit gives up when the coefficient of variation of one component is
+#' reduced, at the same budget and with every other component kept at its
+#' baseline coefficient of variation.
 #'
 #' Each row refits `object` with the CV of `improve` capped at `cv_mult`
 #' times its baseline, the CV of every component other than `allow` capped
 #' at its baseline, and the relative variance of `allow` as the objective.
-#' The fit's targets, stratum bounds, sample floors and budget all hold. A
-#' component whose baseline CV is 0, a census, keeps its strata at their
-#' upper counts. The refit is a sum-rule budget fit, so its continuous and
-#' whole designs, statuses and search bound mean what they mean in
-#' [n_alloc_joint()].
+#' The targets, stratum bounds, sample floors and budget of the fit all
+#' apply. A component whose baseline CV is 0, a census, keeps its strata at
+#' their upper counts. The refit is a budget fit under the sum rule, so its
+#' continuous and whole designs, statuses and search bound have the meaning
+#' they have in [n_alloc_joint()].
 #'
-#' With `baseline = "continuous"` and slopes the fit reports as
+#' With `baseline = "continuous"` and slopes that the fit reports as
 #' `"available"`, `estimated_allow_cv` is the first-order estimate from the
-#' frontier's normal, and it is `NA` otherwise. The normal is the priorities
+#' normal of the frontier, and it is `NA` otherwise. The normal is the priorities
 #' under the sum rule and `$optimization$objective_weights` under the worst
 #' rule. A binding target whose variance is a fixed combination of the
-#' components' variances adds its multiplier to each component in that
-#' combination. Both comparisons leave out the moves that would shift a
-#' stratum at its bound or the total of a level held at its sample floor.
+#' variances of the components adds its multiplier to each component in
+#' that combination. Both comparisons exclude the moves that would shift a
+#' stratum at its bound or the total of a level kept at its sample floor.
 #' The estimate is `NA` when the exchange would break such a
-#' target, as one on the estimate of `allow` does, and when the components'
-#' variances are linearly dependent, as an overall component and those of
-#' all its domains are. It is also `NA` when those moves leave the variance
-#' of `improve` or of `allow` unchanged to first order, as they do for a
-#' level held at its floor whose strata no other component or target uses.
+#' target, as a target on the estimate of `allow` does, and when the
+#' variances of the components are linearly dependent, as an overall
+#' component and the components of all its domains are. It is also `NA`
+#' when those moves do not change the variance of `improve` or of `allow`
+#' to first order, as for a level kept at its floor whose strata no other
+#' component or target uses.
 #'
 #' @param object A budget fit from [n_alloc_joint()] on an element frame.
 #' @param improve,allow Two different components of `object$objective$component`.
@@ -34,20 +36,20 @@
 #'   at most 1. One row per value.
 #' @param baseline `"field"` (default) compares with the whole design of
 #'   `object`, `"continuous"` with its continuous design.
-#' @param control Search settings as in [n_alloc_joint()]. The default is the
-#'   fit's own.
+#' @param control Search settings as in [n_alloc_joint()]. The default is
+#'   the setting of the fit.
 #' @return A data frame, one row per `cv_mult`, with `requested_cv` for
-#'   `improve` and `baseline_allow_cv`, `estimated_allow_cv`, the continuous
-#'   design's `continuous_improve_cv`, `continuous_allow_cv`,
-#'   `continuous_cost` and `continuous_status`, the whole design's
+#'   `improve`, `baseline_allow_cv` and `estimated_allow_cv`, for the
+#'   continuous design `continuous_improve_cv`, `continuous_allow_cv`,
+#'   `continuous_cost` and `continuous_status`, for the whole design
 #'   `field_improve_cv`, `field_allow_cv`, `field_cost`, `field_status` and
-#'   `field_allow_lower_bound`, a CV no whole design within the budget beats,
-#'   and the list columns `components` (each component's baseline, cap,
-#'   continuous and field CV) and `n_continuous` and `n_field` (the
-#'   allocations, `NULL` when none). A status is `"optimal"`, `"feasible"`,
+#'   `field_allow_lower_bound`, a CV below which no whole design within the
+#'   budget goes, and the list columns `components` (the baseline, cap,
+#'   continuous and field CV of each component) and `n_continuous` and
+#'   `n_field` (the allocations, `NULL` when none). A status is `"optimal"`, `"feasible"`,
 #'   `"limit"` or `"gap"` as in [n_alloc_joint()], `"infeasible"` when no
-#'   design meets the caps within the budget, or `"unknown"` when the solve
-#'   could not tell.
+#'   design meets the caps within the budget, or `"unknown"` when the solver
+#'   cannot determine either.
 #' @family stratified design functions
 #' @seealso [n_alloc_joint()], [prec_alloc_joint()]
 #' @examples
@@ -108,7 +110,10 @@ tradeoff_alloc <- function(
       length(cv_mult) == 0L ||
       any(!is.finite(cv_mult) | cv_mult <= 0 | cv_mult > 1)
   ) {
-    stop("'cv_mult' must hold positive multipliers of at most 1", call. = FALSE)
+    stop(
+      "'cv_mult' must contain positive multipliers of at most 1",
+      call. = FALSE
+    )
   }
   i <- match(improve, ids)
   j <- match(allow, ids)
@@ -119,7 +124,7 @@ tradeoff_alloc <- function(
   }
   base_cv <- base$.cv[match(ids, base$component)]
   rate <- .tradeoff_rate(object, i, j, baseline)
-  problem <- p$problem
+  problem <- .joint_problem(object)
   rows <- lapply(cv_mult, function(m) {
     requested <- base_cv
     requested[i] <- base_cv[i] * m
@@ -222,7 +227,7 @@ tradeoff_alloc <- function(
 #' @keywords internal
 #' @noRd
 .tradeoff_target_terms <- function(object, pair) {
-  problem <- object$params$problem
+  problem <- .joint_problem(object)
   at_bound <- object$detail$.binding[match(
     problem$stratum_ids,
     object$detail$stratum
@@ -293,7 +298,7 @@ tradeoff_alloc <- function(
 .tradeoff_refit <- function(object, requested, improve, allow, control) {
   p <- object$params
   obj <- object$objective
-  problem <- p$problem
+  problem <- .joint_problem(object)
   targets <- p$targets
   if (is.null(targets) || nrow(targets) == 0L) {
     targets <- data.frame(
@@ -408,7 +413,11 @@ tradeoff_alloc <- function(
     )
   }
   status_of <- function(e) {
-    if (inherits(e, "svyplan_alloc_infeasible")) "infeasible" else "unknown"
+    if (inherits(e, "svyplan_error_alloc_infeasible")) {
+      "infeasible"
+    } else {
+      "unknown"
+    }
   }
   out <- list(continuous_status = "unknown", field_status = "unknown")
   cont <- run(FALSE)

@@ -90,7 +90,7 @@ test_that("the change parts from the fixed draw as documented", {
   expect_equal(round(gap(0.10), 1), -1.7)
 })
 
-## T2. Each part fits the frame on its own
+## T2. Each part fits the frame separately
 
 test_that("independent draws lift the distinct-units bound", {
   expect_error(
@@ -494,7 +494,7 @@ test_that("predict reproduces direct calls under the independent draw", {
   )
 })
 
-test_that("a plan profile carries the draw and validates it", {
+test_that("a plan profile stores the draw and validates it", {
   plan <- svyplan(overlap_draw = "independent")
   expect_equal(
     prec_change(
@@ -564,4 +564,18 @@ test_that("print names the independent draw only where it moves the result", {
     overlap_cor = 0.8,
     overlap_draw = "independent"
   )))
+})
+
+test_that("a full panel with a small change in scale has the closed-form size", {
+  for (N in c(Inf, 200)) {
+    fit <- n_change(
+      sd = c(1, 1.0001),
+      moe = 2e-5,
+      N = N,
+      overlap = 1,
+      overlap_cor = 1
+    )
+    expect_equal(fit$n, 1 / ((0.2 / qnorm(0.975))^2 + 1 / N))
+    expect_equal(prec_change(fit)$moe / 2e-5, 1)
+  }
 })

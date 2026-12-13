@@ -52,7 +52,7 @@ test_that("a two-phase mu must be one finite number", {
 ## S3. Rotation lags and horizons must be finite
 ## Oracle: specification.
 
-test_that("an infinite lag or horizon is refused with a clear message", {
+test_that("an infinite lag or horizon is an error with a clear message", {
   r <- design_rotation("2-2-2")
   expect_error(
     design_overlap(r, max_lag = Inf),
@@ -77,10 +77,10 @@ test_that("a rotation and an overlap read fields through [[ and as.list()", {
   expect_identical(r[[2]], as.double(r)[2])
   expect_identical(
     names(as.list(r)),
-    c("take", "spec", "life", "in_sample", "unbroken", "equal_take")
+    c("size", "spec", "life", "in_sample", "unbroken", "equal_size")
   )
-  expect_identical(as.list(r)$take, as.double(r))
-  expect_identical(r$take, as.double(r))
+  expect_identical(as.list(r)$size, as.double(r))
+  expect_identical(r$size, as.double(r))
   expect_error(r[["lifetime"]], "no field 'lifetime' in a rotation pattern")
 
   o <- design_overlap(r)

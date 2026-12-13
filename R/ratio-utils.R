@@ -26,7 +26,7 @@ check_component_cor <- function(component_cor, name = "component_cor") {
     is.null(r) || is.null(cv_num) || is.null(cv_den) || is.null(component_cor)
   ) {
     stop(
-      "a ratio needs 'r', 'cv_num', 'cv_den', and 'component_cor'",
+      "a ratio requires 'r', 'cv_num', 'cv_den', and 'component_cor'",
       call. = FALSE
     )
   }
@@ -164,7 +164,7 @@ check_component_cor <- function(component_cor, name = "component_cor") {
   if (length(absent) > 0L) {
     stop(
       sprintf(
-        "a ratio row needs 'r', 'cv_num', 'cv_den', and 'component_cor'; column(s) %s are absent",
+        "a ratio row requires 'r', 'cv_num', 'cv_den', and 'component_cor'; column(s) %s are absent",
         paste(sQuote(absent), collapse = ", ")
       ),
       call. = FALSE
@@ -179,7 +179,7 @@ check_component_cor <- function(component_cor, name = "component_cor") {
     if (anyNA(moments)) {
       stop(
         sprintf(
-          "row %d sets 'r' but leaves %s missing",
+          "row %d sets 'r' but not %s",
           i,
           paste(sQuote(names(moments)[is.na(moments)]), collapse = ", ")
         ),

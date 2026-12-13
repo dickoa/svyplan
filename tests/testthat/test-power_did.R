@@ -710,7 +710,7 @@ test_that("power_did derives effect from treat and control when omitted", {
   }
 })
 
-test_that("power_did rejects a zero implied effect when effect is omitted", {
+test_that("power_did errors on a zero implied effect when effect is omitted", {
   expect_error(
     power_did(
       treat = c(50, 55),
@@ -778,7 +778,7 @@ test_that("power_did: params stored correctly", {
   expect_null(res$params$var)
 })
 
-test_that("var and sd are rejected under outcome = 'prop'", {
+test_that("var and sd are an error under outcome = 'prop'", {
   expect_error(
     power_did(
       treat = c(0.2, 0.3),
@@ -853,33 +853,26 @@ test_that("the within-arm overlap correction uses that arm's own N", {
   }
 })
 
-## A change the overlap leaves without variance
-
-test_that("power_did refuses a change with no sampling variance, as power_mean does", {
-  v <- c(1, 1 + 1e-6)
-  expect_error(
-    power_mean(var = v, effect = 0.1, overlap = 1, overlap_cor = 1),
-    "carries no sampling variance"
+test_that("power sizing keeps a small positive change variance", {
+  v <- c(1, 1.0001^2)
+  n <- (qnorm(0.95) + qnorm(0.8))^2
+  mean_fit <- power_mean(
+    var = v,
+    effect = 1e-4,
+    alternative = "one.sided",
+    overlap = 1,
+    overlap_cor = 1
   )
-  expect_error(
-    power_did(
-      treat = c(10, 11),
-      control = c(10, 10.5),
-      var = c(v, v),
-      overlap = 1,
-      overlap_cor = 1
-    ),
-    "carries no sampling variance"
+  did_fit <- power_did(
+    treat = c(0, 1e-4),
+    control = c(0, 0),
+    var = c(v, v),
+    alternative = "one.sided",
+    overlap = 1,
+    overlap_cor = 1
   )
-  expect_true(is.finite(
-    power_did(
-      treat = c(10, 11),
-      control = c(10, 10.5),
-      var = c(1, 1.2, 1, 1.2),
-      overlap = 0.5,
-      overlap_cor = 0.6
-    )$n
-  ))
+  expect_equal(mean_fit$n, n, tolerance = 1e-10)
+  expect_equal(did_fit$n, 2 * n, tolerance = 1e-10)
 })
 
 

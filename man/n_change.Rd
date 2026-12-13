@@ -38,266 +38,204 @@ n_change(var = NULL, ...)
 \method{n_change}{svyplan_prec}(var, ..., moe = NULL, cv = NULL, rmoe = NULL)
 }
 \arguments{
-\item{var}{For the default method: the population variance \eqn{S^2} on
-each occasion, one value for both or one per occasion. Estimate from a
-pilot study, a previous round, or published data. Supply this, \code{p} or
-\code{r}. For \code{svyplan_prec} objects: a precision result from
-\code{\link[=prec_change]{prec_change()}}.}
+\item{var}{For the default method, the population variance \eqn{S^2} on
+each occasion, one value for both or one per occasion. One of \code{var},
+\code{sd}, \code{p} and \code{r} is given. For a \code{svyplan_prec} object, a precision
+result from \code{\link[=prec_change]{prec_change()}}.}
 
-\item{...}{Additional arguments passed to methods. Unused arguments are rejected.}
+\item{...}{Arguments passed to methods. An unused argument is an error.}
 
 \item{sd}{Population standard deviation on each occasion, an alternative
-spelling of \code{var}. Supply exactly one of \code{var} or \code{sd}.}
+to \code{var}.}
 
-\item{p}{The two occasion proportions, \code{c(p1, p2)}, as an alternative to
-\code{var}. The occasion variances are then \eqn{Np(1-p)/(N-1)}, the same
-finite population variance \code{\link[=n_prop]{n_prop()}} uses, and the change is
-\eqn{p_2 - p_1}, so \code{change} is determined and must not be supplied.
-Sizing for a change in a proportion is the ordinary case for a repeated
-household survey tracking an indicator.}
+\item{p}{The two occasion proportions, \code{c(p1, p2)}, an alternative to
+\code{var}. The occasion variances are then \eqn{Np(1-p)/(N-1)}, the finite
+population variance of \code{\link[=n_prop]{n_prop()}}, and the change is \eqn{p_2 - p_1},
+so \code{change} is an error.}
 
 \item{r}{The two occasion ratios of totals, \code{c(r1, r2)}, each
-\code{mean(y) / mean(x)} as in \code{\link[=n_ratio]{n_ratio()}}, as an alternative to \code{var} and
-\code{p}. The change is \eqn{r_2 - r_1}, so \code{change} is determined and must
-not be supplied. See the section on a ratio of totals.}
+\code{mean(y) / mean(x)} as in \code{\link[=n_ratio]{n_ratio()}}, an alternative to \code{var} and \code{p}.
+The change is \eqn{r_2 - r_1}, so \code{change} is an error. \link{overlap_model}
+gives the variance of a ratio.}
 
-\item{cv_num}{Coefficient of variation of the ratio's numerator
-variable, one value for both occasions or one per occasion. Used with
+\item{cv_num}{Coefficient of variation of the numerator variable of the
+ratio, one value for both occasions or one per occasion. Used with \code{r}
+only.}
+
+\item{cv_den}{Coefficient of variation of the denominator variable of
+the ratio, one value for both occasions or one per occasion. Used with
 \code{r} only.}
 
-\item{cv_den}{Coefficient of variation of the ratio's denominator
-variable, one value for both occasions or one per occasion. Used with
-\code{r} only.}
+\item{component_cor}{Correlation between the numerator and the
+denominator of the ratio on one unit, in \eqn{[-1, 1]}, one value or
+one per occasion. Used with \code{r} only. It is not \code{overlap_cor}, the
+correlation between occasions.}
 
-\item{component_cor}{Correlation between the ratio's numerator and
-denominator on one unit, in \eqn{[-1, 1]}, one value or one per
-occasion. Used with \code{r} only. It is not \code{overlap_cor}, which
-correlates the occasions.}
+\item{change}{Expected change, \eqn{\mu_2 - \mu_1}, on the \code{var} scale,
+possibly negative. Required with a \code{cv} or \code{rmoe} target, which are
+defined relative to it.}
 
-\item{change}{Expected change, \eqn{\mu_2 - \mu_1}, on the \code{var} scale. It
-may be negative. Required when \code{cv} or \code{rmoe} is specified, both being
-defined against it. Determined by \code{p} on the proportion scale.}
-
-\item{moe}{Desired margin of error on the change, the half-width of its
-confidence interval, in the units the change is measured in. Specify
-exactly one of \code{moe}, \code{cv}, or \code{rmoe}.}
+\item{moe}{Margin of error of the change, the half-width of its
+confidence interval, in the unit of the change. Exactly one of \code{moe},
+\code{cv} and \code{rmoe} is given.}
 
 \item{cv}{Target standard error relative to the change, so \code{cv = 0.10}
-asks for a standard error one tenth of the change being measured.
-Requires \code{change}. Specify exactly one of \code{moe}, \code{cv}, or \code{rmoe}.}
+is a standard error of one tenth of the change. Requires \code{change}.}
 
-\item{rmoe}{Target margin of error relative to the change, so
-\code{rmoe = 0.25} asks for a 95 percent interval whose half-width is a
-quarter of the change. It is \code{moe / abs(change)} and requires \code{change}.
-Specify exactly one of \code{moe}, \code{cv}, or \code{rmoe}.}
+\item{rmoe}{Target margin of error relative to the change,
+\code{moe / abs(change)}, so \code{rmoe = 0.25} is a 95 percent interval whose
+half-width is a quarter of the change. Requires \code{change}.}
 
 \item{alpha}{Significance level, default 0.05.}
 
-\item{N}{Population size. \code{Inf} (default) means no finite population
-correction. One value covers both occasions, and two are accepted only at
-\code{overlap = 0}, where the occasions are independent and may legitimately
-be different populations. A positive \code{overlap} requires a single \code{N},
-since units can only be shared by samples drawn from one population.}
+\item{N}{Population size, \code{Inf} (default) for no finite population
+correction. One value applies to both occasions. Two different values
+are accepted only at \code{overlap = 0}, where the occasions are independent
+and can be different populations, because a positive overlap requires
+samples drawn from one population.}
 
-\item{deff}{Design effect multiplier (> 0), applied to the variance of
-the change rather than to either occasion separately. See Details.}
+\item{deff}{Design effect of the change, positive, applied to the
+variance of the change and not to either occasion, as \code{\link[=prec_change]{prec_change()}}
+describes.}
 
-\item{resp_rate}{Expected response rate among eligible units, in (0, 1].
-Default 1 (no adjustment). Each occasion's size is inflated by
-\code{1 / resp_rate}. It is a single round's response, not attrition across a
-panel. See the nonresponse section of \link{svyplan-package} for what the rate
-counts and what this adjustment does and does not claim.}
+\item{resp_rate}{Expected response rate among eligible units, in (0, 1],
+1 by default. The size of each occasion is increased by the factor
+\code{1 / resp_rate}. It is the response of one round, not the attrition of
+a panel. The nonresponse section of \link{svyplan-package} defines the rate
+and what the adjustment assumes.}
 
 \item{eligibility_rate}{Share of issued units in scope, such as dwellings
-found occupied, in (0, 1]. Default 1. It applies to both occasions, and
-with a finite \code{N} the population in scope is \code{N * eligibility_rate}. See
-the nonresponse section of \link{svyplan-package}.}
+found occupied, in (0, 1], 1 by default. It applies to both occasions,
+and with a finite \code{N}, the population in scope is
+\code{N * eligibility_rate}.}
 
 \item{eligible_per_unit}{Eligible units per sampled unit, a positive
-number, default 1, such as women aged 15 to 49 per household, and it can
-exceed 1. It applies to both occasions. \code{n} and \code{N} stay in sampled
-units, while the precision is computed on the eligible respondents out
-of \code{N * eligibility_rate * eligible_per_unit} eligible units. Above 1,
-\code{deff} must carry the correlation among the eligible units of one
-sampled unit. See the section on eligible units in \code{\link[=n_prop]{n_prop()}}.}
+number, 1 by default, such as women aged 15 to 49 per household, which
+can exceed 1. It applies to both occasions. \code{n} and \code{N} stay in sampled
+units, and the precision is computed on the eligible respondents out of
+\code{N * eligibility_rate * eligible_per_unit} eligible units. Above 1,
+\code{deff} must include the correlation among the eligible units of one
+sampled unit, as the section on eligible units in \code{\link[=n_prop]{n_prop()}} describes.}
 
 \item{ratio}{Size of the first occasion relative to the second, so
-\code{ratio = 2} sizes a large baseline against a smaller follow-up. Default
-1, equal occasions, which returns a single size. Because \code{overlap} is
-measured against the first occasion it cannot exceed \code{1 / ratio} once
+\code{ratio = 2} sizes a large baseline against a smaller follow-up. The
+default 1 gives equal occasions and a single size. Since \code{overlap} is
+measured against the first occasion, it cannot exceed \code{1 / ratio} when
 the first occasion is the larger.}
 
-\item{overlap}{Fraction of the first occasion's \strong{responding} sample
-carried into the second, in \eqn{[0, 1]}. \code{0} (default) drops the
-covariance entirely and reproduces the two-independent-samples size. \code{1}
-means every responding unit of the first occasion is measured again,
-which is a full panel when the occasions are the same size. A rotation
-pattern determines the issued figure, \code{(D - 1) / D} between consecutive
-occasions of an in-for-\code{D} schedule, and \code{\link[=design_overlap]{design_overlap()}} computes it
-at every lag, an occasion there being a period of the rotation. The two are the same number at full response only. See
-\code{\link[=prec_change]{prec_change()}} on what a response rate below 1 does to this reading.}
+\item{overlap}{Fraction of the \strong{responding} sample of the first
+occasion that is also in the second, in \eqn{[0, 1]}. \code{0} (default)
+drops the covariance and gives the size of two independent samples. \code{1}
+measures every responding unit of the first occasion again, a full panel
+when the occasions have the same size. A rotation pattern determines
+the issued overlap, \code{(D - 1) / D} between consecutive occasions of an
+in-for-\code{D} schedule, which \code{\link[=design_overlap]{design_overlap()}} computes at every lag, an
+occasion being a period of the rotation. The issued and responding
+overlaps are equal at full response only, as \link{overlap_model} states.}
 
 \item{overlap_cor}{Correlation between the two occasions among the
-overlapping units, in \eqn{[0, 1]}. Default 0, which makes overlap
-worthless, since it is the product \code{overlap * overlap_cor} that reduces
-the size, so a full panel of uncorrelated measurements saves nothing. On the
-proportion scale two Bernoulli marginals bound the correlation they can
-have, and a value above that bound is rejected. For a ratio it is the
-correlation of the ratio's linearized variable. See the section on a
-ratio of totals.}
+overlapping units, in \eqn{[0, 1]}. At the default 0 the covariance
+is zero. With independent draws, overlap can still affect the finite
+population correction. For proportions the two marginals bound the
+correlation. With positive overlap, a value above that bound is an
+error. For ratios use the correlation of the linearized variable.}
 
 \item{overlap_draw}{How the shared units are drawn, \code{"fixed"} (default)
-for a fixed count drawn with the rest of each occasion's sample, or
-\code{"independent"} for a retained panel topped up on each occasion by a
-fresh sample drawn independently of it from the whole frame. See
-\link{overlap_model} for the variance under each.}
+for a fixed count drawn with the rest of the sample of each occasion,
+or \code{"independent"} for a retained panel completed on each occasion by a
+new sample drawn independently of it from the whole frame.
+\link{overlap_model} gives the variance under each.}
 
-\item{df}{Degrees of freedom of the variance estimator the planned design
-will have, typically sampled PSUs minus strata, and available from
-\code{\link[=design_df]{design_df()}}. It switches the interval quantile from normal to t.
-\code{NULL} (default) applies no adjustment.}
+\item{df}{Degrees of freedom of the variance estimator of the planned
+design, typically the number of sampled PSUs minus the number of
+strata, as \code{\link[=design_df]{design_df()}} computes them. It replaces the normal quantile
+of the interval with a t quantile. \code{NULL} (default) applies no
+adjustment.}
 
 \item{plan}{Optional \code{\link[=svyplan]{svyplan()}} object providing design defaults.}
 }
 \value{
 A \code{svyplan_n} object with \code{type = "change"}:
 \describe{
-\item{\code{n}}{Required size per occasion, continuous and gross. It already
-carries \code{deff} and the \code{1 / (resp_rate * eligibility_rate)} inflation, so
-it counts the units to release on each occasion, not the completed
-interviews. A single value when \code{ratio = 1}, otherwise one per occasion.
-\verb{$n} and \code{as.double()} keep the unrounded value, which is what makes the
-round trip through \code{\link[=prec_change]{prec_change()}} exact, whereas \code{print()} rounds up to
-the whole units you would field. A positive overlap means the occasions
-are not disjoint, so the number of distinct units sampled is less than
-the sum. The number of interviews is not, since a shared unit is
-interviewed on both occasions.}
-\item{\code{se}, \code{moe}, \code{cv}, \code{rmoe}}{Precision the design achieves at that
-size, the same values \code{\link[=prec_change]{prec_change()}} reports for the same inputs.
-\code{cv} and \code{rmoe} are \code{NA} unless the change is known.}
-\item{\code{params}}{The validated inputs, including whichever of \code{moe},
-\code{cv}, or \code{rmoe} was the target. Dispersion is always stored as \code{var},
-a pair, and \code{p} is kept as well when the proportion scale was used.
-A ratio keeps \code{r}, its three moments and the \code{unit_relvar} of each
-occasion, \code{var} then being the variance of its linearized variable.
-\code{overlap_share} is the variance at \code{n} as a share of the variance of
-two independent samples of that size, finite-population terms
-included.}
+\item{\code{n}}{Continuous gross sample size per occasion, one value for
+\code{ratio = 1} or two otherwise. The net size is
+\code{n * resp_rate * eligibility_rate * eligible_per_unit}.
+A respondent interviewed twice counts once on each occasion.
+\code{as.double()} and \code{\link[=prec_change]{prec_change()}} use the continuous size.}
+\item{\code{n_int}}{Whole sizes for unequal occasions. For either equal or
+unequal sizes, \code{as.integer()} returns the counts that \code{print()} shows.}
+\item{\code{se}, \code{moe}, \code{cv}, \code{rmoe}}{Precision of the design at that size,
+the values \code{\link[=prec_change]{prec_change()}} reports for the same inputs. \code{cv} and
+\code{rmoe} are \code{NA} unless the change is known.}
+\item{\code{params}}{The validated inputs, with the target among \code{moe},
+\code{cv} and \code{rmoe}. The dispersion is always stored as \code{var}, a pair, and
+\code{p} is also kept on the proportion scale. A ratio keeps \code{r}, its three
+moments and the \code{unit_relvar} of each occasion, \code{var} then being the
+variance of its linearized variable. \code{overlap_share} is the variance
+at \code{n} as a share of the variance of two independent samples of that
+size, finite population terms included.}
 }
 }
 \description{
-Compute the sample size per occasion required to estimate the change in a
-mean, a proportion or a ratio of totals between two occasions of the same
-population with a
-specified margin of error or coefficient of variation, given how far the
-two samples overlap.
+Computes the sample size per occasion required to estimate the change in
+a mean, a proportion or a ratio of totals between two occasions of the
+same population with a given margin of error or coefficient of
+variation, given the overlap of the two samples.
 }
 \details{
-\subsection{Level or change}{
-
-A repeated survey publishes three things, and each is sized by its own
-function. The level at one occasion is \code{\link[=n_mean]{n_mean()}} or \code{\link[=n_prop]{n_prop()}} and is a
-function of that occasion's size alone. A fresh sample each round does
-nothing for it either, and the two designs give the same single-occasion
-precision at the same size. The change between two occasions is this
-function, which overlap improves while the covariance it induces is
-positive (see the finite population case below). The average of several
-occasions is \code{\link[=n_pooled]{n_pooled()}}, which overlap works against, because the
-covariance it induces is subtracted in a difference and added in a sum.
-With a finite \code{N} that holds while the overlap exceeds the sampling
-fraction, and \code{\link[=prec_pooled]{prec_pooled()}} gives the boundary. A design serving more
-than one of the three takes the largest of the three requirements, since
-none dominates.
-
 The estimate of change is the difference of the two occasion estimates,
-each from its own occasion's sample. Composite estimators, which also
-carry forward an earlier occasion's estimate, are out of scope.
+each from the sample of that occasion. Composite estimators, which
+also use the estimate of an earlier occasion, are out of scope.
+\link{overlap_model} places the change among the estimates of a repeated
+survey and gives the treatment of a ratio of totals. \code{\link[=prec_change]{prec_change()}}
+gives the variance.
 
-The change variance is \eqn{A/n_2 + B} in the net second-occasion size,
-where
+For net size \eqn{n_2} on the second occasion the variance is
+\eqn{deff\,(A/n_2 + B)}{deff (A/n_2 + B)}. With positive fixed overlap,
 
-\deqn{A = v_1/r + v_2 - 2\,\mathrm{overlap}\,\rho\sqrt{v_1v_2}, \qquad
-      B = -\frac{v_1 + v_2 - 2\rho\sqrt{v_1v_2}}{N},}{A = v_1/r + v_2 - 2 overlap rho sqrt(v_1v_2), B = -(v_1 + v_2 - 2 rho sqrt(v_1v_2))/N,}
+\deqn{A = v_1/r + v_2 - 2\,\mathrm{overlap}\,\rho\sqrt{v_1v_2},}{A = v_1/r + v_2 - 2 overlap rho sqrt(v_1v_2),}
+\deqn{B = -\frac{v_1 + v_2 - 2\rho\sqrt{v_1v_2}}{N},}{B = -(v_1 + v_2 - 2 rho sqrt(v_1v_2))/N,}
 
 with \eqn{r} the \code{ratio}, \eqn{\rho} the \code{overlap_cor} and \eqn{N} the
-population in scope, \code{N * eligibility_rate}. The finite
-population terms collect into \eqn{B}, a constant no sample size can
-move, so the target inverts in closed form rather than by search. Both
-coefficients are written above for a positive \code{overlap}. At
-\code{overlap = 0} the covariance is dropped entirely, so
-\eqn{A = v_1/r + v_2} and \eqn{B = -v_1/N_1 - v_2/N_2}, which is what
-lets the two occasions come from different populations. See
-\code{\link[=prec_change]{prec_change()}} for the variance itself and for the piecewise statement.
+eligible population \code{N * eligibility_rate * eligible_per_unit}.
+With independent draws, \eqn{B} is the population term in \link{overlap_model}.
+At zero overlap the samples are independent,
+\eqn{A = v_1/r + v_2} and \eqn{B = -v_1/N_1 - v_2/N_2}.
+In each case \eqn{B} is constant in \eqn{n_2}, so the function solves
+for the size directly.
+\subsection{Attainable precision}{
 
-Overlap and correlation only ever act together. At \code{overlap_cor = 0} the
-size is what two independent samples would need whatever the overlap, and
-the two arguments are worth setting from the same evidence. A rotation
-pattern fixes \code{overlap}, and a previous round of the same survey is what
-identifies \code{overlap_cor}.
+With positive fixed overlap, the number of distinct respondents cannot
+exceed the eligible population, even if each sample fits separately.
+With independent draws the bound applies separately to each part.
+See \link{overlap_model} for both bounds.
 
-The design effect is that of the change, not of either occasion. A
-clustered design revisiting the same clusters has a smaller one than a
-design that reclusters between occasions, because the cluster effects
-partly cancel in the difference. Passing an occasion's design effect
-here therefore over-sizes a design that keeps its clusters.
-}
+The requested ratio applies to the continuous sizes. The function
+rounds each size up and adjusts the pair if necessary to attain the
+target within the frame. The resulting ratio can differ from \code{ratio}.
+The target must be attainable with whole sizes.
 
-\subsection{A ratio of totals}{
+Full overlap with unit correlation, at equal sizes and variances, gives a
+change without sampling variance, since the same units are measured
+twice. No size is then defined, and the function stops with an error
+instead of returning zero.
 
-A ratio \eqn{R = \bar Y / \bar X}{R = Ybar / Xbar}, such as an
-unemployment rate, enters through its linearized variable
-\eqn{z = (y - Rx)/\bar X}{z = (y - R x) / Xbar}, whose variance on each
-occasion is \eqn{R^2 L}, with \eqn{L} the unit relative variance
-\code{\link[=n_ratio]{n_ratio()}} reports. That variance takes the place of \code{var} in every
-formula here and is what \code{params$var} records. \code{overlap_cor} is then the
-correlation of \eqn{z} between the occasions, not of the numerator. The
-two are close when the denominator is stable, as for an unemployment
-rate over a steady labor force, and the first can be derived from the
-cross-occasion correlations of the two components where those are known.
-\code{deff} is the design effect of the change in \eqn{z}.
-}
-
-\subsection{When no size is enough, and when any size is}{
-
-At positive overlap, the two responding samples must fit their shared
-finite population. A target whose required sizes violate
-\code{n1_net + n2_net - overlap * n1_net <= N} is unattainable at the stated
-overlap, even if each individual sample fits. The whole sizes round the
-solved pair up, which keeps the requested ratio, and add units only where
-the rounded pair misses the target. A frame that cannot hold the rounded
-pair lowers the larger size to what it holds, or lowers the smaller size
-and raises its partner, and a target no whole pair
-within the frame reaches is unattainable too. Increase overlap or relax
-the precision target.
-See \code{\link[=prec_change]{prec_change()}} for the variance and bound.
-
-Two boundaries are worth knowing before reading a result. Full overlap
-with unit correlation at equal sizes and variances leaves the change with
-no sampling variance at all, since the same units are measured twice, so no
-size is identified and the function says so rather than returning zero.
-
-At a finite \code{N} with equal occasions and full response, at zero or full
-overlap, the requirement rises toward \code{N} but never past it, because two
-censuses of one population measure the change exactly. Every target is
-attainable there, and a demanding one simply returns a near-census.
-Between the two, the union of the samples, \code{(2 - overlap) * n}, must
-still fit in \code{N}, so a demanding target can be unattainable. Unequal
-occasions or a response rate below 1 remove the guarantee at any
-overlap, since the size released is then larger than the sample carrying
-the precision, and a target beyond reach is reported as unattainable.
+With equal sizes and full response, two censuses give zero variance
+at zero or full overlap. With partial fixed overlap, unequal sizes or
+incomplete response, some targets can be unattainable.
 }
 }
 \examples{
 # Two independent occasions
 n_change(var = 100, moe = 2)
 
-# A half-overlapping panel correlated 0.6 needs fewer units per occasion
+# A half-overlapping panel correlated 0.6 requires fewer units per occasion
 n_change(var = 100, moe = 2, overlap = 0.5, overlap_cor = 0.6)
 
 # A 6-point rise in a proportion, resolved to within 2 points
 n_change(p = c(0.30, 0.36), moe = 0.02)
 
-# The same target under a consecutive-month CPS-style overlap of 0.75
+# The same target with an overlap of 0.75 between consecutive months
 n_change(p = c(0.30, 0.36), moe = 0.02, overlap = 0.75, overlap_cor = 0.5)
 
 # A change in an unemployment rate between two quarters, to within half
@@ -306,7 +244,7 @@ n_change(r = c(0.0615, 0.0646), cv_num = 4.9, cv_den = 0.73,
          component_cor = 0.15, moe = 0.005, overlap = 0.8,
          overlap_cor = 0.54)
 
-# Relative target: resolve the change to within a quarter of itself
+# Relative target, a margin of a quarter of the change
 n_change(var = 100, change = 5, rmoe = 0.25)
 
 # A large baseline against a smaller follow-up
@@ -315,7 +253,7 @@ n_change(var = 100, moe = 2, ratio = 2)
 # With FPC, design effect, and response
 n_change(var = 100, moe = 2, N = 20000, deff = 1.5, resp_rate = 0.8)
 
-# A small frame with a retained panel and independent fresh draws
+# A small frame with a retained panel and independent new draws
 n_change(var = 100, moe = 4, N = 400, overlap = 0.5, overlap_cor = 0.8,
          overlap_draw = "independent")
 
@@ -324,9 +262,9 @@ n_change(var = 100, moe = 4, N = 400, overlap = 0.5, overlap_cor = 0.8,
 Kish, L. (1965). \emph{Survey Sampling}. Wiley. Chapter 12.
 }
 \seealso{
-\code{\link[=prec_change]{prec_change()}} for the inverse (compute precision from a size),
-\code{\link[=n_mean]{n_mean()}} and \code{\link[=n_prop]{n_prop()}} for a single occasion, \code{\link[=power_mean]{power_mean()}} and
-\code{\link[=power_prop]{power_prop()}} to frame the same overlap as a hypothesis test.
+\code{\link[=prec_change]{prec_change()}} for the inverse, \code{\link[=n_mean]{n_mean()}} and \code{\link[=n_prop]{n_prop()}} for a
+single occasion, and \code{\link[=power_mean]{power_mean()}} and \code{\link[=power_prop]{power_prop()}} for the same
+overlap in a hypothesis test.
 
 Other repeated survey functions:
 \code{\link[=design_overlap]{design_overlap()}},

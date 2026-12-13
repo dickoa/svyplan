@@ -383,7 +383,7 @@ check_df <- function(df, name = "df", scalar = TRUE) {
   n_net <- n * resp_rate
   if (!is.infinite(N) && n_net >= N) {
     stop(
-      "a census carries no sampling variance, so every proportion meets any 'cv'; supply 'p' instead",
+      "a census has no sampling variance, so every proportion meets any 'cv'; give 'p' instead",
       call. = FALSE
     )
   }
@@ -467,7 +467,7 @@ check_df <- function(df, name = "df", scalar = TRUE) {
   n_net <- n * resp_rate
   if (!is.infinite(N) && n_net >= N) {
     stop(
-      "a census carries no sampling variance, so every proportion meets any 'rmoe'; supply 'p' instead",
+      "a census has no sampling variance, so every proportion meets any 'rmoe'; give 'p' instead",
       call. = FALSE
     )
   }
@@ -629,6 +629,9 @@ check_df <- function(df, name = "df", scalar = TRUE) {
     return(n_eff)
   }
   check_df(df)
+  if (is.infinite(df)) {
+    return(n_eff)
+  }
   reference <- max(n_net - 1, df)
   n_eff *
     (stats::qt(1 - alpha / 2, reference) /
@@ -706,7 +709,7 @@ check_df <- function(df, name = "df", scalar = TRUE) {
   if (prec$se == 0) {
     stop(
       sprintf(
-        "a census carries no sampling variance, so every mean meets any '%s'; supply 'mu' instead",
+        "a census has no sampling variance, so every mean meets any '%s'; give 'mu' instead",
         metric
       ),
       call. = FALSE

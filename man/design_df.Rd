@@ -28,59 +28,58 @@ design_df(x = NULL, ...)
 \method{design_df}{svyplan_twophase}(x, ...)
 }
 \arguments{
-\item{x}{A \code{svyplan} result to count from: a \code{\link[=n_cluster]{n_cluster()}} or
+\item{x}{A \code{svyplan} result: a \code{\link[=n_cluster]{n_cluster()}} or
 \code{\link[=prec_cluster]{prec_cluster()}} allocation, a \code{\link[=n_alloc]{n_alloc()}} or \code{\link[=prec_alloc]{prec_alloc()}}
 allocation, a \code{\link[=strata_bound]{strata_bound()}} stratification, a \code{\link[=n_twophase]{n_twophase()}}
 allocation, or a single-indicator \code{\link[=n_prop]{n_prop()}}, \code{\link[=n_mean]{n_mean()}} or
 \code{\link[=n_ratio]{n_ratio()}} size. \code{NULL} (default)
 counts from the components below.}
 
-\item{...}{Additional arguments passed to methods. Unused arguments are
-rejected.}
+\item{...}{Arguments passed to methods. An unused argument is an error.}
 
-\item{n_psu}{Number of PSUs the design will select, across all strata.}
+\item{n_psu}{Number of PSUs that the design selects, over all strata.}
 
 \item{n_strata}{Number of strata, default 1 (unstratified).}
 
-\item{n}{Number of ultimate units, for an element design. Supply this or
-\code{n_psu}, not both.}
+\item{n}{Number of ultimate units, for an element design. Exactly one of
+\code{n} and \code{n_psu} is given.}
 
-\item{method}{For an allocation, \code{"nominal"} (default) counts units
-minus strata. \code{"satterthwaite"} weights each stratum by its share of
-the planned variance. See "Satterthwaite degrees of freedom".}
+\item{method}{For an allocation, \code{"nominal"} (default) counts the units
+minus the strata, and \code{"satterthwaite"} weights each stratum by its
+share of the planned variance. See "Satterthwaite degrees of freedom".}
 }
 \value{
-A \code{svyplan_df} object: a numeric scalar carrying the counts it
-was formed from. Use it directly wherever a \code{df} argument is expected,
-\code{\link[=as.double]{as.double()}} to strip it to a plain number, and \verb{$strata} and
-\verb{$domains} for the per-stratum and per-domain tables.
+A \code{svyplan_df} object, a numeric scalar with the counts it was
+formed from. A \code{df} argument accepts it, \code{\link[=as.double]{as.double()}} returns the
+number alone, and \verb{$strata} and \verb{$domains} give the tables by stratum
+and by domain.
 }
 \description{
-Count nominal degrees of freedom from a planned design's issued units.
-This is a planning counterpart to \code{survey::degf()}. Realized degrees of
-freedom depend on the responding sample and the analysis variance estimator.
+Counts the nominal degrees of freedom of a planned design from its issued
+units, as the planning counterpart of \code{survey::degf()}. The realized
+degrees of freedom depend on the responding sample and on the variance
+estimator of the analysis.
 }
 \details{
 The degrees of freedom of a design-based variance estimator are the
-number of independent units contributing to it, less the number of
-constraints the design imposes: for a stratified design, sampled units
-minus strata. In a clustered design the units are the PSUs, not the
+number of independent units in it minus the number of constraints of the
+design, for a stratified design the sampled units minus the strata. In a clustered design the units are the PSUs, not the
 ultimate units, which is why a survey of 12,000 households in 300
 clusters across 20 strata has 280 degrees of freedom rather than 11,999.
 
-Pass the count as \code{df} to use a \code{t} quantile in place of the normal one,
-and to the Korn-Graubard interval, which widens as the count falls. It is
-the nominal first-stage count. The degrees of freedom of a particular
+The count given as \code{df} replaces the normal quantile by a \code{t} quantile,
+and sets the Korn-Graubard interval, which widens as the count decreases.
+It is the nominal first-stage count. The degrees of freedom of a particular
 estimator, such as a Satterthwaite approximation combining several
 variance components, differ from it. For an allocation, \code{method = "satterthwaite"} gives that approximation (see "Satterthwaite degrees of
 freedom").
-\subsection{What is counted, per design shape}{\tabular{lll}{
+\subsection{What is counted, by design}{\tabular{lll}{
    Design \tab Counted \tab df \cr
    Unstratified element \tab units \tab \eqn{n - 1} \cr
    Unstratified cluster \tab PSUs \tab \eqn{m - 1} \cr
    Stratified element \tab units per stratum \tab \eqn{\sum_h n_h - H} \cr
    Stratified cluster \tab PSUs per stratum \tab \eqn{\sum_h m_h - H} \cr
-   Zoned PSU register \tab PSUs per variance group \tab \eqn{\sum_h m_h - G} \cr
+   Zoned PSU register \tab PSUs per variance stratum \tab \eqn{\sum_h m_h - G} \cr
    Two-phase \tab phase-2 units per stratum \tab \eqn{\sum_h n_{2h} - H}{sum_h n_2h - H} \cr
 }
 
@@ -95,31 +94,27 @@ but lost PSUs or PSUs with no responding domain members can reduce it.
 The two-phase count is a phase-2 planning convention, not a derivation of
 the degrees of freedom of the combined two-phase variance estimator.
 
-A stratum that carries no sampling variance drops out of both terms. In
+A stratum without sampling variance is left out of both terms. In
 element mode a \code{take_all} stratum is a census and contributes nothing.
-In cluster mode \code{take_all} marks an element-level census \emph{inside} the
-stratum, which leaves the PSU stage sampling as before, so such a
-stratum still contributes \eqn{m_h - 1}. A cluster stratum that draws
-all of its \code{N_1} PSUs has no first-stage sampling, so it is a census at
-that stage and contributes nothing. A phase-2 \code{take_all} stratum
-likewise still contributes, since following up every phase-1 unit in a
-stratum does not remove the phase-1 sampling variance.
+A cluster stratum that draws all of its \code{N_1} PSUs has no first-stage
+sampling, so it is a census at that stage and contributes nothing. A
+phase-2 \code{take_all} stratum still contributes, since the follow-up of
+every phase-1 unit of a stratum does not remove the phase-1 sampling
+variance.
 }
 
 \subsection{Per-domain degrees of freedom}{
 
-\verb{$domains} applies the same nominal counting rule by domain. The allocation API
-expresses a domain as a set of whole strata, so a domain's df is that
-union's own contribution, \eqn{\sum_{h \in d} m_h - H_d}{sum_(h in d) m_h - H_d}, and the
-per-domain values sum to the overall df whenever the domains partition
-the frame.
+\verb{$domains} applies the same nominal rule by domain. An allocation
+defines a domain as a set of whole strata, so the df of a domain is the
+contribution of those strata,
+\eqn{\sum_{h \in d} m_h - H_d}{sum_(h in d) m_h - H_d}, and the values by
+domain sum to the overall df when the domains partition the frame.
 
-The case that is \emph{not} derivable is an analytic domain cutting across
-strata, such as an age group or sex. Its df is bounded above by the
-design df, and the Korn-Graubard counting rule for it (PSUs containing
-domain members, minus strata containing them) needs frame information
-that a plan does not carry. It is a limit of what is knowable before
-fielding, not an omission.
+An analytic domain across strata, such as an age group or sex, is not
+counted. Its df is at most the design df, and the Korn-Graubard rule for
+it (PSUs with domain members, minus the strata that contain them)
+requires frame information that a plan does not contain.
 }
 
 \subsection{Satterthwaite degrees of freedom}{
@@ -129,75 +124,75 @@ estimated on \eqn{\nu_h} degrees of freedom (units or PSUs, less one).
 The Satterthwaite approximation to the degrees of freedom of the sum is
 \deqn{\nu = \frac{(\sum_h v_h)^2}{\sum_h v_h^2/\nu_h}.}{nu = (sum_h v_h)^2 / sum_h (v_h^2 / nu_h).}
 It lies between the smallest \eqn{\nu_h} and their sum, which is the
-nominal count. It falls toward the smallest when one stratum with few
-units carries most of the variance, which the nominal count cannot see.
-With \code{method = "satterthwaite"} the \eqn{v_h} are the strata's shares of
-the planned variance (\code{.share} in the allocation), so the value is a
-planning figure and changes with the allocation. It is not rounded, and
-\verb{$strata} gains the \code{.share} column it was formed from. Domain counts in
+nominal count. It approaches the smallest when one stratum with few
+units has most of the variance, which the nominal count does not reflect.
+With \code{method = "satterthwaite"} the \eqn{v_h} are the shares of the
+strata in the planned variance (\code{.share} in the allocation), so the value
+is a planning figure and changes with the allocation. It is not rounded,
+and \verb{$strata} has the \code{.share} column it was formed from. The counts in
 \verb{$domains} stay nominal. A zoned register and a several-measure
-allocation are refused, since neither has one share per stratum.
+allocation are an error, since neither has one share per stratum.
 }
 
-\subsection{What the count cannot see}{
+\subsection{Certainty PSUs, zones and single PSUs}{
 
 Certainty, or self-representing, PSUs contribute no between-PSU variance
-and should not count toward first-stage df. For a PSU register supplied
-through \code{\link[=n_alloc_joint]{n_alloc_joint()}} with no certainty PSUs, this helper counts the
-operational PSUs (\code{n_psu_draw}) minus the design's variance groups. Those
-are the strata without zones, the zones at \code{n_psu_per_zone = 2}, and the
-collapsed groups \verb{$psu$.variance_group} at \code{n_psu_per_zone = 1}. A
-collapsed group can join strata, so a stratum whose only zone is pooled
-with another stratum's shows no df of its own and is marked \code{"pooled"} in \verb{$strata}.
-Each stratum's df is then the count on that stratum alone, and the
-per-stratum values need not sum to the overall df.
-Allocations containing certainty PSUs are refused, because combining
-their within-PSU variance contributions with other strata requires an
-explicit degrees-of-freedom convention that this helper does not define.
-In other inputs, unrecorded certainty PSUs can make the
-nominal first-stage count too large.
+and do not count toward the first-stage df. For a PSU register given to
+\code{\link[=n_alloc_joint]{n_alloc_joint()}} without certainty PSUs, \code{design_df()} counts the
+operational PSUs (\code{n_psu_draw}) minus the variance strata of the design.
+These are the strata without zones, the zones at \code{n_psu_per_zone = 2},
+and the collapsed zones in \verb{$psu$.variance_stratum} at
+\code{n_psu_per_zone = 1}. Collapsed zones can combine strata, so a stratum
+whose only zone is collapsed with a zone of another stratum has no df
+and is marked \code{"collapsed"} in \verb{$strata}. The df of each stratum is then
+the count on that stratum alone, and the values by stratum need not sum
+to the overall df. An allocation with certainty PSUs is an error,
+because the combination of their within-PSU variance with the other
+strata requires a degrees-of-freedom convention that \code{design_df()} does
+not define. In other inputs, certainty PSUs that are not recorded can
+make the nominal first-stage count too large.
 
-A stratum holding a single PSU supports no within-stratum variance
-estimate at all, and warns, naming the stratum. Its own contribution is
-zero and \verb{$strata} marks it \code{"singleton"}. A stratum the design leaves
-with no units, as a starved two-phase stratum, is marked \code{"unsampled"}
-and is not counted among the strata. Whether a small but positive
-df is a problem is a judgment call, so it is reported and never warned
-about.
+A sampled stratum with a single PSU, a lonely PSU in the sense of the
+\pkg{survey} package, gives no within-stratum variance estimate. Its
+contribution is zero, \verb{$strata} marks it \code{"singleton"}, and a warning
+of class \code{svyplan_warning_lonely_psu} names the stratum. A stratum
+without units, such as a two-phase stratum without a phase-2 sample, is
+marked \code{"unsampled"} and is not counted among the strata. A small
+positive df is reported without a warning.
 }
 }
 \section{Methods (by class)}{
 \itemize{
-\item \code{design_df(default)}: Count from the design's own numbers. Supply
-\code{n_psu} for a clustered design or \code{n} for an element design, with
-\code{n_strata} where the design is stratified.
+\item \code{design_df(default)}: Counts from the numbers of the design, \code{n_psu}
+for a clustered design or \code{n} for an element design, with \code{n_strata}
+for a stratified design.
 
-\item \code{design_df(svyplan_cluster)}: Count the PSUs a \code{\link[=n_cluster]{n_cluster()}} allocation
-selects. Unstratified, so the count is one design. A plan with
-\code{domains} fields each domain as its own sample, so each domain counts
-as a stratum, \eqn{\sum_d m_d - D}{sum_d m_d - D}, and \verb{$domains}
-holds the per-domain counts.
+\item \code{design_df(svyplan_cluster)}: Counts the PSUs that a \code{\link[=n_cluster]{n_cluster()}} allocation
+selects, as one unstratified design. With \code{domains}, each domain is a
+separate sample and counts as a stratum,
+\eqn{\sum_d m_d - D}{sum_d m_d - D}, and \verb{$domains} gives the counts by
+domain.
 
-\item \code{design_df(svyplan_prec)}: Count the PSUs of a \code{\link[=prec_cluster]{prec_cluster()}} result, or
+\item \code{design_df(svyplan_prec)}: Counts the PSUs of a \code{\link[=prec_cluster]{prec_cluster()}} result, or
 the stratum counts of a \code{\link[=prec_alloc]{prec_alloc()}} result as for an allocation. A
-precision result carries the counts it was given and not a plan's
-operational design, so counts that are not whole are refused, stratum
+precision result contains the counts given to it, not the operational
+design of a plan, so counts that are not whole are an error, stratum
 sizes on an element frame and PSU counts on a cluster frame. A
-\code{\link[=prec_alloc_joint]{prec_alloc_joint()}} result is refused too.
+\code{\link[=prec_alloc_joint]{prec_alloc_joint()}} result is also an error.
 
-\item \code{design_df(svyplan_alloc)}: Count the units or PSUs of an \code{\link[=n_alloc]{n_alloc()}} or
-\code{\link[=n_alloc_joint]{n_alloc_joint()}} allocation, per stratum and per domain.
+\item \code{design_df(svyplan_alloc)}: Counts the units or PSUs of an \code{\link[=n_alloc]{n_alloc()}} or
+\code{\link[=n_alloc_joint]{n_alloc_joint()}} allocation, by stratum and by domain.
 
-\item \code{design_df(svyplan_n)}: Count the units of a single-indicator \code{\link[=n_prop]{n_prop()}},
-\code{\link[=n_mean]{n_mean()}}, or \code{\link[=n_ratio]{n_ratio()}} size. A multi-indicator, change, or pooled
-result is refused.
+\item \code{design_df(svyplan_n)}: Counts the units of a single-indicator \code{\link[=n_prop]{n_prop()}},
+\code{\link[=n_mean]{n_mean()}} or \code{\link[=n_ratio]{n_ratio()}} size. A multi-indicator, change or pooled
+result is an error.
 
-\item \code{design_df(svyplan_strata)}: Count a \code{\link[=strata_bound]{strata_bound()}} stratification, whose
-strata are element-stage and whose take-all strata are censuses.
+\item \code{design_df(svyplan_strata)}: Counts a \code{\link[=strata_bound]{strata_bound()}} stratification, whose
+strata are element strata and whose take-all strata are censuses.
 
-\item \code{design_df(svyplan_twophase)}: Count the phase-2 units a \code{\link[=n_twophase]{n_twophase()}}
-allocation measures. A take-all phase-2 stratum still carries the
-phase-1 sampling variance, so it contributes as any other does.
+\item \code{design_df(svyplan_twophase)}: Counts the phase-2 units of a \code{\link[=n_twophase]{n_twophase()}}
+allocation. A take-all phase-2 stratum still has the phase-1 sampling
+variance, so it contributes as any other stratum.
 
 }}
 \examples{
@@ -214,11 +209,11 @@ alloc <- n_alloc(frame, n = 3000)
 design_df(alloc)
 design_df(alloc)$strata
 
-# Drop-in wherever a df is expected
+# As the df of a sizing function
 n_prop(p = 0.02, moe = 0.01, method = "beta", df = design_df(alloc))
 
-# One small stratum carrying most of the variance pulls the
-# Satterthwaite value toward its own count
+# A small stratum with most of the variance brings the Satterthwaite
+# value close to its count
 skewed <- data.frame(
   stratum = c("a", "b"),
   N = c(500, 50000),
@@ -229,7 +224,7 @@ fit <- n_alloc(skewed, n = 400, alloc = "proportional")
 design_df(fit)
 design_df(fit, method = "satterthwaite")
 
-# From counts, with no plan in hand
+# From counts, without a plan
 design_df(n_psu = 300, n_strata = 20)
 
 # A PSU register cut into zones: PSUs minus zones
@@ -252,9 +247,9 @@ proportions with small expected number of positive counts estimated from
 survey data. \emph{Survey Methodology}, 24(2), 193--201.
 }
 \seealso{
-\code{\link[=design_effect]{design_effect()}} for the other property of a design read off a
-plan, \code{\link[=n_prop]{n_prop()}} and \code{\link[=n_mean]{n_mean()}}, whose \code{df} argument this is the input
-to, and \code{\link[=varcomp]{varcomp()}} for the components a clustered plan is built from.
+\code{\link[=design_effect]{design_effect()}} for the design effect of a plan, \code{\link[=n_prop]{n_prop()}}
+and \code{\link[=n_mean]{n_mean()}}, which accept the result as \code{df}, and \code{\link[=varcomp]{varcomp()}} for
+the components of a clustered plan.
 
 Other design input functions:
 \code{\link[=design_effect]{design_effect()}},

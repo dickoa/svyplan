@@ -40,84 +40,82 @@ n_alloc_joint(frame, ...)
 \method{n_alloc_joint}{svyplan_prec}(frame, ...)
 }
 \arguments{
-\item{frame}{For the default method, a stratum-level data frame describing
-atomic allocation strata. Required columns are unique, non-missing
-\code{stratum} and positive finite \code{N} (ultimate units). Optional columns
+\item{frame}{For the default method, a data frame with one row per
+atomic stratum. Required columns are \code{stratum}, unique and not missing,
+and \code{N}, the positive finite number of ultimate units. Optional columns
 include \code{max_weight}, \code{min_n_stratum}, \code{max_n_stratum} and \code{min_weight}
 (element frames only), \code{deff}, \code{resp_rate},
 \code{eligibility_rate}, \code{eligible_per_unit}, and complete domain columns named
 by \code{targets$domain} or \code{objective$domain}. Indicator values (\code{p}, \code{mean},
 \code{sd}, \code{var}) belong in \code{measures}, not \code{frame}.
 \itemize{
-\item For element designs, use the stratum and ultimate-unit totals without
-numbered stage columns. Optional \code{unit_cost} prices each unit and
-\code{take_all} marks strata to enumerate.
-\item For fixed takes, supply whole stage populations \code{N_1}, ...,
-\verb{N_\{S-1\}}, whole takes \code{take_2}, ..., \code{take_S}, and positive stage
-costs \code{cost_1}, ..., \code{cost_S}. Stage costs replace \code{unit_cost}.
-\item For a free two-stage take, supply \code{N_1} or \code{psu} and positive
-\code{cost_1} and \code{cost_2}. Omit \code{take_2} or set it to \code{NA} in the
-strata whose takes should be optimized. Bound the take with
-\code{take_2_min}, \code{take_2_max}, and \code{take_2_step}, as arguments or as
-frame columns of the same names.
-\item For a PSU register, supply \code{psu} in place of \code{N_1}. A fixed take uses
-\code{take_2} and can use element costs or the pair \code{cost_1}, \code{cost_2}.
-A free take uses the stage costs and bounds above.
+\item An element design has the stratum and ultimate-unit totals without
+numbered stage columns. \code{unit_cost} gives the cost of each unit, and
+\code{take_all} marks the strata selected in full.
+\item A design with fixed takes has the whole stage populations \code{N_1}, ...,
+\verb{N_\{S-1\}}, the whole takes \code{take_2}, ..., \code{take_S} and the positive
+stage costs \code{cost_1}, ..., \code{cost_S}, which replace \code{unit_cost}.
+\item A two-stage design with a free take has \code{N_1} or \code{psu} and the
+positive costs \code{cost_1} and \code{cost_2}. \code{take_2} is absent, or \code{NA} in
+the strata whose take is optimized. \code{take_2_min}, \code{take_2_max} and
+\code{take_2_step}, as arguments or columns, bound the take.
+\item A PSU register is given as \code{psu} in place of \code{N_1}. A fixed take
+uses \code{take_2}, with element costs or the pair \code{cost_1}, \code{cost_2}. A
+free take uses the stage costs and bounds above.
 }
 
-For \code{svyplan_prec} objects, a precision result from \code{\link[=prec_alloc_joint]{prec_alloc_joint()}}.}
+For the \code{svyplan_prec} method, a result from \code{\link[=prec_alloc_joint]{prec_alloc_joint()}}.}
 
-\item{...}{Additional arguments passed to methods. Unused arguments are
-rejected.}
+\item{...}{Arguments passed to methods. An unused argument is an error.}
 
 \item{measures}{Long data frame keyed by \code{stratum} and indicator \code{name}.
-Supply one row for each indicator and stratum covered by its targets or
-objective. Each row specifies either \code{p} in \verb{[0, 1]}, or \code{mean} and one of
-non-negative \code{sd} or \code{var}. Optional columns \code{deff}, \code{resp_rate},
+It has one row for each indicator and each stratum that its targets or
+objective cover. Each row gives \code{p} in \eqn{[0, 1]}, or \code{mean} and one
+of \code{sd} and \code{var}, not negative. Optional columns \code{deff}, \code{resp_rate},
 \code{eligibility_rate}, \code{eligible_per_unit}, \code{icc_1}, ..., \verb{icc_\{S-1\}},
 \code{var_ratio_1}, ..., \verb{var_ratio_\{S-1\}}, and \code{resp_rate_1}, ...,
 \verb{resp_rate_\{S-1\}} override stratum defaults in \code{frame} and scalar
 arguments where supported. A scalar \code{deff}, \code{resp_rate},
-\code{eligibility_rate} or \code{eligible_per_unit} other than 1 is refused when
+\code{eligibility_rate} or \code{eligible_per_unit} other than 1 is an error when
 every row that a target or the objective uses takes the value from its
-own column or the \code{frame} column. Register fits use \code{icc_1} and ultimate-unit
-\code{resp_rate}. They require eligibility as an argument or frame column,
-a variance ratio of 1, and no upper-stage response-rate columns.
-A unit of \code{mean} and \code{sd} whose variances fall below about \code{5e-314} or
-above about \code{1e298} is refused, because doubles cannot hold them to ten
-digits.}
+column in \code{measures} or \code{frame}. Register fits use \code{icc_1} and the
+\code{resp_rate} of the ultimate units. They require eligibility as an
+argument or a column of \code{frame}, a variance ratio of 1, and no
+response-rate columns for the upper stages. A unit of \code{mean} and \code{sd}
+whose variances are below about \code{5e-314} or above about \code{1e298} is an
+error, because double precision does not represent them to ten digits.}
 
 \item{targets}{Optional long data frame with one precision target per row.
 Requires \code{name} and exactly one positive \code{cv}, \code{moe}, or \code{rmoe}. Optional
 columns are \code{domain} (default \code{".overall"}), \code{level} (\code{NA} for
-\code{".overall"}), \code{alpha}, \code{df}, and \code{constraint}. Leaving out \code{level} applies
-a domain row to every level of that domain in \code{frame}. Required unless both
-\code{objective} and \code{budget} are supplied.}
+\code{".overall"}), \code{alpha}, \code{df} and \code{constraint}. A domain row without
+\code{level} applies to every level of that domain in \code{frame}. Required
+unless \code{objective} and \code{budget} are both given.}
 
 \item{objective}{Optional estimates whose priority-weighted relative variance
 is minimized within \code{budget}. Either a character vector of indicator names
 (overall domain, equal priority) or a data frame with \code{name} and optional
 \code{domain}, \code{level}, \code{priority}, and \code{component} columns. Requires \code{budget}.
 A component whose mean is negligible against its sd, or the reverse, so
-that its relative variance falls outside \code{1e-150} to \code{1e150}, is refused,
-as is an objective that varies only in strata with fixed counts.}
+that its relative variance is outside \code{1e-150} to \code{1e150}, is an error,
+and so is an objective that varies only in strata with fixed counts.}
 
-\item{budget}{Optional positive field budget. Must be supplied with
+\item{budget}{Optional positive field budget. Required with
 \code{objective}.}
 
 \item{objective_rule}{How \code{objective} combines its components. \code{"sum"}
 (default) minimizes the sum of \code{priority * relvar} over the components.
 \code{"worst"} minimizes the largest \code{priority * relvar}, so with equal
-priorities it gives the smallest CV that every component is held to.
-Under \code{"worst"} every \code{priority} must be positive, \code{control$gap} is
-refused, and a PSU register is not available.}
+priorities it gives the smallest CV that every component meets. Under
+\code{"worst"}, every \code{priority} must be positive, \code{control$gap} is an error
+and a PSU register is not available.}
 
 \item{psu}{Optional PSU register for certainty-aware two-stage allocation,
 one row per PSU, with \code{stratum} and \code{N} (ultimate units in the PSU). PSU
-sizes must sum to \code{frame$N} within each stratum. Supply unique
-\code{psu_id} values to join the plan back to the register. Optional
-\code{certainty} flags PSUs that must be included. \code{zone_order} requires
-zoning and orders PSUs within each stratum without missing values or ties.
+sizes must sum to \code{frame$N} within each stratum. Unique \code{psu_id}
+values join the plan to the register. The optional \code{certainty} marks
+the PSUs that must be included. \code{zone_order} requires zoning and orders
+the PSUs of each stratum, without missing values or ties.
 The default zone order is decreasing PSU size.}
 
 \item{certainty_cutoff}{Optional inclusion probability threshold in \verb{(0, 1]}
@@ -129,72 +127,71 @@ in each stratum remainder. Requires \code{psu}. A selection zone is a group
 of noncertainty PSUs, formed by ordering the remainder of a stratum
 (\code{psu$zone_order}, by default decreasing size) and cutting it by
 cumulative size. No geographic variable is needed. With two PSUs per
-zone the zones are the variance groups. With one PSU per zone the zones
-are collapsed into variance groups of two or three, which can span
-input strata, and \verb{$psu$.variance_group} gives each PSU's group.}
+zone the zones are the variance strata. With one PSU per zone the zones
+are collapsed into variance strata of two or three, which can span
+input strata, and \verb{$psu$.variance_stratum} gives the variance stratum
+of each PSU.}
 
-\item{control}{Optional list with \code{max_nodes} (default \code{5000L}) and \code{gap}
-(default \code{0}) controlling the whole-unit search.}
+\item{control}{Optional list of settings of the whole-unit search,
+\code{max_nodes} (default \code{5000L}) and \code{gap} (default \code{0}).}
 
-\item{unit_cost}{Optional scalar or length-\code{nrow(frame)} vector of per-unit
-stratum costs, overriding \code{frame$unit_cost}, or a vector named by
-\code{frame$stratum}. Not used with stage costs.}
+\item{unit_cost}{Cost per unit of each stratum, a scalar, one value per
+row of \code{frame} or a vector named by \code{frame$stratum}, replacing
+\code{frame$unit_cost}. Not used with stage costs.}
 
-\item{alpha}{Significance level, default \code{0.05}.}
+\item{alpha}{Significance level, default 0.05.}
 
-\item{deff}{Default design effect multiplier (\verb{> 0}), a scalar. A
-per-stratum value goes in a \code{deff} column of \code{frame} or \code{measures}.}
+\item{deff}{Default design effect, a positive scalar. A value per stratum
+is a \code{deff} column of \code{frame} or \code{measures}.}
 
-\item{resp_rate}{Default expected response rate among eligible units in
-\verb{(0, 1]}.}
+\item{resp_rate}{Default expected response rate among eligible units, in
+(0, 1].}
 
-\item{eligibility_rate}{Default share of issued units in scope in \verb{(0, 1]}.
-For a register, supply the rate by argument or in \code{frame}.}
+\item{eligibility_rate}{Default proportion of issued units in scope, in
+(0, 1]. A register requires the rate as an argument or a column of
+\code{frame}.}
 
-\item{eligible_per_unit}{Default eligible units per sampled unit (\verb{> 0}).
-Not available with \code{psu}.}
+\item{eligible_per_unit}{Default average number of eligible units per
+sampled unit, a positive number. Not available with \code{psu}.}
 
-\item{df}{Optional degrees of freedom for turning \code{moe} and \code{rmoe} targets
-into variances with a \code{t} quantile.}
+\item{df}{Optional degrees of freedom of the Student t quantile that
+converts \code{moe} and \code{rmoe} targets into variances.}
 
-\item{min_n_stratum}{Optional minimum sample size per stratum, given as
-one number for every stratum, one per \code{frame} row, or a vector named by
-\code{frame$stratum} where an omitted stratum has no floor. Overrides
+\item{min_n_stratum}{Smallest sample size per stratum, as one number for
+every stratum, one per row of \code{frame}, or a vector named by
+\code{frame$stratum}, in which a stratum not named has no floor. Replaces
 \code{frame$min_n_stratum}.}
 
-\item{max_n_stratum}{Optional maximum sample size per stratum, in the same
-forms as \code{min_n_stratum}, overriding \code{frame$max_n_stratum}. Element
-frames only. A ceiling below \code{N} on a \code{take_all} stratum is refused, so
-give \code{NA} there.}
+\item{max_n_stratum}{Largest sample size per stratum, in the forms of
+\code{min_n_stratum}, replacing \code{frame$max_n_stratum}. Element frames only.
+A \code{take_all} stratum requires \code{NA}, because a ceiling below \code{N}
+contradicts it.}
 
 \item{min_n_domain}{Optional sample floors on the levels of one domain
-column of \code{frame}, as a data frame with columns \code{domain} (that
-column's name), \code{level} and \code{min_n}. A floor counts issued units
+column of \code{frame}, as a data frame with columns \code{domain} (the name of
+that column), \code{level} and \code{min_n}. A floor counts issued units
 before response. The continuous design meets \code{min_n}, and the whole
 design meets it rounded up. Element frames only, under both objective
 rules and in cost mode.}
 
-\item{take_2_min}{Optional minimum within-PSU take for free-take two-stage
-optimization. Positive whole number, scalar or length-\code{nrow(frame)} vector,
-overriding \code{frame$take_2_min}. Default is \code{1}.}
+\item{take_2_min}{Smallest take per PSU of a free take, a positive whole
+number, one value or one per row of \code{frame}, replacing
+\code{frame$take_2_min}. Default 1.}
 
-\item{take_2_max}{Optional maximum within-PSU take for free-take two-stage
-optimization. Positive whole number, scalar or length-\code{nrow(frame)} vector,
-overriding \code{frame$take_2_max}. Defaults to \code{N / N_1} (or the smallest
-noncertainty PSU size when \code{psu} is supplied).}
+\item{take_2_max}{Largest take per PSU of a free take, in the forms of
+\code{take_2_min}, replacing \code{frame$take_2_max}. Default \code{N / N_1}, or the
+size of the smallest noncertainty PSU with \code{psu}.}
 
-\item{take_2_step}{Optional integer step between candidate within-PSU
-takes for free-take two-stage optimization. Positive whole number, scalar
-or length-\code{nrow(frame)} vector, overriding \code{frame$take_2_step}. Default
-is \code{1}.}
+\item{take_2_step}{Step between the candidate takes of a free take, in
+the forms of \code{take_2_min}, replacing \code{frame$take_2_step}. Default 1.}
 
-\item{fpc}{Finite population correction. \code{"unit"} (default) uses
-the ultimate-unit correction. \code{"stage"} uses stage-by-stage corrections
-with \code{N_1}, ..., \verb{N_\{S-1\}}. \code{"none"} applies no correction.
-Leave this at its default for a PSU register, which uses its own
-certainty and remainder variance model.}
+\item{fpc}{Finite population correction. \code{"unit"} (default) applies the
+correction of the ultimate units, \code{"stage"} the correction of each
+stage with \code{N_1}, ..., \verb{N_\{S-1\}}, and \code{"none"} no correction. A PSU
+register requires the default, because its variance model separates
+the certainty PSUs from the remainder.}
 
-\item{plan}{Optional \code{\link[=svyplan]{svyplan()}} object providing design defaults.}
+\item{plan}{Optional \code{\link[=svyplan]{svyplan()}} profile with design defaults.}
 }
 \value{
 A \code{svyplan_alloc_joint} object inheriting from \code{svyplan_alloc}.
@@ -212,14 +209,14 @@ each later stage.
 \item \code{constraints} reports each target, achieved precision, and pass
 indicator at the continuous design. \code{.multiplier} prices each target
 in cost, and \code{.sensitivity} is the change in minimum cost per unit
-relaxation of the target. In budget mode, \code{.sensitivity} holds the
+relaxation of the target. In budget mode, \code{.sensitivity} keeps the
 objective fixed, and \code{.objective_sensitivity} gives the change in the
 objective per unit relaxation with the budget fixed, so
 \code{.objective_sensitivity * 0.1 * .target} is the first-order effect of
 relaxing a target by 10 percent. It is 0 for a target with slack and
 for every target when the budget does not bind. An active target
-whose price it shares with another active target has no slope of its
-own, so both of its slopes are \code{NA}.
+whose price it shares with another active target has no separate
+slope, so both of its slopes are \code{NA}.
 \verb{$optimization$slopes} reads \code{"available"}, or names why slopes are
 withheld. \code{"budget_at_minimum"} (the budget equals the cheapest cost
 meeting the targets), \code{"register"}, and for free takes
@@ -230,12 +227,13 @@ problem at the design) withhold every slope.
 objective shares its price with the targets) withhold
 \code{.objective_sensitivity} and \verb{$optimization$budget_sensitivity}, and
 \code{"budget_not_binding"} withholds \code{budget_sensitivity}. A refit with
-the changed target or budget then measures its effect. \code{operational} gives the whole
-total, cost, constraint results, \code{all_pass}, and search status.
+the changed target or budget then measures its effect. \code{operational}
+gives the whole total, the cost, the constraint results, \code{all_pass}
+and the status of the search.
 Whole counts are stored as doubles and can represent integers
 exactly up to 2^53.
-\item \code{optimization} describes the continuous solve and holds the
-whole-unit search record in \code{search}. Fixed-budget runs also report
+\item \code{optimization} describes the continuous solution and contains the
+record of the whole-unit search in \code{search}. Fixed-budget runs also report
 \code{objective} and \code{objective_value}.
 \item With \code{min_n_domain}, \code{domain_floors} gives each floor's \code{required}
 and \code{achieved} count and \code{.pass} at the continuous design, and
@@ -249,36 +247,39 @@ the certainty PSUs and the remainder draws, and \code{detail$n_1_int} is
 their sum. \code{detail$take_2} and \code{take_2_int} give the remainder take.
 Zoned fits add \code{detail$n_zone}. The \code{psu} table gives \code{certainty} and
 \code{take_2} per PSU, plus \code{psu_id} if supplied, \code{.zone} for zoned fits,
-and \code{.variance_group} when drawing one PSU per zone. On certainty
-rows \code{take_2} is the PSU's own take. On remainder rows it is the take
+and \code{.variance_stratum} with one PSU per zone. On a certainty row,
+\code{take_2} is the take of that PSU. On a remainder row, it is the take
 if the PSU is drawn.
 \item \code{rates} gives the rates the fit used, one row per stratum and
 indicator that a target or the objective reads, with \code{stratum},
 \code{name}, \code{resp_rate_1}, ..., \verb{resp_rate_\{S-1\}} for the stages of the
-precision model, \code{resp_rate} and \code{eligibility_rate}. Each rate comes
-from the measure row, then the stratum's \code{frame} column, then the
-argument.
+precision model, \code{resp_rate} and \code{eligibility_rate}. Each rate is
+taken from the row of \code{measures}, else from the column of \code{frame} for
+the stratum, else from the argument.
 \item \code{targets}, \code{binding}, and \code{params} retain the requirements,
 binding constraints, and inputs.
 }
 }
 \description{
-Allocate a sample across atomic strata to meet precision requirements for
-multiple indicators and domains at once, or to minimize a priority-weighted
-relative variance, summed or at its largest, within a fixed budget. Supports element allocation,
-fixed-take multistage allocation, and two-stage allocation with a free
-within-PSU take. A PSU register adds certainty-aware two-stage planning.
+Allocates a sample across atomic strata so that several indicators meet
+their precision targets in several domains at the least cost, or
+minimizes a priority-weighted relative variance, summed or at its
+largest, within a fixed budget. The design can be an element design, a
+multistage design with fixed takes, or a two-stage design with a free
+take per PSU. A PSU register adds two-stage planning with certainty
+selection.
 }
 \details{
 \subsection{Minimum-cost and fixed-budget problems}{
 
-Without \code{objective}, \code{n_alloc_joint()} finds the cheapest allocation meeting
-every precision requirement in \code{targets}. With \code{objective} and \code{budget}, it
+Without \code{objective}, \code{n_alloc_joint()} finds the cheapest allocation that
+meets every precision requirement in \code{targets}. With \code{objective} and \code{budget}, it
 minimizes the priority-weighted sum of squared CVs across the objective
 components subject to \code{budget} and any hard requirements in \code{targets}.
-Replanning from \code{\link[=prec_alloc_joint]{prec_alloc_joint()}} uses the achieved metrics as
-targets in minimum-cost mode and the assessed cost as the budget in
-objective mode. It optimizes the resulting problem again.
+Given a \code{\link[=prec_alloc_joint]{prec_alloc_joint()}} result, it uses the achieved precision as
+the targets in minimum-cost mode and the assessed cost as the budget in
+objective mode, and optimizes that problem again. The variance of each
+target is the model of \code{\link[=prec_alloc_joint]{prec_alloc_joint()}}.
 }
 
 \subsection{Hold every component to one level}{
@@ -290,13 +291,13 @@ Chebyshev allocation of Willems and M\enc{ü}{u}nnich (2026). \verb{$objective_v
 is that level, \code{.contribution} in \verb{$objective} is each component's
 \code{priority * relvar}, and \code{.binding} marks the components at the level.
 A second stage then minimizes the priority-weighted sum within the
-budget, with every component held at the level. It spends any budget the
-level leaves, and it returns a design that no other affordable design
-improves in every component (Steuer and Choo, 1983, Theorem 4.6).
+budget, with every component kept at the level. It spends the budget that
+remains at the level, and it returns a design that no other affordable
+design improves in every component (Steuer and Choo, 1983, Theorem 4.6).
 
 \verb{$optimization$objective_weights} gives sum-rule priorities, summing to 1,
 under which the sum rule returns the same continuous design. A component
-with weight 0 does not drive the design at this budget. The prices and
+with weight 0 does not affect the design at this budget. The prices and
 slopes come from the first stage, so \code{budget_sensitivity} and
 \code{.objective_sensitivity} are changes in the level. The whole design comes
 from a bisection on the level, each trial an exact minimum-cost search
@@ -305,8 +306,8 @@ with every component capped. \verb{$optimization$search} records the proven
 second stage in \code{second_stage}. \verb{$optimization$second_stage} gives that of
 the continuous one.
 
-With free takes, the continuous level carries the same kind of
-certificate as the free-take sum rule. Weak duality gives
+With free takes, the continuous level has the same kind of certificate
+as the sum rule with free takes. Weak duality gives
 \verb{$optimization$objective_lower_bound}, and the design is \code{"optimal"} when
 its level lies within a relative \code{1e-6} of that bound and \code{"feasible"}
 otherwise. A free-take budget fit reports \code{.objective_sensitivity} and
@@ -323,18 +324,19 @@ first-stage PSU counts (\code{n_1}) per stratum. Population columns (\code{N}, \
 count units per parent unit. Stage response rates (\code{resp_rate_1}, ...,
 \verb{resp_rate_\{S-1\}}, \code{resp_rate}) act at the stage they name.
 
-With a \code{psu} register, \code{n_alloc_joint()} separates certainty PSUs from the
-remainder, prices certainty visits alongside drawn PSUs, and chooses the
-whole-unit field design by branch-and-bound search over per-stratum designs.
+With a \code{psu} register, \code{n_alloc_joint()} separates the certainty PSUs
+from the remainder, counts the cost of the certainty PSUs with the drawn
+PSUs, and chooses the whole field design by a branch-and-bound search
+over the designs of each stratum.
 A cluster frame or register cannot use \code{take_all}.
 }
 
-\subsection{Read the field design and its certificate}{
+\subsection{The field design and its certificate}{
 
-Use \verb{$operational} for fieldwork. Its whole counts may differ from the
-continuous design. Read \verb{$operational$status} and \verb{$optimization$search}
-to see whether the search proved optimality, reached the requested gap,
-or stopped at its node limit.
+\verb{$operational} is the design for fieldwork, and its whole counts can
+differ from the continuous design. \verb{$operational$status} and
+\verb{$optimization$search} report whether the search proved optimality,
+reached the requested gap or stopped at its node limit.
 
 For a non-register minimum-cost fit with fixed takes, the continuous
 solver checks KKT conditions. With a free take, the continuous
@@ -345,10 +347,10 @@ the gap in \verb{$optimization$relative_duality_gap}. That gap is
 \code{(cost - dual_value) / cost}, so a feasible design meets every target and
 its cost exceeds the optimum by at most the gap times its own cost.
 
-In non-register free-take budget mode, a budget below the dual cost
-bound is refused. A budget between the bound and the cheapest design
+In budget mode with a free take and no register, a budget below the dual
+cost bound is an error. A budget between the bound and the cheapest design
 found raises an error of
-class \code{svyplan_plan_unknown}. Otherwise the design is the most precise
+class \code{svyplan_error_search_limit}. Otherwise the design is the most precise
 the solver found within the budget, and its certificate is a bound on
 precision. Weak duality gives \verb{$optimization$objective_lower_bound}, below
 which no design can go that costs at most the budget, or at most the
@@ -358,9 +360,8 @@ objective lies within a relative \code{1e-6} of that bound
 missing, when the solver has no multiplier for the objective, as at a
 budget that only the cheapest design fits.
 
-Every budget fit, continuous or whole and with fixed or free takes,
-buys its design within the budget itself, up to floating-point rounding
-of the budget. The cheapest design that meets the targets is accepted
+Every budget fit, continuous or whole and with fixed or free takes, has a
+cost within the budget, up to the floating-point rounding of the budget. The cheapest design that meets the targets is accepted
 when it costs at most a relative \code{1e-6} more than the budget, and the
 search then stays at that cost.
 
@@ -465,8 +466,8 @@ multivariate optimal sample allocation. \emph{arXiv preprint}
 arXiv:2610.26093.
 }
 \seealso{
-\code{\link[=prec_alloc_joint]{prec_alloc_joint()}} for the inverse assessment, \code{\link[=n_alloc]{n_alloc()}} for
-classic single-indicator stratum allocation, \code{\link[=merge_psus]{merge_psus()}} for merging
+\code{\link[=prec_alloc_joint]{prec_alloc_joint()}} for the precision of a given allocation,
+\code{\link[=n_alloc]{n_alloc()}} for the allocation of one indicator, \code{\link[=merge_psus]{merge_psus()}} for merging
 small PSUs before register planning, \code{\link[=predict.svyplan]{predict.svyplan()}} for budget
 and take frontiers, and \code{\link[=tradeoff_alloc]{tradeoff_alloc()}} for trading the precision of
 one objective component for another's.

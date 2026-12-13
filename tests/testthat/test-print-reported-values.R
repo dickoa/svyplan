@@ -87,7 +87,7 @@ test_that("overall$feasible matches predict()$.feasible on joint assessments", {
   expect_setequal(checked, names(expected))
 })
 
-test_that("all_pass keeps its scope beside feasible", {
+test_that("all_pass keeps its scope next to feasible", {
   s <- summary(prec_alloc_joint(bound_fit(), n = c(200, 200, 10)))
   expect_true(s$overall$all_pass)
   expect_identical(s$overall$n_bound_violations, 1L)

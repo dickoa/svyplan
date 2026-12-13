@@ -43,7 +43,7 @@ test_that("a three-stage sample estimates icc_1 without bias", {
   skip_on_cran()
   fr <- vc3_frame()
   truth <- suppressWarnings(varcomp(y ~ psu / ssu, data = fr))
-  want <- c(truth$icc[1], truth$varb, truth$varw[1])
+  want <- c(truth$icc[1], truth$between_relvar, truth$within_relvar[1])
   for (n_ssu in c(2, 10)) {
     est <- t(vapply(
       seq_len(400),
@@ -53,7 +53,7 @@ test_that("a three-stage sample estimates icc_1 without bias", {
           data = vc3_sample(fr, 500 + r, n_ssu),
           weights = ~ w2 + w3
         ))
-        c(v$icc[1], v$varb, v$varw[1])
+        c(v$icc[1], v$between_relvar, v$within_relvar[1])
       },
       numeric(3)
     ))
@@ -77,16 +77,24 @@ test_that("a PSU observed in full at one element has no within spread", {
   for (wf in list(~ w2 + w3, ~w)) {
     single <- suppressWarnings(varcomp(y ~ psu / ssu, data = s, weights = wf))
     pair <- suppressWarnings(varcomp(y ~ psu / ssu, data = d, weights = wf))
-    expect_true(all(is.finite(c(single$varb, single$varw, single$var_ratio))))
-    expect_equal(single$varb, pair$varb, tolerance = 1e-12)
+    expect_true(all(is.finite(c(
+      single$between_relvar,
+      single$within_relvar,
+      single$var_ratio
+    ))))
+    expect_equal(single$between_relvar, pair$between_relvar, tolerance = 1e-12)
     expect_equal(single$icc[[1]], pair$icc[[1]], tolerance = 1e-12)
-    expect_equal(single$varw, pair$varw, tolerance = 1e-12)
+    expect_equal(single$within_relvar, pair$within_relvar, tolerance = 1e-12)
     expect_equal(single$icc, pair$icc, tolerance = 1e-12)
   }
   two <- lapply(list(s, d), function(x) {
     suppressWarnings(varcomp(y ~ psu, data = x, weights = ~w))
   })
-  expect_equal(two[[1]]$varw, two[[2]]$varw, tolerance = 1e-12)
+  expect_equal(
+    two[[1]]$within_relvar,
+    two[[2]]$within_relvar,
+    tolerance = 1e-12
+  )
   expect_equal(two[[1]]$icc, two[[2]]$icc, tolerance = 1e-12)
 })
 
@@ -108,7 +116,7 @@ test_that("a population singleton gets no within variance, a sampled one the mea
   }
 })
 
-test_that("a weight below 1 is refused as no expansion factor", {
+test_that("a weight below 1 is an error, as no expansion factor", {
   s <- data.frame(
     psu = rep(1:4, each = 2),
     ssu = rep(1:4, each = 2),
@@ -129,7 +137,7 @@ test_that("a weight below 1 is refused as no expansion factor", {
 ## Its between-SSU spread is filled (0 where the PSU holds one SSU, the
 ## mean of the other PSUs otherwise), but the subsampling noise of its SSU
 ## was kept and subtracted from the other PSUs' spread. Changing only the
-## values inside such an SSU took varw_1 from 0.0132 to 0, with a false
+## values inside such an SSU took within_relvar_1 from 0.0132 to 0, with a false
 ## warning that the between-SSU component is not identified. Oracle
 ## (rung 1, invariance): values that move inside the SSU of a lone-SSU PSU
 ## and keep its total leave the between-SSU component unchanged.
@@ -169,7 +177,7 @@ test_that("values inside a lone SSU leave the between-SSU component", {
         invokeRestart("muffleWarning")
       }
     )
-    fit$varw[1]
+    fit$within_relvar[1]
   }
   checked <- 0L
   for (fpc2_lone in c(1, 3)) {
@@ -230,5 +238,5 @@ test_that("values inside a lone SSU leave the between-SSU component", {
   )
   expect_length(seen, 1L)
   expect_match(seen, "all clusters are singletons", all = TRUE)
-  expect_identical(fit$varw[[1]], 0)
+  expect_identical(fit$within_relvar[[1]], 0)
 })

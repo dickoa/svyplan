@@ -3,14 +3,14 @@
 \name{summary.svyplan_alloc}
 \alias{summary.svyplan_alloc}
 \alias{summary.svyplan_prec}
-\alias{print.summary.svyplan_bethel}
+\alias{print.summary.svyplan_alloc_joint}
 \alias{print.summary.svyplan_alloc}
 \alias{summary.svyplan_alloc_joint}
 \title{Summarize stratified allocation results}
 \usage{
 \method{summary}{svyplan_prec}(object, ...)
 
-\method{print}{summary.svyplan_bethel}(x, ...)
+\method{print}{summary.svyplan_alloc_joint}(x, ...)
 
 \method{print}{summary.svyplan_alloc}(x, ...)
 
@@ -22,16 +22,16 @@
 \item{object}{A classic result from \code{\link[=n_alloc]{n_alloc()}} or \code{\link[=prec_alloc]{prec_alloc()}}, or a
 joint result from \code{\link[=n_alloc_joint]{n_alloc_joint()}} or \code{\link[=prec_alloc_joint]{prec_alloc_joint()}}.}
 
-\item{...}{Additional arguments are not supported.}
+\item{...}{An unused argument is an error.}
 
-\item{x}{A \code{summary.svyplan_alloc} or \code{summary.svyplan_bethel} object.}
+\item{x}{A \code{summary.svyplan_alloc} or \code{summary.svyplan_alloc_joint} object.}
 }
 \value{
 For a classic allocation, \code{summary()} returns a
 \code{summary.svyplan_alloc} object with fields \code{kind}, \code{question}, \code{basis},
 \code{method}, \code{mode}, \code{overall}, \code{continuous}, \code{allocation}, \code{precision}, \code{bounds},
 \code{domains}, and \code{assumptions}. For a joint allocation or assessment it
-returns a \code{summary.svyplan_bethel} object as described in Details.
+returns a \code{summary.svyplan_alloc_joint} object as described in Details.
 Numeric quantities remain unformatted. Formatting is applied by the summary print
 methods. \code{print()} returns the summary invisibly. The summaries of
 other \code{svyplan_n} results are described in \link{summary.svyplan_n}. Any
@@ -40,10 +40,10 @@ other \code{svyplan_prec} result has no structured summary yet, and
 }
 \description{
 \code{summary()} separates a classic \code{\link[=n_alloc]{n_alloc()}} or \code{\link[=prec_alloc]{prec_alloc()}} result into
-the overall answer, the per-stratum allocation, achieved precision,
+the overall result, the per-stratum allocation, achieved precision,
 allocation bounds, domains, and assumptions. The design summary evaluates
 the whole-unit field allocation. The precision summary evaluates the
-supplied allocation exactly. Joint results from \code{\link[=n_alloc_joint]{n_alloc_joint()}} or
+given allocation exactly. Joint results from \code{\link[=n_alloc_joint]{n_alloc_joint()}} or
 \code{\link[=prec_alloc_joint]{prec_alloc_joint()}} have a diagnostic summary with constraint,
 objective, optimization, and bound tables.
 }
@@ -51,8 +51,8 @@ objective, optimization, and bound tables.
 For \code{n_alloc()}, \code{overall}, \code{allocation}, \code{precision}, and \code{domains}
 describe \verb{$detail$n_int} and the operational cluster takes when present.
 The mathematical optimum remains in \code{continuous}. For \code{prec_alloc()}, the
-same fields describe \verb{$detail$n}, the allocation actually supplied to the
-precision calculation. \code{continuous} is \code{NULL}, and \code{bounds} is \code{NULL}
+same fields describe \verb{$detail$n}, the allocation given to the precision
+calculation. \code{continuous} is \code{NULL}, and \code{bounds} is \code{NULL}
 unless bounds were given, then one row per stratum with \code{.within_bounds}.
 \code{basis} is
 \code{"field design"} for a fit and, for an assessment, \code{"continuous optimum"},
@@ -85,8 +85,8 @@ is the first-order saving from relaxing it by 10 percent. In a budget
 fit the objective is held fixed for \code{.sensitivity}, and
 \code{.objective_sensitivity} is the local change in the objective per unit
 relaxation with the budget held fixed. \code{sensitivity_note} states both,
-and why slopes are missing when they are. A row with no slope shares its
-price with another active row. Under the sum rule the objective
+and the reason when slopes are missing. A row with no slope shares its
+shadow price with another active row. Under the sum rule the objective
 \code{.contribution} and \code{.share} columns add up across components. Under the
 worst rule there is no \code{.share}, and \code{.binding} marks the component that
 sets the objective.
@@ -108,5 +108,5 @@ summary(prec_alloc(allocation, n = allocation$detail$n_int))
 \code{\link[=n_alloc]{n_alloc()}} and \code{\link[=prec_alloc]{prec_alloc()}} for classic allocation,
 \code{\link[=n_alloc_joint]{n_alloc_joint()}} and \code{\link[=prec_alloc_joint]{prec_alloc_joint()}} for joint allocation,
 \code{\link[=strata_bound]{strata_bound()}} for constructing the strata to allocate over, and
-\code{\link[=design_df]{design_df()}} for the degrees of freedom the allocation leaves.
+\code{\link[=design_df]{design_df()}} for the degrees of freedom of the allocation.
 }

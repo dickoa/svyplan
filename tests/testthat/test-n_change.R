@@ -2,7 +2,7 @@
 
 test_that("n_change at overlap 0 is twice the single-occasion size", {
   # A difference of two independent means has twice the variance, so each
-  # occasion needs twice what one mean needs at the same margin of error.
+  # occasion requires twice the size of one mean at the same margin of error.
   res <- n_change(var = 100, moe = 2)
   expect_s3_class(res, "svyplan_n")
   expect_equal(res$type, "change")
@@ -81,7 +81,7 @@ test_that("n_change round-trips a prec_change result", {
   expect_equal(n_change(pair)$n, c(1000, 500), tolerance = 1e-9)
 })
 
-## N2. What overlap buys
+## N2. The effect of overlap
 
 test_that("a correlated overlap reduces the size, and nothing else does", {
   flat <- n_change(var = 100, moe = 2)$n
@@ -109,7 +109,7 @@ test_that("the size falls with the product overlap * overlap_cor", {
   expect_lt(size(0.9, 0.9), size(0.5, 0.5))
 })
 
-test_that("no size is identified when the overlap leaves nothing to sample", {
+test_that("no size is identified when the overlap removes all sampling variance", {
   expect_error(
     n_change(var = 100, moe = 2, overlap = 1, overlap_cor = 1),
     "no sampling variance at any size"
@@ -164,7 +164,7 @@ test_that("overlap cannot exceed 1/ratio once the baseline is larger", {
 
 ## N5. deff and response enter where the rest of the package puts them
 
-test_that("n is gross, carrying deff and the 1/resp_rate inflation", {
+test_that("n is gross, with deff and the 1/resp_rate inflation", {
   base <- n_change(var = 100, moe = 2)$n
   expect_equal(
     n_change(var = 100, moe = 2, deff = 2)$n,
@@ -186,7 +186,7 @@ test_that("deff inflates the variance the fpc then corrects", {
   expect_lt(res$n, 2 * n_change(var = 100, moe = 2, N = 2000)$n)
 })
 
-## N6. Rejected inputs
+## N6. Inputs that are an error
 
 test_that("relative targets need a change to be relative to", {
   expect_error(n_change(var = 100, cv = 0.1), "'change' is required")
@@ -200,11 +200,11 @@ test_that("exactly one precision target is required", {
   expect_error(n_change(var = 100, moe = 2, cv = 0.1), "exactly one of 'moe'")
 })
 
-test_that("n_change rejects unused arguments", {
+test_that("an unused argument to n_change is an error", {
   expect_error(n_change(var = 100, moe = 2, nope = 1), "unused argument")
 })
 
-test_that("n_change refuses a prec object of another type", {
+test_that("a prec object of another type is an error in n_change", {
   expect_error(
     n_change(prec_mean(var = 100, n = 400)),
     "requires a svyplan_prec of type 'change'"
@@ -230,7 +230,7 @@ test_that("as.integer rounds the gross size up", {
   expect_equal(as.integer(res), as.integer(ceiling(res$n)))
 })
 
-test_that("confint centres on the change the size was built for", {
+test_that("confint is centered on the change the size was computed for", {
   res <- n_change(var = 100, moe = 2, change = 5)
   ci <- confint(res)
   expect_equal(unname(ci[1L]), 3, tolerance = 1e-9)
@@ -292,7 +292,7 @@ test_that("n_change at overlap 0 is twice the n_prop size at a finite N", {
   target <- 0.02
   nc <- n_change(p = c(0.3, 0.3), moe = target * sqrt(2), N = 40000)
   np <- n_prop(p = 0.3, moe = target, N = 40000)
-  # Two independent occasions carry twice the variance, so a margin wider
+  # Two independent occasions have twice the variance, so a margin wider
   # by sqrt(2) lands on the same size per occasion.
   expect_equal(nc$n, np$n, tolerance = 1e-6)
 })
@@ -308,7 +308,7 @@ test_that("predict sweeps overlap and reports one size per occasion", {
   expect_equal(grid$moe, rep(2, 4L), tolerance = 1e-12)
 })
 
-test_that("predict keeps the proportion scale and refuses change there", {
+test_that("predict keeps the proportion scale, where change is an error", {
   x <- n_change(p = c(0.3, 0.36), moe = 0.02)
   grid <- predict(x, data.frame(overlap_cor = c(0, 0.3, 0.6)))
   expect_equal(nrow(grid), 3L)

@@ -31,55 +31,49 @@ n_ratio(r = NULL, ...)
 }
 \arguments{
 \item{r}{For the default method: the anticipated ratio, \code{mean(y) / mean(x)}.
-It may be negative but not zero, since a relative precision has no scale
-at zero. Named \code{r} rather than \code{ratio}, which already means an allocation
-ratio in \code{\link[=svyplan]{svyplan()}} profiles.
-For \code{svyplan_prec} objects: a precision result from \code{\link[=prec_ratio]{prec_ratio()}}.}
+It can be negative but not zero, since a relative precision has no scale
+at zero. For a \code{svyplan_prec} object, a precision result of
+\code{\link[=prec_ratio]{prec_ratio()}}.}
 
-\item{...}{Additional arguments passed to methods. Unused arguments are rejected.}
+\item{...}{Arguments passed to methods. An unused argument is an error.}
 
 \item{cv_num}{Coefficient of variation of the numerator variable,
-\code{sd(y) / abs(mean(y))}, taken on the magnitude so it carries no sign.
-It must be strictly positive. A component with no variation at all is
-not a sampling problem, and at \code{cv_num = 0} the ratio's own variance
-comes entirely from the denominator.}
+\code{sd(y) / abs(mean(y))}, taken on the magnitude, so it has no sign. It
+must be strictly positive.}
 
 \item{cv_den}{Coefficient of variation of the denominator variable,
 \code{sd(x) / abs(mean(x))}.}
 
 \item{component_cor}{Correlation between the numerator and denominator
 variables across units, in \eqn{[-1, 1]}. Distinct from \code{overlap_cor},
-which is a correlation between occasions. What makes a ratio precise is
-\code{component_cor * sign(r)} being close to 1 while the two coefficients of
-variation are similar, so for a positive ratio that means a strongly
-positive correlation and for a negative ratio a strongly negative one.}
+which is a correlation between occasions. A ratio is precise when
+\code{component_cor * sign(r)} is close to 1 and the two coefficients of
+variation are similar, so a strongly positive correlation for a
+positive ratio and a strongly negative one for a negative ratio.}
 
 \item{moe}{Desired margin of error on the ratio scale, the half-width of
-the confidence interval in the units of \code{r}. Specify exactly one of
-\code{moe}, \code{cv}, or \code{rmoe}.}
+the confidence interval in the units of \code{r}. Exactly one of \code{moe}, \code{cv}
+and \code{rmoe} is required.}
 
-\item{cv}{Target coefficient of variation of the estimated ratio. Specify
-exactly one of \code{moe}, \code{cv}, or \code{rmoe}.}
+\item{cv}{Target coefficient of variation of the estimated ratio.}
 
-\item{rmoe}{Target margin of error relative to \code{r}, so \code{rmoe = 0.05} asks
-for an interval whose half-width is 5 percent of the ratio. Specify
-exactly one of \code{moe}, \code{cv}, or \code{rmoe}.}
+\item{rmoe}{Target margin of error relative to \code{r}, so \code{rmoe = 0.05}
+requires an interval whose half-width is 5 percent of the ratio.}
 
 \item{alpha}{Significance level, default 0.05.}
 
 \item{N}{Population size, in the units the ratio is observed on. \code{Inf}
 (default) means no finite population correction.}
 
-\item{deff}{Design effect of the ratio estimator (> 0). See the section on
-design effect and clustering below, the one place this differs from
-\code{\link[=n_mean]{n_mean()}}. A
-published DEFT is squared first. See \code{\link[=varcomp]{varcomp()}} for that and for
-removing the published survey's weighting loss.}
+\item{deff}{Design effect of the ratio estimator (> 0), as the section on
+design effect and clustering defines it. A published DEFT is squared
+first. \code{\link[=varcomp]{varcomp()}} converts a DEFT and removes the weighting loss of
+the published survey.}
 
-\item{resp_rate}{Expected response rate among eligible units, in (0, 1].
-Default 1. The rate is for records usable on both components, not on
-either alone. See the nonresponse section of \link{svyplan-package} for what
-the rate counts and what this adjustment does and does not claim.}
+\item{resp_rate}{Expected response rate among eligible units, in (0, 1],
+1 by default. The rate is for records usable on both components, not on
+either alone. The nonresponse section of \link{svyplan-package} defines the
+rate and what the adjustment assumes.}
 
 \item{eligibility_rate}{Share of issued units in scope, such as dwellings
 found occupied, in (0, 1]. Default 1. With a finite \code{N}, the population
@@ -91,11 +85,11 @@ number, default 1, such as women aged 15 to 49 per household, and it can
 exceed 1. \code{n} and \code{N} stay in sampled units, while the precision is
 computed on the eligible respondents out of
 \code{N * eligibility_rate * eligible_per_unit} eligible units. Above 1, \code{deff}
-must carry the correlation among the eligible units of one sampled unit.
-See the section on eligible units in \code{\link[=n_prop]{n_prop()}}.}
+must include the correlation among the eligible units of one sampled
+unit, as the section on eligible units in \code{\link[=n_prop]{n_prop()}} describes.}
 
-\item{df}{Degrees of freedom of the variance estimator the planned design
-will have, available from \code{\link[=design_df]{design_df()}}. It switches the interval
+\item{df}{Degrees of freedom of the variance estimator of the planned
+design, available from \code{\link[=design_df]{design_df()}}. It switches the interval
 quantile from normal to t. \code{NULL} (default) applies no adjustment.}
 
 \item{plan}{Optional \code{\link[=svyplan]{svyplan()}} object providing design defaults.}
@@ -104,12 +98,11 @@ quantile from normal to t. \code{NULL} (default) applies no adjustment.}
 A \code{svyplan_n} object with \code{type = "ratio"} and
 \code{method = "linearization"}:
 \describe{
-\item{\code{n}}{Required sample size, continuous and gross. It carries \code{deff}
-and the \code{1 / (resp_rate * eligibility_rate * eligible_per_unit)}
-inflation, so it counts
-units to release rather than completed interviews. \code{print()} and
-\code{as.integer()} round it up, and a target whose rounded-up size
-exceeds a finite \code{N} is refused.}
+\item{\code{n}}{Required sample size, continuous and gross. It includes
+\code{deff} and the \code{1 / (resp_rate * eligibility_rate * eligible_per_unit)}
+inflation, so it counts units to release rather than completed
+interviews. \code{print()} and \code{as.integer()} round it up, and a target
+whose rounded-up size exceeds a finite \code{N} is an error.}
 \item{\code{se}, \code{moe}, \code{cv}, \code{rmoe}}{Precision achieved at that \code{n}, on the
 ratio scale.}
 \item{\code{params}}{The inputs, plus \code{unit_relvar}, the coefficient
@@ -117,7 +110,7 @@ ratio scale.}
 }
 }
 \description{
-Compute the required sample size for estimating a ratio of two population
+Computes the sample size required to estimate a ratio of two population
 totals, such as consumption per person or yield per hectare, with a
 specified margin of error or coefficient of variation.
 }
@@ -135,19 +128,19 @@ result unchanged when either component is negated.
 The required responding sample for a target relative standard error
 \eqn{c} is
 
-\deqn{n = \frac{\mathrm{deff} \cdot L_R}{c^2 + \mathrm{deff} \cdot L_R / N}}{n = deff * L_R / (c^2 + deff * L_R / N)}
+\deqn{n_{net} = \frac{\mathrm{deff} \cdot L_R}{c^2 + \mathrm{deff} \cdot L_R / N_{elig}}}{n_net = deff * L_R / (c^2 + deff * L_R / N_elig)}
 
 and the gross sample is that divided by
-\code{resp_rate * eligibility_rate * eligible_per_unit}. Here \eqn{N} is the
-eligible population, \code{N * eligibility_rate * eligible_per_unit}. A
+\code{resp_rate * eligibility_rate * eligible_per_unit}. Here
+\eqn{N_{elig}}{N_elig} is the eligible population, \code{N * eligibility_rate * eligible_per_unit}. A
 margin of error converts to \eqn{c} exactly, as
 \eqn{c = \mathrm{moe} / (q |R|)}{c = moe / (q * abs(R))}.
 
-The method is first order. It omits the ratio estimator's
-\eqn{O(1/n)} bias and assumes the denominator is far enough from zero
-that its sampling distribution does not approach it. A large \code{cv_den}, a
-skewed denominator, or a small effective sample all call for simulation
-rather than this approximation. The interval is the symmetric
+The method is first order. It omits the \eqn{O(1/n)} bias of the ratio
+estimator and assumes the denominator is far enough from zero that its
+sampling distribution does not approach it. With a large \code{cv_den}, a
+skewed denominator or a small effective sample, the approximation is
+poor and a simulation is more reliable. The interval is the symmetric
 \eqn{\hat{R} \pm q \cdot SE}{Rhat +/- q * SE}, not a Fieller interval.
 }
 \section{What this ratio is}{
@@ -165,9 +158,9 @@ come from different samples, nor a comparison of two ratios, nor a
 regression slope.
 
 A rate whose denominator is a subpopulation count, such as a coverage rate
-among an eligible group, is usually easier to plan as a domain proportion
-with \code{\link[=n_prop]{n_prop()}}. This function earns its place when the denominator is a
-continuous per-unit quantity, where there is no domain share to inflate by.
+among an eligible group, is a domain proportion, planned with \code{\link[=n_prop]{n_prop()}}.
+This function applies when the denominator is a continuous quantity per
+unit, with no domain share to inflate by.
 }
 
 \section{Design effect and clustering}{
@@ -176,14 +169,14 @@ continuous per-unit quantity, where there is no domain share to inflate by.
 \code{deff} is the design effect of the ratio estimator, or first-order
 equivalently of the linearized variable \eqn{e = y - Rx}. It is not the
 design effect of the numerator, nor of the denominator, and it cannot be
-derived from their design effects. The clustering loss on a ratio is
-routinely an order of magnitude away from the loss on either component,
-because the correlation that makes a ratio precise also removes much of
-the between-cluster variation.
+derived from their design effects. The design effect of a ratio can
+differ by an order of magnitude from that of either component, because
+the correlation that makes a ratio precise also removes much of the
+between-cluster variation.
 
-For a multistage plan, compute the linearized variable from pilot data and
-pass its variance components to \code{\link[=n_cluster]{n_cluster()}} rather than passing a \code{deff}
-here. See \code{\link[=varcomp]{varcomp()}} and the example below.
+For a multistage plan, the variance components of the linearized
+variable, computed from pilot data with \code{\link[=varcomp]{varcomp()}}, are passed to
+\code{\link[=n_cluster]{n_cluster()}} instead of a \code{deff} here, as in the last example.
 }
 
 \examples{
@@ -199,12 +192,12 @@ n_ratio(r = 420, cv_num = 1.20, cv_den = 0.45, component_cor = 0.65,
 n_ratio(r = 420, cv_num = 1.20, cv_den = 0.45, component_cor = 0.65,
         rmoe = 0.05, deff = 1.3, resp_rate = 0.85)
 
-# A high correlation between the parts makes the ratio cheap to estimate
+# A high correlation between the parts gives a small sample size
 n_ratio(r = 420, cv_num = 1.20, cv_den = 1.15, component_cor = 0.95,
         cv = 0.05)
 
 ## Planning a clustered ratio from pilot data
-# The homogeneity that matters belongs to e = y - R * x, not to y or x.
+# The homogeneity that enters is that of e = y - R * x, not of y or x.
 set.seed(1)
 psu <- rep(1:30, each = 20)
 x <- stats::rlnorm(600, 1, 0.4)
@@ -212,8 +205,8 @@ y <- 3 * x + stats::rnorm(600, 0, 0.8)
 R <- mean(y) / mean(x)
 e <- y - R * x
 vc <- suppressWarnings(varcomp(e, stage_id = list(psu)))
-# varcomp reports an infinite unit_relvar because e has mean zero, so take
-# the ratios from it and supply the ratio's own coefficient separately.
+# varcomp reports an infinite unit_relvar because e has mean zero, so the
+# ratios come from it and the relvariance of the ratio is given separately.
 n_cluster(stage_cost = c(500, 50), icc = vc$icc,
           unit_relvar = stats::var(e) / mean(y)^2,
           var_ratio = vc$var_ratio, cv = 0.05)
@@ -227,8 +220,8 @@ Designing and Weighting Survey Samples}, 2nd ed. Springer.
 }
 \seealso{
 \code{\link[=prec_ratio]{prec_ratio()}} for the inverse, \code{\link[=n_mean]{n_mean()}} for a mean,
-\code{\link[=n_cluster]{n_cluster()}} for a multistage design, \code{\link[=varcomp]{varcomp()}} for the linearized
-variable's components.
+\code{\link[=n_cluster]{n_cluster()}} for a multistage design, \code{\link[=varcomp]{varcomp()}} for the components
+of the linearized variable.
 
 Other sample size and precision functions:
 \code{\link[=n_mean]{n_mean()}},

@@ -5,7 +5,7 @@
 # 0.963, 0.936, 0.956.
 lfs_ret <- c(0.878, 0.963, 0.936, 0.956)
 lfs_rr <- 0.728
-# A precision result carries an exact size, so the published figures are not
+# A precision result has an exact size, so the published figures are not
 # read against a size that had to be solved first.
 lfs_target <- prec_mean(var = 100, n = 1000)
 
@@ -22,13 +22,13 @@ test_that("the cumulative response probabilities are the published ones", {
 test_that("a fixed panel issues 1816 to hold 1000 at wave 5", {
   plan <- n_panel(lfs_target, retention = lfs_ret, resp_rate = lfs_rr)
   expect_s3_class(plan, "svyplan_panel")
-  expect_equal(1 / plan$waves$q[5L], 1.8156, tolerance = 1e-4)
+  expect_equal(1 / plan$waves$resp_prob[5L], 1.8156, tolerance = 1e-4)
   expect_equal(plan$n_issued, 1815.58, tolerance = 1e-2)
   expect_equal(plan$n_resp, 1000, tolerance = 1e-9)
   expect_identical(plan$target_wave, 5L)
 })
 
-test_that("a rotating panel takes 322 entrants per period and holds 1608", {
+test_that("a rotating panel has 322 entrants per period and 1608 units in sample", {
   plan <- n_panel(
     lfs_target,
     retention = lfs_ret,
@@ -41,7 +41,7 @@ test_that("a rotating panel takes 322 entrants per period and holds 1608", {
   expect_equal(sum(plan$waves$n_resp), 1000, tolerance = 1e-9)
 })
 
-test_that("wave 1 carries 61 percent of the whole life's loss", {
+test_that("wave 1 has 61 percent of the loss over the whole life", {
   plan <- n_panel(lfs_target, retention = lfs_ret, resp_rate = lfs_rr)
   expect_equal(plan$waves$loss_share[1L], 0.6055, tolerance = 1e-4)
   expect_equal(sum(plan$waves$loss_share), 1, tolerance = 1e-12)
@@ -49,7 +49,7 @@ test_that("wave 1 carries 61 percent of the whole life's loss", {
 
 ## P2. The two recruitment numbers are different quantities
 
-test_that("each design reports its own recruitment under its own name", {
+test_that("each design reports its recruitment under a different name", {
   fixed <- n_panel(lfs_target, retention = lfs_ret, resp_rate = lfs_rr)
   rot <- n_panel(
     lfs_target,
@@ -66,7 +66,7 @@ test_that("each design reports its own recruitment under its own name", {
   expect_gt(fixed$n_issued / rot$n_entrants, 5)
 })
 
-test_that("the in-sample total is the cohorts a running design already holds", {
+test_that("the in-sample total is the units of the live cohorts at equilibrium", {
   rot <- n_panel(
     lfs_target,
     retention = lfs_ret,
@@ -96,7 +96,7 @@ test_that("a rotating period pools its cohorts and a fixed wave does not", {
 ## P3. A panel of one loss is the response inflation the package already has
 
 test_that("full retention reduces to the resp_rate inflation of n_prop", {
-  # q = (r, r), so the requirement at wave 2 is n_target / r, which is what
+  # resp_prob = (r, r), so the requirement at wave 2 is n_target / r, which is what
   # resp_rate does on a single period.
   plan <- n_panel(
     n_prop(p = 0.3, moe = 0.03),
@@ -110,7 +110,7 @@ test_that("full retention reduces to the resp_rate inflation of n_prop", {
   )
 })
 
-test_that("no loss anywhere leaves the target untouched", {
+test_that("without any loss, the target is unchanged", {
   plan <- n_panel(n_mean(var = 100, moe = 2), retention = c(1, 1))
   expect_equal(plan$n_issued, n_mean(var = 100, moe = 2)$n, tolerance = 1e-12)
   expect_true(all(is.na(plan$waves$loss_share)))
@@ -165,7 +165,7 @@ test_that("a response rate the panel does not use is reported, once named", {
     ),
     "the target's own response rate 0.5 is not used"
   )
-  # The panel's own rate is named too, so the message says which one won.
+  # The rate of the panel is named too, so the message reports which one applies.
   expect_warning(
     n_panel(
       n_prop(p = 0.3, moe = 0.03, resp_rate = 0.5),
@@ -189,7 +189,7 @@ test_that("a response rate the panel does not use is reported, once named", {
     ),
     "is not used"
   )
-  # The warning is gone by the time the object is read, so summary() carries
+  # The warning is gone by the time the object is read, so summary() reports
   # it. print() does not: the plan itself is correct.
   sm <- capture.output(print(summary(plan)))
   expect_true(any(grepl(
@@ -332,7 +332,7 @@ test_that("both directions of the single-period families are accepted", {
   }
 })
 
-test_that("a domain allocation is refused before its size is read", {
+test_that("a domain allocation is an error before its size is read", {
   target <- n_prop(p = 0.3, moe = 0.03)
   target$domains <- data.frame(domain = "a", n = 100)
   expect_error(n_panel(target, retention = 0.9), "single indicator")
@@ -346,7 +346,7 @@ test_that("the wave table describes a unit's whole life", {
   expect_identical(plan$waves$wave, 1:5)
   expect_true(is.na(plan$waves$retention[1L]))
   expect_equal(plan$waves$retention[-1L], lfs_ret, tolerance = 1e-12)
-  expect_true(all(diff(plan$waves$q) < 0))
+  expect_true(all(diff(plan$waves$resp_prob) < 0))
   expect_true(all(diff(plan$waves$n_resp) < 0))
   # Fewer respondents is a wider interval, at every wave.
   expect_true(all(diff(plan$waves$moe) > 0))
@@ -361,7 +361,7 @@ test_that("target_wave selects the wave the target is met at", {
   )
   expect_identical(plan$target_wave, 3L)
   expect_equal(plan$waves$n_resp[3L], 1000, tolerance = 1e-9)
-  # The waves after it are still reported, and they carry fewer units.
+  # The waves after it are still reported, with fewer units.
   expect_lt(plan$waves$n_resp[5L], 1000)
   expect_gt(plan$waves$n_resp[1L], 1000)
   expect_lt(
@@ -440,7 +440,7 @@ test_that("a fixed panel inverts one binomial tail", {
     resp_rate = 0.8,
     assurance = 0.95
   )
-  q_last <- plan$waves$q[3L]
+  q_last <- plan$waves$resp_prob[3L]
   expect_gt(plan$n_assured, plan$n_issued)
   expect_gte(
     stats::pbinom(99, plan$n_assured, q_last, lower.tail = FALSE),
@@ -561,7 +561,7 @@ test_that("the recruitment response is one rate in (0, 1]", {
   )
 })
 
-test_that("design names the panel type and refuses a design object", {
+test_that("design names the panel type and a design object is an error", {
   target <- prec_mean(var = 100, n = 100)
   expect_error(
     n_panel(target, retention = 0.9, design = "rotational"),
@@ -578,7 +578,7 @@ test_that("design names the panel type and refuses a design object", {
   )
 })
 
-test_that("unused arguments are rejected", {
+test_that("an unused argument is an error", {
   target <- prec_mean(var = 100, n = 100)
   expect_error(
     n_panel(target, retention = 0.9, resp_rte = 0.8),
@@ -588,7 +588,7 @@ test_that("unused arguments are rejected", {
 
 ## P9. A panel the population cannot supply
 
-test_that("a cohort larger than its population is refused", {
+test_that("a cohort larger than its population is an error", {
   # 1000 respondents at wave 3 need 1736 issued, more than the frame.
   expect_error(
     n_panel(
@@ -600,8 +600,8 @@ test_that("a cohort larger than its population is refused", {
   )
 })
 
-test_that("cohorts that cannot be in sample at once are refused", {
-  # A rotating design needs fewer entrants but holds three cohorts at a
+test_that("cohorts that cannot be in sample at once are an error", {
+  # A rotating design requires fewer entrants but has three cohorts at a
   # time, so the frame it outgrows is the one it fills at one period.
   expect_error(
     n_panel(
@@ -634,12 +634,12 @@ test_that("a whole-unit design the continuous one fits is reported", {
   )
   expect_equal(plan$n_entrants, 100 / 3, tolerance = 1e-12)
   expect_equal(plan$n_cohorts * ceiling(plan$n_entrants), 102)
-  # The continuous plan fits exactly, so it is reported and not refused.
+  # The continuous plan fits exactly, so it is reported and is not an error.
   expect_equal(plan$n_cohorts * plan$n_entrants, 100, tolerance = 1e-9)
   expect_lt(plan$n_cohorts * plan$n_entrants, 101)
 })
 
-test_that("an assured recruitment beyond the frame is reported in its own right", {
+test_that("an assured recruitment beyond the frame is reported separately", {
   # The expected design fits and the assured one does not, so the assurance
   # level is the thing that does not hold.
   target <- prec_mean(var = 100, n = 540, N = 1000)
@@ -707,7 +707,7 @@ test_that("the assured recruitment is the smallest that clears the level", {
   for (lvl in c(0.1, 0.3, 0.5, 0.8, 0.95)) {
     plan <- n_panel(target, retention = 0.8, resp_rate = 0.8, assurance = lvl)
     g <- plan$n_assured
-    q_w <- plan$waves$q[2L]
+    q_w <- plan$waves$resp_prob[2L]
     expect_gte(stats::pbinom(99, g, q_w, lower.tail = FALSE), lvl)
     expect_lt(stats::pbinom(99, g - 1, q_w, lower.tail = FALSE), lvl)
   }
@@ -734,7 +734,7 @@ test_that("the assured recruitment is the smallest that clears the level", {
 
 test_that("the rounding gap keeps its own message", {
   # The continuous design does fit here, which is the whole point of the
-  # distinction, so this message says so.
+  # distinction, so this message states it.
   w <- tryCatch(
     n_panel(
       prec_mean(var = 100, n = 100, N = 101),
@@ -748,8 +748,8 @@ test_that("the rounding gap keeps its own message", {
 })
 
 test_that("a level that rounds towards 1 prints as itself", {
-  # The API refuses an assurance of exactly 1, so printing 0.999 as 1.00
-  # would name a level it rejects.
+  # An assurance of exactly 1 is an error, so printing 0.999 as 1.00
+  # would name a level that is not accepted.
   plan <- n_panel(
     prec_mean(var = 100, n = 540, N = 1e6),
     retention = c(0.9, 0.8),
@@ -828,7 +828,7 @@ test_that("a finite population the panel fits inside is planned normally", {
 
 ## P10. Print and coercion
 
-test_that("print leads with the recruitment and what it holds", {
+test_that("print starts with the recruitment and the units in sample", {
   plan <- n_panel(
     lfs_target,
     retention = lfs_ret,
@@ -848,7 +848,7 @@ test_that("print leads with the recruitment and what it holds", {
   expect_length(grep("^ +[1-5] ", out), 5L)
 })
 
-test_that("print carries the answer and nothing that is derived from it", {
+test_that("print shows the result and nothing derived from it", {
   # The rates, the standing sample and the start-up are all implied by the
   # recruitment and the table, so they belong to summary() and the printed
   # block stays the size of the answer.
@@ -894,7 +894,7 @@ test_that("print names the entrants and summary the standing sample", {
   )))
 })
 
-test_that("summary carries the start-up and the cohort composition", {
+test_that("summary returns the start-up and the cohort composition", {
   rot <- n_panel(
     lfs_target,
     retention = lfs_ret,
@@ -953,7 +953,7 @@ test_that("summary counts agree with the counts print shows", {
   )
 })
 
-test_that("a recruitment short of the target says so", {
+test_that("a recruitment below the target is reported", {
   out <- capture.output(print(
     prec_panel(1500, lfs_target, retention = lfs_ret, resp_rate = lfs_rr)
   ))
@@ -991,7 +991,7 @@ test_that("a rotating result coerces to its entrants", {
   expect_identical(as.integer(rot), 322L)
 })
 
-test_that("a named retention leaves no name on any reported number", {
+test_that("a named retention gives no name to any reported number", {
   # A name on a numeric survives arithmetic, and one riding a wave label into
   # $se or $moe would reappear wherever that number was passed on.
   plan <- n_panel(
@@ -1002,7 +1002,7 @@ test_that("a named retention leaves no name on any reported number", {
   for (field in c("n_issued", "n_target", "n_resp", "se", "moe", "cv")) {
     expect_null(names(plan[[field]]), info = field)
   }
-  for (col in c("q", "n_resp", "se", "moe")) {
+  for (col in c("resp_prob", "n_resp", "se", "moe")) {
     expect_null(names(plan$waves[[col]]), info = col)
   }
   expect_null(names(as.double(plan)))
@@ -1052,14 +1052,14 @@ test_that("start = NULL is inert", {
     "By period, immediate start",
     capture.output(print(summary(b)))
   )))
-  # Neither prints a start-up line: print() carries the plan, not its approach.
+  # Neither prints a start-up line: print() shows the plan, not its start-up.
   expect_identical(capture.output(print(a)), capture.output(print(b)))
 })
 
 test_that("the immediate start follows the closed form", {
   x <- .lfs(start = "immediate")
   e <- x$n_entrants
-  q <- x$waves$q
+  q <- x$waves$resp_prob
   k <- length(q)
   expected <- vapply(
     seq_len(k),
@@ -1076,7 +1076,7 @@ test_that("the immediate start follows the closed form", {
 test_that("the gradual start is the cumulative recruitment", {
   x <- .lfs(start = "gradual")
   e <- x$n_entrants
-  q <- x$waves$q
+  q <- x$waves$resp_prob
   expect_equal(
     x$periods$n_resp[seq_along(q)],
     vapply(seq_along(q), function(t) e * sum(q[seq_len(t)]), numeric(1L)),
@@ -1086,14 +1086,14 @@ test_that("the gradual start is the cumulative recruitment", {
 })
 
 test_that("the start-up is stored continuous and lands on n_target", {
-  # the stored table must not carry whole units: they belong to print()
+  # the stored table must not have whole units, which belong to print()
   for (s in c("gradual", "immediate")) {
     x <- .lfs(start = s)
     last <- nrow(x$periods)
     expect_equal(x$periods$n_resp[[last]], x$n_target, tolerance = 1e-9)
     expect_equal(
       x$periods$n_resp[[last]],
-      x$n_entrants * sum(x$waves$q),
+      x$n_entrants * sum(x$waves$resp_prob),
       tolerance = 1e-9
     )
     expect_equal(x$periods$moe[[last]], x$moe, tolerance = 1e-12)
@@ -1115,7 +1115,7 @@ test_that("the two starts bracket the equilibrium in opposite directions", {
   expect_false(is.unsorted(rev(imm$n_resp)))
   expect_false(is.unsorted(grad$n_resp))
   expect_lt(imm$moe[[1L]], tail(imm$moe, 1L))
-  # and an immediate start holds the whole design from its first period
+  # and an immediate start has the whole design from its first period
   expect_equal(
     imm$n_in_sample,
     rep(imm$n_in_sample[[1L]], nrow(imm)),
@@ -1155,7 +1155,7 @@ test_that("period_visits decomposes each period", {
   }
 })
 
-test_that("a start-up holds for lives other than five, and for a mean", {
+test_that("a start-up applies to lives other than five, and to a mean", {
   for (k in c(2L, 3L, 8L)) {
     x <- n_panel(
       n_prop(p = 0.4, moe = 0.03),
@@ -1165,7 +1165,7 @@ test_that("a start-up holds for lives other than five, and for a mean", {
       start = "immediate"
     )
     e <- x$n_entrants
-    q <- x$waves$q
+    q <- x$waves$resp_prob
     expect_equal(x$periods$n_resp[[1L]], k * e * q[[1L]], tolerance = 1e-12)
     expect_equal(tail(x$periods$n_resp, 1L), x$n_target, tolerance = 1e-9)
   }
@@ -1180,7 +1180,7 @@ test_that("a start-up holds for lives other than five, and for a mean", {
   expect_true("rmoe" %in% names(m$periods))
 })
 
-test_that("start is validated and refused for a fixed panel", {
+test_that("start is validated and is an error for a fixed panel", {
   expect_error(.lfs(start = "later"), "\"gradual\", \"immediate\" or NULL")
   expect_error(.lfs(start = c("gradual", "immediate")), "must be")
   expect_error(.lfs(start = NA_character_), "must be")
@@ -1195,7 +1195,7 @@ test_that("start is validated and refused for a fixed panel", {
   )
 })
 
-test_that("prec_panel carries the start-up through the round trip", {
+test_that("prec_panel keeps the start-up through the round trip", {
   plan <- .lfs(start = "immediate")
   back <- prec_panel(plan)
   expect_identical(back$start, "immediate")
@@ -1226,8 +1226,8 @@ test_that("a start-up given directly to prec_panel reads the same", {
   expect_equal(direct$periods, plan$periods, tolerance = 1e-12)
 })
 
-test_that("start = NULL leaves no trace in params", {
-  # `list(start = NULL)` carries the name, so a result planned without a
+test_that("start = NULL is not stored in params", {
+  # `list(start = NULL)` keeps the name, so a result planned without a
   # start-up would gain a parameter it never had
   a <- .lfs()
   expect_false("start" %in% names(a$params))
@@ -1290,7 +1290,7 @@ test_that("an immediate start opens at equilibrium when nothing is lost", {
     start = "immediate"
   )
   expect_gt(one$periods$n_resp[[1L]], tail(one$periods$n_resp, 1L))
-  q <- one$waves$q
+  q <- one$waves$resp_prob
   expect_equal(
     one$periods$n_resp[[1L]] - tail(one$periods$n_resp, 1L),
     one$n_entrants * sum(q[[1L]] - q),
@@ -1302,7 +1302,7 @@ test_that("an immediate start opens at equilibrium when nothing is lost", {
 
 .gap_target <- function() n_prop(p = 0.5, moe = 0.031)
 
-test_that("a gap leaves the equilibrium of the same visits unchanged", {
+test_that("a gap does not change the equilibrium of the same visits", {
   for (spec in c("2-2-2", "4-8-4", "2-1-3")) {
     v <- sum(as.double(design_rotation(spec)) > 0)
     ret <- seq(0.95, 0.85, length.out = v - 1L)
@@ -1408,7 +1408,7 @@ test_that("the start-up of any rotation matches an enumeration of its cohorts", 
         )
         expect_equal(
           got$n_resp,
-          x$n_entrants * tab$id * x$waves$q[tab$visit],
+          x$n_entrants * tab$id * x$waves$resp_prob[tab$visit],
           tolerance = 1e-12,
           label = lab
         )
@@ -1643,7 +1643,11 @@ test_that("summary() reports the complete histories of a rotating plan", {
     design = "rotating",
     rotation = "4"
   )
-  expect_equal(plan$n_entrants * plan$waves$q[4], 211.9802, tolerance = 1e-6)
+  expect_equal(
+    plan$n_entrants * plan$waves$resp_prob[4],
+    211.9802,
+    tolerance = 1e-6
+  )
   out <- capture.output(print(summary(plan)))
   expect_true(any(grepl(
     "complete histories 212 per period, the cohort at wave 4 with all 4 responses",
@@ -1676,7 +1680,7 @@ test_that("a whole design beyond the frame prints the continuous one throughout"
   expect_true(any(grepl("^ +1 +1 +33 +1.418", out)))
   expect_true(any(grepl("^ +3 +33 +100 +100 +0.0995", out)))
   expect_false(any(grepl("102 pooled|^ +1 +34 ", out)))
-  # a plan whose whole units fit carries no status line
+  # a plan whose whole units fit has no status line
   fits <- n_panel(
     prec_mean(var = 100, n = 90, N = 101),
     retention = c(1, 1),
@@ -1687,7 +1691,7 @@ test_that("a whole design beyond the frame prints the continuous one throughout"
 
 ## Assurance and a yield per sampled unit
 
-test_that("assurance is refused when the target has a yield per unit", {
+test_that("assurance is an error when the target has a yield per unit", {
   # Oracle: closed form. With one eligible unit or none per household at
   # rate 0.5, 200 households give P(at least 100 eligible) = 0.528, not 0.95,
   # so no assured size follows from the mean yield alone.
@@ -1718,7 +1722,7 @@ test_that("assurance is refused when the target has a yield per unit", {
   }
 })
 
-test_that("the eligibility rate route carries the Bernoulli yield", {
+test_that("the eligibility rate route gives the Bernoulli yield", {
   # Oracle: closed form. Smallest g with P(Binomial(g, 0.5) >= 100) >= 0.95.
   g <- 100:400
   smallest <- g[pbinom(99, g, 0.5, lower.tail = FALSE) >= 0.95][1L]
@@ -1814,10 +1818,28 @@ test_that("a plan below its target is printed short with distinct figures", {
 
 ## Panel eligibility above the target's
 
-test_that("a panel wave above the target's eligible population is refused by the panel", {
+test_that("a panel wave above the eligible population of the target is an error in the panel", {
   tgt <- n_prop(p = 0.3, moe = 0.03, N = 1000, eligibility_rate = 0.3)
   expect_error(
     suppressWarnings(n_panel(tgt, retention = 0.5, eligibility_rate = 0.9)),
     "more than the 300 eligible units the target describes"
   )
+})
+
+# A plan saved with the column q, before resp_prob, would give the overlap
+# of issued units without a message.
+test_that("a panel plan without resp_prob in $waves is an error", {
+  x <- n_panel(
+    n_prop(p = 0.3, moe = 0.05),
+    resp_rate = 0.7,
+    retention = c(0.85, 0.9, 0.9),
+    rotation = "2-2-2",
+    design = "rotating",
+    start = "immediate"
+  )
+  names(x$waves)[names(x$waves) == "resp_prob"] <- "q"
+  msg <- "'$waves' has no column 'resp_prob'"
+  expect_error(design_overlap(x), msg, fixed = TRUE)
+  expect_error(summary(x), msg, fixed = TRUE)
+  expect_error(design_schedule(x, horizon = 8), msg, fixed = TRUE)
 })

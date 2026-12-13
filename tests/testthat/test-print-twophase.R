@@ -171,7 +171,7 @@ test_that("the print reads every count off the fielded design", {
   expect_setequal(unique(seen), c("yield", "bound", "take_all"))
 })
 
-test_that("the cv sits beside its target with the digits that keep them apart", {
+test_that("the cv is printed next to its target with the digits that distinguish them", {
   x <- tp_fits()$rates
   out <- tp_print(x)
   cv <- x$operational$cv
@@ -187,7 +187,7 @@ test_that("the cv sits beside its target with the digits that keep them apart", 
   )
 })
 
-test_that("conditional rows appear exactly when their condition holds", {
+test_that("conditional rows appear exactly when their condition is met", {
   skip_on_cran()
   fits <- tp_fits()
   rows <- function(nm) {
@@ -254,7 +254,7 @@ test_that("the single-phase row gives the whole comparator and its verdict", {
   )
 })
 
-test_that("the summary sets the field design beside the continuous optimum", {
+test_that("the summary shows the field design next to the continuous optimum", {
   skip_on_cran()
   for (x in tp_fits()[c("rates", "bounds", "infeasible")]) {
     out <- tp_print(summary(x))

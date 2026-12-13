@@ -108,7 +108,7 @@ test_that("an objective without a level column expands the same way", {
   expect_identical(short$params$objective, long$params$objective)
 })
 
-test_that("a level column with a missing level on a domain row is refused", {
+test_that("a level column with a missing level on a domain row is an error", {
   z <- .every_level_fixture()
   mixed <- rbind(
     cbind(z$every[1:2, ], level = NA_character_),
@@ -134,7 +134,7 @@ test_that("a level column with a missing level on a domain row is refused", {
   )
 })
 
-test_that("an expanded row cannot carry a single identifier", {
+test_that("an expanded row cannot have a single identifier", {
   z <- .every_level_fixture()
   labelled <- z$every
   labelled$constraint <- paste0("c", 1:4)

@@ -157,7 +157,7 @@ test_that("a trade-off keeps the fit's floors and targets", {
   expect_lte(sum(n * frame$unit_cost), 900)
 })
 
-test_that("tradeoff_alloc() refuses what it cannot compare", {
+test_that("inputs that tradeoff_alloc() cannot compare are an error", {
   z <- bethel_reference()
   fit <- n_alloc_joint(
     z$frame,
@@ -190,7 +190,7 @@ test_that("tradeoff_alloc() refuses what it cannot compare", {
   )
 })
 
-test_that("a trade-off holds a census the budget bought", {
+test_that("a trade-off keeps a census that the budget paid for", {
   ## C is not take-all, but the fit takes all 3 of its units, so its CV is
   ## 0 and must stay 0.
   frame <- data.frame(
@@ -217,7 +217,7 @@ test_that("a trade-off holds a census the budget bought", {
   expect_identical(res$components[[1]]$field_cv[3], 0)
 })
 
-test_that("a trade-off tightens a target the fit holds on the same estimate", {
+test_that("a trade-off tightens a target that the fit has on the same estimate", {
   frame <- data.frame(
     stratum = letters[1:3],
     N = c(8, 7, 9),
@@ -355,7 +355,7 @@ test_that("a target named like a trade-off cap keeps both rows", {
   expect_identical(run(".tradeoff:a@.overall"), run("a"))
 })
 
-test_that("a binding target on a proportional estimate counts whatever its label", {
+test_that("a binding target on a proportional estimate counts regardless of its label", {
   frame <- data.frame(
     stratum = c("a", "b", "c"),
     N = c(30, 40, 50),
@@ -553,7 +553,7 @@ test_that("components with dependent variances give no trade-off estimate", {
   ))
 })
 
-test_that("a stratum at its bound leaves a combined target in the span", {
+test_that("with a stratum at its bound, a combined target stays in the span", {
   ## Oracle: the refit at cv_mult = 0.9999. The bound stratum's coefficients
   ## once put the target outside the span, an estimate 2.35 times too small.
   frame <- data.frame(
@@ -603,7 +603,7 @@ test_that("a stratum at its bound leaves a combined target in the span", {
   )
 })
 
-test_that("a floor held at its level leaves a combined target in the span", {
+test_that("with a floor kept at its level, a combined target stays in the span", {
   ## Oracle: the refit at cv_mult = 0.9999. Moves that broke the floor once
   ## put the target outside the span, an estimate 2.35 times too small.
   frame <- data.frame(
@@ -659,7 +659,7 @@ test_that("a floor held at its level leaves a combined target in the span", {
   )
 })
 
-test_that("a component a held floor leaves still gives no estimate", {
+test_that("a component that a binding floor keeps constant still gives no estimate", {
   skip_on_cran()
   ## Oracle: closed form. With `out` at its floor of 5 and its strata at
   ## their Neyman counts 2 and 3, the cheapest total for a regional CV of w
@@ -718,7 +718,7 @@ test_that("a component a held floor leaves still gives no estimate", {
   expect_identical(back$continuous_status, "infeasible")
 })
 
-test_that("a still component leaves the estimate between two others", {
+test_that("with a constant component, the estimate between two others remains", {
   skip_on_cran()
   ## Oracle: the refit at cv_mult = 0.9999. `out` sits at its floor in its
   ## Neyman counts under both rules, and c1 and c2 trade around it.
@@ -782,7 +782,7 @@ test_that("a still component leaves the estimate between two others", {
   )
 })
 
-test_that("a binding target on a third component leaves the estimate", {
+test_that("a binding target on a third component keeps the estimate", {
   ## Oracle: the refit at cv_mult = 0.99999. The target on w weighs on
   ## neither y nor z, and its two weights are roundoff beside the third.
   ## Judged against each other, they once read as a broken target.
@@ -873,7 +873,7 @@ test_that("a binding target on a third component leaves the estimate", {
   )
 })
 
-test_that("a component with every stratum at a bound leaves the others' estimate", {
+test_that("a component with every stratum at a bound keeps the estimate of the others", {
   ## Oracle: the refit at cv_mult = 0.99999. The strata of `out` are taken
   ## whole, so its coefficients off the bounds are exactly zero.
   frame <- data.frame(
@@ -903,7 +903,7 @@ test_that("a component with every stratum at a bound leaves the others' estimate
   )
   expect_identical(fit$optimization$slopes, "available")
   expect_identical(fit$detail$.binding, rep(c(FALSE, TRUE), c(4, 2)))
-  expect_identical(max(fit$params$problem$objective$A[1:4, 1]), 0)
+  expect_identical(max(.joint_problem(fit)$objective$A[1:4, 1]), 0)
   ids <- fit$objective$component
   seen <- character(0)
   for (pair in list(c(2, 3), c(3, 2), c(1, 2), c(2, 1))) {
@@ -1062,8 +1062,8 @@ test_that("the trade-off estimate does not depend on a measure's unit", {
 
 ## The tradeoff sorted a refusal into infeasible or unknown by phrases of its
 ## message, which input refusals share. The proven infeasibility refusals of
-## the joint allocator now carry svyplan_alloc_infeasible.
-test_that("the joint allocator classes its infeasibility refusals", {
+## the joint allocator now carry svyplan_error_alloc_infeasible.
+test_that("the joint allocator classes its infeasibility errors", {
   frame <- data.frame(stratum = c("a", "b"), N = c(100, 200), unit_cost = 1:2)
   measures <- data.frame(
     stratum = c("a", "b"),
@@ -1071,7 +1071,7 @@ test_that("the joint allocator classes its infeasibility refusals", {
     mean = 10,
     sd = c(5, 8)
   )
-  infeasible <- "svyplan_alloc_infeasible"
+  infeasible <- "svyplan_error_alloc_infeasible"
   expect_error(
     n_alloc_joint(
       frame,

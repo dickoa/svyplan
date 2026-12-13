@@ -247,7 +247,7 @@ test_that("the largest domain names what sets its requirement", {
   )
 })
 
-test_that("the summary Precision table carries every indicator", {
+test_that("the summary Precision table shows every indicator", {
   fits <- ml_fits()
   for (nm in c("simple", "deff", "cases", "domains")) {
     s <- summary(fits[[nm]])

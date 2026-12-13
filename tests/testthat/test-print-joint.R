@@ -179,7 +179,7 @@ test_that("the bounds entry counts the field design, not the continuous one", {
   ))
 })
 
-test_that("an unspent budget says so in the print and why in the summary", {
+test_that("the print reports an unspent budget and the summary its cause", {
   skip_on_cran()
   x <- joint_fits()$slack
   expect_false(x$optimization$budget_binding)
@@ -249,7 +249,7 @@ test_that("a register summary gives the split and the draws the print gives", {
   )
 })
 
-test_that("a pair of values keeps the digits that tell them apart", {
+test_that("a pair of values keeps the digits that distinguish them", {
   expect_identical(.fmt_pair(0.0481783, 0.0481781), c("0.0481783", "0.0481781"))
   expect_identical(
     .fmt_pair(0.000370904, 0.000370851),

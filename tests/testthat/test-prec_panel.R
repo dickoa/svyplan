@@ -56,7 +56,7 @@ test_that("only the forward direction claims to have solved for a size", {
 
 ## Q2. The direct form reads a recruitment nobody solved for
 
-test_that("the recruitment the target asks for reproduces the target", {
+test_that("the recruitment the target requires reproduces the target", {
   target <- n_prop(p = 0.3, moe = 0.03)
   plan <- n_panel(target, retention = lfs_ret, resp_rate = lfs_rr)
   direct <- prec_panel(
@@ -76,7 +76,11 @@ test_that("a smaller recruitment is a wider interval and a shortfall", {
   expect_gt(short$moe, target$moe)
   expect_equal(short$n_target, 1000, tolerance = 1e-12)
   # The requirement is still reported, so the gap is readable.
-  expect_equal(short$n_resp, 1500 * short$waves$q[5L], tolerance = 1e-12)
+  expect_equal(
+    short$n_resp,
+    1500 * short$waves$resp_prob[5L],
+    tolerance = 1e-12
+  )
 })
 
 test_that("assurance in the reverse direction is the same requirement", {
@@ -139,7 +143,7 @@ test_that("named overrides replace the stored assumptions", {
   # new one being solved.
   expect_equal(worse$n_issued, plan$n_issued, tolerance = 1e-12)
   expect_equal(
-    prec_panel(plan, resp_rate = 0.6)$waves$q[1L],
+    prec_panel(plan, resp_rate = 0.6)$waves$resp_prob[1L],
     0.6,
     tolerance = 1e-12
   )
@@ -166,7 +170,7 @@ test_that("design cannot be overridden on a stored panel", {
     design = "rotating"
   )
   expect_error(prec_panel(rot, design = "fixed"), "entrants per period")
-  # Restating the same design is refused too: the argument is the stored
+  # Restating the same design is also an error: the argument is the stored
   # one's, and an override that happens to agree still reads as permission.
   expect_error(prec_panel(fixed, design = "fixed"), "cannot be overridden")
   # The reinterpretation stays available where the count has to be restated.
@@ -225,7 +229,7 @@ test_that("a rotating wave row is one cohort, and the headline is the pool", {
   expect_gt(min(plan$waves$se), 2 * plan$se)
 })
 
-test_that("the panel applies no response rate of its own on top of attrition", {
+test_that("the panel applies no further response rate on top of attrition", {
   # The losses are already in the wave counts, so a second inflation would
   # count response twice.
   target <- n_mean(var = 100, moe = 2, resp_rate = 0.5)
@@ -243,7 +247,7 @@ test_that("the panel applies no response rate of its own on top of attrition", {
   expect_equal(plan$n_resp, target$n * 0.5, tolerance = 1e-9)
 })
 
-test_that("the round trip carries a rotation, and may change it", {
+test_that("the round trip keeps a rotation, and can change it", {
   x <- n_panel(
     n_prop(p = 0.5, moe = 0.031),
     retention = c(0.9, 0.85, 0.9),

@@ -163,7 +163,7 @@ test_that("the separate-quota total is the sum of the ceiled quotas", {
 
 ## Indicator names identify one row per domain
 
-test_that("a repeated indicator name is refused at every entry point", {
+test_that("a repeated indicator name is an error at every entry point", {
   twice <- data.frame(name = c("a", "a"), p = c(0.3, 0.1))
   msg <- "label more than one row"
   expect_error(n_multi(transform(twice, moe = 0.05)), msg)

@@ -419,7 +419,7 @@ floor_best <- function(pts, budget = NULL, v_max = NULL) {
   }
 }
 
-test_that("a size floor does not refuse a budget that other takes fund", {
+test_that("a size floor accepts a budget that other takes fund", {
   f <- data.frame(
     stratum = "A",
     N = 120,
@@ -442,7 +442,7 @@ test_that("a size floor does not refuse a budget that other takes fund", {
         alloc = "optimal",
         fpc = "none"
       ),
-      "holds a single PSU"
+      "has a single PSU"
     )
     pts <- list(floor_points(f, 1, 3, 1, "none", 10, 1))
     expect_equal(
@@ -493,7 +493,7 @@ test_that("a floored four-stage optimum is not certified below the enumeration",
   expect_lte(z$operational$cost, 1186)
 })
 
-test_that("a target at the variance floor is met, not refused", {
+test_that("a target at the variance floor is met, not an error", {
   frame <- data.frame(
     stratum = "A",
     N = 16,
@@ -658,7 +658,7 @@ test_that("a budget below the cheapest whole design names its cost", {
   expect_identical(run(112)$operational$cost, 112)
 })
 
-test_that("every refused budget is one that enumeration cannot fund", {
+test_that("every budget that is an error is one that enumeration cannot fund", {
   set.seed(20261123)
   checked <- integer(0)
   for (i in 1:40) {
@@ -933,7 +933,7 @@ test_that("every lost search state falls back to the validated design", {
   }
 })
 
-test_that("a lost design is never refused as unaffordable", {
+test_that("a lost design is never reported as unaffordable", {
   # With no validated starting design, losing every state used to read as a
   # proof that the budget funds nothing. The cheapest design is found apart
   # from the pruning, so the fit falls back to the rounding instead.
@@ -1151,7 +1151,7 @@ test_that("a floored census design is found in every target mode", {
   expect_error(fit(budget = 437), "budget")
 })
 
-test_that("a takes-first search that stops with no design says so", {
+test_that("a takes-first search that stops with no design reports it", {
   f <- data.frame(
     stratum = c("A", "B"),
     N = c(48, 60),
@@ -1177,7 +1177,7 @@ test_that("a takes-first search that stops with no design says so", {
       min_n_stratum = c(12, 14)
     )),
     "at the continuous takes",
-    class = "svyplan_plan_unknown"
+    class = "svyplan_error_search_limit"
   )
 })
 
@@ -1231,7 +1231,7 @@ test_that("a takes-first fit resizes over free takes and fields its first search
   expect_equal(same$cv, z$cv)
   expect_error(
     suppressWarnings(prec_alloc(z, take_2 = 2)),
-    "needs more PSUs than 'N_1' holds at its takes for stratum: B"
+    "requires more PSUs than 'N_1' at its takes for stratum: B"
   )
   over <- suppressWarnings(prec_alloc(z, take_2 = c(2, 4)))
   expect_equal(over$detail$take_2, c(2, 4))

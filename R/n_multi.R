@@ -1,147 +1,107 @@
-#' Multi-indicator sample size
+#' Sample size for several indicators
 #'
-#' Compute the sample size that satisfies precision requirements for
-#' multiple survey indicators simultaneously under a simple sampling design.
-#' Optional domain columns support separate requirements by subpopulation.
+#' Computes the sample size that meets a precision target for each of
+#' several indicators under a single-stage design, overall or by domain.
 #'
-#' @param indicators For the default method: a data frame where **each row
-#'   is one survey indicator** you want to measure. For example,
-#'   a prevalence (proportion) or a population mean. Surveys typically
-#'   track several indicators simultaneously and the sample must be large
-#'   enough for the most demanding one. `n_multi()` finds that size.
+#' @param indicators For the default method, a data frame with one row per
+#'   indicator. Each row gives one estimand, `p` for a proportion, `var` or
+#'   `sd` for a mean, or `r` with `cv_num`, `cv_den` and `component_cor` for
+#'   a ratio of two means. Each row gives one target, `moe`, `rmoe` or `cv`.
+#'   Details lists every column.
 #'
-#'   See the Details section for the full column reference. At minimum,
-#'   each row needs:
-#'   \itemize{
-#'     \item **What to measure**: `p` for a proportion (e.g. 0.30 for
-#'       30% stunting), `var` for a continuous variable's population
-#'       variance, **or** `r` for a ratio of two means, with its moments
-#'       `cv_num`, `cv_den` and `component_cor`. Each row must use exactly
-#'       one.
-#'     \item **How precise**: `moe` (margin of error), `rmoe` (margin of
-#'       error relative to the estimand) **or** `cv` (coefficient of
-#'       variation). Each row must specify exactly one.
-#'   }
-#'
-#'   For `svyplan_prec` objects: a precision result from [prec_multi()].
-#' @param ... Additional arguments passed to methods. Unused arguments are rejected.
-#' @param domains Character vector of column names in `indicators` to treat
-#'   as domain variables, or `NULL` (default) for no domains. All names
-#'   must exist in `indicators`. When specified, sizing runs
-#'   independently for each domain combination. A domain column cannot be
-#'   called `name` or start with a dot, the names of result columns.
-#' @param domain_sampling How the per-domain requirements combine into one
-#'   overall size, either `"separate"` (default) or `"natural"`. It applies
-#'   only when domains are present.
-#'
-#'   `"separate"` treats the domains as disjoint quotas drawn independently,
-#'   the usual case for regional or urban/rural domains in one national
-#'   survey, and reports `n` as their sum. Every quota has to be met, so no
-#'   smaller total delivers the design.
-#'
-#'   `"natural"` treats them as analytic domains that arise at their own rate
-#'   inside one sample. It requires a `share` column giving each domain's
-#'   expected share of the population, constant within a domain, and reports
-#'   `n` as `max(.n / share)`. That is an *expected yield*. A sample of that
-#'   size delivers each domain's quota on average, not with certainty in any
-#'   one realized sample.
-#' @param min_n_domain Numeric scalar or `NULL` (default). Minimum total sample
-#'   size per domain. It applies only when domains are present. Per-domain
-#'   sample sizes are floored to `min_n_domain`.
-#' @param prop_method Proportion CI method, one of `"wald"`
-#'   (default), `"wilson"`, `"logodds"`, or `"beta"`. This is passed to
-#'   [n_prop()] for proportion rows and ignored for mean rows.
-#'   An optional `prop_method` column in `indicators` overrides this default
-#'   on a per-row basis. `"wilson"`, `"logodds"` and `"beta"` size from an
-#'   interval half-width, so those rows need `moe` or `rmoe` rather than
-#'   `cv`.
-#' @param resp_rate Default expected response rate among eligible ultimate
-#'   units, in (0, 1\]. Used for rows whose `resp_rate` column is absent or
-#'   `NA`, and a non-missing row value overrides it. See the nonresponse
-#'   section of [svyplan-package] for what the rate counts and what this
-#'   adjustment does and does not claim.
-#' @param eligibility_rate Default share of issued units in scope, in (0, 1\].
-#'   Used for rows whose `eligibility_rate` column is absent or `NA`, and a
-#'   non-missing row value overrides it. With a finite `N`, a row's population
-#'   in scope is `N * eligibility_rate`. See the nonresponse section of
-#'   [svyplan-package].
-#' @param eligible_per_unit Default eligible units per sampled unit, a positive
-#'   number such as married women per household, which can exceed 1. Used
-#'   for rows whose `eligible_per_unit` column is absent or `NA`, and a
-#'   non-missing row value overrides it. Proportion and mean rows. See the
-#'   `eligible_per_unit` column under Details.
-#' @param plan Optional [svyplan()] object providing design defaults.
-#'
-#' @return A `svyplan_n` object. The output class is the same with or without
+#'   For a `svyplan_prec` object, a precision result from [prec_multi()].
+#' @param ... Arguments passed to methods. An unused argument is an error.
+#' @param domains Character vector of the columns of `indicators` that
+#'   define the domains, or `NULL` (default) for none. Each domain
+#'   combination is sized separately. A domain column cannot be called
+#'   `name` or start with a dot, because those are names of result columns.
+#' @param domain_sampling How the domain requirements combine into one
+#'   overall size, `"separate"` (default) or `"natural"`. Used only with
 #'   domains.
 #'
-#'   **Without domains**, the object contains:
+#'   `"separate"` treats the domains as disjoint samples drawn
+#'   independently, such as regions or urban and rural areas in one national
+#'   survey. `n` is the sum of the domain sizes, the smallest total that
+#'   meets every domain requirement.
+#'
+#'   `"natural"` treats them as analysis domains that occur at their
+#'   population share inside one sample. It requires a `share` column with
+#'   each domain's expected share of the population, constant within a
+#'   domain, and `n` is `max(.n / share)`. That size is an expected yield,
+#'   which meets each domain's requirement on average and not in every
+#'   realized sample.
+#' @param min_n_domain Numeric scalar or `NULL` (default), the minimum
+#'   sample size of each domain. Used only with domains.
+#' @param prop_method Interval method for proportion rows, one of `"wald"`
+#'   (default), `"wilson"`, `"logodds"` or `"beta"`, as in [n_prop()]. A
+#'   `prop_method` column overrides it row by row. The methods other than
+#'   `"wald"` size from an interval half-width, so their rows require a
+#'   `moe` or `rmoe` target.
+#' @param resp_rate Default response rate among eligible ultimate units, in
+#'   (0, 1\], for rows whose `resp_rate` column is absent or `NA`. The
+#'   nonresponse section of [svyplan-package] defines the rate and what the
+#'   adjustment assumes.
+#' @param eligibility_rate Default share of issued units that are in scope,
+#'   in (0, 1\], for rows whose `eligibility_rate` column is absent or `NA`.
+#'   With a finite `N`, the population in scope of a row is
+#'   `N * eligibility_rate`.
+#' @param eligible_per_unit Default number of eligible units per sampled
+#'   unit, for rows whose `eligible_per_unit` column is absent or `NA`. It is
+#'   positive and can exceed 1, as for married women per household. Details
+#'   describes the column.
+#' @param plan Optional [svyplan()] object providing design defaults.
+#'
+#' @return A `svyplan_n` object.
+#'
+#'   Without domains, it contains:
 #'   \describe{
-#'     \item{`n`}{The sample size required by the binding indicator.}
-#'     \item{`detail`}{One row per indicator: `name`, its requirement `.n`,
-#'       `.cv_target`, `.cv_achieved` at `n`, `.cv_field` at `ceiling(n)`,
-#'       `.binding`, `.constraint` (what sets the row's requirement:
-#'       `"precision"`, `"min_cases"` or `"min_respondents"`), and the
-#'       target as stated, `.target_scale` (`"moe"`, `"rmoe"` or `"cv"`)
-#'       and `.target`. A row with only a respondent floor has `NA`
-#'       precision.}
-#'     \item{`binding`}{Name or index of the binding (most demanding) indicator.}
-#'     \item{`binding_cause`}{What made it bind, one of the `.constraint`
-#'       values.}
-#'     \item{`indicators`}{The input indicators data frame.}
+#'     \item{`n`}{The sample size of the binding indicator.}
+#'     \item{`detail`}{One row per indicator, with `name`, its requirement
+#'       `.n`, `.cv_target`, `.cv_achieved` at `n`, `.cv_field` at
+#'       `ceiling(n)`, `.binding`, `.constraint` (the constraint that sets
+#'       the requirement, `"precision"`, `"min_cases"` or
+#'       `"min_respondents"`), and the target as stated, `.target_scale`
+#'       (`"moe"`, `"rmoe"` or `"cv"`) and `.target`. A row with only a
+#'       respondent floor has `NA` precision.}
+#'     \item{`binding`}{Name or index of the binding indicator, the one with
+#'       the largest requirement.}
+#'     \item{`binding_cause`}{The `.constraint` value of the binding row.}
+#'     \item{`indicators`}{The input data frame.}
 #'   }
 #'
-#'   **With domains**, the object additionally contains:
+#'   With domains, these fields change or are added:
 #'   \describe{
-#'     \item{`n`}{The overall size, read according to `domain_sampling`:
-#'       the sum of the domain quotas under `"separate"`, or the size whose
-#'       expected yield meets every quota under `"natural"`. It is not the
-#'       largest domain requirement, which is a different and smaller
-#'       number.}
-#'     \item{`n_domain_max`}{The largest single domain requirement. Under
-#'       `domain_sampling = "natural"`, this need not be the domain that
-#'       determines `n`, which is selected after division by `.share`.}
-#'     \item{`binding`}{The binding indicator within the domain that
-#'       determines `n`: the largest domain quota under `"separate"`, or the
-#'       largest share-adjusted requirement under `"natural"`. Use
-#'       `$domains` to identify the domain itself.}
-#'     \item{`domains`}{Data frame with one row per domain, including
-#'       domain variables, `.n`, `.binding`, and `.share` under
-#'       `"natural"`.}
-#'     \item{`detail`}{One row per indicator and domain, the domain
-#'       variables first, then `name`, `.n`, `.cv_target`, `.binding`,
-#'       `.constraint`, `.target_scale` and `.target`. These are each
-#'       domain's own requirements, before `min_n_domain` or natural
-#'       incidence raises its size. [summary()] reads what each row achieves
-#'       at the fielded size.}
+#'     \item{`n`}{The overall size under `domain_sampling`, the sum of the
+#'       domain sizes under `"separate"`, or the size whose expected yield
+#'       meets every domain requirement under `"natural"`.}
+#'     \item{`n_domain_max`}{The largest domain requirement. Under
+#'       `"natural"`, it can belong to another domain than the one that
+#'       sets `n`, which is selected after division by `.share`.}
+#'     \item{`binding`}{The binding indicator of the domain that sets `n`,
+#'       the largest domain size under `"separate"` or the largest
+#'       `.n / .share` under `"natural"`. `$domains` identifies the domain.}
+#'     \item{`domains`}{Data frame with one row per domain, with the domain
+#'       columns, `.n`, `.binding`, and `.share` under `"natural"`.}
+#'     \item{`detail`}{One row per indicator and domain, the domain columns
+#'       first, then `name`, `.n`, `.cv_target`, `.binding`, `.constraint`,
+#'       `.target_scale` and `.target`. These are the requirements of each
+#'       domain, before `min_n_domain` or the natural shares raise its size.
+#'       [summary()] reports the precision of each row at the fielded size.}
 #'     \item{`binding_cause`}{As without domains, or `"min_n_domain"` when
-#'       that floor sets the binding domain's quota.}
+#'       that floor sets the size of the binding domain.}
 #'   }
 #'
 #' @details
-#' `n_multi()` computes sample size per indicator by delegating proportion
-#' rows to [n_prop()], mean rows to [n_mean()] and ratio rows to
-#' [n_ratio()], then takes the maximum per domain. Use `prop_method` or a
-#' `indicators$prop_method` column to choose `"wald"`, `"wilson"`,
-#' `"logodds"` or `"beta"` for proportion rows.
+#' `n_multi()` sizes proportion rows as [n_prop()] does, mean rows as
+#' [n_mean()] does and ratio rows as [n_ratio()] does, then takes the
+#' largest requirement, overall or within each domain.
 #'
-#' ## Building the indicators data frame
+#' ## The indicators table
 #'
-#' Each row of `indicators` represents one survey indicator. The two key
-#' decisions per row are:
-#'
-#' 1. **Type of indicator**: is it a proportion (binary variable like
-#'    "stunted yes/no"), a mean (continuous variable like "household
-#'    expenditure"), or a ratio of two means (such as expenditure per
-#'    adult equivalent)? This determines whether you fill the `p`, `var`
-#'    or `r` column.
-#' 2. **Precision target**: do you want an absolute margin of error
-#'    (`moe`, e.g. +/- 5 percentage points), the same margin stated
-#'    relative to the estimand (`rmoe`, e.g. 12 percent of the
-#'    proportion), or a relative coefficient of
-#'    variation (`cv`, e.g. 10 percent relative error)?
-#'
-#' A minimal example for three health indicators:
+#' Each row is one indicator, defined by its estimand and its target. The
+#' estimand is a proportion (`p`), a mean (`var` or `sd`) or a ratio of two
+#' means (`r`). The target is an absolute margin of error (`moe`), a margin
+#' relative to the estimand (`rmoe`) or a coefficient of variation (`cv`).
 #'
 #' ```r
 #' indicators <- data.frame(
@@ -152,161 +112,134 @@
 #' )
 #' ```
 #'
-#' Rows with `p` are treated as proportions, rows with `var` (and
-#' `p = NA`) as means, and rows with `r` as ratios. A row carries only one
-#' of `p`, `var` and `r`.
-#'
-#' A row may instead carry only a floor on the number of respondents,
-#' `min_respondents`, with no `p`, `var` or target. It stands for an
-#' estimate whose precision is not modeled, such as the fertility rates a
-#' DHS sizes by a count of interviews with women. Its `resp_rate` and
-#' `eligible_per_unit` turn the count into sampled units, and it raises the
-#' size the other rows set. Every domain needs at least one row with an
-#' estimate and a target.
+#' A row may instead give only `min_respondents`, a floor on the number of
+#' respondents, with no estimand or target. It represents an estimate whose
+#' precision is not modeled, such as the fertility rates that a DHS sizes
+#' by a number of interviews with women. Its `resp_rate` and
+#' `eligible_per_unit` convert the count into sampled units, and it can
+#' raise the size that the other rows set. Each domain requires at least one
+#' row with an estimand and a target.
 #'
 #' ## Column reference
 #'
 #' \describe{
-#'   \item{`name`}{Indicator label (optional). If omitted, each row is
-#'     labeled by its row number in `indicators`, with domains as without.
-#'     When given, every row needs a name, unique within a domain.}
-#'   \item{`p`}{Expected proportion, in (0, 1). Use this for binary
-#'     indicators such as prevalences or coverage rates. The value is
-#'     your best prior guess (e.g. from a previous survey or literature).
-#'     One of `p`, `var` or `r` per row.}
-#'   \item{`var`}{Population variance of a continuous indicator. Use
-#'     this for means (e.g. income, expenditure, weight). One of `p`,
-#'     `var` or `r` per row.}
-#'   \item{`r`}{Anticipated ratio of two means, marking a ratio row, sized
-#'     as [n_ratio()] sizes it. It requires `cv_num`, `cv_den` and
-#'     `component_cor` alongside it. One of `p`, `var` or `r` per row.}
-#'   \item{`cv_num`, `cv_den`}{Coefficients of variation of a ratio row's
-#'     numerator and denominator, strictly positive.}
-#'   \item{`component_cor`}{Correlation between a ratio row's numerator and
-#'     denominator across units, in \eqn{[-1, 1]}.}
-#'   \item{`mean`}{Population mean, finite. It may be negative. It is
-#'     required when `var` is used with `cv` because CV = SE / abs(mean),
-#'     and it must then be non-zero, as it must in multistage mode, which
-#'     works on the cv scale. With a `moe` target a zero mean is accepted
-#'     and the row's `cv` and `rmoe` are `NA`.}
+#'   \item{`name`}{Indicator label, optional. Without it, each row is
+#'     labeled by its row number. When given, every row requires a name,
+#'     unique within its domain.}
+#'   \item{`p`}{Anticipated proportion, in (0, 1). One of `p`, `var` and
+#'     `r` per row.}
+#'   \item{`var`}{Population variance of a continuous variable, for a mean.
+#'     One of `p`, `var` and `r` per row.}
+#'   \item{`sd`}{Population standard deviation, an alternative to `var`,
+#'     as in [n_mean()]. It is squared on input. A table with both `sd` and
+#'     `var` is an error.}
+#'   \item{`r`}{Anticipated ratio of two means, sized as in [n_ratio()].
+#'     It requires `cv_num`, `cv_den` and `component_cor`. One of `p`, `var`
+#'     and `r` per row.}
+#'   \item{`cv_num`, `cv_den`}{Coefficients of variation of the numerator
+#'     and the denominator of a ratio row, strictly positive.}
+#'   \item{`component_cor`}{Correlation between the numerator and the
+#'     denominator of a ratio row across units, in \eqn{[-1, 1]}.}
+#'   \item{`mean`}{Population mean, finite and possibly negative. A mean row
+#'     with a `cv` target requires a nonzero `mean`, because the
+#'     coefficient of variation is `SE / abs(mean)`. With a `moe` target, a
+#'     zero mean is accepted, and the `cv` and `rmoe` of the row are `NA`.}
 #'   \item{`moe`}{Margin of error, the half-width of the confidence
-#'     interval you want. For proportions, this is on the probability
-#'     scale (e.g. 0.05 for +/- 5 percentage points). For means,
-#'     it is in the same units as the variable (e.g. 10 dollars).}
-#'   \item{`rmoe`}{Margin of error relative to the row's estimand, so
-#'     0.12 asks for a half-width of 12 percent of `p` or of `abs(mean)`.
-#'     It is converted to `moe` on ingestion, so the row needs `p` or
-#'     `mean`, and it is read under the row's own `prop_method`.}
-#'   \item{`cv`}{Target coefficient of variation (relative standard
-#'     error). For example, 0.10 means the SE should be at most 10%
-#'     of the estimate.}
-#'   \item{`alpha`}{Significance level for the confidence interval
-#'     (default 0.05, giving a 95 percent CI). `2 * pnorm(-2)` gives the
-#'     multiplier of 2 that the DHS and MICS manuals use in place of 1.96.}
-#'   \item{`deff`}{Design effect multiplier (default 1). Set > 1 to inflate
-#'     the sample size for complex
-#'     designs (e.g. 1.5 for a cluster design). A published DEFT is
-#'     squared first. See [varcomp()] for that and for removing the
-#'     published survey's weighting loss.}
-#'   \item{`N`}{Population size (default `Inf`).
-#'     A finite value applies a finite population correction, reducing
-#'     the required sample size.}
-#'   \item{`prop_method`}{Proportion CI method:
-#'     `"wald"` (default), `"wilson"`, `"logodds"`, or `"beta"`.
-#'     `"wilson"` is recommended for rare proportions (below 0.1 or above
-#'     0.9), and `"beta"` (Korn-Graubard) when the expected number of
-#'     positive counts is small enough that the interval should stay
-#'     inside `[0, 1]` by construction. It is used only for rows with
-#'     `p`. See [n_prop()] for how to choose.}
+#'     interval, on the probability scale for a proportion (0.05 for plus or
+#'     minus 5 percentage points) and in the unit of the variable for a
+#'     mean.}
+#'   \item{`rmoe`}{Margin of error relative to the estimand, so 0.12 is a
+#'     half-width of 12 percent of `p`, of `abs(mean)` or of `abs(r)`. It is
+#'     converted to `moe` on input, under the `prop_method` of the row, so
+#'     the row requires `p`, `mean` or `r`.}
+#'   \item{`cv`}{Target coefficient of variation, the standard error
+#'     relative to the estimate.}
+#'   \item{`alpha`}{Significance level, 0.05 by default. `2 * pnorm(-2)`
+#'     gives the multiplier of 2 that the DHS and MICS manuals use in place
+#'     of 1.96.}
+#'   \item{`deff`}{Design effect, 1 by default. A published DEFT is squared
+#'     first. [varcomp()] removes the weighting loss of the published
+#'     survey from a design effect.}
+#'   \item{`N`}{Population size, `Inf` by default. A finite value applies
+#'     the finite population correction.}
+#'   \item{`prop_method`}{Interval method of a proportion row, `"wald"`,
+#'     `"wilson"`, `"logodds"` or `"beta"`. [n_prop()] describes the
+#'     methods and when each applies.}
 #'   \item{`df`}{Degrees of freedom of the planned variance estimator,
-#'     typically sampled PSUs minus strata, and available from
-#'     [design_df()]. It switches that row's interval quantile from normal
-#'     to t, under every method. `NA` (the default) applies no adjustment.
-#'     A df is a property of the design rather than of an indicator, so
-#'     every row of a single-domain table shares one value. The column
-#'     earns its place when the rows are *domains*, each covering its own
-#'     set of strata: `design_df(alloc)$domains$.df` gives one value per
-#'     domain to match in.}
-#'   \item{`min_cases`}{Minimum expected number of positive cases the row
-#'     must yield, a floor on that row's own size, as in
-#'     [n_prop()]`(min_cases = )`. Proportion rows only, and `NA` (the
-#'     default) sizes the row on precision alone. The row that ends up
-#'     largest is still the binding one, whichever constraint raised it.
-#'     Single-stage `n_multi()` only, because a multistage design sizes
-#'     stages against a cost and has no single total for a count to raise.}
+#'     typically the number of sampled PSUs minus the number of strata, as
+#'     [design_df()] computes them. A value replaces the normal quantile of
+#'     the row with a t quantile, under every method. `NA` (default) keeps
+#'     the normal quantile. The degrees of freedom belong to the design, so
+#'     the rows of one design share one value. Different values apply when
+#'     the rows are domains with their own strata, and
+#'     `design_df(alloc)$domains$.df` gives one value per domain.}
+#'   \item{`min_cases`}{Minimum expected number of positive cases of a
+#'     proportion row, a floor on the size of the row, as in
+#'     [n_prop()]`(min_cases = )`. `NA` (default) sizes the row on precision
+#'     only. The row with the largest requirement binds, whether precision
+#'     or the floor sets it.}
 #'   \item{`min_respondents`}{Minimum expected number of eligible
 #'     respondents, `n * resp_rate * eligibility_rate * eligible_per_unit`,
-#'     a floor on the row's size. Unlike `min_cases`, it counts every respondent of the row's
-#'     group, not those with the attribute, and it applies to any row. A row
-#'     with this floor and no estimand is the floor-only row described
-#'     above. `NA` (the default) sets no floor. Single-stage `n_multi()`
-#'     only, as for `min_cases`.}
-#'   \item{`unit_relvar`}{Unit relvariance. If omitted, derived
-#'     automatically from `p` (as `(1 - p) / p`) or from
-#'     `var` / `mean^2`. A ratio row derives it from its moments, and a value
-#'     given there must agree with them.}
-#'   \item{`resp_rate`}{Expected response rate at the ultimate unit, in
-#'     (0, 1\]. Default 1 (no adjustment). A value of 0.90 inflates the
-#'     sample size by `1 / 0.90` to compensate for 10 percent
-#'     nonresponse. It means the same thing in a cluster design, where
-#'     [n_cluster()] additionally takes `resp_rate_1` for whole clusters
-#'     that cannot be worked and `resp_rate_2` for second-stage units in a
-#'     three-stage design. Naming a stage the design does not have is an
-#'     error rather than a column carried along and ignored.}
-#'   \item{`eligibility_rate`}{Share of the row's issued units in scope, in
-#'     (0, 1\]. It inflates the row's size by `1 / eligibility_rate`, and
-#'     with a finite `N` the population in scope is `N * eligibility_rate`.
-#'     `NA` takes the `eligibility_rate` argument.}
-#'   \item{`eligible_per_unit`}{Eligible units per sampled unit for the row's
-#'     estimate, such as married women or children aged 12 to 23 months per
-#'     household. The row is sized as [n_prop()], [n_mean()] or [n_ratio()]
-#'     size it with `eligible_per_unit`. Sizes stay in sampled units, and the
-#'     variance reads `N * eligibility_rate * eligible_per_unit` eligible
-#'     units and `resp_rate * eligibility_rate * eligible_per_unit`
-#'     respondents per sampled unit. Each row can carry its own group. The
-#'     several-indicators mode of [n_cluster()] reads the same column.}
+#'     a floor on the size of the row. It counts every respondent of the
+#'     row's group, not only those with the attribute, and applies to any
+#'     row. `NA` (default) sets no floor.}
+#'   \item{`unit_relvar`}{Unit relvariance. Without it, the value is
+#'     derived as `(1 - p) / p` from `p`, or as `var / mean^2`. A ratio row
+#'     derives it from its moments, and a value given for that row must
+#'     agree with them.}
+#'   \item{`resp_rate`}{Response rate at the ultimate unit, in (0, 1\], 1 by
+#'     default. A value of 0.90 increases the size by the factor `1 / 0.90`.
+#'     A column for the response of a stage, such as `resp_rate_1`, is an
+#'     error, because the design has a single stage. [n_cluster()] reads
+#'     those columns.}
+#'   \item{`eligibility_rate`}{Share of the issued units of the row that are
+#'     in scope, in (0, 1\]. It increases the size of the row by the factor
+#'     `1 / eligibility_rate`, and with a finite `N`, the population in
+#'     scope is `N * eligibility_rate`. `NA` takes the `eligibility_rate`
+#'     argument.}
+#'   \item{`eligible_per_unit`}{Number of eligible units per sampled unit
+#'     for the estimate of the row, such as married women or children aged
+#'     12 to 23 months per household. The row is sized as [n_prop()],
+#'     [n_mean()] or [n_ratio()] size it with `eligible_per_unit`. Sizes stay
+#'     in sampled units. The variance uses
+#'     `N * eligibility_rate * eligible_per_unit` eligible units and
+#'     `resp_rate * eligibility_rate * eligible_per_unit` respondents per
+#'     sampled unit, so each row can refer to its own group of persons.}
 #' }
 #'
-#' Columns beyond those listed are carried along and ignored, so the table
-#' can keep questionnaire modules, sources, or other bookkeeping. The
-#' exception is a name the rest of the package would lead you to expect
-#' here: `mu` (tables use `mean` across the package, while scalar functions
-#' such as [n_mean()] take `mu`), `indicator` or `label` (it takes `name`),
-#' `method` (it takes `prop_method`), and `icc` or `var_ratio` (which are
-#' per stage here, so `icc_1` and `var_ratio_1`). Those are rejected
-#' with the name they should have carried rather than silently ignored. A
-#' column named through `domains` is exempt, so a domain may be called
-#' `label` or `method`.
+#' `min_cases` and `min_respondents` apply to this single-stage size only.
+#' The several-indicators mode of [n_cluster()] sizes stages against a
+#' cost, with no single total for a count to raise, so either column is an
+#' error there.
 #'
-#' The dispersion of a continuous indicator may be given as `var` or as
-#' `sd`, whichever the source reports, exactly as in [n_mean()]. They are
-#' different quantities rather than two names for one, so supplying both
-#' in the same table is an error rather than a preference. `sd` is squared
-#' on the way in and everything downstream reads `var`.
+#' Other columns are kept and ignored, so the table can hold questionnaire
+#' modules, sources or other records. A few names are an error, with the
+#' expected name in the message: `mu` (the column is `mean`), `indicator` or
+#' `label` (`name`), `method` (`prop_method`), and `icc` or `var_ratio`
+#' (`icc_1` and `var_ratio_1`, read by [n_cluster()]). A column listed in
+#' `domains` is exempt, so a domain can be called `label` or `method`.
 #'
 #' ## Domains
 #'
-#' Domain columns are specified via the `domains` parameter. When domains
-#' are present, sizing runs independently for each domain combination, and
-#' `domain_sampling` decides how those requirements combine into the one
-#' number `n` reports. The two readings answer different questions and give
-#' different sizes, so the choice belongs to the design rather than to a
-#' default. Separate quotas need every requirement met and therefore their
-#' sum, while natural domains need a sample large enough that the rarest
-#' demanding domain turns up often enough. Neither is the largest single
-#' requirement, which `n_domain_max` reports separately.
+#' With `domains`, each domain combination is sized separately, and
+#' `domain_sampling` sets how the domain requirements combine into `n`. The
+#' two choices describe different designs and give different sizes.
+#' Separate samples must each meet their requirement, so `n` is their sum.
+#' Natural domains require a sample whose expected yield meets the
+#' requirement of every domain, a size set by the largest `.n / share`. In
+#' both cases `n` is at least the largest domain requirement, which
+#' `n_domain_max` reports.
 #'
 #' ## A domain that takes most of its PSUs
 #'
-#' A `deff` column carries the clustering of a design whose first stage is
-#' treated as drawn with replacement, and `N` corrects only for the units.
-#' Nothing here knows how many PSUs a domain holds. A small domain, such as
-#' an island district of 16 enumeration areas, can then be given more PSUs
-#' than it has, and a sample that takes most of them is assessed as if
-#' they were a few among many. [n_alloc()] and [prec_alloc()] read `N_1`
-#' in the frame and, with `fpc = "stage"`, apply the stage-by-stage
-#' correction. They size and assess such a domain, as the Details of
-#' [n_alloc()] describe.
+#' A `deff` column represents the clustering of a design whose first stage
+#' is treated as drawn with replacement, and `N` corrects for the units
+#' only. The number of PSUs in a domain is not an input, so a small domain,
+#' such as an island district of 16 enumeration areas, can receive more
+#' PSUs than it has, and a sample that takes most of them is assessed as a
+#' few PSUs among many. [n_alloc()] and [prec_alloc()] read `N_1` in the
+#' frame and, with `fpc = "stage"`, apply the correction at each stage, as
+#' the Details of [n_alloc()] describe.
 #'
 #' @references
 #' Cochran, W. G. (1977). *Sampling Techniques*, 3rd ed. Wiley.
@@ -315,13 +248,13 @@
 #' Designing and Weighting Survey Samples*, 2nd ed. Springer.
 #'
 #' @family multi-indicator functions
-#' @seealso [n_prop()] and [n_mean()] for single-indicator sizing,
-#'   [n_alloc()] to split a multi-indicator size across strata or domains,
-#'   [n_cluster()] for a multistage cluster design over the same indicator
-#'   table, and [prec_multi()] for the inverse.
+#' @seealso [n_prop()] and [n_mean()] for one indicator, [n_alloc()] to
+#'   allocate a size across strata or domains, [n_cluster()] for a
+#'   multistage cluster design over the same table, and [prec_multi()] for
+#'   the inverse.
 #'
 #' @examples
-#' # Simple mode: three indicators, take the max
+#' # Three indicators, sized by the most demanding one
 #' indicators <- data.frame(
 #'   name = c("stunting", "vaccination", "anemia"),
 #'   p    = c(0.30, 0.70, 0.10),
@@ -329,7 +262,7 @@
 #' )
 #' n_multi(indicators)
 #'
-#' # MICS-style: state precision as a relative margin of error
+#' # MICS-style targets, stated as relative margins of error
 #' targets_rmoe <- data.frame(
 #'   name = c("stunting", "vaccination", "anemia"),
 #'   p    = c(0.30, 0.70, 0.10),
@@ -338,9 +271,8 @@
 #' )
 #' n_multi(targets_rmoe)
 #'
-#' # Continuous indicators: 'var' for the dispersion, 'mean' for the mean.
-#' # A CV target needs 'mean', because a relative standard error is relative
-#' # to something. A MOE target does not.
+#' # Means: 'var' for the dispersion and 'mean' for the mean. A CV target
+#' # requires 'mean', a MOE target does not.
 #' targets_mean <- data.frame(
 #'   name = c("expenditure", "hh_size"),
 #'   var  = c(250000, 4.0),
@@ -359,12 +291,12 @@
 #' )
 #' n_multi(targets_both)
 #'
-#' # Rare proportion: use Wilson globally in simple mode
+#' # Wilson interval for a rare proportion
 #' n_multi(indicators[3, , drop = FALSE], prop_method = "wilson")
 #'
-#' # Korn-Graubard for an indicator whose expected count is small, with the
-#' # degrees of freedom of the planned variance estimator. 'df' is read on
-#' # every row that sets it, and NA keeps the normal quantile on the other.
+#' # Korn-Graubard interval for an indicator with a small expected count,
+#' # with the degrees of freedom of the planned variance estimator. NA in
+#' # 'df' keeps the normal quantile.
 #' targets_rare <- data.frame(
 #'   name = c("stunting", "cocaine_use"),
 #'   p    = c(0.30, 0.02),
@@ -384,7 +316,7 @@
 #' )
 #' n_multi(targets_mixed)
 #'
-#' # Simple mode with domains
+#' # Two domains
 #' targets_dom <- data.frame(
 #'   name   = rep(c("stunting", "anemia"), each = 2),
 #'   p      = c(0.30, 0.25, 0.10, 0.15),
@@ -393,19 +325,19 @@
 #' )
 #' n_multi(targets_dom, domains = "region")
 #'
-#' # One indicator in several domains, each with its own design effect. The
+#' # One indicator in three domains, each with its own design effect. The
 #' # 'name' column is optional with a single indicator.
 #' poverty <- data.frame(
-#'   district = c("North", "Centre", "South"),
+#'   district = c("North", "Central", "South"),
 #'   p = c(0.31, 0.45, 0.52),
 #'   moe = 0.10,
 #'   deff = c(4.4, 3.1, 2.8)
 #' )
 #' n_multi(poverty, domains = "district")
 #'
-#' # A household survey whose estimates are over persons. Each row counts
-#' # its own group per household, and a row with only 'min_respondents'
-#' # asks for 800 interviewed women whatever the targets need.
+#' # A household survey with estimates over persons. Each row counts its
+#' # own group per household, and the row with only 'min_respondents'
+#' # requires 800 interviewed women in each region.
 #' dhs <- data.frame(
 #'   region = rep(c("Coast", "Inland"), 3),
 #'   name = rep(c("mcpr", "vaccination", "women"), each = 2),
@@ -471,7 +403,7 @@ n_multi.default <- function(
     }
   }
   if (!is.null(min_n_domain) && length(domains) == 0L) {
-    stop("'min_n_domain' needs 'domains'", call. = FALSE)
+    stop("'min_n_domain' requires 'domains'", call. = FALSE)
   }
   check_resp_rate(resp_rate)
   check_resp_rate(eligibility_rate, "eligibility_rate")
@@ -1177,7 +1109,10 @@ n_multi.default <- function(
 #' @noRd
 .kg_row_effective <- function(p, moe, alpha, df, n_net = NA_real_) {
   if (moe >= 0.5) {
-    stop("beta method requires 'moe' < 0.5", call. = FALSE)
+    stop(
+      "method = \"beta\" requires a margin of error below 0.5",
+      call. = FALSE
+    )
   }
   n_cp <- .solve_n_from_moe(
     function(n) .beta_moe(p, n, alpha),
@@ -1447,7 +1382,7 @@ n_multi.default <- function(
 .domain_shares <- function(indicators, domain_levels, split_idx, domain_cols) {
   if (!"share" %in% names(indicators)) {
     stop(
-      "domain_sampling = \"natural\" needs a 'share' column giving each domain's expected share of the population. Without it there is no one overall size to report, only the per-domain requirements in $domains",
+      "domain_sampling = \"natural\" requires a 'share' column giving each domain's expected share of the population. Without it there is no one overall size to report, only the per-domain requirements in $domains",
       call. = FALSE
     )
   }
@@ -1808,7 +1743,7 @@ n_multi.default <- function(
     if (is.null(hit)) {
       stop(
         sprintf(
-          "the joint split did not settle between worst ratios %.6g and %.6g",
+          "the joint split did not converge between worst ratios %.6g and %.6g",
           t_lo,
           t_hi
         ),
@@ -1913,10 +1848,9 @@ n_multi.svyplan_prec <- function(indicators, ...) {
 #' @noRd
 .muffle_refit_warnings <- function(expr) {
   withCallingHandlers(expr, warning = function(w) {
-    msg <- conditionMessage(w)
     if (
-      grepl("FPC set to 0 (census)", msg, fixed = TRUE) ||
-        grepl("the design has a single PSU", msg, fixed = TRUE)
+      grepl("FPC set to 0 (census)", conditionMessage(w), fixed = TRUE) ||
+        inherits(w, "svyplan_warning_lonely_psu")
     ) {
       invokeRestart("muffleWarning")
     }

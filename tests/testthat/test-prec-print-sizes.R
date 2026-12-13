@@ -41,7 +41,7 @@ prec_fits <- function() {
   )
 }
 
-test_that("a fit prints its continuous size, labeled, beside its precision", {
+test_that("a fit prints its continuous size, labeled, with its precision", {
   for (case in prec_fits()) {
     fit <- case$fit
     expect_false(all(fit$n == floor(fit$n)))

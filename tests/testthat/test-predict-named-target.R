@@ -288,7 +288,7 @@ test_that("every joint grid reports its search status", {
     if (isTRUE(args$budget == 450)) {
       stop(structure(
         list(message = "no whole design was found", call = NULL),
-        class = c("svyplan_plan_unknown", "error", "condition")
+        class = c("svyplan_error_search_limit", "error", "condition")
       ))
     }
     real(...)
@@ -299,7 +299,7 @@ test_that("every joint grid reports its search status", {
   expect_warning(predict(fit, data.frame(budget = 450)), "unknown")
 })
 
-test_that("a named grid refuses what it cannot scale", {
+test_that("a named grid is an error for a target it cannot scale", {
   z <- named_inputs()
   fit <- n_alloc_joint(
     z$frame,
@@ -314,7 +314,7 @@ test_that("a named grid refuses what it cannot scale", {
   )
   expect_error(
     predict(fit, data.frame(target_constraint = "coverage@.overall:cv")),
-    "needs a 'target_mult'"
+    "requires a 'target_mult'"
   )
   plain <- n_alloc_joint(
     z$frame,
@@ -331,7 +331,7 @@ test_that("a named grid refuses what it cannot scale", {
   )
 })
 
-test_that("a register grid carries a plan only to the same scenario", {
+test_that("a register grid passes a plan only to the same scenario", {
   ## A row stopped at the node limit takes the best plan of a lower budget
   ## in the same scenario. The id "NA" and a missing selector are different
   ## scenarios, as are multipliers equal to 7 digits.
@@ -353,7 +353,7 @@ test_that("a register grid carries a plan only to the same scenario", {
     if (isTRUE(list(...)$budget == 50000)) {
       stop(structure(
         list(message = "no plan found within the node limit", call = NULL),
-        class = c("svyplan_plan_unknown", "error", "condition")
+        class = c("svyplan_error_search_limit", "error", "condition")
       ))
     }
     real(...)
@@ -507,7 +507,7 @@ test_that("a grid reads a bare NA selector as every target", {
   expect_equal(bare, typed)
 })
 
-test_that("a grid refuses a column given twice and a take beside its bounds", {
+test_that("a column given twice and a take with its bounds are an error in a grid", {
   z <- named_inputs()
   fit <- n_alloc_joint(
     z$frame,
@@ -549,7 +549,7 @@ test_that("a grid refuses a column given twice and a take beside its bounds", {
   )
   expect_error(
     predict(free, data.frame(take_2 = 12, take_2_max = 2)),
-    "beside 'take_2_min' or 'take_2_max'"
+    "with 'take_2_min' or 'take_2_max'"
   )
 })
 

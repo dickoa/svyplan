@@ -1,135 +1,138 @@
 #' Estimate variance components
 #'
-#' Estimate variance components for multistage sampling from frame or
-#' sample data, or infer a measure of homogeneity from a previous round's
-#' published design effect. Supports SRS and PPS selection of PSUs and,
-#' at three stages, of SSUs.
+#' Estimates the variance components of a multistage design from a frame
+#' or a sample, or derives a measure of homogeneity from the design effect
+#' published for a previous round. PSUs, and SSUs at three stages, are
+#' selected by simple random sampling or with probability proportional to
+#' size.
 #'
-#' @param x A formula, numeric vector, or survey design object
-#'   (see Details). Leave unset to back an `icc` out of a published design
+#' @param x A formula, a numeric vector or a survey design object (see
+#'   Details). Without `x`, the `icc` is derived from a published design
 #'   effect.
-#' @param ... Additional arguments passed to methods. Unused arguments are rejected.
+#' @param ... Arguments passed to methods. An unused argument is an error.
 #'
 #' @return A `svyplan_varcomp` object with components:
 #' \describe{
-#'   \item{`varb`}{Between-stage-1 (PSU) variance (scalar).}
-#'   \item{`varw`}{Within-stage-1 variance. Scalar for 2-stage, length `stages - 1`
-#'     vector (`varw_1`, ..., `varw_{S-1}`) for 3+ stages.}
-#'   \item{`icc`}{Measure of homogeneity. Scalar for 2-stage, length `stages - 1`
-#'     vector (`icc_1`, ..., `icc_{S-1}`) for 3+ stages.}
-#'   \item{`var_ratio`}{Ratio parameter(s), same length as `icc`
-#'     (`var_ratio_1`, ..., `var_ratio_{S-1}` for 3+ stages).}
-#'   \item{`unit_relvar`}{Unit relvariance (scalar).}
-#'   \item{`stages`}{Number of stages (2 or more).}
-#'   \item{`strata`}{Per-stratum component table when `strata` is
-#'     supplied, otherwise `NULL` (see Details).}
-#'   \item{`source`}{`"data"` when the components were estimated, `"deff"`
-#'     when `icc` was backed out of a design effect.}
-#'   \item{`params`}{The take that identifies a backed-out `icc`,
-#'     `take` alongside the nominal `take_nominal`. Empty on the
-#'     estimated path, where the take is a later design choice.}
-#'   \item{`selection`}{How each sampled stage above the units is drawn,
-#'     `"srs"` or `"pps"`, named `stage_1`, ..., `stage_{S-1}`. `NA`
-#'     for a backed-out `icc`, where the design effect does not say.}
-#'   \item{`input`}{What the components were computed from: `"frame"`,
-#'     `"weighted"` (a sample with within-cluster weights), `"deff"` or
-#'     `"se"` (a published design effect or standard error).}
-#'   \item{`estimator`}{The estimator the components describe,
-#'     `"expansion"` or `"ratio"`. `NA` for a backed-out `icc`.}
+#'   \item{`between_relvar`}{Relvariance between PSUs, a scalar.}
+#'   \item{`within_relvar`}{Relvariance within PSUs. A scalar at two stages,
+#'     and a vector of length `stages - 1` (`within_relvar_1`, ...,
+#'     `within_relvar_{S-1}`) at three or more stages.}
+#'   \item{`icc`}{Measure of homogeneity. A scalar at two stages, and a
+#'     vector of length `stages - 1` (`icc_1`, ..., `icc_{S-1}`) at three or
+#'     more stages.}
+#'   \item{`var_ratio`}{Variance ratio, of the length of `icc`
+#'     (`var_ratio_1`, ..., `var_ratio_{S-1}` at three or more stages).}
+#'   \item{`unit_relvar`}{Unit relvariance, a scalar.}
+#'   \item{`stages`}{Number of stages, 2 or more.}
+#'   \item{`strata`}{Table of the components by stratum when `strata` is
+#'     given, otherwise `NULL`. See Details.}
+#'   \item{`source`}{`"data"` for estimated components, `"deff"` for an
+#'     `icc` derived from a design effect.}
+#'   \item{`params`}{For a derived `icc`, the take that identifies it,
+#'     `take`, and the nominal take, `take_nominal`. Empty for estimated
+#'     components, where the take is a later design choice.}
+#'   \item{`selection`}{Selection at each sampled stage above the units,
+#'     `"srs"` or `"pps"`, named `stage_1`, ..., `stage_{S-1}`. `NA` for a
+#'     derived `icc`, because a design effect does not identify it.}
+#'   \item{`input`}{Source of the components: `"frame"`, `"weighted"` (a
+#'     sample with within-cluster weights), `"deff"` or `"se"` (a published
+#'     design effect or standard error).}
+#'   \item{`estimator`}{Estimator of the components, `"expansion"` or
+#'     `"ratio"`. `NA` for a derived `icc`.}
 #'   \item{`diagnostics`}{For a weighted sample of two or three stages, a
 #'     data frame with one row per between stage (`stage`, `"psu"` or
-#'     `"ssu"`, after a `stratum` column when `strata` is supplied). It
-#'     holds the relvariance before the floor at zero (`unfloored`), the
-#'     share of the spread of the totals that is subsampling noise
-#'     (`noise_share`), the share above which the sample does not identify
-#'     the stage (`threshold`), and `identified`. Absent for a frame and a
-#'     backed-out `icc`. See Details.}
+#'     `"ssu"`, after a `stratum` column when `strata` is given). It contains
+#'     the relvariance before the floor at zero (`unfloored`), the share of
+#'     the spread of the totals that is subsampling noise (`noise_share`),
+#'     the share above which the sample does not identify the stage
+#'     (`threshold`), and `identified`. Absent for a frame and for a derived
+#'     `icc`. See Details.}
 #' }
-#' The result can be exported with [as.data.frame()]. Unstratified results
-#' become a one-row component table. Stratified results return the table stored
-#' in `$strata`. A backed-out result adds `take` and `source` to that row, and
-#' carries `NA` in the three fields a design effect does not identify.
+#' [as.data.frame()] exports the result. An unstratified result becomes a
+#' table of one row, and a stratified result the table in `$strata`. For a
+#' derived `icc`, the row adds `take` and `source`, and the three fields
+#' that a design effect does not identify are `NA`.
 #'
 #' @details
-#' The interface is determined by the class of `x`:
+#' The class of `x` determines the interface:
 #'
-#' - **Formula**: `varcomp(income ~ district/village, data = frame)`. The
-#'   LHS is the analysis variable, RHS terms express nesting using
-#'   `/` or `%in%` (see [formula]): `y ~ psu/ssu` or equivalently
-#'   `y ~ ssu %in% psu` (SSUs nested within PSUs). With `/` the
-#'   outermost stage comes first, whereas with `%in%` the innermost comes
-#'   first. Be careful not to reverse the order.
-#' - **Numeric vector**: `varcomp(y, stage_id = list(cluster_ids))`.
-#' - **survey.design**: `varcomp(design, ~y)`. Cluster structure,
-#'   first-stage strata, and within-cluster weights are extracted from the
-#'   design object, and `strata` and `weights` override what is extracted.
-#'   Requires the survey package. For a PPS first stage, also pass the PSU
-#'   selection probabilities via `prob`. Which designs can supply their own
-#'   weights is set out below.
+#' - Formula, `varcomp(income ~ district/village, data = frame)`. The
+#'   left-hand side is the analysis variable, and the right-hand side
+#'   expresses the nesting with `/` or `%in%` (see [formula]): `y ~ psu/ssu`
+#'   or `y ~ ssu %in% psu`, SSUs within PSUs. With `/` the outer stage comes
+#'   first, and with `%in%` the inner stage.
+#' - Numeric vector, `varcomp(y, stage_id = list(cluster_ids))`.
+#' - Survey design, `varcomp(design, ~y)`. The clusters, the first-stage
+#'   strata and the within-cluster weights are taken from the design, and
+#'   `strata` and `weights` replace them. It requires the \pkg{survey}
+#'   package. A PPS first stage also requires the PSU selection
+#'   probabilities in `prob`. The weights that a design provides are
+#'   described below.
 #'
 #' ## Component estimands
 #'
 #' For two-stage SRS, let \eqn{M} be the number of PSUs, \eqn{N_i} the
-#' ultimate-unit count in PSU \eqn{i}, \eqn{t_i} its outcome total, and
-#' \eqn{S_i^2} its within-PSU variance. With
-#' \eqn{t_U=M\bar t}{t_U=M tbar}, the complete-frame components returned are
+#' number of ultimate units in PSU \eqn{i}, \eqn{t_i} its total of the
+#' outcome, and \eqn{S_i^2} its within-PSU variance. With
+#' \eqn{t_U=M\bar t}{t_U=M tbar}, the components of a complete frame are
 #' \deqn{V_b=s^2(t_i)/\bar t^2, \qquad
 #'       V_w=M\sum_iN_i^2S_i^2/t_U^2.}{V_b=s^2(t_i)/tbar^2, V_w=M sum_iN_i^2S_i^2/t_U^2.}
 #' For PPS with one-draw probabilities \eqn{p_i}, they are
 #' \deqn{V_b=\sum_i p_i(t_i/p_i-t_U)^2/t_U^2, \qquad
 #'       V_w=\sum_iN_i^2S_i^2/(p_it_U^2).}{V_b=sum_i p_i(t_i/p_i-t_U)^2/t_U^2, V_w=sum_iN_i^2S_i^2/(p_it_U^2).}
-#' In both cases `unit_relvar` is the ultimate-unit variance divided by the
-#' squared ultimate-unit mean, `icc = varb / (varb + varw)`, and
-#' `var_ratio = (varb + varw) / unit_relvar`.
+#' In both cases `unit_relvar` is the variance of the ultimate units divided
+#' by the square of their mean,
+#' `icc = between_relvar / (between_relvar + within_relvar)`, and
+#' `var_ratio = (between_relvar + within_relvar) / unit_relvar`.
 #'
-#' When `prob` is `NULL`, SRS first-stage is assumed. When provided, PPS
-#' variance estimation is used. `prob` must sum to 1 across the PSUs
-#' present in the data. On a complete frame these are the one-draw
-#' selection probabilities themselves, and the frame formulas apply. A
-#' sample, marked by `weights` or by the survey.design method, is read as
-#' \eqn{m} draws with replacement. With \eqn{z_i = \hat t_i / q_i}{z_i =
+#' With `prob = NULL` the first stage is SRS, and with `prob` it is PPS.
+#' `prob` must sum to 1 over the PSUs in the data. On a complete frame they
+#' are the one-draw selection probabilities, and the frame formulas apply.
+#' A sample, given by `weights` or by the survey design method, is treated
+#' as \eqn{m} draws with replacement. With \eqn{z_i = \hat t_i / q_i}{z_i =
 #' t_i / q_i}, the between component is estimated by the variance of the
-#' \eqn{z_i} less the mean of their estimation variances over
+#' \eqn{z_i} minus the mean of their estimation variances over
 #' \eqn{q_i^2}{q_i^2}, the within component by the mean of
 #' \eqn{\hat N_i^2 s_i^2 / q_i^2}{N_i^2 s_i^2 / q_i^2}, and the total by
-#' the mean of the \eqn{z_i}. Renormalize over the draws,
-#' `prob = pp[drawn] / sum(pp[drawn])`, and give each draw its own PSU
-#' label, so that a PSU drawn twice enters twice. The common factor cancels
-#' from every component. A PPS design without replacement is read as one
-#' with replacement, which is close when few PSUs are taken from many. In a
-#' three-stage sample `prob` describes the first stage only. For a fixed-size PPS design
-#' the stage-1 inclusion probabilities are proportional to the one-draw
-#' probabilities, so shares derived from inverse stage-1 weights,
-#' `pi1 / sum(pi1)`, are identical and can be used when the frame is
-#' not at hand. Certainty (take-all) PSUs have no place in the PPS
-#' path, contributing no between-PSU variance and needing to be treated
-#' as separate strata, with `prob` renormalized over the remaining
-#' PSUs.
+#' the mean of the \eqn{z_i}. The probabilities are renormalized over the
+#' draws, `prob = pp[drawn] / sum(pp[drawn])`, and each draw has a
+#' separate PSU label, so that a PSU drawn twice enters twice.
+#' The common factor cancels from every component. A PPS design without
+#' replacement is treated as one with replacement, which is close when few
+#' PSUs are selected from many. In a three-stage sample, `prob` describes
+#' the first stage only. For a fixed-size PPS design the stage-1 inclusion
+#' probabilities are proportional to the one-draw probabilities, so shares
+#' from the inverse stage-1 weights, `pi1 / sum(pi1)`, are the same and
+#' replace the frame when it is not available. Certainty PSUs contribute no
+#' between-PSU variance. They are treated as separate strata, with `prob`
+#' renormalized over the other PSUs.
 #'
-#' Planning from a complete PSU register, as [n_alloc_joint()] does with `psu`, is
-#' the exception. The certainty PSUs are not known until the allocation is,
-#' so use every PSU of the stratum, with `prob` equal to each PSU's share of
-#' the stratum's units. The `icc` returned is then the size-weighted
-#' homogeneity that the allocation's remainder model assumes. The SRS value
-#' measures the spread of PSU totals, which carries the spread of PSU sizes,
-#' so with unequal sizes it is not the homogeneity that model needs.
+#' Planning from a complete PSU register, as [n_alloc_joint()] does with
+#' `psu`, is the exception. The certainty PSUs are known only with the
+#' allocation, so every PSU of the stratum is used, with `prob` equal to
+#' the share of the units of the stratum in each PSU. The `icc` is then the
+#' size-weighted homogeneity of the remainder model of the allocation. The
+#' SRS value measures the spread of the PSU totals, which includes the
+#' spread of the PSU sizes, so with unequal sizes it is not the homogeneity
+#' of that model.
 #'
 #' From a sample of PSUs, `unit_relvar` is a ratio of two estimates, and
-#' both bias it by terms of the order of the relvariance of the sample mean
-#' \eqn{v}. The weighted variance \eqn{s^2} drops \eqn{v \bar y^2}{v ybar^2},
-#' and dividing by \eqn{\bar y^2}{ybar^2} adds a second bias. The estimate
-#' corrects both to first order,
+#' both bias it by terms of the order of the relvariance \eqn{v} of the
+#' sample mean. The weighted variance \eqn{s^2} omits
+#' \eqn{v \bar y^2}{v ybar^2}, and the division by \eqn{\bar y^2}{ybar^2}
+#' adds a second bias. The estimate corrects both to first order,
 #' \deqn{\frac{s^2 + v \bar y^2}{\bar y^2 (1 + 3 v - 2 c)},}{(s^2 + v ybar^2)
 #' / (ybar^2 (1 + 3 v - 2 c)),}
 #' with \eqn{v} and \eqn{c}, the covariance of \eqn{s^2} and \eqn{\bar y}{ybar}
 #' over \eqn{\bar y (s^2 + v \bar y^2)}{ybar (s^2 + v ybar^2)}, estimated from
-#' the spread of the PSU totals. A proportion gains most, since its variance
-#' moves with its mean. The other components keep \eqn{\bar y^2}{ybar^2},
-#' so the last identity holds for the uncorrected `unit_relvar`, and `icc`
-#' and `var_ratio`, which do not involve the mean, are not affected. The
-#' PSUs are taken as drawn with replacement. A survey design that holds the
-#' first-stage `fpc` scales \eqn{v} and \eqn{c} by one minus the sampling
-#' fraction, and a census of PSUs then gives the frame formula.
+#' the spread of the PSU totals. The correction is largest for a
+#' proportion, whose variance depends on its mean. The other components
+#' keep \eqn{\bar y^2}{ybar^2}, so the last identity holds for the
+#' uncorrected `unit_relvar`, and `icc` and `var_ratio`, which do not
+#' involve the mean, do not change. The PSUs are treated as drawn with
+#' replacement. A survey design with a first-stage `fpc` multiplies
+#' \eqn{v} and \eqn{c} by one minus the sampling fraction, and a census of
+#' PSUs then gives the frame formula.
 #'
 #' These are the components of the expansion estimator, which divides an
 #' estimated total by a known population size. A mean or a proportion is
@@ -141,210 +144,203 @@
 #' returns its components, the same expressions with each total \eqn{t_i}
 #' replaced by \eqn{t_i - N_i\bar y}{t_i - N_i ybar} for the overall mean
 #' \eqn{\bar y}{ybar}, at every stage. The within-PSU variances and
-#' `unit_relvar` are unchanged. A stage gives the same components under
+#' `unit_relvar` do not change. A stage gives the same components under
 #' both estimators when its units are of equal size, or when they are drawn
-#' with probability proportional to their true size. Each stage is judged
-#' on its own, so households of unequal size drawn with equal probability
-#' inside PPS-drawn PSUs still differ at the household stage. A stale
-#' measure of size leaves part of the size effect in the PSU totals. The
-#' within components assume that units are subsampled. A stage that takes
+#' with probability proportional to their true size. Each stage is treated
+#' separately, so households of unequal size drawn with equal probability
+#' in PPS-drawn PSUs still differ at the household stage. An outdated
+#' measure of size keeps part of the size effect in the PSU totals. The
+#' within components assume that units are subsampled. A stage that selects
 #' every unit adds no variance under `fpc = "stage"` in [n_cluster()] and
-#' [prec_cluster()]. Use `"ratio"` when planning a mean or a proportion from
-#' PSUs of unequal size drawn with equal probability, and the default when
-#' planning a total.
+#' [prec_cluster()]. `"ratio"` applies to the planning of a mean or a
+#' proportion from PSUs of unequal size drawn with equal probability, and
+#' the default to the planning of a total.
 #'
-#' For three stages, `varb` uses the between-PSU expression above that
-#' matches the first stage, the SRS one without `prob` and the PPS one with
-#' it. `varw_1` scales the variance of SSU totals within each PSU by the
-#' inverse draw probability \eqn{1/p_i}, which is \eqn{M} without `prob`, and `varw_2` aggregates the within-SSU ultimate-unit
-#' variances. The returned PSU homogeneity compares the between-PSU component
-#' with the element-level variance aggregated within PSUs. The SSU
-#' homogeneity is `varw_1 / (varw_1 + varw_2)`. This distinction is why
-#' the first `icc` is not generally `varb / sum(c(varb, varw))` for a
-#' three-stage result.
+#' For three stages, `between_relvar` uses the between-PSU expression of
+#' the first stage, the SRS one without `prob` and the PPS one with it.
+#' `within_relvar_1` multiplies the variance of the SSU totals within each
+#' PSU by the inverse draw probability \eqn{1/p_i}, which is \eqn{M}
+#' without `prob`, and `within_relvar_2` aggregates the within-SSU variances
+#' of the ultimate units. The PSU homogeneity compares the between-PSU
+#' component with the element variance aggregated within PSUs. The SSU
+#' homogeneity is `within_relvar_1 / (within_relvar_1 + within_relvar_2)`.
+#' For this reason, the first `icc` of a three-stage result is not in
+#' general `between_relvar / sum(c(between_relvar, within_relvar))`.
 #'
-#' The two `var_ratio` values are estimated from their own stage
-#' decompositions, and `var_ratio_2` depends on how SSUs are drawn. By
-#' default SSUs are taken by simple random sampling within each PSU and
+#' The two `var_ratio` values are estimated from separate stage
+#' decompositions, and `var_ratio_2` depends on the selection of SSUs. By
+#' default, SSUs are selected by simple random sampling within each PSU and
 #' their totals are expanded by the number of SSUs. When SSU sizes vary,
 #' those totals vary with size as well as with content, so `var_ratio_2`
-#' rises above the `var_ratio_1 * (1 - icc_1)` that planning functions
-#' derive when it is not supplied, and the more so the smaller the unit
-#' relvariance. A second-stage `prob`
-#' (one-draw probabilities of the SSUs within their PSU, usually their size
-#' share) describes selection proportional to size instead. The size effect
-#' then cancels, and `var_ratio_2` comes close to the derived value.
-#' Use the `prob` that matches the design being planned. Passing a
-#' `svyplan_varcomp` to a planning function uses the estimated pair as
-#' given.
+#' exceeds the `var_ratio_1 * (1 - icc_1)` that the planning functions
+#' derive when it is not given, and more so at a smaller unit relvariance.
+#' A second-stage `prob` (one-draw probabilities of the SSUs within their
+#' PSU, usually their size share) describes selection proportional to size
+#' instead. The size effect then cancels, and `var_ratio_2` is close to the
+#' derived value. The `prob` is that of the design being planned. A
+#' planning function given a `svyplan_varcomp` uses the estimated pair.
 #'
-#' When weights are supplied, \eqn{N_i}, totals, means, and variances in these
-#' expressions are their weighted estimates. The code subtracts the stated
-#' SRS-without-replacement estimation variance of estimated cluster totals and
-#' truncates negative corrected components to zero. These corrections are
-#' planning approximations, not exact variance estimators for arbitrary
-#' informative multistage samples.
+#' With weights, \eqn{N_i}, the totals, means and variances in these
+#' expressions are their weighted estimates. The estimation variance of the
+#' estimated cluster totals under SRS without replacement is subtracted,
+#' and negative components are set to zero. These corrections are planning
+#' approximations, not exact variance estimators for any informative
+#' multistage sample.
 #'
-#' On a complete frame a cluster holding a single unit has no
-#' within-cluster spread, so its variance is 0. In a weighted sample the
-#' same holds for a cluster whose weights sum to 1, which the sample
-#' observes in full. Any other cluster with one sampled observation says
-#' nothing about that spread, so it takes the mean variance of the clusters
-#' that have one.
+#' On a complete frame, a cluster of a single unit has no within-cluster
+#' spread, so its variance is 0. In a weighted sample, the same applies to
+#' a cluster whose weights sum to 1, which the sample observes in full.
+#' Another cluster with one sampled observation gives no information on
+#' that spread, and its variance is the mean variance of the clusters that
+#' have one.
 #'
-#' With `strata`, components are estimated separately within each
-#' stratum and returned as a per-stratum table in `$strata` (also via
-#' `as.data.frame()`). The pooled fields (`varb`, `icc`, ...) are not
-#' filled. The table's columns (`sd`, `mean`, `icc_1`, `var_ratio_1`)
-#' match the [n_alloc()] frame contract, so after adding stratum `N`
-#' it feeds a stratified two-stage allocation directly. On a sample, `mean`
-#' is the weighted stratum mean and `sd` is set so that `sd^2 / mean^2`
-#' equals the stratum's `unit_relvar`. When `prob` is
-#' combined with `strata`, supply one value per observation, summing
+#' With `strata`, the components are estimated within each stratum and
+#' returned as a table by stratum in `$strata`, also given by
+#' `as.data.frame()`. The overall fields (`between_relvar`, `icc`, ...) are
+#' not filled. The columns of the table (`sd`, `mean`, `icc_1`,
+#' `var_ratio_1`) are those of the `frame` of [n_alloc()], so with a
+#' stratum `N` added, the table is a frame for a stratified two-stage
+#' allocation. On a sample, `mean` is the weighted mean of the stratum, and
+#' `sd` is such that `sd^2 / mean^2` equals the `unit_relvar` of the
+#' stratum. With `strata`, `prob` has one value per observation and sums
 #' to 1 within each stratum.
 #'
 #' ## Components from a sample
 #'
-#' The formula and vector interfaces compute frame components: `data`
-#' is treated as a complete population. To estimate components from a
-#' sample instead, supply `weights` (formula and vector interfaces) or
-#' use the survey.design method. Weights are treated as inverse
-#' inclusion probabilities. Cluster sizes and totals are estimated by
-#' summed weights, and the estimation variance of the weighted cluster
-#' totals is subtracted from the between-stage variance terms, so
-#' unequal-probability samples from a previous round give approximately
-#' design-unbiased components. Supplied weights, unit ones included, mark
-#' the PSUs as a sample. With `prob` the components are then the
-#' Hansen-Hurwitz estimates described with `prob` above. The weight
-#' *scale* matters. Within each cluster the summed
-#' weights should estimate the cluster population size, since the
-#' implied sampling fraction drives the correction. For a multistage
-#' sample this means the *within-cluster* weights (the product of the
-#' stage-2 and later weights), not the full design weight, whose
-#' stage-1 factor would overstate every cluster size. The correction
-#' assumes noninformative (SRS-like) subsampling within clusters.
-#' Informative within-cluster sampling remains approximate. In the
-#' 3-stage weighted case the between-PSU correction removes the
-#' element-stage noise of the PSU totals, and the SSU-stage noise too when
-#' the stage-2 and stage-3 weights come as two columns. The SSU-stage term
-#' is \eqn{M_i^2 (1 - m_i / M_i) S_{T,i}^2 / m_i}{M_i^2 (1 - m_i/M_i)
+#' The formula and vector interfaces compute frame components, and `data`
+#' is the complete population. For a sample, `weights` is given (formula
+#' and vector interfaces), or the survey design method is used. Weights are
+#' inverse inclusion probabilities. Cluster sizes and totals are estimated
+#' by summed weights, and the estimation variance of the weighted cluster
+#' totals is subtracted from the between-stage terms, so unequal-probability
+#' samples from a previous round give approximately design-unbiased
+#' components. Weights, unit weights included, mark the PSUs as a sample.
+#' With `prob`, the components are then the Hansen-Hurwitz estimates
+#' described above. The *scale* of the weights matters. Within each
+#' cluster the summed weights estimate the cluster population size, since
+#' the sampling fraction they imply determines the correction. For a
+#' multistage sample, these are the *within-cluster* weights (the product
+#' of the stage-2 and later weights), not the full design weight, whose
+#' stage-1 factor overstates every cluster size. The correction assumes
+#' noninformative (SRS-like) subsampling within clusters, and is
+#' approximate for informative subsampling. In the three-stage weighted
+#' case, the between-PSU correction removes the element-stage noise of the
+#' PSU totals, and also the SSU-stage noise when the stage-2 and stage-3
+#' weights are two columns. The SSU-stage term is
+#' \eqn{M_i^2 (1 - m_i / M_i) S_{T,i}^2 / m_i}{M_i^2 (1 - m_i/M_i)
 #' S2_T,i / m_i}, with \eqn{M_i}{M_i} the summed stage-2 weight. One
-#' within-cluster column cannot separate the two stages, so that term stays
-#' in the between-PSU component, and when few SSUs are sampled per PSU the
-#' component (and `icc_1`) is conservative: biased upward, never downward.
+#' within-cluster column does not separate the two stages, so that term
+#' stays in the between-PSU component, and with few SSUs sampled per PSU
+#' the component (and `icc_1`) is conservative, biased upward and never
+#' downward.
 #'
-#' The element-stage noise in a 3-stage sample depends on the share of
-#' each SSU's elements that was sampled, \eqn{f_3 = n_{ij} / N_{ij}}{f3 =
-#' n_ij / N_ij}. Only the stage-3 weight sums to \eqn{N_{ij}}{N_ij}, so a
-#' single within-cluster weight column reads the fraction as
-#' \eqn{f_2 f_3}{f2 * f3} and removes too much noise from the SSU totals,
-#' which understates `varw_1` and `icc_2`. The difference is small when
-#' \eqn{f_3}{f3} is small, the usual case of a few households listed from
-#' many. When it is not, or when few SSUs are taken per PSU, pass the
-#' stage-2 and stage-3 weights as two columns. At \eqn{f_2 = 0.2}{f2 =
-#' 0.2} and \eqn{f_3 = 0.5}{f3 = 0.5} one column understates `varw_1` by
-#' about a fifth.
+#' The element-stage noise in a three-stage sample depends on the sampled
+#' share of the elements of each SSU, \eqn{f_3 = n_{ij} / N_{ij}}{f3 =
+#' n_ij / N_ij}. Only the stage-3 weight sums to \eqn{N_{ij}}{N_ij}, so with
+#' a single within-cluster weight column the fraction is
+#' \eqn{f_2 f_3}{f2 * f3}, too much noise is removed from the SSU totals,
+#' and `within_relvar_1` and `icc_2` are understated. The difference is
+#' small when \eqn{f_3}{f3} is small, the usual case of a few households
+#' listed from many. Otherwise, or with few SSUs per PSU, the stage-2 and
+#' stage-3 weights are given as two columns.
 #'
-#' A sample passed without `weights` is read as the frame, and that
-#' overstates `icc`. Each sampled PSU's mean carries the noise of its own
-#' subsample, about \eqn{(1 - f_2) S_w^2 / m}{(1 - f2) S_w^2 / m} for a take of
-#' \eqn{m} from a PSU with within-PSU variance \eqn{S_w^2}, and the
-#' between-PSU component absorbs it, so planning with it counts the
-#' within-PSU variance twice. The `weights` correction is what removes that
-#' term. Neither path estimates the sampling variance of the sample's own
-#' estimate, whose estimator combines the two components differently.
+#' A sample without `weights` is treated as the frame, which overstates
+#' `icc`. The mean of each sampled PSU includes the noise of its
+#' subsample, about \eqn{(1 - f_2) S_w^2 / m}{(1 - f2) S_w^2 / m} for a
+#' take of \eqn{m} from a PSU with within-PSU variance \eqn{S_w^2}. The
+#' between-PSU component includes this noise, so a plan from it counts the
+#' within-PSU variance twice. The `weights` correction removes that term.
+#' Neither computation estimates the sampling variance of the estimate of
+#' the sample, whose estimator combines the two components differently.
 #'
-#' From a sample each component's moment estimate is unbiased, but `icc`
-#' and the relvariances are ratios of such estimates and carry a bias that
-#' falls quickly with the number of PSUs.
+#' From a sample, the moment estimate of each component is unbiased, but
+#' `icc` and the relvariances are ratios of such estimates, with a bias
+#' that decreases quickly with the number of PSUs.
 #'
 #' ## When a sample does not identify a between component
 #'
-#' A between component from a sample is the spread of the totals, less the
-#' part that subsampling inside them contributes, and it is floored at
-#' zero so that `icc` stays in \eqn{[0, 1]}. No nonnegative estimator is
-#' unbiased for a component that can be zero. The floor therefore biases
-#' the component upward on average, and a single sample whose noise
-#' exceeds the spread gets an `icc` of 0, which a plan then reads as no
-#' clustering. The noise dominates when few units are drawn per cluster and
-#' most of the variance lies below the stage.
+#' A between component from a sample is the spread of the totals minus the
+#' part due to subsampling within them, set to zero when negative so that
+#' `icc` stays in \eqn{[0, 1]}. No nonnegative estimator is unbiased for a
+#' component that can be zero. The floor therefore biases the component
+#' upward on average, and a sample whose noise exceeds the spread has an
+#' `icc` of 0, which a plan then treats as no clustering. The noise
+#' dominates when few units are drawn per cluster and most of the variance
+#' is below the stage.
 #'
-#' `$diagnostics` keeps, for each between stage, the unfloored relvariance
-#' and the noise share of the spread. The stage is identified when the
-#' spread exceeds the noise at the 5% level, read as an F ratio with one
-#' degree of freedom fewer than the clusters for the spread and the
+#' `$diagnostics` gives, for each between stage, the relvariance before
+#' the floor and the noise share of the spread. The stage is identified
+#' when the spread exceeds the noise at the 5% level, by an F ratio with
+#' one degree of freedom fewer than the clusters for the spread and the
 #' within-cluster degrees of freedom of the noise. The share at that limit
-#' is `threshold`, and a share above it warns. The F reading holds when the
-#' clusters have similar within-cluster variances and counts. When a few
-#' clusters carry most of the within variance, the noise is not F
-#' distributed, a zero component passes the test more often than 5% of the
-#' time, and the diagnostic is a screening rule. More units per cluster, a
-#' frame, or the `icc` backed out of a published design effect through
-#' `varcomp(deff = , take = )` identify the stage.
+#' is `threshold`, and a share above it gives a warning. The F distribution
+#' applies when the clusters have similar within-cluster variances and
+#' counts. When a few clusters contain most of the within variance, the
+#' noise is not F distributed, a zero component passes the test more often
+#' than 5% of the time, and the diagnostic is a screening rule. More units
+#' per cluster, a frame, or the `icc` derived from a published design
+#' effect by `varcomp(deff = , take = )` identify the stage.
 #'
-#' ## What a survey.design can supply on its own
+#' ## Weights from a survey design
 #'
-#' The `survey.design` method needs those same within-cluster weights, and
-#' whether it can recover them depends on how the design was built rather
-#' than on how deep its `ids` goes. A design built with per-stage
-#' probabilities, `svydesign(ids = ~psu, probs = ~p1 + p2)`, keeps the
-#' stages apart, and the columns after the first multiply to exactly the
-#' weight required. At three stages, `ids = ~psu + ssu`, a third
-#' probability column is the element stage and supplies the stage-3 weight
-#' on its own. Without one, every element of a sampled SSU is taken, so the
-#' SSU totals carry no element-stage noise. A design built with `weights=` stores one combined
-#' weight per element however many stages `ids` names, and the stage-1
-#' factor cannot be divided back out of it.
+#' The survey design method requires the same within-cluster weights.
+#' Whether it recovers them depends on how the design was built, not on
+#' the number of `ids` columns. A design built with probabilities by stage,
+#' `svydesign(ids = ~psu, probs = ~p1 + p2)`, separates the stages, and the
+#' product of the columns after the first is the weight required. At three
+#' stages, `ids = ~psu + ssu`, a third probability column is the element
+#' stage and gives the stage-3 weight. Without it, every element of a
+#' sampled SSU is selected, so the SSU totals have no element-stage noise.
+#' A design built with `weights =` stores one combined weight per element,
+#' regardless of the number of stages in `ids`, and the stage-1 factor cannot
+#' be separated from it.
 #'
-#' The stage count comes from the same information. When the last `ids`
-#' column has one row per value and the design stores as many probability
-#' columns as `ids` columns, no draw sits below that ID, so it names the
-#' elements and the design has one stage fewer than its `ids`. A further
-#' probability column records a draw inside that unit and keeps it a stage.
-#' Two `weights` columns, the stage-2 and stage-3 conditional weights,
-#' declare the second of two `ids` columns an SSU in the same way, unit
-#' columns included. One combined design weight says neither, so the last
-#' ID is then read as a stage and a warning names the ambiguity.
+#' The number of stages comes from the same information. When the last
+#' `ids` column has one row per value and the design stores as many
+#' probability columns as `ids` columns, no draw is below that ID, so it
+#' identifies the elements and the design has one stage fewer than its
+#' `ids`. A further probability column records a draw within that unit and
+#' keeps it a stage. Two `weights` columns, the stage-2 and stage-3
+#' conditional weights, make the second of two `ids` columns an SSU in the
+#' same way, unit columns included. One combined design weight identifies
+#' neither, so the last ID is then a stage, with a warning.
 #'
-#' Unit weights pass straight through, since they hold no within-PSU factor
-#' to divide out. The PSUs are still read as a sample, and only a census
-#' `fpc` gives the frame formula. Any other
-#' single-column weight is refused rather than guessed at, because a design
-#' declared as `ids = ~psu` carrying a full design weight is equally
-#' consistent with a census inside each selected cluster and with a
-#' two-stage design that folded its second stage into the weight, and those
-#' give materially different components. Supply the conditional weights
-#' through `weights=` in that case, as a one-sided formula naming a design
-#' variable or as a numeric vector.
+#' Unit weights are used as given, because they contain no within-PSU
+#' factor. The PSUs are still a sample, and only a census `fpc` gives the
+#' frame formula. Any other single-column weight is an error, because a
+#' design declared as `ids = ~psu` with a full design weight is consistent
+#' both with a census within each selected cluster and with a two-stage
+#' design whose second stage is in the weight, and the two give different
+#' components. The conditional weights are then given in `weights =`, as a
+#' one-sided formula of a design variable or as a numeric vector.
 #'
 #' ## From a published design effect
 #'
-#' The most widely available source of an `icc` is a previous round's
-#' report, which publishes a design effect and an average cluster take
-#' rather than the microdata the other interfaces need. Leaving `x` unset
-#' inverts the two-stage clustering identity used by [design_effect()],
+#' A report of a previous round usually publishes a design effect and an
+#' average take per cluster, not the microdata of the other interfaces.
+#' Without `x`, `varcomp()` inverts the two-stage identity of
+#' [design_effect()],
 #' \deqn{D = k(1 + \delta(b - 1)) \quad\Longrightarrow\quad
 #'       \delta = (D/k - 1)/(b - 1),}{D = k(1 + delta(b - 1)) => delta = (D/k - 1)/(b - 1),}
-#' and returns the `icc` in a `svyplan_varcomp` the cluster functions
-#' accept:
+#' and returns the `icc` in a `svyplan_varcomp`, which the cluster
+#' functions accept:
 #'
 #' ```r
 #' vc <- varcomp(deff = 1.8, take = 20)
 #' n_cluster(stage_cost = c(500, 50), icc = vc, budget = 1e5)
 #' ```
 #'
-#' A scalar design effect fixes one product and nothing more, so `varb`,
-#' `varw` and `unit_relvar` come back `NA_real_`, not being identified.
-#' Functions that need the unit relvariance, such as [n_cluster()] with a
-#' `cv` target, say so and ask for it directly.
-#' Inverting a published design effect can return an `icc` outside
-#' \eqn{[0, 1]}. The value is retained with a warning, but the cluster-planning
-#' functions do not accept it.
+#' A scalar design effect fixes one product only, so `between_relvar`,
+#' `within_relvar` and `unit_relvar` are `NA_real_`, as they are not
+#' identified. With a `cv` target, [n_cluster()] then requires
+#' `unit_relvar` as an argument. The inversion of a published design effect can give an `icc`
+#' outside \eqn{[0, 1]}. The value is returned with a warning, and it is an
+#' error in the cluster-planning functions.
 #'
 #' Where the report gives a standard error instead of a design effect,
-#' `se` with the quantity it refers to forms the design effect against the
+#' `se` with the quantity it refers to gives the design effect against the
 #' simple random sample of the same size, \eqn{D = s^2 / (pq/n)} for a
-#' proportion and \eqn{D = s^2 / (S^2/n)} for a mean. For a proportion
+#' proportion and \eqn{D = s^2 / (S^2/n)} for a mean. For a proportion,
 #' `unit_relvar` is then \eqn{(1 - p) / p}{(1 - p) / p}.
 #'
 #' ## Which take identifies the icc
@@ -354,15 +350,14 @@
 #' \deqn{b^* = \sum_i b_i^2 / \sum_i b_i = \bar b (1 + cv_b^2),}{b^* = sum_i b_i^2 / sum_i b_i = bbar (1 + cv_b^2),}
 #' with \eqn{cv_b} the population coefficient of variation of the realized
 #' takes. A *planned* take is a constant, so \eqn{cv_b = 0} and
-#' \eqn{b^* = b}, so the forward direction in [design_effect()] never meets
-#' the distinction. A *published* design effect was achieved with takes
-#' that varied, and since \eqn{\delta} moves inversely with \eqn{b - 1},
-#' using the nominal take overstates a positive \eqn{\delta} by roughly
-#' the same relative amount that \eqn{b^*} exceeds the nominal figure,
-#' about 9 percent at a 30 percent coefficient of variation (0.0421 against
-#' 0.0385 at a design effect of 1.8 and a take of 20). Report tables carry the nominal
-#' figure, which is the one a reader reaches for, so supply the realized
-#' takes or their coefficient of variation where they are known:
+#' \eqn{b^* = b}, and the distinction does not arise in [design_effect()].
+#' A *published* design effect comes from takes that varied, and since
+#' \eqn{\delta} varies inversely with \eqn{b - 1}, the nominal take
+#' overstates a positive \eqn{\delta} by about the relative amount by which
+#' \eqn{b^*} exceeds the nominal take, about 9 percent at a coefficient of
+#' variation of 30 percent. Report tables give the nominal take. The
+#' realized takes, or their coefficient of variation, are given where they
+#' are known:
 #'
 #' ```r
 #' varcomp(deff = 1.8, take = 20)                  # constant take
@@ -370,79 +365,78 @@
 #' varcomp(deff = 1.8, take = 20, cv_take = 0.3)   # summary form
 #' ```
 #'
-#' The take is stored in `$params` as provenance, since the same `icc`
-#' means different things at a take of 12 and of 30, and
-#' [design_effect()] does not read it back. The reason to back an `icc`
-#' out at all is to re-plan at a different take, and defaulting to the old
-#' one would return the old design's number.
+#' The take is stored in `$params` as a record of the source, because the
+#' same `icc` has different meanings at a take of 12 and of 30.
+#' [design_effect()] does not read it, because the `icc` is derived to plan
+#' at a different take.
 #'
 #' ## A published DEFT and its weighting loss
 #'
 #' `deff` is a ratio of variances. Some survey programs publish DEFT, the
 #' ratio of standard errors, which is its square root. The DHS
 #' sampling-error appendix lists it under the heading "Design effect
-#' (DEFT)", so square the published value before passing it. MICS tables
-#' give both columns.
+#' (DEFT)", so the published value is squared before it is given as
+#' `deff`. MICS tables give both columns.
 #'
-#' A published design effect also carries the weighting loss of the survey
-#' that produced it, which the identity above attributes to \eqn{\delta}.
-#' With that survey's final weights `w`, Kish's factor from
-#' [design_effect()] divides it out:
+#' A published design effect also includes the weighting loss of the
+#' survey, which the identity above attributes to \eqn{\delta}. With the
+#' final weights `w` of that survey, the Kish factor of [design_effect()]
+#' divides it out:
 #'
 #' ```r
 #' kish <- design_effect(weights = w)
 #' vc <- varcomp(deff = deft^2 / kish, take = b)
 #' ```
 #'
-#' This is the decomposition Kalton, Brick and L\enc{ê}{e} (2005) use to
-#' carry a design effect from one survey to the planning of another, with
-#' the new design's weighting factor multiplied back in. Gabler, Haeder and
-#' Lahiri (1999) justify the product of the two factors under a model, as a
-#' conservative value for the design effect. The division assumes the
-#' weights are unrelated to the outcome, as Kish's decomposition does.
-#' Passing the factor as `var_ratio` returns the same `icc`, but the factor
-#' then stays in the result and multiplies every design effect formed from
-#' it.
+#' This is the decomposition that Kalton, Brick and L\enc{ê}{e} (2005) use
+#' to transfer a design effect from one survey to the planning of another,
+#' with the weighting factor of the new design multiplied in again. Gabler,
+#' Haeder and Lahiri (1999) justify the product of the two factors under a
+#' model, as a conservative value of the design effect. The division
+#' assumes that the weights are unrelated to the outcome, as the Kish
+#' decomposition does. The factor given as `var_ratio` returns the same
+#' `icc`, but the factor then remains in the result and multiplies every
+#' design effect formed from it.
 #'
-#' Whether to divide depends on how the new plan is built. [n_alloc()] over
-#' the strata forms the variance of a disproportionate allocation from the
+#' The division depends on how the new plan is built. [n_alloc()] over the
+#' strata forms the variance of a disproportionate allocation from the
 #' allocation itself, so the old factor is divided out, or it would count
-#' twice. A scalar `deff` in [n_prop()] or [n_mean()] carries no allocation.
-#' For a new design as disproportionate as the old one, multiply its
-#' expected weighting factor back in,
-#' `deff = design_effect(vc, take = b_new) * kish_new`, or the sample
-#' comes out too small. Weight variation within strata, from nonresponse
-#' adjustment for instance, recurs in the new survey and [n_alloc()] does
-#' not model it. A `deff` column in its `frame` can carry it.
+#' twice. A scalar `deff` in [n_prop()] or [n_mean()] contains no
+#' allocation. For a new design as disproportionate as the old one, its
+#' expected weighting factor is multiplied in again,
+#' `deff = design_effect(vc, take = b_new) * kish_new`, otherwise the sample
+#' is too small. Weight variation within strata, from a nonresponse
+#' adjustment for instance, recurs in the new survey, and [n_alloc()] does
+#' not model it. A `deff` column in its `frame` represents it.
 #'
-#' A published standard error carries the same loss. To remove it, form the
-#' design effect and divide, `deff = se^2 / (p * (1 - p) / n) / kish`,
-#' rather than passing `se`.
+#' A published standard error includes the same loss. It is removed by
+#' the division of the design effect, `deff = se^2 / (p * (1 - p) / n) /
+#' kish`, instead of `se`.
 #'
 #' ## icc and the intraclass correlation
 #'
 #' For two-stage designs, `icc` is the measure of homogeneity
 #' \eqn{\delta = V_b / (V_b + V_w)}{icc = Vb / (Vb + Vw)}, written
 #' \eqn{\delta} in Valliant, Dever, and Kreuter (2018, Ch. 9). It is related
-#' to conventional intraclass correlation measures, including Kish's rate of
-#' homogeneity (\emph{roh}), but is not generally numerically identical to
-#' them. When using an ICC from another source, check its definition and the
-#' associated design-effect formula. Here the two-stage approximation is
-#' \eqn{k[1 + (b - 1)\delta]}, with `var_ratio` supplying \eqn{k}.
+#' to the usual intraclass correlation measures, including the rate of
+#' homogeneity of Kish (\emph{roh}), but is not in general equal to them.
+#' An ICC from another source can follow another definition and another
+#' design-effect formula. Here the two-stage approximation is
+#' \eqn{k[1 + (b - 1)\delta]}, with `var_ratio` for \eqn{k}.
 #'
 #' `icc` is the between-PSU share of the two components, so it is never
 #' negative. The intraclass correlation of single-stage cluster sampling,
 #' the average correlation between units of the same cluster, can be
 #' negative, and a cluster sample is then more efficient than a simple
-#' random sample of the same size. In this parameterization that case shows
-#' as a small positive `icc`, not a negative one. Under the stage-by-stage
-#' correction (`fpc = "stage"` in [n_cluster()]), a design whose
-#' `icc <= 1 / (M + 1)`, for `M` units per PSU, is most efficient taking
+#' random sample of the same size. In this parameterization that case
+#' appears as a small positive `icc`, not a negative one. Under the
+#' stage-by-stage correction (`fpc = "stage"` in [n_cluster()]), a design
+#' with `icc <= 1 / (M + 1)`, for `M` units per PSU, is most efficient with
 #' whole PSUs. For PSUs of equal size drawn by simple random sampling, and
-#' frame components, whole PSUs beat a simple random sample of the same size
-#' exactly when `icc < 1 / (M + 1)`. A negative correlation
-#' published elsewhere therefore cannot be passed as `icc`. Estimate the
-#' components from the frame instead.
+#' frame components, whole PSUs are more efficient than a simple random
+#' sample of the same size exactly when `icc < 1 / (M + 1)`. A negative
+#' correlation published elsewhere is therefore not a valid `icc`, and the
+#' components are estimated from the frame instead.
 #'
 #' @references
 #' Valliant, R., Dever, J. A., and Kreuter, F. (2018). *Practical Tools for
@@ -461,8 +455,8 @@
 #' clustering. *Survey Methodology*, 25(1), 105--106.
 #'
 #' @family cluster design functions
-#' @seealso [n_cluster()] which accepts a `svyplan_varcomp` as `icc`,
-#'   [design_effect()] for the forward identity the back-out inverts.
+#' @seealso [n_cluster()], which accepts a `svyplan_varcomp` as `icc`, and
+#'   [design_effect()] for the identity that the derivation inverts.
 #'
 #' @examples
 #' # 2-stage SRS using formula (PSU = district)
@@ -475,14 +469,14 @@
 #' vc2
 #' as.data.frame(vc2)
 #'
-#' # Feed into n_cluster
+#' # The components as icc of n_cluster()
 #' n_cluster(stage_cost = c(500, 50), icc = vc2, budget = 100000)
 #'
 #' # Estimate components from a two-stage PPS sample: 8 districts drawn
 #' # with replacement in proportion to a size measure, 4 of 10 units taken
-#' # in each draw. Each draw is its own PSU, so a district drawn twice
-#' # enters twice. The weights sum to each district's population, and the
-#' # one-draw probabilities are renormalized over the draws
+#' # in each draw. Each draw is a separate PSU, so a district drawn twice
+#' # enters twice. The weights sum to the population of each district, and
+#' # the one-draw probabilities are renormalized over the draws
 #' pp_all <- (1:20) / sum(1:20)
 #' draws <- sample(20, 8, replace = TRUE, prob = pp_all)
 #' samp <- do.call(rbind, lapply(seq_along(draws), function(j) {
@@ -515,7 +509,7 @@
 #' # A 3-stage sample: 2 of 5 villages per district, 2 of 4 units per
 #' # village. Half of each village is sampled, so the stage-2 and stage-3
 #' # weights go in as two columns. Six districts of two villages do not
-#' # identify the district component, and the warning says so
+#' # identify the district component, with a warning
 #' villages <- unlist(lapply(split(unique(frame3$village),
 #'                                 rep(1:20, each = 5))[1:6],
 #'                           sample, size = 2))
@@ -531,8 +525,8 @@
 #' vc3_pps <- varcomp(income ~ district/village, data = frame3, prob = ~pp)
 #'
 #' # Villages of unequal size. Drawn by SRS, their totals vary with size
-#' # and var_ratio_2 is large. Drawn proportional to size (each
-#' # village's share of its district), it is close to the derived value.
+#' # and var_ratio_2 is large. Drawn proportional to size (the share of
+#' # each village in its district), it is close to the derived value.
 #' set.seed(42)
 #' sizes <- rpois(100, 8) + 2
 #' frame4 <- data.frame(
@@ -555,11 +549,11 @@
 #' varcomp(frame3$income,
 #'         stage_id = list(frame3$district, frame3$village))
 #'
-#' # Back an icc out of a previous round's published design effect
+#' # icc derived from the published design effect of a previous round
 #' vc <- varcomp(deff = 1.8, take = 20)
 #' vc
 #'
-#' # Re-plan at a different take: the reason to back the icc out
+#' # Plan at a different take
 #' design_effect(vc, take = 12)
 #'
 #' # Realized takes varied around a nominal 20
@@ -578,7 +572,7 @@
 #' vc_dhs <- varcomp(deff = deft^2 / kish, take = 12.3)
 #' vc_dhs
 #'
-#' # A scalar deff for an equally disproportionate design puts it back
+#' # The factor multiplied in again for an equally disproportionate design
 #' n_prop(p = 0.28, cv = 0.05,
 #'        deff = design_effect(vc_dhs, take = 15) * kish)
 #'
@@ -595,40 +589,40 @@ varcomp <- function(x, ...) {
 #' @describeIn varcomp Method for formula interface.
 #'
 #' @param data A data frame (required for formula interface).
-#' @param prob First-stage selection probabilities (PPS). A one-sided
-#'   formula (e.g., `~pp`) read from `data` or from the variables of a
-#'   `survey.design`, or a numeric
-#'   vector: either one value per observation (constant within each PSU)
-#'   or one value per PSU. A one-per-PSU vector is matched by name when
-#'   named. Unnamed values are taken in sorted order of the unique PSU
-#'   identifiers. Values must be strictly between 0 and 1 and sum to 1
-#'   across PSUs (tolerance 1e-3). `NULL` (default) assumes SRS.
+#' @param prob First-stage selection probabilities (PPS), a one-sided
+#'   formula (for example `~pp`) of `data` or of the variables of a
+#'   `survey.design`, or a numeric vector with one value per observation
+#'   (constant within each PSU) or one value per PSU. A vector with one
+#'   value per PSU is matched by name when named, and otherwise in the
+#'   sorted order of the unique PSU identifiers. The values must be
+#'   strictly between 0 and 1 and sum to 1 over the PSUs (tolerance
+#'   `1e-3`). `NULL` (default) gives SRS.
 #'   For three stages, a list of two such entries gives the PSU and the SSU
-#'   stage, each `NULL` for SRS (e.g., `list(~psu_share, ~ssu_share)`). The
+#'   stage, each `NULL` for SRS (for example `list(~psu_share, ~ssu_share)`). The
 #'   SSU entry has one value per observation, constant within each SSU, and
 #'   sums to 1 across the SSUs of each PSU. It is supported on a complete
 #'   frame only, not with `weights`.
 #' @param strata Optional stratification: a one-sided formula (formula
 #'   and survey.design interfaces) or a vector (default interface).
 #'   Components are then estimated per stratum. See Details.
-#' @param weights Optional sampling weights for estimating components
-#'   from a sample rather than a frame: a one-sided formula (e.g.,
-#'   `~w`) when using the formula interface, or a numeric vector with
-#'   one value per observation. Each weight is an expansion factor, so it
-#'   is at least 1, and normalized weights are refused. Within each cluster
-#'   the summed weights must estimate the cluster population size. For a
-#'   multistage sample use the within-cluster weights, not the full
-#'   design weight (see Details). For a three-stage sample, two columns
-#'   (`~w2 + w3`, or a two-column matrix or data frame) give the stage-2
-#'   and stage-3 conditional weights separately, which the element-stage
-#'   correction needs when many of each SSU's elements are sampled.
+#' @param weights Optional sampling weights, for components from a sample
+#'   rather than a frame: a one-sided formula (for example `~w`) in the
+#'   formula interface, or a numeric vector with one value per observation.
+#'   Each weight is an expansion factor of at least 1, so normalized
+#'   weights are an error. Within each cluster the summed weights estimate
+#'   the cluster population size. A multistage sample requires the
+#'   within-cluster weights, not the full design weight (see Details). For
+#'   a three-stage sample, two columns (`~w2 + w3`, or a matrix or data
+#'   frame of two columns) give the stage-2 and stage-3 conditional
+#'   weights, which the element-stage correction requires when many of the
+#'   elements of each SSU are sampled.
 #'   `NULL` (default) computes frame components.
-#' @param estimator The estimator the components describe, `"expansion"`
+#' @param estimator Estimator of the components, `"expansion"`
 #'   (default) for an estimated total over a known population size, or
 #'   `"ratio"` for an estimated total over an estimated number of units,
 #'   the usual estimator of a mean or a proportion. The two differ only when
 #'   PSU sizes vary and PSUs are not drawn proportional to size. See
-#'   Details. Not used on the back-out.
+#'   Details. Not used for a derived `icc`.
 #'
 #' @export
 varcomp.formula <- function(
@@ -696,28 +690,29 @@ varcomp.formula <- function(
 }
 
 #' @describeIn varcomp Default method for numeric vectors, and for the
-#'   back-out from a published design effect (leave `x` unset).
+#'   `icc` derived from a published design effect (without `x`).
 #'
-#' @param stage_id A list of stage-ID vectors (required for vector interface).
-#'   Length determines the number of stage boundaries (stages - 1).
-#' @param deff A published design effect to back an `icc` out of, with `x`
-#'   unset. Requires `take`. A published DEFT is squared first, and
-#'   the published survey's weighting loss may need dividing out. See
+#' @param stage_id A list of vectors of stage IDs, required in the vector
+#'   interface. Its length is the number of stages minus 1.
+#' @param deff A published design effect, from which the `icc` is derived
+#'   without `x`. Requires `take`. A published DEFT is squared first, and
+#'   the weighting loss of the published survey can be divided out. See
 #'   Details.
 #' @param se A published standard error, an alternative to `deff` for the
-#'   same back-out. Requires `n` and one of `p` or `var`.
+#'   same derivation. Requires `n` and one of `p` or `var`.
 #' @param p Proportion the published `se` refers to.
 #' @param var Unit variance the published `se` refers to, for a mean.
 #' @param n Sample size the published `se` was computed on.
 #' @param take Take per PSU the published design effect refers to,
 #'   counted in the units the estimate was computed on. For a person-level
 #'   estimate it is the responding eligible persons per cluster, not the
-#'   households per cluster. Give the size-weighted average take, a vector
-#'   of realized takes, or a nominal take with `cv_take`. See Details.
+#'   households per cluster. It is the size-weighted average take, a
+#'   vector of realized takes, or a nominal take with `cv_take`. See
+#'   Details.
 #' @param cv_take Coefficient of variation of the realized takes, when
 #'   `take` is their nominal mean.
-#' @param var_ratio Ratio of the clustered component's unit variance to the
-#'   analysis variable's, 1 when unset. See [design_effect()].
+#' @param var_ratio Ratio of the unit variance of the clustered component
+#'   to that of the analysis variable, 1 by default. See [design_effect()].
 #'
 #' @export
 varcomp.default <- function(
@@ -825,11 +820,10 @@ varcomp.default <- function(
   invisible(TRUE)
 }
 
-#' @describeIn varcomp Method for survey design objects. Pass a one-sided
-#'   formula (e.g., `~y`) to specify the outcome variable. Cluster
-#'   structure, first-stage strata, and within-cluster weights are
-#'   extracted from the design. `strata` and `weights` override what is
-#'   extracted.
+#' @describeIn varcomp Method for survey design objects, with the outcome
+#'   variable as a one-sided formula (for example `~y`). The clusters, the
+#'   first-stage strata and the within-cluster weights are taken from the
+#'   design, and `strata` and `weights` replace them.
 #'
 #' @export
 varcomp.survey.design <- function(
@@ -943,7 +937,7 @@ varcomp.survey.design <- function(
   } else if (n_prob < k) {
     warning(
       sprintf(
-        "the last of the design's %d ID columns has one row per value, and its single weight column does not say whether that ID is the element or a stage with one element drawn. It is read as a stage. Rebuild the design with per-stage 'probs=' to settle it",
+        "the last of the design's %d ID columns has one row per value, and its single weight column does not identify whether that ID is the element or a stage with one element drawn. It is read as a stage. Rebuild the design with per-stage 'probs=' to identify it",
         k
       ),
       call. = FALSE
@@ -1006,7 +1000,7 @@ varcomp.survey.design <- function(
   }
 
   stop(
-    "this design stores one combined weight per element, so the within-cluster weights the component estimator needs cannot be recovered from it: the stage-1 factor cannot be separated out. Supply them through 'weights=', rebuild the design with per-stage 'probs=' so the stages stay apart, or use the formula or vector interface",
+    "this design stores one combined weight per element, so the within-cluster weights the component estimator requires cannot be recovered from it: the stage-1 factor cannot be separated out. Supply them through 'weights=', rebuild the design with per-stage 'probs=' so the stages stay apart, or use the formula or vector interface",
     call. = FALSE
   )
 }
@@ -1059,7 +1053,7 @@ varcomp.survey.design <- function(
   take_info <- .varcomp_take(take, cv_take)
   if (take_info$value <= 1) {
     stop(
-      "'take' must exceed 1: at one unit per PSU the design effect carries no clustering and no 'icc' is identified",
+      "'take' must exceed 1: at one unit per PSU the design effect has no clustering and no 'icc' is identified",
       call. = FALSE
     )
   }
@@ -1068,7 +1062,7 @@ varcomp.survey.design <- function(
   if (icc < 0) {
     warning(
       sprintf(
-        "'deff' is below 'var_ratio', so 'icc' is negative (%.4g): the published design beat simple random sampling at this take. design_effect(), n_cluster() and prec_cluster() require 'icc' in [0, 1] and will reject it",
+        "'deff' is below 'var_ratio', so 'icc' is negative (%.4g) at this take, because the design effect without clustering is 'var_ratio'. design_effect(), n_cluster() and prec_cluster() require 'icc' in [0, 1]",
         icc
       ),
       call. = FALSE
@@ -1076,7 +1070,7 @@ varcomp.survey.design <- function(
   } else if (icc > 1) {
     warning(
       sprintf(
-        "'icc' is above 1 (%.4g): the identity charges the whole design effect to clustering, so a published figure that also carries unequal weighting needs 'var_ratio' or a weighting-free design effect. design_effect(), n_cluster() and prec_cluster() require 'icc' in [0, 1] and will reject it",
+        "'icc' is above 1 (%.4g): the identity assigns the whole design effect to clustering, so a published figure that also includes unequal weighting requires 'var_ratio' or a weighting-free design effect. design_effect(), n_cluster() and prec_cluster() require 'icc' in [0, 1]",
         icc
       ),
       call. = FALSE
@@ -1084,8 +1078,8 @@ varcomp.survey.design <- function(
   }
 
   .new_svyplan_varcomp(
-    varb = NA_real_,
-    varw = NA_real_,
+    between_relvar = NA_real_,
+    within_relvar = NA_real_,
     icc = icc,
     var_ratio = var_ratio,
     unit_relvar = if (!is.null(p)) (1 - p) / p else NA_real_,
@@ -1116,7 +1110,7 @@ varcomp.survey.design <- function(
   if (length(take) > 1L) {
     if (!is.null(cv_take)) {
       stop(
-        "'cv_take' summarizes takes that were not supplied; drop it when 'take' holds the realized takes",
+        "'cv_take' summarizes takes that were not supplied; drop it when 'take' gives the realized takes",
         call. = FALSE
       )
     }
@@ -1146,7 +1140,7 @@ varcomp.survey.design <- function(
   check_scalar(n, "n")
   if (is.null(p) == is.null(var)) {
     stop(
-      "'se' needs the quantity it refers to: 'p' for a proportion or 'var' for a mean, and exactly one of them",
+      "'se' requires the quantity it refers to: 'p' for a proportion or 'var' for a mean, and exactly one of them",
       call. = FALSE
     )
   }
@@ -1633,7 +1627,7 @@ varcomp.survey.design <- function(
         below,
         icc
       ),
-      class = "svyplan_component_unidentified"
+      class = "svyplan_warning_component_unidentified"
     ))
   }
   invisible(NULL)
@@ -1699,7 +1693,7 @@ varcomp.survey.design <- function(
       error = function(e) {
         # A register plan needs no estimate here, and collapsing would merge
         # a stratum the allocation keeps apart.
-        hint <- if (inherits(e, "svyplan_single_psu")) {
+        hint <- if (inherits(e, "svyplan_error_single_psu")) {
           ". To plan from a PSU register with n_alloc_joint(psu =), leave its icc_1 NA instead, since a single PSU has no between-PSU variance"
         } else {
           ""
@@ -1722,12 +1716,12 @@ varcomp.survey.design <- function(
     for (k in seq_len(n_b)) {
       row[[paste0("var_ratio_", k)]] <- unname(vc$var_ratio[k])
     }
-    row$varb <- vc$varb
+    row$between_relvar <- vc$between_relvar
     if (vc$stages == 2L) {
-      row$varw <- unname(vc$varw[1L])
+      row$within_relvar <- unname(vc$within_relvar[1L])
     } else {
       for (k in seq_len(n_b)) {
-        row[[paste0("varw_", k)]] <- unname(vc$varw[k])
+        row[[paste0("within_relvar_", k)]] <- unname(vc$within_relvar[k])
       }
     }
     row$unit_relvar <- vc$unit_relvar
@@ -1749,8 +1743,8 @@ varcomp.survey.design <- function(
   tab <- do.call(rbind, rows)
   rownames(tab) <- NULL
   out <- .new_svyplan_varcomp(
-    varb = NULL,
-    varw = NULL,
+    between_relvar = NULL,
+    within_relvar = NULL,
     icc = NULL,
     var_ratio = NULL,
     unit_relvar = NULL,
@@ -1866,7 +1860,7 @@ varcomp.survey.design <- function(
   if (psu_count < 2L) {
     stop(errorCondition(
       "at least two PSUs are required to estimate between-PSU variance. Collapse single-PSU strata with a neighbor",
-      class = "svyplan_single_psu"
+      class = "svyplan_error_single_psu"
     ))
   }
   invisible(TRUE)
@@ -2218,7 +2212,7 @@ varcomp.survey.design <- function(
     warning(
       paste(
         "the outcome mean is approximately zero, so the relvariances",
-        "'varb', 'varw' and 'unit_relvar' are infinite; 'icc' and",
+        "'between_relvar', 'within_relvar' and 'unit_relvar' are infinite; 'icc' and",
         "'var_ratio' do not depend on the mean and are reported"
       ),
       call. = FALSE
@@ -2298,8 +2292,8 @@ varcomp.survey.design <- function(
   .vc_warn_zero_mean(unit)
 
   out <- .new_svyplan_varcomp(
-    varb = between$rel,
-    varw = within$rel,
+    between_relvar = between$rel,
+    within_relvar = within$rel,
     icc = ratios$icc,
     var_ratio = ratios$var_ratio,
     unit_relvar = unit$rel,
@@ -2363,7 +2357,7 @@ varcomp.survey.design <- function(
 
 #' 3-stage PPS variance components
 #'
-#' With `psu_srs`, `varb` uses the divisor `A - 1`, which the correction `1 -
+#' With `psu_srs`, `between_relvar` uses the divisor `A - 1`, which the correction `1 -
 #' a/A` needs to be exact.
 #' @keywords internal
 #' @noRd
@@ -2549,8 +2543,11 @@ varcomp.survey.design <- function(
   .vc_warn_zero_mean(unit)
 
   out <- .new_svyplan_varcomp(
-    varb = between_psu$rel,
-    varw = c(varw_1 = between_ssu$rel, varw_2 = element_in_ssu$rel),
+    between_relvar = between_psu$rel,
+    within_relvar = c(
+      within_relvar_1 = between_ssu$rel,
+      within_relvar_2 = element_in_ssu$rel
+    ),
     icc = c(icc_1 = psu_ratios$icc, icc_2 = ssu_ratios$icc),
     var_ratio = c(
       var_ratio_1 = psu_ratios$var_ratio,
@@ -2735,15 +2732,15 @@ varcomp.survey.design <- function(
 
   names(icc_vec) <- paste0("icc_", seq_len(n_b))
   names(vr_vec) <- paste0("var_ratio_", seq_len(n_b))
-  varw_vec <- c(
+  within_vec <- c(
     vapply(B_list[-1L], `[[`, numeric(1L), "rel"),
     E_list[[n_b]]$rel
   )
-  names(varw_vec) <- paste0("varw_", seq_len(n_b))
+  names(within_vec) <- paste0("within_relvar_", seq_len(n_b))
 
   out <- .new_svyplan_varcomp(
-    varb = B_list[[1L]]$rel,
-    varw = varw_vec,
+    between_relvar = B_list[[1L]]$rel,
+    within_relvar = within_vec,
     icc = icc_vec,
     var_ratio = vr_vec,
     unit_relvar = unit$rel,

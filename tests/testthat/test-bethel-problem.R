@@ -57,7 +57,7 @@ test_that("row-specific deff and response rates override scalar defaults", {
   expect_equal(p$A[2, k], 2000^2 * (2000 / 1999) * 0.4 * 0.6 * 1.5 / 0.8)
 })
 
-test_that("builder rejects incomplete and ambiguous public tables", {
+test_that("incomplete and ambiguous public tables are an error in the builder", {
   z <- .bethel_fixture()
   expect_error(
     .build_bethel_problem(z$frame[-1, ], z$measures, z$targets),
@@ -207,7 +207,7 @@ test_that("builder applies costs, allocation bounds, and stable identifiers", {
   expect_setequal(p$constraint_ids, reversed$constraint_ids)
 })
 
-test_that("builder rejects invalid 0/1 flags and undefined constraints", {
+test_that("invalid 0/1 flags and undefined constraints are an error in the builder", {
   z <- .bethel_fixture()
   bad_take <- z$frame
   bad_take$take_all <- c(0, 0, 2, 0)
