@@ -50,10 +50,10 @@ test_that("clustering component reproduces prec_cluster precision exactly", {
       unit_relvar = spec$unit_relvar,
       cv = 0.05
     )
-    deff <- as.double(design_effect(plan, continuous = TRUE))
+    deff <- as.double(design_effect(plan, solution = "continuous"))
     expect_equal(deff, plan$cv^2 * plan$total_n / spec$unit_relvar)
     expect_equal(
-      effective_n(plan, continuous = TRUE),
+      effective_n(plan, solution = "continuous"),
       spec$unit_relvar / plan$cv^2
     )
   }
@@ -317,7 +317,7 @@ test_that("an allocation returns its own variance ratio, not a decomposition", {
     mean = c(50, 60, 55)
   )
   alloc <- n_alloc(frame, n = 600)
-  deff <- design_effect(alloc, continuous = TRUE)
+  deff <- design_effect(alloc, solution = "continuous")
   parts <- attr(deff, "components")
   expect_named(parts, "allocation")
 
@@ -326,7 +326,7 @@ test_that("an allocation returns its own variance ratio, not a decomposition", {
   total <- sum(W * d$sd^2) + sum(W * (d$mean - sum(W * d$mean))^2)
   expect_equal(
     as.double(deff),
-    sum(d$n) * sum(W^2 * d$sd^2 / d$n) / total
+    sum(d$.n) * sum(W^2 * d$sd^2 / d$.n) / total
   )
 })
 
@@ -394,15 +394,15 @@ test_that("a clustered allocation contributes its stratum cluster factors", {
     cost_2 = c(40, 60)
   )
   alloc <- n_alloc(frame, cv = 0.05)
-  deff <- design_effect(alloc, continuous = TRUE)
+  deff <- design_effect(alloc, solution = "continuous")
   d <- alloc$detail
   # the per-stratum factors enter the ratio stratum by stratum, not averaged
-  factor_h <- 1 + frame$icc_1 * (d$take_2 - 1)
+  factor_h <- 1 + frame$icc_1 * (d$.take_2 - 1)
   W <- d$N / sum(d$N)
   total <- sum(W * d$sd^2) + sum(W * (d$mean - sum(W * d$mean))^2)
   expect_equal(
     as.double(deff),
-    sum(d$n) * sum(W^2 * d$sd^2 * factor_h / d$n) / total
+    sum(d$.n) * sum(W^2 * d$sd^2 * factor_h / d$.n) / total
   )
 })
 
@@ -429,11 +429,11 @@ test_that("a clustered allocation deff is the exact variance ratio when sd agree
     fit <- n_alloc(tweak, n = 2000, alloc = "neyman")
     d <- fit$detail
     W <- d$N / sum(d$N)
-    D_h <- tweak$var_ratio_1 * (1 + tweak$icc_1 * (d$take_2 - 1))
+    D_h <- tweak$var_ratio_1 * (1 + tweak$icc_1 * (d$.take_2 - 1))
     S2 <- sum(W * d$sd^2) + sum(W * (d$mean - sum(W * d$mean))^2)
-    exact <- sum(d$n) * sum(W^2 * d$sd^2 * D_h / d$n) / S2
+    exact <- sum(d$.n) * sum(W^2 * d$sd^2 * D_h / d$.n) / S2
     expect_equal(
-      as.double(design_effect(fit, continuous = TRUE)),
+      as.double(design_effect(fit, solution = "continuous")),
       exact,
       tolerance = 1e-8
     )
@@ -770,7 +770,7 @@ test_that("effective_n() of a cluster result equals 1 / cv^2", {
     resp_rate = 0.5,
     stage_n = c(NA, 20)
   )
-  expect_equal(effective_n(z, continuous = TRUE), 1 / z$cv^2)
+  expect_equal(effective_n(z, solution = "continuous"), 1 / z$cv^2)
   e <- n_cluster(
     stage_cost = c(500, 50),
     icc = 0.05,
@@ -780,7 +780,7 @@ test_that("effective_n() of a cluster result equals 1 / cv^2", {
     eligible_per_unit = 2.3,
     stage_n = c(NA, 20)
   )
-  expect_equal(effective_n(e, continuous = TRUE), 1 / e$cv^2)
+  expect_equal(effective_n(e, solution = "continuous"), 1 / e$cv^2)
 })
 
 test_that("a three-stage result reads the SSU and ultimate responding takes", {
@@ -813,28 +813,28 @@ test_that("an allocation's design effect reads a frame deff like the argument", 
   from_arg <- n_alloc(frame, n = 200, deff = c(2, 3))
   expect_equal(from_frame$cv, from_arg$cv)
   expect_equal(
-    as.double(design_effect(from_frame, continuous = TRUE)),
-    as.double(design_effect(from_arg, continuous = TRUE))
+    as.double(design_effect(from_frame, solution = "continuous")),
+    as.double(design_effect(from_arg, solution = "continuous"))
   )
   expect_equal(
-    as.double(design_effect(from_frame, continuous = TRUE)),
+    as.double(design_effect(from_frame, solution = "continuous")),
     1.988455,
     tolerance = 1e-6
   )
   expect_equal(
-    effective_n(from_frame, continuous = TRUE),
-    effective_n(from_arg, continuous = TRUE)
+    effective_n(from_frame, solution = "continuous"),
+    effective_n(from_arg, solution = "continuous")
   )
 
   cluster <- transform(frame, take_2 = 10, icc_1 = c(0.03, 0.06))
   from_frame <- n_alloc(transform(cluster, deff = c(1.2, 1.5)), n = 1000)
   from_arg <- n_alloc(cluster, n = 1000, deff = c(1.2, 1.5))
   expect_equal(
-    as.double(design_effect(from_frame, continuous = TRUE)),
-    as.double(design_effect(from_arg, continuous = TRUE))
+    as.double(design_effect(from_frame, solution = "continuous")),
+    as.double(design_effect(from_arg, solution = "continuous"))
   )
   expect_gt(
-    as.double(design_effect(from_frame, continuous = TRUE)),
+    as.double(design_effect(from_frame, solution = "continuous")),
     as.double(design_effect(n_alloc(cluster, n = 1000)))
   )
 })
@@ -921,11 +921,11 @@ test_that("a free-take allocation reports the design effect of its field design"
   for (frame in list(fr, fr3)) {
     for (al in c("optimal", "neyman", "proportional")) {
       fit <- suppressWarnings(n_alloc(frame, cv = 0.03, alloc = al))
-      d <- fit$detail
-      takes <- d[grep("^take_[0-9]_int$", names(d))]
-      names(takes) <- sub("_int$", "", names(takes))
-      field <- do.call(prec_alloc, c(list(fit, n = d$n_int), takes))
-      expect_equal(field$se, fit$operational$se, tolerance = 1e-12)
+      d <- fit$integer$detail
+      takes <- d[grep("^\\.take_[0-9]$", names(d))]
+      names(takes) <- sub("^\\.", "", names(takes))
+      field <- do.call(prec_alloc, c(list(fit, n = d$.n), takes))
+      expect_equal(field$se, fit$integer$se, tolerance = 1e-12)
       expect_equal(
         as.double(design_effect(fit)),
         as.double(design_effect(field)),
@@ -952,16 +952,16 @@ test_that("a free-take allocation reports the design effect of its field design"
 
 ## A size-only allocation read continuously
 
-## continuous = TRUE was ignored on an allocation from stratum sizes
+## The continuous solution was ignored on an allocation from stratum sizes
 ## alone, which kept its whole counts (17, 34, 50 of 101) and returned
 ## 1.000098. Under proportional allocation the continuous takes give every
 ## unit the same weight, so Kish's loss is exactly 1.
 test_that("a size-only allocation reads its continuous takes when asked", {
   fr <- data.frame(stratum = c("A", "B", "C"), N = c(1000, 2000, 3000))
   a <- n_alloc(fr, n = 101, alloc = "proportional")
-  expect_equal(as.numeric(design_effect(a, continuous = TRUE)), 1)
+  expect_equal(as.numeric(design_effect(a, solution = "continuous")), 1)
   W <- fr$N / sum(fr$N)
-  n_int <- a$detail$n_int
+  n_int <- a$integer$detail$.n
   expect_equal(as.numeric(design_effect(a)), sum(n_int) * sum(W^2 / n_int))
   expect_gt(as.numeric(design_effect(a)), 1 + 1e-5)
 })

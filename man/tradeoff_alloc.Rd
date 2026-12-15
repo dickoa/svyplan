@@ -9,7 +9,7 @@ tradeoff_alloc(
   improve,
   allow,
   cv_mult = 0.99,
-  baseline = c("field", "continuous"),
+  baseline = "integer",
   control = NULL
 )
 }
@@ -21,8 +21,8 @@ tradeoff_alloc(
 \item{cv_mult}{Positive multipliers of the baseline CV of \code{improve}, each
 at most 1. One row per value.}
 
-\item{baseline}{\code{"field"} (default) compares with the whole design of
-\code{object}, \code{"continuous"} with its continuous design.}
+\item{baseline}{\code{"integer"} (default) compares with the integer solution
+of \code{object}, \code{"continuous"} with its continuous solution.}
 
 \item{control}{Search settings as in \code{\link[=n_alloc_joint]{n_alloc_joint()}}. The default is
 the setting of the fit.}
@@ -30,13 +30,13 @@ the setting of the fit.}
 \value{
 A data frame, one row per \code{cv_mult}, with \code{requested_cv} for
 \code{improve}, \code{baseline_allow_cv} and \code{estimated_allow_cv}, for the
-continuous design \code{continuous_improve_cv}, \code{continuous_allow_cv},
-\code{continuous_cost} and \code{continuous_status}, for the whole design
-\code{field_improve_cv}, \code{field_allow_cv}, \code{field_cost}, \code{field_status} and
-\code{field_allow_lower_bound}, a CV below which no whole design within the
+continuous solution \code{continuous_improve_cv}, \code{continuous_allow_cv},
+\code{continuous_cost} and \code{continuous_status}, for the integer solution
+\code{integer_improve_cv}, \code{integer_allow_cv}, \code{integer_cost},
+\code{integer_status} and \code{integer_allow_lower_bound}, a CV below which no whole design within the
 budget goes, and the list columns \code{components} (the baseline, cap,
-continuous and field CV of each component) and \code{n_continuous} and
-\code{n_field} (the allocations, \code{NULL} when none). A status is \code{"optimal"}, \code{"feasible"},
+continuous and integer CV of each component) and \code{n_continuous} and
+\code{n_integer} (the allocations, \code{NULL} when none). A status is \code{"optimal"}, \code{"feasible"},
 \code{"limit"} or \code{"gap"} as in \code{\link[=n_alloc_joint]{n_alloc_joint()}}, \code{"infeasible"} when no
 design meets the caps within the budget, or \code{"unknown"} when the solver
 cannot determine either.
@@ -54,7 +54,7 @@ at its baseline, and the relative variance of \code{allow} as the objective.
 The targets, stratum bounds, sample floors and budget of the fit all
 apply. A component whose baseline CV is 0, a census, keeps its strata at
 their upper counts. The refit is a budget fit under the sum rule, so its
-continuous and whole designs, statuses and search bound have the meaning
+continuous and integer solutions, statuses and search bound have the meaning
 they have in \code{\link[=n_alloc_joint]{n_alloc_joint()}}.
 
 With \code{baseline = "continuous"} and slopes that the fit reports as
@@ -86,8 +86,8 @@ fit <- n_alloc_joint(frame, measures, objective = c("income", "coverage"),
                      budget = 900)
 tradeoff_alloc(fit, improve = "income@.overall",
                allow = "coverage@.overall", cv_mult = c(0.98, 0.95))[
-  c("cv_mult", "requested_cv", "field_improve_cv", "field_allow_cv",
-    "field_cost", "field_status")]
+  c("cv_mult", "requested_cv", "integer_improve_cv", "integer_allow_cv",
+    "integer_cost", "integer_status")]
 }
 \seealso{
 \code{\link[=n_alloc_joint]{n_alloc_joint()}}, \code{\link[=prec_alloc_joint]{prec_alloc_joint()}}

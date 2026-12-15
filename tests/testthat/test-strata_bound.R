@@ -974,7 +974,7 @@ test_that("n_alloc() at a floor of two finds the same whole allocation", {
         min_n_stratum = 2
       )
       expect_identical(
-        as.integer(fit$detail$n_int),
+        as.integer(fit$integer$detail$.n),
         st$n,
         label = paste("seed", seed, alloc)
       )
@@ -1363,7 +1363,7 @@ test_that("optimal boundaries with unequal unit costs minimize the cost", {
     r <- tryCatch(n_alloc(fr, cv = cv, alloc = "optimal"), error = function(e) {
       NULL
     })
-    if (is.null(r)) Inf else sum(r$detail$n * uc)
+    if (is.null(r)) Inf else sum(r$detail$.n * uc)
   }
   uc <- c(1, 4, 16)
   for (seed in 1:2) {
@@ -1527,8 +1527,8 @@ test_that("strata_bound() reads the eligible population as n_alloc() does", {
     )
     expect_equal(sb$cv, sqrt(v) / mean(x), tolerance = 1e-10)
     na <- do.call(n_alloc, c(list(st, cv = 0.05), a))
-    expect_identical(as.integer(na$detail$n_int), as.integer(st$n))
-    expect_equal(na$operational$cv, sb$cv, tolerance = 1e-10)
+    expect_identical(as.integer(na$integer$detail$.n), as.integer(st$n))
+    expect_equal(na$integer$cv, sb$cv, tolerance = 1e-10)
   }
 })
 

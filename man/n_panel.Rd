@@ -142,6 +142,11 @@ count of a cohort, on which its retention depends. It shows the
 composition behind the precision of each period. Both are continuous,
 as \code{waves} is.}
 \item{\code{target}}{The embedded object, unchanged.}
+\item{\code{integer}}{The plan at the whole recruitment, without
+assurance, under the names above (\code{n_issued} or \code{n_entrants},
+\code{n_in_sample}, \code{n_held}, \code{n_resp}, \code{se}, \code{moe}, \code{cv}, \code{rmoe},
+\code{waves}, \code{periods}, \code{period_visits}). Absent when the whole
+recruitment exceeds a finite population.}
 }
 }
 \description{

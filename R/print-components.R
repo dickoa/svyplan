@@ -534,103 +534,88 @@ print.svyplan_twophase <- function(x, ...) {
 
 #' The design as it would be fielded
 #'
-#' Every count printed here is a whole unit off `$operational`, so one block
-#' never mixes the continuous and fielded designs.
+#' Every count printed here is a whole unit of `$integer`, so one block
+#' never mixes the two solutions.
 #' @keywords internal
 #' @noRd
 .twophase_shown <- function(x) {
-  o <- x$operational
+  o <- x$integer
   if (is.null(o)) {
     return(list(
       n = round(x$n),
-      n_int = round(x$detail$n_issued),
+      n_int = round(x$detail$.n_issued),
       cost = x$cost,
       cv = x$cv
     ))
   }
-  list(n = o$n, n_int = o$n_int, cost = o$cost, cv = o$cv)
+  list(n = o$n, n_int = o$detail$.n_issued, cost = o$cost, cv = o$cv)
 }
 
-#' The stratum table at two widths
-#'
-#' `brief` is what `print()` shows. The continuous `n_issued` is dropped
-#' there: it and `n_int` differ by less than a unit, so side by side they
-#' read as two answers to one question.
+#' The stratum table of `summary()`, both solutions side by side
 #' @keywords internal
 #' @noRd
-.fmt_twophase_detail <- function(x, brief = FALSE) {
+.twophase_summary_detail <- function(x) {
   d <- x$detail
   shown <- .twophase_shown(x)
   out <- data.frame(
     stratum = d$stratum,
-    share = formatC(d$share, format = "f", digits = 3),
-    sd = formatC(d$sd, format = "f", digits = 2),
-    unit_cost = formatC(d$unit_cost, format = "f", digits = 2),
+    share = d$share,
+    sd = d$sd,
+    unit_cost = d$unit_cost,
     stringsAsFactors = FALSE
   )
   if (!isTRUE(all.equal(d$deff, rep(1, nrow(d))))) {
-    out$deff <- formatC(d$deff, format = "f", digits = 2)
+    out$deff <- d$deff
   }
   show_resp <- !isTRUE(all.equal(d$resp_rate, rep(1, nrow(d))))
   if (show_resp) {
-    out$resp <- formatC(d$resp_rate, format = "f", digits = 2)
+    out$resp_rate <- d$resp_rate
   }
-  # The print reads the field design, so nu is the whole take over the whole
-  # pool. summary() keeps the continuous fraction.
-  nu <- if (brief) {
-    r1 <- (x$params$resp_rate %||% 1) *
-      (x$params[["eligibility_rate"]] %||% 1)
-    pool <- if (is.null(d[["n_classified"]])) {
-      .twophase_pool(shown$n[["n_phase1"]], r1 * d$share)
-    } else {
-      r1 <- sum(d[["n_classified"]]) / shown$n[["n_phase1"]]
-      d[["n_classified"]]
-    }
-    ifelse(pool > 0, r1 * shown$n_int / pool, 0)
-  } else {
-    d$nu
-  }
-  out$nu <- formatC(nu, format = "f", digits = 4)
-  if (!brief) {
-    out$n_issued <- format(round(d$n_issued))
-  }
-  out$n_int <- format(shown$n_int)
+  infeasible <- identical(x$continuous_status, "infeasible")
+  out$nu_continuous <- if (infeasible) NA_real_ else d$.nu
+  out$nu_integer <- .twophase_integer_nu(x)
+  out$n_continuous <- if (infeasible) NA_real_ else d$.n_issued
+  out$n_integer <- shown$n_int
   if (!is.null(d[["n_classified"]])) {
-    out$n_classified <- format(d[["n_classified"]])
+    out$n_classified <- d[["n_classified"]]
   }
   for (bound in c(".lower", ".upper")) {
-    if (any(!is.na(d[[bound]]))) {
-      out[[bound]] <- ifelse(is.na(d[[bound]]), "", format(d[[bound]]))
+    if (any(!is.na(d[[bound]] %||% NA))) {
+      out[[substring(bound, 2L)]] <- d[[bound]]
     }
   }
   if (show_resp) {
-    out$n_resp <- format(round(shown$n_int * d$resp_rate))
+    out$n_resp_integer <- shown$n_int * d$resp_rate
   }
   if (any(d$take_all)) {
-    out$take_all <- ifelse(d$take_all, "*", "")
+    out$take_all <- d$take_all
   }
   out
 }
 
 #' Analyze a two-phase allocation
 #'
-#' `print()` on a [n_twophase()] result gives the design as it would be
-#' fielded, with the two phase sizes in whole units, their precision and
+#' `print()` on a [n_twophase()] result gives the integer solution, with
+#' the two phase sizes in whole units, their precision and
 #' cost, the per-stratum subsampling fractions, and the recommended design
-#' of the two. Its `nu` is the fielded fraction, the `n_int` of each stratum
-#' over the whole pool classified at phase 1, times
-#' `resp_rate * eligibility_rate`, so a stratum whose whole pool is taken
-#' has that product. `summary()` gives the alternatives the result is
-#' compared with, the continuous optimum with the fielded one, the full
+#' of the two. Its `nu` is the fraction of the integer solution, the whole
+#' issue of each stratum over its expected issued phase-1 units, as in
+#' `integer$detail$.nu`. A stratum whose whole pool is taken has a
+#' fraction just below `resp_rate * eligibility_rate`, because its pool is
+#' a whole number of units. `summary()` gives the alternatives the result is
+#' compared with, the continuous solution with the integer one, the full
 #' stratum table with the continuous `nu` and issue, the single-phase
-#' comparator in whole units and at its continuous optimum, whether it
+#' comparator in whole units and at its continuous solution, whether it
 #' reaches the target, and the planning assumptions.
 #'
 #' @param object A `svyplan_twophase` object.
 #' @param x A `summary.svyplan_twophase` object.
 #' @param ... An unused argument is an error.
 #' @return `summary()` returns an object of class
-#'   `summary.svyplan_twophase`. Its `print()` method returns it invisibly.
+#'   `summary.svyplan_twophase`, whose `detail` is the numeric stratum
+#'   table with the fractions and issues of both solutions
+#'   (`nu_continuous`, `nu_integer`, `n_continuous`, `n_integer`). Its
+#'   `print()` method returns it invisibly.
 #' @seealso [n_twophase()] for the design, and [print.svyplan] for the
 #'   printed block.
 #'
@@ -658,8 +643,8 @@ summary.svyplan_twophase <- function(object, ...) {
     list(
       plan = object,
       n = object$n,
-      operational = object$operational %||% .twophase_shown(object),
-      detail = .fmt_twophase_detail(object, brief = FALSE),
+      integer = object$integer %||% .twophase_shown(object),
+      detail = .twophase_summary_detail(object),
       single_phase = object$single_phase,
       params = object$params
     ),

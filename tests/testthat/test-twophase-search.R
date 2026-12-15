@@ -18,9 +18,9 @@ test_that("a budget design is optimal over every phase-1 size", {
   paid <- pmin(floor(n1 * 0.9999 + 1e-10), 91000 - n1)
   pinned <- floor(n1 * 0.0001 + 1e-10)
   v <- 1 / paid + 1e-4 / pinned
-  expect_identical(fit$operational$status, "optimal")
-  expect_equal(fit$operational$n[["n_phase1"]], n1[which.min(v)])
-  expect_equal(fit$operational$cv^2, min(v), tolerance = 1e-10)
+  expect_identical(fit$integer$status, "optimal")
+  expect_equal(fit$integer$n[["n_phase1"]], n1[which.min(v)])
+  expect_equal(fit$integer$cv^2, min(v), tolerance = 1e-10)
 })
 
 ## S2. Whole designs against enumeration over every phase-1 size and every
@@ -99,12 +99,12 @@ test_that("budget designs reach the enumerated least variance", {
       error = function(e) NULL
     )
     if (is.null(fit) || !is.finite(best)) {
-      if (!is.null(fit) && is.finite(fit$operational$cv) || is.finite(best)) {
+      if (!is.null(fit) && is.finite(fit$integer$cv) || is.finite(best)) {
         wrong <- c(wrong, i)
       }
       next
     }
-    o <- fit$operational
+    o <- fit$integer
     v <- (o$cv * sum(W * m))^2
     if (o$cost > B + 1e-8 || abs(v / best - 1) > 1e-9) {
       wrong <- c(wrong, i)
@@ -134,7 +134,7 @@ test_that("cv designs reach the enumerated least cost", {
       unit_cost = cost
     )
     fit <- suppressWarnings(n_twophase(fr, phase1_cost = c1, cv = cv))
-    o <- fit$operational
+    o <- fit$integer
     best <- enum_cv(W, S, m, cost, c1, cv)
     if (o$cv > cv * (1 + 1e-9) || abs(o$cost / best - 1) > 1e-9) {
       wrong <- c(wrong, i)
@@ -171,7 +171,12 @@ test_that("a fixed phase 1 spends the budget left after the pinned pool", {
       n_twophase(fr, phase1_cost = c1, n_phase1 = n1, budget = B)
     )
     y <- min(pool[2], floor((B - c1 * n1 - cost * pool[1]) / cost + 1e-9))
-    if (!identical(as.numeric(fit$detail$n_int), as.numeric(c(pool[1], y)))) {
+    if (
+      !identical(
+        as.numeric(fit$integer$detail$.n_issued),
+        as.numeric(c(pool[1], y))
+      )
+    ) {
       wrong <- c(wrong, i)
     }
   }
@@ -213,7 +218,7 @@ test_that("a priced take-all stratum keeps the enumerated least variance", {
       error = function(e) NULL
     )
     if (!any(ok)) {
-      if (!is.null(fit) && is.finite(fit$operational$cv)) {
+      if (!is.null(fit) && is.finite(fit$integer$cv)) {
         wrong <- c(wrong, i)
       }
       next
@@ -221,7 +226,7 @@ test_that("a priced take-all stratum keeps the enumerated least variance", {
     best <- min(
       A / n1[ok] + (W[1] * S[1])^2 / pool[ok, 1] + (W[2] * S[2])^2 / y[ok]
     )
-    v <- (fit$operational$cv * mu)^2
+    v <- (fit$integer$cv * mu)^2
     if (is.null(fit) || abs(v / best - 1) > 1e-9) {
       wrong <- c(wrong, i)
     }
@@ -241,7 +246,7 @@ test_that("a share times phase 1 that rounds below a whole count keeps it", {
     take_all = c(TRUE, FALSE)
   )
   fit <- n_twophase(fr, phase1_cost = 1, n_phase1 = 100, budget = 150)
-  expect_identical(fit$detail$n_int[1], 29)
+  expect_identical(fit$integer$detail$.n_issued[1], 29)
 })
 
 ## S6. The search from no incumbent, so that only its interval bounds can
@@ -355,16 +360,16 @@ test_that("the last phase-1 size a budget pays for exactly is searched", {
       budget = grid$B10[i] / 10
     ))
     label <- paste(grid$c10[i], grid$B10[i], paste(cost10, collapse = "-"))
-    expect_identical(fit$operational$status, "optimal", info = label)
+    expect_identical(fit$integer$status, "optimal", info = label)
     expect_equal(
-      (fit$operational$cv * mu)^2,
+      (fit$integer$cv * mu)^2,
       oracle$v,
       tolerance = 1e-10,
       info = label
     )
     checked <- checked + 1L
     at_budget <- at_budget +
-      isTRUE(all.equal(fit$operational$cost, grid$B10[i] / 10))
+      isTRUE(all.equal(fit$integer$cost, grid$B10[i] / 10))
   }
   expect_identical(checked, 20L)
   expect_gte(at_budget, 1L)
@@ -406,8 +411,8 @@ test_that("a whole design does not depend on the unit of cost", {
         budget = if (s < 1) x$budget / 1000 else x$budget * s,
         N = x$N
       ))
-      expect_identical(fit$operational$status, "optimal")
-      unname(c(fit$operational$n[["n_phase1"]], fit$operational$n_int))
+      expect_identical(fit$integer$status, "optimal")
+      unname(c(fit$integer$n[["n_phase1"]], fit$integer$detail$.n_issued))
     })
     expect_equal(design[[1]], design[[2]])
     expect_equal(design[[3]], design[[2]])
@@ -438,9 +443,9 @@ test_that("a fixed phase 1 whose whole take-all pool fits the budget is planned"
     resp_rate = 0.72
   )
   expect_identical(fit$continuous_status, "infeasible")
-  expect_identical(fit$operational$status, "optimal")
-  expect_equal(unname(fit$operational$n_int), c(1, 7))
-  expect_equal(fit$operational$cost, 60)
+  expect_identical(fit$integer$status, "optimal")
+  expect_equal(unname(fit$integer$detail$.n_issued), c(1, 7))
+  expect_equal(fit$integer$cost, 60)
   expect_error(
     n_twophase(
       f,
@@ -468,7 +473,7 @@ test_that("a free stratum without variance gives a plan at every budget", {
     oracle <- enum_tenths(w10, S, m, c(0, 10, 30), 20, 10 * B)
     fit <- suppressWarnings(n_twophase(f, phase1_cost = 2, budget = B))
     expect_equal(
-      (fit$operational$cv * mu)^2,
+      (fit$integer$cv * mu)^2,
       oracle$v,
       tolerance = 1e-10,
       info = paste("budget", B)
@@ -491,7 +496,7 @@ test_that("a floored design does not depend on the unit of cost", {
       resp_rate = 0.8,
       min_n_stratum = 2
     )
-    unname(c(fit$operational$n[["n_phase1"]], fit$operational$n_int))
+    unname(c(fit$integer$n[["n_phase1"]], fit$integer$detail$.n_issued))
   })
   expect_equal(design[[1]], design[[2]])
   expect_equal(design[[3]], design[[2]])
@@ -577,7 +582,7 @@ test_that("a two-phase precision prints the classified units as its net phase 1"
     unit_cost = c(2, 3, 4)
   )
   net_line <- function(fit, ...) {
-    p <- prec_twophase(fit, n = fit$operational$n_int, ...)
+    p <- prec_twophase(fit, n = fit$integer$detail$.n_issued, ...)
     grep("respondents +", capture.output(print(p)), value = TRUE)
   }
   both <- n_twophase(
@@ -588,7 +593,7 @@ test_that("a two-phase precision prints the classified units as its net phase 1"
     resp_rate = 0.8,
     eligibility_rate = 0.5
   )
-  n1 <- both$operational$n[["n_phase1"]]
+  n1 <- both$integer$n[["n_phase1"]]
   expect_match(
     net_line(both, n_phase1 = n1),
     sprintf("  %.1f in phase 1, ", n1 * 0.8 * 0.5),
@@ -601,7 +606,7 @@ test_that("a two-phase precision prints the classified units as its net phase 1"
     N = 2000,
     eligibility_rate = 0.5
   )
-  n1 <- eligible$operational$n[["n_phase1"]]
+  n1 <- eligible$integer$n[["n_phase1"]]
   expect_match(
     net_line(eligible, n_phase1 = n1),
     sprintf("  %.1f in phase 1, ", n1 * 0.5),

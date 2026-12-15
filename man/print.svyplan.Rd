@@ -106,7 +106,8 @@
   optional = FALSE,
   stringsAsFactors = FALSE,
   validRN = TRUE,
-  ...
+  ...,
+  solution = "integer"
 )
 
 \method{as.integer}{svyplan_cluster}(x, ...)
@@ -119,7 +120,8 @@
   optional = FALSE,
   stringsAsFactors = FALSE,
   validRN = TRUE,
-  ...
+  ...,
+  solution = "integer"
 )
 
 \method{as.integer}{svyplan_twophase}(x, ...)
@@ -132,7 +134,8 @@
   optional = FALSE,
   stringsAsFactors = FALSE,
   validRN = TRUE,
-  ...
+  ...,
+  solution = "integer"
 )
 
 \method{as.data.frame}{svyplan_prec}(
@@ -159,7 +162,8 @@
   optional = FALSE,
   stringsAsFactors = FALSE,
   validRN = TRUE,
-  ...
+  ...,
+  solution = "integer"
 )
 
 \method{as.integer}{svyplan_power}(x, ...)
@@ -172,7 +176,8 @@
   optional = FALSE,
   stringsAsFactors = FALSE,
   validRN = TRUE,
-  ...
+  ...,
+  solution = "integer"
 )
 
 \method{summary}{svyplan}(object, ...)
@@ -204,6 +209,12 @@ is converted through \code{\link[=data.frame]{data.frame()}}.}
 \item{validRN}{Logical. Accepted for compatibility with \code{\link[=data.frame]{data.frame()}} in
 R 4.7.0 and later. Svyplan results already have valid row names.}
 
+\item{solution}{For \code{as.data.frame()}, the solution of the fit the
+table describes, \code{"integer"} (default), the design in whole units,
+\code{"continuous"}, the sizes before the whole-unit requirement, or both,
+stacked. For a size, allocation, cluster or two-phase result, and a
+\code{svyplan_power} result that solved for \code{n}.}
+
 \item{object}{A svyplan object, for \code{summary()}.}
 }
 \value{
@@ -224,58 +235,61 @@ other packages.
 \subsection{Print and coercion}{
 
 Constrained designs (\code{n_cluster()}, \code{n_alloc()}) have two
-representations: the continuous design in the top-level
-fields (\code{n}, \code{cv}, \code{cost}, ...) and the whole-unit field design in
-\verb{$operational}, whose cost and precision are recomputed from the
-integer design. \code{print()} shows the field design. For \code{n_cluster()} the
-continuous optimum is read in \code{summary()} (see \link{summary.svyplan_n}). For
-\code{n_alloc()}, the print also shows the continuous design of the
+representations: the continuous solution in the top-level
+fields (\code{n}, \code{cv}, \code{cost}, ...) and the integer solution in
+\verb{$integer}, whose cost and precision are recomputed from the
+whole sizes. \code{print()} shows the integer solution. For \code{n_cluster()} the
+continuous solution is read in \code{summary()} (see \link{summary.svyplan_n}). For
+\code{n_alloc()}, the print also shows the continuous solution of the
 allocation rule, which a two-stage frame with a finite population
 correction can improve on, as \code{\link[=n_alloc]{n_alloc()}} describes.
 
-\code{as.integer(x)} returns the operational design in the same shape as
+\code{as.integer(x)} returns the integer solution in the same shape as
 \code{x$n}: the named integer stage vector for \code{svyplan_cluster} objects,
-the operational total for allocation results, the sum of the ceiled
+the integer total for allocation results, the sum of the ceiled
 quotas for \code{n_multi()} with separate domain quotas, and the ceiled scalar
 otherwise. A count past R's integer range has no integer form, and
 \code{as.integer(x)} then stops with an error of class \code{svyplan_error_count_range}.
-\code{x$operational$n} keeps such a field count as a double. In the sizing
+The stored integer solution keeps such a count as a double. In the sizing
 functions, a solved size above \code{2^53}, where whole counts are no longer
 exact, is an error of the same class. \code{as.double(x)} returns the
 continuous counterpart of the same shape. For \code{svyplan_strata}, both coercions return the total sample
 size. Boundary cutpoints remain available in \verb{$boundaries}. For a
 two-phase design, both return the named pair \code{n_phase1}, \code{n_phase2},
-the field design from \code{as.integer()} and the continuous optimum from
-\code{as.double()}.
+the integer solution from \code{as.integer()} and the continuous solution
+from \code{as.double()}, which stops with an error of class
+\code{svyplan_error_no_solution} when that solution is infeasible under the
+stratum bounds.
 
 \code{as.data.frame()} returns the tabular form of a result, the stable form
 for other packages. For \code{svyplan_alloc}
-(\code{\link[=n_alloc]{n_alloc()}} results): the stratum allocation table (\verb{$detail}). For
+(\code{\link[=n_alloc]{n_alloc()}} results): the stratum table of the solution. For
 \code{svyplan_n}: the per-domain table (\verb{$domains}, falling back
 to \verb{$detail}) for \code{n_multi()} results, and a one-row summary
-(\code{n}, \code{n_int}, \code{se}, \code{moe}, \code{cv}, \code{rmoe}) otherwise, with an \code{occasion}
-column and one row per occasion for a two-occasion \code{n_change()}. For
-\code{svyplan_cluster}:
-the per-domain table when domains are present, otherwise a stage
-table with columns \code{stage}, \code{n}, and \code{n_int}, where \code{n} is the continuous
-optimum and \code{n_int} is the constraint-preserving operational design.
+(\code{n}, \code{se}, \code{moe}, \code{cv}, \code{rmoe}) otherwise, with an \code{occasion}
+column and one row per occasion for a two-occasion \code{n_change()}. The
+allocation, \code{svyplan_n}, \code{svyplan_cluster} and \code{svyplan_twophase}
+(stratum table) tables give one solution per block of rows, named in
+\code{.solution}. For \code{svyplan_cluster}: the
+per-domain table when domains are present, otherwise a stage table with
+columns \code{stage} and \code{n}.
 For \code{svyplan_prec}, multi-indicator and allocation results with a
 \verb{$detail} return it. Single-indicator results return their sample size and
 precision measures in one row. For \code{svyplan_varcomp}, stratified results
 return \verb{$strata}, while unstratified results return one row containing the
 two- or three-stage components. For \code{svyplan_power}, one row contains the
-two group sizes, their integer counterparts, power, effect, type, and the
-quantity that was solved for.
+two group sizes, power, effect, type, and the quantity that was solved
+for, with \code{.solution} when the sizes were solved.
 
 A planning profile from \code{\link[=svyplan]{svyplan()}} prints its defaults, and
 \code{format()} gives their count on one line. With the
 survey package loaded, \code{survey::SE()} and \code{survey::cv()} return the
-standard error and coefficient of variation stored in a result, and \code{NA}
-when it has none.
+standard error and coefficient of variation of a result, at the
+integer solution of a fit, and \code{NA} when it has none.
 }
 }
 \examples{
-# print starts with the operational (whole-unit) design
+# print starts with the integer solution
 n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05,
           unit_relvar = (1 - 0.3) / 0.3)
 

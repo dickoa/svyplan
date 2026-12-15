@@ -57,8 +57,7 @@
 #'   \describe{
 #'     \item{`n`}{The sample size of the binding indicator.}
 #'     \item{`detail`}{One row per indicator, with `name`, its requirement
-#'       `.n`, `.cv_target`, `.cv_achieved` at `n`, `.cv_field` at
-#'       `ceiling(n)`, `.binding`, `.constraint` (the constraint that sets
+#'       `.n`, `.cv_target`, `.cv` at `n`, `.binding`, `.constraint` (the constraint that sets
 #'       the requirement, `"precision"`, `"min_cases"` or
 #'       `"min_respondents"`), and the target as stated, `.target_scale`
 #'       (`"moe"`, `"rmoe"` or `"cv"`) and `.target`. A row with only a
@@ -67,6 +66,8 @@
 #'       the largest requirement.}
 #'     \item{`binding_cause`}{The `.constraint` value of the binding row.}
 #'     \item{`indicators`}{The input data frame.}
+#'     \item{`integer`}{The integer solution, `n` rounded up and `detail`
+#'       with `.cv` at that size.}
 #'   }
 #'
 #'   With domains, these fields change or are added:
@@ -89,6 +90,9 @@
 #'       [summary()] reports the precision of each row at the fielded size.}
 #'     \item{`binding_cause`}{As without domains, or `"min_n_domain"` when
 #'       that floor sets the size of the binding domain.}
+#'     \item{`integer`}{The integer solution. Its `n` is the sum of the
+#'       whole domain sizes in `domains` under `"separate"`, and `n` rounded
+#'       up under `"natural"`.}
 #'   }
 #'
 #' @details
@@ -384,6 +388,7 @@ n_multi.default <- function(
   if (!is.null(.plan)) {
     return(do.call(n_multi.default, c(.plan, list(...))))
   }
+  indicators <- .check_table_columns(indicators, "'indicators'")
   .check_multi_split_args(list(...), "n_cluster(<table>, ...)")
   .check_unused_dots(...)
   .refuse_unnumbered_stage_columns(indicators, "indicators")
@@ -523,6 +528,10 @@ n_multi.default <- function(
   }
   res$detail$.target_scale <- provenance$scale[ord]
   res$detail$.target <- provenance$value[ord]
+  if (!is.null(res$integer$detail)) {
+    res$integer$detail$.target_scale <- provenance$scale[ord]
+    res$integer$detail$.target <- provenance$value[ord]
+  }
   res
 }
 
@@ -1136,8 +1145,8 @@ n_multi.default <- function(
   n_vec <- simple$n
   cv_target_vec <- simple$cv_target
 
-  # `.cv_target` keeps its precision meaning. `.cv_achieved` is read at the
-  # size that wins.
+  # `.cv_target` keeps its precision meaning. `.cv` is read at the size
+  # that wins.
   constraint <- rep("precision", nrow(indicators))
   floor_n <- .multi_min_cases_n(indicators)
   if (!is.null(floor_n)) {
@@ -1218,20 +1227,19 @@ n_multi.default <- function(
     )
   }
 
-  cv_achieved <- cv_at(n_max)
   detail <- data.frame(
     name = labels,
     .n = n_vec,
     .cv_target = cv_target_vec,
-    .cv_achieved = cv_achieved,
-    .cv_field = if (.whole_count(n_max) == n_max) {
-      cv_achieved
-    } else {
-      .muffle_refit_warnings(cv_at(.whole_count(n_max)))
-    },
+    .cv = cv_at(n_max),
     .binding = seq_len(nrow(indicators)) == idx,
     .constraint = constraint
   )
+  whole <- .whole_count(n_max)
+  int_detail <- detail
+  if (whole != n_max) {
+    int_detail$.cv <- .muffle_refit_warnings(cv_at(whole))
+  }
 
   res <- .new_svyplan_multi(
     n = n_max,
@@ -1245,6 +1253,7 @@ n_multi.default <- function(
     binding = binding_name
   )
   res$binding_cause <- constraint[idx]
+  res$integer <- list(n = whole, detail = int_detail)
   res
 }
 
@@ -1520,6 +1529,11 @@ n_multi.default <- function(
   res$n_domain_max <- n_domain_max
   if (!is.null(min_n_domain)) {
     res$params$min_n_domain <- min_n_domain
+  }
+  res$integer <- list(n = .multi_integer_n(res))
+  if (!identical(domain_sampling, "natural")) {
+    res$integer$domains <- domains
+    res$integer$domains$.n <- .whole_count(domains$.n)
   }
   res
 }
@@ -1840,7 +1854,7 @@ n_multi.svyplan_prec <- function(indicators, ...) {
   do.call(n_multi.default, .roundtrip_args(args, dots, n_multi.default))
 }
 
-#' Evaluate a fit's field design again without repeating its notices
+#' Evaluate a fit's integer solution again without repeating its notices
 #'
 #' A census reached by rounding up and a single PSU were reported when the
 #' fit was made, so a summary or a refit does not raise them again.

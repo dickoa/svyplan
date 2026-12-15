@@ -6,17 +6,17 @@
 
 test_that("as.data.frame() and as.integer() read the same whole sizes", {
   x <- n_change(p = c(0.3, 0.35), moe = 0.05, ratio = 3)
-  expect_identical(as.data.frame(x)$n_int, as.integer(x))
+  expect_identical(as.data.frame(x)$n, as.numeric(as.integer(x)))
   lowered <- x
-  lowered$n_int <- ceiling(x$n) - c(0, 1)
-  expect_identical(as.data.frame(lowered)$n_int, as.integer(lowered))
+  lowered$integer$n <- ceiling(x$n) - c(0, 1)
+  expect_identical(as.data.frame(lowered)$n, as.numeric(as.integer(lowered)))
 
   pw <- power_prop(p1 = 0.3, p2 = 0.4, ratio = 3)
   pw_df <- as.data.frame(pw)
-  expect_identical(c(pw_df$n1_int, pw_df$n2_int), as.integer(pw))
-  pw$n_int <- ceiling(pw$n) - c(0, 1)
+  expect_identical(c(pw_df$n1, pw_df$n2), as.numeric(as.integer(pw)))
+  pw$integer$n <- ceiling(pw$n) - c(0, 1)
   pw_df <- as.data.frame(pw)
-  expect_identical(c(pw_df$n1_int, pw_df$n2_int), as.integer(pw))
+  expect_identical(c(pw_df$n1, pw_df$n2), as.numeric(as.integer(pw)))
 })
 
 ## S2. A two-phase mu is one finite number

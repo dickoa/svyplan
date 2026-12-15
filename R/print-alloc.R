@@ -3,7 +3,7 @@
 #' `summary()` separates a classic [n_alloc()] or [prec_alloc()] result into
 #' the overall result, the per-stratum allocation, achieved precision,
 #' allocation bounds, domains, and assumptions. The design summary evaluates
-#' the whole-unit field allocation. The precision summary evaluates the
+#' the integer solution. The precision summary evaluates the
 #' given allocation exactly. Joint results from [n_alloc_joint()] or
 #' [prec_alloc_joint()] have a diagnostic summary with constraint,
 #' objective, optimization, and bound tables.
@@ -15,7 +15,7 @@
 #'
 #' @return For a classic allocation, `summary()` returns a
 #'   `summary.svyplan_alloc` object with fields `kind`, `question`, `basis`,
-#'   `method`, `mode`, `overall`, `continuous`, `allocation`, `precision`, `bounds`,
+#'   `solution`, `method`, `mode`, `overall`, `continuous`, `allocation`, `precision`, `bounds`,
 #'   `domains`, and `assumptions`. For a joint allocation or assessment it
 #'   returns a `summary.svyplan_alloc_joint` object as described in Details.
 #'   Numeric quantities remain unformatted. Formatting is applied by the summary print
@@ -26,15 +26,17 @@
 #'
 #' @details
 #' For `n_alloc()`, `overall`, `allocation`, `precision`, and `domains`
-#' describe `$detail$n_int` and the operational cluster takes when present.
-#' The mathematical optimum remains in `continuous`. For `prec_alloc()`, the
-#' same fields describe `$detail$n`, the allocation given to the precision
-#' calculation. `continuous` is `NULL`, and `bounds` is `NULL`
-#' unless bounds were given, then one row per stratum with `.within_bounds`.
-#' `basis` is
-#' `"field design"` for a fit and, for an assessment, `"continuous optimum"`,
-#' `"continuous allocation from the original fit"` when other inputs were
-#' changed, `"stored field design"` or `"supplied allocation"`.
+#' describe the integer solution `$integer`, with its whole cluster takes
+#' when present. The continuous solution remains in `continuous`. For
+#' `prec_alloc()`, the same fields describe `$detail$n`, the allocation
+#' given to the precision calculation. `continuous` is `NULL`, and `bounds`
+#' is `NULL` unless bounds were given, then one row per stratum with
+#' `.within_bounds`. `basis` is `"integer solution"` for a fit and, for an
+#' assessment of a fit, the solution it reads (`"integer solution"` or
+#' `"continuous solution"`, named in `solution`), or `"integer allocation
+#' from the original fit"` or `"continuous allocation from the original
+#' fit"` when other inputs were changed. For sizes given in `...` it is
+#' `"supplied allocation"` and `solution` is `NULL`.
 #'
 #' Stratum standard errors, margins of error, and CVs do not add to their
 #' overall counterparts. `variance_share` is the stratum's contribution to
@@ -42,13 +44,14 @@
 #' Domain rows are separate subpopulation assessments, not contributions to
 #' add to the overall row.
 #'
-#' A joint allocation summary has fields `kind`, `question`, `basis`, `mode`,
-#' `stages`, `status`, `overall`, `continuous`, `allocation`, `constraints`,
-#' `operational_constraints`, `objective`, `operational_objective`, `bounds`,
+#' A joint allocation summary has fields `kind`, `question`, `basis`,
+#' `solution`, `mode`, `stages`, `status`, `overall`, `continuous`,
+#' `allocation`, `constraints`, `objective`, `domain_floors`, `bounds`,
 #' `optimization`, and `assumptions`, plus `sensitivity_note` in a budget
-#' fit and in a fit whose slopes are withheld. For a fitted design the headline and
-#' allocation describe the integer field recommendation, while `continuous`
-#' and `constraints` describe the continuous design. For a precision
+#' fit and in a fit whose slopes are withheld. For a fitted design the
+#' headline, allocation, constraints and objective describe the integer
+#' solution, and `continuous` holds the continuous solution with its own
+#' `constraints`, `objective` and `domain_floors`. For a precision
 #' assessment they describe the assessed allocation exactly. In `overall`,
 #' `all_pass` is `TRUE` when every precision target and every
 #' `min_n_domain` floor is met. `feasible` also requires every stratum bound
@@ -78,7 +81,7 @@
 #' )
 #' allocation <- n_alloc(frame, n = 1200)
 #' summary(allocation)
-#' summary(prec_alloc(allocation, n = allocation$detail$n_int))
+#' summary(prec_alloc(allocation, n = allocation$integer$detail$.n))
 #'
 #' @seealso [n_alloc()] and [prec_alloc()] for classic allocation,
 #'   [n_alloc_joint()] and [prec_alloc_joint()] for joint allocation,
@@ -131,12 +134,8 @@ summary.svyplan_prec <- function(object, ...) {
     )
   }
   design <- identical(kind, "design")
-  constraints <- if (design) object$constraints else object$detail
-  operational_constraints <- if (design) {
-    object$operational$constraints
-  } else {
-    NULL
-  }
+  int <- object$integer
+  constraints <- if (design) int$constraints else object$detail
   mode <- if (design) {
     p$mode
   } else if (!is.null(object$objective) && !is.null(budget)) {
@@ -148,47 +147,44 @@ summary.svyplan_prec <- function(object, ...) {
   }
   allocation <- .bethel_summary_allocation(object, design)
   bounds <- .bethel_summary_bounds(object, allocation, design)
-  objective <- object$objective
-  operational_objective <- if (design) object$operational$objective else NULL
-
-  primary_constraints <- if (design) operational_constraints else constraints
-  primary_objective <- if (design) operational_objective else objective
-  floors <- object$domain_floors
-  operational_floors <- if (design) object$operational$domain_floors
+  objective <- if (design) int$objective else object$objective
+  floors <- if (design) int$domain_floors else object$domain_floors
   overall <- .bethel_summary_overall(
-    n = if (design) object$operational$n else p$achieved$n,
-    cost = if (design) object$operational$cost else p$achieved$cost,
-    constraints = primary_constraints,
-    floors = if (design) operational_floors else floors,
+    n = if (design) int$n else p$achieved$n,
+    cost = if (design) int$cost else p$achieved$cost,
+    constraints = constraints,
+    floors = floors,
     bounds = bounds,
-    objective = primary_objective,
+    objective = objective,
     objective_value = if (design) {
-      object$operational$objective_value
+      int$objective_value
     } else {
       object$objective_value
     },
     budget = budget,
-    budget_residual = if (design) {
-      object$operational$budget_residual
-    } else {
-      budget_residual
-    },
+    budget_residual = if (design) int$budget_residual else budget_residual,
     bounds_pass = if (!design) object$bounds$.pass
   )
   continuous <- if (design) {
-    .bethel_summary_overall(
-      n = object$n,
-      cost = p$achieved$cost,
-      constraints = constraints,
-      floors = floors,
-      bounds = bounds,
-      objective = objective,
-      objective_value = object$objective_value,
-      budget = budget,
-      budget_residual = object$optimization$budget_residual
+    c(
+      .bethel_summary_overall(
+        n = object$n,
+        cost = object$cost,
+        constraints = object$constraints,
+        floors = object$domain_floors,
+        bounds = bounds,
+        objective = object$objective,
+        objective_value = object$objective_value,
+        budget = budget,
+        budget_residual = object$optimization$budget_residual
+      ),
+      list(
+        status = object$status,
+        constraints = object$constraints,
+        objective = object$objective,
+        domain_floors = object$domain_floors
+      )
     )
-  } else {
-    NULL
   }
 
   # `certainty` is attached only when there is one, so a plan with no register
@@ -202,17 +198,16 @@ summary.svyplan_prec <- function(object, ...) {
       p$objective_rule %||% "sum",
       .assessed_basis(p)
     ),
-    basis = if (design) "field design" else .assessed_basis(p),
+    basis = if (design) "integer solution" else .assessed_basis(p),
+    solution = if (design) "integer" else p$solution,
     mode = mode,
     stages = .bethel_plan_stages(object, problem),
-    status = if (design) object$optimization$classification else "assessed",
+    status = if (design) int$status else "assessed",
     overall = overall,
     continuous = continuous,
     allocation = allocation,
     constraints = constraints,
-    operational_constraints = operational_constraints,
     objective = objective,
-    operational_objective = operational_objective,
     bounds = bounds,
     optimization = if (design) {
       .bethel_summary_optimization(object)
@@ -231,12 +226,17 @@ summary.svyplan_prec <- function(object, ...) {
   }
   if (!is.null(floors)) {
     out$domain_floors <- floors
-    out$operational_domain_floors <- operational_floors
   }
   cert <- .bethel_summary_certainty(object)
   if (!is.null(cert)) {
     out$certainty <- cert
-    sources <- c("threshold", "operational", "supplied", "planned")
+    sources <- c(
+      "prespecified",
+      "threshold",
+      "rounding",
+      "zone",
+      "optimization"
+    )
     out$certainty_sources <- vapply(
       sources,
       function(src) sum(object$psu$.certainty_source %in% src),
@@ -256,13 +256,13 @@ summary.svyplan_prec <- function(object, ...) {
   if (is.null(object$params$psu) || is.null(object$psu)) {
     return(NULL)
   }
-  detail <- object$detail
+  detail <- object$integer$detail
   out <- data.frame(
     stratum = detail$stratum,
-    certainty = detail$n_psu_certain,
-    remainder = detail$n_psu_rest,
-    draw = detail$n_psu_draw,
-    threshold = detail$threshold,
+    certainty = detail$.n_psu_certain,
+    remainder = detail$.n_psu_rest,
+    draw = detail$.n_psu_draw,
+    threshold = detail$.threshold,
     stringsAsFactors = FALSE
   )
   # The threshold is the cutoff's, so a relaxed rule is shown beside it.
@@ -270,8 +270,8 @@ summary.svyplan_prec <- function(object, ...) {
   if (any(cutoff < 1)) {
     out$cutoff <- cutoff
   }
-  if (!is.null(detail$n_zone)) {
-    out$zones <- detail$n_zone
+  if (!all(is.na(detail$.n_zone))) {
+    out$zones <- detail$.n_zone
   }
   # The design effects are shown in the resolved planning inputs, not here.
   out
@@ -319,8 +319,8 @@ summary.svyplan_prec <- function(object, ...) {
   n_bounds_bad <- if (is.null(bounds)) {
     0L
   } else {
-    status <- if ("field_status" %in% names(bounds)) {
-      bounds$field_status
+    status <- if ("integer_status" %in% names(bounds)) {
+      bounds$integer_status
     } else {
       bounds$status
     }
@@ -403,7 +403,7 @@ summary.svyplan_prec <- function(object, ...) {
     ),
     not_optimal = paste(
       slopes,
-      "not reported because the continuous design is feasible but",
+      "not reported because the continuous solution is feasible but",
       "not certified optimal.",
       refit
     ),
@@ -471,8 +471,9 @@ summary.svyplan_prec <- function(object, ...) {
   take <- problem$stage$take
   if (design) {
     d <- object$detail
-    n_continuous <- d$n
-    n_primary <- d$n_int
+    di <- object$integer$detail
+    n_continuous <- d$.n
+    n_primary <- di$.n
   } else {
     n_continuous <- NULL
     n_primary <- as.numeric(p$n)
@@ -486,7 +487,7 @@ summary.svyplan_prec <- function(object, ...) {
   if (design) {
     out$n_continuous <- n_continuous
   }
-  out[[if (design) "n_field" else "n_supplied"]] <- n_primary
+  out[[if (design) "n_integer" else "n_supplied"]] <- n_primary
   out$weight <- problem$population_N / n_primary
   out$cost <- problem$cost * decision
   # A register's solver prices interviews at the marginal cost, so its
@@ -495,11 +496,11 @@ summary.svyplan_prec <- function(object, ...) {
     cost_1 <- rep_len(as.numeric(p$frame$cost_1), nrow(out))
     cost_2 <- rep_len(as.numeric(p$frame$cost_2), nrow(out))
     held <- if (design) {
-      object$detail$n_psu_certain
+      di$.n_psu_certain
     } else {
       p$certainty$n_psu_certain
     }
-    draw <- if (design) object$detail$n_psu_draw else p$certainty$n_psu_draw
+    draw <- if (design) di$.n_psu_draw else p$certainty$n_psu_draw
     # A supplied allocation has no draw, so only its certainty visits are
     # added to the solver's price.
     out$cost <- if (is.null(draw)) {
@@ -514,20 +515,20 @@ summary.svyplan_prec <- function(object, ...) {
       out[[paste0("N_", s)]] <- problem$stage$N_stages[, s]
     }
     if (design) {
-      out$n_1_continuous <- if ("n_1" %in% names(d)) {
-        d$n_1
+      out$n_1_continuous <- if (!all(is.na(d$.n_1))) {
+        d$.n_1
       } else {
         n_continuous / take
       }
     }
-    out[[if (design) "n_1_field" else "n_1_supplied"]] <-
-      if (design && "n_1_int" %in% names(d)) d$n_1_int else decision
-    free <- design && isTRUE(p$free_take) && "take_2" %in% names(d)
+    out[[if (design) "n_1_integer" else "n_1_supplied"]] <-
+      if (design && !is.null(di$.n_1)) di$.n_1 else decision
+    free <- design && isTRUE(p$free_take) && ".take_2" %in% names(d)
     for (s in 2L:S) {
       tc <- paste0("take_", s)
       if (free) {
-        out[[paste0(tc, "_continuous")]] <- d[[tc]]
-        out[[paste0(tc, "_field")]] <- problem$stage$takes[, s - 1L]
+        out[[paste0(tc, "_continuous")]] <- d[[paste0(".", tc)]]
+        out[[paste0(tc, "_integer")]] <- problem$stage$takes[, s - 1L]
       } else {
         out[[tc]] <- problem$stage$takes[, s - 1L]
       }
@@ -545,16 +546,16 @@ summary.svyplan_prec <- function(object, ...) {
   lower <- problem$lower * problem$stage$take
   upper <- problem$upper * problem$stage$take
   if (design) {
-    continuous <- object$detail$n
-    field <- object$detail$n_int
+    continuous <- object$detail$.n
+    integer <- object$integer$detail$.n
     data.frame(
       stratum = problem$stratum_ids,
       lower = lower,
       continuous = continuous,
-      field = field,
+      integer = integer,
       upper = upper,
       continuous_status = .bethel_bound_status(continuous, lower, upper),
-      field_status = .bethel_bound_status(field, lower, upper),
+      integer_status = .bethel_bound_status(integer, lower, upper),
       stringsAsFactors = FALSE
     )
   } else {
@@ -761,15 +762,17 @@ summary.svyplan_prec <- function(object, ...) {
 #' @noRd
 .summary_classic_alloc <- function(object, kind) {
   detail <- object$detail
-  if (is.null(detail) || !all(c("stratum", "N", "n") %in% names(detail))) {
+  design <- identical(kind, "design")
+  if (
+    is.null(detail) ||
+      !all(c("stratum", "N", if (design) ".n" else "n") %in% names(detail))
+  ) {
     stop(
       "classic allocation result is missing its per-stratum detail",
       call. = FALSE
     )
   }
-
-  design <- identical(kind, "design")
-  n_used <- if (design) detail$n_int else detail$n
+  n_used <- if (design) object$integer$detail$.n else detail$n
   state <- .alloc_summary_state(object, n_used, operational = design)
   overall <- .alloc_summary_overall(state, n_used)
   if (design) {
@@ -784,7 +787,7 @@ summary.svyplan_prec <- function(object, ...) {
   if (design) {
     continuous <- list(
       n = object$n,
-      expected_respondents = sum(detail$n * state$response_rate),
+      expected_respondents = sum(detail$.n * state$response_rate),
       cost = if (all(is.na(state$cost_h))) {
         NA_real_
       } else {
@@ -811,7 +814,12 @@ summary.svyplan_prec <- function(object, ...) {
     list(
       kind = kind,
       question = .alloc_summary_question(object, kind),
-      basis = if (design) "field design" else .assessed_basis(object$params),
+      basis = if (design) {
+        "integer solution"
+      } else {
+        .assessed_basis(object$params)
+      },
+      solution = if (design) "integer" else object$params$solution,
       method = method,
       mode = mode,
       overall = overall,
@@ -826,7 +834,7 @@ summary.svyplan_prec <- function(object, ...) {
         .alloc_summary_precision(state, n_used)
       },
       bounds = if (design) {
-        .alloc_summary_bounds(detail, n_used)
+        .alloc_summary_bounds(object$integer$detail, n_used)
       } else if (!is.null(detail$.within_bounds)) {
         .alloc_assessed_bounds(detail, n_used)
       },
@@ -877,12 +885,11 @@ summary.svyplan_prec <- function(object, ...) {
     S <- .alloc_detect_stages(frame)
     takes_mat <- matrix(0, nrow = H, ncol = S - 1L)
     for (s in 2L:S) {
-      col_int <- paste0("take_", s, "_int")
-      col_cont <- paste0("take_", s)
-      takes_mat[, s - 1L] <- if (operational && col_int %in% names(d)) {
-        d[[col_int]]
+      col <- paste0("take_", s)
+      takes_mat[, s - 1L] <- if (operational) {
+        object$integer$detail[[paste0(".", col)]]
       } else {
-        d[[col_cont]]
+        d[[col]]
       }
     }
     icc_mat <- matrix(0, nrow = H, ncol = S - 1L)
@@ -1063,13 +1070,17 @@ summary.svyplan_prec <- function(object, ...) {
 .assessed_subject <- function(basis, kind) {
   switch(
     basis,
-    `continuous optimum` = sprintf("the continuous optimum of a %s fit", kind),
+    `continuous solution` = sprintf(
+      "the continuous solution of a %s fit",
+      kind
+    ),
     `continuous allocation from the original fit` = sprintf(
       "the continuous allocation of a %s fit under changed inputs",
       kind
     ),
-    `stored field design` = sprintf(
-      "the stored field design of a %s fit",
+    `integer solution` = sprintf("the integer solution of a %s fit", kind),
+    `integer allocation from the original fit` = sprintf(
+      "the integer allocation of a %s fit under changed inputs",
       kind
     ),
     sprintf("a supplied %s allocation", kind)
@@ -1138,25 +1149,24 @@ summary.svyplan_prec <- function(object, ...) {
     out <- cbind(out[1:3], as.data.frame(extra), out[-(1:3)])
   }
   if (identical(kind, "design")) {
-    out$n_continuous <- d$n
-    out$n_field <- n_h
+    out$n_continuous <- d$.n
+    out$n_integer <- n_h
   } else {
     out$n_supplied <- n_h
   }
   if (state$cluster) {
-    take_cols <- grep("^take_[0-9]+$", names(d), value = TRUE)
     if (identical(kind, "design")) {
-      out$n_1_continuous <- d$n_1
-      out$n_1_field <- d$n_1_int
-      for (tc in take_cols) {
-        out[[paste0(tc, "_continuous")]] <- d[[tc]]
-        tc_int <- paste0(tc, "_int")
-        if (tc_int %in% names(d)) {
-          out[[paste0(tc, "_field")]] <- d[[tc_int]]
-        }
+      di <- object$integer$detail
+      out$n_1_continuous <- d$.n_1
+      out$n_1_integer <- di$.n_1
+      for (tc in grep("^\\.take_[0-9]+$", names(d), value = TRUE)) {
+        tc_plain <- substring(tc, 2L)
+        out[[paste0(tc_plain, "_continuous")]] <- d[[tc]]
+        out[[paste0(tc_plain, "_integer")]] <- di[[tc]]
       }
     } else {
-      out$n_1 <- d$n_1
+      take_cols <- grep("^take_[0-9]+$", names(d), value = TRUE)
+      out$n_1 <- d$.n_1
       for (tc in take_cols) {
         out[[tc]] <- d[[tc]]
       }
@@ -1174,7 +1184,7 @@ summary.svyplan_prec <- function(object, ...) {
   out
 }
 
-#' Per-stratum precision at the field or supplied allocation
+#' Per-stratum precision at the integer or supplied allocation
 #' @keywords internal
 #' @noRd
 .alloc_summary_precision <- function(state, n_h) {
@@ -1198,7 +1208,7 @@ summary.svyplan_prec <- function(object, ...) {
   data.frame(
     stratum = detail$stratum,
     lower = detail$.lower,
-    field = n_h,
+    integer = n_h,
     upper = detail$.upper,
     binding = detail$.binding,
     source = detail$.bound_source,

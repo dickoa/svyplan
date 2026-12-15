@@ -387,15 +387,15 @@
   args
 }
 
-#' Mark a precision result read back from a fit at its own sizes
+#' Mark a precision result read back from a fit at one of its solutions
 #'
-#' The print then says the sizes are the fit's continuous optimum. A size
-#' passed through `...` makes them typed input, so the mark is dropped.
+#' The print then names the solution. A size passed through `...` makes the
+#' sizes typed input, so the mark is dropped.
 #' @keywords internal
 #' @noRd
-.mark_continuous_optimum <- function(out, dots, sizes = "n") {
+.mark_solution <- function(out, dots, solution, sizes = "n") {
   if (!any(sizes %in% names(dots))) {
-    out$params$continuous_optimum <- TRUE
+    out$params$solution <- solution
     out$params$inputs_changed <- if (length(dots) > 0L) TRUE
   }
   out

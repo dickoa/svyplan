@@ -98,11 +98,11 @@ smallest share is the cost of its one-PSU design.
 }
 
 Under \code{"joint"}, \verb{$n} and \verb{$cost} give the continuous division. The
-whole design in \verb{$operational} is searched over the whole budget by
+integer solution in \verb{$integer} is searched over the whole budget by
 bisection on the worst ratio, and it has the smallest worst ratio among
 the whole designs that fit the budget. The floors of each design (one
 PSU, or \code{min_n_domain}, in every domain) are checked against the
-budget separately, and the error message names the whole design when
+budget separately, and the error message names the integer solution when
 only its floors exceed the budget.}
 
 \item{domain_sampling}{How the requirements of the domains combine. A
@@ -160,7 +160,7 @@ limit of the search for whole sizes, default \code{2e7}. Under
 whole, and separately to the fit of each domain at its continuous
 share. \code{gap} is not accepted, because a single search keeps no lower
 bound. The joint search stops when its bracket closes, and its gap is
-in \verb{$operational$search$gap}.}
+in \verb{$integer$search$gap}.}
 
 \item{plan}{Optional \code{\link[=svyplan]{svyplan()}} object providing design defaults.}
 
@@ -202,12 +202,12 @@ found.}
 \item{\code{total_n}}{Continuous total sample size, \code{prod(n)}.}
 \item{\code{se}, \code{moe}}{\code{NA}. The precision of the design is stated by
 \code{cv}.}
-\item{\code{cv}}{Coefficient of variation of the continuous design, \code{NA}
+\item{\code{cv}}{Coefficient of variation of the continuous solution, \code{NA}
 with a budget and without \code{unit_relvar}.}
-\item{\code{cost}}{Cost of the continuous design.}
-\item{\code{operational}}{The whole design to field: \code{n} (named integer
+\item{\code{cost}}{Cost of the continuous solution.}
+\item{\code{integer}}{The integer solution: \code{n} (named integer
 stage sizes), \code{total_n}, \code{cost} and \code{cv}, all computed from the
-whole sizes, and \code{search}. \code{search$status} is \code{"optimal"} when the
+whole sizes, \code{status} and \code{search}. \code{status} is \code{"optimal"} when the
 search proved the design cheapest for a precision target, or most
 precise for a budget, and \code{"limit"} when it stopped at its node limit
 with the best design found. \code{search} also gives \code{nodes} and
@@ -228,8 +228,10 @@ With an indicator table, the result also has \verb{$indicators},
 \verb{$detail} (the target and achieved coefficient of variation of each
 indicator) and \verb{$binding} (the indicator that sets the size). With
 \code{domains}, the stage sizes of each domain are in \verb{$domains} and
-\verb{$operational$domains}, \code{n} and \code{operational$n} are \code{NA}, and
-\code{total_n} is the sum of the domain totals.
+\verb{$integer$domains}, \code{n} and \code{integer$n} are \code{NA}, and
+\code{total_n} is the sum of the domain totals. \verb{$integer$detail} gives the
+achieved coefficient of variation \code{.cv} of each indicator at the whole
+sizes.
 }
 \description{
 Computes the sample size at each stage of a cluster design with
@@ -258,8 +260,8 @@ the Cauchy-Schwarz inequality gives the cost-optimal sizes
 Bounds on the sizes, fixed stages (\code{stage_n}) and an \eqn{\alpha_s} that
 is not positive (a small parent cluster, where full enumeration is
 optimal) are solved exactly, by elimination of the active bounds and an
-optimization in the logarithms of the sizes. The whole design in
-\verb{$operational} comes from a branch-and-bound search. The search proves
+optimization in the logarithms of the sizes. The integer solution in
+\verb{$integer} comes from a branch-and-bound search. The search proves
 the design cheapest for a precision target, or most precise for a
 budget, or reports \code{status = "limit"} at its node limit. A search that
 stops before it finds any design is an error of class
@@ -275,9 +277,9 @@ precision targets. The table requires the stage homogeneity columns
 ..., \verb{N_\{S-1\}} and \code{N}.
 
 The exact solution above holds for one indicator. With several, the
-continuous design comes from a local search in the logarithms of the
+continuous solution comes from a local search in the logarithms of the
 sizes, started from several points, and it is not proven optimal. The
-search for the whole design in \verb{$operational} does not depend on that
+search for the integer solution in \verb{$integer} does not depend on that
 starting point, and its proof holds.
 }
 }
@@ -286,7 +288,7 @@ starting point, and its proof holds.
 res <- n_cluster(c(ea = 500, hh = 50), icc = 0.05, cv = 0.05,
                  unit_relvar = (1 - 0.3) / 0.3)
 res
-res$operational$n
+res$integer$n
 
 # The same design with 20 households per EA
 n_cluster(c(ea = 500, hh = 50), icc = 0.05, cv = 0.05,
@@ -320,7 +322,7 @@ n_cluster(indicators, stage_cost = c(500, 50))
 # One design for each of two regions
 by_region <- data.frame(region = c("North", "South"), name = "coverage",
                         p = c(0.5, 0.4), cv = 0.08, icc_1 = 0.05)
-n_cluster(by_region, stage_cost = c(50, 10), domains = "region")$operational$domains
+n_cluster(by_region, stage_cost = c(50, 10), domains = "region")$integer$domains
 
 }
 \references{

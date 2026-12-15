@@ -93,11 +93,11 @@
 #'     smallest share is the cost of its one-PSU design.
 #'
 #'   Under `"joint"`, `$n` and `$cost` give the continuous division. The
-#'   whole design in `$operational` is searched over the whole budget by
+#'   integer solution in `$integer` is searched over the whole budget by
 #'   bisection on the worst ratio, and it has the smallest worst ratio among
 #'   the whole designs that fit the budget. The floors of each design (one
 #'   PSU, or `min_n_domain`, in every domain) are checked against the
-#'   budget separately, and the error message names the whole design when
+#'   budget separately, and the error message names the integer solution when
 #'   only its floors exceed the budget.
 #' @param domain_sampling How the requirements of the domains combine. A
 #'   multistage cluster design accepts `"separate"` (default) only.
@@ -112,7 +112,7 @@
 #'   whole, and separately to the fit of each domain at its continuous
 #'   share. `gap` is not accepted, because a single search keeps no lower
 #'   bound. The joint search stops when its bracket closes, and its gap is
-#'   in `$operational$search$gap`.
+#'   in `$integer$search$gap`.
 #' @param plan Optional [svyplan()] object providing design defaults.
 #'
 #' @return A `svyplan_cluster` object with components:
@@ -124,12 +124,12 @@
 #'   \item{`total_n`}{Continuous total sample size, `prod(n)`.}
 #'   \item{`se`, `moe`}{`NA`. The precision of the design is stated by
 #'     `cv`.}
-#'   \item{`cv`}{Coefficient of variation of the continuous design, `NA`
+#'   \item{`cv`}{Coefficient of variation of the continuous solution, `NA`
 #'     with a budget and without `unit_relvar`.}
-#'   \item{`cost`}{Cost of the continuous design.}
-#'   \item{`operational`}{The whole design to field: `n` (named integer
+#'   \item{`cost`}{Cost of the continuous solution.}
+#'   \item{`integer`}{The integer solution: `n` (named integer
 #'     stage sizes), `total_n`, `cost` and `cv`, all computed from the
-#'     whole sizes, and `search`. `search$status` is `"optimal"` when the
+#'     whole sizes, `status` and `search`. `status` is `"optimal"` when the
 #'     search proved the design cheapest for a precision target, or most
 #'     precise for a budget, and `"limit"` when it stopped at its node limit
 #'     with the best design found. `search` also gives `nodes` and
@@ -150,8 +150,10 @@
 #'   `$detail` (the target and achieved coefficient of variation of each
 #'   indicator) and `$binding` (the indicator that sets the size). With
 #'   `domains`, the stage sizes of each domain are in `$domains` and
-#'   `$operational$domains`, `n` and `operational$n` are `NA`, and
-#'   `total_n` is the sum of the domain totals.
+#'   `$integer$domains`, `n` and `integer$n` are `NA`, and
+#'   `total_n` is the sum of the domain totals. `$integer$detail` gives the
+#'   achieved coefficient of variation `.cv` of each indicator at the whole
+#'   sizes.
 #'
 #' @details
 #' With the notation of [prec_cluster()], the squared coefficient of
@@ -174,8 +176,8 @@
 #' Bounds on the sizes, fixed stages (`stage_n`) and an \eqn{\alpha_s} that
 #' is not positive (a small parent cluster, where full enumeration is
 #' optimal) are solved exactly, by elimination of the active bounds and an
-#' optimization in the logarithms of the sizes. The whole design in
-#' `$operational` comes from a branch-and-bound search. The search proves
+#' optimization in the logarithms of the sizes. The integer solution in
+#' `$integer` comes from a branch-and-bound search. The search proves
 #' the design cheapest for a precision target, or most precise for a
 #' budget, or reports `status = "limit"` at its node limit. A search that
 #' stops before it finds any design is an error of class
@@ -192,9 +194,9 @@
 #' ..., `N_{S-1}` and `N`.
 #'
 #' The exact solution above holds for one indicator. With several, the
-#' continuous design comes from a local search in the logarithms of the
+#' continuous solution comes from a local search in the logarithms of the
 #' sizes, started from several points, and it is not proven optimal. The
-#' search for the whole design in `$operational` does not depend on that
+#' search for the integer solution in `$integer` does not depend on that
 #' starting point, and its proof holds.
 #'
 #' @references
@@ -213,7 +215,7 @@
 #' res <- n_cluster(c(ea = 500, hh = 50), icc = 0.05, cv = 0.05,
 #'                  unit_relvar = (1 - 0.3) / 0.3)
 #' res
-#' res$operational$n
+#' res$integer$n
 #'
 #' # The same design with 20 households per EA
 #' n_cluster(c(ea = 500, hh = 50), icc = 0.05, cv = 0.05,
@@ -247,7 +249,7 @@
 #' # One design for each of two regions
 #' by_region <- data.frame(region = c("North", "South"), name = "coverage",
 #'                         p = c(0.5, 0.4), cv = 0.08, icc_1 = 0.05)
-#' n_cluster(by_region, stage_cost = c(50, 10), domains = "region")$operational$domains
+#' n_cluster(by_region, stage_cost = c(50, 10), domains = "region")$integer$domains
 #'
 #' @export
 n_cluster <- function(x = NULL, ...) {
@@ -548,7 +550,7 @@ n_cluster.default <- function(
     }
   }
 
-  # Discrete whole-unit operational design via C branch-and-bound
+  # Integer solution via C branch-and-bound
   lower_int <- c(1, vapply(rates[2L:stages], .take_floor, integer(1L)))
   upper_int <- if (!is.null(pop)) floor(pop$M_take + 1e-9) else rep(Inf, stages)
   if (!is.null(sn)) {
@@ -661,7 +663,7 @@ n_cluster.default <- function(
     params$control <- control
   }
 
-  .new_svyplan_cluster(
+  .cluster_store_solutions(.new_svyplan_cluster(
     n = n_vec,
     stages = stages,
     total_n = prod(n_vec),
@@ -669,7 +671,7 @@ n_cluster.default <- function(
     cost = sol$cost,
     params = params,
     operational = operational
-  )
+  ))
 }
 
 #' @rdname n_cluster
@@ -1019,4 +1021,37 @@ n_cluster.svyplan_prec <- function(x, ..., cv = NULL, budget = NULL) {
     M_mat[j, ] <- pops[[j]]$M
   }
   list(N = base$N, M_take = base$M_take, M_mat = M_mat)
+}
+
+#' Store the two solutions of a cluster result
+#'
+#' The solver keeps the integer solution in `$operational`. The stored
+#' result keeps it in `$integer`, with the status of its search, and each
+#' indicator table gives `.cv` at the sizes of its own solution.
+#' @keywords internal
+#' @noRd
+.cluster_store_solutions <- function(res) {
+  int <- res[["operational"]]
+  res["operational"] <- NULL
+  if (!is.null(res[["detail"]])) {
+    res$detail <- .cluster_cv_column(res$detail)
+  }
+  if (is.null(int)) {
+    return(res)
+  }
+  int$status <- int$search$status %||% NA_character_
+  if (!is.null(int[["detail"]])) {
+    int$detail <- .cluster_cv_column(int$detail)
+  }
+  int$cv_by_target <- NULL
+  res$integer <- int
+  res
+}
+
+#' The achieved cv of an indicator table under its stored name
+#' @keywords internal
+#' @noRd
+.cluster_cv_column <- function(detail) {
+  names(detail)[names(detail) == ".cv_achieved"] <- ".cv"
+  detail
 }

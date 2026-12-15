@@ -170,8 +170,8 @@ contradicts it.}
 \item{min_n_domain}{Optional sample floors on the levels of one domain
 column of \code{frame}, as a data frame with columns \code{domain} (the name of
 that column), \code{level} and \code{min_n}. A floor counts issued units
-before response. The continuous design meets \code{min_n}, and the whole
-design meets it rounded up. Element frames only, under both objective
+before response. The continuous solution meets \code{min_n}, and the
+integer solution meets it rounded up. Element frames only, under both objective
 rules and in cost mode.}
 
 \item{take_2_min}{Smallest take per PSU of a free take, a positive whole
@@ -200,14 +200,15 @@ A \code{svyplan_alloc_joint} object inheriting from \code{svyplan_alloc}.
 cluster frame, and 2 for a PSU register. In a register fit,
 \code{params$stages} is 1 because clustering enters the precision model
 through a design effect.
-\item \code{n} is the continuous total. In \code{detail}, \code{n} and \code{n_int} give
-continuous and whole ultimate units by stratum. Cluster frames also
-report PSU counts \code{n_1} and \code{n_1_int}, and stage takes \code{take_2}, ...,
-\code{take_S} with their whole values \code{take_2_int}, ..., \code{take_S_int}.
-The whole field design is \code{n_1_int} PSUs with \code{take_s_int} units at
+\item \code{n}, \code{cost} and \code{status} are those of the continuous solution, and
+\code{detail} gives its ultimate units \code{.n} and weights \code{.weight} by
+stratum. Cluster frames also report PSU counts \code{.n_1} and stage takes
+\code{.take_2}, ..., \code{.take_S} (an input \code{take_s} is kept as a separate
+column).
+\code{integer} is the integer solution, with the same fields and its own \code{detail}: \code{.n_1} PSUs with \code{.take_s} units at
 each later stage.
 \item \code{constraints} reports each target, achieved precision, and pass
-indicator at the continuous design. \code{.multiplier} prices each target
+indicator at the continuous solution. \code{.multiplier} prices each target
 in cost, and \code{.sensitivity} is the change in minimum cost per unit
 relaxation of the target. In budget mode, \code{.sensitivity} keeps the
 objective fixed, and \code{.objective_sensitivity} gives the change in the
@@ -220,14 +221,14 @@ slope, so both of its slopes are \code{NA}.
 \verb{$optimization$slopes} reads \code{"available"}, or names why slopes are
 withheld. \code{"budget_at_minimum"} (the budget equals the cheapest cost
 meeting the targets), \code{"register"}, and for free takes
-\code{"not_optimal"} (the continuous design is only \code{"feasible"}) and
+\code{"not_optimal"} (the continuous solution is only \code{"feasible"}) and
 \code{"multipliers_not_verified"} (no multipliers price the full free-take
 problem at the design) withhold every slope.
 \code{"objective_multiplier_not_positive"} and \code{"not_identifiable"} (the
 objective shares its price with the targets) withhold
 \code{.objective_sensitivity} and \verb{$optimization$budget_sensitivity}, and
 \code{"budget_not_binding"} withholds \code{budget_sensitivity}. A refit with
-the changed target or budget then measures its effect. \code{operational}
+the changed target or budget then measures its effect. \code{integer}
 gives the whole total, the cost, the constraint results, \code{all_pass}
 and the status of the search.
 Whole counts are stored as doubles and can represent integers
@@ -235,21 +236,30 @@ exactly up to 2^53.
 \item \code{optimization} describes the continuous solution and contains the
 record of the whole-unit search in \code{search}. Fixed-budget runs also report
 \code{objective} and \code{objective_value}.
-\item With \code{min_n_domain}, \code{domain_floors} gives each floor's \code{required}
-and \code{achieved} count and \code{.pass} at the continuous design, and
-\code{operational$domain_floors} the same at the whole design.
+\item With \code{min_n_domain}, \code{domain_floors} gives each floor's \code{.required}
+and \code{.achieved} count and \code{.pass} at the continuous solution, and
+\code{integer$domain_floors} the same at the integer solution.
 \code{.sensitivity} is the change in minimum cost per unit of floor, and
 in budget mode \code{.objective_sensitivity} the change in the objective
 per unit of floor at the fixed budget. Both are 0 for a floor with
 slack, and follow \verb{$optimization$slopes} as the target slopes do.
-\item For registers, \code{detail$n_psu_certain} and \code{detail$n_psu_draw} count
-the certainty PSUs and the remainder draws, and \code{detail$n_1_int} is
-their sum. \code{detail$take_2} and \code{take_2_int} give the remainder take.
-Zoned fits add \code{detail$n_zone}. The \code{psu} table gives \code{certainty} and
-\code{take_2} per PSU, plus \code{psu_id} if supplied, \code{.zone} for zoned fits,
-and \code{.variance_stratum} with one PSU per zone. On a certainty row,
-\code{take_2} is the take of that PSU. On a remainder row, it is the take
-if the PSU is drawn.
+\item For registers, \code{detail$.n_psu_certain} counts the certainty PSUs, and
+\code{integer$detail} adds the remainder draws \code{.n_psu_draw}, their sum
+with the certainty PSUs \code{.n_1}, and the units in certainty PSUs
+\code{.n_certain}. \code{.take_2} gives the remainder take. Zoned fits add
+\code{integer$detail$.n_zone}. The \code{psu} table gives \code{.certainty} and
+\code{.take_2} per PSU, plus \code{psu_id} and the input \code{certainty} if
+supplied, \code{.zone} for zoned fits, and \code{.variance_stratum} with one
+PSU per zone. On a certainty row, \code{.take_2} is the take of that PSU.
+On a remainder row, it is the take if the PSU is drawn.
+\code{.threshold} is the size from which a PSU is taken with certainty, and
+\code{.distance} is \code{N / .threshold - 1}. \code{.certainty_source} gives the
+first mechanism that makes a PSU certain, in this order:
+\code{"prespecified"} when \code{psu$certainty} marks it, \code{"threshold"} when its
+size reaches \code{.threshold}, \code{"rounding"} or \code{"zone"} when the whole
+number of draws in the stratum or in its zone lifts its probability to
+the cutoff, and \code{"optimization"} when the allocation takes it below
+its threshold.
 \item \code{rates} gives the rates the fit used, one row per stratum and
 indicator that a target or the objective reads, with \code{stratum},
 \code{name}, \code{resp_rate_1}, ..., \verb{resp_rate_\{S-1\}} for the stages of the
@@ -296,10 +306,10 @@ remains at the level, and it returns a design that no other affordable
 design improves in every component (Steuer and Choo, 1983, Theorem 4.6).
 
 \verb{$optimization$objective_weights} gives sum-rule priorities, summing to 1,
-under which the sum rule returns the same continuous design. A component
+under which the sum rule returns the same continuous solution. A component
 with weight 0 does not affect the design at this budget. The prices and
 slopes come from the first stage, so \code{budget_sensitivity} and
-\code{.objective_sensitivity} are changes in the level. The whole design comes
+\code{.objective_sensitivity} are changes in the level. The integer solution comes
 from a bisection on the level, each trial an exact minimum-cost search
 with every component capped. \verb{$optimization$search} records the proven
 \code{bound}, the \code{gap}, the number of \code{trials}, and the status of the whole
@@ -326,15 +336,15 @@ count units per parent unit. Stage response rates (\code{resp_rate_1}, ...,
 
 With a \code{psu} register, \code{n_alloc_joint()} separates the certainty PSUs
 from the remainder, counts the cost of the certainty PSUs with the drawn
-PSUs, and chooses the whole field design by a branch-and-bound search
+PSUs, and chooses the integer solution by a branch-and-bound search
 over the designs of each stratum.
 A cluster frame or register cannot use \code{take_all}.
 }
 
-\subsection{The field design and its certificate}{
+\subsection{The integer solution and its certificate}{
 
-\verb{$operational} is the design for fieldwork, and its whole counts can
-differ from the continuous design. \verb{$operational$status} and
+\verb{$integer} is the design for fieldwork, and its whole counts can
+differ from the continuous solution. \verb{$integer$status} and
 \verb{$optimization$search} report whether the search proved optimality,
 reached the requested gap or stopped at its node limit.
 
@@ -391,7 +401,7 @@ targets <- data.frame(
 )
 fit <- n_alloc_joint(frame, measures, targets = targets)
 fit
-prec_alloc_joint(fit, n = fit$detail$n_int)
+prec_alloc_joint(fit, solution = "continuous")
 
 # Fixed-budget weighted objective subject to the same targets
 bought <- n_alloc_joint(
@@ -414,7 +424,7 @@ floored <- n_alloc_joint(
   objective = c("coverage", "income"), budget = 400,
   min_n_domain = data.frame(domain = "region", level = "South", min_n = 150)
 )
-floored$operational$domain_floors
+floored$integer$domain_floors
 
 # A ceiling of 60 on North urban moves sample to the other strata
 capped <- n_alloc_joint(
@@ -422,7 +432,7 @@ capped <- n_alloc_joint(
   objective = "income", budget = 400,
   max_n_stratum = c("North urban" = 60)
 )
-capped$detail[c("stratum", "n_int", ".upper", ".binding")]
+capped$integer$detail[c("stratum", ".n", ".upper", ".binding")]
 
 # Fixed and free takes for a two-stage coverage plan
 cluster <- data.frame(
@@ -436,8 +446,8 @@ goal <- data.frame(name = "coverage", cv = 0.10)
 held <- n_alloc_joint(cluster, coverage, targets = goal)
 open <- n_alloc_joint(transform(cluster, take_2 = NULL), coverage,
                       targets = goal, take_2_min = 2, take_2_max = 20)
-held$detail[c("n_1_int", "take_2")]
-open$detail[c("n_1_int", "take_2_int")]
+held$integer$detail[c(".n_1", "take_2")]
+open$integer$detail[c(".n_1", ".take_2")]
 
 # A register with two remainder PSUs drawn per zone
 register <- data.frame(stratum = "A", psu_id = seq_len(100), N = 1000)
@@ -446,7 +456,7 @@ zoned <- n_alloc_joint(
   coverage[1, ], targets = transform(goal, cv = 0.08),
   psu = register, n_psu_per_zone = 2
 )
-zoned$detail[c("n_psu_certain", "n_psu_draw", "n_zone", "n_int")]
+zoned$integer$detail[c(".n_psu_certain", ".n_psu_draw", ".n_zone", ".n")]
 prec_alloc_joint(zoned)
 
 }

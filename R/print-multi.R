@@ -56,7 +56,7 @@
   s$domains$binding[which.max(req)]
 }
 
-#' Indicator rows of a multi-indicator summary at the field size
+#' Indicator rows of a multi-indicator summary at the integer solution
 #' @keywords internal
 #' @noRd
 .multi_indicator_rows <- function(ind, rows, deff = FALSE, needs = TRUE) {
@@ -66,7 +66,7 @@
     out$domain <- .summary_label(ind$domain)
   }
   out$target <- .fmt_summary_target(ind$target_scale, ind$target)
-  out$field <- vapply(
+  out$integer <- vapply(
     seq_len(nrow(ind)),
     function(i) {
       if (is.na(ind$achieved[i])) {
@@ -95,9 +95,9 @@
 .multi_domain_rows <- function(s) {
   out <- .summary_domain_table(s$domain_values)
   if (identical(s$assumptions$domain_sampling, "natural")) {
-    out$`expected n` <- .fmt_expected(s$domains$field)
+    out$`expected n` <- .fmt_expected(s$domains$integer)
   } else {
-    out$n <- vapply(s$domains$field, .fmt_input, "")
+    out$n <- vapply(s$domains$integer, .fmt_input, "")
   }
   out$binding <- .multi_binding_label(s$domains$binding)
   out
@@ -113,7 +113,7 @@
   domains <- !is.null(s$domains)
   rows <- list(
     n = paste0(
-      .fmt_count_n(.multi_field_n(x)),
+      .fmt_count_n(.integer_n(x)),
       if (domains) {
         if (natural) " (largest quota / share)" else " (sum of domain quotas)"
       } else {
@@ -168,7 +168,7 @@
   domains <- !is.null(x$domains)
   sizes <- list(
     continuous = .fmt_sig(s[["continuous"]], 7L),
-    n = .fmt_count_n(s[["field"]]),
+    n = .fmt_count_n(s[["integer"]]),
     `expected respondents` = if (!is.na(s["respondents"])) {
       .fmt_expected(s[["respondents"]])
     },
@@ -191,7 +191,7 @@
     deff = is.null(x$assumptions$deff)
   )
   if (
-    is.na(s["respondents"]) && !isTRUE(all.equal(ind$respondents, ind$field))
+    is.na(s["respondents"]) && !isTRUE(all.equal(ind$respondents, ind$integer))
   ) {
     precision$respondents <- .fmt_expected(ind$respondents)
     precision <- precision[c(
@@ -270,7 +270,7 @@
     v <- unique(inputs[[col]][!is.na(inputs[[col]])])
     if (length(v) == 1L) v
   }
-  note <- .continuous_optimum_note(p)
+  note <- .solution_note(p)
   rows <- list(
     n = if (shared) {
       paste0(fmt_n(n[1L]), if (!is.null(note)) sprintf(" (%s)", note) else "")

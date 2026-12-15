@@ -29,11 +29,11 @@ test_that("2-stage operational budget design never exceeds the budget", {
     "single PSU"
   )
 
-  expect_lte(x$operational$cost, 1200 + 1e-8)
-  expect_true(all(x$operational$n == as.integer(x$operational$n)))
+  expect_lte(x$integer$cost, 1200 + 1e-8)
+  expect_true(all(x$integer$n == as.integer(x$integer$n)))
   expect_equal(
-    x$operational$cost,
-    unname(x$operational$n[1] * (500 + 50 * x$operational$n[2]))
+    x$integer$cost,
+    unname(x$integer$n[1] * (500 + 50 * x$integer$n[2]))
   )
 })
 
@@ -46,7 +46,7 @@ test_that("multi-indicator operational CV designs meet every target", {
   )
   x <- n_cluster(targets, stage_cost = c(500, 50))
 
-  expect_true(all(x$operational$cv_by_target <= targets$cv + 1e-10))
+  expect_true(all(x$integer$detail$.cv <= targets$cv + 1e-10))
 })
 
 test_that("3-stage operational designs preserve budget and precision constraints", {
@@ -59,11 +59,11 @@ test_that("3-stage operational designs preserve budget and precision constraints
   costs <- c(500, 100, 20)
 
   budget <- n_cluster(targets, stage_cost = costs, budget = 5000)
-  expect_lte(budget$operational$cost, 5000 + 1e-8)
-  expect_true(all(budget$operational$n == as.integer(budget$operational$n)))
+  expect_lte(budget$integer$cost, 5000 + 1e-8)
+  expect_true(all(budget$integer$n == as.integer(budget$integer$n)))
 
   precision <- n_cluster(targets, stage_cost = costs)
-  expect_true(all(precision$operational$cv_by_target <= targets$cv + 1e-10))
+  expect_true(all(precision$integer$detail$.cv <= targets$cv + 1e-10))
 })
 
 test_that("n_multi requires an estimand column", {
@@ -298,16 +298,16 @@ test_that("detail schema: simple and multistage share unified columns", {
     "name",
     ".n",
     ".cv_target",
-    ".cv_achieved",
     ".binding",
     ".target_scale",
     ".target"
   )
-  expect_setequal(names(res_s$detail), c(shared, ".cv_field", ".constraint"))
-  expect_setequal(names(res_m$detail), shared)
+  expect_setequal(names(res_s$detail), c(shared, ".cv", ".constraint"))
+  expect_setequal(names(res_s$integer$detail), names(res_s$detail))
+  expect_setequal(names(res_m$detail), c(shared, ".cv"))
 })
 
-test_that("detail simple: .cv_achieved equals target at binding, below elsewhere", {
+test_that("detail simple: .cv equals target at binding, below elsewhere", {
   df <- data.frame(
     p = c(0.30, 0.10),
     moe = c(0.05, 0.03)
@@ -315,13 +315,13 @@ test_that("detail simple: .cv_achieved equals target at binding, below elsewhere
   res <- nm(df)
   bind <- which(res$detail$.binding)
   expect_equal(
-    res$detail$.cv_achieved[bind],
+    res$detail$.cv[bind],
     res$detail$.cv_target[bind],
     tolerance = 1e-6
   )
   non_binding <- setdiff(seq_len(nrow(res$detail)), bind)
   expect_true(all(
-    res$detail$.cv_achieved[non_binding] < res$detail$.cv_target[non_binding]
+    res$detail$.cv[non_binding] < res$detail$.cv_target[non_binding]
   ))
 })
 
@@ -534,8 +534,8 @@ test_that("multistage domains report no aggregate stage vector", {
   expect_equal(names(res$n), c("stage_1", "stage_2"))
   expect_equal(res$total_n, sum(res$domains$.total_n))
   expect_true(all(c("stage_1", "stage_2") %in% names(res$domains)))
-  expect_true(all(is.na(res$operational$n)))
-  expect_equal(res$operational$total_n, sum(res$operational$domains$.total_n))
+  expect_true(all(is.na(res$integer$n)))
+  expect_equal(res$integer$total_n, sum(res$integer$domains$.total_n))
 })
 
 test_that("natural domain sampling is an error for multistage designs", {
@@ -577,7 +577,7 @@ test_that("multistage accepts moe for proportions", {
   )
   res <- nm(df, stage_cost = c(500, 50))
   expect_s3_class(res, "svyplan_cluster")
-  expect_true(all(res$detail$.cv_achieved > 0))
+  expect_true(all(res$detail$.cv > 0))
 })
 
 test_that("multistage moe matches equivalent cv", {
@@ -664,7 +664,7 @@ test_that("multistage moe round-trips through prec_multi", {
     icc_1 = c(0.02, 0.05)
   )
   s1 <- nm(df, stage_cost = c(500, 50))
-  p1 <- prec_cluster(s1)
+  p1 <- prec_cluster(s1, solution = "continuous")
   s2 <- n_cluster(p1)
 
   expect_s3_class(s2, "svyplan_cluster")
@@ -723,7 +723,7 @@ test_that("multi-indicator 2-stage has correct structure", {
   expect_true(!is.null(res$detail))
   expect_true(!is.null(res$binding))
   expect_equal(nrow(res$detail), 2L)
-  expect_true(".cv_achieved" %in% names(res$detail))
+  expect_true(".cv" %in% names(res$detail))
   expect_true(".cv_target" %in% names(res$detail))
 })
 
@@ -738,7 +738,7 @@ test_that("multi-indicator 2-stage achieves CV for binding indicator", {
   # Binding indicator should approximately meet its target
   binding_row <- which(res$detail$.binding)
   expect_equal(
-    res$detail$.cv_achieved[binding_row],
+    res$detail$.cv[binding_row],
     res$detail$.cv_target[binding_row],
     tolerance = 0.01
   )
@@ -761,7 +761,7 @@ test_that("round-trip: prec_cluster confirms achieved CVs", {
         unit_relvar = rv
       )$cv
     )
-    expect_equal(cv_check, res$detail$.cv_achieved[j], tolerance = 1e-4)
+    expect_equal(cv_check, res$detail$.cv[j], tolerance = 1e-4)
   }
 })
 
@@ -782,7 +782,7 @@ test_that("2-stage budget mode returns achieved CVs", {
     icc_1 = c(0.02, 0.05)
   )
   res <- nm(df, stage_cost = c(500, 50), budget = 100000)
-  expect_true(all(res$detail$.cv_achieved > 0))
+  expect_true(all(res$detail$.cv > 0))
 })
 
 test_that("2-stage budget + fixed stage_1 works", {
@@ -849,7 +849,7 @@ test_that("3-stage budget mode works", {
   )
   res <- nm(df, stage_cost = c(500, 100, 50), budget = 200000)
   expect_equal(res$cost, 200000, tolerance = 1)
-  expect_true(all(res$detail$.cv_achieved > 0))
+  expect_true(all(res$detail$.cv > 0))
 })
 
 test_that("3-stage budget + fixed stage_1 errors when infeasible", {
@@ -1114,8 +1114,8 @@ test_that("joint budget: worst CV ratio <= equal-split (asymmetric domains)", {
   res_h_eq <- nm(df_hard, stage_cost = stage_cost, budget = budget / 2)
   res_e_eq <- nm(df_easy, stage_cost = stage_cost, budget = budget / 2)
   worst_equal <- max(
-    max(res_h_eq$detail$.cv_achieved / res_h_eq$detail$.cv_target),
-    max(res_e_eq$detail$.cv_achieved / res_e_eq$detail$.cv_target)
+    max(res_h_eq$detail$.cv / res_h_eq$detail$.cv_target),
+    max(res_e_eq$detail$.cv / res_e_eq$detail$.cv_target)
   )
 
   df <- rbind(
@@ -1135,8 +1135,8 @@ test_that("joint budget: worst CV ratio <= equal-split (asymmetric domains)", {
   res_h_jnt <- nm(df_hard, stage_cost = stage_cost, budget = hard_b)
   res_e_jnt <- nm(df_easy, stage_cost = stage_cost, budget = easy_b)
   worst_joint <- max(
-    max(res_h_jnt$detail$.cv_achieved / res_h_jnt$detail$.cv_target),
-    max(res_e_jnt$detail$.cv_achieved / res_e_jnt$detail$.cv_target)
+    max(res_h_jnt$detail$.cv / res_h_jnt$detail$.cv_target),
+    max(res_e_jnt$detail$.cv / res_e_jnt$detail$.cv_target)
   )
 
   expect_true(worst_joint <= worst_equal + 1e-4)
@@ -1289,8 +1289,8 @@ test_that("joint budget: 2-domain grid search confirms optimizer", {
         budget = (1 - w1) * budget
       )
       max(
-        max(r1$detail$.cv_achieved / r1$detail$.cv_target),
-        max(r2$detail$.cv_achieved / r2$detail$.cv_target)
+        max(r1$detail$.cv / r1$detail$.cv_target),
+        max(r2$detail$.cv / r2$detail$.cv_target)
       )
     },
     numeric(1L)
@@ -1497,7 +1497,7 @@ test_that("2-stage resp_rate: per-indicator vs global min gives different result
   # Verify the resp_rate-adjusted CV still meets target for binding indicator
   binding_row <- which(res$detail$.binding)
   expect_lte(
-    res$detail$.cv_achieved[binding_row],
+    res$detail$.cv[binding_row],
     res$detail$.cv_target[binding_row] * 1.01
   )
 })
@@ -1517,7 +1517,7 @@ test_that("2-stage budget mode: resp_rate_1 affects CV achieved", {
   res_no <- nm(df_no_rr, stage_cost = c(500, 50), budget = 100000)
   res_rr <- nm(df_rr, stage_cost = c(500, 50), budget = 100000)
   # Lower resp_rate means worse precision for same budget
-  expect_true(max(res_rr$detail$.cv_achieved) > max(res_no$detail$.cv_achieved))
+  expect_true(max(res_rr$detail$.cv) > max(res_no$detail$.cv))
 })
 
 test_that("3-stage resp_rate_1: per-indicator inflation works", {
@@ -1534,7 +1534,7 @@ test_that("3-stage resp_rate_1: per-indicator inflation works", {
   expect_equal(res$stages, 3L)
   binding_row <- which(res$detail$.binding)
   expect_lte(
-    res$detail$.cv_achieved[binding_row],
+    res$detail$.cv[binding_row],
     res$detail$.cv_target[binding_row] * 1.01
   )
 })
@@ -2152,7 +2152,7 @@ test_that("3-stage fixed stage_1 + stage_2 budget mode", {
 test_that("n_multi stage_n round-trip via prec_cluster", {
   df <- data.frame(p = 0.30, cv = 0.10, icc_1 = 0.05, icc_2 = 0.10)
   res <- nm(df, stage_cost = c(500, 50, 5), stage_n = c(NA, 10, 5))
-  prec <- prec_cluster(res)
+  prec <- prec_cluster(res, solution = "continuous")
   expect_equal(unname(prec$params$stage_n), c(NA, 10, 5))
   res2 <- nm(prec)
   expect_equal(res2$n[["stage_2"]], 10, tolerance = 1e-4)
@@ -2176,7 +2176,7 @@ test_that("n_multi 3-stage fixed stages with multiple indicators", {
   res <- nm(df, stage_cost = c(500, 50, 5), stage_n = c(NA, 10, 5))
   expect_equal(res$n[["stage_2"]], 10)
   expect_equal(res$n[["stage_3"]], 5)
-  expect_true(all(res$detail$.cv_achieved <= res$detail$.cv_target + 1e-6))
+  expect_true(all(res$detail$.cv <= res$detail$.cv_target + 1e-6))
 })
 
 test_that("n_multi 2-stage stage_n with domains", {
@@ -2343,7 +2343,7 @@ test_that("achieved precision is method-consistent for nonbinding rows", {
   )
   x <- n_multi(tg)
   expect_equal(
-    x$detail$.cv_achieved[1],
+    x$detail$.cv[1],
     prec_prop(p = 0.01, n = x$n, method = "wilson")$cv,
     tolerance = 1e-10
   )
@@ -2352,7 +2352,7 @@ test_that("achieved precision is method-consistent for nonbinding rows", {
 test_that("n_multi cluster results report accurate operational metrics", {
   tg <- data.frame(p = c(0.3, 0.15), cv = c(0.1, 0.12), icc_1 = c(0.02, 0.05))
   x <- n_cluster(tg, stage_cost = c(500, 50))
-  op <- x$operational
+  op <- x$integer
   expect_true(all(op$n == round(op$n)))
   expect_equal(op$total_n, prod(op$n))
   expect_equal(op$cost, op$n[[1]] * (500 + 50 * op$n[[2]]), tolerance = 1e-10)
@@ -2573,7 +2573,7 @@ test_that("a per-row case floor raises only that row's size", {
   expect_equal(res$n, 3000)
   expect_identical(res$binding, "b")
   # the floor lifts the row's size, so the achieved cv beats the target
-  expect_lt(res$detail$.cv_achieved[2L], res$detail$.cv_target[2L])
+  expect_lt(res$detail$.cv[2L], res$detail$.cv_target[2L])
 })
 
 test_that("a slack case floor does not change the multi-indicator size", {
@@ -2705,7 +2705,7 @@ test_that("a case floor above a finite population stops as in n_prop()", {
     "census"
   )
   expect_equal(census$n, 500)
-  expect_equal(census$detail$.cv_achieved, 0)
+  expect_equal(census$detail$.cv, 0)
 })
 
 test_that("a common size above another row's population stops", {
@@ -2790,8 +2790,8 @@ test_that("a floor row joins the precision rows of its domain", {
   one <- n_multi(long[long$lga == "Banjul", -1])
   expect_equal(one$n, 800 / (0.84 * 1.13))
   expect_true(is.na(one$detail$.cv_target[2]))
-  expect_true(is.na(one$detail$.cv_achieved[2]))
-  expect_lt(one$detail$.cv_achieved[1], 0.1)
+  expect_true(is.na(one$detail$.cv[2]))
+  expect_lt(one$detail$.cv[1], 0.1)
 })
 
 test_that("a floor on a precision row counts that row's respondents", {
@@ -3028,7 +3028,7 @@ test_that("free takes reach the optimum where two rows bind together", {
     tolerance = 1e-4
   )
   expect_equal(
-    max(under$detail$.cv_achieved / under$detail$.cv_target),
+    max(under$detail$.cv / under$detail$.cv_target),
     1,
     tolerance = 1e-8
   )
@@ -3096,7 +3096,7 @@ test_that("a joint split over three free stages returns for 3 and 4 domains", {
     expect_identical(nrow(fit$domains), nd)
     expect_lte(sum(fit$domains$.cost), 3e5 * (1 + 1e-9))
     expect_true(all(is.finite(fit$domains$.cv)))
-    expect_lte(sum(fit$operational$domains$.cost), 3e5)
+    expect_lte(sum(fit$integer$domains$.cost), 3e5)
   }
 })
 

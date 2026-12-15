@@ -52,12 +52,16 @@ test_that("joint and scalar proportion planning share response and FPC conventio
           deff = deff
         )
         expect_equal(
-          sized$detail$n,
+          sized$detail$.n,
           n_prop(.3, cv = .5, N = N, resp_rate = response, deff = deff)$n,
           tolerance = 1e-6
         )
-        expect_equal(prec_alloc_joint(sized)$cv, .5, tolerance = 1e-6)
-        expect_true(all(sized$operational$constraints$.pass))
+        expect_equal(
+          prec_alloc_joint(sized, solution = "continuous")$cv,
+          .5,
+          tolerance = 1e-6
+        )
+        expect_true(all(sized$integer$constraints$.pass))
       }
     }
   }
@@ -102,7 +106,7 @@ test_that("budget objectives use the corrected proportion variance", {
   frame <- data.frame(stratum = "S", N = 20)
   measures <- data.frame(stratum = "S", name = "y", p = .3)
   fit <- n_alloc_joint(frame, measures = measures, objective = "y", budget = 5)
-  expect_equal(fit$detail$n, 5)
+  expect_equal(fit$detail$.n, 5)
   expect_equal(fit$objective_value, prec_prop(.3, n = 5, N = 20)$cv^2)
 })
 
@@ -130,8 +134,8 @@ test_that("PSU-register designs retain their working proportion variance", {
   explicit$p <- NULL
   a <- n_alloc_joint(frame, measures = measures, targets = targets, psu = psu)
   b <- n_alloc_joint(frame, measures = explicit, targets = targets, psu = psu)
-  expect_equal(a$detail$n, b$detail$n)
-  expect_equal(a$detail$n_int, b$detail$n_int)
+  expect_equal(a$detail$.n, b$detail$.n)
+  expect_equal(a$integer$detail$.n, b$integer$detail$.n)
   expect_equal(prec_alloc_joint(a)$se, prec_alloc_joint(b)$se)
   expect_equal(
     prec_alloc_joint(

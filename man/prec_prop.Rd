@@ -25,7 +25,7 @@ prec_prop(p, ...)
   plan = NULL
 )
 
-\method{prec_prop}{svyplan_n}(p, ...)
+\method{prec_prop}{svyplan_n}(p, ..., solution = "integer")
 }
 \arguments{
 \item{p}{For the default method, the expected proportion, in (0, 1).
@@ -85,6 +85,10 @@ replaces the normal quantile by the t quantile under every method.
 \code{NULL} (default) treats the variance as known. See \code{\link[=n_prop]{n_prop()}}.}
 
 \item{plan}{Optional \code{\link[=svyplan]{svyplan()}} object providing design defaults.}
+
+\item{solution}{For a fit, the solution assessed, \code{"integer"} (default),
+the design in whole units, or \code{"continuous"}, the sizes before the
+whole-unit requirement. Not with a size given in \code{...}.}
 }
 \value{
 A \code{svyplan_prec} object with \code{type = "proportion"}:
@@ -226,11 +230,11 @@ prec_prop(p = 0.3, n = 1600 / 3, deff = 2.1)
 prec_prop(p = 0.28, n = 6000, deff = 2.5, resp_rate = 0.9,
           eligible_per_unit = 0.41)
 
-# Round trip from n_prop, at the continuous optimum and at the whole
-# sample to field
+# Round trip from n_prop, at the whole sample to field and at the
+# continuous solution
 res <- n_prop(p = 0.3, moe = 0.05)
 prec_prop(res)
-prec_prop(res, n = ceiling(res$n))
+prec_prop(res, solution = "continuous")
 
 }
 \seealso{

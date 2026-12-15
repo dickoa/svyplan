@@ -261,7 +261,7 @@ test_that("a schedule prints its issue profile as runs", {
   )
   out <- lg_print(x)
   expect_lte(max(nchar(out)), 60L)
-  v <- as.vector(tapply(x$issue$operational_issue, x$issue$period, sum))
+  v <- as.vector(tapply(x$issue$integer_issue, x$issue$period, sum))
   expect_identical(
     lg_row(out, "issue"),
     sprintf("%d at start-up, %d per period (periods 2 to 8)", v[1], v[2])
@@ -279,8 +279,11 @@ test_that("a schedule prints its issue profile as runs", {
   s <- lg_print(summary(x))
   expect_lte(max(nchar(s)), 60L)
   prof <- lg_table(s, "Issue profile")
-  expect_identical(as.numeric(prof$issue), x$issue$operational_issue)
-  expect_identical(as.numeric(prof$planned), round(x$issue$planned_issue, 2))
+  expect_identical(as.numeric(prof$issue), x$issue$integer_issue)
+  expect_identical(
+    as.numeric(prof$continuous),
+    round(x$issue$continuous_issue, 2)
+  )
   expect_identical(as.numeric(prof$cohort), x$issue$cohort_issue)
   e <- x$selections$panel_issue[[1L]]
   expect_identical(

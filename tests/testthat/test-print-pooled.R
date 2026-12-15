@@ -233,9 +233,9 @@ test_that("the assumptions name the inputs, occasions first", {
 test_that("an assessment prints its precision from the object", {
   fits <- pl_fits()
   cases <- list(
-    pooled_fit = prec_pooled(fits$pooled),
+    pooled_fit = prec_pooled(fits$pooled, solution = "continuous"),
     pooled_n = prec_pooled(p = 0.3, n = 200, occasions = 4),
-    change_fit = prec_change(fits$change),
+    change_fit = prec_change(fits$change, solution = "continuous"),
     change_pair = prec_change(
       var = c(100, 120),
       change = 2,
@@ -275,7 +275,7 @@ test_that("an assessment prints its precision from the object", {
   expect_false(n == floor(n))
   expect_identical(
     pl_rows(out, "n per occasion"),
-    paste(.fmt_sig(n, 7L), "(continuous optimum)")
+    paste(.fmt_sig(n, 7L), "(continuous solution)")
   )
   expect_identical(
     pl_rows(capture.output(print(cases$change_pair)), "n"),
@@ -323,7 +323,7 @@ test_that("the summary sizes are those of the summary object", {
     sizes <- if (identical(s$kind, "pooled")) as.list(s$sizes) else s$n
     out <- capture.output(print(s))
     both <- function(v) paste(v, collapse = " then ")
-    expect_identical(pl_rows(out, "n"), both(format(sizes$field)), label = nm)
+    expect_identical(pl_rows(out, "n"), both(format(sizes$integer)), label = nm)
     expect_identical(
       pl_rows(out, "continuous"),
       both(.fmt_sig(sizes$continuous, 7L)),
@@ -360,7 +360,7 @@ test_that("the effective size counts the eligible units the precision uses", {
   expect_equal(pooled$sizes[["eligible"]], 168 * 1.2, tolerance = 1e-12)
 
   change <- summary(fits$change_eligible)
-  field <- change$n$field
+  field <- change$n$integer
   expect_equal(change$n$effective, field * 0.8 * 1.4, tolerance = 1e-12)
   expect_equal(change$n$eligible, field * 0.8 * 1.4, tolerance = 1e-12)
   oracle <- prec_change(

@@ -34,7 +34,7 @@ fields \code{type}, \code{method}, \code{target} (its \code{scale} and \code{val
 multi-indicator size has \code{kind = "multi"} and the fields \code{sizes},
 \code{binding}, \code{binding_cause}, \code{n_domain_max}, \code{domains}, \code{domain_values},
 \code{indicators} and \code{assumptions}. A single-indicator cluster size has \code{kind = "single"} and
-the fields \code{stages}, \code{question}, \code{design}, \code{field}, \code{eligible}, \code{cost}
+the fields \code{stages}, \code{question}, \code{design}, \code{integer}, \code{eligible}, \code{cost}
 and \code{assumptions}. A multi-indicator cluster size has \code{kind = "multi"}
 and the fields \code{stages}, \code{question}, \code{design}, \code{domains},
 \code{domain_values}, \code{total}, \code{worst}, \code{binding}, \code{binding_cause},
@@ -47,27 +47,27 @@ target, precision at the whole size, and assumptions, and add an
 \description{
 \code{print()} gives the result of \code{\link[=n_prop]{n_prop()}}, \code{\link[=n_mean]{n_mean()}}, \code{\link[=n_ratio]{n_ratio()}},
 \code{\link[=n_multi]{n_multi()}}, \code{\link[=n_cluster]{n_cluster()}}, \code{\link[=n_change]{n_change()}} and \code{\link[=n_pooled]{n_pooled()}}. \code{summary()}
-gives the quantities derived from it at the fielded design, the whole
-sample size or the whole stage sizes in \verb{$operational}, with the
+gives the quantities derived from it at the integer solution, the whole
+sample size or the whole stage sizes in \verb{$integer}, with the
 continuous solution they round.
 }
 \details{
 Results of \code{\link[=n_alloc]{n_alloc()}} have their own summary, described in
 \link{summary.svyplan_alloc}.
-\subsection{Field size}{
+\subsection{Integer solution}{
 
 A one-stage size is fielded as \code{ceiling(n)}. Separate domain quotas are
 fielded one by one, so their total is the sum of the whole quotas. Under
 natural incidence the whole total is fielded and each domain is expected
 at that total times its share, which need not be whole. A cluster design
-is fielded as \verb{$operational}, and a cluster design with domains as each
-row of \verb{$operational$domains}.
+is fielded as \verb{$integer}, and a cluster design with domains as each
+row of \verb{$integer$domains}.
 }
 
-\subsection{Precision at the field size}{
+\subsection{Precision at the integer solution}{
 
 The precision is that of the matching \verb{prec_*()} function evaluated at
-the field size, so it can be slightly better than the target the
+the integer solution, so it can be slightly better than the target the
 continuous size meets exactly. The target and achieved precision of each
 indicator are reported on the scale of the target (\code{moe}, \code{rmoe} or
 \code{cv}). A row with only a respondent floor has no precision and is
@@ -77,7 +77,7 @@ confidence level the size was planned for (\code{1 - alpha}).
 
 \subsection{Derived sizes}{
 
-Expected respondents are the field size times the response and
+Expected respondents are the whole size times the response and
 eligibility rates, and eligible respondents multiply that by
 \code{eligible_per_unit}. The effective size divides the units analyzed by the
 design effect. For a cluster design the design effect and the effective
@@ -93,9 +93,9 @@ The binding indicator of \code{n_multi()} is the row whose requirement sets
 the size, and \code{binding_cause} gives the requirement that set it: \code{"precision"},
 \code{"min_cases"}, \code{"min_respondents"} or \code{"min_n_domain"}. For a
 multi-indicator cluster design it is the row with the largest ratio of
-achieved to target cv at the field design, which need not be the row with
+achieved to target cv at the integer solution, which need not be the row with
 the worst cv. With domains it is that row in the domain with the worst cv
-at the field design.
+at the integer solution.
 }
 
 \subsection{Domains}{

@@ -116,7 +116,7 @@ test_that("prec_multi requires n column", {
 test_that("prec_multi.svyplan_n preserves proportion method from n_multi()", {
   targets <- data.frame(p = 0.05, moe = 0.02)
   n_res <- n_multi(targets, prop_method = "wilson")
-  p_res <- prec_multi(n_res)
+  p_res <- prec_multi(n_res, solution = "continuous")
   ref <- prec_prop(p = 0.05, n = n_res$n, method = "wilson")
 
   expect_equal(p_res$detail$.moe[1], ref$moe, tolerance = 1e-6)
@@ -378,7 +378,10 @@ test_that("the multistage moe round trip closes under every method", {
       icc_1 = 0.02,
       prop_method = m
     )
-    achieved <- prec_cluster(n_cluster(tg, stage_cost = c(500, 50)))
+    achieved <- prec_cluster(
+      n_cluster(tg, stage_cost = c(500, 50)),
+      solution = "continuous"
+    )
     expect_equal(achieved$detail$.moe, 0.03, tolerance = 1e-8)
     expect_equal(
       achieved$detail$.se,
@@ -398,9 +401,9 @@ test_that("a negative mean keeps the multistage moe conversion positive", {
   )
   res <- n_cluster(tg, stage_cost = c(500, 50))
   expect_gt(res$detail$.cv_target, 0)
-  expect_equal(res$detail$.cv_target, res$detail$.cv_achieved, tolerance = 1e-6)
+  expect_equal(res$detail$.cv_target, res$detail$.cv, tolerance = 1e-6)
 
-  achieved <- prec_cluster(res)
+  achieved <- prec_cluster(res, solution = "continuous")
   expect_gt(achieved$detail$.se, 0)
   expect_equal(achieved$detail$.moe, 1, tolerance = 1e-8)
 })
@@ -522,7 +525,7 @@ test_that("a cv-target allocation reports .se and .moe on the way back", {
     ),
     stage_cost = c(500, 50)
   )
-  d <- prec_cluster(fit)$detail
+  d <- prec_cluster(fit, solution = "continuous")$detail
 
   expect_true(all(is.finite(d$.se)))
   expect_equal(d$.se, d$.cv * c(0.3, 0.1), tolerance = 1e-12)
@@ -560,8 +563,8 @@ test_that("prec_multi(fit) assesses every row at the size the fit chose", {
     p = 0.5,
     moe = c(0.10, 0.01)
   ))
-  pr <- prec_multi(fit)
-  expect_equal(pr$cv, fit$detail$.cv_achieved)
+  pr <- prec_multi(fit, solution = "continuous")
+  expect_equal(pr$cv, fit$detail$.cv)
   expect_equal(pr$params$indicators$n, rep(fit$n, 2))
   expect_equal(n_multi(pr)$n, fit$n)
 })
@@ -575,10 +578,13 @@ test_that("prec_multi(fit) assesses a domain at its quota or its yield", {
     share = c(0.25, 0.75)
   )
   sep <- n_multi(ind, domains = "dom")
-  expect_equal(prec_multi(sep)$params$indicators$n, sep$domains$.n)
+  expect_equal(
+    prec_multi(sep, solution = "continuous")$params$indicators$n,
+    sep$domains$.n
+  )
 
   nat <- n_multi(ind, domains = "dom", domain_sampling = "natural")
-  pr <- prec_multi(nat)
+  pr <- prec_multi(nat, solution = "continuous")
   expect_equal(pr$params$indicators$n, nat$n * c(0.25, 0.75))
   expect_equal(pr$cv[1], prec_prop(0.5, n = nat$n * 0.25)$cv)
   expect_lt(pr$cv[2], pr$cv[1])
@@ -599,8 +605,8 @@ test_that("prec_multi(fit) drops the floors that shaped the size", {
     min_cases = c(NA, 1)
   ))
   for (fit in list(binding, slack)) {
-    pr <- prec_multi(fit)
-    expect_equal(pr$cv, fit$detail$.cv_achieved)
+    pr <- prec_multi(fit, solution = "continuous")
+    expect_equal(pr$cv, fit$detail$.cv)
     expect_null(pr$params$indicators$min_cases)
   }
   doms <- n_multi(
@@ -613,7 +619,7 @@ test_that("prec_multi(fit) drops the floors that shaped the size", {
     ),
     domains = "dom"
   )
-  pr <- prec_multi(doms)
+  pr <- prec_multi(doms, solution = "continuous")
   expect_identical(pr$params$indicators$name, c("a", "a"))
   expect_equal(pr$params$indicators$n, doms$domains$.n)
   expect_equal(n_multi(pr)$n, doms$n)

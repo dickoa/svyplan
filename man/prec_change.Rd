@@ -32,7 +32,7 @@ prec_change(var = NULL, ...)
   plan = NULL
 )
 
-\method{prec_change}{svyplan_n}(var, ...)
+\method{prec_change}{svyplan_n}(var, ..., solution = "integer")
 }
 \arguments{
 \item{var}{For the default method, the population variance \eqn{S^2} on
@@ -134,6 +134,10 @@ of the interval with a t quantile. \code{NULL} (default) applies no
 adjustment.}
 
 \item{plan}{Optional \code{\link[=svyplan]{svyplan()}} object providing design defaults.}
+
+\item{solution}{For a fit, the solution assessed, \code{"integer"} (default),
+the design in whole units, or \code{"continuous"}, the sizes before the
+whole-unit requirement. Not with a size given in \code{...}.}
 }
 \value{
 A \code{svyplan_prec} object with \code{type = "change"}:
@@ -161,8 +165,8 @@ included.}
 }
 
 For a fit \code{res} from \code{\link[=n_change]{n_change()}}, \code{prec_change(res)} evaluates the
-continuous sizes. Use \code{prec_change(res, n = as.integer(res))} for the
-whole sizes.
+integer solution and \code{prec_change(res, solution = "continuous")} the
+continuous sizes.
 }
 \description{
 Computes the standard error, margin of error and coefficient of

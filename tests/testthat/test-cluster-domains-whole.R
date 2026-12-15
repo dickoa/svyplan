@@ -52,9 +52,9 @@ test_that("a joint floor holds when a PSU cost makes the total less than proport
     )
   )
   expect_true(all(fit$domains$.total_n >= 100 - 1e-8))
-  expect_true(all(fit$operational$domains$.total_n >= 100))
+  expect_true(all(fit$integer$domains$.total_n >= 100))
   expect_equal(sum(fit$domains$.cost), 2450, tolerance = 1e-8)
-  expect_lte(fit$operational$cost, 2450)
+  expect_lte(fit$integer$cost, 2450)
 })
 
 test_that("a joint floor is found under population caps and across three domains", {
@@ -80,8 +80,8 @@ test_that("a joint floor is found under population caps and across three domains
     fpc = "stage"
   )
   expect_true(all(three$domains$.total_n >= 100 - 1e-8))
-  expect_true(all(three$operational$domains$.total_n >= 100))
-  expect_lte(three$operational$cost, 3700)
+  expect_true(all(three$integer$domains$.total_n >= 100))
+  expect_lte(three$integer$cost, 3700)
 
   expect_error(
     n_cluster(
@@ -158,7 +158,7 @@ test_that("a floor only a continuous design reaches is an error at its whole cos
     stage_n = c(2, 2, NA),
     min_n_domain = 42
   )
-  expect_equal(room$operational$domains$stage_3, c(11L, 11L))
+  expect_equal(room$integer$domains$stage_3, c(11L, 11L))
 })
 
 ## Floors reached by raising the takes
@@ -211,8 +211,8 @@ test_that("a joint floor is reached by a larger take than the precision optimum"
     for (fl in c(30, 40, 80)) {
       expect_no_warning(fit <- .floor_fit(tab, fpc, min_n_domain = fl))
       expect_true(all(fit$domains$.total_n >= fl - 1e-8))
-      expect_true(all(fit$operational$domains$.total_n >= fl))
-      expect_lte(fit$operational$cost, 4800)
+      expect_true(all(fit$integer$domains$.total_n >= fl))
+      expect_lte(fit$integer$cost, 4800)
       ## The least take reaching the floor at each domain's share.
       expect_equal(
         fit$domains$stage_2,
@@ -260,7 +260,7 @@ test_that("free takes do no worse than any fixed take under a joint floor", {
         min_n_domain = fl
       )
       expect_true(all(fit$domains$.total_n >= fl - 1e-8))
-      expect_true(all(fit$operational$domains$.total_n >= fl))
+      expect_true(all(fit$integer$domains$.total_n >= fl))
       ratios <- mapply(
         function(b, cc) {
           .grid_ratio(
@@ -320,7 +320,7 @@ test_that("a joint floor that does not bind leaves the design as it was", {
       free$domains$stage_2,
       tolerance = 1e-6
     )
-    expect_equal(floored$operational$domains, free$operational$domains)
+    expect_equal(floored$integer$domains, free$integer$domains)
   }
 })
 
@@ -351,9 +351,9 @@ test_that("an exactly affordable joint design returns its unique split", {
     fpc = "stage"
   )
   expect_equal(fit$domains$stage_2, c(1, 1), tolerance = 1e-8)
-  expect_equal(fit$operational$domains$stage_1, c(2L, 2L))
-  expect_equal(fit$operational$domains$stage_2, c(1L, 1L))
-  expect_equal(fit$operational$cost, 440)
+  expect_equal(fit$integer$domains$stage_1, c(2L, 2L))
+  expect_equal(fit$integer$domains$stage_2, c(1L, 1L))
+  expect_equal(fit$integer$cost, 440)
 
   plain <- n_cluster(
     .dom_tab()[, c("name", "p", "cv", "icc_1", "region")],
@@ -363,7 +363,7 @@ test_that("an exactly affordable joint design returns its unique split", {
     budget = 440,
     stage_n = c(2, NA)
   )
-  expect_equal(plain$operational$domains$stage_2, c(1L, 1L))
+  expect_equal(plain$integer$domains$stage_2, c(1L, 1L))
 
   three <- n_cluster(
     .dom_tab(N = 10000, levels = c("A", "B", "C")),
@@ -374,7 +374,7 @@ test_that("an exactly affordable joint design returns its unique split", {
     stage_n = c(2, NA),
     fpc = "stage"
   )
-  expect_equal(three$operational$cost, 660)
+  expect_equal(three$integer$cost, 660)
 })
 
 ## Whole designs of domain fits
@@ -389,11 +389,11 @@ test_that("a joint fit has a whole design within the budget", {
     budget = 450,
     stage_n = c(2, NA)
   )
-  w <- fit$operational$domains
+  w <- fit$integer$domains
   expect_type(w$stage_1, "integer")
   expect_equal(w$.cost, .whole_cost(w, c(100, 10)))
-  expect_lte(fit$operational$cost, 450)
-  expect_equal(fit$operational$cost, sum(w$.cost))
+  expect_lte(fit$integer$cost, 450)
+  expect_equal(fit$integer$cost, sum(w$.cost))
   expect_equal(
     w$.cv,
     sqrt((0.7 / 0.3) * (1 + 0.05 * (w$stage_2 - 1)) / (w$stage_1 * w$stage_2)),
@@ -411,8 +411,8 @@ test_that("a joint fit has a whole design within the budget", {
       stage_n = c(2, NA)
     )
     row <- w[w$region == d, ]
-    expect_equal(c(row$stage_1, row$stage_2), unname(one$operational$n))
-    expect_equal(row$.cv, one$operational$cv, tolerance = 1e-12)
+    expect_equal(c(row$stage_1, row$stage_2), unname(one$integer$n))
+    expect_equal(row$.cv, one$integer$cv, tolerance = 1e-12)
   }
 
   fc <- n_cluster(
@@ -424,8 +424,8 @@ test_that("a joint fit has a whole design within the budget", {
     fixed_cost = 50,
     fpc = "stage"
   )
-  expect_equal(fc$operational$cost, 50 + sum(fc$operational$domains$.cost))
-  expect_lte(fc$operational$cost, 1500)
+  expect_equal(fc$integer$cost, 50 + sum(fc$integer$domains$.cost))
+  expect_lte(fc$integer$cost, 1500)
 })
 
 test_that("a separate fit keeps each domain's scalar whole design", {
@@ -445,10 +445,10 @@ test_that("a separate fit keeps each domain's scalar whole design", {
     stage_n = c(2, NA),
     fpc = "stage"
   )
-  w <- fit$operational$domains
-  expect_equal(c(w$stage_1[1], w$stage_2[1]), unname(one$operational$n))
-  expect_equal(w$.cost[1], one$operational$cost)
-  expect_equal(w$.cv[1], one$operational$cv, tolerance = 1e-12)
+  w <- fit$integer$domains
+  expect_equal(c(w$stage_1[1], w$stage_2[1]), unname(one$integer$n))
+  expect_equal(w$.cost[1], one$integer$cost)
+  expect_equal(w$.cv[1], one$integer$cv, tolerance = 1e-12)
   expect_true(all(w$.cost <= 450))
 
   three <- .dom_three()
@@ -466,18 +466,18 @@ test_that("a separate fit keeps each domain's scalar whole design", {
       budget = 3000,
       fixed_cost = 100
     )
-    row <- sep$operational$domains[sep$operational$domains$region == d, ]
+    row <- sep$integer$domains[sep$integer$domains$region == d, ]
     expect_equal(
       c(row$stage_1, row$stage_2, row$stage_3),
-      unname(alone$operational$n)
+      unname(alone$integer$n)
     )
-    expect_equal(row$.cost, alone$operational$cost)
+    expect_equal(row$.cost, alone$integer$cost)
     ## z has the larger cv and y the larger ratio to its target.
-    ratio <- alone$operational$cv_by_target / alone$detail$.cv_target
+    ratio <- alone$integer$detail$.cv / alone$detail$.cv_target
     expect_identical(alone$detail$name[which.max(ratio)], "y")
     expect_gt(
-      alone$operational$cv_by_target[2],
-      alone$operational$cv_by_target[1]
+      alone$integer$detail$.cv[2],
+      alone$integer$detail$.cv[1]
     )
     expect_identical(row$.binding, "y")
   }
@@ -491,7 +491,7 @@ test_that("a three-stage joint fit stays within the budget", {
     allocation = "joint",
     budget = 6000
   )
-  w <- fit$operational$domains
+  w <- fit$integer$domains
   expect_equal(w$.cost, .whole_cost(w, c(200, 40, 5)))
   expect_lte(sum(w$.cost), 6000)
   expect_equal(w$.total_n, w$stage_1 * w$stage_2 * w$stage_3)
@@ -553,9 +553,9 @@ test_that("joint domain shares reserve the cost of a whole design at the floor",
     )
   }
   fit <- fit_at(690)
-  d <- fit$operational$domains
+  d <- fit$integer$domains
   expect_true(all(d$.total_n >= 41))
-  expect_lte(fit$operational$cost, 690)
+  expect_lte(fit$integer$cost, 690)
   expect_equal(d$stage_1, c(3, 3))
 
   # within 1 percent of the best whole design by enumeration
@@ -582,7 +582,7 @@ test_that("joint domain shares reserve the cost of a whole design at the floor",
       },
       numeric(1)
     ))
-    d <- fit_at(budget)$operational$domains
+    d <- fit_at(budget)$integer$domains
     expect_lte(max(d$.cv / c(0.15, 0.2)), best * 1.01)
   }
 
@@ -624,10 +624,10 @@ test_that("a fixed PSU count above what the floor needs still prices the floor",
   free <- fit_at()
   floored <- fit_at(min_n_domain = 1)
   expect_equal(
-    floored$operational$domains$.total_n,
-    free$operational$domains$.total_n
+    floored$integer$domains$.total_n,
+    free$integer$domains$.total_n
   )
-  expect_true(all(fit_at(min_n_domain = 50)$operational$domains$.total_n >= 50))
+  expect_true(all(fit_at(min_n_domain = 50)$integer$domains$.total_n >= 50))
 
   least <- function(m, co, lo, hi) {
     svyplan:::.stage_min_total_cost(m, co, lo, hi, whole = TRUE)
@@ -674,7 +674,7 @@ test_that("a fixed PSU count above what the floor needs still prices the floor",
         budget = fit$domains$.cost[d],
         ...
       ))
-      max(one$detail$.cv_achieved / one$detail$.cv_target)
+      max(one$detail$.cv / one$detail$.cv_target)
     },
     numeric(1L)
   )
@@ -710,7 +710,7 @@ test_that("a joint split without correction is proportional to each domain's cos
         stage_cost = cost,
         budget = 1e5
       )
-      1e5 * max(one$detail$.cv_achieved / one$detail$.cv_target)^2
+      1e5 * max(one$detail$.cv / one$detail$.cv_target)^2
     },
     numeric(1L)
   )
@@ -762,7 +762,7 @@ test_that("two domains split as a search over the share finds", {
               cs$args
             )
           ))
-          max(one$detail$.cv_achieved / one$detail$.cv_target)
+          max(one$detail$.cv / one$detail$.cv_target)
         },
         numeric(1L)
       ))
@@ -813,7 +813,7 @@ test_that("a joint split keeps a whole design for a domain that needs almost not
     "single PSU"
   )
   expect_gte(fit$domains$.cost[3], 550)
-  w <- fit$operational$domains
+  w <- fit$integer$domains
   expect_gte(w$stage_1[3], 1)
   expect_lte(sum(w$.cost), 1e5)
   r <- .dom_ratio(fit, tab, c(500, 50))
@@ -962,7 +962,7 @@ test_that("a fixed PSU count that rounds down floors each share at its continuou
       stage_n = c(2.4, NA)
     )
     expect_equal(dom$stage_2[at], one$n[["stage_2"]], tolerance = 1e-8)
-    expect_equal(dom$.cv[at], max(one$detail$.cv_achieved), tolerance = 1e-8)
+    expect_equal(dom$.cv[at], max(one$detail$.cv), tolerance = 1e-8)
   }
   worst <- dom$.cv /
     vapply(
@@ -975,7 +975,7 @@ test_that("a fixed PSU count that rounds down floors each share at its continuou
   above <- dom$.cost > 264 * (1 + 1e-9)
   expect_true(any(above))
   expect_true(all(worst[!above] <= max(worst[above]) * (1 + 1e-8)))
-  expect_lte(fit$operational$cost, 800)
+  expect_lte(fit$integer$cost, 800)
 })
 
 test_that("a joint budget at exactly the summed floors fits and one just below is an error", {
@@ -1024,8 +1024,8 @@ test_that("a fixed PSU count that rounds up floors each share at its whole cost"
     domains = "region",
     allocation = "joint"
   )
-  expect_identical(fit$operational$domains$stage_1, c(3L, 3L))
-  expect_lte(fit$operational$cost, 660)
+  expect_identical(fit$integer$domains$stage_1, c(3L, 3L))
+  expect_lte(fit$integer$cost, 660)
 })
 
 test_that("fractional fixed takes under the stage correction fit at their continuous floor", {
@@ -1042,7 +1042,7 @@ test_that("fractional fixed takes under the stage correction fit at their contin
   fits <- function(...) suppressWarnings(n_cluster(...))
   fit <- do.call(fits, c(args, budget = 248))
   expect_equal(fit$domains$.cost, c(124, 124), tolerance = 1e-10)
-  expect_lte(fit$operational$cost, 248)
+  expect_lte(fit$integer$cost, 248)
   expect_no_error(do.call(fits, c(args, budget = 260)))
   expect_error(do.call(fits, c(args, budget = 247.99)), "costs 248 plus")
 
@@ -1059,7 +1059,7 @@ test_that("fractional fixed takes under the stage correction fit at their contin
   )
   fit3 <- do.call(fits, c(args3, budget = 264.32))
   expect_equal(fit3$domains$.cost, c(132.16, 132.16), tolerance = 1e-10)
-  expect_lte(fit3$operational$cost, 264.32)
+  expect_lte(fit3$integer$cost, 264.32)
   expect_no_error(do.call(fits, c(args3, budget = 270)))
   expect_error(do.call(fits, c(args3, budget = 264.3)), "costs 264.3 plus")
 })
@@ -1092,8 +1092,8 @@ test_that("a domain floor is reached under a fractional fixed PSU count", {
       allocation = "joint"
     )
     expect_true(all(fit$domains$.total_n >= 100 - 1e-8))
-    expect_true(all(fit$operational$domains$.total_n >= 100))
-    expect_lte(fit$operational$cost, 3000)
+    expect_true(all(fit$integer$domains$.total_n >= 100))
+    expect_lte(fit$integer$cost, 3000)
   }
   ## 2.4 PSUs reach 100 at 240 + 10 * 100 = 1240, and the 2 PSUs fielded
   ## at a take of 50 cost 1200.
@@ -1122,7 +1122,7 @@ test_that("a domain floor is reached under a fractional fixed PSU count", {
     allocation = "joint",
     fpc = "stage"
   )
-  expect_true(all(fit$operational$domains$.total_n >= 20))
+  expect_true(all(fit$integer$domains$.total_n >= 20))
 })
 
 test_that("free PSUs keep at least one PSU at the continuous floor", {
@@ -1164,10 +1164,10 @@ test_that("free PSUs keep at least one PSU at the continuous floor", {
       budget = share,
       ...
     ))
-    op <- fit$operational$domains[fit$operational$domains$region == lev, ]
+    op <- fit$integer$domains[fit$integer$domains$region == lev, ]
     expect_equal(
-      unname(unlist(op[names(one$operational$n)])),
-      unname(one$operational$n)
+      unname(unlist(op[names(one$integer$n)])),
+      unname(one$integer$n)
     )
   }
 }
@@ -1218,7 +1218,7 @@ test_that("a domain floor already met keeps the minimum-PSU allowance", {
   )
   fit <- suppressWarnings(do.call(n_cluster, c(args30, budget = 308)))
   expect_true(all(fit$domains$.total_n >= 30 - 1e-8))
-  expect_true(all(fit$operational$domains$.total_n >= 30))
+  expect_true(all(fit$integer$domains$.total_n >= 30))
   expect_error(
     suppressWarnings(do.call(n_cluster, c(args30, budget = 307))),
     "require 308 together"
@@ -1253,7 +1253,7 @@ test_that("a fixed take above the whole population cap is priced at the cap", {
     fpc = "stage"
   )
   fit <- suppressWarnings(do.call(n_cluster, c(args, budget = 252)))
-  expect_identical(fit$operational$domains$stage_2, c(2L, 2L))
+  expect_identical(fit$integer$domains$stage_2, c(2L, 2L))
   .expect_domains_as_scalar(
     fit,
     tab,
@@ -1317,12 +1317,12 @@ test_that("a floor search stopped at its limit accepts a funded budget", {
   expect_error(joint(21192, 1), class = "svyplan_error_search_limit")
   fit <- joint(21192, 1e5)
   expect_identical(
-    unname(as.matrix(fit$operational$domains[,
+    unname(as.matrix(fit$integer$domains[,
       c("stage_1", "stage_2", "stage_3")
     ])),
     matrix(c(3L, 3L, 14L, 14L, 11L, 11L), 2)
   )
-  expect_equal(fit$operational$cost, 21192)
+  expect_equal(fit$integer$cost, 21192)
   for (max_nodes in c(1, 1e5)) {
     expect_error(
       joint(20000, max_nodes),
@@ -1455,11 +1455,11 @@ test_that("a joint budget fields the least worst ratio over whole designs", {
     12
   )
   expect_equal(best, 4.944132, tolerance = 1e-6)
-  expect_equal(max(fit$operational$domains$.cv / di$cv), best, tolerance = 1e-9)
-  expect_equal(fit$operational$cost, 12)
-  expect_identical(fit$operational$search$status, "optimal")
-  expect_lte(fit$operational$search$bound, fit$operational$search$ratio)
-  expect_lte(fit$operational$search$gap, 1e-9)
+  expect_equal(max(fit$integer$domains$.cv / di$cv), best, tolerance = 1e-9)
+  expect_equal(fit$integer$cost, 12)
+  expect_identical(fit$integer$search$status, "optimal")
+  expect_lte(fit$integer$search$bound, fit$integer$search$ratio)
+  expect_lte(fit$integer$search$gap, 1e-9)
 })
 
 test_that("joint whole designs match enumeration over floors, costs and caps", {
@@ -1543,13 +1543,13 @@ test_that("joint whole designs match enumeration over floors, costs and caps", {
       next
     }
     expect_equal(
-      max(fit$operational$domains$.cv / cv),
+      max(fit$integer$domains$.cv / cv),
       best,
       tolerance = 1e-9,
       info = info
     )
-    expect_lte(fit$operational$cost, budget * (1 + 1e-9))
-    expect_identical(fit$operational$search$status, "optimal", info = info)
+    expect_lte(fit$integer$cost, budget * (1 + 1e-9))
+    expect_identical(fit$integer$search$status, "optimal", info = info)
     checked <- checked + 1L
   }
   expect_identical(c(checked, refused), c(25L, 3L))
@@ -1571,9 +1571,9 @@ test_that("a joint whole search stopped at its node limit reports it", {
     budget = 12,
     control = list(max_nodes = 8)
   ))
-  expect_identical(fit$operational$search$status, "limit")
-  expect_lte(fit$operational$search$bound, fit$operational$search$ratio)
-  expect_lte(fit$operational$cost, 12)
+  expect_identical(fit$integer$search$status, "limit")
+  expect_lte(fit$integer$search$bound, fit$integer$search$ratio)
+  expect_lte(fit$integer$cost, 12)
 })
 
 test_that("the joint minimax improves a poor first design and reports when it stops", {
@@ -1634,13 +1634,13 @@ test_that("a joint budget funds whole floors that another split cannot fund", {
   ## 18 a (b = 2, a >= 2). The only pair within 78 is 42 + 36.
   for (fc in c(0, 500)) {
     fit <- joint(78 + fc, fc)
-    op <- fit$operational$domains
+    op <- fit$integer$domains
     expect_identical(
       unname(as.matrix(op[, c("stage_1", "stage_2", "stage_3")])),
       matrix(c(3L, 2L, 1L, 2L, 3L, 3L), 2),
       info = fc
     )
-    expect_equal(fit$operational$cost, 78 + fc)
+    expect_equal(fit$integer$cost, 78 + fc)
     expect_lte(fit$cost, 78 + fc)
     expect_true(all(fit$domains$.total_n >= 9 - 1e-8))
   }
@@ -1663,10 +1663,10 @@ test_that("the joint record describes the returned design and its work", {
     allocation = "joint",
     budget = 12
   ))
-  s <- fit$operational$search
+  s <- fit$integer$search
   expect_equal(
     s$ratio,
-    max(fit$operational$domains$.cv / di$cv),
+    max(fit$integer$domains$.cv / di$cv),
     tolerance = 1e-12
   )
   expect_equal(sum(s$nodes_by_domain), s$nodes)
@@ -1679,10 +1679,10 @@ test_that("the joint record describes the returned design and its work", {
     budget = 12,
     control = list(max_nodes = 8)
   ))
-  expect_lte(stopped$operational$search$nodes, 8)
+  expect_lte(stopped$integer$search$nodes, 8)
   expect_equal(
-    sum(stopped$operational$search$nodes_by_domain),
-    stopped$operational$search$nodes
+    sum(stopped$integer$search$nodes_by_domain),
+    stopped$integer$search$nodes
   )
 })
 

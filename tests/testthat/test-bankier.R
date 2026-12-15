@@ -13,15 +13,15 @@ test_that("Bankier uses population CV times the chosen measure to a power", {
   for (q in c(0, .5, 1)) {
     fit <- n_alloc(f, n = 60, alloc = "power", alloc_q = q)
     weights <- c(.2, 1) * c(10000, 2000)^q
-    expect_equal(fit$detail$n, 60 * weights / sum(weights))
-    expect_equal(sum(fit$detail$n_int), 60)
+    expect_equal(fit$detail$.n, 60 * weights / sum(weights))
+    expect_equal(sum(fit$integer$detail$.n), 60)
   }
   expect_equal(
-    n_alloc(f, n = 60, alloc = "power", alloc_q = 0)$detail$n,
+    n_alloc(f, n = 60, alloc = "power", alloc_q = 0)$detail$.n,
     c(10, 50)
   )
   expect_equal(
-    n_alloc(f, n = 60, alloc = "power", alloc_q = 1)$detail$n,
+    n_alloc(f, n = 60, alloc = "power", alloc_q = 1)$detail$.n,
     c(30, 30)
   )
 })
@@ -30,31 +30,31 @@ test_that("default totals give Neyman at q one and population CVs at q zero", {
   f <- bankier_frame()
   f$alloc_measure <- NULL
   expect_equal(
-    n_alloc(f, n = 60, alloc = "power", alloc_q = 1)$detail$n,
-    n_alloc(f, n = 60, alloc = "neyman")$detail$n
+    n_alloc(f, n = 60, alloc = "power", alloc_q = 1)$detail$.n,
+    n_alloc(f, n = 60, alloc = "neyman")$detail$.n
   )
   expect_equal(
-    n_alloc(f, n = 60, alloc = "power", alloc_q = 0)$detail$n,
+    n_alloc(f, n = 60, alloc = "power", alloc_q = 0)$detail$.n,
     c(10, 50)
   )
   f$alloc_measure <- f$N
   expect_equal(
-    n_alloc(f, n = 60, alloc = "power", alloc_q = 1)$detail$n,
+    n_alloc(f, n = 60, alloc = "power", alloc_q = 1)$detail$.n,
     c(10, 50)
   )
 })
 
 test_that("Bankier supports signed means and is invariant to common scales", {
   f <- bankier_frame()
-  base <- n_alloc(f, n = 60, alloc = "power")$detail$n
+  base <- n_alloc(f, n = 60, alloc = "power")$detail$.n
   f$alloc_measure <- f$alloc_measure * 1e200
   f$mean <- -f$mean
-  expect_equal(n_alloc(f, n = 60, alloc = "power")$detail$n, base)
+  expect_equal(n_alloc(f, n = 60, alloc = "power")$detail$.n, base)
   f$alloc_measure <- NULL
-  base <- n_alloc(f, n = 60, alloc = "power")$detail$n
+  base <- n_alloc(f, n = 60, alloc = "power")$detail$.n
   f$mean <- f$mean * 1e100
   f$sd <- f$sd * 1e100
-  expect_equal(n_alloc(f, n = 60, alloc = "power")$detail$n, base)
+  expect_equal(n_alloc(f, n = 60, alloc = "power")$detail$.n, base)
 })
 
 test_that("Bankier validates means and measures and retains zero-variance bounds", {
@@ -77,12 +77,12 @@ test_that("Bankier validates means and measures and retains zero-variance bounds
   f <- bankier_frame()
   f$sd[1] <- 0
   expect_equal(
-    n_alloc(f, n = 60, alloc = "power", min_n_stratum = 4)$detail$n,
+    n_alloc(f, n = 60, alloc = "power", min_n_stratum = 4)$detail$.n,
     c(4, 56)
   )
   f$sd[] <- 0
   expect_warning(fit <- n_alloc(f, n = 60, alloc = "power"), "all 'sd'")
-  expect_equal(fit$detail$n, c(30, 30))
+  expect_equal(fit$detail$.n, c(30, 30))
 })
 
 # A candidate partition with a zero stratum mean is skipped by the boundary
@@ -107,19 +107,28 @@ test_that("custom Bankier measures survive prediction and precision round trips"
   f$alloc_measure <- c(500, 8000)
   fit <- n_alloc(f, n = 60, alloc = "power", alloc_q = .3)
   precision <- prec_alloc(fit)
-  expect_equal(n_alloc(precision, n = 60)$detail$n, fit$detail$n)
+  expect_equal(n_alloc(precision, n = 60)$detail$.n, fit$detail$.n)
   expect_equal(precision$params$frame$alloc_measure, f$alloc_measure)
-  grid <- predict(fit, data.frame(alloc_q = c(0, .5, 1)))
+  grid <- predict(
+    fit,
+    data.frame(alloc_q = c(0, .5, 1)),
+    solution = c("integer", "continuous")
+  )
   for (i in 1:3) {
     direct <- n_alloc(f, n = 60, alloc = "power", alloc_q = c(0, .5, 1)[i])
-    expect_equal(grid$cv[i], direct$cv)
+    expect_equal(grid$.cv[grid$.solution == "continuous"][i], direct$cv)
+    expect_equal(grid$.cv[grid$.solution == "integer"][i], direct$integer$cv)
   }
   sized <- n_alloc(f, cv = .1, alloc = "power")
-  expect_equal(prec_alloc(sized)$cv, .1, tolerance = 1e-6)
+  expect_equal(
+    prec_alloc(sized, solution = "continuous")$cv,
+    .1,
+    tolerance = 1e-6
+  )
   f$unit_cost <- c(1, 3)
   budget <- n_alloc(f, budget = 120, alloc = "power")
   weights <- f$sd / abs(f$mean) * sqrt(f$alloc_measure)
-  expect_equal(budget$detail$n, 120 * weights / sum(weights * f$unit_cost))
+  expect_equal(budget$detail$.n, 120 * weights / sum(weights * f$unit_cost))
 })
 
 test_that("boundary methods recompute Bankier population CVs and totals", {

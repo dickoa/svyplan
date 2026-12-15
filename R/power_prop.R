@@ -65,8 +65,8 @@
 #' \describe{
 #'   \item{`n`}{Per-group sample size (scalar or length-2 for unequal groups).}
 #'   \item{`power`}{Achieved power.}
-#'   \item{`power_int`}{Power at the whole sizes when solving for `n`.
-#'     For unequal sizes, `n_int` contains the pair used.}
+#'   \item{`integer`}{When solving for `n`, the integer solution, `n` in
+#'     whole units and `power` at those sizes.}
 #'   \item{`effect`}{Difference in proportions (`abs(p2 - p1)`).}
 #'   \item{`type`}{`"proportion"`.}
 #'   \item{`solved`}{Which quantity was solved for
@@ -454,10 +454,10 @@ power_prop.default <- function(
       solved = "n",
       params = params
     )
-    if (length(res) == 2L) {
-      out$n_int <- whole
-    }
-    out$power_int <- power_at(rep_len(whole, length(res)) * rate)
+    out$integer <- list(
+      n = if (length(res) == 2L) whole else .whole_count(res),
+      power = power_at(rep_len(whole, length(res)) * rate)
+    )
     out
   } else if (is.null(power)) {
     if (p1 == p2) {

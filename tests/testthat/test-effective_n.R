@@ -63,12 +63,12 @@ test_that("effective_n reads plans and allocations", {
     unit_relvar = 1
   )
   expect_equal(
-    effective_n(plan, continuous = TRUE),
-    plan$total_n / as.double(design_effect(plan, continuous = TRUE))
+    effective_n(plan, solution = "continuous"),
+    plan$total_n / as.double(design_effect(plan, solution = "continuous"))
   )
   expect_equal(
-    effective_n(plan, continuous = TRUE, n = 1000),
-    1000 / as.double(design_effect(plan, continuous = TRUE))
+    effective_n(plan, n = 1000),
+    1000 / as.double(design_effect(plan))
   )
 
   alloc <- n_alloc(
@@ -81,8 +81,8 @@ test_that("effective_n reads plans and allocations", {
     n = 500
   )
   expect_equal(
-    effective_n(alloc, continuous = TRUE),
-    alloc$n / as.double(design_effect(alloc, continuous = TRUE))
+    effective_n(alloc, solution = "continuous"),
+    alloc$n / as.double(design_effect(alloc, solution = "continuous"))
   )
 })
 
@@ -113,7 +113,7 @@ test_that("effective_n nets down for response, matching the planning identity", 
 
   # n * resp_rate / deff, the identity the n_eff column reports
   expect_equal(as.double(effective_n(alloc)), 200 * 0.8 / deff)
-  expect_equal(as.double(effective_n(alloc)), sum(alloc$detail$n_eff))
+  expect_equal(as.double(effective_n(alloc)), sum(alloc$detail$.n_eff))
 
   # an explicit rate overrides the plan's
   expect_equal(as.double(effective_n(alloc, resp_rate = 1)), 200 / deff)
@@ -141,8 +141,8 @@ test_that("a cluster plan uses its own response rate", {
     unit_relvar = 1
   )
   expect_equal(
-    as.double(effective_n(plan, continuous = TRUE)),
-    plan$total_n * 0.8 / as.double(design_effect(plan, continuous = TRUE))
+    as.double(effective_n(plan, solution = "continuous")),
+    plan$total_n * 0.8 / as.double(design_effect(plan, solution = "continuous"))
   )
 })
 
@@ -155,25 +155,25 @@ test_that("an allocation's effective size reads frame response and PSU loss", {
   )
   from_frame <- n_alloc(transform(frame, resp_rate = c(0.5, 0.8)), n = 200)
   from_arg <- n_alloc(frame, n = 200, resp_rate = c(0.5, 0.8))
-  expect_equal(from_frame$detail$n, from_arg$detail$n)
+  expect_equal(from_frame$detail$.n, from_arg$detail$.n)
   expect_equal(
-    effective_n(from_frame, continuous = TRUE),
-    effective_n(from_arg, continuous = TRUE)
+    effective_n(from_frame, solution = "continuous"),
+    effective_n(from_arg, solution = "continuous")
   )
   expect_equal(
-    effective_n(from_frame, continuous = TRUE),
-    sum(from_frame$detail$n * c(0.5, 0.8)) /
-      as.double(design_effect(from_frame, continuous = TRUE))
+    effective_n(from_frame, solution = "continuous"),
+    sum(from_frame$detail$.n * c(0.5, 0.8)) /
+      as.double(design_effect(from_frame, solution = "continuous"))
   )
   expect_equal(
-    effective_n(from_frame, continuous = TRUE),
+    effective_n(from_frame, solution = "continuous"),
     202.0254,
     tolerance = 1e-6
   )
   # an explicit rate still replaces the stored one
   expect_equal(
-    effective_n(from_frame, continuous = TRUE, resp_rate = 1),
-    200 / as.double(design_effect(from_frame, continuous = TRUE))
+    effective_n(from_frame, solution = "continuous", resp_rate = 1),
+    200 / as.double(design_effect(from_frame, solution = "continuous"))
   )
 
   # PSU nonresponse removes whole clusters from the same total
@@ -185,11 +185,15 @@ test_that("an allocation's effective size reads frame response and PSU loss", {
   )
   fit <- n_alloc(cluster, n = 1000)
   expect_equal(
-    effective_n(fit, continuous = TRUE),
-    sum(fit$detail$n * c(0.5, 0.9)) /
-      as.double(design_effect(fit, continuous = TRUE))
+    effective_n(fit, solution = "continuous"),
+    sum(fit$detail$.n * c(0.5, 0.9)) /
+      as.double(design_effect(fit, solution = "continuous"))
   )
-  expect_equal(effective_n(fit, continuous = TRUE), 751.1398, tolerance = 1e-6)
+  expect_equal(
+    effective_n(fit, solution = "continuous"),
+    751.1398,
+    tolerance = 1e-6
+  )
 
   # eligibility enters once, beside unit and PSU response
   both <- n_alloc(
@@ -202,9 +206,9 @@ test_that("an allocation's effective size reads frame response and PSU loss", {
     n = 1000
   )
   expect_equal(
-    effective_n(both, continuous = TRUE),
-    sum(both$detail$n * c(0.8, 0.7) * c(0.9, 0.6)) /
-      as.double(design_effect(both, continuous = TRUE))
+    effective_n(both, solution = "continuous"),
+    sum(both$detail$.n * c(0.8, 0.7) * c(0.9, 0.6)) /
+      as.double(design_effect(both, solution = "continuous"))
   )
 })
 
@@ -226,7 +230,7 @@ test_that("stratum response rates enter the variance stratum by stratum", {
     resp_rate = c(0.1, 1)
   )
   x <- n_alloc(frame, n = 200, min_n_stratum = 100, fpc = "none")
-  expect_equal(x$detail$n, c(100, 100))
+  expect_equal(x$detail$.n, c(100, 100))
   V <- 0.5^2 / 10 + 0.5^2 / 100
   expect_equal(x$se^2, V)
   expect_equal(effective_n(x), 1 / V)
@@ -262,13 +266,13 @@ test_that("effective_n() equals S^2 / V on constrained frames", {
     fr <- frames[[nm]]
     x <- n_alloc(fr, n = 300, min_n_stratum = 80, fpc = "none")
     expect_equal(
-      effective_n(x, continuous = TRUE),
+      effective_n(x, solution = "continuous"),
       pop_var_alloc(fr) / x$se^2,
       label = nm
     )
     expect_equal(
-      effective_n(x, continuous = TRUE),
-      pop_var_alloc(fr) / prec_alloc(x)$se^2,
+      effective_n(x, solution = "continuous"),
+      pop_var_alloc(fr) / prec_alloc(x, solution = "continuous")$se^2,
       label = nm
     )
   }
@@ -289,7 +293,7 @@ test_that("one rate in every stratum does not change the variance ratio", {
     fpc = "none"
   )
   W <- fr$N / sum(fr$N)
-  gross <- 300 * sum(W^2 * fr$sd^2 / x$detail$n) / pop_var_alloc(fr)
+  gross <- 300 * sum(W^2 * fr$sd^2 / x$detail$.n) / pop_var_alloc(fr)
   expect_equal(as.double(design_effect(x)), gross)
   expect_equal(as.double(design_effect(xr)), gross)
   expect_equal(effective_n(xr), 300 * 0.6 / gross)
@@ -303,7 +307,7 @@ test_that("a rate override replaces each stratum's rate in the ratio too", {
     sd = c(5, 10)
   )
   x <- n_alloc(fr, n = 300, min_n_stratum = 120, fpc = "none")
-  n_h <- x$detail$n
+  n_h <- x$detail$.n
   W <- fr$N / sum(fr$N)
   r <- c(0.3, 0.9)
   V <- sum(W^2 * fr$sd^2 / (n_h * r))
@@ -317,7 +321,7 @@ test_that("a size-only allocation charges Kish's loss on the units that respond"
     resp_rate = c(0.4, 0.9)
   )
   x <- n_alloc(fr, n = 200, min_n_stratum = 90, alloc = "proportional")
-  m <- x$detail$n_int * c(0.4, 0.9)
+  m <- x$integer$detail$.n * c(0.4, 0.9)
   W <- fr$N / sum(fr$N)
   expect_equal(as.double(design_effect(x)), sum(m) * sum(W^2 / m))
 
@@ -328,7 +332,7 @@ test_that("a size-only allocation charges Kish's loss on the units that respond"
     alloc = "proportional"
   )
   e <- c(0.5, 1)
-  m <- scoped$detail$n_int * c(0.4, 0.9) * e
+  m <- scoped$integer$detail$.n * c(0.4, 0.9) * e
   W <- fr$N * e / sum(fr$N * e)
   expect_equal(as.double(design_effect(scoped)), sum(m) * sum(W^2 / m))
 })
@@ -342,13 +346,13 @@ test_that("a precision allocation evaluates its own whole stratum counts", {
     deff = c(2, 3)
   )
   x <- n_alloc(fr, cv = 0.3, fpc = "none")
-  expect_equal(x$detail$n_int, c(1, 7))
-  whole <- prec_alloc(x, n = x$detail$n_int)
+  expect_equal(x$integer$detail$.n, c(1, 7))
+  whole <- prec_alloc(x, n = x$integer$detail$.n)
   expect_equal(effective_n(whole), pop_var_alloc(fr) / whole$se^2)
   expect_equal(effective_n(whole), 3.951613, tolerance = 1e-6)
   expect_false(isTRUE(all.equal(
     effective_n(whole),
-    effective_n(x, n = sum(x$detail$n_int))
+    effective_n(x, n = sum(x$integer$detail$.n))
   )))
   expect_equal(as.double(design_effect(whole)), 8 / effective_n(whole))
   expect_error(
@@ -399,7 +403,7 @@ test_that("a response override moves the responding take and its penalty", {
   )
   x <- n_alloc(fr, n = 200, fpc = "none")
   expect_equal(effective_n(x, resp_rate = 0.5), 100 / 1.8)
-  p <- prec_alloc(transform(fr, resp_rate = 0.5), n = x$detail$n, fpc = "none")
+  p <- prec_alloc(transform(fr, resp_rate = 0.5), n = x$detail$.n, fpc = "none")
   expect_equal(effective_n(x, resp_rate = 0.5), 1 / p$se^2)
 })
 
@@ -413,7 +417,7 @@ test_that("an eligibility override moves the weights and the population variance
   )
   x <- n_alloc(fr, n = 200, min_n_stratum = 100, fpc = "none")
   nf <- transform(fr, eligibility_rate = 1)
-  p <- prec_alloc(nf, n = x$detail$n, fpc = "none")
+  p <- prec_alloc(nf, n = x$detail$.n, fpc = "none")
   expect_equal(effective_n(x, eligibility_rate = 1), pop_var_alloc(nf) / p$se^2)
   expect_equal(effective_n(x, eligibility_rate = 1), 205.8824, tolerance = 1e-6)
 })
@@ -449,9 +453,9 @@ test_that("overrides agree with prec_alloc() on the re-rated frame", {
       for (rate in names(o)) {
         nf[[rate]] <- rep_len(o[[rate]], nrow(fr))
       }
-      p <- prec_alloc(nf, n = x$detail$n, fpc = "none")
+      p <- prec_alloc(nf, n = x$detail$.n, fpc = "none")
       expect_equal(
-        do.call(effective_n, c(list(x, continuous = TRUE), o)),
+        do.call(effective_n, c(list(x, solution = "continuous"), o)),
         pop_var_alloc(nf) / p$se^2,
         label = paste(nm, paste(names(o), collapse = "+"))
       )
@@ -503,11 +507,11 @@ test_that("a cluster plan's override is the unit rate, stage response kept", {
     unit_relvar = 1
   )
   expect_equal(
-    effective_n(plan, continuous = TRUE, resp_rate = 0.5),
+    effective_n(plan, solution = "continuous", resp_rate = 0.5),
     1 / fielded$cv^2
   )
   expect_error(
-    effective_n(plan, continuous = TRUE, resp_rate = 1.5),
+    effective_n(plan, solution = "continuous", resp_rate = 1.5),
     "resp_rate"
   )
 })
@@ -531,13 +535,13 @@ test_that("a size-only allocation's effective size reads its whole counts", {
     resp_rate = c(0.4, 0.9)
   )
   x <- n_alloc(fr, n = 10, alloc = "proportional")
-  expect_equal(x$detail$n_int, c(4, 6))
+  expect_equal(x$integer$detail$.n, c(4, 6))
   m <- c(4, 6) * c(0.4, 0.9)
   W <- c(0.25, 0.75)
   expect_equal(effective_n(x), 1 / sum(W^2 / m))
   expect_equal(effective_n(x), 6.981818, tolerance = 1e-6)
   short <- n_alloc(fr, n = 10.4, alloc = "proportional")
-  expect_equal(sum(short$detail$n_int), 10)
+  expect_equal(sum(short$integer$detail$.n), 10)
   expect_equal(effective_n(short), effective_n(x))
 })
 
@@ -550,7 +554,7 @@ test_that("an eligibility override derives a p-based sd from the new scope", {
   )
   x <- n_alloc(fr, n = 20, min_n_stratum = 10)
   expect_equal(x$detail$sd[1], sqrt(0.5))
-  fresh <- prec_alloc(transform(fr, eligibility_rate = 1), n = x$detail$n)
+  fresh <- prec_alloc(transform(fr, eligibility_rate = 1), n = x$detail$.n)
   expect_equal(effective_n(x, eligibility_rate = 1), effective_n(fresh))
   expect_equal(effective_n(x, eligibility_rate = 1), 13.08992, tolerance = 1e-6)
   expect_error(
@@ -566,7 +570,7 @@ test_that("an eligibility override derives a p-based sd from the new scope", {
   pq <- c(0.5, 0.2) * c(0.5, 0.8)
   expect_equal(
     effective_n(x, eligibility_rate = 1),
-    by_hand(pq * c(100 / 99, 1000 / 999), x$detail$n)
+    by_hand(pq * c(100 / 99, 1000 / 999), x$detail$.n)
   )
 
   given <- transform(fr, sd = c(0.4, 0.4))
@@ -576,12 +580,12 @@ test_that("an eligibility override derives a p-based sd from the new scope", {
   expect_equal(
     effective_n(xs, eligibility_rate = 1),
     (0.16 + sum(W * (c(0.5, 0.2) - sum(W * c(0.5, 0.2)))^2)) /
-      sum(W^2 * 0.16 / xs$detail$n)
+      sum(W^2 * 0.16 / xs$detail$.n)
   )
   none <- n_alloc(fr, n = 20, min_n_stratum = 10, fpc = "none")
   expect_equal(
     effective_n(none, eligibility_rate = 1),
-    by_hand(pq, none$detail$n)
+    by_hand(pq, none$detail$.n)
   )
 })
 
@@ -629,6 +633,6 @@ test_that("an allocation with more than one eligible unit per unit is read", {
   )
   one <- n_alloc(fr, n = 200)
   two <- n_alloc(fr, n = 200, eligible_per_unit = 2)
-  expect_equal(two$detail$n, one$detail$n)
+  expect_equal(two$detail$.n, one$detail$.n)
   expect_equal(effective_n(two), 2 * effective_n(one))
 })

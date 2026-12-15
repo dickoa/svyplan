@@ -31,7 +31,7 @@ test_that("the closed form attains the constrained optimum", {
   A <- sum(W * (frame4$mean - sum(W * frame4$mean))^2)
   fit <- n_twophase(frame4, phase1_cost = 1, budget = 50000)
   ref <- vc_opt(W, frame4$sd, frame4$unit_cost, 1, A)
-  expect_equal(fit$detail$nu, ref, tolerance = 1e-5)
+  expect_equal(fit$detail$.nu, ref, tolerance = 1e-5)
 })
 
 test_that("weak stratification truncates strata one at a time", {
@@ -41,8 +41,8 @@ test_that("weak stratification truncates strata one at a time", {
   A <- sum(W * (flat$mean - sum(W * flat$mean))^2)
   fit <- n_twophase(flat, phase1_cost = 1, budget = 50000)
   ref <- vc_opt(W, flat$sd, flat$unit_cost, 1, A)
-  expect_equal(fit$detail$nu, ref, tolerance = 1e-5)
-  expect_false(all(fit$detail$nu == 1))
+  expect_equal(fit$detail$.nu, ref, tolerance = 1e-5)
+  expect_false(all(fit$detail$.nu == 1))
   expect_true(any(fit$detail$take_all))
 })
 
@@ -53,8 +53,8 @@ test_that("no between-stratum component still gives an interior optimum", {
   W <- flat$share
   fit <- n_twophase(flat, phase1_cost = 1, budget = 50000, mu = 50)
   ref <- vc_opt(W, flat$sd, flat$unit_cost, 1, 0)
-  expect_equal(fit$detail$nu, ref, tolerance = 1e-5)
-  expect_false(all(fit$detail$nu == 1))
+  expect_equal(fit$detail$.nu, ref, tolerance = 1e-5)
+  expect_false(all(fit$detail$.nu == 1))
 })
 
 test_that("nonresponse follow-up reproduces the standard optimum", {
@@ -74,9 +74,13 @@ test_that("nonresponse follow-up reproduces the standard optimum", {
     } else {
       n_twophase(nrfu, phase1_cost = p$c1, budget = 100000, mu = 1)
     }
-    expect_equal(fit$detail$nu[2], sqrt(p$c1 / (p$c2 * p$th)), tolerance = 1e-8)
+    expect_equal(
+      fit$detail$.nu[2],
+      sqrt(p$c1 / (p$c2 * p$th)),
+      tolerance = 1e-8
+    )
     expect_equal(round(fit$n[["n_phase1"]]), p$n1, tolerance = 1)
-    expect_equal(round(fit$detail$n_issued[2]), p$n2, tolerance = 1)
+    expect_equal(round(fit$detail$.n_issued[2]), p$n2, tolerance = 1)
   }
 })
 
@@ -85,7 +89,7 @@ test_that("cv and budget modes are inverses of each other", {
   b <- n_twophase(frame4, phase1_cost = 1, cv = a$cv)
   expect_equal(b$n[["n_phase1"]], a$n[["n_phase1"]], tolerance = 1e-6)
   expect_equal(b$cost, a$cost, tolerance = 1e-6)
-  expect_equal(b$detail$nu, a$detail$nu, tolerance = 1e-8)
+  expect_equal(b$detail$.nu, a$detail$.nu, tolerance = 1e-8)
 })
 
 test_that("prec_twophase inverts n_twophase", {
@@ -112,7 +116,7 @@ test_that("the single-phase comparison is reported and can be cheaper", {
 test_that("take_all strata are pinned and cost nothing extra when free", {
   pinned <- transform(frame4, take_all = c(FALSE, TRUE, FALSE, FALSE))
   fit <- n_twophase(pinned, phase1_cost = 1, budget = 50000)
-  expect_equal(fit$detail$nu[2], 1)
+  expect_equal(fit$detail$.nu[2], 1)
   expect_true(fit$detail$take_all[2])
 })
 
@@ -120,11 +124,11 @@ test_that("degenerate strata behave", {
   zero_sd <- transform(frame4, sd = c(12, 0, 8, 40))
   fit <- n_twophase(zero_sd, phase1_cost = 1, budget = 50000)
   # One expected phase-2 unit, nu * share * n1 = 1.
-  expect_equal(fit$detail$nu[2] * 0.25 * fit$n[["n_phase1"]], 1)
-  expect_equal(fit$operational$n_int[2], 1)
+  expect_equal(fit$detail$.nu[2] * 0.25 * fit$n[["n_phase1"]], 1)
+  expect_equal(fit$integer$detail$.n_issued[2], 1)
   free_zero_cost <- transform(frame4, unit_cost = c(2, 0, 1, 9))
   expect_equal(
-    n_twophase(free_zero_cost, phase1_cost = 1, budget = 50000)$detail$nu[2],
+    n_twophase(free_zero_cost, phase1_cost = 1, budget = 50000)$detail$.nu[2],
     1
   )
 })
@@ -211,15 +215,15 @@ test_that("the two design effects enter their own components", {
   base <- n_twophase(frame4, phase1_cost = 1, budget = 50000)
   hi1 <- n_twophase(frame4, phase1_cost = 1, budget = 50000, phase1_deff = 4)
   # a larger phase-1 deff makes the between term dearer, so subsample harder
-  expect_true(all(hi1$detail$nu <= base$detail$nu + 1e-9))
+  expect_true(all(hi1$detail$.nu <= base$detail$.nu + 1e-9))
   expect_gt(hi1$cv, base$cv)
 
   # a per-stratum deff column raises that stratum's fraction
   d2 <- transform(frame4, deff = c(1, 3, 1, 1))
   hi2 <- n_twophase(d2, phase1_cost = 1, budget = 50000)
   expect_gt(
-    hi2$detail$nu[2] / hi2$detail$nu[1],
-    base$detail$nu[2] / base$detail$nu[1]
+    hi2$detail$.nu[2] / hi2$detail$.nu[1],
+    base$detail$.nu[2] / base$detail$.nu[1]
   )
 })
 
@@ -240,13 +244,13 @@ test_that("the closed form with deffs attains the constrained optimum", {
     lower = 1e-9,
     upper = 1
   )$par
-  expect_equal(fit$detail$nu, ref, tolerance = 1e-5)
+  expect_equal(fit$detail$.nu, ref, tolerance = 1e-5)
 })
 
 test_that("single_deff moves only the comparator", {
   a <- n_twophase(frame4, phase1_cost = 1, budget = 50000, single_deff = 1)
   b <- n_twophase(frame4, phase1_cost = 1, budget = 50000, single_deff = 3)
-  expect_equal(a$detail$nu, b$detail$nu)
+  expect_equal(a$detail$.nu, b$detail$.nu)
   expect_equal(a$cv, b$cv)
   expect_gt(b$single_phase$cv, a$single_phase$cv)
   # a badly clustered comparator can flip the verdict
@@ -263,7 +267,7 @@ test_that("deffs default to 1 and reproduce the SRS result", {
     phase1_deff = 1,
     single_deff = 1
   )
-  expect_equal(a$detail$nu, b$detail$nu)
+  expect_equal(a$detail$.nu, b$detail$.nu)
   expect_equal(a$cv, b$cv)
 })
 
@@ -299,8 +303,8 @@ test_that("response rates divide their own component", {
   r2 <- transform(frame4, resp_rate = c(1, 0.5, 1, 1))
   hi <- n_twophase(r2, phase1_cost = 1, budget = 50000)
   expect_gt(
-    hi$detail$nu[2] / hi$detail$nu[1],
-    base$detail$nu[2] / base$detail$nu[1]
+    hi$detail$.nu[2] / hi$detail$.nu[1],
+    base$detail$.nu[2] / base$detail$.nu[1]
   )
   # d/r is what enters, so a deff of 2 and a response of 0.5 coincide
   a <- n_twophase(
@@ -313,7 +317,7 @@ test_that("response rates divide their own component", {
     phase1_cost = 1,
     budget = 50000
   )
-  expect_equal(a$detail$nu, b$detail$nu)
+  expect_equal(a$detail$.nu, b$detail$.nu)
 })
 
 test_that("a common response rate cancels from the relative allocation", {
@@ -324,8 +328,8 @@ test_that("a common response rate cancels from the relative allocation", {
     budget = 50000
   )
   expect_equal(
-    same$detail$nu / sum(same$detail$nu),
-    base$detail$nu / sum(base$detail$nu),
+    same$detail$.nu / sum(same$detail$.nu),
+    base$detail$.nu / sum(base$detail$.nu),
     tolerance = 1e-8
   )
 })
@@ -334,7 +338,7 @@ test_that("phase 2 cannot outdraw the pool phase 1 classified", {
   flat <- transform(frame4, mean = c(55, 55.2, 55, 55.2))
   for (r in c(0.4, 0.6, 0.9)) {
     fit <- n_twophase(flat, phase1_cost = 1, budget = 50000, resp_rate = r)
-    expect_lte(max(fit$detail$nu), r + 1e-9)
+    expect_lte(max(fit$detail$.nu), r + 1e-9)
   }
 })
 
@@ -342,8 +346,8 @@ test_that("issued and responding are reported as separate quantities", {
   fr <- transform(frame4, resp_rate = c(0.9, 0.7, 0.85, 0.6))
   fit <- n_twophase(fr, phase1_cost = 1, budget = 50000, resp_rate = 0.8)
   expect_equal(fit$responding[["n_phase1"]], 0.8 * fit$n[["n_phase1"]])
-  expect_equal(fit$detail$n_resp, fr$resp_rate * fit$detail$n_issued)
-  expect_equal(fit$responding[["n_phase2"]], sum(fit$detail$n_resp))
+  expect_equal(fit$detail$.n_resp, fr$resp_rate * fit$detail$.n_issued)
+  expect_equal(fit$responding[["n_phase2"]], sum(fit$detail$.n_resp))
   expect_true(all(fit$responding <= fit$n))
 })
 
@@ -360,14 +364,15 @@ test_that("prec_twophase applies response and round trips", {
     resp_rate = 0.8,
     phase1_deff = 2.2
   )
-  pr <- prec_twophase(fit)
+  pr <- prec_twophase(fit, solution = "continuous")
   expect_equal(pr$cv, fit$cv, tolerance = 1e-8)
   back <- n_twophase(pr)
   expect_equal(back$cv, fit$cv, tolerance = 1e-6)
   # ignoring response would give a different answer
   no_r <- prec_twophase(
     transform(
-      fit$detail[, c("stratum", "share", "sd", "unit_cost", "deff", "nu")],
+      fit$detail[, c("stratum", "share", "sd", "unit_cost", "deff")],
+      nu = fit$detail$.nu,
       resp_rate = 1
     ),
     n_phase1 = fit$n[["n_phase1"]],
@@ -384,7 +389,7 @@ test_that("the single-phase comparator has a separate response rate", {
     budget = 50000,
     single_resp_rate = 0.5
   )
-  expect_equal(a$detail$nu, b$detail$nu)
+  expect_equal(a$detail$.nu, b$detail$.nu)
   expect_gt(b$single_phase$cv, a$single_phase$cv)
 })
 
@@ -421,7 +426,7 @@ test_that("nonresponse follow-up is unaffected by the defaults", {
     take_all = c(TRUE, FALSE)
   )
   fit <- n_twophase(nrfu, phase1_cost = 50, budget = 100000, mu = 1)
-  expect_equal(fit$detail$nu[2], sqrt(50 / (200 * theta)), tolerance = 1e-8)
+  expect_equal(fit$detail$.nu[2], sqrt(50 / (200 * theta)), tolerance = 1e-8)
   expect_equal(unname(fit$responding), unname(fit$n))
 })
 
@@ -430,10 +435,10 @@ test_that("fixing n_phase1 keeps the shares and moves only the scale", {
   for (na in c(8000, 20000, 30000)) {
     fx <- n_twophase(frame4, phase1_cost = 1, budget = 50000, n_phase1 = na)
     expect_equal(fx$n[["n_phase1"]], na)
-    if (!all(fx$detail$nu == 1)) {
+    if (!all(fx$detail$.nu == 1)) {
       expect_equal(
-        fx$detail$nu / sum(fx$detail$nu),
-        free$detail$nu / sum(free$detail$nu),
+        fx$detail$.nu / sum(fx$detail$.nu),
+        free$detail$.nu / sum(free$detail$.nu),
         tolerance = 1e-8
       )
     }
@@ -477,17 +482,19 @@ test_that("fixed n_phase1 has its own two feasibility errors", {
 
 test_that("the whole-unit design respects budget, pool and target", {
   b <- n_twophase(frame4, phase1_cost = 1, budget = 50000)
-  expect_true(all(b$operational$n_int == floor(b$operational$n_int)))
-  expect_lte(b$operational$cost, 50000)
-  expect_lte(b$operational$n[["n_phase2"]], b$operational$n[["n_phase1"]])
+  expect_true(all(
+    b$integer$detail$.n_issued == floor(b$integer$detail$.n_issued)
+  ))
+  expect_lte(b$integer$cost, 50000)
+  expect_lte(b$integer$n[["n_phase2"]], b$integer$n[["n_phase1"]])
   # cv mode rounds up, so the integer design must not miss the target
   cvfit <- n_twophase(frame4, phase1_cost = 1, cv = 0.006)
-  expect_lte(cvfit$operational$cv, 0.006 + 1e-9)
+  expect_lte(cvfit$integer$cv, 0.006 + 1e-9)
   # the pool bounds every stratum
   r <- n_twophase(frame4, phase1_cost = 1, budget = 50000, resp_rate = 0.6)
   expect_true(all(
-    r$operational$n_int <=
-      floor(0.6 * r$detail$share * r$operational$n[["n_phase1"]])
+    r$integer$detail$.n_issued <=
+      floor(0.6 * r$detail$share * r$integer$n[["n_phase1"]])
   ))
 })
 
@@ -530,17 +537,17 @@ test_that("assurance inflates issue over the expectation and costs more", {
     resp_rate = 0.75,
     assurance = 0.9
   )
-  o <- fit$operational
-  expect_true(all(o$assured >= o$n_int))
+  o <- fit$integer
+  expect_true(all(o$assured >= o$detail$.n_issued))
   expect_gt(o$assured_cost, o$cost)
   # and it really does clear the level for the respondents planned on
-  need <- ceiling(o$n_int * fr$resp_rate)
+  need <- ceiling(o$detail$.n_issued * fr$resp_rate)
   expect_true(all(
     stats::pbinom(need - 1, o$assured, fr$resp_rate, lower.tail = FALSE) >= 0.9
   ))
   # absent by default
   expect_null(
-    n_twophase(fr, phase1_cost = 1, budget = 50000)$operational$assured
+    n_twophase(fr, phase1_cost = 1, budget = 50000)$integer$assured
   )
 })
 
@@ -616,9 +623,9 @@ test_that("fixed n_phase1 in budget mode pays for the take-all strata first", {
   )
   # the budget that clears the mandatory cost does return a usable design
   fit <- n_twophase(fr, phase1_cost = 1, budget = 6000, n_phase1 = 100)
-  expect_true(all(fit$detail$nu > 0))
-  expect_true(all(fit$detail$n_issued > 0))
-  expect_true(all(fit$operational$n_int >= 0))
+  expect_true(all(fit$detail$.nu > 0))
+  expect_true(all(fit$detail$.n_issued > 0))
+  expect_true(all(fit$integer$detail$.n_issued >= 0))
   expect_gt(fit$n[["n_phase2"]], 0)
 })
 
@@ -651,9 +658,9 @@ test_that("integerization does not strand a stratum it can afford", {
   )
   # the buy-back scores a first unit against an infinite term, not a zero gain
   fit <- n_twophase(fr, phase1_cost = 1, budget = 204)
-  expect_true(all(fit$operational$n_int > 0))
-  expect_true(is.finite(fit$operational$cv))
-  expect_lte(fit$operational$cost, 204)
+  expect_true(all(fit$integer$detail$.n_issued > 0))
+  expect_true(is.finite(fit$integer$cv))
+  expect_lte(fit$integer$cost, 204)
 })
 
 test_that("a stratum the phase-1 pool cannot reach is reported, not hidden", {
@@ -668,8 +675,8 @@ test_that("a stratum the phase-1 pool cannot reach is reported, not hidden", {
     fit <- n_twophase(fr, phase1_cost = 1, budget = 100),
     "rounds to zero units in 'tiny'"
   )
-  expect_equal(fit$operational$n_int[2], 0)
-  expect_true(is.infinite(fit$operational$cv))
+  expect_equal(fit$integer$detail$.n_issued[2], 0)
+  expect_true(is.infinite(fit$integer$cv))
 })
 
 test_that("a stratum with no variance the pool cannot reach is reported", {
@@ -686,8 +693,8 @@ test_that("a stratum with no variance the pool cannot reach is reported", {
     fit <- n_twophase(fr, phase1_cost = 1, budget = 100),
     "rounds to zero units in 'b'"
   )
-  expect_equal(fit$operational$n_int[2], 0)
-  expect_true(is.infinite(fit$operational$cv))
+  expect_equal(fit$integer$detail$.n_issued[2], 0)
+  expect_true(is.infinite(fit$integer$cv))
   expect_true(is.finite(fit$cv))
 })
 
@@ -735,11 +742,11 @@ test_that("the precision inverse rebuilds the same problem", {
     n_phase1 = 500,
     mu = 58
   )
-  back <- n_twophase(prec_twophase(fixed))
+  back <- n_twophase(prec_twophase(fixed, solution = "continuous"))
   expect_equal(back$n, fixed$n)
   expect_equal(back$cv, fixed$cv)
   expect_equal(back$cost, fixed$cost)
-  expect_equal(back$detail$nu, fixed$detail$nu)
+  expect_equal(back$detail$.nu, fixed$detail$.nu)
   expect_equal(back$params$n_phase1_fixed, 500)
 
   # so do the take-all set, the assurance level and the comparator
@@ -754,11 +761,13 @@ test_that("the precision inverse rebuilds the same problem", {
       resp_rate = 0.9
     )
   )
-  inverse <- suppressWarnings(n_twophase(prec_twophase(full)))
+  inverse <- suppressWarnings(n_twophase(
+    prec_twophase(full, solution = "continuous")
+  ))
   expect_equal(inverse$params$take_all, c(TRUE, FALSE))
   expect_equal(inverse$params$assurance, 0.9)
   expect_equal(inverse$params$single_deff, 2.5)
-  expect_equal(inverse$detail$nu, full$detail$nu)
+  expect_equal(inverse$detail$.nu, full$detail$.nu)
   expect_equal(inverse$n, full$n)
 
   # and the caller can still ask for the other mode
@@ -806,7 +815,7 @@ test_that("assurance reports a phase-2 issue the phase-1 pool cannot supply", {
     ),
     "exceeds the pool phase 1 supplies"
   )
-  expect_true(any(fit$operational$assured > fit$operational$pool))
+  expect_true(any(fit$integer$assured > fit$integer$pool))
 
   # a design that leaves headroom in the pool does not warn
   costly <- transform(frame, unit_cost = 50)
@@ -819,7 +828,7 @@ test_that("assurance reports a phase-2 issue the phase-1 pool cannot supply", {
       assurance = 0.95
     )
   )
-  expect_true(all(ok$operational$assured <= ok$operational$pool))
+  expect_true(all(ok$integer$assured <= ok$integer$pool))
 })
 
 test_that("svyplan can store the two-phase screening cost", {
@@ -839,10 +848,10 @@ test_that("svyplan can store the two-phase screening cost", {
 test_that("a two-phase scenario equals a direct refit", {
   f <- n_twophase(frame4, phase1_cost = 1, budget = 5000)
   grid <- predict(f, data.frame(budget = c(5000, 6000)))
-  expect_equal(grid$n_int[[1]], f$operational$n_int)
-  direct <- n_twophase(frame4, phase1_cost = 1, budget = 6000)$operational
-  expect_equal(grid$n_int[[2]], direct$n_int)
-  expect_equal(grid$cv_int[2], direct$cv)
+  expect_equal(grid$.n_issued[[1]], f$integer$detail$.n_issued)
+  direct <- n_twophase(frame4, phase1_cost = 1, budget = 6000)$integer
+  expect_equal(grid$.n_issued[[2]], direct$detail$.n_issued)
+  expect_equal(grid$.cv[2], direct$cv)
 })
 
 test_that("the census term includes design effects but not response", {
@@ -1031,10 +1040,10 @@ test_that("take_all pins at the classification rate, not at one", {
     take_all = c(TRUE, FALSE)
   )
   fit <- n_twophase(fr, phase1_cost = 1, budget = 1000, resp_rate = 0.8)
-  expect_equal(fit$detail$nu[1], 0.8)
+  expect_equal(fit$detail$.nu[1], 0.8)
   # with full classification the two readings coincide
   full <- n_twophase(fr, phase1_cost = 1, budget = 1000)
-  expect_equal(full$detail$nu[1], 1)
+  expect_equal(full$detail$.nu[1], 1)
 })
 
 test_that("two-phase stratum labels identify one stratum each", {
@@ -1130,7 +1139,7 @@ test_that("print shows one reading of the design, not two", {
     out[2:3],
     sprintf(
       c("  n_phase1      %d", "  n_phase2      %d"),
-      plan$operational$n
+      plan$integer$n
     )
   )
   expect_length(grep("^  single phase ", out), 1L)
@@ -1141,8 +1150,8 @@ test_that("every printed count is on the fielded path", {
   frame <- transform(.tp_frame(), resp_rate = c(0.8, 0.75, 0.9, 0.7))
   plan <- n_twophase(frame, phase1_cost = 1, budget = 50000)
   shown <- svyplan:::.twophase_shown(plan)
-  expect_identical(shown$n, plan$operational$n)
-  expect_identical(shown$n_int, plan$operational$n_int)
+  expect_identical(shown$n, plan$integer$n)
+  expect_identical(shown$n_int, plan$integer$detail$.n_issued)
   # The header sizes, the stratum takes and the responding counts must all
   # reconcile: a responding figure read off the continuous design is a number
   # nothing else in the block adds up to.
@@ -1163,7 +1172,10 @@ test_that("every printed count is on the fielded path", {
   )
   # The stored fields stay continuous, which is what keeps the round trip
   # exact.
-  expect_false(isTRUE(all.equal(plan$detail$n_issued, plan$operational$n_int)))
+  expect_false(isTRUE(all.equal(
+    plan$detail$.n_issued,
+    plan$integer$detail$.n_issued
+  )))
 })
 
 test_that("the conditional blocks all survive the cut", {
@@ -1214,38 +1226,33 @@ test_that("summary keeps the whole operational record", {
     min_n_stratum = c(20, 20),
     screening_assurance = 0.9
   ))
-  expect_identical(summary(plan)$operational, plan$operational)
+  expect_identical(summary(plan)$integer, plan$integer)
   expect_true(all(
     c("status", "search", "assured_feasible", "screening") %in%
-      names(summary(plan)$operational)
+      names(summary(plan)$integer)
   ))
 })
 
-test_that("summary reports the continuous optimum and the comparator", {
+test_that("summary reports the continuous solution and the comparator", {
   plan <- n_twophase(.tp_frame(), phase1_cost = 1, budget = 50000)
   sm <- summary(plan)
   expect_s3_class(sm, "summary.svyplan_twophase")
   expect_identical(sm$plan, plan)
   expect_identical(sm$n, plan$n)
   expect_identical(sm$single_phase, plan$single_phase)
-  # The full table is the brief one with the continuous nu, plus the
-  # continuous issue. The brief nu is the fielded take over its whole pool.
-  brief <- svyplan:::.fmt_twophase_detail(plan, brief = TRUE)
-  same <- setdiff(names(brief), "nu")
-  expect_identical(sm$detail[same], brief[same])
-  expect_identical(
-    sm$detail$nu,
-    formatC(plan$detail$nu, format = "f", digits = 4)
-  )
-  pool <- floor(plan$detail$share * plan$operational$n[["n_phase1"]])
-  expect_identical(
-    brief$nu,
-    formatC(plan$operational$n_int / pool, format = "f", digits = 4)
-  )
-  expect_identical(sm$detail$n_issued, format(round(plan$detail$n_issued)))
+  ## The table is numeric and gives both solutions side by side.
+  d <- sm$detail
+  expect_true(all(vapply(d[setdiff(names(d), "stratum")], is.numeric, NA)))
+  expect_false("n_int" %in% names(d))
+  expect_identical(d$nu_continuous, plan$detail$.nu)
+  expect_identical(d$nu_integer, plan$integer$detail$.nu)
+  expect_identical(d$n_continuous, plan$detail$.n_issued)
+  expect_identical(d$n_integer, plan$integer$detail$.n_issued)
+  n1 <- plan$integer$n[["n_phase1"]]
+  expect_equal(d$nu_integer, d$n_integer / (d$share * n1), tolerance = 1e-12)
   out <- capture.output(print(sm))
   expect_match(
-    out[which(out == "Field and continuous designs") + 1L],
+    out[which(out == "Integer and continuous solutions") + 1L],
     "continuous$"
   )
   expect_true("Single-phase comparator" %in% out)
@@ -1366,7 +1373,7 @@ test_that("the fielded two-phase design reaches its cv target", {
       unit_cost = f$unit_cost
     )
     fit <- n_twophase(frame, phase1_cost = f$phase1_cost, cv = f$cv)
-    expect_lte(fit$operational$cv, f$cv * (1 + 1e-12))
+    expect_lte(fit$integer$cv, f$cv * (1 + 1e-12))
   }
 })
 
@@ -1493,17 +1500,17 @@ test_that("the whole-unit design is the cheapest or most precise in whole units"
     c1 <- x$c1 %||% 1
     if (!is.null(x$cv)) {
       fit <- n_twophase(fr, phase1_cost = c1, cv = x$cv, mu = 50)
-      expect_lte(fit$operational$cv, x$cv + 1e-12)
+      expect_lte(fit$integer$cv, x$cv + 1e-12)
       expect_equal(
-        fit$operational$cost,
+        fit$integer$cost,
         twophase_oracle(fr, 50, cv = x$cv, c1 = c1),
         info = paste("cv", x$cv)
       )
     } else {
       fit <- n_twophase(fr, phase1_cost = c1, budget = x$budget, mu = 50)
-      expect_lte(fit$operational$cost, x$budget + 1e-9)
+      expect_lte(fit$integer$cost, x$budget + 1e-9)
       expect_equal(
-        fit$operational$cv,
+        fit$integer$cv,
         twophase_oracle(fr, 50, budget = x$budget, c1 = c1),
         info = paste("budget", x$budget)
       )
@@ -1518,23 +1525,23 @@ test_that("a cheap screener searches a wide phase-1 range within the solve limit
   skip_on_cran()
   strong <- transform(frame4, mean = c(10, 200, 5, 400))
   fit <- n_twophase(strong, phase1_cost = 0.01, budget = 50000)
-  expect_identical(fit$operational$status, "optimal")
-  expect_lte(fit$operational$search$solves, 1000L)
-  expect_lte(fit$operational$cost, 50000 + 1e-6)
+  expect_identical(fit$integer$status, "optimal")
+  expect_lte(fit$integer$search$solves, 1000L)
+  expect_lte(fit$integer$cost, 50000 + 1e-6)
 
   finite <- n_twophase(strong, phase1_cost = 0.01, budget = 50000, N = 1e6)
-  expect_identical(finite$operational$status, "optimal")
-  expect_lte(finite$operational$search$solves, 10L)
+  expect_identical(finite$integer$status, "optimal")
+  expect_lte(finite$integer$search$solves, 10L)
 
   fixed <- n_twophase(
     strong,
     phase1_cost = 0.01,
     budget = 50000,
-    n_phase1 = fit$operational$n[[1]]
+    n_phase1 = fit$integer$n[[1]]
   )
-  expect_identical(fixed$operational$status, "optimal")
-  expect_lte(fixed$operational$search$solves, 10L)
-  expect_equal(fixed$operational$cv, fit$operational$cv)
+  expect_identical(fixed$integer$status, "optimal")
+  expect_lte(fixed$integer$search$solves, 10L)
+  expect_equal(fixed$integer$cv, fit$integer$cv)
 })
 
 ## The November 3 review: supplied pins, the census cap, the comparator basis,
@@ -1600,21 +1607,21 @@ test_that("a take_all stratum takes its whole pool in the whole design", {
     take_all = c(TRUE, FALSE)
   )
   fit <- n_twophase(frame, phase1_cost = 1, N = 100, budget = 100)
-  o <- fit$operational
-  expect_equal(o$n_int[1], floor(0.5 * o$n[["n_phase1"]]))
+  o <- fit$integer
+  expect_equal(o$detail$.n_issued[1], floor(0.5 * o$n[["n_phase1"]]))
   expect_lte(o$cost, 100)
   oracle <- .tp_brute(frame, 1, 100, budget = 100)
   expect_equal(o$n[["n_phase1"]], oracle$n1)
-  expect_equal(o$n_int, oracle$n_int)
+  expect_equal(o$detail$.n_issued, oracle$n_int)
   expect_equal(o$cv, oracle$value)
 
   fit <- n_twophase(frame, phase1_cost = 1, N = 100, cv = 0.1)
-  o <- fit$operational
-  expect_equal(o$n_int[1], floor(0.5 * o$n[["n_phase1"]]))
+  o <- fit$integer
+  expect_equal(o$detail$.n_issued[1], floor(0.5 * o$n[["n_phase1"]]))
   expect_lte(o$cv, 0.1)
   oracle <- .tp_brute(frame, 1, 100, cv = 0.1)
   expect_equal(o$cost, oracle$value)
-  expect_equal(o$n_int, oracle$n_int)
+  expect_equal(o$detail$.n_issued, oracle$n_int)
 })
 
 test_that("pins are kept with unequal response and a zero-variance pinned stratum", {
@@ -1649,9 +1656,9 @@ test_that("pins are kept with unequal response and a zero-variance pinned stratu
     N <- item$N
     for (args in list(list(budget = 120), list(cv = 0.08))) {
       fit <- do.call(n_twophase, c(list(frame, phase1_cost = 1, N = N), args))
-      o <- fit$operational
+      o <- fit$integer
       expect_equal(
-        o$n_int[frame$take_all],
+        o$detail$.n_issued[frame$take_all],
         floor(fit$detail$share[frame$take_all] * o$n[["n_phase1"]])
       )
       oracle <- do.call(.tp_brute, c(list(frame, 1, N), args))
@@ -1687,8 +1694,8 @@ test_that("a phase 1 capped at the census solves phase 2 again", {
     expect_equal(free$n[["n_phase1"]], 100)
     expect_equal(free$cost, fixed$cost)
     expect_equal(free$cv, fixed$cv)
-    expect_equal(free$detail$nu, fixed$detail$nu)
-    expect_lte(free$cv, free$operational$cv * (1 + 1e-9))
+    expect_equal(free$detail$.nu, fixed$detail$.nu)
+    expect_lte(free$cv, free$integer$cv * (1 + 1e-9))
     expect_null(free$params$n_phase1_fixed)
   }
   fit <- n_twophase(
@@ -1702,7 +1709,7 @@ test_that("a phase 1 capped at the census solves phase 2 again", {
   # cv mode used to stop with "not reachable" although the census reaches it
   fit <- n_twophase(frame, phase1_cost = 1, N = 100, cv = 0.03)
   expect_equal(fit$cost, 117.4, tolerance = 1e-3)
-  expect_lte(fit$operational$cv, 0.03)
+  expect_lte(fit$integer$cv, 0.03)
   expect_error(
     n_twophase(
       transform(frame, mean = c(10, 10)),
@@ -1733,23 +1740,23 @@ test_that("the comparator's verdict is on the whole designs", {
   s <- fit$single_phase
   # continuous two-phase is cheaper, the whole single-phase design is
   expect_lt(fit$cost, s$cost)
-  expect_lt(s$cost_int, fit$operational$cost)
+  expect_lt(s$integer$cost, fit$integer$cost)
   expect_true(s$better)
-  expect_equal(s$n_int, ceiling(s$n))
-  expect_equal(s$cost_int, s$n_int * 5.07)
-  expect_lte(s$cv_int, 0.0892)
+  expect_equal(s$integer$n, ceiling(s$n))
+  expect_equal(s$integer$cost, s$integer$n * 5.07)
+  expect_lte(s$integer$cv, 0.0892)
   out <- capture.output(print(fit))
   expect_true(any(grepl(
     sprintf(
       "n = %d at cv %s, better here, skip phase 1",
-      s$n_int,
-      .fmt_versus(s$cv_int, 0.0892)
+      s$integer$n,
+      .fmt_versus(s$integer$cv, 0.0892)
     ),
     out,
     fixed = TRUE
   )))
   out <- capture.output(print(summary(fit)))
-  expect_true(any(grepl(sprintf("^  n +%d \\(continuous ", s$n_int), out)))
+  expect_true(any(grepl(sprintf("^  n +%d \\(continuous ", s$integer$n), out)))
 
   budget <- n_twophase(
     frame,
@@ -1759,11 +1766,11 @@ test_that("the comparator's verdict is on the whole designs", {
     single_cost = 5.07
   )
   s <- budget$single_phase
-  expect_equal(s$n_int, floor(500 / 5.07))
-  expect_identical(s$better, s$cv_int < budget$operational$cv)
+  expect_equal(s$integer$n, floor(500 / 5.07))
+  expect_identical(s$better, s$integer$cv < budget$integer$cv)
 })
 
-test_that("the printed fraction is the fielded take over its whole pool", {
+test_that("the printed fraction is the one of the integer solution", {
   frame <- data.frame(
     stratum = c("A", "B"),
     share = c(50, 50) / sum(c(50, 50)),
@@ -1780,22 +1787,21 @@ test_that("the printed fraction is the fielded take over its whole pool", {
       budget = 100,
       resp_rate = r
     )
-    brief <- svyplan:::.fmt_twophase_detail(fit, brief = TRUE)
-    pool <- floor(r * fit$detail$share * fit$operational$n[["n_phase1"]])
-    expect_identical(
-      brief$nu,
-      formatC(r * fit$operational$n_int / pool, format = "f", digits = 4)
-    )
-    # the pinned stratum takes its whole pool, so it reads resp_rate
-    expect_identical(brief$nu[1], formatC(r, format = "f", digits = 4))
+    rows <- svyplan:::.twophase_strata_rows(fit)
+    n1 <- fit$integer$n[["n_phase1"]]
+    take <- fit$integer$detail$.n_issued
+    expect_identical(rows$nu, .fmt_sig(take / (fit$detail$share * n1)))
+    ## The pinned stratum takes its whole pool, at most resp_rate of it.
+    expect_identical(take[1], floor(r * fit$detail$share[1] * n1))
+    expect_lte(as.numeric(rows$nu[1]), r)
   }
 })
 
 test_that("a search a limit stopped is recorded and printed", {
   frame <- .tp_frame()
   fit <- n_twophase(frame, phase1_cost = 1, budget = 50000)
-  expect_identical(fit$operational$status, "optimal")
-  expect_identical(fit$operational$search$status, "optimal")
+  expect_identical(fit$integer$status, "optimal")
+  expect_identical(fit$integer$search$status, "optimal")
   expect_false(any(grepl("^search:", capture.output(print(fit)))))
 
   spec <- svyplan:::.twophase_frame(frame, NULL, NULL)
@@ -1818,8 +1824,8 @@ test_that("a search a limit stopped is recorded and printed", {
   expect_identical(r$search$solves, 1L)
   expect_gte(r$search$gap, 0)
 
-  fit$operational$search <- r$search
-  fit$operational$status <- "limit"
+  fit$integer$search <- r$search
+  fit$integer$status <- "limit"
   expect_true(any(grepl(
     "^  search +stopped at the solves limit, gap",
     capture.output(print(fit))
@@ -1842,8 +1848,8 @@ test_that("a greedy start with an empty stratum does not stop the search", {
     resp_rate = 0.6
   )
   fit <- n_twophase(frame, phase1_cost = 1, N = 80, budget = 89)
-  o <- fit$operational
-  expect_true(all(o$n_int >= 1))
+  o <- fit$integer
+  expect_true(all(o$detail$.n_issued >= 1))
   expect_lte(o$cost, 89)
   expect_true(is.finite(o$cv))
   expect_equal(o$cv, .tp_brute(frame, 1, 80, budget = 89)$value)
@@ -1860,8 +1866,11 @@ test_that("a pinned stratum keeps its pool while the cv repair grows phase 1", {
     take_all = c(TRUE, FALSE)
   )
   fit <- n_twophase(frame, phase1_cost = 0.3, N = 78, cv = 0.0746)
-  o <- fit$operational
-  expect_equal(o$n_int[1], floor(fit$detail$share[1] * o$n[["n_phase1"]]))
+  o <- fit$integer
+  expect_equal(
+    o$detail$.n_issued[1],
+    floor(fit$detail$share[1] * o$n[["n_phase1"]])
+  )
   expect_equal(o$cost, .tp_brute(frame, 0.3, 78, cv = 0.0746)$value)
 })
 
@@ -1885,9 +1894,9 @@ test_that("a frame with no variability returns its smallest design in both forms
     expect_equal(unname(fit$n), c(2, 2))
     expect_equal(fit$cv, 0)
     expect_equal(fit$cost, 2 * 1 + 2 * 3)
-    o <- fit$operational
+    o <- fit$integer
     expect_equal(unname(o$n), c(2, 2))
-    expect_equal(o$n_int, c(1, 1))
+    expect_equal(o$detail$.n_issued, c(1, 1))
     expect_equal(o$cv, 0)
     expect_equal(o$cost, fit$cost)
     checked <- c(checked, names(args))
@@ -1912,15 +1921,15 @@ test_that("strata without variance but different means take one unit each", {
     expect_no_warning(
       fit <- do.call(n_twophase, c(list(fr, phase1_cost = 1, N = 100), args))
     )
-    expect_equal(fit$operational$n_int, c(1, 1))
+    expect_equal(fit$integer$detail$.n_issued, c(1, 1))
     expect_equal(fit$n[["n_phase2"]], 2)
     oracle <- do.call(.tp_brute, c(list(fr, 1, 100), args))
-    expect_equal(fit$operational$n_int, oracle$n_int)
+    expect_equal(fit$integer$detail$.n_issued, oracle$n_int)
     expect_equal(
       if (is.null(args$budget)) {
-        fit$operational$cost
+        fit$integer$cost
       } else {
-        fit$operational$cv
+        fit$integer$cv
       },
       oracle$value
     )
@@ -1939,10 +1948,10 @@ test_that("a mixed frame matches the brute-force oracle with the floor", {
   )
   for (args in list(list(budget = 60), list(cv = 0.06))) {
     fit <- do.call(n_twophase, c(list(fr, phase1_cost = 1, N = 40), args))
-    o <- fit$operational
+    o <- fit$integer
     oracle <- do.call(.tp_brute, c(list(fr, 1, 40), args))
-    expect_equal(o$n_int[2], 1)
-    expect_equal(o$n_int, oracle$n_int)
+    expect_equal(o$detail$.n_issued[2], 1)
+    expect_equal(o$detail$.n_issued, oracle$n_int)
     expect_equal(if (is.null(args$budget)) o$cost else o$cv, oracle$value)
   }
 })
@@ -1959,16 +1968,16 @@ test_that("the floor does not change the optimum of the other strata", {
     cv = 0.02
   )
   expect_equal(a$n[["n_phase1"]], b$n[["n_phase1"]])
-  expect_equal(a$detail$nu[-2], b$detail$nu[-2])
+  expect_equal(a$detail$.nu[-2], b$detail$.nu[-2])
   expect_equal(a$cost - b$cost, 5)
   # With a fixed phase 1 and spare budget, nothing is spent on the stratum
   # beyond its one unit.
   f <- n_twophase(z, phase1_cost = 1, budget = 50000, n_phase1 = 8000)
-  expect_equal(f$operational$n_int[2], 1)
+  expect_equal(f$integer$detail$.n_issued[2], 1)
   # Every other stratum is carried whole, and the floored one is not
   # reported as carried whole.
   expect_equal(f$detail$take_all, c(TRUE, FALSE, TRUE, TRUE))
-  expect_equal(f$detail$nu[2] * 0.25 * 8000, 1)
+  expect_equal(f$detail$.nu[2] * 0.25 * 8000, 1)
 })
 
 test_that("a known level is a take_all stratum at no cost", {
@@ -1982,19 +1991,20 @@ test_that("a known level is a take_all stratum at no cost", {
   )
   fit <- n_twophase(fr, phase1_cost = 1, cv = 0.05)
   # Carried whole at no cost, not one unit at a cost.
-  expect_equal(fit$detail$nu[1], 1)
+  expect_equal(fit$detail$.nu[1], 1)
   expect_equal(
-    fit$operational$n_int[1],
-    floor(0.6 * fit$operational$n[["n_phase1"]])
+    fit$integer$detail$.n_issued[1],
+    floor(0.6 * fit$integer$n[["n_phase1"]])
   )
-  expect_true(is.finite(fit$operational$cv))
+  expect_true(is.finite(fit$integer$cv))
 })
 
 test_that("prec_twophase() reads a fit with a stratum without variance", {
   z <- transform(frame4, sd = c(12, 0, 8, 40))
   fit <- n_twophase(z, phase1_cost = 1, budget = 50000)
-  pr <- prec_twophase(fit)
+  pr <- prec_twophase(fit, solution = "continuous")
   expect_equal(pr$cv, fit$cv, tolerance = 1e-10)
+  expect_equal(prec_twophase(fit)$cv, fit$integer$cv, tolerance = 1e-10)
   expect_equal(pr$params$cost, fit$cost, tolerance = 1e-8)
 })
 
@@ -2014,9 +2024,9 @@ test_that("a budget too small for every stratum keeps the floored unit", {
     fit <- n_twophase(fr, phase1_cost = 2, N = 53, budget = 5),
     "rounds to zero units in 'b'"
   )
-  expect_equal(fit$operational$n[["n_phase1"]], 2)
-  expect_equal(fit$operational$n_int, c(1, 0))
-  expect_true(is.infinite(fit$operational$cv))
+  expect_equal(fit$integer$n[["n_phase1"]], 2)
+  expect_equal(fit$integer$detail$.n_issued, c(1, 0))
+  expect_true(is.infinite(fit$integer$cv))
 })
 
 test_that("n_twophase() and prec_twophase() support var, p, and eligibility_rate", {
@@ -2031,7 +2041,7 @@ test_that("n_twophase() and prec_twophase() support var, p, and eligibility_rate
   fit_sd <- n_twophase(fr_sd, phase1_cost = 1, cv = 0.02)
   fit_var <- n_twophase(fr_var, phase1_cost = 1, cv = 0.02)
   expect_equal(fit_var$n, fit_sd$n)
-  expect_equal(fit_var$detail$nu, fit_sd$detail$nu)
+  expect_equal(fit_var$detail$.nu, fit_sd$detail$.nu)
   expect_error(
     n_twophase(transform(fr_sd, var = sd^2), phase1_cost = 1, cv = 0.02),
     "not both"
@@ -2048,8 +2058,8 @@ test_that("n_twophase() and prec_twophase() support var, p, and eligibility_rate
   fit_p <- n_twophase(fr_p, phase1_cost = 1, cv = 0.05)
   fit_p_ref <- n_twophase(fr_p_ref, phase1_cost = 1, cv = 0.05)
   expect_equal(fit_p$n, fit_p_ref$n)
-  expect_equal(fit_p$detail$nu, fit_p_ref$detail$nu)
-  expect_equal(prec_twophase(fit_p)$cv, fit_p$cv)
+  expect_equal(fit_p$detail$.nu, fit_p_ref$detail$.nu)
+  expect_equal(prec_twophase(fit_p, solution = "continuous")$cv, fit_p$cv)
 
   # eligibility_rate scales phase-1 yield, nu cap, and finite-population N
   fit_elig <- n_twophase(
@@ -2060,8 +2070,8 @@ test_that("n_twophase() and prec_twophase() support var, p, and eligibility_rate
     eligibility_rate = 0.8
   )
   expect_gt(fit_elig$n[["n_phase1"]], fit_sd$n[["n_phase1"]])
-  expect_true(all(fit_elig$detail$nu <= 0.8 + 1e-9))
-  pr_elig <- prec_twophase(fit_elig)
+  expect_true(all(fit_elig$detail$.nu <= 0.8 + 1e-9))
+  pr_elig <- prec_twophase(fit_elig, solution = "continuous")
   expect_equal(pr_elig$cv, fit_elig$cv, tolerance = 1e-6)
   expect_equal(n_twophase(pr_elig)$n, fit_elig$n, tolerance = 1e-6)
   # Phase-1 census with resp_rate = 1 and nu = eligibility_rate has zero variance
@@ -2095,14 +2105,14 @@ test_that("a zero phase-2 cost keeps the stratum at the cap", {
     mean = c(40, 60)
   )
   fixed <- n_twophase(f, phase1_cost = 1, budget = 5000, n_phase1 = 1000)
-  expect_equal(fixed$detail$nu[1], 1)
+  expect_equal(fixed$detail$.nu[1], 1)
   expect_true(is.finite(fixed$cv))
   capped <- n_twophase(f, phase1_cost = 1, budget = 5000, N = 200)
   expect_equal(capped$n[["n_phase1"]], 200)
   expect_true(is.finite(capped$cv))
   free <- transform(f, unit_cost = c(0, 0))
   cv_fixed <- n_twophase(free, phase1_cost = 1, cv = 0.05, n_phase1 = 1000)
-  expect_equal(cv_fixed$detail$nu, c(1, 1))
+  expect_equal(cv_fixed$detail$.nu, c(1, 1))
   expect_equal(
     n_twophase(free, phase1_cost = 1, cv = 0.05)$cv,
     0.05,
@@ -2116,7 +2126,7 @@ test_that("a zero phase-2 cost keeps the stratum at the cap", {
     resp_rate = 0.8,
     eligibility_rate = 0.5
   )
-  expect_equal(rr$detail$nu[1], 0.4)
+  expect_equal(rr$detail$.nu[1], 0.4)
   expect_equal(fixed$params$take_all, c(FALSE, FALSE))
   refit <- n_twophase(
     transform(f, unit_cost = c(5, 5)),
@@ -2124,7 +2134,7 @@ test_that("a zero phase-2 cost keeps the stratum at the cap", {
     budget = 5000,
     n_phase1 = 1000
   )
-  expect_lt(refit$detail$nu[1], 1)
+  expect_lt(refit$detail$.nu[1], 1)
 })
 
 test_that("a single-phase comparator at zero cost does not stop the fit", {
@@ -2156,7 +2166,7 @@ test_that("a degenerate design never requires more phase-1 units than N", {
   )
   z <- suppressWarnings(n_twophase(f, phase1_cost = 1, budget = 5000, N = 50))
   expect_lte(z$n[["n_phase1"]], 50)
-  expect_equal(z$operational$cv, Inf)
+  expect_equal(z$integer$cv, Inf)
   expect_error(
     suppressWarnings(n_twophase(f, phase1_cost = 1, cv = 0.05, N = 50)),
     "short of the target"
@@ -2208,13 +2218,13 @@ test_that("the two-phase search gives one design at every scale", {
   ## the test asks for that cost and for one design at every scale.
   picked <- list()
   for (s in c(1e-30, 1e-18, 1e-9, 1e9, 1e18)) {
-    o <- n_twophase(mk(s), phase1_cost = 1, budget = 500)$operational
+    o <- n_twophase(mk(s), phase1_cost = 1, budget = 500)$integer
     expect_equal(unname(o$n), c(316, 50))
     expect_equal(o$cv, 0.02368233, tolerance = 1e-6)
-    o <- n_twophase(mk(s), phase1_cost = 1, cv = 0.03)$operational
+    o <- n_twophase(mk(s), phase1_cost = 1, cv = 0.03)$integer
     expect_equal(o$cost, 312)
     expect_lte(o$cv, 0.03)
-    picked[[length(picked) + 1L]] <- c(o$n[["n_phase1"]], o$n_int)
+    picked[[length(picked) + 1L]] <- c(o$n[["n_phase1"]], o$detail$.n_issued)
   }
   expect_length(unique(picked), 1L)
 })
@@ -2268,7 +2278,7 @@ test_that("an assured phase 1 beyond a finite frame is flagged and capped", {
     "1005 units in phase 1, more than the population of 1000",
     class = "svyplan_warning_assurance_unattainable"
   )
-  o <- fit$operational
+  o <- fit$integer
   expect_gt(o$assured_phase1, 1000)
   expect_false(o$assured_feasible)
   # The pool is the expected classified count of the whole frame at most.
@@ -2287,7 +2297,7 @@ test_that("an assured phase 1 beyond a finite frame is flagged and capped", {
     resp_rate = 0.8,
     assurance = 0.95
   )
-  expect_true(inside$operational$assured_feasible)
+  expect_true(inside$integer$assured_feasible)
   expect_no_match(capture.output(print(inside)), "beyond the population")
 })
 
@@ -2309,8 +2319,8 @@ test_that("the comparator breaks a precision tie on cost", {
       single_cost = single_cost
     )
     s <- fit$single_phase
-    expect_equal(c(fit$operational$cv, s$cv_int), c(0, 0), tolerance = 1e-9)
-    expect_identical(s$better, s$cost_int < fit$operational$cost)
+    expect_equal(c(fit$integer$cv, s$integer$cv), c(0, 0), tolerance = 1e-9)
+    expect_identical(s$better, s$integer$cost < fit$integer$cost)
   }
   expect_false(
     n_twophase(
@@ -2336,8 +2346,8 @@ test_that("the comparator fields at least one unit per stratum", {
     "no variability to plan for"
   )
   s <- fit$single_phase
-  expect_identical(s$n_int, 2)
-  expect_identical(s$cv_int, 0)
+  expect_identical(s$integer$n, 2)
+  expect_identical(s$integer$cv, 0)
   out <- capture.output(print(fit))
   expect_match(out, "n = 2 at cv 0,", all = FALSE)
   expect_no_match(out, "Inf")
@@ -2366,10 +2376,10 @@ test_that("an assured issue beyond the stratum frame is not feasible", {
     over <- plan(900),
     "exceeds what the stratum frame can classify in 'a'"
   )
-  expect_identical(over$operational$assured[1], 102)
-  expect_false(over$operational$assured_feasible)
+  expect_identical(over$integer$assured[1], 102)
+  expect_false(over$integer$assured_feasible)
   ## Phase 1 is fixed at 800, so the pool of 80 in 'a' cannot hold 99.
   expect_warning(short <- plan(800), "unless phase 1 is enlarged")
-  expect_identical(short$operational$assured[1], 99)
-  expect_false(short$operational$assured_feasible)
+  expect_identical(short$integer$assured[1], 99)
+  expect_false(short$integer$assured_feasible)
 })

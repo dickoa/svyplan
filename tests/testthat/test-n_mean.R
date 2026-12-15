@@ -194,7 +194,7 @@ test_that("pooled and change results give NA, not Inf, at a zero level", {
 test_that("n_multi accepts a zero mean on a moe row and not on a cv row", {
   m <- n_multi(data.frame(name = c("a", "b"), var = 4, mean = c(0, 5), moe = 1))
   expect_equal(m$detail$.n[1], n_mean(var = 4, moe = 1)$n)
-  expect_true(is.na(m$detail$.cv_achieved[1]))
+  expect_true(is.na(m$detail$.cv[1]))
   expect_error(
     n_multi(data.frame(var = 4, mean = 0, cv = 0.1)),
     "must be non-zero on a row with a 'cv' target"

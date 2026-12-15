@@ -13,7 +13,7 @@ test_that("classic scenarios replace eligibility columns only when varied", {
   for (key in names(scenarios)) {
     values <- scenarios[[key]]
     grid <- setNames(data.frame(values), key)
-    sized <- predict(fit, grid)
+    sized <- predict(fit, grid, solution = "continuous")
     assessed <- predict(assessment, grid)
     edited <- frame
     edited[[key]] <- NULL
@@ -24,15 +24,18 @@ test_that("classic scenarios replace eligibility columns only when varied", {
         prec_alloc,
         c(list(frame = edited, n = assessment$params$n), arg)
       )
-      expect_equal(sized$n[i], size$n)
-      expect_equal(assessed$cv[i], precision$cv)
+      expect_equal(sized$.n[i], size$n)
+      expect_equal(assessed$.cv[i], precision$cv)
     }
   }
   expect_equal(
-    predict(fit, data.frame(cv = 0.04))$n,
+    predict(fit, data.frame(cv = 0.04), solution = "continuous")$.n,
     n_alloc(frame, cv = 0.04)$n
   )
-  expect_equal(predict(assessment, data.frame(alpha = 0.05))$cv, assessment$cv)
+  expect_equal(
+    predict(assessment, data.frame(alpha = 0.05))$.cv,
+    assessment$cv
+  )
 })
 
 test_that("predict.svyplan_alloc_joint supports global re-optimization scenarios", {
@@ -57,27 +60,45 @@ test_that("predict.svyplan_alloc_joint supports global re-optimization scenarios
   fit <- n_alloc_joint(frame, measures, targets = targets)
 
   # target_mult: tighter target -> higher cost and n
-  g_t <- predict(fit, data.frame(target_mult = c(0.85, 1.0, 1.2)))
+  g_t <- predict(
+    fit,
+    data.frame(target_mult = c(0.85, 1.0, 1.2)),
+    solution = "continuous"
+  )
   expect_equal(nrow(g_t), 3L)
-  expect_equal(g_t$cost[2], fit$params$achieved$cost, tolerance = 1e-8)
-  expect_gt(g_t$cost[1], g_t$cost[2])
-  expect_lt(g_t$cost[3], g_t$cost[2])
+  expect_equal(g_t$.cost[2], fit$params$achieved$cost, tolerance = 1e-8)
+  expect_gt(g_t$.cost[1], g_t$.cost[2])
+  expect_lt(g_t$.cost[3], g_t$.cost[2])
 
   # cost_mult: scales cost linearly, leaves n unchanged in minimum-cost mode
-  g_c <- predict(fit, data.frame(cost_mult = c(1.0, 1.5)))
-  expect_equal(g_c$n[1], g_c$n[2], tolerance = 1e-6)
-  expect_equal(g_c$cost[2], 1.5 * g_c$cost[1], tolerance = 1e-6)
-  expect_equal(g_c$cost_int[2], 1.5 * g_c$cost_int[1], tolerance = 1e-6)
+  g_c <- predict(
+    fit,
+    data.frame(cost_mult = c(1.0, 1.5)),
+    solution = c("integer", "continuous")
+  )
+  cc <- g_c[g_c$.solution == "continuous", ]
+  ci <- g_c[g_c$.solution == "integer", ]
+  expect_equal(cc$.n[1], cc$.n[2], tolerance = 1e-6)
+  expect_equal(cc$.cost[2], 1.5 * cc$.cost[1], tolerance = 1e-6)
+  expect_equal(ci$.cost[2], 1.5 * ci$.cost[1], tolerance = 1e-6)
 
   # icc_mult: higher ICC -> higher sample size and cost
-  g_i <- predict(fit, data.frame(icc_mult = c(0.5, 1.0, 1.5)))
-  expect_lt(g_i$n[1], g_i$n[2])
-  expect_gt(g_i$n[3], g_i$n[2])
+  g_i <- predict(
+    fit,
+    data.frame(icc_mult = c(0.5, 1.0, 1.5)),
+    solution = "continuous"
+  )
+  expect_lt(g_i$.n[1], g_i$.n[2])
+  expect_gt(g_i$.n[3], g_i$.n[2])
 
   # resp_rate and deff overrides
-  g_r <- predict(fit, data.frame(resp_rate = c(0.7, 1.0), deff = c(1.2, 1.0)))
-  expect_gt(g_r$n[1], g_r$n[2])
-  expect_equal(g_r$n[2], fit$n, tolerance = 1e-6)
+  g_r <- predict(
+    fit,
+    data.frame(resp_rate = c(0.7, 1.0), deff = c(1.2, 1.0)),
+    solution = "continuous"
+  )
+  expect_gt(g_r$.n[1], g_r$.n[2])
+  expect_equal(g_r$.n[2], fit$n, tolerance = 1e-6)
 
   # Free-take fit varies take_2_min / take_2_max
   frame_ft <- frame
@@ -91,11 +112,12 @@ test_that("predict.svyplan_alloc_joint supports global re-optimization scenarios
   )
   g_ft <- predict(
     fit_ft,
-    data.frame(take_2_min = c(4, 15), take_2_max = c(25, 25))
+    data.frame(take_2_min = c(4, 15), take_2_max = c(25, 25)),
+    solution = "continuous"
   )
   expect_equal(nrow(g_ft), 2L)
   expect_true(all(g_ft$.feasible))
-  expect_lte(g_ft$cost[1], g_ft$cost[2] + 1e-6)
+  expect_lte(g_ft$.cost[1], g_ft$.cost[2] + 1e-6)
 })
 
 test_that("predict.svyplan_alloc_joint works on 1-stage element fits", {
@@ -114,11 +136,15 @@ test_that("predict.svyplan_alloc_joint works on 1-stage element fits", {
   targets <- data.frame(name = c("p1", "y1"), cv = c(0.08, 0.04))
   fit <- n_alloc_joint(frame, measures, targets = targets)
 
-  res <- predict(fit, data.frame(target_mult = c(0.9, 1.0, 1.1)))
+  res <- predict(
+    fit,
+    data.frame(target_mult = c(0.9, 1.0, 1.1)),
+    solution = "continuous"
+  )
   expect_equal(nrow(res), 3L)
-  expect_equal(res$n[2], fit$n, tolerance = 1e-6)
-  expect_gt(res$n[1], res$n[2])
-  expect_lt(res$n[3], res$n[2])
+  expect_equal(res$.n[2], fit$n, tolerance = 1e-6)
+  expect_gt(res$.n[1], res$.n[2])
+  expect_lt(res$.n[3], res$.n[2])
 })
 
 test_that("predict.svyplan_cluster supports multi-indicator scenario grids", {
@@ -138,13 +164,14 @@ test_that("predict.svyplan_cluster supports multi-indicator scenario grids", {
       target_mult = c(0.9, 1.0, 1.2),
       icc_mult = c(1.0, 1.0, 1.5),
       cost_mult = c(1.0, 1.0, 1.2)
-    )
+    ),
+    solution = "continuous"
   )
   expect_equal(nrow(g), 3L)
-  expect_equal(g$total_n[2], fit$total_n, tolerance = 1e-6)
-  expect_equal(g$cost[2], fit$cost, tolerance = 1e-6)
-  expect_gt(g$total_n[1], g$total_n[2])
-  expect_true("binding" %in% names(g))
+  expect_equal(g$.total_n[2], fit$total_n, tolerance = 1e-6)
+  expect_equal(g$.cost[2], fit$cost, tolerance = 1e-6)
+  expect_gt(g$.total_n[1], g$.total_n[2])
+  expect_true(".binding" %in% names(g))
 })
 
 test_that("predict() on prec_alloc_joint() runs fixed-design robustness sweeps (including PSU register)", {
@@ -166,7 +193,7 @@ test_that("predict() on prec_alloc_joint() runs fixed-design robustness sweeps (
   )
   targets <- data.frame(name = c("p1", "y1"), cv = c(0.06, 0.045))
   fit <- n_alloc_joint(frame, measures, targets = targets)
-  pr <- prec_alloc_joint(fit, n = fit$detail$n_int)
+  pr <- prec_alloc_joint(fit, n = fit$integer$detail$.n)
 
   rob <- predict(
     pr,
@@ -178,12 +205,12 @@ test_that("predict() on prec_alloc_joint() runs fixed-design robustness sweeps (
   )
   expect_equal(nrow(rob), 3L)
   # Sample size is held FIXED across robustness scenarios
-  expect_equal(rob$n, rep(sum(fit$detail$n_int), 3L))
+  expect_equal(rob$.n, rep(sum(fit$integer$detail$.n), 3L))
   expect_true(rob$.feasible[1])
   expect_gt(rob$.max_ratio[2], rob$.max_ratio[1])
   expect_gt(rob$.max_ratio[3], rob$.max_ratio[2])
   expect_equal(
-    rob$cost,
+    rob$.cost,
     pr$params$achieved$cost * c(1.0, 1.1, 1.2),
     tolerance = 1e-6
   )
@@ -213,10 +240,10 @@ test_that("predict() on prec_alloc_joint() runs fixed-design robustness sweeps (
     )
   )
   expect_equal(nrow(rob_psu), 2L)
-  expect_equal(rob_psu$n[1], rob_psu$n[2])
+  expect_equal(rob_psu$.n[1], rob_psu$.n[2])
   expect_true(rob_psu$.feasible[1])
   expect_gt(rob_psu$.max_ratio[2], rob_psu$.max_ratio[1])
-  expect_equal(rob_psu$cost[2], 1.25 * rob_psu$cost[1], tolerance = 1e-6)
+  expect_equal(rob_psu$.cost[2], 1.25 * rob_psu$.cost[1], tolerance = 1e-6)
 
   # Varying n on a PSU register precision result is refused clearly
   expect_error(
@@ -243,7 +270,7 @@ test_that("predict() validates icc_mult overflow cleanly", {
   )
   targets <- data.frame(name = "y", cv = 0.05)
   fit <- n_alloc_joint(frame, measures, targets = targets)
-  pr <- prec_alloc_joint(fit, n = fit$detail$n_int)
+  pr <- prec_alloc_joint(fit, n = fit$integer$detail$.n)
 
   expect_error(predict(pr, data.frame(icc_mult = 2)), "exceeds 1")
   expect_error(predict(fit, data.frame(icc_mult = 2)), "exceeds 1")
@@ -292,10 +319,14 @@ test_that("predict() on an n_multi() domain fit keeps its domains", {
   )
   for (cs in cases) {
     fit <- do.call(n_multi, cs)
-    g <- predict(fit, data.frame(target_mult = c(1, 1.2)))
-    expect_equal(g$n[1], fit$n, tolerance = 1e-10)
+    g <- predict(
+      fit,
+      data.frame(target_mult = c(1, 1.2)),
+      solution = "continuous"
+    )
+    expect_equal(g$.n[1], fit$n, tolerance = 1e-10)
     cs$indicators <- scale_targets(cs$indicators, 1.2)
-    expect_equal(g$n[2], do.call(n_multi, cs)$n, tolerance = 1e-10)
+    expect_equal(g$.n[2], do.call(n_multi, cs)$n, tolerance = 1e-10)
   }
 })
 
@@ -335,13 +366,17 @@ test_that("predict() on an n_cluster() domain fit keeps its domains", {
     cs$stage_cost <- c(500, 50)
     cs$domains <- cs$domains %||% "region"
     fit <- do.call(n_cluster, cs)
-    g <- predict(fit, data.frame(target_mult = c(1, 1.2)))
-    expect_equal(g$total_n[1], fit$total_n, tolerance = 1e-10)
-    expect_equal(g$cost[1], fit$cost, tolerance = 1e-10)
+    g <- predict(
+      fit,
+      data.frame(target_mult = c(1, 1.2)),
+      solution = "continuous"
+    )
+    expect_equal(g$.total_n[1], fit$total_n, tolerance = 1e-10)
+    expect_equal(g$.cost[1], fit$cost, tolerance = 1e-10)
     cs$x <- scale_targets(cs$x, 1.2)
     ref <- do.call(n_cluster, cs)
-    expect_equal(g$total_n[2], ref$total_n, tolerance = 1e-10)
-    expect_equal(g$cost[2], ref$cost, tolerance = 1e-10)
+    expect_equal(g$.total_n[2], ref$total_n, tolerance = 1e-10)
+    expect_equal(g$.cost[2], ref$cost, tolerance = 1e-10)
   }
 })
 
@@ -356,15 +391,19 @@ test_that("predict() on n_cluster() refits from the targets as stated", {
   for (tbl in tbls) {
     for (er in c(1, 0.9)) {
       fit <- n_cluster(tbl, stage_cost = c(500, 50), eligibility_rate = er)
-      g <- predict(fit, data.frame(target_mult = c(1, 1.5)))
-      expect_equal(g$total_n[1], fit$total_n, tolerance = 1e-10)
+      g <- predict(
+        fit,
+        data.frame(target_mult = c(1, 1.5)),
+        solution = "continuous"
+      )
+      expect_equal(g$.total_n[1], fit$total_n, tolerance = 1e-10)
       ref <- n_cluster(
         scale_targets(tbl, 1.5),
         stage_cost = c(500, 50),
         eligibility_rate = er
       )
-      expect_equal(g$total_n[2], ref$total_n, tolerance = 1e-10)
-      expect_equal(g$cost[2], ref$cost, tolerance = 1e-10)
+      expect_equal(g$.total_n[2], ref$total_n, tolerance = 1e-10)
+      expect_equal(g$.cost[2], ref$cost, tolerance = 1e-10)
     }
   }
 })
@@ -434,18 +473,18 @@ joint_fixed_take <- function(stages) {
 test_that("predict() on a continuous fixed-take joint precision result", {
   for (stages in 2:3) {
     fit <- joint_fixed_take(stages)
-    pr <- prec_alloc_joint(fit)
+    pr <- prec_alloc_joint(fit, solution = "continuous")
     expect_false(all(pr$params$n == round(pr$params$n)))
     g <- predict(pr, data.frame(var_mult = c(1, 1), icc_mult = c(1, 1.2)))
-    expect_equal(g$n[1], pr$params$achieved$n, tolerance = 1e-10)
-    expect_equal(g$cost[1], pr$params$achieved$cost, tolerance = 1e-10)
+    expect_equal(g$.n[1], pr$params$achieved$n, tolerance = 1e-10)
+    expect_equal(g$.cost[1], pr$params$achieved$cost, tolerance = 1e-10)
     expect_equal(g$.max_ratio[1], max(pr$detail$.ratio), tolerance = 1e-10)
     scaled <- fit
     for (col in grep("^icc_", names(scaled$params$measures), value = TRUE)) {
       scaled$params$measures[[col]] <- scaled$params$measures[[col]] * 1.2
     }
-    pr_s <- prec_alloc_joint(scaled)
-    expect_equal(g$n[2], g$n[1], tolerance = 1e-10)
+    pr_s <- prec_alloc_joint(scaled, solution = "continuous")
+    expect_equal(g$.n[2], g$.n[1], tolerance = 1e-10)
     expect_equal(g$.max_ratio[2], max(pr_s$detail$.ratio), tolerance = 1e-10)
     expect_gt(g$.max_ratio[2], g$.max_ratio[1])
   }
@@ -453,9 +492,9 @@ test_that("predict() on a continuous fixed-take joint precision result", {
 
 test_that("an explicit fractional PSU count is still an error", {
   fit <- joint_fixed_take(2L)
-  pr <- prec_alloc_joint(fit, n = fit$detail$n_int)
+  pr <- prec_alloc_joint(fit, n = fit$integer$detail$.n)
   g <- predict(pr, data.frame(var_mult = 1))
-  expect_equal(g$n, sum(fit$detail$n_int))
+  expect_equal(g$.n, sum(fit$integer$detail$.n))
   expect_warning(
     expect_error(
       predict(pr, data.frame(n = I(list(c(100.5, 240))))),
@@ -480,11 +519,11 @@ test_that("predict() re-derives a default var_ratio from the scenario icc", {
   sc3 <- c(500, 100, 20)
   sc4 <- c(800, 200, 50, 10)
   check <- function(fit, row, ...) {
-    g <- predict(fit, row)
+    g <- predict(fit, row, solution = "continuous")
     ref <- n_cluster(..., unit_relvar = 1)
-    expect_equal(g$total_n, ref$total_n, tolerance = 1e-10)
-    expect_equal(g$cost, ref$cost, tolerance = 1e-10)
-    expect_equal(g$cv, ref$cv, tolerance = 1e-10)
+    expect_equal(g$.total_n, ref$total_n, tolerance = 1e-10)
+    expect_equal(g$.cost, ref$cost, tolerance = 1e-10)
+    expect_equal(g$.cv, ref$cv, tolerance = 1e-10)
   }
   c3 <- n_cluster(
     stage_cost = sc3,
@@ -546,7 +585,7 @@ test_that("predict() keeps a var_ratio the user gave", {
     cv = 0.05,
     unit_relvar = 1
   )
-  g <- predict(fit, data.frame(icc_1 = 0.08))
+  g <- predict(fit, data.frame(icc_1 = 0.08), solution = "continuous")
   ref <- n_cluster(
     stage_cost = sc3,
     icc = c(0.08, 0.10),
@@ -554,7 +593,7 @@ test_that("predict() keeps a var_ratio the user gave", {
     cv = 0.05,
     unit_relvar = 1
   )
-  expect_equal(g$total_n, ref$total_n, tolerance = 1e-10)
+  expect_equal(g$.total_n, ref$total_n, tolerance = 1e-10)
 })
 
 test_that("icc_mult on a three-stage indicator fit equals the direct refit", {
@@ -566,12 +605,12 @@ test_that("icc_mult on a three-stage indicator fit equals the direct refit", {
     icc_2 = c(0.1, 0.08)
   )
   fit <- n_cluster(ind, stage_cost = c(500, 100, 20))
-  g <- predict(fit, data.frame(icc_mult = c(1, 1.5)))
-  expect_equal(g$total_n[1], fit$total_n, tolerance = 1e-10)
+  g <- predict(fit, data.frame(icc_mult = c(1, 1.5)), solution = "continuous")
+  expect_equal(g$.total_n[1], fit$total_n, tolerance = 1e-10)
   scaled <- transform(ind, icc_1 = icc_1 * 1.5, icc_2 = icc_2 * 1.5)
   ref <- n_cluster(scaled, stage_cost = c(500, 100, 20))
-  expect_equal(g$total_n[2], ref$total_n, tolerance = 1e-10)
-  expect_equal(g$cost[2], ref$cost, tolerance = 1e-10)
+  expect_equal(g$.total_n[2], ref$total_n, tolerance = 1e-10)
+  expect_equal(g$.cost[2], ref$cost, tolerance = 1e-10)
 })
 
 test_that("a refit at another icc from a precision result re-derives var_ratio", {
@@ -589,7 +628,10 @@ test_that("a refit at another icc from a precision result re-derives var_ratio",
     unit_relvar = 1
   )
   expect_equal(
-    n_cluster(prec_cluster(c3), icc = c(0.08, 0.10))$total_n,
+    n_cluster(
+      prec_cluster(c3, solution = "continuous"),
+      icc = c(0.08, 0.10)
+    )$total_n,
     ref$total_n,
     tolerance = 1e-10
   )
@@ -600,7 +642,12 @@ test_that("a refit at another icc from a precision result re-derives var_ratio",
     unit_relvar = 1
   )
   expect_equal(
-    prec_cluster(c3, icc = c(0.08, 0.10), unit_relvar = 1)$cv,
+    prec_cluster(
+      c3,
+      icc = c(0.08, 0.10),
+      unit_relvar = 1,
+      solution = "continuous"
+    )$cv,
     direct$cv,
     tolerance = 1e-12
   )
@@ -619,7 +666,10 @@ test_that("a refit at another icc from a precision result re-derives var_ratio",
     unit_relvar = 1
   )
   expect_equal(
-    n_cluster(prec_cluster(kept), icc = c(0.08, 0.10))$total_n,
+    n_cluster(
+      prec_cluster(kept, solution = "continuous"),
+      icc = c(0.08, 0.10)
+    )$total_n,
     ref_k$total_n,
     tolerance = 1e-10
   )
@@ -676,11 +726,15 @@ test_that("an NA var_ratio past the first entry is derived", {
 test_that("a varied resp_rate replaces only the final stage of a multi-indicator fit", {
   ind <- data.frame(name = c("a", "b"), p = c(0.3, 0.4), cv = 0.1, icc_1 = 0.05)
   fit <- n_cluster(ind, stage_cost = c(100, 10), resp_rate = c(0.95, 0.80))
-  g <- predict(fit, data.frame(resp_rate = c(0.80, 0.70)))
-  expect_equal(g$total_n[1], fit$total_n)
+  g <- predict(
+    fit,
+    data.frame(resp_rate = c(0.80, 0.70)),
+    solution = "continuous"
+  )
+  expect_equal(g$.total_n[1], fit$total_n)
   direct <- n_cluster(ind, stage_cost = c(100, 10), resp_rate = c(0.95, 0.70))
-  expect_equal(g$total_n[2], direct$total_n)
-  expect_equal(g$cost[2], direct$cost)
+  expect_equal(g$.total_n[2], direct$total_n)
+  expect_equal(g$.cost[2], direct$cost)
 })
 
 test_that("a failed row keeps the column types of the good rows", {
@@ -716,21 +770,21 @@ test_that("an issued overlap fails per row, and a bad column type is an error fi
     cor_decay = 0.8
   )
   expect_warning(
-    g <- predict(x, data.frame(resp_rate = c(1, 0.8))),
+    g <- predict(x, data.frame(resp_rate = c(1, 0.8)), solution = "continuous"),
     "predict row 2 failed: design_overlap\\(\\) of a rotation"
   )
-  expect_equal(g$n[1], x$n)
-  expect_true(is.na(g$n[2]))
+  expect_equal(g$.n[1], x$n)
+  expect_true(is.na(g$.n[2]))
   expect_error(
     predict(x, data.frame(resp_rate = c("a", "b"))),
     "non-numeric columns in newdata"
   )
-  pr <- prec_pooled(x)
+  pr <- prec_pooled(x, solution = "continuous")
   expect_warning(
     g <- predict(pr, data.frame(resp_rate = c(1, 0.8))),
     "predict row 2 failed"
   )
-  expect_equal(g$se[1], pr$se)
+  expect_equal(g$.se[1], pr$se)
 })
 
 test_that("a joint fit varies eligible_per_unit", {
@@ -739,11 +793,12 @@ test_that("a joint fit varies eligible_per_unit", {
   tg <- data.frame(name = "y", cv = 0.05)
   g <- predict(
     n_alloc_joint(fr, me, targets = tg),
-    data.frame(eligible_per_unit = c(1, 2))
+    data.frame(eligible_per_unit = c(1, 2)),
+    solution = "continuous"
   )
   expect_equal(
-    g$n[2],
-    sum(n_alloc_joint(fr, me, targets = tg, eligible_per_unit = 2)$detail$n)
+    g$.n[2],
+    sum(n_alloc_joint(fr, me, targets = tg, eligible_per_unit = 2)$detail$.n)
   )
 })
 
@@ -767,10 +822,10 @@ test_that("a named share scenario is read by stratum", {
     phase1_cost = 1,
     budget = 180,
     N = 200
-  )$operational
+  )$integer
   out <- predict(fit, data.frame(share = I(list(s, rev(s), unname(s)))))
-  expect_identical(out$n_phase1_int, rep(refit$n[["n_phase1"]], 3))
-  expect_equal(out$cv_int, rep(refit$cv, 3))
+  expect_identical(out$.n_phase1, rep(refit$n[["n_phase1"]], 3))
+  expect_equal(out$.cv, rep(refit$cv, 3))
   expect_error(
     expect_warning(
       predict(fit, data.frame(share = I(list(c(rare = 0.35, other = 0.65))))),

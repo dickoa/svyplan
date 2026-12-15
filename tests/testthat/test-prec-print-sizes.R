@@ -45,12 +45,12 @@ test_that("a fit prints its continuous size, labeled, with its precision", {
   for (case in prec_fits()) {
     fit <- case$fit
     expect_false(all(fit$n == floor(fit$n)))
-    pr <- case$prec(fit)
+    pr <- case$prec(fit, solution = "continuous")
     if (!is.null(fit$moe)) {
       expect_equal(pr$moe, fit$moe, tolerance = 1e-10)
     }
     out <- capture.output(print(pr))
-    expect_true(any(grepl("continuous optimum\\)$", out[1:2])))
+    expect_true(any(grepl("continuous solution\\)$", out[1:2])))
     shown <- printed_numbers(out[2])
     expect_equal(shown[1], sum(fit$n), tolerance = 1e-6)
   }
@@ -60,14 +60,14 @@ test_that("a size override prints the whole size, unlabeled, at its precision", 
   for (case in prec_fits()) {
     fit <- case$fit
     whole <- if (inherits(fit, "svyplan_alloc")) {
-      fit$detail$n_int
+      fit$integer$detail$.n
     } else {
       ceiling(fit$n)
     }
     pr <- case$prec(fit, n = whole)
-    expect_null(pr$params$continuous_optimum)
+    expect_null(pr$params$solution)
     out <- capture.output(print(pr))
-    expect_false(any(grepl("continuous optimum", out[1:2])))
+    expect_false(any(grepl("continuous solution", out[1:2])))
     expect_equal(printed_numbers(out[2])[1], sum(whole))
   }
   fit <- n_prop(p = 0.3, moe = 0.15)
@@ -82,9 +82,11 @@ test_that("the allocation header names the design", {
     mean = c(50, 60, 55)
   )
   fit <- n_alloc(frame, cv = 0.01)
-  out <- capture.output(print(prec_alloc(fit)))
+  out <- capture.output(print(prec_alloc(fit, solution = "continuous")))
   expect_identical(out[1], "Stratified allocation precision (3 strata)")
-  expect_match(out[2], "^  n +[0-9.]+ \\(continuous optimum\\)$")
+  expect_match(out[2], "^  n +[0-9.]+ \\(continuous solution\\)$")
+  out <- capture.output(print(prec_alloc(fit)))
+  expect_match(out[2], "^  n +[0-9]+ \\(integer solution\\)$")
   out <- capture.output(print(prec_alloc(frame, n = c(200, 150, 100))))
   expect_identical(out[1], "Stratified allocation precision (3 strata)")
   expect_identical(out[2], "  n     450")
@@ -92,7 +94,11 @@ test_that("the allocation header names the design", {
 
 test_that("an override of the assumptions keeps the label", {
   fit <- n_prop(p = 0.3, moe = 0.15)
-  out <- capture.output(print(prec_prop(fit, method = "wilson")))
+  out <- capture.output(print(prec_prop(
+    fit,
+    method = "wilson",
+    solution = "continuous"
+  )))
   expect_identical(out[1], "Sampling precision for proportion (Wilson)")
   expect_match(out[2], "^  n +[0-9.]+ \\(continuous, from the original fit\\)$")
 })
@@ -173,16 +179,16 @@ test_that("the two-phase print shows both phases as evaluated", {
     resp_rate = c(0.8, 0.7)
   )
   fit <- n_twophase(frame, cv = 0.02, phase1_cost = 1, resp_rate = 0.9)
-  pr <- prec_twophase(fit)
+  pr <- prec_twophase(fit, solution = "continuous")
   expect_equal(pr$cv, fit$cv, tolerance = 1e-10)
   out <- capture.output(print(pr))
   expect_identical(out[1], "Two-phase precision (2 phase-2 strata)")
-  expect_match(out[2], "^  n_phase1 +[0-9.]+ \\(continuous optimum\\)$")
+  expect_match(out[2], "^  n_phase1 +[0-9.]+ \\(continuous solution\\)$")
   shown <- vapply(out[2:3], function(l) printed_numbers(l)[2L], 0)
   expect_equal(unname(shown), unname(fit$n), tolerance = 1e-6)
   expect_equal(
     printed_numbers(out[4]),
-    round(c(fit$n[["n_phase1"]] * 0.9, 1, sum(pr$detail$n_resp), 2), 1),
+    round(c(fit$n[["n_phase1"]] * 0.9, 1, sum(pr$detail$.n_resp), 2), 1),
     tolerance = 1e-6
   )
   frame$nu <- c(0.4, 0.6)

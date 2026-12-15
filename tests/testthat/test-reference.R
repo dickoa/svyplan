@@ -245,8 +245,8 @@ test_that("n_alloc reproduces VDK Example 5.2 under a fixed budget", {
   )
 
   # Table 5.4: proc nlp and nloptr both land here
-  expect_equal(round(fit$detail$n), c(413, 318, 124, 1397, 596))
-  expect_equal(sum(fit$detail$n), 2847.56, tolerance = 1e-4)
+  expect_equal(round(fit$detail$.n), c(413, 318, 124, 1397, 596))
+  expect_equal(sum(fit$detail$.n), 2847.56, tolerance = 1e-4)
   expect_equal(fit$params$achieved$cost, 300000, tolerance = 1e-6)
 
   # proc nlp reports 0.0021705237; svyplan agrees to nine significant figures
@@ -278,7 +278,7 @@ test_that("the VDK Example 5.2 rerun at 350000 improves on the published CV", {
   expect_lt(sqrt(fit$objective_value), 0.0409)
   expect_equal(fit$params$achieved$cost, 350000, tolerance = 1e-6)
   expect_true(all(fit$constraints$.pass))
-  expect_lte(fit$operational$cost, 350000)
+  expect_lte(fit$integer$cost, 350000)
 })
 
 test_that("VDK Example 5.2 at 250000 cannot fund its targets", {
@@ -335,7 +335,7 @@ test_that("n_alloc reproduces surveyplanning optsize, including take-all", {
   # optsize(H = "H", n = 600, poph = "poph", s2h = "s2h", dataset = ...)
   f <- data.frame(N = c(800, 1200, 1500, 300), sd = sqrt(c(9, 16, 25, 4)))
   expect_equal(
-    n_alloc(f, n = 600, alloc = "neyman")$detail$n,
+    n_alloc(f, n = 600, alloc = "neyman")$detail$.n,
     c(94.11765, 188.23529, 294.11765, 23.52941),
     tolerance = 1e-6
   )
@@ -346,7 +346,7 @@ test_that("n_alloc reproduces surveyplanning optsize, including take-all", {
       transform(f, take_all = c(FALSE, FALSE, FALSE, TRUE)),
       n = 600,
       alloc = "neyman"
-    )$detail$n,
+    )$detail$.n,
     c(48.97959, 97.95918, 153.06122, 300),
     tolerance = 1e-6
   )
@@ -377,7 +377,7 @@ test_that("n_alloc reproduces optsize with per-stratum Rh and deffh", {
   r <- c(0.9, 0.8, 0.85, 1)
 
   expect_equal(
-    n_alloc(f, n = 600, alloc = "neyman", deff = d, resp_rate = r)$detail$n,
+    n_alloc(f, n = 600, alloc = "neyman", deff = d, resp_rate = r)$detail$.n,
     c(88.18253, 167.31458, 327.42642, 17.07647),
     tolerance = 1e-7
   )
@@ -390,7 +390,7 @@ test_that("n_alloc reproduces optsize with per-stratum Rh and deffh", {
       alloc = "neyman",
       deff = d,
       resp_rate = r
-    )$detail$n,
+    )$detail$.n,
     c(45.38290, 86.10799, 168.50911, 300),
     tolerance = 1e-7
   )
@@ -406,7 +406,7 @@ test_that("VDK Example 3.9: stratified allocation of the SMHO frame", {
     sd = c(26787207, 10645109, 6909676, 11085034, 9817762, 44553355),
     unit_cost = c(1400, 200, 300, 600, 450, 1000)
   )
-  share <- function(fit) round(fit$detail$n / sum(fit$detail$n), 3)
+  share <- function(fit) round(fit$detail$.n / sum(fit$detail$.n), 3)
   expect_equal(
     share(n_alloc(smho, n = 100, alloc = "neyman")),
     c(0.346, 0.042, 0.105, 0.033, 0.088, 0.386)
@@ -499,8 +499,8 @@ test_that("VDK Example 17.14: nonresponse follow-up under a budget", {
     single_resp_rate = 0.5
   )
   expect_equal(round(fit$n[["n_phase1"]]), 828)
-  expect_equal(round(fit$detail$n_issued[2]), 293)
-  expect_equal(round(fit$detail$nu[2], 4), 0.7071)
+  expect_equal(round(fit$detail$.n_issued[2]), 293)
+  expect_equal(round(fit$detail$.nu[2], 4), 0.7071)
   expect_equal(round(fit$cv, 4), 0.0382)
 })
 
@@ -532,11 +532,11 @@ test_that("Satterthwaite degrees of freedom of six stratified allocations", {
   )
   expect_equal(df, c(1, 11, 16, 13, 5, 12))
   expect_equal(
-    n_alloc(frame, n = 40, alloc = "proportional")$detail$n_int,
+    n_alloc(frame, n = 40, alloc = "proportional")$integer$detail$.n,
     c(11, 23, 6)
   )
   ney <- n_alloc(frame, n = 40, alloc = "neyman")
-  expect_equal(ney$detail$n_int, c(6, 20, 14))
+  expect_equal(ney$integer$detail$.n, c(6, 20, 14))
   expect_equal(floor(as.double(design_df(ney, method = "satterthwaite"))), 36)
 })
 
@@ -583,7 +583,11 @@ test_that("the efficiency of two-phase sampling for stratification", {
     unit_cost = 10
   )
   fit <- n_twophase(frame, phase1_cost = 1, budget = 10000)
-  expect_equal(fit$detail$nu, rep(sqrt(0.1 * 0.05 / 0.95), 2), tolerance = 1e-6)
+  expect_equal(
+    fit$detail$.nu,
+    rep(sqrt(0.1 * 0.05 / 0.95), 2),
+    tolerance = 1e-6
+  )
   expect_equal(round((fit$single_phase[["cv"]] / fit$cv)^2, 1), 3.5)
 })
 

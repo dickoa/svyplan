@@ -104,9 +104,11 @@
 #'     `ratio = 1` or two otherwise. The net size is
 #'     `n * resp_rate * eligibility_rate * eligible_per_unit`.
 #'     A respondent interviewed twice counts once on each occasion.
-#'     `as.double()` and [prec_change()] use the continuous size.}
-#'   \item{`n_int`}{Whole sizes for unequal occasions. For either equal or
-#'     unequal sizes, `as.integer()` returns the counts that `print()` shows.}
+#'     `as.double()` and `prec_change(x, solution = "continuous")` use
+#'     the continuous size.}
+#'   \item{`integer`}{The integer solution, `n` in whole units and its
+#'     `se`, `moe`, `cv` and `rmoe`. `as.integer()` returns its `n`, the
+#'     counts that `print()` shows.}
 #'   \item{`se`, `moe`, `cv`, `rmoe`}{Precision of the design at that size,
 #'     the values [prec_change()] reports for the same inputs. `cv` and
 #'     `rmoe` are `NA` unless the change is known.}
@@ -445,11 +447,9 @@ n_change.default <- function(
     params = params,
     se = prec$se * s,
     moe = prec$moe * s,
-    cv = prec$cv
+    cv = prec$cv,
+    whole = whole
   )
-  if (length(n) == 2L) {
-    out$n_int <- whole
-  }
   out
 }
 

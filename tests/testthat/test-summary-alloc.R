@@ -2,11 +2,11 @@ test_that("the stage table labels take columns at every stage", {
   allocation <- data.frame(
     stratum = "A",
     n_1_continuous = 2.4,
-    n_1_field = 3,
+    n_1_integer = 3,
     take_2_continuous = 3.5,
-    take_2_field = 4,
+    take_2_integer = 4,
     take_3_continuous = 9.2,
-    take_3_field = 9
+    take_3_integer = 9
   )
   expect_identical(
     names(.stage_rows(allocation)),
@@ -66,6 +66,7 @@ test_that("n_alloc summary evaluates the operational field design", {
       "kind",
       "question",
       "basis",
+      "solution",
       "method",
       "mode",
       "overall",
@@ -80,18 +81,18 @@ test_that("n_alloc summary evaluates the operational field design", {
   expect_identical(s$kind, "design")
   expect_identical(s$mode, "n")
   expect_match(s$question, "fixed sample of 1200.*Neyman")
-  expect_equal(s$overall$n, x$operational$n)
-  expect_equal(s$overall$cost, x$operational$cost)
-  expect_equal(s$overall$se, x$operational$se)
-  expect_equal(s$overall$moe, x$operational$moe)
-  expect_equal(s$overall$cv, x$operational$cv)
+  expect_equal(s$overall$n, x$integer$n)
+  expect_equal(s$overall$cost, x$integer$cost)
+  expect_equal(s$overall$se, x$integer$se)
+  expect_equal(s$overall$moe, x$integer$moe)
+  expect_equal(s$overall$cv, x$integer$cv)
   expect_equal(s$continuous$n, x$n)
   expect_equal(s$continuous$se, x$se)
-  expect_equal(s$allocation$n_field, x$detail$n_int)
-  expect_equal(s$allocation$n_continuous, x$detail$n)
+  expect_equal(s$allocation$n_integer, x$integer$detail$.n)
+  expect_equal(s$allocation$n_continuous, x$detail$.n)
   expect_equal(
     s$overall$expected_respondents,
-    sum(x$detail$n_int * c(0.90, 0.82, 0.70))
+    sum(x$integer$detail$.n * c(0.90, 0.82, 0.70))
   )
   expect_equal(sum(s$precision$variance_share), 1)
   expect_equal(s$overall$design_df, as.double(design_df(x)))
@@ -118,8 +119,8 @@ test_that("n_alloc summary print is sectioned and fits an ordinary console", {
 
   expect_identical(out[1L], "Stratified allocation (Neyman, 3 strata)")
   headings <- c(
-    "Field design",
-    "Continuous design",
+    "Integer solution",
+    "Continuous solution",
     "Allocation",
     "Precision by stratum",
     "Assumptions",
@@ -149,7 +150,7 @@ test_that("prec_alloc summary evaluates the supplied allocation exactly", {
   expect_equal(s$overall$moe, x$moe)
   expect_equal(s$overall$cv, x$cv)
   expect_equal(s$allocation$n_supplied, n)
-  expect_false("n_field" %in% names(s$allocation))
+  expect_false("n_integer" %in% names(s$allocation))
   expect_equal(s$precision$se, x$detail$.se)
   expect_equal(s$precision$variance_share, x$detail$.share)
 
@@ -162,7 +163,7 @@ test_that("prec_alloc summary evaluates the supplied allocation exactly", {
   on.exit(options(old), add = TRUE)
   out <- capture.output(print(s))
   expect_identical(out[1L], "Stratified allocation precision (3 strata)")
-  expect_false(any(grepl("Continuous design", out, fixed = TRUE)))
+  expect_false(any(grepl("Continuous solution", out, fixed = TRUE)))
   expect_false(any(grepl("^Bounds", out)))
   expect_true("Supplied allocation" %in% out)
   expect_true(all(nchar(out) <= 60L))
@@ -173,18 +174,18 @@ test_that("cluster summaries use whole operational stages and stage costs", {
   x <- n_alloc(frame, budget = 100000, deff = 1.2)
   s <- summary(x)
 
-  expect_equal(s$allocation$n_field, x$detail$n_int)
-  expect_equal(s$allocation$n_1_field, x$detail$n_1_int)
-  expect_equal(s$allocation$take_2_field, x$detail$take_2_int)
+  expect_equal(s$allocation$n_integer, x$integer$detail$.n)
+  expect_equal(s$allocation$n_1_integer, x$integer$detail$.n_1)
+  expect_equal(s$allocation$take_2_integer, x$integer$detail$.take_2)
   expect_equal(
-    s$allocation$n_field,
-    s$allocation$n_1_field * s$allocation$take_2_field
+    s$allocation$n_integer,
+    s$allocation$n_1_integer * s$allocation$take_2_integer
   )
-  expect_equal(s$overall$se, x$operational$se)
-  expect_equal(s$overall$moe, x$operational$moe)
-  expect_equal(s$overall$cv, x$operational$cv)
-  expect_equal(s$overall$cost, x$operational$cost)
-  expect_equal(sum(s$allocation$cost), x$operational$cost)
+  expect_equal(s$overall$se, x$integer$se)
+  expect_equal(s$overall$moe, x$integer$moe)
+  expect_equal(s$overall$cv, x$integer$cv)
+  expect_equal(s$overall$cost, x$integer$cost)
+  expect_equal(sum(s$allocation$cost), x$integer$cost)
   expect_equal(s$assumptions$response_rate, c(0.855, 0.72))
 
   old <- options(width = 60)
@@ -194,7 +195,7 @@ test_that("cluster summaries use whole operational stages and stage costs", {
   stages <- out[which(out == "Stage decisions") + 1L]
   expect_match(stages, "n_1 continuous +n_1 +take_2 continuous +take_2$")
   expect_true(any(grepl(
-    sprintf("^  n_1 +%d$", sum(x$detail$n_1_int)),
+    sprintf("^  n_1 +%d$", sum(x$integer$detail$.n_1)),
     out
   )))
   expect_true(all(nchar(out) <= 60L))
@@ -205,9 +206,9 @@ test_that("domain summaries are recomputed on the field design", {
   x <- n_alloc(frame, cv = 0.05, domains = "region", deff = c(1.1, 1.3))
   s <- summary(x)
 
-  expect_equal(s$domains$n, x$detail$n_int)
+  expect_equal(s$domains$n, x$integer$detail$.n)
   expect_equal(s$overall$worst_domain_cv, max(s$domains$cv))
-  expect_equal(x$operational$cv, x$operational$rmoe / qnorm(0.975))
+  expect_equal(x$integer$cv, x$integer$rmoe / qnorm(0.975))
   expect_equal(s$continuous$worst_domain_cv, max(x$domains$.cv))
 
   out <- capture.output(print(s))

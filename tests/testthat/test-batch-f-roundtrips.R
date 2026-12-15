@@ -23,18 +23,18 @@ test_that("a floored cluster design in n mode keeps its total", {
         min_n_domain = 260,
         alloc = a
       ))
-      take <- if ("take_3_int" %in% names(fit$detail)) {
-        fit$detail$take_2_int * fit$detail$take_3_int
+      take <- if (".take_3" %in% names(fit$integer$detail)) {
+        fit$integer$detail$.take_2 * fit$integer$detail$.take_3
       } else {
-        fit$detail$take_2_int
+        fit$integer$detail$.take_2
       }
       info <- paste(ncol(frame), a)
       expect_true(
-        abs(sum(fit$detail$n_int) - 600) <= max(take) / 2,
+        abs(sum(fit$integer$detail$.n) - 600) <= max(take) / 2,
         info = info
       )
       expect_true(
-        all(tapply(fit$detail$n_int, frame$reg, sum) >= 260),
+        all(tapply(fit$integer$detail$.n, frame$reg, sum) >= 260),
         info = info
       )
     }
@@ -58,6 +58,6 @@ test_that("a domain search keeps its control through a precision round trip", {
   )
   back <- n_alloc(prec_alloc(fit), cv = 0.05)
   expect_identical(back$params$control, list(max_nodes = 3))
-  expect_equal(back$detail$n_int, fit$detail$n_int)
+  expect_equal(back$integer$detail$.n, fit$integer$detail$.n)
   expect_null(n_alloc(prec_alloc(fit))$params$control)
 })

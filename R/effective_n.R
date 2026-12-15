@@ -30,7 +30,7 @@
 #' design that issues `n` units and analyzes
 #' `n * resp_rate * eligibility_rate * eligible_per_unit` of them has the
 #' precision of that count divided by `deff` in simple random sampling. The
-#' allocation and precision functions plan on this identity. The `n_eff`
+#' allocation and precision functions plan on this identity. The `.n_eff`
 #' column of an [n_alloc()] table applies it in each stratum, with the
 #' design effect of that stratum. `effective_n()` of the allocation applies
 #' it to the whole sample, with the variance ratio of the allocation from
@@ -117,9 +117,9 @@ effective_n <- function(x = NULL, ...) {
 #'   unit, a positive number, default 1, for the default, `svyplan_deff` and
 #'   `svyplan_varcomp` methods. It can exceed 1, as adults per household. A
 #'   plan given as `x` uses its own value.
-#' @param continuous For an [n_cluster()] result, `TRUE` reads the continuous
-#'   optimum, its total and design effect. The default `FALSE` reads the
-#'   field design.
+#' @param solution For an [n_cluster()] or [n_alloc()] result, the solution
+#'   read, `"integer"` (default) or `"continuous"`, its total and design
+#'   effect. A given `n` reads the continuous allocation.
 #' @param icc,take,var_ratio,weights,strata,aux_r2 Design components, with
 #'   the same meaning as in [design_effect()]. `aux_r2` must not be given
 #'   with `deff`, which already includes any calibration gain.
@@ -216,19 +216,22 @@ effective_n.svyplan_cluster <- function(
   weights = NULL,
   strata = NULL,
   aux_r2 = NULL,
-  continuous = FALSE
+  solution = "integer"
 ) {
   .check_unused_dots(...)
+  .refuse_solution(!missing(solution) && !is.null(n))
+  solution <- .match_solution(solution, several = FALSE)
   x <- .effective_n_rated(x, resp_rate, eligibility_rate)
   deff <- design_effect(
     x,
     weights = weights,
     strata = strata,
     aux_r2 = aux_r2,
-    continuous = continuous
+    solution = solution
   )
   .effective_n(
-    n %||% prod(as.numeric(.cluster_design_n(x, continuous))),
+    n %||%
+      prod(as.numeric(.cluster_design_n(x, identical(solution, "continuous")))),
     as.double(deff),
     .effective_n_resp(x),
     check_rate = FALSE
@@ -237,10 +240,9 @@ effective_n.svyplan_cluster <- function(
 
 #' @describeIn effective_n Uses the total and the design of a
 #'   [prec_cluster()] result, or the stratum counts of a [prec_alloc()]
-#'   result as for an allocation. `prec_alloc(x, n = x$detail$n_int)` gives
-#'   the whole stratum counts. On a cluster frame it keeps the continuous
-#'   takes of the plan, and the field design also requires the whole takes,
-#'   as in `take_2 = x$detail$take_2_int`. The other `svyplan_prec` types
+#'   result as for an allocation. On an [n_alloc()] fit, `prec_alloc(x)`
+#'   assesses the integer solution, its whole counts and whole takes. The
+#'   other `svyplan_prec` types
 #'   store the `deff` given as input, and are an error.
 #' @export
 effective_n.svyplan_prec <- function(
@@ -316,9 +318,8 @@ effective_n.svyplan_varcomp <- function(
 #'   population variance over the variance of the plan without finite
 #'   population correction. It reads the whole stratum counts and, on a cluster frame, the
 #'   whole takes, as `print()` does, and the continuous allocation with
-#'   `continuous = TRUE`. A scalar `n` rescales
-#'   the continuous allocation and keeps its stratum shares. An allocation
-#'   from stratum sizes alone reads its whole counts in every case.
+#'   `solution = "continuous"`. A scalar `n` rescales
+#'   the continuous allocation and keeps its stratum shares.
 #' @export
 effective_n.svyplan_alloc <- function(
   x,
@@ -328,12 +329,24 @@ effective_n.svyplan_alloc <- function(
   eligibility_rate = NULL,
   weights = NULL,
   aux_r2 = NULL,
-  continuous = FALSE
+  solution = "integer"
 ) {
   .check_unused_dots(...)
-  .check_continuous_flag(continuous)
-  x <- .alloc_design(x, continuous || !is.null(n))
-  .effective_n_alloc(x, n, resp_rate, eligibility_rate, weights, aux_r2)
+  .refuse_solution(!missing(solution) && !is.null(n))
+  solution <- .match_solution(solution, several = FALSE)
+  if (!is.null(n)) {
+    solution <- "continuous"
+  }
+  x <- .alloc_design(x, solution)
+  .effective_n_alloc(
+    x,
+    n,
+    resp_rate,
+    eligibility_rate,
+    weights,
+    aux_r2,
+    solution = solution
+  )
 }
 
 #' @describeIn effective_n A sizing result stores the `deff` given as
@@ -364,16 +377,22 @@ effective_n.svyplan_n <- function(
   resp_rate,
   eligibility_rate,
   weights,
-  aux_r2 = NULL
+  aux_r2 = NULL,
+  solution = "integer"
 ) {
   if (identical(x$type, "alloc_joint") || !is.null(x$params$measures)) {
     .deff_alloc(x, weights, aux_r2 = aux_r2)
   }
   x <- .effective_n_rated(x, resp_rate, eligibility_rate)
-  deff <- .deff_alloc(x, weights, aux_r2 = aux_r2)
+  deff <- .deff_alloc(x, weights, aux_r2 = aux_r2, solution = solution)
   rate_h <- .alloc_summary_response_rates(x)$combined
   size_only <- all(is.na(x$detail[["sd"]]))
-  n_h <- if (size_only) x$detail[["n_int"]] %||% x$detail$n else x$detail$n
+  n_h <- if (size_only) {
+    x$detail[["n"]] %||%
+      .solution_view(x, solution)$detail$.n
+  } else {
+    x$detail[["n"]] %||% x$detail$.n
+  }
   total <- if (size_only) sum(n_h) else x[["n"]] %||% sum(n_h)
   .effective_n(
     n %||% total,

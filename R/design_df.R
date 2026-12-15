@@ -44,9 +44,9 @@
 #' | Zoned PSU register | PSUs per variance stratum | \eqn{\sum_h m_h - G} |
 #' | Two-phase | phase-2 units per stratum | \eqn{\sum_h n_{2h} - H}{sum_h n_2h - H} |
 #'
-#' The counts are read from the whole-unit columns a plan reports
-#' (`n_int`, `n_1_int`, `n_psu_draw`, `operational$n`), never from the continuous
-#' optimum, since a degree of freedom is a unit that will be fielded. They
+#' The counts are read from the integer solution a plan reports, never
+#' from the continuous solution, since a degree of freedom is a unit that
+#' will be fielded. They
 #' are issued counts and are not adjusted for nonresponse. For an element
 #' design, fewer respondents generally mean fewer degrees of freedom. For
 #' a cluster design, element nonresponse need not change the PSU count,
@@ -96,7 +96,7 @@
 #' Certainty, or self-representing, PSUs contribute no between-PSU variance
 #' and do not count toward the first-stage df. For a PSU register given to
 #' [n_alloc_joint()] without certainty PSUs, `design_df()` counts the
-#' operational PSUs (`n_psu_draw`) minus the variance strata of the design.
+#' remainder PSUs drawn (`.n_psu_draw`) minus the variance strata of the design.
 #' These are the strata without zones, the zones at `n_psu_per_zone = 2`,
 #' and the collapsed zones in `$psu$.variance_stratum` at
 #' `n_psu_per_zone = 1`. Collapsed zones can combine strata, so a stratum
@@ -237,17 +237,17 @@ design_df.default <- function(
 #' @export
 design_df.svyplan_cluster <- function(x, ...) {
   .check_unused_dots(...)
-  if (is.data.frame(x$operational$domains)) {
+  if (is.data.frame(x$integer$domains)) {
     return(.df_cluster_domains(x))
   }
-  n_psu <- (x$operational$n %||% x$n)[[1L]]
+  n_psu <- (x$integer$n %||% x$n)[[1L]]
   .df_result(n_psu - 1, n_psu, 1L, "psu")
 }
 
 #' @describeIn design_df Counts the PSUs of a [prec_cluster()] result, or
 #'   the stratum counts of a [prec_alloc()] result as for an allocation. A
-#'   precision result contains the counts given to it, not the operational
-#'   design of a plan, so counts that are not whole are an error, stratum
+#'   precision result contains the counts given to it, not the integer
+#'   solution of a plan, so counts that are not whole are an error, stratum
 #'   sizes on an element frame and PSU counts on a cluster frame. A
 #'   [prec_alloc_joint()] result is also an error.
 #' @export
@@ -280,7 +280,7 @@ design_df.svyplan_prec <- function(x, ...) {
           "this precision result has n_psu = %s, a continuous count,",
           "and degrees of freedom count PSUs that will be fielded; pass",
           "whole stage sizes to prec_cluster(), or call design_df() on",
-          "the plan, which has its operational design"
+          "the plan, which has its integer solution"
         ),
         format(signif(n_psu, 6))
       ),
@@ -295,7 +295,7 @@ design_df.svyplan_prec <- function(x, ...) {
 #'
 #' A joint result's `$detail` holds its constraints, not stratum
 #' counts. A classic result with fractional counts holds the whole columns
-#' of its own rounding, which need not be the plan's operational design.
+#' of its own rounding, which need not be the plan's integer solution.
 #' @keywords internal
 #' @noRd
 .df_prec_alloc_counts <- function(x) {
@@ -310,8 +310,8 @@ design_df.svyplan_prec <- function(x, ...) {
       call. = FALSE
     )
   }
-  cluster <- !is.null(x$detail[["n_1"]])
-  units <- if (cluster) x$detail$n_1 else x$detail$n
+  cluster <- !is.null(x$detail[[".n_1"]])
+  units <- if (cluster) x$detail$.n_1 else x$detail$n
   if (any(abs(units - round(units)) > 1e-9)) {
     stop(
       sprintf(
@@ -319,7 +319,7 @@ design_df.svyplan_prec <- function(x, ...) {
           "this precision result has %s counts that are not whole, and",
           "degrees of freedom count units that will be fielded; pass",
           "whole counts to prec_alloc(), or call design_df() on the",
-          "allocation, which has its operational design"
+          "allocation, which has its integer solution"
         ),
         if (cluster) "PSU" else "stratum"
       ),
@@ -333,7 +333,7 @@ design_df.svyplan_prec <- function(x, ...) {
 #' @keywords internal
 #' @noRd
 .df_cluster_domains <- function(x) {
-  dom <- x$operational$domains
+  dom <- x$integer$domains
   cols <- x$params$domain_cols
   stage1_col <- names(x$n)[1L]
   units <- as.numeric(dom[[stage1_col]])
@@ -382,7 +382,7 @@ design_df.svyplan_alloc <- function(
 ) {
   .check_unused_dots(...)
   method <- match.arg(method)
-  if (!is.null(x$params$psu) && any(x$psu$certainty)) {
+  if (!is.null(x$params$psu) && any(x$psu$.certainty)) {
     stop(
       paste(
         "design_df() does not accept allocations containing certainty PSUs,",
@@ -401,10 +401,11 @@ design_df.svyplan_alloc <- function(
     }
     return(.df_zoned(x))
   }
-  parts <- .df_alloc_parts(x$detail)
+  detail <- x$integer$detail %||% x$detail
+  parts <- .df_alloc_parts(detail)
   out <- .df_stratified(parts, x, .df_domain_idx(x))
   if (identical(method, "satterthwaite")) {
-    out <- .df_satterthwaite(out, x$detail[[".share"]], parts$census)
+    out <- .df_satterthwaite(out, detail[[".share"]], parts$census)
   }
   out
 }
@@ -517,7 +518,7 @@ design_df.svyplan_twophase <- function(x, ...) {
   detail <- x$detail
   parts <- list(
     stratum = as.character(detail$stratum),
-    units = as.numeric(detail[["n_int"]] %||% detail$n_issued),
+    units = as.numeric(.twophase_shown(x)$n_int),
     census = rep(FALSE, nrow(detail)),
     stage = "element"
   )
@@ -531,21 +532,20 @@ design_df.svyplan_twophase <- function(x, ...) {
 #' @keywords internal
 #' @noRd
 .df_alloc_parts <- function(detail) {
-  cluster <- any(c("n_psu_draw", "n_1_int", "n_1") %in% names(detail))
+  register <- !is.null(detail[[".n_psu_draw"]])
+  cluster <- register || !is.null(detail[[".n_1"]])
   if (cluster) {
     units <- as.numeric(
-      detail[["n_psu_draw"]] %||%
-        detail[["n_1_int"]] %||%
-        .whole_count(detail$n_1)
+      if (register) detail$.n_psu_draw else .whole_count(detail$.n_1)
     )
     # Only a stratum that draws every PSU loses its first-stage df.
-    census <- if (is.null(detail[["n_psu_draw"]])) {
-      .psu_census(units, detail$N_1)
-    } else {
+    census <- if (register) {
       rep(FALSE, nrow(detail))
+    } else {
+      .psu_census(units, detail$N_1)
     }
   } else {
-    units <- as.numeric(detail[["n_int"]] %||% .whole_count(detail$n))
+    units <- as.numeric(.whole_count(detail[[".n"]] %||% detail$n))
     census <- .df_take_all(detail)
   }
   list(
@@ -564,7 +564,7 @@ design_df.svyplan_twophase <- function(x, ...) {
 #' @noRd
 .df_zoned <- function(x) {
   stratum <- as.character(x$detail$stratum)
-  units <- as.numeric(x$detail$n_psu_draw)
+  units <- as.numeric(x$integer$detail$.n_psu_draw)
   tab <- x$psu[!is.na(x$psu$.zone), , drop = FALSE]
   if (
     is.null(tab[[".variance_stratum"]]) && isTRUE(x$params$n_psu_per_zone == 1)

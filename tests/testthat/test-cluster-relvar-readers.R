@@ -26,10 +26,10 @@ test_that("a budget plans without unit_relvar and reports no cv", {
     unit_relvar = 2
   )
   # The most precise design for a budget does not depend on the scale.
-  expect_identical(bare$operational$n, given$operational$n)
+  expect_identical(bare$integer$n, given$integer$n)
   expect_equal(bare$n, given$n)
   expect_true(is.na(bare$cv))
-  expect_true(is.na(bare$operational$cv))
+  expect_true(is.na(bare$integer$cv))
   expect_null(bare$params$unit_relvar)
   expect_match(
     capture.output(print(bare)),
@@ -64,25 +64,28 @@ test_that("design_effect() and effective_n() read the field design", {
         unit_relvar = 1.5,
         resp_rate = rr
       )
-      op <- fit$operational$n
+      op <- fit$integer$n
       deff <- 1 + icc * (op[[2]] * rr - 1)
       expect_equal(as.double(design_effect(fit)), deff)
       expect_equal(effective_n(fit), prod(op) * rr / deff)
       expect_identical(as.double(design_df(fit)), op[[1]] - 1)
       expect_match(
         capture.output(print(fit))[2],
-        sprintf("^  field design +%d x %d ", op[[1]], op[[2]])
+        sprintf("^  integer solution +%d x %d ", op[[1]], op[[2]])
       )
       cont <- 1 + icc * (fit$n[[2]] * rr - 1)
-      expect_equal(as.double(design_effect(fit, continuous = TRUE)), cont)
-      expect_equal(effective_n(fit, continuous = TRUE), prod(fit$n) * rr / cont)
+      expect_equal(as.double(design_effect(fit, solution = "continuous")), cont)
+      expect_equal(
+        effective_n(fit, solution = "continuous"),
+        prod(fit$n) * rr / cont
+      )
       seen <- c(seen, paste(rr, icc))
     }
   }
   expect_length(unique(seen), 4L)
   expect_error(
-    design_effect(fit, continuous = NA),
-    "'continuous' must be TRUE or FALSE"
+    design_effect(fit, solution = NA),
+    "'solution' must be \"integer\" or \"continuous\""
   )
 })
 
@@ -108,11 +111,11 @@ test_that("an allocation's readers take its whole counts by default", {
     suppressWarnings(n_alloc(fc, cv = 0.05)),
     n_alloc(fr, cv = 0.05)
   )) {
-    whole <- suppressWarnings(prec_alloc(fit, n = fit$detail$n_int))
+    whole <- suppressWarnings(prec_alloc(fit, n = fit$integer$detail$.n))
     expect_equal(as.double(design_effect(fit)), as.double(design_effect(whole)))
     expect_equal(effective_n(fit), effective_n(whole))
     expect_false(isTRUE(all.equal(
-      as.double(design_effect(fit, continuous = TRUE)),
+      as.double(design_effect(fit, solution = "continuous")),
       as.double(design_effect(whole)),
       tolerance = 1e-12
     )))

@@ -42,11 +42,11 @@ identifiers for any subset of the generated selection names. Unnamed or
 unknown entries are an error, and entries are never matched by
 position.}
 
-\item{rounding}{The operational rounding rule, \code{"ceiling"} (default and
-the one rule supported), applied to each panel before totals are formed
-and recorded in \verb{$rounding}. Operational counts are stored as
-whole-valued numerics so plans above R's 32-bit integer range remain
-representable. With a finite population, the rounded schedule must not
+\item{rounding}{The rule that makes the issue of each panel whole,
+\code{"ceiling"} (default and the one rule supported), applied to each panel
+before totals are formed and recorded in \verb{$rounding}. Whole counts are
+stored as whole-valued numerics so plans above R's 32-bit integer
+range remain representable. With a finite population, the rounded schedule must not
 have more frame units at any period than the \code{N} of the target,
 out-of-sample spells included.}
 
@@ -93,7 +93,10 @@ responds at each wave, as in the \verb{$waves} of \code{\link[=n_panel]{n_panel(
 \item{\code{selections}}{One row per selection from the frame: \code{startup} at
 period 1, then one named \code{period_k} for each later period the horizon
 policy allows, each with its \code{entry_period}, frame role, number of
-panels and issue. Continuous and operational issue remain separate.}
+\code{panels}, and issue. \code{panel_issue} is the whole issue of one panel,
+the issue per panel rounded up. \code{continuous_issue} and
+\code{integer_issue} are the issue of the selection in assignment units,
+before that rounding and after it (\code{panels * panel_issue}).}
 \item{\code{schedule}}{The dense panel grid over periods 1 through \code{horizon},
 one row per panel at each \code{period} and \code{subround}, with the columns
 described under Details. A row is in one of three states. Before a
@@ -108,7 +111,7 @@ columns of \code{schedule} other than \code{active} and \code{equilibrium}. It l
 interviews only and has fixed empty columns under the other
 policies.}
 \item{\code{issue}}{One row per subround of each period: the \code{selection}
-made there, its continuous and operational issue in assignment units,
+made there, its \code{continuous_issue} and \code{integer_issue} in assignment units,
 \code{cohort_issue}, the units of the cohorts first interviewed there,
 which is where their units are drawn, and \code{equilibrium}.
 \code{\link[=as.data.frame]{as.data.frame()}} returns this view.}
@@ -186,7 +189,7 @@ With \code{take}, the schedule counts PSUs. Each panel is a group of
 of a group for every cohort. The PSU allocation then uses the total of
 the schedule. Over a frame whose units are the PSUs, with an \code{n_step} column
 set to \code{G}, the number of start-up panels,
-\code{n_alloc(transform(psu_frame, n_step = G), n = schedule$selections$operational_issue[1])}
+\code{n_alloc(transform(psu_frame, n_step = G), n = schedule$selections$integer_issue[1])}
 gives each stratum a whole number of panels, so that the master sample
 has the PSU count of the schedule.
 

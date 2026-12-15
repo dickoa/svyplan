@@ -60,7 +60,7 @@ test_that("targets without a level column expand to the hand-built table", {
   full <- n_alloc_joint(z$frame, measures = z$measures, targets = z$full)
 
   expect_identical(every$constraints$constraint, full$constraints$constraint)
-  expect_identical(every$detail$n_int, full$detail$n_int)
+  expect_identical(every$integer$detail$.n, full$integer$detail$.n)
   expect_identical(every$params$targets, full$params$targets)
   expect_identical(
     every$constraints$constraint[2:4],
@@ -78,8 +78,8 @@ test_that("an every-level fit round-trips as the hand-built one does", {
     prec_alloc_joint(full)$constraints$.achieved
   )
   expect_identical(
-    n_alloc_joint(prec_alloc_joint(every))$detail$n,
-    n_alloc_joint(prec_alloc_joint(full))$detail$n
+    n_alloc_joint(prec_alloc_joint(every))$detail$.n,
+    n_alloc_joint(prec_alloc_joint(full))$detail$.n
   )
 })
 
@@ -104,7 +104,7 @@ test_that("an objective without a level column expands the same way", {
     budget = 4000
   )
   expect_identical(short$params$objective$level, c("North", "South", "East"))
-  expect_identical(short$detail$n_int, long$detail$n_int)
+  expect_identical(short$integer$detail$.n, long$integer$detail$.n)
   expect_identical(short$params$objective, long$params$objective)
 })
 

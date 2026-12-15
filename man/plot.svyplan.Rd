@@ -41,7 +41,7 @@
 
 \method{plot}{svyplan_schedule}(x, ...)
 
-\method{plot}{svyplan_alloc_joint}(x, npoints = 25L, newdata = NULL, ...)
+\method{plot}{svyplan_alloc_joint}(x, npoints = 25L, newdata = NULL, ..., solution = "integer")
 }
 \arguments{
 \item{x}{A svyplan object.}
@@ -57,6 +57,10 @@ replace the defaults, for example \code{main}, \code{col}, \code{ylab}, \code{xl
 \item{newdata}{Optional one-column data frame of \code{budget} values for
 \code{plot.svyplan_alloc_joint()}. The default sweeps from the cheapest design
 that meets the hard targets up to twice the fitted budget.}
+
+\item{solution}{For \code{plot.svyplan_alloc_joint()}, the solution drawn,
+\code{"integer"} (default) or \code{"continuous"}, for the frontier and for the
+fitted point.}
 }
 \value{
 \code{x}, invisibly.
@@ -84,10 +88,9 @@ shows the precision of the objective indicator at each budget, over the
 budgets that meet the hard targets. The fitted design is a filled dot.
 \code{\link[=predict]{predict()}} returns the same curve as a table, with the exact values.
 Without a finite population correction, the objective falls as
-\code{1 / cost}, so each further unit of budget improves it less. A fit with a
-\code{psu} register draws its field designs, their cost and objective, as its
-grid reports them. For other results, \code{plot()} is an error that names
-the plottable classes.
+\code{1 / cost}, so each further unit of budget improves it less. The frontier
+and the fitted point are those of \code{solution}. For other results, \code{plot()}
+is an error that names the plottable classes.
 }
 \examples{
 # Sampling fraction per stratum

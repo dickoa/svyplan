@@ -25,10 +25,10 @@ test_that("a joint budget fit buys no unit beyond the budget", {
       fpc = "none",
       objective_rule = rule
     )
-    expect_equal(fit$detail$n, c(1, 1), tolerance = 1e-9, label = rule)
-    expect_identical(as.numeric(fit$detail$n_int), c(1, 1), label = rule)
+    expect_equal(fit$detail$.n, c(1, 1), tolerance = 1e-9, label = rule)
+    expect_identical(as.numeric(fit$integer$detail$.n), c(1, 1), label = rule)
     expect_lte(fit$params$achieved$cost, budget)
-    expect_lte(fit$operational$cost, budget)
+    expect_lte(fit$integer$cost, budget)
   }
 })
 
@@ -41,7 +41,7 @@ test_that("an element and a cluster allocation buy no unit beyond the budget", {
     unit_cost = c(1e10, 1)
   )
   fit <- n_alloc(frame, budget = budget, alloc = "optimal")
-  expect_identical(as.numeric(fit$detail$n_int), c(1, 1))
+  expect_identical(as.numeric(fit$integer$detail$.n), c(1, 1))
 
   frame <- data.frame(
     stratum = c("A", "B"),
@@ -65,9 +65,9 @@ test_that("an element and a cluster allocation buy no unit beyond the budget", {
         fpc = fpc
       ))
       label <- paste(take, fpc)
-      d <- fit$detail
-      expect_identical(as.numeric(d$n_1_int), c(1, 1), label = label)
-      expect_identical(as.numeric(d$take_2_int), c(1, 1), label = label)
+      d <- fit$integer$detail
+      expect_identical(as.numeric(d$.n_1), c(1, 1), label = label)
+      expect_identical(as.numeric(d$.take_2), c(1, 1), label = label)
       checked <- c(checked, label)
     }
   }
@@ -86,8 +86,8 @@ test_that("a cluster field design buys no unit beyond the budget", {
     N = c(1, 30),
     unit_relvar = 1
   ))
-  expect_identical(as.numeric(fit$operational$n), c(1, 5))
-  expect_lte(fit$operational$cost, budget)
+  expect_identical(as.numeric(fit$integer$n), c(1, 5))
+  expect_lte(fit$integer$cost, budget)
 })
 
 test_that("the free-take worst floor reads a near-census remainder exactly", {
@@ -117,7 +117,7 @@ test_that("the free-take worst floor reads a near-census remainder exactly", {
     search <- fit$optimization$search
     expected <- 3 * delta / 200
     expect_equal(
-      fit$operational$objective_value / expected,
+      fit$integer$objective_value / expected,
       1,
       tolerance = 1e-12,
       label = label
@@ -140,7 +140,7 @@ test_that("a rule allocation rounds within the budget", {
   checked <- character(0)
   for (alloc in c("proportional", "neyman", "power")) {
     fit <- suppressWarnings(n_alloc(frame, budget = budget, alloc = alloc))
-    expect_identical(as.numeric(fit$detail$n_int), c(1, 1), label = alloc)
+    expect_identical(as.numeric(fit$integer$detail$.n), c(1, 1), label = alloc)
     checked <- c(checked, alloc)
   }
   frame <- data.frame(
@@ -157,7 +157,11 @@ test_that("a rule allocation rounds within the budget", {
   for (alloc in c("proportional", "neyman")) {
     fit <- suppressWarnings(n_alloc(frame, budget = budget, alloc = alloc))
     label <- paste("cluster", alloc)
-    expect_identical(as.numeric(fit$detail$n_1_int), c(1, 1), label = label)
+    expect_identical(
+      as.numeric(fit$integer$detail$.n_1),
+      c(1, 1),
+      label = label
+    )
     checked <- c(checked, label)
   }
   ## Three stages, one PSU of 1e10 in A and PSUs of cost 1 in B.
@@ -181,8 +185,8 @@ test_that("a rule allocation rounds within the budget", {
     budget = budget,
     alloc = "proportional"
   ))
-  expect_identical(as.numeric(fit$detail$n_1_int), c(1, 1))
-  expect_lte(fit$operational$cost, budget)
+  expect_identical(as.numeric(fit$integer$detail$.n_1), c(1, 1))
+  expect_lte(fit$integer$cost, budget)
   checked <- c(checked, "three stages")
   expect_setequal(
     checked,
@@ -219,7 +223,7 @@ test_that("a domain floor is met within the budget or is an error", {
   }
   expect_error(run(1e10 + 3), "within the budget")
   fit <- run(1e10 + 4)
-  n <- as.numeric(fit$detail$n_int)
+  n <- as.numeric(fit$integer$detail$.n)
   expect_identical(n[1:2], c(1, 1))
   expect_identical(sum(n[3:4]), 3)
 })
@@ -243,8 +247,8 @@ test_that("a joint cluster split buys no unit beyond the budget", {
     budget = 1e10 + 2,
     fpc = "stage"
   ))
-  expect_identical(as.numeric(fit$operational$domains$.total_n), c(3, 3))
-  expect_lte(fit$operational$cost, 1e10 + 2)
+  expect_identical(as.numeric(fit$integer$domains$.total_n), c(3, 3))
+  expect_lte(fit$integer$cost, 1e10 + 2)
 })
 
 test_that("a two-phase design buys no unit beyond the budget", {
@@ -257,7 +261,7 @@ test_that("a two-phase design buys no unit beyond the budget", {
   )
   for (b in c(1e10 + 5, 1e10 + 20)) {
     fit <- suppressWarnings(n_twophase(frame, phase1_cost = 0.25, budget = b))
-    expect_lte(fit$operational$cost, b)
+    expect_lte(fit$integer$cost, b)
   }
 })
 
@@ -289,12 +293,12 @@ test_that("a register plan buys no unit beyond the budget", {
   }
   for (b in c(1e10 + 2, 1e10 + 4)) {
     fit <- run(b)
-    expect_lte(fit$operational$cost, b)
+    expect_lte(fit$integer$cost, b)
     expect_lte(fit$params$achieved$cost, b)
   }
   ## The cheapest plan, one unit in A and one PSU in B, costs 1e10 - 3.
-  expect_error(run(1e10 - 4), "below the cheapest field design")
-  expect_lte(run(1e10 - 3)$operational$cost, 1e10 - 3)
+  expect_error(run(1e10 - 4), "below the cheapest whole design")
+  expect_lte(run(1e10 - 3)$integer$cost, 1e10 - 3)
 })
 
 test_that("an exact cheapest register plan proves a budget below it short", {
@@ -323,7 +327,7 @@ test_that("an exact cheapest register plan proves a budget below it short", {
     psu = psu
   ))
   expect_identical(cheapest$optimization$search$status, "optimal")
-  cost <- cheapest$operational$cost
+  cost <- cheapest$integer$cost
   run <- function(b) {
     suppressWarnings(n_alloc_joint(
       frame,
@@ -335,5 +339,5 @@ test_that("an exact cheapest register plan proves a budget below it short", {
     ))
   }
   expect_error(run(cost * (1 - 5e-10)), "cannot fund the precision targets")
-  expect_equal(run(cost)$operational$cost, cost)
+  expect_equal(run(cost)$integer$cost, cost)
 })

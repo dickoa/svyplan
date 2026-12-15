@@ -20,11 +20,11 @@ test_that("4-stage and 5-stage n_cluster / prec_cluster round-trip exactly", {
   expect_s3_class(plan4, "svyplan_cluster")
   expect_identical(plan4$stages, 4L)
   expect_identical(names(plan4$n), names(sc4))
-  expect_identical(names(plan4$operational$n), names(sc4))
+  expect_identical(names(plan4$integer$n), names(sc4))
   expect_equal(plan4$cv, 0.05, tolerance = 1e-6)
-  expect_lte(plan4$operational$cv, 0.05 + 1e-8)
+  expect_lte(plan4$integer$cv, 0.05 + 1e-8)
 
-  p4 <- prec_cluster(plan4)
+  p4 <- prec_cluster(plan4, solution = "continuous")
   expect_equal(p4$cv, plan4$cv, tolerance = 1e-7)
   rt4 <- n_cluster(p4)
   expect_equal(unname(rt4$n), unname(plan4$n), tolerance = 1e-4)
@@ -38,7 +38,11 @@ test_that("4-stage and 5-stage n_cluster / prec_cluster round-trip exactly", {
     stage_n = c(NA, 3, NA, 8)
   )
   expect_equal(unname(fix4$n[c(2, 4)]), c(3, 8))
-  expect_equal(prec_cluster(fix4)$cv, 0.05, tolerance = 1e-6)
+  expect_equal(
+    prec_cluster(fix4, solution = "continuous")$cv,
+    0.05,
+    tolerance = 1e-6
+  )
 
   # 5-stage budget mode
   sc5 <- c(1500, 600, 250, 80, 15)
@@ -52,8 +56,12 @@ test_that("4-stage and 5-stage n_cluster / prec_cluster round-trip exactly", {
   expect_identical(plan5$stages, 5L)
   expect_identical(names(plan5$n), paste0("stage_", 1:5))
   expect_equal(plan5$cost, 120000, tolerance = 1e-4)
-  expect_lte(plan5$operational$cost, 120000 + 1e-8)
-  expect_equal(prec_cluster(plan5)$cv, plan5$cv, tolerance = 1e-7)
+  expect_lte(plan5$integer$cost, 120000 + 1e-8)
+  expect_equal(
+    prec_cluster(plan5, solution = "continuous")$cv,
+    plan5$cv,
+    tolerance = 1e-7
+  )
 })
 
 test_that("full census gives zero CV and design_effect identity holds for S = 4, 5", {
@@ -149,8 +157,8 @@ test_that("C branch-and-bound finds exact global integer optimum on 4-stage prob
   )
   feas_cv <- which(sqrt(pmax(cv2_all, 0)) <= target_cv + 1e-9)
   best_cost <- min(cost_all[feas_cv])
-  expect_equal(fit_cv$operational$cost, best_cost, tolerance = 1e-8)
-  expect_lte(fit_cv$operational$cv, target_cv + 1e-8)
+  expect_equal(fit_cv$integer$cost, best_cost, tolerance = 1e-8)
+  expect_lte(fit_cv$integer$cv, target_cv + 1e-8)
 
   # Budget mode
   budget <- 16000
@@ -163,8 +171,8 @@ test_that("C branch-and-bound finds exact global integer optimum on 4-stage prob
   )
   feas_b <- which(cost_all <= budget + 1e-9)
   best_cv <- sqrt(min(pmax(cv2_all[feas_b], 0)))
-  expect_equal(fit_b$operational$cv, best_cv, tolerance = 1e-8)
-  expect_lte(fit_b$operational$cost, budget + 1e-8)
+  expect_equal(fit_b$integer$cv, best_cv, tolerance = 1e-8)
+  expect_lte(fit_b$integer$cost, budget + 1e-8)
 })
 
 test_that("4-stage domain, classic and joint designs reassess at their whole sizes", {
@@ -179,7 +187,7 @@ test_that("4-stage domain, classic and joint designs reassess at their whole siz
   )
   sc <- c(1000, 300, 80, 15)
   cl4 <- n_cluster(ind4, stage_cost = sc, domains = "region")
-  op <- cl4$operational$domains
+  op <- cl4$integer$domains
   for (lev in c("N", "S")) {
     rows <- ind4[ind4$region == lev, setdiff(names(ind4), c("region", "cv"))]
     n_d <- unlist(op[op$region == lev, paste0("stage_", 1:4)])
@@ -199,8 +207,8 @@ test_that("4-stage domain, classic and joint designs reassess at their whole siz
     allocation = "joint",
     budget = 150000
   )
-  expect_equal(cl4_b$operational$cost, sum(cl4_b$operational$domains$.cost))
-  expect_lte(cl4_b$operational$cost, 150000)
+  expect_equal(cl4_b$integer$cost, sum(cl4_b$integer$domains$.cost))
+  expect_lte(cl4_b$integer$cost, 150000)
 
   fr4 <- data.frame(
     stratum = c("Urban", "Rural"),
@@ -219,27 +227,27 @@ test_that("4-stage domain, classic and joint designs reassess at their whole siz
     N_3 = c(3000, 4000)
   )
   a4 <- n_alloc(fr4, cv = 0.025, alloc = "optimal", fpc = "stage")
-  d <- a4$detail
+  d <- a4$integer$detail
   whole <- transform(
     fr4,
-    take_2 = d$take_2_int,
-    take_3 = d$take_3_int,
-    take_4 = d$take_4_int
+    take_2 = d$.take_2,
+    take_3 = d$.take_3,
+    take_4 = d$.take_4
   )
   expect_equal(
-    prec_alloc(whole, n = d$n_int, fpc = "stage")$cv,
-    a4$operational$cv,
+    prec_alloc(whole, n = d$.n, fpc = "stage")$cv,
+    a4$integer$cv,
     tolerance = 1e-12
   )
   cum <- cbind(
     1,
-    d$take_2_int,
-    d$take_2_int * d$take_3_int,
-    d$take_2_int * d$take_3_int * d$take_4_int
+    d$.take_2,
+    d$.take_2 * d$.take_3,
+    d$.take_2 * d$.take_3 * d$.take_4
   )
   costs <- as.matrix(fr4[paste0("cost_", 1:4)])
-  expect_equal(a4$operational$cost, sum(d$n_1_int * rowSums(costs * cum)))
-  expect_lte(a4$operational$cv, 0.025)
+  expect_equal(a4$integer$cost, sum(d$.n_1 * rowSums(costs * cum)))
+  expect_lte(a4$integer$cv, 0.025)
 
   jf4 <- data.frame(
     stratum = c("Urban", "Rural"),
@@ -267,14 +275,14 @@ test_that("4-stage domain, classic and joint designs reassess at their whole siz
   )
   jt4 <- data.frame(name = c("prev", "income"), cv = c(0.05, 0.04))
   j4 <- n_alloc_joint(jf4, measures = jm4, targets = jt4, fpc = "stage")
-  field <- prec_alloc_joint(j4, n = j4$detail$n_int)
+  field <- prec_alloc_joint(j4, n = j4$integer$detail$.n)
   expect_equal(
     field$detail$.achieved,
-    j4$operational$constraints$.achieved,
+    j4$integer$constraints$.achieved,
     tolerance = 1e-12
   )
   pred4 <- predict(j4, data.frame(take_4 = c(4, 5, 6)))
-  expect_equal(pred4$cost_int[pred4$take_4 == 5], j4$operational$cost)
+  expect_equal(pred4$.cost[pred4$take_4 == 5], j4$integer$cost)
 })
 
 srs_stage_var <- function(y, M, n) {

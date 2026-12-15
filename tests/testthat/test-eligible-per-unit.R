@@ -122,19 +122,26 @@ test_that("the rate survives every round trip", {
       method = method
     )
     expect_equal(x$moe, 0.03)
-    ev <- prec_prop(x)
+    ev <- prec_prop(x, solution = "continuous")
     expect_equal(ev$moe, 0.03)
     expect_identical(ev$params$eligible_per_unit, 0.41)
     expect_equal(n_prop(ev)$n, x$n)
   }
   x <- n_prop(p = 0.28, cv = 0.05, eligible_per_unit = 1.6, N = 8000)
-  swept <- predict(x, data.frame(eligible_per_unit = c(0.4, 1.6, 2.5)))
-  expect_equal(swept$cv, rep(0.05, 3))
-  expect_equal(swept$n[2], x$n)
-  ev <- prec_prop(x)
-  expect_equal(predict(ev, data.frame(eligible_per_unit = 1.6))$cv, 0.05)
-  expect_equal(predict(x, data.frame(cv = c(0.05, 0.04)))$n[1], x$n)
-  expect_equal(predict(ev, data.frame(n = x$n))$cv, 0.05)
+  swept <- predict(
+    x,
+    data.frame(eligible_per_unit = c(0.4, 1.6, 2.5)),
+    solution = "continuous"
+  )
+  expect_equal(swept$.cv, rep(0.05, 3))
+  expect_equal(swept$.n[2], x$n)
+  ev <- prec_prop(x, solution = "continuous")
+  expect_equal(predict(ev, data.frame(eligible_per_unit = 1.6))$.cv, 0.05)
+  expect_equal(
+    predict(x, data.frame(cv = c(0.05, 0.04)), solution = "continuous")$.n[1],
+    x$n
+  )
+  expect_equal(predict(ev, data.frame(n = x$n))$.cv, 0.05)
 })
 
 test_that("a profile passes the rate, and a function without it is an error", {
@@ -250,7 +257,7 @@ test_that("the print counts eligible respondents", {
   out <- capture.output(print(x))
   expect_true("  eligible respondents  2571.6" %in% out)
   expect_true(any(grepl("eligible_per_unit = 0.41", out, fixed = TRUE)))
-  out <- capture.output(print(prec_prop(x)))
+  out <- capture.output(print(prec_prop(x, solution = "continuous")))
   expect_true("  eligible respondents  2571.4" %in% out)
   expect_true(any(grepl("eligible_per_unit = 0.41", out, fixed = TRUE)))
   expect_false(any(grepl(
@@ -282,7 +289,7 @@ test_that("the interval is as wide as the reported margin", {
       )
       label <- paste(method, rate)
       expect_equal(
-        diff(confint(x)[1, ]) / 2,
+        diff(confint(prec_prop(x, solution = "continuous"))[1, ]) / 2,
         0.04,
         ignore_attr = TRUE,
         tolerance = 1e-8,
@@ -333,7 +340,7 @@ test_that("cluster sizes equal folding a rate at most 1 into resp_rate", {
     )
     folded <- do.call(n_cluster, c(args, resp_rate = 0.9 * 0.41))
     expect_equal(elig$n, folded$n)
-    expect_equal(elig$operational$n, folded$operational$n)
+    expect_equal(elig$integer$n, folded$integer$n)
     S <- length(args$stage_cost)
     expect_identical(
       elig$params$resp_rate,
@@ -386,7 +393,7 @@ test_that("the cluster rate survives every round trip", {
     )
   )) {
     x <- do.call(n_cluster, c(args, resp_rate = 0.9, eligible_per_unit = 1.8))
-    ev <- prec_cluster(x)
+    ev <- prec_cluster(x, solution = "continuous")
     expect_equal(ev$cv, x$cv)
     expect_identical(ev$params$eligible_per_unit, 1.8)
     expect_equal(n_cluster(ev)$n, x$n)
@@ -398,12 +405,16 @@ test_that("the cluster rate survives every round trip", {
     eligible_per_unit = 0.41,
     unit_relvar = 1
   )
-  expect_equal(n_cluster(prec_cluster(x))$n, x$n)
-  swept <- predict(x, data.frame(eligible_per_unit = c(0.41, 1.2)))
-  expect_equal(swept$cv, c(0.05, 0.05))
-  expect_equal(swept$stage_1[1], unname(x$n["stage_1"]))
-  by_cv <- predict(x, data.frame(cv = c(0.05, 0.04)))
-  expect_equal(by_cv$stage_2[1], unname(x$n["stage_2"]))
+  expect_equal(n_cluster(prec_cluster(x, solution = "continuous"))$n, x$n)
+  swept <- predict(
+    x,
+    data.frame(eligible_per_unit = c(0.41, 1.2)),
+    solution = "continuous"
+  )
+  expect_equal(swept$.cv, c(0.05, 0.05))
+  expect_equal(swept$.stage_1[1], unname(x$n["stage_1"]))
+  by_cv <- predict(x, data.frame(cv = c(0.05, 0.04)), solution = "continuous")
+  expect_equal(by_cv$.stage_2[1], unname(x$n["stage_2"]))
 })
 
 test_that("an indicator table sizes each row with its own eligible_per_unit", {
@@ -436,7 +447,7 @@ test_that("an indicator table sizes each row with its own eligible_per_unit", {
     )
   )
   expect_equal(
-    fit$detail$.cv_achieved[2],
+    fit$detail$.cv[2],
     prec_prop(
       0.5,
       n = fit$n,
@@ -445,7 +456,7 @@ test_that("an indicator table sizes each row with its own eligible_per_unit", {
       eligible_per_unit = 2.3
     )$cv
   )
-  expect_equal(n_multi(prec_multi(fit))$n, fit$n)
+  expect_equal(n_multi(prec_multi(fit, solution = "continuous"))$n, fit$n)
 
   scalar <- n_multi(
     transform(ind, eligible_per_unit = NULL),
@@ -494,7 +505,7 @@ test_that("a mean row accepts the rate, a ratio row is an error, and the cluster
     n_mean(var = 4, mu = 10, cv = 0.02, eligible_per_unit = 2)$n
   )
   expect_equal(
-    fit$detail$.cv_achieved[2L],
+    fit$detail$.cv[2L],
     prec_mean(
       var = 4,
       mu = 10,
@@ -555,7 +566,10 @@ test_that("a mean row accepts the rate, a ratio row is an error, and the cluster
     eligible_per_unit = 0.41
   )
   expect_equal(cl_col$n, cl_arg$n)
-  expect_equal(prec_cluster(cl_col)$detail$.cv, cl_col$cv)
+  expect_equal(
+    prec_cluster(cl_col, solution = "continuous")$detail$.cv,
+    cl_col$cv
+  )
   expect_equal(
     prec_cluster(transform(ind, moe = NULL, n_1 = 50, take_2 = 10))$detail$.cv,
     prec_cluster(
@@ -588,7 +602,7 @@ test_that("cluster indicator mode supports eligible_per_unit and the take check 
     fpc = "stage",
     N = c(500, 50000)
   )
-  pr_fpc <- prec_cluster(fit_fpc)
+  pr_fpc <- prec_cluster(fit_fpc, solution = "continuous")
   expect_identical(pr_fpc$type, "cluster")
   expect_equal(n_cluster(pr_fpc)$n, fit_fpc$n, tolerance = 1e-5)
   expect_equal(
@@ -673,7 +687,8 @@ test_that("the cluster print counts eligible respondents", {
     "resp_rate = 0.9, eligible_per_unit = 0.41"
   )
   expect_true(
-    "  eligible respondents  547.5" %in% capture.output(print(prec_cluster(x)))
+    "  eligible respondents  547.5" %in%
+      capture.output(print(prec_cluster(x, solution = "continuous")))
   )
   plain <- capture.output(print(n_cluster(
     stage_cost = c(500, 50),
@@ -740,8 +755,8 @@ test_that("without a correction the joint plan equals the folded rate", {
     targets = z$targets,
     fpc = "none"
   )
-  expect_equal(elig$detail$n, folded$detail$n)
-  expect_identical(elig$detail$n_1_int, folded$detail$n_1_int)
+  expect_equal(elig$detail$.n, folded$detail$.n)
+  expect_identical(elig$integer$detail$.n_1, folded$integer$detail$.n_1)
 
   default <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
   folded_default <- n_alloc_joint(
@@ -749,8 +764,8 @@ test_that("without a correction the joint plan equals the folded rate", {
     measures = .fold_rate(z$measures),
     targets = z$targets
   )
-  expect_lt(sum(default$detail$n), sum(folded_default$detail$n))
-  expect_equal(default$detail$n, folded_default$detail$n, tolerance = 0.01)
+  expect_lt(sum(default$detail$.n), sum(folded_default$detail$.n))
+  expect_equal(default$detail$.n, folded_default$detail$.n, tolerance = 0.01)
 })
 
 test_that("every variance term reads the eligible population", {
@@ -773,9 +788,9 @@ test_that("every variance term reads the eligible population", {
     ),
     targets = tg
   )
-  expect_equal(elig$detail$n, scaled$detail$n)
+  expect_equal(elig$detail$.n, scaled$detail$.n)
   expect_identical(elig$detail$N, fr$N)
-  expect_equal(elig$detail$weight, fr$N / elig$detail$n)
+  expect_equal(elig$detail$.weight, fr$N / elig$detail$.n)
 })
 
 test_that("a measures row takes precedence over the frame column, and the frame column over the scalar", {
@@ -798,8 +813,8 @@ test_that("a measures row takes precedence over the frame column, and the frame 
     measures = no_col,
     targets = z$targets
   )
-  expect_equal(by_frame$detail$n, frame_spelled$detail$n)
-  expect_false(isTRUE(all.equal(by_frame$detail$n, by_scalar$detail$n)))
+  expect_equal(by_frame$detail$.n, frame_spelled$detail$.n)
+  expect_false(isTRUE(all.equal(by_frame$detail$.n, by_scalar$detail$.n)))
   by_row <- n_alloc_joint(
     transform(z$frame, eligible_per_unit = 2),
     measures = transform(no_col, eligible_per_unit = c(rep(0.41, 7), NA)),
@@ -810,7 +825,7 @@ test_that("a measures row takes precedence over the frame column, and the frame 
     measures = transform(no_col, eligible_per_unit = c(rep(0.41, 7), 2)),
     targets = z$targets
   )
-  expect_equal(by_row$detail$n, row_spelled$detail$n)
+  expect_equal(by_row$detail$.n, row_spelled$detail$.n)
   expect_error(
     n_alloc_joint(
       transform(z$frame, eligible_per_unit = 0.41),
@@ -848,7 +863,7 @@ test_that("a measures row takes precedence over the frame column, and the frame 
     targets = z$targets,
     eligible_per_unit = 0.27
   )
-  expect_false(isTRUE(all.equal(per_indicator$detail$n, common$detail$n)))
+  expect_false(isTRUE(all.equal(per_indicator$detail$.n, common$detail$.n)))
   expect_no_error(n_alloc_joint(
     z$frame,
     measures = transform(z$measures, eligible_per_unit = 3.2),
@@ -867,12 +882,12 @@ test_that("a measures row takes precedence over the frame column, and the frame 
 test_that("joint round trips, predict() and the summary keep the rate", {
   z <- .elig_joint()
   x <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
-  ev <- prec_alloc_joint(x)
+  ev <- prec_alloc_joint(x, solution = "continuous")
   expect_equal(
     ev$detail$.achieved[ev$detail$.binding],
     ev$detail$.target[ev$detail$.binding]
   )
-  expect_equal(n_alloc_joint(ev)$detail$n, x$detail$n, tolerance = 1e-5)
+  expect_equal(n_alloc_joint(ev)$detail$.n, x$detail$.n, tolerance = 1e-5)
 
   xs <- n_alloc_joint(
     z$frame,
@@ -882,12 +897,12 @@ test_that("joint round trips, predict() and the summary keep the rate", {
   )
   expect_identical(prec_alloc_joint(xs)$params$eligible_per_unit, 0.41)
   expect_equal(
-    n_alloc_joint(prec_alloc_joint(xs))$detail$n,
-    xs$detail$n,
+    n_alloc_joint(prec_alloc_joint(xs, solution = "continuous"))$detail$.n,
+    xs$detail$.n,
     tolerance = 1e-5
   )
   swept <- predict(xs, data.frame(take_2 = 20))
-  expect_equal(swept$n, sum(xs$detail$n_int), tolerance = 0.02)
+  expect_equal(swept$.n, sum(xs$integer$detail$.n))
 
   summarized <- capture.output(summary(x))
   expect_true(any(grepl("eligible_per_unit", summarized, fixed = TRUE)))
@@ -906,7 +921,8 @@ test_that("classic allocation supports eligible_per_unit and a register does not
   a_plan <- n_alloc(classic, n = 50, plan = svyplan(eligible_per_unit = 0.4))
   expect_equal(a_arg$se, a_col$se)
   expect_equal(a_arg$se, a_plan$se)
-  expect_equal(prec_alloc(a_arg)$se, a_arg$se)
+  expect_equal(prec_alloc(a_arg, solution = "continuous")$se, a_arg$se)
+  expect_equal(prec_alloc(a_arg)$se, a_arg$integer$se)
   expect_equal(
     prec_alloc(classic, n = c(20, 30), eligible_per_unit = 0.4)$se,
     prec_alloc(
@@ -949,7 +965,7 @@ test_that("the substitution holds for moe targets and the staged correction", {
   )
   elig <- n_alloc_joint(fr, measures = ms, targets = tg)
   scaled <- n_alloc_joint(scaled_fr, measures = folded, targets = tg)
-  expect_equal(elig$detail$n, scaled$detail$n)
+  expect_equal(elig$detail$.n, scaled$detail$.n)
   expect_equal(
     prec_alloc_joint(elig)$detail$.se,
     prec_alloc_joint(scaled)$detail$.se
@@ -980,7 +996,7 @@ test_that("the substitution holds for moe targets and the staged correction", {
     targets = ctg,
     fpc = "stage"
   )
-  expect_equal(staged$detail$n, staged_scaled$detail$n)
+  expect_equal(staged$detail$.n, staged_scaled$detail$.n)
 })
 
 test_that("a direct joint assessment takes the scalar rate", {
@@ -1048,7 +1064,7 @@ test_that("the substitution holds through three stages", {
       targets = tg,
       fpc = fpc
     )
-    expect_equal(elig$detail$n, scaled$detail$n)
+    expect_equal(elig$detail$.n, scaled$detail$.n)
   }
 })
 
@@ -1096,7 +1112,7 @@ test_that("the default frontier starts at the eligible floor", {
     measures = ms,
     targets = tg,
     eligible_per_unit = 0.1
-  )$operational$cost
+  )$integer$cost
   fit <- n_alloc_joint(
     fr,
     measures = ms,
@@ -1138,7 +1154,11 @@ test_that("a mean is sized on eligible respondents in the eligible population", 
       eligible_per_unit = 2.6
     )
     expect_equal(back$moe, 0.2, info = format(N))
-    expect_equal(prec_mean(fit)$moe, 0.2, info = format(N))
+    expect_equal(
+      prec_mean(fit, solution = "continuous")$moe,
+      0.2,
+      info = format(N)
+    )
     expect_equal(n_mean(back)$n, fit$n, info = format(N))
   }
   expect_identical(fit$params$eligible_per_unit, 2.6)
@@ -1381,14 +1401,20 @@ test_that("a ratio row's achieved cv reads eligible_per_unit", {
   )
   res <- n_multi(ind)
   relvar <- 1.2^2 + 0.45^2 - 2 * 0.65 * 1.2 * 0.45
-  expect_equal(res$detail$.cv_achieved, sqrt(relvar / (res$n * 2)))
-  expect_equal(res$detail$.cv_achieved, 0.05)
-  expect_equal(res$detail$.cv_achieved, prec_multi(res)$detail$.cv)
+  expect_equal(res$detail$.cv, sqrt(relvar / (res$n * 2)))
+  expect_equal(res$detail$.cv, 0.05)
+  expect_equal(
+    res$detail$.cv,
+    prec_multi(res, solution = "continuous")$detail$.cv
+  )
   res2 <- n_multi(transform(
     ind,
     eligibility_rate = 0.8,
     N = 5000,
     resp_rate = 0.7
   ))
-  expect_equal(res2$detail$.cv_achieved, prec_multi(res2)$detail$.cv)
+  expect_equal(
+    res2$detail$.cv,
+    prec_multi(res2, solution = "continuous")$detail$.cv
+  )
 })

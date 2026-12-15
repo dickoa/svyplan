@@ -22,8 +22,8 @@ test_that("label columns follow stratum in detail and as.data.frame()", {
   )
   expect_identical(x$params$strata_keys, c("region", "residence"))
   expect_identical(
-    x$detail$n_int,
-    n_alloc(fr[c("N", "sd", "mean")], n = 400)$detail$n_int
+    x$integer$detail$.n,
+    n_alloc(fr[c("N", "sd", "mean")], n = 400)$integer$detail$.n
   )
 })
 
@@ -56,6 +56,11 @@ test_that("a label column named like a detail column is an error", {
     n_alloc(transform(.label_frame(), n_int = "a"), n = 400),
     "label column .n_int. shares a name"
   )
+  for (nm in c(".weight", ".n", ".solution")) {
+    fr <- .label_frame()
+    fr[[nm]] <- "a"
+    expect_error(n_alloc(fr, n = 400), "shares a name", info = nm)
+  }
 })
 
 test_that("prec_alloc, rebuilds and domains keep the labels", {
@@ -102,7 +107,7 @@ test_that("cluster, joint and register allocations keep the labels", {
     psu = reg
   )
   expect_identical(register$detail$region, fr$region)
-  expect_true("n_psu_certain" %in% names(register$detail))
+  expect_true(".n_psu_certain" %in% names(register$detail))
 })
 
 test_that("a strict frame keeps its labels without an absent-column read", {

@@ -1,4 +1,4 @@
-#' One part of a stratum's menu of field designs
+#' One part of a stratum's menu of whole designs
 #'
 #' The C sweep uses the R code's float expressions and summation, so a listed
 #' state is the state the R functions give.
@@ -561,7 +561,7 @@
   all(abs(k - round(k)) <= 64 * .Machine$double.eps * pmax(1, abs(k)))
 }
 
-#' The best field design, by listing and search
+#' The integer solution, by listing and search
 #' @keywords internal
 #' @noRd
 .psu_plan <- function(ev, f_anchor, max_nodes, budget = NULL, gap = 0) {
@@ -593,9 +593,8 @@
       break
     }
     if (all(band * pmax(f_anchor, f_lo) >= 1)) {
-      stop(
-        "no field design meets every target, not even a census of every PSU, under the response rates and design effects given",
-        call. = FALSE
+      .stop_infeasible(
+        "no whole design meets every target, not even a census of every PSU, under the response rates and design effects given"
       )
     }
     band <- band * 4
@@ -731,12 +730,12 @@
   })
   cheapest <- sum(vapply(plan, function(e) e$states$cost, 0))
   if (!fits(cheapest)) {
-    stop(
+    .stop_infeasible(
       sprintf(
-        "'budget' is below the cheapest field design, which costs %.6g",
+        "'budget' is below the cheapest whole design, which costs %.6g",
         cheapest
       ),
-      call. = FALSE
+      integer = TRUE
     )
   }
   if (K == 0L) {
@@ -758,20 +757,19 @@
     identical(tp$status, "optimal") ||
       tp$bound > .budget_proof(.budget_room(budget))
   ) {
-    stop(
+    .stop_infeasible(
       sprintf(
-        "'budget' cannot fund the precision targets: the cheapest field design meeting them costs %.6g, short by %.6g",
+        "'budget' cannot fund the precision targets: the cheapest whole design meeting them costs %.6g, short by %.6g",
         tp$value,
         tp$value - budget
-      ),
-      call. = FALSE
+      )
     )
   }
   # Classed, so a predict() grid reads the row as unknown, not infeasible.
   stop(structure(
     list(
       message = sprintf(
-        "no field design meeting the precision targets within 'budget' was found in %d search node%s, so whether one exists is unknown. The cheapest found costs %.6g and none costs less than %.6g. Raise 'control$max_nodes'",
+        "no whole design meeting the precision targets within 'budget' was found in %d search node%s, so whether one exists is unknown. The cheapest found costs %.6g and none costs less than %.6g. Raise 'control$max_nodes'",
         as.integer(max_nodes),
         if (max_nodes == 1) "" else "s",
         tp$value,
@@ -816,7 +814,7 @@
   )
 }
 
-#' The field design of a planned state, rebuilt with the R closure
+#' The integer solution of a planned state, rebuilt with the R closure
 #' @keywords internal
 #' @noRd
 .psu_design <- function(ev, h, state) {
@@ -841,7 +839,7 @@
   }
   threshold <- ev$cutoff[h] * b / f
   above <- M >= threshold
-  plain <- .psu_draw_closure(
+  closed <- .psu_draw_closure(
     n_h,
     N,
     b,
@@ -850,11 +848,19 @@
     ev$cutoff[h],
     ev$zone_m,
     ev$zone_key[[h]]
-  )$certain
+  )
   source <- ifelse(
-    above,
-    "threshold",
-    ifelse(ev$flagged[[h]], "supplied", ifelse(plain, "operational", "planned"))
+    ev$flagged[[h]],
+    "prespecified",
+    ifelse(
+      above,
+      "threshold",
+      ifelse(
+        closed$rounding,
+        "rounding",
+        ifelse(closed$zone, "zone", "optimization")
+      )
+    )
   )
   source[!certain] <- NA_character_
   list(

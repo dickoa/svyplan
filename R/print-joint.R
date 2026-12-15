@@ -50,7 +50,7 @@
 #' Rows of a constraint table: name, domain, target and achieved values
 #' @keywords internal
 #' @noRd
-.joint_constraint_rows <- function(tab, achieved = "field") {
+.joint_constraint_rows <- function(tab, achieved = "integer") {
   out <- data.frame(
     name = tab$name,
     domain = .joint_domain_cell(tab$domain, tab$level),
@@ -101,11 +101,15 @@
   )
 }
 
-#' The field bound status of every stratum, "interior" when free
+#' The integer bound status of every stratum, "interior" when free
 #' @keywords internal
 #' @noRd
 .joint_bound_status <- function(bounds) {
-  if ("field_status" %in% names(bounds)) bounds$field_status else bounds$status
+  if ("integer_status" %in% names(bounds)) {
+    bounds$integer_status
+  } else {
+    bounds$status
+  }
 }
 
 #' One entry for the stratum bounds, NULL when none is active or violated
@@ -184,12 +188,16 @@
   if (is.null(psu)) {
     return(list())
   }
-  n_certain <- sum(psu$certainty)
-  n_supplied <- sum(psu$.certainty_source[psu$certainty] %in% "supplied")
+  n_certain <- sum(psu$.certainty)
+  n_prespecified <- sum(psu$.certainty_source %in% "prespecified")
   list(
     `certainty PSUs` = paste0(
       n_certain,
-      if (n_supplied > 0L) sprintf(" (%d supplied)", n_supplied) else ""
+      if (n_prespecified > 0L) {
+        sprintf(" (%d prespecified)", n_prespecified)
+      } else {
+        ""
+      }
     ),
     `PSUs to draw` = if (!is.null(n_draw)) {
       sprintf("%d of %d", n_draw, nrow(psu) - n_certain)
@@ -250,7 +258,7 @@
     out$cv <- .fmt_sig(field$.cv)
   } else {
     pairs <- mapply(.fmt_pair, field$.cv, continuous$.cv)
-    out$field <- pairs[1L, ]
+    out$integer <- pairs[1L, ]
     out$continuous <- pairs[2L, ]
   }
   if (".binding" %in% names(field)) {
@@ -264,7 +272,7 @@
 #' Rows of the missed domain floors
 #' @keywords internal
 #' @noRd
-.joint_missed_floors <- function(floors, achieved = "field") {
+.joint_missed_floors <- function(floors, achieved = "integer") {
   if (is.null(floors) || all(floors$.pass)) {
     return(NULL)
   }
@@ -272,10 +280,10 @@
   out <- data.frame(
     domain = missed$domain,
     level = missed$level,
-    required = vapply(missed$required, .fmt_count_n, ""),
+    required = vapply(missed$.required, .fmt_count_n, ""),
     stringsAsFactors = FALSE
   )
-  out[[achieved]] <- vapply(missed$achieved, .fmt_input, "")
+  out[[achieved]] <- vapply(missed$.achieved, .fmt_input, "")
   out
 }
 
@@ -284,7 +292,7 @@
 #' @noRd
 .lines_bethel_n <- function(x) {
   opt <- x$optimization
-  op <- x$operational
+  op <- x$integer
   budget_mode <- identical(x$params$mode, "budget_objective")
   worst <- identical(x$params$objective_rule, "worst")
   register <- !is.null(x$params$psu)
@@ -318,7 +326,7 @@
         .joint_budget_entry(
           x$params$budget,
           if (!register) opt$budget_binding,
-          .joint_slack_reason(opt, length(x$detail$n))
+          .joint_slack_reason(opt, nrow(x$detail))
         )
       }
     ),
@@ -348,7 +356,7 @@
     ,
     drop = FALSE
   ]
-  where <- "$operational$constraints"
+  where <- "$integer$constraints"
   c(
     .joint_title(x, assessed = FALSE),
     .block_lines(rows),
@@ -366,14 +374,14 @@
       "Missed domain floors",
       .joint_missed_floors(floors),
       6L,
-      "$operational$domain_floors"
+      "$integer$domain_floors"
     ),
     if (budget_mode && !is.null(field_objective)) {
       .joint_table(
         "Objective",
         .joint_objective_rows(field_objective),
         6L,
-        "$operational$objective"
+        "$integer$objective"
       )
     }
   )
@@ -395,9 +403,7 @@
     list(
       n = paste0(
         .fmt_assessed_n(n),
-        if (basis == "stored field design") {
-          " (stored field design)"
-        } else if (!is.null(note <- .continuous_optimum_note(p))) {
+        if (!is.null(note <- .solution_note(p))) {
           sprintf(" (%s)", note)
         } else {
           ""
@@ -488,7 +494,7 @@
   )
   if (design) {
     out$continuous <- .fmt_sig(a$n_continuous)
-    out$n <- vapply(a$n_field, .fmt_count_n, "")
+    out$n <- vapply(a$n_integer, .fmt_count_n, "")
   } else {
     out$n <- .fmt_input(a$n_supplied)
   }
@@ -517,7 +523,7 @@
   head <- list(
     objective = if (design) .joint_summary_objective(x$mode, worst),
     search = if (design) .joint_search_entry(opt$search, always = TRUE),
-    `continuous solve` = if (design) .joint_solve_entry(x$status, gap)
+    `continuous solve` = if (design) .joint_solve_entry(cont$status, gap)
   )
   field_objective <- if (objectives && design) {
     .fmt_pair(o$objective_value, cont$objective_value)
@@ -571,7 +577,8 @@
       )
     }
   )
-  binding <- x$constraints[x$constraints$.binding, , drop = FALSE]
+  cc <- if (design) cont$constraints else x$constraints
+  binding <- cc[cc$.binding, , drop = FALSE]
   continuous <- if (design) {
     list(
       n = .fmt_sig(cont$n, 7L),
@@ -594,12 +601,12 @@
 
   precision <- if (o$n_constraints > 0L) {
     if (design) {
-      oc <- x$operational_constraints
-      tab <- .joint_constraint_rows(oc, "field")
+      oc <- x$constraints
+      tab <- .joint_constraint_rows(oc, "integer")
       tab$continuous <- mapply(
         .fmt_versus,
-        x$constraints$.achieved,
-        x$constraints$.target
+        cont$constraints$.achieved,
+        cont$constraints$.target
       )
     } else {
       oc <- x$constraints
@@ -610,10 +617,10 @@
     }
     tab
   }
-  floors <- if (design) x$operational_domain_floors else x$domain_floors
+  floors <- x$domain_floors
   objective <- if (objectives) {
     if (design) {
-      .joint_objective_rows(x$operational_objective, x$objective)
+      .joint_objective_rows(x$objective, cont$objective)
     } else {
       .joint_objective_rows(x$objective)
     }
@@ -624,7 +631,7 @@
     data.frame(
       stratum = b$stratum,
       lower = .fmt_input(b$lower),
-      n = .fmt_input(if (design) b$field else b$supplied),
+      n = .fmt_input(if (design) b$integer else b$supplied),
       upper = .fmt_input(b$upper),
       status = status[active],
       stringsAsFactors = FALSE
@@ -684,7 +691,7 @@
     }
     out
   }
-  failed <- design && (!identical(x$status, "optimal") || !kkt_ok)
+  failed <- design && (!identical(cont$status, "optimal") || !kkt_ok)
   where <- "the summary object"
 
   c(
@@ -696,7 +703,7 @@
     if (design) {
       c(
         "",
-        if (register) "Continuous relaxation" else "Continuous optimum",
+        if (register) "Continuous relaxation" else "Continuous solution",
         .block_lines(continuous)
       )
     },
@@ -710,7 +717,7 @@
     .joint_table("Precision", precision, 20L, where),
     .joint_table(
       "Missed domain floors",
-      .joint_missed_floors(floors, if (design) "field" else "achieved"),
+      .joint_missed_floors(floors, if (design) "integer" else "achieved"),
       20L,
       where
     ),
@@ -787,7 +794,7 @@
 #' @keywords internal
 #' @noRd
 .joint_sensitivity_lines <- function(x, budget_mode) {
-  cc <- x$constraints
+  cc <- x$continuous$constraints
   b <- cc[cc$.binding, , drop = FALSE]
   change <- function(v) ifelse(is.na(v), "not reported", .fmt_sig(v))
   tab <- if (nrow(b) > 0L) {

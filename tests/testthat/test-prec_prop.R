@@ -230,10 +230,10 @@ test_that("the default direction keeps its schema", {
 test_that("predict on a solved result varies cv, not p", {
   r <- prec_prop(n = 1500, cv = 0.10, N = 2e6)
   grid <- predict(r, expand.grid(n = c(500, 1500, 5000)))
-  expect_true("p" %in% names(grid))
-  expect_equal(grid$cv, rep(0.10, 3))
-  expect_true(all(diff(grid$p) < 0))
-  expect_equal(grid$p[2], r$params$p)
+  expect_true(".p" %in% names(grid))
+  expect_equal(grid$.cv, rep(0.10, 3))
+  expect_true(all(diff(grid$.p) < 0))
+  expect_equal(grid$.p[2], r$params$p)
   expect_error(predict(r, expand.grid(p = c(0.1, 0.2))), "unknown parameter")
 })
 

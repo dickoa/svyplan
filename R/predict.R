@@ -15,49 +15,68 @@
 #'   Details). Parameters not in `newdata` stay at their original
 #'   values from the object.
 #' @param ... An unused argument is an error.
+#' @param solution Which solution of the fit each scenario reports,
+#'   `"integer"` (default), the design in whole units, `"continuous"`, the
+#'   sizes before the whole-unit requirement, or both, one row each. For a
+#'   size, allocation, cluster or two-phase result, and a `svyplan_power`
+#'   result that solved for `n`.
 #' @param control For a [n_cluster()] result only, the whole-unit search
 #'   settings of each refit, as in [n_cluster()]. Defaults to the settings
 #'   of the fit.
 #'
 #' @return A data frame with `newdata` columns followed by result
-#'   columns. The result columns depend on the object type:
+#'   columns, whose names start with a dot. Where `solution` applies, a
+#'   scenario has one row per requested solution, named in `.solution`.
+#'   The result columns depend on the object type:
 #'
-#'   - `svyplan_n`: `n`, `se`, `moe`, `cv`, `rmoe`, except for a
-#'     `type = "change"` result, which reports one size per occasion as
-#'     `n1` and `n2` in place of `n`
-#'   - `svyplan_alloc` from [n_alloc()]: `n` (the total), `se`, `moe`,
-#'     `cv`, `rmoe` and `cost`
+#'   - `svyplan_n`: `.n`, `.se`, `.moe`, `.cv` and `.rmoe`, except for
+#'     a `type = "change"` result, which reports one size per occasion as
+#'     `.n1` and `.n2` in place of `.n`
+#'   - `svyplan_alloc` from [n_alloc()]: `.n` (the total), `.se`, `.moe`,
+#'     `.cv`, `.rmoe`, `.cost` and `.status`, the status of the solution as
+#'     in `$status` and `$integer$status` of [n_alloc()]. The precision
+#'     columns are those of the whole population. With `domains`,
+#'     `.max_domain_moe`, `.max_domain_cv` and `.max_domain_rmoe` give the
+#'     largest value over the domains
 #'   - `svyplan_alloc_joint` from [n_alloc_joint()]: the design and cost
 #'     columns described under Details
-#'   - `svyplan_multi`: `n` and `binding`, the name of the binding indicator
-#'   - `svyplan_cluster`: stage counts (`stage_1`, `stage_2`, ..., or custom
-#'     stage names), `total_n`, `cv`, `cost`, `.status` and `.nodes`. With
-#'     several indicators, `binding` names the binding indicator in place of
-#'     `cv`
-#'   - `svyplan_twophase`: `n_phase1_int`, `n_phase2_int`, `cost_int`, `cv_int`,
-#'     `.status`, and list column `n_int`. It adds `assured_phase1`,
-#'     `assured_phase2`,
-#'     `assured_cost`, `assured_feasible`, and `assured_in_budget` when
-#'     `assurance` is active or varied, and `screening_phase1_min`,
-#'     `screening_lower`, and `screening_meets` when `screening_assurance` is
-#'     active or varied
-#'   - `svyplan_power`: `n`, `power`, `effect`
-#'   - `svyplan_prec`: `se`, `moe`, `cv`, `rmoe`, except for an allocation.
-#'     A classic allocation reports `n` (the total), `se`, `moe`, `cv`,
-#'     `rmoe` and `cost`, with `.max_domain_cv` when it has domains. A joint
-#'     allocation reports `n`, `cost`, `objective_value` and `cv` when it has
-#'     an objective, `.max_ratio` (the largest achieved over target ratio),
+#'   - `svyplan_multi`: `.n` and `.binding`, the name of the binding
+#'     indicator
+#'   - `svyplan_cluster`: one column per stage (`.stage_1`, `.stage_2`,
+#'     ..., or the custom stage names after a dot), `.total_n`, `.cv`,
+#'     `.cost`, `.status`, the status of the whole-unit search (`NA` on a
+#'     continuous row), and `.nodes`. With several indicators, `.binding`
+#'     names the binding indicator in place of `.cv`
+#'   - `svyplan_twophase`: `.n_phase1`, `.n_phase2`, `.cost`, `.cv`,
+#'     `.status`, and list column `.n_issued`. It adds `.assured_phase1`,
+#'     `.assured_phase2`, `.assured_cost`, `.assured_feasible`, and
+#'     `.assured_in_budget` when `assurance` is active or varied, and
+#'     `.screening_phase1_min`, `.screening_lower`, and `.screening_meets`
+#'     when `screening_assurance` is active or varied. These columns are
+#'     `NA` on a continuous row, and so is `.status`, unless the
+#'     continuous solution does not exist under the stratum bounds: its
+#'     row then has `.status` `"infeasible"` and missing values
+#'   - `svyplan_power`: `.n`, `.power` and `.effect`
+#'   - `svyplan_prec`: `.se`, `.moe`, `.cv`, `.rmoe`, except for an
+#'     allocation. A classic allocation reports `.n` (the total), `.se`,
+#'     `.moe`, `.cv`, `.rmoe` and `.cost`, with `.max_domain_cv` when it has
+#'     domains. A joint allocation reports `.n`, `.cost`, `.objective_value`
+#'     and `.cv` when it has an objective, `.max_ratio` (the largest achieved over target ratio),
 #'     `.n_fail`, `.within_budget` and `.feasible`. `.within_budget` is
 #'     `NA` when the assessment has no budget. `.feasible` is `TRUE` when
 #'     every target, bound and floor passes and the cost stays within the
-#'     budget. Given a list column `n`, the total is `total_n`.
+#'     budget. Given a list column `n`, the total is `.total_n`.
 #'
 #'   When `newdata` sets a target, `cv`, `moe`, `rmoe` or `power`, the
-#'   achieved value is reported with it as `.cv_achieved`, `.moe_achieved`,
-#'   `.rmoe_achieved` or `.power_achieved`. It equals the target unless a
-#'   floor such as `min_cases` or `min_n_stratum` binds and gives a better
-#'   precision than the target. A result column that repeats an input set in
-#'   `newdata`, such as `n` or `take_2`, is not shown twice.
+#'   achieved value is reported with it, as `.cv`, `.moe`, `.rmoe` or
+#'   `.power` where `solution` applies, and otherwise as `.cv_achieved`,
+#'   `.moe_achieved` or `.rmoe_achieved`. In the continuous solution it
+#'   equals the target unless a floor such as `min_cases` or
+#'   `min_n_stratum` binds and gives a better precision. The integer
+#'   solution can give a better precision than the target. A result column that repeats an input set in
+#'   `newdata`, such as `n` or `take_2`, is not shown twice, except in a
+#'   table with `.solution`, where the integer value can differ from the
+#'   input.
 #'
 #' @details
 #' Valid parameters for `newdata` by object type:
@@ -158,12 +177,11 @@
 #'   `eligible_per_unit` (when `psu` is not used). The sample allocation is
 #'   held fixed while assessment inputs vary.
 #'
-#' For `svyplan_n` objects, `moe`, `rmoe`, and `cv` are mutually exclusive
-#' in `newdata`. If one appears, that mode is used. If none appears, the
-#' original mode is preserved.
+#' For `svyplan_n` and `n_alloc()` results, exactly one of `moe`, `rmoe`
+#' and `cv` must be set in each row of `newdata`, and the others must be
+#' `NA`. If none of these columns appears, the fitted target is kept.
 #'
-#' Similarly, for `svyplan_cluster` objects, `cv` and `budget` are
-#' mutually exclusive.
+#' For `svyplan_cluster` objects, `cv` and `budget` are mutually exclusive.
 #'
 #' A joint constrained allocation ([n_alloc_joint()]) re-solves the stored
 #' problem at each scenario row. Valid columns include `target_mult` and
@@ -187,18 +205,18 @@
 #' row that names a target id from `fit$constraints$constraint` scales that
 #' target alone, in its own metric, and a row with `NA` scales every
 #' target. A named row adds `.target_base` and `.target`, the saved and
-#' requested values, and `.achieved` and `.achieved_int`, the target's
-#' precision at the continuous and whole designs.
+#' requested values, and `.achieved`, the target's precision.
 #'
-#' The result reports the continuous `n` and `cost`, the operational `n_int`
-#' and `cost_int`, `.status` and `.feasible`. A multistage fit adds the PSU counts
-#' `n_1` and `n_1_int`, and budget mode adds `objective_value`, its
-#' equivalent `cv`, `objective_value_int` of the field design, and
-#' `.binding`, whether the budget binds. Under `objective_rule = "worst"`, `cv` is the largest
+#' The result reports `.n`, `.cost`, `.status` and `.feasible`. A
+#' multistage fit adds the PSU count `.n_1`, and budget mode adds
+#' `.objective_value`, its equivalent `.cv`, and `.binding`, whether the
+#' budget binds the continuous solution (`NA` on an integer row). Under
+#' `objective_rule = "worst"`, `.cv` is the largest
 #' component CV when every priority is 1, and otherwise the largest
 #' `sqrt(priority)` times a component CV. A fit with `min_n_domain` keeps
-#' its floors in every scenario. `.status` reads `"optimal"`, `"gap"` or
-#' `"limit"` for a row with a plan, as `$operational$status` does,
+#' its floors in every scenario. On an integer row, `.status` reads
+#' `"optimal"`, `"gap"` or `"limit"` for a row with a plan, as
+#' `$integer$status` does,
 #' `"infeasible"` where no design exists, with `.feasible = FALSE`, and
 #' `"unknown"` where the search stopped before finding one or the solve
 #' failed, with `.feasible = NA`. A row without a plan has missing results
@@ -206,18 +224,17 @@
 #' is a positive whole number.
 #'
 #' A certainty-aware fit ([n_alloc_joint()] with `psu`) varies `take_2` too,
-#' and splits the PSU count `n_1_int` into `n_psu_certain` and `n_psu_draw`.
+#' and splits the PSU count `.n_1` into `.n_psu_certain` and `.n_psu_draw`.
 #' The take also sets the certainty threshold, so a larger take gives fewer
 #' certainty PSUs and a larger sample, and the cost curve has a minimum,
 #' which the grid locates. Such a fit also varies `certainty_cutoff`, one
 #' value per row applied to every stratum, to compare a relaxed certainty
 #' rule in the same way, and `n_psu_per_zone`, with `NA` for
 #' no zones, to compare zone settings. A grid that varies `n_psu_per_zone`,
-#' or a fit with zones, adds `n_zone`. A register fit sized to an
+#' or a fit with zones, adds `.n_zone`. A register fit sized to an
 #' `objective` within a `budget` varies `budget` as well.
 #'
-#' On a register grid, in budget mode
-#' `objective_value` and `cv` are those of the field design. A row stopped
+#' On the integer rows of a register grid in budget mode, a row stopped
 #' by the node limit with a worse plan than at a lower budget, or with no
 #' plan, receives the plan of the lower budget, which fits its budget, so
 #' the objective never worsens as the budget grows. Its status is
@@ -240,12 +257,17 @@
 #'   resp_rate = c(0.7, 0.8, 0.9)
 #' ))
 #'
+#' # Precision targets can differ by row
+#' x <- n_prop(p = 0.078, cv = 0.1)
+#' predict(x, data.frame(cv = c(0.1, NA, NA), moe = c(NA, 0.02, NA),
+#'                       rmoe = c(NA, NA, 0.1)))
+#'
 #' # A floor of 400 expected cases keeps n at 1334 for any cv target above
 #' # 0.042, so the achieved cv stays at 0.042 there
 #' rare <- n_prop(p = 0.3, cv = 0.05, min_cases = 400)
 #' predict(rare, data.frame(cv = c(0.03, 0.05, 0.08)))
 #'
-#' # Two-phase design: the whole design at three budgets
+#' # Two-phase design: the integer solution at three budgets
 #' strata <- data.frame(
 #'   stratum = c("A", "B", "C"),
 #'   share = c(0.5, 0.3, 0.2),
@@ -291,10 +313,10 @@
 #'
 #' # The precision of that allocation if the budget is cut or raised, the
 #' # stratum shares held, then three candidate allocations side by side
-#' fixed <- prec_alloc(alloc, n = alloc$detail$n_int)
+#' fixed <- prec_alloc(alloc)
 #' predict(fixed, data.frame(n = c(450, 600, 750)))
 #' predict(fixed, data.frame(n = I(list(c(200, 200, 200),
-#'                                      alloc$detail$n_int,
+#'                                      alloc$integer$detail$.n,
 #'                                      c(100, 200, 300)))))
 #'
 #' # The precision of a change between two rounds as the panel overlap
@@ -340,8 +362,9 @@ NULL
 
 #' @rdname predict.svyplan
 #' @export
-predict.svyplan_n <- function(object, newdata, ...) {
+predict.svyplan_n <- function(object, newdata, ..., solution = "integer") {
   .check_unused_dots(...)
+  solution <- .match_solution(solution)
   if (!is.null(object$indicators)) {
     stop(
       "predict() is not supported for multi-indicator results; ",
@@ -368,10 +391,11 @@ predict.svyplan_n <- function(object, newdata, ...) {
     base <- object$params
     method <- object$method %||% "wald"
 
-    .validate_newdata(newdata, allowed)
-    base <- .resolve_exclusive(newdata, base, "moe", "cv", "rmoe")
+    newdata <- .validate_newdata(newdata, allowed)
+    resolved <- .resolve_targets(newdata, base)
+    base <- resolved$base
 
-    .predict_grid(newdata, base, function(p) {
+    .predict_grid(newdata, base, absent_if_na = resolved$absent, function(p) {
       res <- n_prop.default(
         p = p$p,
         moe = p$moe,
@@ -387,13 +411,7 @@ predict.svyplan_n <- function(object, newdata, ...) {
         df = p$df,
         min_cases = p$min_cases
       )
-      data.frame(
-        n = res$n,
-        se = res$se,
-        moe = res$moe,
-        cv = res$cv,
-        rmoe = res$rmoe
-      )
+      .predict_size_row(res, solution)
     })
   } else if (object$type == "mean") {
     allowed <- c(
@@ -413,11 +431,12 @@ predict.svyplan_n <- function(object, newdata, ...) {
     )
     base <- object$params
 
-    .validate_newdata(newdata, allowed)
+    newdata <- .validate_newdata(newdata, allowed)
     .check_var_sd_columns(newdata)
-    base <- .resolve_exclusive(newdata, base, "moe", "cv", "rmoe")
+    resolved <- .resolve_targets(newdata, base)
+    base <- resolved$base
 
-    .predict_grid(newdata, base, function(p) {
+    .predict_grid(newdata, base, absent_if_na = resolved$absent, function(p) {
       res <- n_mean.default(
         var = if (!is.null(p$sd)) .resolve_var(NULL, p$sd) else p$var,
         mu = p$mu,
@@ -432,13 +451,7 @@ predict.svyplan_n <- function(object, newdata, ...) {
         eligible_per_unit = p[["eligible_per_unit"]] %||% 1,
         df = p$df
       )
-      data.frame(
-        n = res$n,
-        se = res$se,
-        moe = res$moe,
-        cv = res$cv,
-        rmoe = res$rmoe
-      )
+      .predict_size_row(res, solution)
     })
   } else if (object$type == "ratio") {
     allowed <- c(
@@ -459,10 +472,11 @@ predict.svyplan_n <- function(object, newdata, ...) {
     )
     base <- object$params
 
-    .validate_newdata(newdata, allowed)
-    base <- .resolve_exclusive(newdata, base, "moe", "cv", "rmoe")
+    newdata <- .validate_newdata(newdata, allowed)
+    resolved <- .resolve_targets(newdata, base)
+    base <- resolved$base
 
-    .predict_grid(newdata, base, function(p) {
+    .predict_grid(newdata, base, absent_if_na = resolved$absent, function(p) {
       res <- n_ratio.default(
         r = p$r,
         cv_num = p$cv_num,
@@ -479,13 +493,7 @@ predict.svyplan_n <- function(object, newdata, ...) {
         eligible_per_unit = p[["eligible_per_unit"]] %||% 1,
         df = p$df
       )
-      data.frame(
-        n = res$n,
-        se = res$se,
-        moe = res$moe,
-        cv = res$cv,
-        rmoe = res$rmoe
-      )
+      .predict_size_row(res, solution)
     })
   } else if (object$type == "change") {
     base <- object$params
@@ -509,10 +517,11 @@ predict.svyplan_n <- function(object, newdata, ...) {
       if (!is.null(base[["r"]])) c("cv_num", "cv_den", "component_cor")
     )
 
-    .validate_newdata(newdata, allowed)
-    base <- .resolve_exclusive(newdata, base, "moe", "cv", "rmoe")
+    newdata <- .validate_newdata(newdata, allowed)
+    resolved <- .resolve_targets(newdata, base)
+    base <- resolved$base
 
-    .predict_grid(newdata, base, function(p) {
+    .predict_grid(newdata, base, absent_if_na = resolved$absent, function(p) {
       res <- do.call(
         n_change.default,
         c(
@@ -535,14 +544,16 @@ predict.svyplan_n <- function(object, newdata, ...) {
           )
         )
       )
-      data.frame(
-        n1 = res$n[1L],
-        n2 = res$n[length(res$n)],
-        se = res$se,
-        moe = res$moe,
-        cv = res$cv,
-        rmoe = res$rmoe
-      )
+      .solution_rows(res, solution, function(v) {
+        data.frame(
+          .n1 = v$n[1L],
+          .n2 = v$n[length(v$n)],
+          .se = v$se,
+          .moe = v$moe,
+          .cv = v$cv,
+          .rmoe = v$rmoe
+        )
+      })
     })
   } else if (object$type == "pooled") {
     base <- object$params
@@ -569,8 +580,9 @@ predict.svyplan_n <- function(object, newdata, ...) {
       if (!is.null(base[["r"]])) c("r", "cv_num", "cv_den", "component_cor")
     )
 
-    .validate_newdata(newdata, allowed)
-    base <- .resolve_exclusive(newdata, base, "moe", "cv", "rmoe")
+    newdata <- .validate_newdata(newdata, allowed)
+    resolved <- .resolve_targets(newdata, base)
+    base <- resolved$base
     if (flat_ov) {
       base$overlap <- base$overlap[1L]
     }
@@ -582,7 +594,7 @@ predict.svyplan_n <- function(object, newdata, ...) {
     base$overlap_cor_input <- NULL
     base <- .predict_pooled_correlation(base, newdata)
 
-    .predict_grid(newdata, base, function(p) {
+    .predict_grid(newdata, base, absent_if_na = resolved$absent, function(p) {
       res <- do.call(
         n_pooled.default,
         c(
@@ -606,13 +618,7 @@ predict.svyplan_n <- function(object, newdata, ...) {
           .stored_overlap_args(p, "overlap" %in% names(newdata))
         )
       )
-      data.frame(
-        n = res$n,
-        se = res$se,
-        moe = res$moe,
-        cv = res$cv,
-        rmoe = res$rmoe
-      )
+      .predict_size_row(res, solution)
     })
   } else {
     stop(
@@ -627,8 +633,14 @@ predict.svyplan_n <- function(object, newdata, ...) {
 
 #' @rdname predict.svyplan
 #' @export
-predict.svyplan_alloc <- function(object, newdata, ...) {
+predict.svyplan_alloc <- function(
+  object,
+  newdata,
+  ...,
+  solution = "integer"
+) {
   .check_unused_dots(...)
+  solution <- .match_solution(solution)
   allowed <- c(
     "n",
     "cv",
@@ -663,34 +675,25 @@ predict.svyplan_alloc <- function(object, newdata, ...) {
     alloc_q = base$alloc_q %||% 0.5
   )
 
-  .validate_newdata(newdata, allowed)
+  newdata <- .validate_newdata(newdata, allowed)
 
-  mode_cols <- c("n", "cv", "moe", "rmoe", "budget")
-  present <- mode_cols[mode_cols %in% names(newdata)]
-  if (length(present) > 1L) {
+  sizes <- intersect(c("n", "budget"), names(newdata))
+  has_target <- any(c("cv", "moe", "rmoe") %in% names(newdata))
+  if (length(sizes) + has_target > 1L) {
     stop(
-      "newdata can vary at most one of 'n', 'cv', 'moe', 'rmoe', or 'budget'",
+      "newdata can vary 'n', 'budget' or the precision targets 'cv', 'moe' and 'rmoe', one of the three at a time",
       call. = FALSE
     )
   }
-  if (length(present) == 1L) {
-    for (col in setdiff(mode_cols, present)) {
-      base_small[[col]] <- NULL
-    }
+  resolved <- .resolve_targets(newdata, base_small, clear = c("n", "budget"))
+  base_small <- resolved$base
+  if (length(sizes) == 1L) {
+    modes <- c("n", "cv", "moe", "rmoe", "budget")
+    base_small[setdiff(modes, sizes)] <- list(NULL)
   }
 
-  .predict_grid(newdata, base_small, function(p) {
-    count_mode <- (!is.null(p$n)) +
-      (!is.null(p$cv)) +
-      (!is.null(p$moe)) +
-      (!is.null(p$rmoe)) +
-      (!is.null(p$budget))
-    if (count_mode != 1L) {
-      stop(
-        "each predict row must define exactly one of n/cv/moe/rmoe/budget",
-        call. = FALSE
-      )
-    }
+  absent <- resolved$absent
+  .predict_grid(newdata, base_small, absent_if_na = absent, function(p) {
     frame_i <- base$frame
     for (col in intersect(
       c("resp_rate", "deff", "eligibility_rate", "eligible_per_unit"),
@@ -737,21 +740,37 @@ predict.svyplan_alloc <- function(object, newdata, ...) {
     }
     alloc_args$fpc <- base$fpc %||% "unit"
     res <- do.call(n_alloc.default, alloc_args)
-    data.frame(
-      n = res$n,
-      se = res$se,
-      moe = res$moe,
-      cv = res$cv,
-      rmoe = res$rmoe,
-      cost = res$params$achieved$cost
-    )
+    .solution_rows(res, solution, function(v) {
+      row <- data.frame(
+        .n = as.numeric(v$n),
+        .se = v$se,
+        .moe = v$moe,
+        .cv = v$cv,
+        .rmoe = v$rmoe,
+        stringsAsFactors = FALSE
+      )
+      if (has_domains && !is.null(v$domains)) {
+        row$.max_domain_moe <- max(v$domains$.moe)
+        row$.max_domain_cv <- max(v$domains$.cv)
+        row$.max_domain_rmoe <- max(v$domains$.rmoe)
+      }
+      row$.cost <- v$cost
+      row$.status <- v$status
+      row
+    })
   })
 }
 
 #' @rdname predict.svyplan
 #' @export
-predict.svyplan_twophase <- function(object, newdata, ...) {
+predict.svyplan_twophase <- function(
+  object,
+  newdata,
+  ...,
+  solution = "integer"
+) {
   .check_unused_dots(...)
+  solution <- .match_solution(solution)
   allowed <- c(
     "cv",
     "budget",
@@ -768,7 +787,7 @@ predict.svyplan_twophase <- function(object, newdata, ...) {
     "assurance",
     "screening_assurance"
   )
-  .validate_newdata(
+  newdata <- .validate_newdata(
     newdata,
     allowed,
     allowed_list = c("share", "min_n_stratum", "max_n_stratum")
@@ -780,7 +799,8 @@ predict.svyplan_twophase <- function(object, newdata, ...) {
   show_screening <- "screening_assurance" %in%
     names(newdata) ||
     !is.null(p[["screening_assurance"]])
-  .predict_grid(newdata, base, function(args) {
+  cleared <- c("n_phase1", "assurance", "screening_assurance")
+  .predict_grid(newdata, base, na_ok = cleared, function(args) {
     if (length(args$n_phase1) == 1L && is.na(args$n_phase1)) {
       args$n_phase1 <- NULL
     }
@@ -816,41 +836,53 @@ predict.svyplan_twophase <- function(object, newdata, ...) {
       }
     }
     fit <- do.call(n_twophase.default, args)
-    op <- fit$operational
-    row <- data.frame(
-      n_phase1_int = op$n[["n_phase1"]],
-      n_phase2_int = op$n[["n_phase2"]],
-      cost_int = op$cost,
-      cv_int = op$cv,
-      .status = op$status,
-      n_int = I(list(op$n_int)),
-      stringsAsFactors = FALSE
-    )
-    if (show_assured) {
-      row$assured_phase1 <- op$assured_phase1 %||% NA_real_
-      row$assured_phase2 <- if (is.null(op$assured)) {
-        NA_real_
-      } else {
-        sum(op$assured)
-      }
-      row$assured_cost <- op$assured_cost %||% NA_real_
-      row$assured_feasible <- op$assured_feasible %||% NA
-      row$assured_in_budget <- op$assured_in_budget %||% NA
-    }
-    if (show_screening) {
-      sc <- op$screening
-      row$screening_phase1_min <- sc$n_phase1_min %||% NA_real_
-      row$screening_lower <- sc$familywise_lower %||% NA_real_
-      row$screening_meets <- sc$meets_level %||% NA
-    }
-    row
+    .solution_rows(fit, solution, function(v) {
+      .predict_twophase_row(v, show_assured, show_screening)
+    })
   })
+}
+
+#' One scenario row of a two-phase design at one solution
+#'
+#' Assurance and screening exist only for the integer solution, so they are
+#' `NA` on a continuous row.
+#' @keywords internal
+#' @noRd
+.predict_twophase_row <- function(v, show_assured, show_screening) {
+  row <- data.frame(
+    .n_phase1 = v$n[["n_phase1"]],
+    .n_phase2 = v$n[["n_phase2"]],
+    .cost = v$cost,
+    .cv = v$cv,
+    .status = v[["status"]] %||% NA_character_,
+    .n_issued = I(list(v$detail$.n_issued)),
+    stringsAsFactors = FALSE
+  )
+  if (show_assured) {
+    row$.assured_phase1 <- v[["assured_phase1"]] %||% NA_real_
+    row$.assured_phase2 <- if (is.null(v[["assured"]])) {
+      NA_real_
+    } else {
+      sum(v[["assured"]])
+    }
+    row$.assured_cost <- v[["assured_cost"]] %||% NA_real_
+    row$.assured_feasible <- v[["assured_feasible"]] %||% NA
+    row$.assured_in_budget <- v[["assured_in_budget"]] %||% NA
+  }
+  if (show_screening) {
+    sc <- v[["screening"]]
+    row$.screening_phase1_min <- sc$n_phase1_min %||% NA_real_
+    row$.screening_lower <- sc$familywise_lower %||% NA_real_
+    row$.screening_meets <- sc$meets_level %||% NA
+  }
+  row
 }
 
 #' @rdname predict.svyplan
 #' @export
-predict.svyplan_multi <- function(object, newdata, ...) {
+predict.svyplan_multi <- function(object, newdata, ..., solution = "integer") {
   .check_unused_dots(...)
+  solution <- .match_solution(solution)
   allowed <- c(
     "target_mult",
     "deff",
@@ -860,7 +892,7 @@ predict.svyplan_multi <- function(object, newdata, ...) {
     "alpha",
     "df"
   )
-  .validate_newdata(newdata, allowed)
+  newdata <- .validate_newdata(newdata, allowed)
   p <- object$params
   ind_base <- object$indicators
   base <- list(
@@ -906,29 +938,44 @@ predict.svyplan_multi <- function(object, newdata, ...) {
       eligibility_rate = r$eligibility_rate,
       eligible_per_unit = r$eligible_per_unit
     )
-    data.frame(
-      n = res$n,
-      binding = paste(res$binding, collapse = ", "),
-      stringsAsFactors = FALSE
-    )
+    .solution_rows(res, solution, function(v) {
+      data.frame(
+        .n = v$n,
+        .binding = paste(v$binding, collapse = ", "),
+        stringsAsFactors = FALSE
+      )
+    })
   })
 }
 
 #' @rdname predict.svyplan
 #' @export
-predict.svyplan_alloc_joint <- function(object, newdata, ...) {
+predict.svyplan_alloc_joint <- function(
+  object,
+  newdata,
+  ...,
+  solution = "integer"
+) {
   .check_unused_dots(...)
-  .predict_bethel(object, newdata)
+  solution <- .match_solution(solution)
+  .predict_bethel(object, newdata, solution)
 }
 
 #' @rdname predict.svyplan
 #' @export
-predict.svyplan_cluster <- function(object, newdata, ..., control = NULL) {
+predict.svyplan_cluster <- function(
+  object,
+  newdata,
+  ...,
+  control = NULL,
+  solution = "integer"
+) {
   .check_unused_dots(...)
+  solution <- .match_solution(solution)
   control <- control %||% object$params[["control"]]
   .stage_max_nodes(control)
   if (!is.null(object$indicators)) {
-    return(.predict_cluster_multi(object, newdata, control))
+    return(.predict_cluster_multi(object, newdata, control, solution))
   }
 
   stages <- length(object$params$stage_cost)
@@ -988,7 +1035,7 @@ predict.svyplan_cluster <- function(object, newdata, ..., control = NULL) {
     k_meta$allowed,
     cost_meta$allowed
   ))
-  .validate_newdata(newdata, allowed)
+  newdata <- .validate_newdata(newdata, allowed)
 
   p <- object$params
   has_cv_col <- "cv" %in% names(newdata)
@@ -1023,7 +1070,7 @@ predict.svyplan_cluster <- function(object, newdata, ..., control = NULL) {
     base$cv <- object$cv
   }
 
-  .predict_grid(newdata, base, function(params) {
+  .predict_grid(newdata, base, na_ok = sn_cols, function(params) {
     row_cost <- .apply_cluster_cost_cols(base$stage_cost, params, cost_meta$map)
     row_icc <- .apply_cluster_stage_cols(
       base$icc,
@@ -1083,39 +1130,70 @@ predict.svyplan_cluster <- function(object, newdata, ..., control = NULL) {
       svyplan_error_search_limit = function(e) NULL
     )
     if (is.null(res)) {
-      return(.predict_cluster_unknown(
-        names(object$n),
-        c("total_n", "cv", "cost")
-      ))
+      return(.predict_cluster_unknown(names(object$n), "cv", solution))
     }
-    out <- as.list(res$n)
-    out$total_n <- res$total_n
-    out$cv <- res$cv
-    out$cost <- res$cost
-    out$.status <- res$operational$search$status %||% NA_character_
-    out$.nodes <- res$operational$search$nodes %||% NA_real_
-    as.data.frame(out)
+    .solution_rows(res, solution, function(v) .predict_cluster_row(v, "cv"))
   })
 }
 
-#' A scenario row whose whole search found no design within its node limit
+#' One scenario row of a cluster design at one of its solutions
+#'
+#' `last` is `"cv"` for one indicator and `"binding"` for several.
 #' @keywords internal
 #' @noRd
-.predict_cluster_unknown <- function(stage_names, cols, text = character(0)) {
-  out <- as.list(rep(NA_real_, length(stage_names) + length(cols)))
-  names(out) <- c(stage_names, cols)
-  for (nm in text) {
-    out[[nm]] <- NA_character_
+.predict_cluster_row <- function(v, last) {
+  out <- if (length(v$n) > 0L && !is.null(names(v$n))) {
+    stats::setNames(as.list(as.numeric(v$n)), paste0(".", names(v$n)))
+  } else {
+    list()
   }
-  out$.status <- "unknown"
-  out$.nodes <- NA_real_
-  as.data.frame(out, stringsAsFactors = FALSE)
+  out$.total_n <- as.numeric(v$total_n)
+  if (identical(last, "cv")) {
+    out$.cv <- v$cv
+    out$.cost <- v$cost
+  } else {
+    out$.cost <- v$cost
+    out$.binding <- if (anyNA(v$binding)) {
+      NA_character_
+    } else {
+      paste(v$binding, collapse = ", ")
+    }
+  }
+  out$.status <- v[["status"]] %||% NA_character_
+  out$.nodes <- v[["search"]][["nodes"]] %||% NA_real_
+  as.data.frame(out, optional = TRUE, stringsAsFactors = FALSE)
+}
+
+#' Scenario rows whose whole search found no design within its node limit
+#' @keywords internal
+#' @noRd
+.predict_cluster_unknown <- function(stage_names, last, solution) {
+  v <- list(
+    n = stats::setNames(rep(NA_real_, length(stage_names)), stage_names),
+    total_n = NA_real_,
+    cv = NA_real_,
+    cost = NA_real_,
+    binding = NA_character_,
+    status = "unknown"
+  )
+  out <- .predict_cluster_row(v, last)
+  out <- cbind(
+    data.frame(.solution = solution, stringsAsFactors = FALSE),
+    out[rep(1L, length(solution)), , drop = FALSE]
+  )
+  rownames(out) <- NULL
+  out
 }
 
 #' @rdname predict.svyplan
 #' @export
-predict.svyplan_power <- function(object, newdata, ...) {
+predict.svyplan_power <- function(object, newdata, ..., solution = "integer") {
   .check_unused_dots(...)
+  if (identical(object$solved, "n")) {
+    solution <- .match_solution(solution)
+  } else {
+    .refuse_solution(!missing(solution))
+  }
   if (length(object$n) == 2L) {
     stop(
       "predict() does not support power objects with unequal-group n; call power_*() directly",
@@ -1144,7 +1222,11 @@ predict.svyplan_power <- function(object, newdata, ...) {
     excluded <- switch(solved, n = "n", power = "power", mde = "p2")
     allowed <- setdiff(all_params, excluded)
 
-    .validate_newdata(newdata, allowed, allowed_character = "alternative")
+    newdata <- .validate_newdata(
+      newdata,
+      allowed,
+      allowed_character = "alternative"
+    )
     base <- object$params
     method <- base$method %||% "wald"
 
@@ -1168,7 +1250,7 @@ predict.svyplan_power <- function(object, newdata, ...) {
       )
       args[excluded] <- list(NULL)
       res <- do.call(power_prop, args)
-      data.frame(n = res$n, power = res$power, effect = res$effect)
+      .predict_power_row(res, solution)
     })
   } else if (object$type == "mean") {
     all_params <- c(
@@ -1189,7 +1271,11 @@ predict.svyplan_power <- function(object, newdata, ...) {
     excluded <- switch(solved, n = "n", power = "power", mde = "effect")
     allowed <- setdiff(all_params, excluded)
 
-    .validate_newdata(newdata, allowed, allowed_character = "alternative")
+    newdata <- .validate_newdata(
+      newdata,
+      allowed,
+      allowed_character = "alternative"
+    )
     base <- object$params
 
     .predict_grid(newdata, base, function(p) {
@@ -1211,7 +1297,7 @@ predict.svyplan_power <- function(object, newdata, ...) {
       )
       args[excluded] <- list(NULL)
       res <- do.call(power_mean, args)
-      data.frame(n = res$n, power = res$power, effect = res$effect)
+      .predict_power_row(res, solution)
     })
   } else if (object$type %in% c("did_prop", "did_mean")) {
     all_params <- c(
@@ -1231,7 +1317,11 @@ predict.svyplan_power <- function(object, newdata, ...) {
     excluded <- switch(solved, n = "n", power = "power", mde = "effect")
     allowed <- setdiff(all_params, excluded)
 
-    .validate_newdata(newdata, allowed, allowed_character = "alternative")
+    newdata <- .validate_newdata(
+      newdata,
+      allowed,
+      allowed_character = "alternative"
+    )
     base <- object$params
 
     .predict_grid(newdata, base, function(p) {
@@ -1257,7 +1347,7 @@ predict.svyplan_power <- function(object, newdata, ...) {
       )
       args[excluded] <- list(NULL)
       res <- do.call(power_did, args)
-      data.frame(n = res$n, power = res$power, effect = res$effect)
+      .predict_power_row(res, solution)
     })
   } else {
     stop(
@@ -1274,6 +1364,17 @@ predict.svyplan_power <- function(object, newdata, ...) {
 #' @export
 predict.svyplan_prec <- function(object, newdata, ...) {
   .check_unused_dots(...)
+  out <- .predict_prec_rows(object, newdata)
+  given <- names(out) %in% names(newdata) | startsWith(names(out), ".")
+  names(out)[!given] <- paste0(".", names(out)[!given])
+  out
+}
+
+#' The rows of `predict()` on a precision result, before the computed
+#' columns take their dot
+#' @keywords internal
+#' @noRd
+.predict_prec_rows <- function(object, newdata) {
   if (object$type %in% c("multi", "cluster")) {
     stop(
       sprintf(
@@ -1309,7 +1410,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
       base[[metric]] <- object[[metric]]
     }
 
-    .validate_newdata(newdata, allowed)
+    newdata <- .validate_newdata(newdata, allowed)
 
     .predict_grid(newdata, base, function(p) {
       res <- prec_prop.default(
@@ -1359,7 +1460,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
       base[[metric]] <- object[[metric]]
     }
 
-    .validate_newdata(newdata, allowed)
+    newdata <- .validate_newdata(newdata, allowed)
     .check_var_sd_columns(newdata)
 
     .predict_grid(newdata, base, function(p) {
@@ -1405,7 +1506,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
     )
     base <- object$params
 
-    .validate_newdata(newdata, allowed)
+    newdata <- .validate_newdata(newdata, allowed)
 
     .predict_grid(newdata, base, function(p) {
       res <- prec_ratio.default(
@@ -1507,7 +1608,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
     if (flat_ov) "overlap",
     if (flat_cor || !is.null(base$cor_decay)) "overlap_cor"
   )
-  .validate_newdata(newdata, allowed)
+  newdata <- .validate_newdata(newdata, allowed)
   if (flat_ov) {
     base$overlap <- base$overlap[1L]
   }
@@ -1569,7 +1670,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
     if (.repeated_free_level(base)) "change",
     if (!is.null(base[["r"]])) c("cv_num", "cv_den", "component_cor")
   )
-  .validate_newdata(newdata, allowed)
+  newdata <- .validate_newdata(newdata, allowed)
   pair <- any(c("n1", "n2") %in% names(newdata))
   if (pair && "n" %in% names(newdata)) {
     stop("newdata cannot contain 'n' together with 'n1' or 'n2'", call. = FALSE)
@@ -1642,7 +1743,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
       "df"
     )
   }
-  .validate_newdata(newdata, allowed, allowed_list = "n")
+  newdata <- .validate_newdata(newdata, allowed, allowed_list = "n")
   H <- length(p$n)
   varied <- names(newdata)
   if ("icc_mult" %in% varied) {
@@ -1731,7 +1832,12 @@ predict.svyplan_prec <- function(object, newdata, ...) {
         cost = res$params$achieved$cost
       )
       if (!is.null(res$domains)) {
-        out$.max_domain_cv <- max(res$domains$.cv, na.rm = TRUE)
+        dom_cv <- res$domains$.cv
+        out$.max_domain_cv <- if (all(is.na(dom_cv))) {
+          NA_real_
+        } else {
+          max(dom_cv, na.rm = TRUE)
+        }
       }
       if (list_n) {
         names(out)[1L] <- "total_n"
@@ -1796,9 +1902,9 @@ predict.svyplan_prec <- function(object, newdata, ...) {
           seq_len(nrow(p$psu)),
           factor(as.character(p$psu$stratum), levels = stratum)
         )
-        certain <- object$psu$certainty
+        certain <- object$psu$.certainty
         per_psu <- lapply(idx_of, function(i) {
-          object$psu[["take_2"]][i][certain[i]]
+          object$psu$.take_2[i][certain[i]]
         })
         n_psu_draw <- p$certainty$n_psu_draw
         take_ov <- if (isTRUE(p$free_take)) p[["take_2_int"]] else NULL
@@ -1832,13 +1938,19 @@ predict.svyplan_prec <- function(object, newdata, ...) {
           )
         }
       } else {
-        held <- p$psu
-        if (!is.null(object$psu)) {
-          held$certainty <- object$psu$certainty
+        ## The assessed design is held: its certainty set and sources.
+        held <- if (!is.null(object$psu)) {
+          list(
+            certain = object$psu$.certainty,
+            source = object$psu$.certainty_source,
+            exact = TRUE
+          )
         }
         res <- .prec_alloc_psu(
           frame = frame_i,
-          psu = held,
+          psu = p$psu,
+          .held = held,
+          .allow_fractional_stages = any(p$n != round(p$n)),
           n = p$n,
           measures = measures_i,
           targets = p$targets,
@@ -1984,6 +2096,8 @@ predict.svyplan_prec <- function(object, newdata, ...) {
     )
   }
 
+  newdata <- .check_table_columns(newdata, "newdata")
+
   unset <- vapply(
     newdata,
     function(x) is.logical(x) && all(is.na(x)),
@@ -2011,7 +2125,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
     ]
     bad <- setdiff(non_numeric, char_ok)
     if (length(bad) == 0L) {
-      return(invisible(TRUE))
+      return(invisible(newdata))
     }
     stop(
       sprintf(
@@ -2022,7 +2136,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
     )
   }
 
-  invisible(TRUE)
+  invisible(newdata)
 }
 
 #' @keywords internal
@@ -2047,12 +2161,105 @@ predict.svyplan_prec <- function(object, newdata, ...) {
   base
 }
 
+#' Precision targets of a scenario grid, one per row
+#'
+#' With any of `moe`, `cv` and `rmoe` in `newdata`, every row must give
+#' exactly one of them, and the fitted target (with the modes in `clear`) is
+#' removed from `base`. Returns the new `base` and the target columns whose
+#' `NA` cells mean "not given".
 #' @keywords internal
 #' @noRd
-.predict_grid <- function(newdata, base, eval_fn) {
+.resolve_targets <- function(newdata, base, clear = character(0)) {
+  targets <- c("moe", "cv", "rmoe")
+  present <- intersect(targets, names(newdata))
+  if (length(present) == 0L) {
+    return(list(base = base, absent = character(0)))
+  }
+  given <- integer(nrow(newdata))
+  for (nm in present) {
+    given <- given + !is.na(newdata[[nm]])
+  }
+  if (any(given != 1L)) {
+    bad <- paste(
+      c(
+        .fmt_rows_having(which(given == 0L), "none"),
+        .fmt_rows_having(which(given > 1L), "more than one")
+      ),
+      collapse = ", "
+    )
+    substr(bad, 1L, 1L) <- toupper(substr(bad, 1L, 1L))
+    stop(
+      sprintf(
+        "each row of newdata must have exactly one of 'moe', 'cv' or 'rmoe' that is not NA. %s",
+        bad
+      ),
+      call. = FALSE
+    )
+  }
+  ## Kept as NULL elements so that `p$cv` cannot match `cv_num` partially.
+  base[c(targets, clear)] <- list(NULL)
+  list(base = base, absent = present)
+}
+
+#' "Rows 2 and 5 have none", five positions at most
+#' @keywords internal
+#' @noRd
+.fmt_rows_having <- function(rows, what) {
+  if (length(rows) == 0L) {
+    return(character(0))
+  }
+  if (length(rows) == 1L) {
+    return(sprintf("row %d has %s", rows, what))
+  }
+  shown <- rows[seq_len(min(5L, length(rows)))]
+  listed <- if (length(rows) > 5L) {
+    sprintf("%s and %d more", paste(shown, collapse = ", "), length(rows) - 5L)
+  } else {
+    paste(
+      paste(shown[-length(shown)], collapse = ", "),
+      "and",
+      shown[length(shown)]
+    )
+  }
+  sprintf("rows %s have %s", listed, what)
+}
+
+#' Missing values of a scenario grid, an error before any refit
+#'
+#' `na_ok` lists the columns whose `NA` has a meaning. A list column is
+#' left to the validator of its vectors.
+#' @keywords internal
+#' @noRd
+.check_grid_missing <- function(newdata, na_ok = character(0)) {
+  for (nm in setdiff(names(newdata), na_ok)) {
+    x <- newdata[[nm]]
+    rows <- if (is.list(x)) integer(0) else which(is.na(x))
+    if (length(rows) > 0L) {
+      bad <- .fmt_rows_having(rows, "NA")
+      substr(bad, 1L, 1L) <- toupper(substr(bad, 1L, 1L))
+      stop(
+        sprintf("each row of newdata must give '%s'. %s", nm, bad),
+        call. = FALSE
+      )
+    }
+  }
+  invisible(TRUE)
+}
+
+#' @keywords internal
+#' @noRd
+.predict_grid <- function(
+  newdata,
+  base,
+  eval_fn,
+  absent_if_na = character(0),
+  na_ok = character(0)
+) {
   nrows <- nrow(newdata)
   nd_names <- names(newdata)
   results <- vector("list", nrows)
+  nullable <- c("df", "min_cases", absent_if_na)
+  .check_grid_missing(newdata, c(nullable, na_ok))
 
   for (i in seq_len(nrows)) {
     params <- base
@@ -2067,7 +2274,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
       if (is.logical(val) && length(val) == 1L && is.na(val)) {
         val <- NA_real_
       }
-      if (nm %in% c("df", "min_cases") && length(val) == 1L && is.na(val)) {
+      if (nm %in% nullable && length(val) == 1L && is.na(val)) {
         params[nm] <- list(NULL)
       } else {
         params[[nm]] <- val
@@ -2093,28 +2300,56 @@ predict.svyplan_prec <- function(object, newdata, ...) {
 
   template <- results[[which(ok)[1L]]]
   ## Indexing by NA keeps each column's type, logical and integer included.
-  na_row <- template[NA_integer_, , drop = FALSE]
+  na_row <- template[rep(NA_integer_, nrow(template)), , drop = FALSE]
+  if (".solution" %in% names(template)) {
+    na_row$.solution <- template$.solution
+  }
+  results[!ok] <- list(na_row)
 
-  result_df <- do.call(
-    rbind,
-    lapply(results, function(r) {
-      if (is.null(r)) na_row else r
-    })
-  )
+  result_df <- do.call(rbind, results)
   rownames(result_df) <- NULL
 
-  dup_cols <- intersect(names(result_df), nd_names)
-  achieved <- intersect(dup_cols, c("cv", "moe", "rmoe", "power"))
-  result_df <- result_df[,
-    !names(result_df) %in% setdiff(dup_cols, achieved),
-    drop = FALSE
-  ]
-  hit <- names(result_df) %in% achieved
+  targets <- c("cv", "moe", "rmoe", "power")
+  ## A result that repeats a grid column goes, unless an NA there was solved.
+  ## Solution rows keep it, since the integer value can differ from the input.
+  given <- nd_names[!vapply(newdata, anyNA, logical(1))]
+  if (!".solution" %in% names(result_df)) {
+    base_nm <- sub("^[.]", "", names(result_df))
+    result_df <- result_df[,
+      !(base_nm %in% given & !base_nm %in% targets),
+      drop = FALSE
+    ]
+  }
+  hit <- names(result_df) %in% intersect(targets, nd_names)
   names(result_df)[hit] <- paste0(".", names(result_df)[hit], "_achieved")
 
-  out <- cbind(newdata, result_df)
+  each <- vapply(results, nrow, integer(1))
+  out <- cbind(newdata[rep(seq_len(nrows), each), , drop = FALSE], result_df)
   rownames(out) <- NULL
   out
+}
+
+#' The rows of a size prediction, one per requested solution
+#' @keywords internal
+#' @noRd
+.predict_size_row <- function(res, solution) {
+  .solution_rows(res, solution, function(v) {
+    data.frame(.n = v$n, .se = v$se, .moe = v$moe, .cv = v$cv, .rmoe = v$rmoe)
+  })
+}
+
+#' The rows of a power prediction, one per solution when `n` is solved
+#' @keywords internal
+#' @noRd
+.predict_power_row <- function(res, solution) {
+  row <- function(v) {
+    data.frame(.n = v$n, .power = v$power, .effect = v$effect)
+  }
+  if (identical(res$solved, "n")) {
+    .solution_rows(res, solution, row)
+  } else {
+    row(res)
+  }
 }
 
 #' Scale target columns (`cv`, `moe`, `rmoe`) by a positive multiplier
@@ -2254,7 +2489,12 @@ predict.svyplan_prec <- function(object, newdata, ...) {
 #' Scenario grid for multi-indicator cluster results (`n_cluster(indicators, ...)`)
 #' @keywords internal
 #' @noRd
-.predict_cluster_multi <- function(object, newdata, control = NULL) {
+.predict_cluster_multi <- function(
+  object,
+  newdata,
+  control = NULL,
+  solution = "integer"
+) {
   p <- object$params
   ind_base <- p[["indicators_input"]] %||% object$indicators
   allowed <- c(
@@ -2267,7 +2507,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
     "eligible_per_unit",
     "fixed_cost"
   )
-  .validate_newdata(newdata, allowed)
+  newdata <- .validate_newdata(newdata, allowed)
   varied <- names(newdata)
   dom_cols <- .predict_domain_cols(object)
   if ("icc_mult" %in% varied) {
@@ -2333,30 +2573,18 @@ predict.svyplan_prec <- function(object, newdata, ...) {
       svyplan_error_search_limit = function(e) NULL
     )
     if (is.null(res)) {
-      return(.predict_cluster_unknown(
-        names(object$n),
-        c("total_n", "cost"),
-        text = "binding"
-      ))
+      return(.predict_cluster_unknown(names(object$n), "binding", solution))
     }
-    out <- if (!is.null(res$n) && !is.null(names(res$n))) {
-      as.list(res$n)
-    } else {
-      list()
-    }
-    out$total_n <- res$total_n
-    out$cost <- res$cost
-    out$binding <- paste(res$binding, collapse = ", ")
-    out$.status <- res$operational$search$status %||% NA_character_
-    out$.nodes <- res$operational$search$nodes %||% NA_real_
-    as.data.frame(out, stringsAsFactors = FALSE)
+    .solution_rows(res, solution, function(v) {
+      .predict_cluster_row(v, "binding")
+    })
   })
 }
 
 #' Grid exploration for joint constrained allocations
 #' @keywords internal
 #' @noRd
-.predict_bethel <- function(object, newdata) {
+.predict_bethel <- function(object, newdata, solution = "integer") {
   p <- object$params
   budget_mode <- identical(p$mode, "budget_objective")
   stages <- p$stages %||% 1L
@@ -2397,11 +2625,12 @@ predict.svyplan_prec <- function(object, newdata, ...) {
   if (is.logical(sel) && all(is.na(sel))) {
     newdata$target_constraint <- as.character(sel)
   }
-  .validate_newdata(
+  newdata <- .validate_newdata(
     newdata,
     allowed,
     allowed_character = if (!is.null(targets)) "target_constraint"
   )
+  .check_grid_missing(newdata, c("df", "n_psu_per_zone", "target_constraint"))
   if (
     free_take &&
       "take_2" %in% names(newdata) &&
@@ -2677,62 +2906,145 @@ predict.svyplan_prec <- function(object, newdata, ...) {
       ),
       error = function(e) e
     )
-    if (inherits(fit, "error")) {
-      status <- .plan_error_status(fit)
-      values <- .bethel_predict_row(NULL, cols, status)
+    failed <- inherits(fit, "error")
+    status <- if (failed) .plan_error_status(fit) else NA_character_
+    fits <- list(integer = if (!failed) fit, continuous = if (!failed) fit)
+    statuses <- c(integer = status, continuous = status)
+    ## A failed whole-unit stage leaves the continuous solution to establish.
+    if (
+      failed &&
+        inherits(
+          fit,
+          c("svyplan_error_integer_infeasible", "svyplan_error_search_limit")
+        )
+    ) {
+      statuses[["continuous"]] <- "unknown"
+      if (!certainty && !use_ft) {
+        fits$continuous <- tryCatch(
+          .alloc_store_solutions(.n_alloc_bethel(
+            frame = frame,
+            measures = measures,
+            targets = targets_i,
+            unit_cost = unit_cost_i,
+            alpha = alpha_i,
+            deff = deff_i,
+            resp_rate = resp_i,
+            eligible_per_unit = epu_i,
+            eligibility_rate = elig_r_i,
+            min_n_stratum = .resolve_min_n_stratum(p$min_n_stratum, frame),
+            max_n_stratum = .resolve_max_n_stratum(p[["max_n_stratum"]], frame),
+            objective = p$objective,
+            budget = budget,
+            df = df_i,
+            fpc = p$fpc %||% "unit",
+            .finite_prop_var = TRUE,
+            objective_rule = p$objective_rule %||% "sum",
+            min_n_domain = p$min_n_domain,
+            .whole = FALSE
+          )),
+          error = function(e) NULL
+        )
+      }
+    }
+    by_solution <- lapply(c("integer", "continuous"), function(s) {
+      row_fit <- fits[[s]]
+      values <- .bethel_predict_row(row_fit, cols, statuses[[s]], s)
       if (!is.na(one)) {
         values$.target_base <- targets[[metric]][k]
         values$.target <- targets_i[[metric]][k]
+        if (!is.null(row_fit)) {
+          tab <- .solution_view(row_fit, s)$constraints
+          values$.achieved <- tab$.achieved[match(one, tab$constraint)]
+        }
       }
-      return(list(
-        values = values,
-        status = status,
-        message = conditionMessage(fit)
-      ))
-    }
-    values <- .bethel_predict_row(fit, cols)
-    if (!is.na(one)) {
-      achieved <- function(tab) tab$.achieved[match(one, tab$constraint)]
-      values$.target_base <- targets[[metric]][k]
-      values$.target <- targets_i[[metric]][k]
-      values$.achieved <- achieved(fit$constraints)
-      values$.achieved_int <- achieved(fit$operational$constraints)
-    }
-    list(values = values)
+      values
+    })
+    list(
+      values = by_solution,
+      status = statuses,
+      message = if (failed) conditionMessage(fit)
+    )
   })
-  values <- do.call(rbind, lapply(rows, `[[`, "values"))
+  values <- lapply(1:2, function(j) {
+    do.call(rbind, lapply(rows, function(r) r$values[[j]]))
+  })
+  names(values) <- c("integer", "continuous")
   if (certainty && budget_mode) {
-    values <- .predict_budget_monotone(newdata, values)
+    values$integer <- .predict_budget_monotone(newdata, values$integer)
   }
   for (i in seq_along(rows)) {
-    if (is.null(rows[[i]]$message) || isTRUE(values$.feasible[i])) {
+    missed <- solution[
+      !vapply(solution, function(s) isTRUE(values[[s]]$.feasible[i]), TRUE)
+    ]
+    if (is.null(rows[[i]]$message) || length(missed) == 0L) {
       next
     }
     label <- .predict_row_label(newdata[i, , drop = FALSE])
+    missed <- intersect(c("integer", "continuous"), missed)
+    unknown <- vapply(
+      missed,
+      function(s) identical(rows[[i]]$status[[s]], "unknown"),
+      TRUE
+    )
+    where <- if (length(missed) < length(solution)) {
+      sprintf(" in the %s solution", missed)
+    } else {
+      rep("", length(missed))
+    }
+    verdict <- if (length(unique(unknown)) > 1L) {
+      sprintf(
+        "%s is infeasible in the %s solution, and its feasibility in the %s solution is unknown",
+        label,
+        missed[!unknown],
+        missed[unknown]
+      )
+    } else if (unknown[1L]) {
+      sprintf("feasibility of %s is unknown%s", label, where[1L])
+    } else {
+      sprintf("%s is infeasible%s", label, where[1L])
+    }
     warning(
-      if (identical(rows[[i]]$status, "unknown")) {
-        sprintf("feasibility of %s is unknown: %s", label, rows[[i]]$message)
-      } else {
-        sprintf("%s is infeasible: %s", label, rows[[i]]$message)
-      },
+      sprintf("%s: %s", verdict, rows[[i]]$message),
       call. = FALSE
     )
   }
-  out <- cbind(newdata, values)
+  .stack_solutions(newdata, values[solution])
+}
+
+#' Grid rows followed by their results, one row per scenario and solution
+#'
+#' `values` is a named list of result tables, one per solution, with one row
+#' per grid row each.
+#' @keywords internal
+#' @noRd
+.stack_solutions <- function(newdata, values) {
+  k <- length(values)
+  rows <- rep(seq_len(nrow(newdata)), each = k)
+  stacked <- do.call(rbind, values)[
+    as.vector(t(matrix(seq_len(nrow(newdata) * k), ncol = k))),
+    ,
+    drop = FALSE
+  ]
+  out <- cbind(
+    newdata[rows, , drop = FALSE],
+    data.frame(
+      .solution = rep(names(values), times = nrow(newdata)),
+      stringsAsFactors = FALSE
+    ),
+    stacked
+  )
   rownames(out) <- NULL
   out
 }
 
 #' Whether a failed grid row is proved infeasible or left unknown
 #'
-#' A node limit reached with no plan, an internal error and a solver that
-#' fails its certificate prove nothing about the design point.
+#' Only an error classed as a proof of infeasibility gives `"infeasible"`.
+#' A node limit, an invalid input or a failed certificate gives `"unknown"`.
 #' @keywords internal
 #' @noRd
 .plan_error_status <- function(e) {
-  unknown <- inherits(e, "svyplan_error_search_limit") ||
-    grepl("^internal error|failed certification", conditionMessage(e))
-  if (unknown) "unknown" else "infeasible"
+  if (inherits(e, "svyplan_error_alloc_infeasible")) "infeasible" else "unknown"
 }
 
 #' A register budget grid whose objective never worsens with the budget
@@ -2760,16 +3072,15 @@ predict.svyplan_prec <- function(object, newdata, ...) {
   }
   field <- intersect(
     c(
-      "n_psu_certain",
-      "n_psu_draw",
-      "n_zone",
-      "objective_value",
-      "cv",
-      "n_1_int",
-      "n_int",
-      "cost_int",
-      "objective_value_int",
-      ".achieved_int",
+      ".n_psu_certain",
+      ".n_psu_draw",
+      ".n_zone",
+      ".n_1",
+      ".n",
+      ".cost",
+      ".objective_value",
+      ".cv",
+      ".achieved",
       ".status",
       ".feasible"
     ),
@@ -2784,7 +3095,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
         !is.na(best) &&
           values$.status[r] %in% c("gap", "limit", "unknown") &&
           (!planned(r) ||
-            values$objective_value[best] < values$objective_value[r])
+            values$.objective_value[best] < values$.objective_value[r])
       ) {
         values[r, field] <- values[best, field]
         values$.status[r] <- "limit"
@@ -2792,7 +3103,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
       if (
         planned(r) &&
           (is.na(best) ||
-            values$objective_value[r] < values$objective_value[best])
+            values$.objective_value[r] < values$.objective_value[best])
       ) {
         best <- r
       }
@@ -2811,34 +3122,13 @@ predict.svyplan_prec <- function(object, newdata, ...) {
   zoned = FALSE,
   named = FALSE
 ) {
-  lead <- if (named) c(".target_base", ".target", ".achieved", ".achieved_int")
-  if (certainty) {
-    return(c(
-      lead,
-      "n_psu_certain",
-      "n_psu_draw",
-      if (zoned) "n_zone",
-      "n",
-      "cost",
-      if (budget_mode) c("objective_value", "cv"),
-      "n_1_int",
-      "n_int",
-      "cost_int",
-      if (budget_mode) ".binding",
-      ".status",
-      ".feasible"
-    ))
-  }
   c(
-    lead,
-    if (stages > 1L) "n_1",
-    "n",
-    "cost",
-    if (budget_mode) c("objective_value", "cv"),
-    if (stages > 1L) "n_1_int",
-    "n_int",
-    "cost_int",
-    if (budget_mode) c("objective_value_int", ".binding"),
+    if (named) c(".target_base", ".target", ".achieved"),
+    if (certainty) c(".n_psu_certain", ".n_psu_draw", if (zoned) ".n_zone"),
+    if (certainty || stages > 1L) ".n_1",
+    ".n",
+    ".cost",
+    if (budget_mode) c(".objective_value", ".cv", ".binding"),
     ".status",
     ".feasible"
   )
@@ -2857,7 +3147,12 @@ predict.svyplan_prec <- function(object, newdata, ...) {
 #' One grid row, or its all-NA counterpart when the solve failed
 #' @keywords internal
 #' @noRd
-.bethel_predict_row <- function(fit, cols, status = "infeasible") {
+.bethel_predict_row <- function(
+  fit,
+  cols,
+  status = "infeasible",
+  solution = "integer"
+) {
   if (is.null(fit)) {
     values <- as.list(rep(NA_real_, length(cols)))
     names(values) <- cols
@@ -2870,30 +3165,31 @@ predict.svyplan_prec <- function(object, newdata, ...) {
     values$.feasible <- if (identical(status, "unknown")) NA else FALSE
     return(as.data.frame(values, stringsAsFactors = FALSE))
   }
-  # A register fit plans its field design, so its objective is that one's.
-  objective <- if (is.null(fit$params$psu)) {
-    fit$objective_value
-  } else {
-    fit$operational$objective_value
-  }
+  v <- .solution_view(fit, solution)
+  d <- v$detail
+  whole <- identical(solution, "integer")
+  total <- function(col) sum(d[[col]] %||% NA_real_)
   value_of <- function(name) {
     switch(
       name,
-      n_1 = sum(fit$detail$n_1),
-      n_psu_certain = sum(fit$detail$n_psu_certain),
-      n_psu_draw = sum(fit$detail$n_psu_draw),
-      n_zone = sum(fit$detail$n_zone %||% 0),
-      n = fit$n,
-      cost = fit$params$achieved$cost,
-      objective_value = objective,
-      cv = sqrt(objective),
-      n_1_int = sum(fit$detail$n_1_int),
-      n_int = as.numeric(fit$operational$n),
-      cost_int = fit$operational$cost,
-      objective_value_int = fit$operational$objective_value,
-      .binding = isTRUE(fit$optimization$budget_binding),
-      .status = fit$operational$status,
-      .feasible = isTRUE(fit$operational$all_pass),
+      .n_1 = total(".n_1"),
+      .n_psu_certain = total(".n_psu_certain"),
+      .n_psu_draw = total(".n_psu_draw"),
+      .n_zone = if (whole && !is.null(d[[".n_zone"]])) {
+        sum(d[[".n_zone"]], na.rm = TRUE)
+      } else {
+        NA_real_
+      },
+      .n = as.numeric(v$n),
+      .cost = v$cost,
+      .objective_value = v$objective_value,
+      .cv = sqrt(v$objective_value),
+      .binding = if (whole) NA else isTRUE(fit$optimization$budget_binding),
+      .status = v$status,
+      .feasible = isTRUE(
+        v[["all_pass"]] %||%
+          (all(v$constraints$.pass) && all(v$domain_floors$.pass))
+      ),
       NA_real_
     )
   }

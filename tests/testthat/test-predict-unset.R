@@ -2,16 +2,25 @@
 
 test_that("NA in df or min_cases reads as not set on every route", {
   f <- n_prop(p = 0.3, moe = 0.05)
-  g <- predict(f, data.frame(df = c(NA, 20)))
-  expect_equal(g$n, c(f$n, n_prop(p = 0.3, moe = 0.05, df = 20)$n))
-  g <- predict(f, data.frame(min_cases = c(NA, 200)))
-  expect_equal(g$n[1], f$n)
+  g <- predict(f, data.frame(df = c(NA, 20)), solution = "continuous")
+  expect_equal(g$.n, c(f$n, n_prop(p = 0.3, moe = 0.05, df = 20)$n))
+  g <- predict(f, data.frame(min_cases = c(NA, 200)), solution = "continuous")
+  expect_equal(g$.n[1], f$n)
   m <- n_mean(var = 100, mu = 50, cv = 0.05)
-  expect_equal(predict(m, data.frame(df = NA))$n, m$n)
-  expect_equal(predict(prec_prop(f), data.frame(df = NA))$se, prec_prop(f)$se)
+  expect_equal(
+    predict(m, data.frame(df = NA), solution = "continuous")$.n,
+    m$n
+  )
+  expect_equal(
+    predict(prec_prop(f, solution = "continuous"), data.frame(df = NA))$.se,
+    prec_prop(f, solution = "continuous")$se
+  )
   mm <- n_multi(data.frame(name = "a", p = 0.3, moe = 0.05))
   want <- n_multi(data.frame(name = "a", p = 0.3, moe = 0.05, df = 20))$n
-  expect_equal(predict(mm, data.frame(df = c(NA, 20)))$n, c(mm$n, want))
+  expect_equal(
+    predict(mm, data.frame(df = c(NA, 20)), solution = "continuous")$.n,
+    c(mm$n, want)
+  )
 })
 
 test_that("a domain-searched allocation keeps its control in predict()", {

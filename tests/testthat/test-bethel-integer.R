@@ -53,14 +53,14 @@ test_that("a joint allocation is the cheapest whole allocation", {
     plans <- every_plan(.joint_problem(fit))
     label <- paste("seed", seed)
     expect_equal(
-      fit$operational$cost,
+      fit$integer$cost,
       min(plans$cost[plans$ok]),
       tolerance = 1e-9,
       label = label
     )
-    expect_identical(fit$operational$status, "optimal", label = label)
+    expect_identical(fit$integer$status, "optimal", label = label)
     expect_identical(fit$optimization$search$family, "whole units")
-    expect_true(all(fit$operational$constraints$.pass), label = label)
+    expect_true(all(fit$integer$constraints$.pass), label = label)
   }
 })
 
@@ -70,7 +70,7 @@ test_that("a joint budget buys the best whole allocation", {
     z <- joint_frame(seed)
     base <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
     for (hard in c(FALSE, TRUE)) {
-      budget <- (if (hard) 1.2 else 0.8) * base$operational$cost
+      budget <- (if (hard) 1.2 else 0.8) * base$integer$cost
       fit <- n_alloc_joint(
         z$frame,
         measures = z$measures,
@@ -81,21 +81,21 @@ test_that("a joint budget buys the best whole allocation", {
       plans <- every_plan(.joint_problem(fit), budget)
       label <- paste("seed", seed, "hard", hard)
       expect_equal(
-        fit$operational$objective_value,
+        fit$integer$objective_value,
         min(plans$objective[plans$ok]),
         tolerance = 1e-9,
         label = label
       )
-      expect_identical(fit$operational$status, "optimal", label = label)
+      expect_identical(fit$integer$status, "optimal", label = label)
       expect_equal(
         fit$optimization$search$bound,
-        fit$operational$objective_value,
+        fit$integer$objective_value,
         tolerance = 1e-9
       )
-      expect_lte(fit$operational$cost, budget * (1 + 1e-9))
+      expect_lte(fit$integer$cost, budget * (1 + 1e-9))
       expect_equal(
-        fit$operational$budget_residual,
-        budget - fit$operational$cost
+        fit$integer$budget_residual,
+        budget - fit$integer$cost
       )
     }
   }
@@ -126,13 +126,13 @@ test_that("a two-stage joint allocation is the cheapest in whole PSUs", {
     )
     plans <- every_plan(.joint_problem(fit))
     expect_equal(
-      fit$operational$cost,
+      fit$integer$cost,
       min(plans$cost[plans$ok]),
       tolerance = 1e-9,
       label = paste("seed", seed)
     )
-    expect_identical(fit$detail$n_1_int, round(fit$detail$n_1_int))
-    expect_identical(fit$operational$status, "optimal")
+    expect_identical(fit$integer$detail$.n_1, round(fit$integer$detail$.n_1))
+    expect_identical(fit$integer$status, "optimal")
   }
 })
 
@@ -148,11 +148,11 @@ test_that("a search stopped at its node limit reports a valid bound", {
     every_plan(.joint_problem(fit))$ok
   ])
   sr <- fit$optimization$search
-  expect_identical(fit$operational$status, "limit")
+  expect_identical(fit$integer$status, "limit")
   expect_identical(sr$max_nodes, 1)
-  expect_gte(fit$operational$cost, best - 1e-9)
+  expect_gte(fit$integer$cost, best - 1e-9)
   expect_lte(sr$bound, best + 1e-9)
-  expect_true(all(fit$operational$constraints$.pass))
+  expect_true(all(fit$integer$constraints$.pass))
   out <- utils::capture.output(print(fit))
   expect_true(any(grepl("^  search +stopped at the node limit, gap ", out)))
   expect_true(any(grepl(
@@ -176,7 +176,7 @@ test_that("an unaffordable joint budget names the cheapest whole cost", {
   base <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
   # Between the continuous optimum's cost and the whole design's, the
   # budget funds the targets in the continuous model only.
-  expect_lt(base$params$achieved$cost, base$operational$cost)
+  expect_lt(base$params$achieved$cost, base$integer$cost)
   err <- tryCatch(
     n_alloc_joint(
       z$frame,
@@ -189,7 +189,7 @@ test_that("an unaffordable joint budget names the cheapest whole cost", {
   )
   expect_match(
     err,
-    sprintf("costs %.6g against a budget", base$operational$cost),
+    sprintf("costs %.6g against a budget", base$integer$cost),
     fixed = TRUE
   )
   expect_match(err, "Raise 'budget' to at least", fixed = TRUE)
@@ -211,8 +211,8 @@ test_that("a target within tolerance below the census floor is met there", {
       targets = data.frame(name = "x", cv = floor_cv * (1 - k)),
       resp_rate = 0.8
     )
-    expect_identical(as.integer(fit$detail$n_int), c(40L, 60L), label = k)
-    expect_identical(fit$operational$status, "optimal")
+    expect_identical(as.integer(fit$integer$detail$.n), c(40L, 60L), label = k)
+    expect_identical(fit$integer$status, "optimal")
   }
   # Past it the gate refuses, rather than the whole-unit step failing on a
   # target the continuous solve admitted on its own scale.
@@ -249,7 +249,8 @@ test_that("a budget at the floor solves cleanly when a target parallels the obje
     measures = ms,
     targets = tg,
     eligible_per_unit = 0.1
-  )$operational$cost
+  )$integer$cost
+  expect_length(floor_cost, 1L)
   for (b in c(floor_cost, floor_cost + 1)) {
     fit <- expect_no_warning(
       n_alloc_joint(
@@ -261,8 +262,8 @@ test_that("a budget at the floor solves cleanly when a target parallels the obje
         eligible_per_unit = 0.1
       )
     )
-    expect_identical(as.integer(fit$detail$n_int), as.integer(b))
-    expect_true(fit$operational$all_pass)
+    expect_identical(as.integer(fit$integer$detail$.n), as.integer(b))
+    expect_true(fit$integer$all_pass)
     opt <- fit$optimization
     expect_equal(opt$constraint_scale[1], .joint_problem(fit)$bound[1])
     expect_length(opt$constraint_residual, 2L)
@@ -290,7 +291,7 @@ test_that("a whole joint design at large counts passes its own assessment", {
       targets = data.frame(name = "y", cv = 0.05),
       eligibility_rate = e
     )
-    expect_true(all(fit$operational$constraints$.pass))
-    expect_lte(max(fit$operational$constraints$.residual), 1e-6)
+    expect_true(all(fit$integer$constraints$.pass))
+    expect_lte(max(fit$integer$constraints$.residual), 1e-6)
   }
 })

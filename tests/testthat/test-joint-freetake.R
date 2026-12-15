@@ -33,7 +33,7 @@ test_that("a small relative variance changes the scale of the budget objective o
       reference$objective_value,
       tolerance = 1e-8
     )
-    expect_lte(fit$objective_value / fit$operational$objective_value, 1 + 1e-8)
+    expect_lte(fit$objective_value / fit$integer$objective_value, 1 + 1e-8)
     expect_identical(fit$optimization$classification, "optimal")
   }
 })
@@ -77,8 +77,8 @@ test_that("a nonbinding budget buys only the required take outside the objective
     budget = 300,
     fpc = "none"
   ))
-  expect_equal(fit$detail$n_1, c(10, 1))
-  expect_equal(fit$detail$take_2, c(10, 1))
+  expect_equal(fit$detail$.n_1, c(10, 1))
+  expect_equal(fit$detail$.take_2, c(10, 1))
   expect_identical(fit$optimization$classification, "optimal")
   expect_false(fit$optimization$budget_binding)
 })
@@ -103,11 +103,11 @@ test_that("free-take 2-stage n_alloc_joint matches n_cluster on 1-stratum 1-indi
     cv = 0.03,
     unit_relvar = (20 / 100)^2
   )
-  expect_equal(j_none$detail$n_1, unname(c_none$n[1]), tolerance = 1e-5)
-  expect_equal(j_none$detail$take_2, unname(c_none$n[2]), tolerance = 1e-5)
+  expect_equal(j_none$detail$.n_1, unname(c_none$n[1]), tolerance = 1e-5)
+  expect_equal(j_none$detail$.take_2, unname(c_none$n[2]), tolerance = 1e-5)
   expect_equal(j_none$params$achieved$cost, c_none$cost, tolerance = 1e-5)
-  expect_equal(j_none$operational$status, "optimal")
-  expect_true(j_none$operational$all_pass)
+  expect_equal(j_none$integer$status, "optimal")
+  expect_true(j_none$integer$all_pass)
 
   # fpc = "stage"
   j_stage <- n_alloc_joint(f, m, targets = t, fpc = "stage")
@@ -119,10 +119,10 @@ test_that("free-take 2-stage n_alloc_joint matches n_cluster on 1-stratum 1-indi
     N = c(500, 50000),
     fpc = "stage"
   )
-  expect_equal(j_stage$detail$n_1, unname(c_stage$n[1]), tolerance = 1e-5)
-  expect_equal(j_stage$detail$take_2, unname(c_stage$n[2]), tolerance = 1e-5)
+  expect_equal(j_stage$detail$.n_1, unname(c_stage$n[1]), tolerance = 1e-5)
+  expect_equal(j_stage$detail$.take_2, unname(c_stage$n[2]), tolerance = 1e-5)
   expect_equal(j_stage$params$achieved$cost, c_stage$cost, tolerance = 1e-5)
-  expect_equal(j_stage$operational$status, "optimal")
+  expect_equal(j_stage$integer$status, "optimal")
 })
 
 test_that("free-take 2-stage integer optimum matches brute-force enumeration across FPC modes", {
@@ -162,10 +162,10 @@ test_that("free-take 2-stage integer optimum matches brute-force enumeration acr
         )
         if (
           !is.null(res) &&
-            res$operational$all_pass &&
-            res$operational$cost < best_cost
+            res$integer$all_pass &&
+            res$integer$cost < best_cost
         ) {
-          best_cost <- res$operational$cost
+          best_cost <- res$integer$cost
           best_pair <- c(mU, mR)
         }
       }
@@ -184,15 +184,20 @@ test_that("free-take 2-stage integer optimum matches brute-force enumeration acr
       fpc = fpc_mode
     )
     bf <- brute_min_cost(fpc_mode, seq(4, 20, by = 2), seq(4, 20, by = 2))
-    expect_equal(fit$operational$status, "optimal")
-    expect_true(fit$operational$all_pass)
-    expect_equal(fit$operational$cost, bf$cost, tolerance = 1e-8)
-    expect_lte(fit$params$achieved$cost, fit$operational$cost + 1e-6)
-    expect_true(all((fit$detail$take_2_int - 4) %% 2 == 0))
+    expect_equal(fit$integer$status, "optimal")
+    expect_true(fit$integer$all_pass)
+    expect_equal(fit$integer$cost, bf$cost, tolerance = 1e-8)
+    expect_lte(fit$params$achieved$cost, fit$integer$cost + 1e-6)
+    expect_true(all((fit$integer$detail$.take_2 - 4) %% 2 == 0))
 
     # Round-trip prec_alloc_joint for both continuous and integer
-    pc <- prec_alloc_joint(fit)
-    pi <- prec_alloc_joint(fit, n = fit$detail$n_int)
+    pc <- prec_alloc_joint(fit, solution = "continuous")
+    pi <- prec_alloc_joint(fit, n = fit$integer$detail$.n)
+    expect_equal(
+      prec_alloc_joint(fit)$detail$.achieved,
+      pi$detail$.achieved,
+      tolerance = 1e-10
+    )
     expect_equal(
       pc$detail$.achieved,
       fit$constraints$.achieved,
@@ -200,7 +205,7 @@ test_that("free-take 2-stage integer optimum matches brute-force enumeration acr
     )
     expect_equal(
       pi$detail$.achieved,
-      fit$operational$constraints$.achieved,
+      fit$integer$constraints$.achieved,
       tolerance = 1e-10
     )
   }
@@ -232,15 +237,15 @@ test_that("free-take 2-stage handles small ICC under fpc = 'stage' (negative A_h
     take_2_max = 40,
     fpc = "stage"
   )
-  expect_equal(fit$operational$status, "optimal")
-  expect_true(fit$operational$all_pass)
+  expect_equal(fit$integer$status, "optimal")
+  expect_true(fit$integer$all_pass)
   # Continuous optimum hits take = 40 in both strata; integer optimum can trim
   # take_2 slightly after rounding n_1 up and must beat fixed take_2 = 40.
-  expect_equal(fit$detail$take_2, c(40, 40), tolerance = 1e-5)
+  expect_equal(fit$detail$.take_2, c(40, 40), tolerance = 1e-5)
   f40 <- frame
   f40$take_2 <- c(40, 40)
   fix40 <- n_alloc_joint(f40, measures, targets = targets, fpc = "stage")
-  expect_lte(fit$operational$cost, fix40$operational$cost)
+  expect_lte(fit$integer$cost, fix40$integer$cost)
 })
 
 test_that("free-take 2-stage supports mixed fixed/free strata and frame bound columns", {
@@ -266,11 +271,11 @@ test_that("free-take 2-stage supports mixed fixed/free strata and frame bound co
   targets <- data.frame(name = c("a", "b"), cv = c(0.06, 0.04))
 
   fit <- n_alloc_joint(frame, measures, targets = targets)
-  expect_equal(fit$operational$status, "optimal")
-  expect_equal(fit$detail$take_2[1], 12)
-  expect_equal(fit$detail$take_2_int[1], 12)
-  expect_true(fit$detail$take_2_int[2] %in% seq(6, 24, by = 3))
-  expect_true(fit$operational$all_pass)
+  expect_equal(fit$integer$status, "optimal")
+  expect_equal(fit$detail$.take_2[1], 12)
+  expect_equal(fit$integer$detail$.take_2[1], 12)
+  expect_true(fit$integer$detail$.take_2[2] %in% seq(6, 24, by = 3))
+  expect_true(fit$integer$all_pass)
 })
 
 test_that("free-take 2-stage budget-objective mode matches brute-force enumeration", {
@@ -302,10 +307,10 @@ test_that("free-take 2-stage budget-objective mode matches brute-force enumerati
     take_2_max = 18,
     take_2_step = 3
   )
-  expect_equal(fit$operational$status, "optimal")
-  expect_true(fit$operational$all_pass)
-  expect_lte(fit$operational$cost, budget + 1e-6)
-  expect_lte(fit$objective_value, fit$operational$objective_value + 1e-8)
+  expect_equal(fit$integer$status, "optimal")
+  expect_true(fit$integer$all_pass)
+  expect_lte(fit$integer$cost, budget + 1e-6)
+  expect_lte(fit$objective_value, fit$integer$objective_value + 1e-8)
 
   # Brute-force check over all (take_U, take_R) in {6, 9, 12, 15, 18}
   best_obj <- Inf
@@ -325,15 +330,15 @@ test_that("free-take 2-stage budget-objective mode matches brute-force enumerati
       )
       if (
         !is.null(res) &&
-          res$operational$all_pass &&
-          res$operational$cost <= budget + 1e-6 &&
-          res$operational$objective_value < best_obj
+          res$integer$all_pass &&
+          res$integer$cost <= budget + 1e-6 &&
+          res$integer$objective_value < best_obj
       ) {
-        best_obj <- res$operational$objective_value
+        best_obj <- res$integer$objective_value
       }
     }
   }
-  expect_equal(fit$operational$objective_value, best_obj, tolerance = 1e-10)
+  expect_equal(fit$integer$objective_value, best_obj, tolerance = 1e-10)
 })
 
 test_that("free-take 2-stage with PSU register matches brute-force over fixed-take runs", {
@@ -370,17 +375,18 @@ test_that("free-take 2-stage with PSU register matches brute-force over fixed-ta
     take_2_max = 18,
     take_2_step = 4
   )
-  expect_equal(fit$operational$status, "optimal")
-  expect_true(fit$operational$all_pass)
-  expect_true(all(c("take_2", "take_2_int") %in% names(fit$detail)))
-  expect_true(all(fit$detail$take_2_int %in% c(6, 10, 14, 18)))
+  expect_equal(fit$integer$status, "optimal")
+  expect_true(fit$integer$all_pass)
+  expect_true(".take_2" %in% names(fit$detail))
+  expect_true(".take_2" %in% names(fit$integer$detail))
+  expect_true(all(fit$integer$detail$.take_2 %in% c(6, 10, 14, 18)))
 
-  # Non-certainty PSUs in $psu$take_2 match optimal take_2_int
+  # Non-certainty PSUs in $psu$.take_2 match the integer .take_2
   for (h in seq_len(nrow(frame))) {
     st <- frame$stratum[h]
-    rem <- fit$psu$stratum == st & !fit$psu$certainty
+    rem <- fit$psu$stratum == st & !fit$psu$.certainty
     if (any(rem)) {
-      expect_true(all(fit$psu$take_2[rem] == fit$detail$take_2_int[h]))
+      expect_true(all(fit$psu$.take_2[rem] == fit$integer$detail$.take_2[h]))
     }
   }
 
@@ -398,24 +404,24 @@ test_that("free-take 2-stage with PSU register matches brute-force over fixed-ta
         certainty_cutoff = 0.85,
         n_psu_per_zone = 2
       )
-      if (res$operational$cost < best_cost) {
-        best_cost <- res$operational$cost
+      if (res$integer$cost < best_cost) {
+        best_cost <- res$integer$cost
       }
     }
   }
-  expect_equal(fit$operational$cost, best_cost, tolerance = 1e-8)
+  expect_equal(fit$integer$cost, best_cost, tolerance = 1e-8)
 
   # Round-trip prec_alloc_joint and n_alloc_joint
   pr <- prec_alloc_joint(fit)
   expect_equal(
     pr$detail$.achieved,
-    fit$operational$constraints$.achieved,
+    fit$integer$constraints$.achieved,
     tolerance = 1e-10
   )
-  expect_equal(pr$params$achieved$cost, fit$operational$cost, tolerance = 1e-8)
+  expect_equal(pr$params$achieved$cost, fit$integer$cost, tolerance = 1e-8)
 
   # Budget mode with PSU register free-take
-  budget <- fit$operational$cost * 1.15
+  budget <- fit$integer$cost * 1.15
   fit_b <- n_alloc_joint(
     frame,
     measures,
@@ -427,9 +433,9 @@ test_that("free-take 2-stage with PSU register matches brute-force over fixed-ta
     take_2_max = 18,
     take_2_step = 4
   )
-  expect_equal(fit_b$operational$status, "optimal")
-  expect_true(fit_b$operational$all_pass)
-  expect_lte(fit_b$operational$cost, budget + 1e-6)
+  expect_equal(fit_b$integer$status, "optimal")
+  expect_true(fit_b$integer$all_pass)
+  expect_lte(fit_b$integer$cost, budget + 1e-6)
 
   best_obj <- Inf
   for (mU in c(6, 10, 14, 18)) {
@@ -447,12 +453,12 @@ test_that("free-take 2-stage with PSU register matches brute-force over fixed-ta
         ),
         error = function(e) NULL
       )
-      if (!is.null(res) && res$operational$objective_value < best_obj) {
-        best_obj <- res$operational$objective_value
+      if (!is.null(res) && res$integer$objective_value < best_obj) {
+        best_obj <- res$integer$objective_value
       }
     }
   }
-  expect_equal(fit_b$operational$objective_value, best_obj, tolerance = 1e-10)
+  expect_equal(fit_b$integer$objective_value, best_obj, tolerance = 1e-10)
 })
 
 test_that("free-take 2-stage prints, summarizes, and exports design_df cleanly", {
@@ -633,12 +639,12 @@ test_that("the free-take continuous optimum at a PSU-count bound is found and ce
   )
   opt <- fit$optimization
   expect_lte(fit$params$achieved$cost, oracle * (1 + 1e-6))
-  expect_equal(fit$detail$n_1, 27, tolerance = 1e-6)
-  expect_equal(fit$detail$take_2, 22.89278, tolerance = 1e-5)
+  expect_equal(fit$detail$.n_1, 27, tolerance = 1e-6)
+  expect_equal(fit$detail$.take_2, 22.89278, tolerance = 1e-5)
   expect_identical(opt$classification, "optimal")
   expect_lte(opt$relative_duality_gap, opt$kkt_tolerance)
   expect_lte(opt$dual_value, oracle * (1 + 1e-9))
-  expect_lte(fit$params$achieved$cost, fit$operational$cost)
+  expect_lte(fit$params$achieved$cost, fit$integer$cost)
 })
 
 test_that("the free-take route never certifies a continuous design above the optimum", {
@@ -682,7 +688,7 @@ test_that("the free-take route never certifies a continuous design above the opt
     seen <- c(seen, opt$classification)
     expect_gte(fit$params$achieved$cost, oracle * (1 - 1e-6))
     expect_lte(opt$dual_value, oracle * (1 + 1e-9))
-    expect_lte(fit$params$achieved$cost, fit$operational$cost * (1 + 1e-9))
+    expect_lte(fit$params$achieved$cost, fit$integer$cost * (1 + 1e-9))
     if (identical(opt$classification, "optimal")) {
       expect_lte(fit$params$achieved$cost, oracle * (1 + 1e-6))
       expect_lte(opt$relative_duality_gap, opt$kkt_tolerance)
@@ -723,7 +729,7 @@ test_that("a two-stratum free-take design reaches the continuous optimum", {
   ## 12198.1: a grid over both takes, each a convex fixed-take solve.
   expect_lte(fit$params$achieved$cost, 12198.1 * (1 + 1e-6))
   expect_lte(fit$optimization$dual_value, 12198.1 * (1 + 1e-6))
-  expect_lte(fit$params$achieved$cost, fit$operational$cost)
+  expect_lte(fit$params$achieved$cost, fit$integer$cost)
   expect_true(fit$optimization$classification %in% c("optimal", "feasible"))
 
   rounded <- exact
@@ -732,8 +738,8 @@ test_that("a two-stratum free-take design reaches the continuous optimum", {
   rounded$resp_rate <- c(0.7764508, 0.5294326, 0.5780274, 0.9691423)
   targets$cv <- c(0.05776354, 0.02820769, 0.0652069)
   fit_r <- n_alloc_joint(frame, rounded, targets = targets)
-  expect_equal(fit_r$operational$cost, 12276)
-  expect_lte(fit_r$params$achieved$cost, fit_r$operational$cost)
+  expect_equal(fit_r$integer$cost, 12276)
+  expect_lte(fit_r$params$achieved$cost, fit_r$integer$cost)
 })
 
 test_that("a free-take design whose first dual bound is loose is still certified", {
@@ -937,8 +943,8 @@ test_that("a free-take budget is an error only below the dual bound", {
   fit <- run(high * 1.002)
   expect_identical(fit$optimization$classification, "feasible")
   expect_lte(fit$params$achieved$cost, high * 1.002 * (1 + 1e-6))
-  expect_lte(fit$operational$cost, high * 1.002 * (1 + 1e-6))
-  expect_true(fit$operational$all_pass)
+  expect_lte(fit$integer$cost, high * 1.002 * (1 + 1e-6))
+  expect_true(fit$integer$all_pass)
 
   objective_only <- function(budget) {
     n_alloc_joint(
@@ -1110,7 +1116,12 @@ register_bound_fixture <- function() {
   )
 }
 
-field_cols <- c("n_1", "take_2", "take_2_int", "n_int")
+field_design <- function(fit) {
+  list(
+    continuous = fit$detail[c(".n_1", ".take_2")],
+    integer = fit$integer$detail[c(".take_2", ".n")]
+  )
+}
 
 test_that("take bounds give one fit as arguments or frame columns, and arguments take precedence", {
   fx <- bound_fixture()
@@ -1132,10 +1143,10 @@ test_that("take bounds give one fit as arguments or frame columns, and arguments
     take_2_step = 4
   )
 
-  expect_false(all(open$detail$take_2_int %in% seq(6, 18, by = 4)))
-  expect_true(all(by_arg$detail$take_2_int %in% seq(6, 18, by = 4)))
-  expect_equal(by_col$detail[field_cols], by_arg$detail[field_cols])
-  expect_equal(both$detail[field_cols], by_arg$detail[field_cols])
+  expect_false(all(open$integer$detail$.take_2 %in% seq(6, 18, by = 4)))
+  expect_true(all(by_arg$integer$detail$.take_2 %in% seq(6, 18, by = 4)))
+  expect_equal(field_design(by_col), field_design(by_arg))
+  expect_equal(field_design(both), field_design(by_arg))
   expect_identical(by_arg$params$take_2_step, 4)
 })
 
@@ -1149,9 +1160,12 @@ test_that("a non-default take step survives size to precision to size", {
     take_2_max = 18,
     take_2_step = 4
   )
-  again <- n_alloc_joint(prec_alloc_joint(fit))
+  again <- n_alloc_joint(prec_alloc_joint(fit, solution = "continuous"))
   expect_identical(again$params$take_2_step, 4)
-  expect_equal(again$detail[field_cols], fit$detail[field_cols])
+  expect_equal(field_design(again), field_design(fit))
+  whole <- n_alloc_joint(prec_alloc_joint(fit))
+  expect_identical(whole$params$take_2_step, 4)
+  expect_equal(field_design(whole)$integer, field_design(fit)$integer)
 
   rx <- register_bound_fixture()
   reg <- n_alloc_joint(
@@ -1163,12 +1177,12 @@ test_that("a non-default take step survives size to precision to size", {
     take_2_max = 17,
     take_2_step = 6
   )
-  expect_true(all(reg$detail$take_2_int %in% c(2, 8, 14)))
+  expect_true(all(reg$integer$detail$.take_2 %in% c(2, 8, 14)))
   reg_again <- n_alloc_joint(prec_alloc_joint(reg))
   expect_identical(reg_again$params$take_2_step, 6)
   expect_equal(
-    reg_again$detail[c("take_2_int", "n_int")],
-    reg$detail[c("take_2_int", "n_int")]
+    reg_again$integer$detail[c(".take_2", ".n")],
+    reg$integer$detail[c(".take_2", ".n")]
   )
 })
 
@@ -1185,7 +1199,7 @@ test_that("a bound sweep row equals a direct refit at the fitted step", {
   }
   base <- fit(take_2_min = 6, take_2_max = 18)
   rows <- data.frame(take_2_min = c(6, 10), take_2_max = c(18, 15))
-  sweep <- predict(base, rows)
+  sweep <- predict(base, rows, solution = c("integer", "continuous"))
   rx <- register_bound_fixture()
   reg_fit <- function(...) {
     n_alloc_joint(
@@ -1199,7 +1213,11 @@ test_that("a bound sweep row equals a direct refit at the fitted step", {
   }
   reg_base <- reg_fit(take_2_min = 2, take_2_max = 20)
   reg_rows <- data.frame(take_2_min = c(2, 8), take_2_max = c(17, 20))
-  reg_sweep <- predict(reg_base, reg_rows)
+  reg_sweep <- predict(
+    reg_base,
+    reg_rows,
+    solution = c("integer", "continuous")
+  )
 
   checked <- character()
   for (case in list(
@@ -1211,11 +1229,13 @@ test_that("a bound sweep row equals a direct refit at the fitted step", {
         take_2_min = case[[3]]$take_2_min[i],
         take_2_max = case[[3]]$take_2_max[i]
       )
-      row <- case[[4]][i, ]
+      grid <- case[[4]]
+      row <- grid[grid$.solution == "continuous", ][i, ]
+      whole <- grid[grid$.solution == "integer", ][i, ]
       label <- sprintf("%s row %d", case[[1]], i)
-      expect_equal(row$n, direct$n, tolerance = 1e-8, label = label)
-      expect_equal(row$n_int, sum(direct$detail$n_int), label = label)
-      expect_equal(row$cost_int, direct$operational$cost, label = label)
+      expect_equal(row$.n, direct$n, tolerance = 1e-8, label = label)
+      expect_equal(whole$.n, sum(direct$integer$detail$.n), label = label)
+      expect_equal(whole$.cost, direct$integer$cost, label = label)
       checked <- c(checked, label)
     }
   }
@@ -1329,7 +1349,7 @@ test_that("a free-take design that zeroes one component is fitted and assessed",
       objective_rule = cs$rule
     )
     expect_equal(
-      fit$operational$objective_value,
+      fit$integer$objective_value,
       min(value[grid$cost <= cs$budget]),
       tolerance = 1e-12,
       label = paste(cs, collapse = " ")

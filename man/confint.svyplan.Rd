@@ -32,7 +32,8 @@ limits, named for the percentiles they correspond to.
 }
 \description{
 Computes a confidence interval for the parameter of a sizing or
-precision result, at the planned sample size.
+precision result, at the planned sample size. A sizing result gives
+the interval at its integer solution, as \verb{prec_*()} on it does.
 }
 \details{
 For proportions, the interval type matches the \code{method} the result was

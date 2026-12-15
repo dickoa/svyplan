@@ -91,11 +91,11 @@ test_that("one stratum at three stages takes the design n_cluster() finds", {
   )
   fit <- n_alloc(frame, cv = 0.03, alloc = "optimal", fpc = "none")
   expect_equal(
-    unname(unlist(fit$detail[c("n_1_int", "take_2_int", "take_3_int")])),
+    unname(unlist(fit$integer$detail[c(".n_1", ".take_2", ".take_3")])),
     c(5, 4, 6)
   )
-  expect_equal(fit$operational$cost, 6900)
-  expect_identical(fit$operational$status, "optimal")
+  expect_equal(fit$integer$cost, 6900)
+  expect_identical(fit$integer$status, "optimal")
 })
 
 test_that("three strata at three stages meet the cv at the searched cost", {
@@ -111,9 +111,9 @@ test_that("three strata at three stages meet the cv at the searched cost", {
     cost_3 = c(10, 12, 8)
   )
   fit <- n_alloc(frame, cv = 0.02, alloc = "optimal")
-  expect_lte(fit$operational$cv, 0.02 + 1e-8)
-  expect_lte(fit$operational$cost, 22700)
-  expect_identical(fit$operational$status, "optimal")
+  expect_lte(fit$integer$cv, 0.02 + 1e-8)
+  expect_lte(fit$integer$cost, 22700)
+  expect_identical(fit$integer$status, "optimal")
   expect_identical(fit$optimization$search$status, "optimal")
 })
 
@@ -146,25 +146,25 @@ test_that("the three-stage whole design matches enumeration over two strata", {
     p2 <- three_stage_points(fr, 2, W, r, fpc, lower = fit$detail$.lower[2])
     best <- three_stage_best(p1, p2, v_max = (cv * ybar)^2)
     expect_equal(
-      fit$operational$cost,
+      fit$integer$cost,
       best$value,
       tolerance = 1e-9,
       info = info
     )
-    expect_identical(fit$operational$status, "optimal", info = info)
+    expect_identical(fit$integer$status, "optimal", info = info)
 
-    budget <- fit$operational$cost * runif(1, 0.7, 1.1)
+    budget <- fit$integer$cost * runif(1, 0.7, 1.1)
     fb <- without_singleton_psu_warning(
       n_alloc(fr, budget = budget, alloc = "optimal", fpc = fpc, resp_rate = r)
     )
     best_b <- three_stage_best(p1, p2, budget = budget)
     expect_equal(
-      (fb$operational$cv * ybar)^2,
+      (fb$integer$cv * ybar)^2,
       best_b$value,
       tolerance = 1e-9,
       info = info
     )
-    expect_lte(fb$operational$cost, budget + 1e-8)
+    expect_lte(fb$integer$cost, budget + 1e-8)
     checked <- checked + 1L
   }
   expect_identical(checked, 25L)
@@ -188,8 +188,8 @@ test_that("a node limit at three stages is reported", {
     alloc = "optimal",
     control = list(max_nodes = 1)
   )
-  expect_identical(fit$operational$status, "limit")
-  expect_lte(fit$operational$cv, 0.01 + 1e-8)
+  expect_identical(fit$integer$status, "limit")
+  expect_lte(fit$integer$cv, 0.01 + 1e-8)
 })
 
 four_stage_points <- function(fr, h, W, r, fpc, lower) {
@@ -260,12 +260,12 @@ test_that("four-stage whole designs with a fixed take match enumeration", {
     p2 <- four_stage_points(fr, 2, W, r, fpc, fit$detail$.lower[2])
     best <- three_stage_best(p1, p2, v_max = (cv * ybar)^2)
     expect_equal(
-      fit$operational$cost,
+      fit$integer$cost,
       best$value,
       tolerance = 1e-9,
       info = info
     )
-    expect_true(all(fit$detail$take_2_int == 3))
+    expect_true(all(fit$integer$detail$.take_2 == 3))
 
     dom <- without_singleton_psu_warning(
       n_alloc(
@@ -277,21 +277,21 @@ test_that("four-stage whole designs with a fixed take match enumeration", {
         domains = "region"
       )
     )
-    expect_identical(dom$operational$status, "optimal", info = info)
+    expect_identical(dom$integer$status, "optimal", info = info)
     for (h in 1:2) {
       Wd <- c(0, 0)
       Wd[h] <- 1
       ph <- four_stage_points(fr, h, Wd, r, fpc, dom$detail$.lower[h])
       ok <- ph$var <= (cv * fr$mean[h])^2 * (1 + 1e-12)
       expect_equal(
-        dom$detail$n_1_int[h] *
+        dom$integer$detail$.n_1[h] *
           (fr$cost_1[h] +
             fr$cost_2[h] * 3 +
-            fr$cost_3[h] * 3 * dom$detail$take_3_int[h] +
+            fr$cost_3[h] * 3 * dom$integer$detail$.take_3[h] +
             fr$cost_4[h] *
               3 *
-              dom$detail$take_3_int[h] *
-              dom$detail$take_4_int[h]),
+              dom$integer$detail$.take_3[h] *
+              dom$integer$detail$.take_4[h]),
         min(ph$cost[ok]),
         tolerance = 1e-9,
         info = info
@@ -314,10 +314,10 @@ test_that("fixed n under proportional allocation keeps its total at three stages
   )
   fit <- n_alloc(frame, n = 600, alloc = "proportional")
   expect_lte(
-    abs(sum(fit$detail$n_int) - 600),
-    max(fit$detail$take_2_int * fit$detail$take_3_int) / 2
+    abs(sum(fit$integer$detail$.n) - 600),
+    max(fit$integer$detail$.take_2 * fit$integer$detail$.take_3) / 2
   )
-  expect_null(fit$operational$status)
+  expect_true(is.na(fit$integer$status))
 })
 
 test_that("a three-stage design with too many states keeps the greedy one, labelled", {
@@ -341,8 +341,8 @@ test_that("a three-stage design with too many states keeps the greedy one, label
     fit <- n_alloc(frame, cv = 0.02, alloc = "optimal"),
     "was not searched"
   )
-  expect_identical(fit$operational$status, "heuristic")
-  expect_lte(fit$operational$cv, 0.02 + 1e-8)
+  expect_identical(fit$integer$status, "heuristic")
+  expect_lte(fit$integer$cv, 0.02 + 1e-8)
   expect_output(
     print(fit),
     "search +not run \\(too many take vectors to list\\)"
@@ -446,14 +446,14 @@ test_that("a size floor accepts a budget that other takes fund", {
     )
     pts <- list(floor_points(f, 1, 3, 1, "none", 10, 1))
     expect_equal(
-      (fit$operational$cv * 10)^2,
+      (fit$integer$cv * 10)^2,
       floor_best(pts, budget),
       tolerance = 1e-9,
       info = budget
     )
-    expect_identical(fit$operational$status, "optimal")
-    expect_lte(fit$operational$cost, budget)
-    expect_gte(fit$operational$n, 10)
+    expect_identical(fit$integer$status, "optimal")
+    expect_lte(fit$integer$cost, budget)
+    expect_gte(fit$integer$n, 10)
   }
 })
 
@@ -488,9 +488,9 @@ test_that("a floored four-stage optimum is not certified below the enumeration",
     fpc = "none",
     resp_rate = .8
   ))
-  expect_equal(z$operational$se^2, best, tolerance = 1e-9)
+  expect_equal(z$integer$se^2, best, tolerance = 1e-9)
   expect_identical(z$optimization$search$status, "optimal")
-  expect_lte(z$operational$cost, 1186)
+  expect_lte(z$integer$cost, 1186)
 })
 
 test_that("a target at the variance floor is met, not an error", {
@@ -512,10 +512,10 @@ test_that("a target at the variance floor is met, not an error", {
   expect_no_warning(
     fit <- n_alloc(frame, cv = .375, alloc = "optimal", fpc = "none")
   )
-  expect_identical(fit$operational$status, "optimal")
-  expect_equal(fit$operational$cost, 52)
-  expect_equal(fit$detail$n_1_int, 4)
-  expect_lte(fit$operational$cv, .375 * (1 + 1e-9))
+  expect_identical(fit$integer$status, "optimal")
+  expect_equal(fit$integer$cost, 52)
+  expect_equal(fit$integer$detail$.n_1, 4)
+  expect_lte(fit$integer$cv, .375 * (1 + 1e-9))
   expect_error(
     n_alloc(frame, cv = .375 * (1 - 1e-6), alloc = "optimal", fpc = "none"),
     "unattainable|attains the target"
@@ -602,23 +602,23 @@ test_that("floored whole designs match enumeration at three and four stages", {
       }
       if (mode == "budget") {
         expect_equal(
-          (fit$operational$cv * mu)^2,
+          (fit$integer$cv * mu)^2,
           floor_best(pts, budget = budget),
           tolerance = 1e-9,
           info = id
         )
-        expect_lte(fit$operational$cost, budget)
+        expect_lte(fit$integer$cost, budget)
         expect_lte(fit$params$achieved$cost, budget * (1 + 1e-8))
       } else {
         expect_equal(
-          fit$operational$cost,
+          fit$integer$cost,
           floor_best(pts, v_max = v_t),
           tolerance = 1e-9,
           info = id
         )
       }
-      expect_identical(fit$operational$status, "optimal", info = id)
-      expect_true(all(fit$detail$n_int >= x$floor), info = id)
+      expect_identical(fit$integer$status, "optimal", info = id)
+      expect_true(all(fit$integer$detail$.n >= x$floor), info = id)
       checked <- c(checked, id)
     }
   }
@@ -655,7 +655,7 @@ test_that("a budget below the cheapest whole design names its cost", {
   for (budget in c(101, 111)) {
     expect_error(run(budget), "(minimum whole-design cost = 112)", fixed = TRUE)
   }
-  expect_identical(run(112)$operational$cost, 112)
+  expect_identical(run(112)$integer$cost, 112)
 })
 
 test_that("every budget that is an error is one that enumeration cannot fund", {
@@ -714,7 +714,7 @@ test_that("every budget that is an error is one that enumeration cannot fund", {
     for (budget in c(cheapest * (1 - 5e-10), cheapest)) {
       fit <- run(budget)
       expect_equal(
-        (fit$operational$cv * mu)^2,
+        (fit$integer$cv * mu)^2,
         floor_best(pts, budget = budget),
         tolerance = 1e-9,
         info = id
@@ -748,9 +748,9 @@ test_that("target pruning keeps a feasible design at the decimal cost cap", {
     scaled <- frame
     scaled[cost_cols] <- frame[cost_cols] * scale
     fit <- n_alloc(scaled, cv = cv, alloc = "optimal", fpc = "none")
-    expect_identical(fit$operational$status, "optimal")
-    expect_equal(fit$operational$cost / scale, best, tolerance = 1e-12)
-    expect_lte(fit$operational$cv, cv)
+    expect_identical(fit$integer$status, "optimal")
+    expect_equal(fit$integer$cost / scale, best, tolerance = 1e-12)
+    expect_lte(fit$integer$cv, cv)
   }
 })
 
@@ -777,9 +777,9 @@ test_that("a Neyman search counts final-stage units regardless of stage costs", 
     fit <- without_singleton_psu_warning(
       n_alloc(priced, cv = 0.08, alloc = "neyman", fpc = "none")
     )
-    expect_identical(fit$operational$status, "optimal")
-    expect_equal(fit$operational$n, 42)
-    expect_lte(fit$operational$cv, 0.08)
+    expect_identical(fit$integer$status, "optimal")
+    expect_equal(fit$integer$n, 42)
+    expect_lte(fit$integer$cv, 0.08)
   }
 })
 
@@ -801,11 +801,11 @@ test_that("a Neyman incumbent holds the rounded takes used in its search", {
     fit <- n_alloc(frame, cv = 0.0566, alloc = "neyman", fpc = "none"),
     "cost-optimal take_2 is below 1 expected response"
   )
-  expect_identical(fit$operational$status, "optimal")
-  expect_equal(fit$detail$take_2_int, c(1, 2))
-  expect_equal(fit$detail$take_3_int, c(3, 4))
-  expect_equal(fit$operational$n, 25)
-  expect_lte(fit$operational$cv, 0.0566)
+  expect_identical(fit$integer$status, "optimal")
+  expect_equal(fit$integer$detail$.take_2, c(1, 2))
+  expect_equal(fit$integer$detail$.take_3, c(3, 4))
+  expect_equal(fit$integer$n, 25)
+  expect_lte(fit$integer$cv, 0.0566)
 })
 
 test_that("an empty frontier preserves a validated design with an incomplete search", {
@@ -827,8 +827,8 @@ test_that("an empty frontier preserves a validated design with an incomplete sea
     fit <- n_alloc(frame, cv = 0.03925, alloc = "neyman", fpc = "none"),
     "numerical comparisons could not preserve the feasible starting design"
   )
-  expect_identical(fit$operational$status, "heuristic")
-  expect_equal(fit$operational$n, 96)
+  expect_identical(fit$integer$status, "heuristic")
+  expect_equal(fit$integer$n, 96)
   expect_output(print(fit), "search +incomplete")
 
   local_mocked_bindings(.ms_incumbent = function(...) NULL)
@@ -858,16 +858,16 @@ fallback_frame <- function() {
 }
 
 fallback_design <- function(fit) {
-  d <- fit$detail
-  cbind(d$n_1_int, d$take_2_int, d$take_3_int)
+  d <- fit$integer$detail
+  cbind(d$.n_1, d$.take_2, d$.take_3)
 }
 
 expect_fallback_design <- function(fit, frame, full) {
-  d <- fit$detail
-  expect_identical(fit$operational$status, "heuristic")
-  expect_equal(d$n_int, d$n_1_int * d$take_2_int * d$take_3_int)
-  expect_true(all(d$n_1_int >= 1 & d$n_1_int <= frame$N_1))
-  expect_true(all(d$n_1_int * d$take_2_int <= frame$N_2))
+  d <- fit$integer$detail
+  expect_identical(fit$integer$status, "heuristic")
+  expect_equal(d$.n, d$.n_1 * d$.take_2 * d$.take_3)
+  expect_true(all(d$.n_1 >= 1 & d$.n_1 <= frame$N_1))
+  expect_true(all(d$.n_1 * d$.take_2 <= frame$N_2))
   expect_equal(fallback_design(fit), fallback_design(full))
 }
 
@@ -878,15 +878,15 @@ test_that("a pruned search fields the cheapest validated design, not the roundin
   greedy <- suppressWarnings(
     with_mocked_bindings(run(), .ms_enumerate = function(...) NULL)
   )
-  expect_identical(greedy$operational$status, "heuristic")
+  expect_identical(greedy$integer$status, "heuristic")
   expect_warning(
     fit <- with_mocked_bindings(run(), .ms_frontier = function(...) integer(0)),
     "numerical comparisons could not preserve the feasible starting design"
   )
   expect_fallback_design(fit, frame, full)
-  expect_lte(fit$operational$cv, 0.052)
-  expect_lt(fit$operational$cost, greedy$operational$cost)
-  expect_lte(greedy$operational$cv, 0.052)
+  expect_lte(fit$integer$cv, 0.052)
+  expect_lt(fit$integer$cost, greedy$integer$cost)
+  expect_lte(greedy$integer$cv, 0.052)
 })
 
 test_that("a pruned budget search fields the most precise validated design", {
@@ -903,9 +903,9 @@ test_that("a pruned budget search fields the most precise validated design", {
     "numerical comparisons could not preserve the feasible starting design"
   )
   expect_fallback_design(fit, frame, full)
-  expect_lte(fit$operational$cost, 357)
-  expect_lt(greedy$operational$cost, fit$operational$cost)
-  expect_lt(fit$operational$cv, greedy$operational$cv)
+  expect_lte(fit$integer$cost, 357)
+  expect_lt(greedy$integer$cost, fit$integer$cost)
+  expect_lt(fit$integer$cv, greedy$integer$cv)
 })
 
 test_that("every lost search state falls back to the validated design", {
@@ -929,7 +929,7 @@ test_that("every lost search state falls back to the validated design", {
       info = lost
     )
     expect_fallback_design(fit, frame, full)
-    expect_lte(fit$operational$cv, 0.052)
+    expect_lte(fit$integer$cv, 0.052)
   }
 })
 
@@ -963,8 +963,8 @@ test_that("a lost design is never reported as unaffordable", {
       "numerical comparisons could not preserve the feasible starting design",
       info = route
     )
-    expect_identical(fit$operational$status, "heuristic", info = route)
-    expect_lte(fit$operational$cost, 357)
+    expect_identical(fit$integer$status, "heuristic", info = route)
+    expect_lte(fit$integer$cost, 357)
   }
 })
 
@@ -1011,8 +1011,8 @@ test_that("a fallback warning names why the design was not searched", {
     fit <- n_alloc(frame, cv = 0.02, alloc = "optimal"),
     "frontier has too many states"
   )
-  expect_identical(fit$operational$status, "heuristic")
-  expect_lte(fit$operational$cv, 0.02 + 1e-8)
+  expect_identical(fit$integer$status, "heuristic")
+  expect_lte(fit$integer$cv, 0.02 + 1e-8)
 })
 
 test_that("a numerical fallback at the variance floor is named", {
@@ -1134,20 +1134,26 @@ test_that("a floored census design is found in every target mode", {
     z <- do.call(fit, target)
     info <- names(target)
     expect_equal(
-      c(z$detail$n_1_int, z$detail$take_2_int, z$detail$take_3_int),
+      c(
+        z$integer$detail$.n_1,
+        z$integer$detail$.take_2,
+        z$integer$detail$.take_3
+      ),
       c(3, 3, 2),
       info = info
     )
-    expect_equal(z$operational$cost, 438, info = info)
+    expect_equal(z$integer$cost, 438, info = info)
     expect_equal(z$params$achieved$cost, 438, info = info)
-    expect_identical(z$operational$status, "optimal", info = info)
+    expect_identical(z$integer$status, "optimal", info = info)
     expect_null(z$params$frame$take_2, info = info)
     expect_equal(suppressWarnings(prec_alloc(z))$cv, z$cv, info = info)
   }
   z <- fit(budget = 438)
-  p <- suppressWarnings(predict(z, data.frame(budget = 438)))
-  expect_equal(p$cv, z$cv)
-  expect_equal(p$cost, 438)
+  p <- suppressWarnings(
+    predict(z, data.frame(budget = 438), solution = "continuous")
+  )
+  expect_equal(p$.cv, z$cv)
+  expect_equal(p$.cost, 438)
   expect_error(fit(budget = 437), "budget")
 })
 
@@ -1206,38 +1212,41 @@ test_that("a takes-first fit resizes over free takes and fields its first search
   }
   z <- fit(budget = 610)
   expect_false(is.null(z$params$searched_takes))
-  pr <- suppressWarnings(prec_alloc(z))
+  pr <- suppressWarnings(prec_alloc(z, solution = "continuous"))
   expect_equal(pr$cv, z$cv)
+  expect_equal(suppressWarnings(prec_alloc(z))$cv, z$integer$cv)
   expect_null(pr$params$frame$take_2)
   scenario <- predict(pr, data.frame(resp_rate = c(1, .8)))
-  expect_equal(scenario$n, rep(pr$params$achieved$n, 2))
-  expect_equal(scenario$cv[1], pr$cv)
-  expect_equal(scenario$cost[1], pr$params$achieved$cost)
+  expect_equal(scenario$.n, rep(pr$params$achieved$n, 2))
+  expect_equal(scenario$.cv[1], pr$cv)
+  expect_equal(scenario$.cost[1], pr$params$achieved$cost)
   held <- transform(f, take_2 = pr$detail$take_2, take_3 = pr$detail$take_3)
   reduced <- prec_alloc(held, n = pr$params$n, fpc = "none", resp_rate = .8)
-  expect_equal(scenario$cv[2], reduced$cv)
-  expect_equal(scenario$cost[2], reduced$params$achieved$cost)
+  expect_equal(scenario$.cv[2], reduced$cv)
+  expect_equal(scenario$.cost[2], reduced$params$achieved$cost)
   ## A changed target sizes the original request, not the chosen takes.
   expect_equal(
-    suppressWarnings(n_alloc(pr, cv = .13))$operational$cost,
-    fit(cv = .13)$operational$cost
+    suppressWarnings(n_alloc(pr, cv = .13))$integer$cost,
+    fit(cv = .13)$integer$cost
   )
   expect_equal(
-    suppressWarnings(n_alloc(pr, budget = 600))$operational$cv,
-    fit(budget = 600)$operational$cv
+    suppressWarnings(n_alloc(pr, budget = 600))$integer$cv,
+    fit(budget = 600)$integer$cv
   )
   same <- suppressWarnings(n_alloc(pr))
-  expect_equal(same$operational$cost, z$operational$cost)
+  expect_equal(same$integer$cost, z$integer$cost)
   expect_equal(same$cv, z$cv)
   expect_error(
     suppressWarnings(prec_alloc(z, take_2 = 2)),
     "requires more PSUs than 'N_1' at its takes for stratum: B"
   )
-  over <- suppressWarnings(prec_alloc(z, take_2 = c(2, 4)))
+  over <- suppressWarnings(
+    prec_alloc(z, take_2 = c(2, 4), solution = "continuous")
+  )
   expect_equal(over$detail$take_2, c(2, 4))
   expect_equal(over$params$frame$take_2, c(2, 4))
   expect_identical(colnames(over$params$searched_takes), "take_3")
-  expect_equal(predict(over, data.frame(resp_rate = 1))$cv, over$cv)
+  expect_equal(predict(over, data.frame(resp_rate = 1))$.cv, over$cv)
 
   searches <- 0L
   real <- .alloc_whole_cluster_multistage

@@ -153,7 +153,7 @@ test_that("a joint scalar rate that one row reads is kept", {
     m,
     targets = rate_targets
   )
-  expect_equal(used$detail$n, spelled$detail$n)
+  expect_equal(used$detail$.n, spelled$detail$.n)
   expect_no_error(
     n_alloc_joint(
       transform(rate_frame(), resp_rate = 0.7),
@@ -251,8 +251,8 @@ test_that("a joint fit reports the rates it used on every route", {
       expect_null(r$resp_rate_1, label = route)
     }
     again <- do.call(refit_from_rates, c(list(fit, f[[1]], f[[2]]), f[[3]]))
-    expect_equal(again$detail$n, fit$detail$n, label = route)
-    expect_equal(again$detail$n_int, fit$detail$n_int, label = route)
+    expect_equal(again$detail$.n, fit$detail$.n, label = route)
+    expect_equal(again$integer$detail$.n, fit$integer$detail$.n, label = route)
     checked <- c(checked, route)
   }
   expect_setequal(checked, names(fits))
@@ -292,6 +292,6 @@ test_that("a classic allocation reports the rates it used per stratum", {
     spelled <- frame
     spelled$resp_rate <- fit$rates$resp_rate
     spelled$eligibility_rate <- fit$rates$eligibility_rate
-    expect_equal(n_alloc(spelled, n = 400)$detail$n, fit$detail$n)
+    expect_equal(n_alloc(spelled, n = 400)$detail$.n, fit$detail$.n)
   }
 })

@@ -99,7 +99,7 @@ test_that("the continuous worst rule reproduces the published allocations", {
   fit <- worst_fit(components)
   expect_identical(fit$optimization$classification, "optimal")
   expect_equal(
-    round(fit$detail$n, 2),
+    round(fit$detail$.n, 2),
     c(89.98, 28.83, 26.79, 42.90, 34.42, 18.08)
   )
   expect_equal(round(fit$objective$.cv, 4), c(0.0600, 0.0600, 0.0482, 0.0503))
@@ -127,7 +127,7 @@ test_that("the continuous worst rule reproduces the published allocations", {
     priority = 1 / (c(0.95^2, 1.0933^2, 1, 1) * fit$objective$.relvar)
   ))
   expect_equal(
-    round(trade$detail$n, 2),
+    round(trade$detail$.n, 2),
     c(75.21, 34.58, 29.54, 45.81, 36.60, 19.27)
   )
   expect_equal(round(trade$objective$.cv, 4), c(0.0587, 0.0642, 0.0483, 0.0517))
@@ -152,7 +152,7 @@ test_that("the dual weights are sum-rule priorities giving the same design", {
       budget = 241,
       fpc = "none"
     )
-    expect_equal(sum_rule$detail$n, worst$detail$n, tolerance = 1e-6)
+    expect_equal(sum_rule$detail$.n, worst$detail$.n, tolerance = 1e-6)
   }
 })
 
@@ -183,17 +183,17 @@ test_that("the second stage spends the budget that remains at the worst level", 
     )
   }
   fit <- run(3.5)
-  expect_equal(fit$detail$n, c(2, 1.5), tolerance = 1e-8)
+  expect_equal(fit$detail$.n, c(2, 1.5), tolerance = 1e-8)
   expect_equal(fit$objective_value, 1, tolerance = 1e-8)
   expect_identical(fit$optimization$second_stage, "optimal")
-  expect_equal(run(4)$detail$n, c(2, 2))
+  expect_equal(run(4)$detail$.n, c(2, 2))
 
   ## Whole counts in [1, 4] at budget 7. Level 0.5 is reached at (4, 2),
   ## cost 6, and at (4, 3), cost 7. The second stage takes (4, 3).
   frame$N <- 4
   whole <- run(7)
-  expect_identical(whole$detail$n_int, c(4, 3))
-  expect_equal(whole$operational$objective_value, 0.5, tolerance = 1e-12)
+  expect_identical(whole$integer$detail$.n, c(4, 3))
+  expect_equal(whole$integer$objective_value, 0.5, tolerance = 1e-12)
   expect_identical(whole$optimization$search$second_stage, "optimal")
 })
 
@@ -240,16 +240,16 @@ test_that("the worst-rule slope matches centered refits", {
 test_that("the whole worst design is the reference design with a closed bracket", {
   fit <- worst_fit(rownames(bethel_reference()$d_qh))
   search <- fit$optimization$search
-  expect_identical(fit$operational$status, "optimal")
-  expect_identical(fit$detail$n_int, c(90, 29, 26, 44, 34, 18))
+  expect_identical(fit$integer$status, "optimal")
+  expect_identical(fit$integer$detail$.n, c(90, 29, 26, 44, 34, 18))
   expect_equal(
-    sqrt(fit$operational$objective_value),
+    sqrt(fit$integer$objective_value),
     0.06003494,
     tolerance = 1e-7
   )
   expect_lte(search$gap, 1e-9)
-  expect_lte(search$bound, fit$operational$objective_value)
-  expect_lte(fit$operational$cost, 241)
+  expect_lte(search$bound, fit$integer$objective_value)
+  expect_lte(fit$integer$cost, 241)
 })
 
 test_that("the whole worst design is the best of every affordable design", {
@@ -303,19 +303,19 @@ test_that("the whole worst design is the best of every affordable design", {
     )
     label <- sprintf("budget %g", budget)
     expect_equal(
-      fit$operational$objective_value,
+      fit$integer$objective_value,
       best,
       tolerance = 1e-10,
       label = label
     )
     expect_equal(
-      worst_level(fit$detail$n_int),
+      worst_level(fit$integer$detail$.n),
       best,
       tolerance = 1e-10,
       label = label
     )
     expect_lte(fit$optimization$search$bound, best * (1 + 1e-12))
-    expect_identical(fit$operational$status, "optimal")
+    expect_identical(fit$integer$status, "optimal")
     ## Among the designs at the least level, the second stage keeps the one
     ## with the least weighted sum. At budget 18 two designs tie.
     tied <- within[
@@ -323,7 +323,7 @@ test_that("the whole worst design is the best of every affordable design", {
       1:3
     ]
     expect_equal(
-      sum(contributions(fit$detail$n_int)),
+      sum(contributions(fit$integer$detail$.n)),
       min(apply(tied, 1, function(n) sum(contributions(n)))),
       tolerance = 1e-10,
       label = label
@@ -340,12 +340,12 @@ test_that("the whole worst design is the best of every affordable design", {
     control = list(max_nodes = 3)
   )
   search <- capped$optimization$search
-  expect_identical(capped$operational$status, "limit")
+  expect_identical(capped$integer$status, "limit")
   expect_lte(search$nodes, 3)
-  expect_lte(search$bound, capped$operational$objective_value)
+  expect_lte(search$bound, capped$integer$objective_value)
   expect_lte(search$bound, 0.0144431220 * (1 + 1e-9))
-  expect_true(capped$operational$all_pass)
-  expect_lte(capped$operational$cost, 27.5)
+  expect_true(capped$integer$all_pass)
+  expect_lte(capped$integer$cost, 27.5)
 })
 
 test_that("the whole worst search keeps the nominal budget of the sum rule", {
@@ -364,9 +364,9 @@ test_that("the whole worst search keeps the nominal budget of the sum rule", {
       fpc = "none",
       objective_rule = rule
     )
-    expect_identical(fit$detail$n_int, 2e6, label = rule)
+    expect_identical(fit$integer$detail$.n, 2e6, label = rule)
   }
-  expect_lte(fit$optimization$search$bound, fit$operational$objective_value)
+  expect_lte(fit$optimization$search$bound, fit$integer$objective_value)
 })
 
 test_that("a larger census frame keeps its continuous and whole designs", {
@@ -411,8 +411,8 @@ test_that("a larger census frame keeps its continuous and whole designs", {
       tolerance = 1e-8,
       label = label
     )
-    expect_lte(fit$operational$cost, budget * (1 + 1e-9))
-    expect_lte(search$bound, fit$operational$objective_value)
+    expect_lte(fit$integer$cost, budget * (1 + 1e-9))
+    expect_lte(search$bound, fit$integer$objective_value)
     expect_lte(search$gap, 0.01)
   }
 })
@@ -481,7 +481,7 @@ test_that("the worst rule keeps the invariants of its definition", {
     budget = 241,
     fpc = "none"
   )
-  expect_equal(one$detail$n, sum_one$detail$n, tolerance = 1e-10)
+  expect_equal(one$detail$.n, sum_one$detail$.n, tolerance = 1e-10)
   expect_equal(one$objective_value, sum_one$objective_value, tolerance = 1e-10)
 
   base <- worst_fit(components)
@@ -491,8 +491,8 @@ test_that("the worst rule keeps the invariants of its definition", {
     3 * base$objective_value,
     tolerance = 1e-10
   )
-  expect_equal(scaled$detail$n, base$detail$n, tolerance = 1e-10)
-  expect_identical(scaled$detail$n_int, base$detail$n_int)
+  expect_equal(scaled$detail$.n, base$detail$.n, tolerance = 1e-10)
+  expect_identical(scaled$integer$detail$.n, base$integer$detail$.n)
 
   reversed <- worst_fit(rev(components))
   expect_equal(
@@ -500,7 +500,7 @@ test_that("the worst rule keeps the invariants of its definition", {
     base$objective_value,
     tolerance = 1e-12
   )
-  expect_equal(reversed$detail$n, base$detail$n, tolerance = 1e-10)
+  expect_equal(reversed$detail$.n, base$detail$.n, tolerance = 1e-10)
 
   ## At the cost of the equal-CV minimum-cost design, that design is the
   ## least worst one.
@@ -512,7 +512,7 @@ test_that("the worst rule keeps the invariants of its definition", {
   )
   at_cost <- worst_fit(components, budget = cheapest$params$achieved$cost)
   expect_equal(at_cost$objective_value, 0.06^2, tolerance = 1e-9)
-  expect_equal(at_cost$detail$n, cheapest$detail$n, tolerance = 1e-8)
+  expect_equal(at_cost$detail$.n, cheapest$detail$.n, tolerance = 1e-8)
 })
 
 test_that("finite population cases keep the worst level exact", {
@@ -554,13 +554,13 @@ test_that("finite population cases keep the worst level exact", {
     tolerance = 1e-12
   )
   expect_equal(fit$objective_value, max(fit$objective$.contribution))
-  expect_lte(fit$operational$cost, 300)
+  expect_lte(fit$integer$cost, 300)
   expect_lte(fit$optimization$search$gap, 1e-9)
 
   census <- run(700)
-  expect_identical(census$detail$n, frame$N)
+  expect_identical(census$detail$.n, frame$N)
   expect_identical(census$objective_value, 0)
-  expect_identical(census$operational$objective_value, 0)
+  expect_identical(census$integer$objective_value, 0)
 })
 
 test_that("the worst-rule slope is missing at the cheapest budget", {
@@ -595,7 +595,7 @@ test_that("the worst-rule slope is missing at the cheapest budget", {
   )
   fit <- continuous(cheapest$params$achieved$cost)
   expect_identical(fit$optimization$slopes, "budget_at_minimum")
-  expect_equal(fit$detail$n, cheapest$detail$n, tolerance = 1e-5)
+  expect_equal(fit$detail$n, cheapest$detail$.n, tolerance = 1e-5)
   expect_true(is.na(fit$constraints$.objective_sensitivity))
 })
 
@@ -621,28 +621,37 @@ test_that("a worst-rule fit assesses, round trips and predicts under its rule", 
     )
   )
 
-  continuous <- prec_alloc_joint(fit)
+  continuous <- prec_alloc_joint(fit, solution = "continuous")
   expect_equal(
     continuous$objective_value,
     fit$objective_value,
     tolerance = 1e-12
   )
   expect_identical(continuous$params$objective_rule, "worst")
-  whole <- prec_alloc_joint(fit, n = fit$detail$n_int)
+  whole <- prec_alloc_joint(fit, n = fit$integer$detail$.n)
   expect_equal(
     whole$objective_value,
-    fit$operational$objective_value,
+    fit$integer$objective_value,
     tolerance = 1e-12
   )
+  expect_equal(prec_alloc_joint(fit)$objective_value, whole$objective_value)
 
   again <- n_alloc_joint(continuous)
   expect_identical(again$params$objective_rule, "worst")
-  expect_equal(again$detail$n, fit$detail$n, tolerance = 1e-8)
+  expect_equal(again$detail$.n, fit$detail$.n, tolerance = 1e-8)
 
-  grid <- predict(fit, data.frame(budget = c(217, 241)))
-  expect_equal(grid$objective_value[2], fit$objective_value, tolerance = 1e-10)
-  expect_equal(grid$cv, sqrt(grid$objective_value))
-  expect_equal(grid$cv[1], 0.06324933, tolerance = 1e-7)
+  grid <- predict(
+    fit,
+    data.frame(budget = c(217, 241)),
+    solution = "continuous"
+  )
+  expect_equal(
+    grid$.objective_value[2],
+    fit$objective_value,
+    tolerance = 1e-10
+  )
+  expect_equal(grid$.cv, sqrt(grid$.objective_value))
+  expect_equal(grid$.cv[1], 0.06324933, tolerance = 1e-7)
 
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off())
@@ -669,7 +678,7 @@ test_that("a worst-rule fit prints its rule at width 80", {
     "^  objective +worst weighted relative variance ",
     printed
   )))
-  field <- fit$operational$objective
+  field <- fit$integer$objective
   worst <- field$name[field$.binding]
   expect_true(any(grepl(
     sprintf("^  worst cv +0\\.06[0-9]* \\(%s\\)$", worst),
@@ -724,8 +733,8 @@ test_that("an affordable domain census reads exactly zero", {
     )
     label <- sprintf("case %d", i)
     expect_identical(fit$objective_value, 0, label = label)
-    expect_identical(fit$operational$objective_value, 0, label = label)
-    expect_identical(fit$operational$status, "optimal", label = label)
+    expect_identical(fit$integer$objective_value, 0, label = label)
+    expect_identical(fit$integer$status, "optimal", label = label)
     expect_identical(fit$optimization$search$gap, 0, label = label)
   }
 })
@@ -779,17 +788,17 @@ test_that("the whole worst level is bought within the nominal budget", {
         objective_rule = "worst"
       )
       expect_equal(
-        fit$operational$objective_value,
+        fit$integer$objective_value,
         min(z$level(grid$B, grid$C)),
         tolerance = 1e-10,
         label = label
       )
-      expect_lte(fit$operational$cost, budget * (1 + 1e-9))
+      expect_lte(fit$integer$cost, budget * (1 + 1e-9))
       expect_lte(fit$params$achieved$cost, budget * (1 + 1e-9))
-      expect_lte(fit$optimization$search$bound, fit$operational$objective_value)
-      expect_identical(fit$operational$status, "optimal", label = label)
+      expect_lte(fit$optimization$search$bound, fit$integer$objective_value)
+      expect_identical(fit$integer$status, "optimal", label = label)
       if (budget == 10000011) {
-        expect_equal(fit$detail$n_int, c(1, 1, 1), label = label)
+        expect_equal(fit$integer$detail$.n, c(1, 1, 1), label = label)
       }
     }
   }
@@ -928,8 +937,8 @@ test_that("a trial with a large multiplier still certifies", {
     whole <- min(mapply(value, grid$n1, grid$n2))
     expect_identical(fit$optimization$classification, "optimal")
     expect_equal(fit$objective_value, continuous, tolerance = 1e-6)
-    expect_identical(fit$operational$status, "optimal")
-    expect_equal(fit$operational$objective_value, whole, tolerance = 1e-9)
+    expect_identical(fit$integer$status, "optimal")
+    expect_equal(fit$integer$objective_value, whole, tolerance = 1e-9)
   }
 })
 
@@ -1075,17 +1084,17 @@ test_that("with a component fixed at the level, the second stage is free", {
     objective = c("y1", "y2"),
     objective_rule = "worst"
   )
-  expect_equal(sum(fit$detail$n), 500, tolerance = 1e-8)
+  expect_equal(sum(fit$detail$.n), 500, tolerance = 1e-8)
   relvar <- function(n) {
     sum(prec_alloc_joint(fr, measures = ms, targets = tg, n = n)$cv^2)
   }
   b <- 2:488
   scores <- vapply(b, function(x) relvar(c(10, x, 490 - x)), numeric(1))
   expect_identical(
-    fit$detail$n_int,
+    fit$integer$detail$.n,
     c(10, b[which.min(scores)], 490 - b[which.min(scores)])
   )
-  expect_equal(relvar(fit$detail$n_int), min(scores))
+  expect_equal(relvar(fit$integer$detail$.n), min(scores))
 })
 
 ## A component at its floor, reached by the first stage
@@ -1141,10 +1150,10 @@ test_that("with a component at its floor, the second stage is free", {
   v2 <- rv(sd$y2)
   worst <- pmax(v1, v2)
   near <- worst <= min(worst) * (1 + 1e-9)
-  got <- prec_alloc_joint(fit, n = fit$detail$n_int)$objective$.relvar
+  got <- prec_alloc_joint(fit, n = fit$integer$detail$.n)$objective$.relvar
   expect_lte(max(got), min(worst) * (1 + 1e-9))
   expect_equal(sum(got), min((v1 + v2)[near]), tolerance = 1e-9)
-  expect_equal(sum(10 * fit$detail$n), 6000, tolerance = 1e-9)
+  expect_equal(sum(10 * fit$detail$.n), 6000, tolerance = 1e-9)
 })
 
 ## The same with a fixed take per stratum. The continuous second stage kept
@@ -1199,7 +1208,7 @@ test_that("with a fixed-take component at its floor, the second stage is free", 
   v2 <- apply(g, 1L, relvar, s = sd$y2)
   worst <- pmax(v1, v2)
   near <- worst <= min(worst) * (1 + 1e-9)
-  got <- prec_alloc_joint(fit, n = fit$detail$n_int)$objective$.relvar
+  got <- prec_alloc_joint(fit, n = fit$integer$detail$.n)$objective$.relvar
   expect_lte(max(got), min(worst) * (1 + 1e-9))
   expect_equal(sum(got), min((v1 + v2)[near]), tolerance = 1e-9)
   expect_equal(fit$optimization$budget_residual, 0, tolerance = 1e-6)

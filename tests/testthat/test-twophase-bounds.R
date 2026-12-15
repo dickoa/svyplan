@@ -71,8 +71,8 @@ test_that("bounds that never bind leave the design as it was", {
     expect_equal(b$n, u$n, tolerance = 1e-6)
     expect_equal(b$cv, u$cv, tolerance = 1e-6)
     expect_equal(b$cost, u$cost, tolerance = 1e-5)
-    expect_equal(b$operational$n, u$operational$n)
-    expect_equal(b$operational$n_int, u$operational$n_int)
+    expect_equal(b$integer$n, u$integer$n)
+    expect_equal(b$integer$detail$.n_issued, u$integer$detail$.n_issued)
   }
 })
 
@@ -89,8 +89,10 @@ test_that("binding bounds give the enumerated whole design in every mode", {
   lo <- c(15, 5)
   hi <- c(40, 25)
   in_bounds <- function(fit) {
-    all(fit$operational$n_int >= lo & fit$operational$n_int <= hi) &&
-      all(fit$detail$n_issued >= lo - 1e-6 & fit$detail$n_issued <= hi + 1e-6)
+    all(
+      fit$integer$detail$.n_issued >= lo & fit$integer$detail$.n_issued <= hi
+    ) &&
+      all(fit$detail$.n_issued >= lo - 1e-6 & fit$detail$.n_issued <= hi + 1e-6)
   }
 
   fb <- n_twophase(
@@ -103,9 +105,9 @@ test_that("binding bounds give the enumerated whole design in every mode", {
   ## The floor of 15 at a share of 0.25 needs n_phase1 >= 60.
   expect_gte(fb$n[["n_phase1"]], 60 - 1e-6)
   expect_true(in_bounds(fb))
-  expect_lte(fb$operational$cost, 160 + 1e-9)
+  expect_lte(fb$integer$cost, 160 + 1e-9)
   expect_equal(
-    fb$operational$cv,
+    fb$integer$cv,
     bounded_enum(fr, 1, lo, hi, budget = 160),
     tolerance = 1e-10
   )
@@ -118,9 +120,9 @@ test_that("binding bounds give the enumerated whole design in every mode", {
     max_n_stratum = hi
   )
   expect_true(in_bounds(fc))
-  expect_lte(fc$operational$cv, 0.08 * (1 + 1e-12))
+  expect_lte(fc$integer$cv, 0.08 * (1 + 1e-12))
   expect_equal(
-    fc$operational$cost,
+    fc$integer$cost,
     bounded_enum(fr, 1, lo, hi, cv = 0.08),
     tolerance = 1e-10
   )
@@ -133,10 +135,10 @@ test_that("binding bounds give the enumerated whole design in every mode", {
     min_n_stratum = lo,
     max_n_stratum = hi
   )
-  expect_identical(fb_fix$operational$n[["n_phase1"]], 80)
+  expect_identical(fb_fix$integer$n[["n_phase1"]], 80)
   expect_true(in_bounds(fb_fix))
   expect_equal(
-    fb_fix$operational$cv,
+    fb_fix$integer$cv,
     bounded_enum(fr, 1, lo, hi, budget = 170, n1_fixed = 80),
     tolerance = 1e-10
   )
@@ -149,10 +151,10 @@ test_that("binding bounds give the enumerated whole design in every mode", {
     min_n_stratum = lo,
     max_n_stratum = hi
   )
-  expect_identical(fc_fix$operational$n[["n_phase1"]], 80)
+  expect_identical(fc_fix$integer$n[["n_phase1"]], 80)
   expect_true(in_bounds(fc_fix))
   expect_equal(
-    fc_fix$operational$cost,
+    fc_fix$integer$cost,
     bounded_enum(fr, 1, lo, hi, cv = 0.08, n1_fixed = 80),
     tolerance = 1e-10
   )
@@ -162,7 +164,7 @@ test_that("binding bounds give the enumerated whole design in every mode", {
     phase1_cost = 1,
     cv = 0.08
   )
-  expect_equal(fc_col$operational$n_int, fc$operational$n_int)
+  expect_equal(fc_col$integer$detail$.n_issued, fc$integer$detail$.n_issued)
   named <- n_twophase(
     fr,
     phase1_cost = 1,
@@ -170,10 +172,10 @@ test_that("binding bounds give the enumerated whole design in every mode", {
     min_n_stratum = c(common = 5, rare = 15),
     max_n_stratum = c(rare = 40, common = 25)
   )
-  expect_equal(named$operational$n_int, fc$operational$n_int)
-  back <- n_twophase(prec_twophase(fc_col))
+  expect_equal(named$integer$detail$.n_issued, fc$integer$detail$.n_issued)
+  back <- n_twophase(prec_twophase(fc_col, solution = "continuous"))
   expect_equal(back$n, fc_col$n, tolerance = 1e-5)
-  expect_equal(back$operational$n_int, fc_col$operational$n_int)
+  expect_equal(back$integer$detail$.n_issued, fc_col$integer$detail$.n_issued)
   expect_equal(fc$detail$.lower, lo)
   expect_equal(fc$detail$.upper, hi)
 })
@@ -219,12 +221,12 @@ test_that("random bounds give the enumerated whole design", {
       }
       next
     }
-    o <- fit$operational
+    o <- fit$integer
     got <- if (budget_mode) o$cv else o$cost
     if (
       !is.finite(best) ||
         abs(got / best - 1) > 1e-9 ||
-        any(o$n_int < lo | o$n_int > hi)
+        any(o$detail$.n_issued < lo | o$detail$.n_issued > hi)
     ) {
       wrong <- c(wrong, i)
     }
@@ -330,7 +332,10 @@ test_that("an explicit two-phase bound overrides a profile bound", {
     min_n_stratum = 30,
     max_n_stratum = NULL
   )
-  expect_identical(via$detail$n_int, direct$detail$n_int)
+  expect_identical(
+    via$integer$detail$.n_issued,
+    direct$integer$detail$.n_issued
+  )
   expect_identical(via$params$N, 5000)
   expect_error(
     n_twophase(
@@ -369,8 +374,8 @@ test_that("a floor at an integer boundary of the pool is met", {
     budget = 100,
     min_n_stratum = c(29, NA)
   )
-  expect_equal(fit$operational$n_int, c(29, 21))
-  expect_identical(fit$operational$status, "optimal")
+  expect_equal(fit$integer$detail$.n_issued, c(29, 21))
+  expect_identical(fit$integer$status, "optimal")
 })
 
 test_that("whole counts can fit a budget the expected pools exceed", {
@@ -392,12 +397,12 @@ test_that("whole counts can fit a budget the expected pools exceed", {
     max_n_stratum = c(NA, 5)
   )
   expect_identical(fit$continuous_status, "infeasible")
-  expect_identical(fit$operational$status, "optimal")
-  expect_equal(fit$operational$n_int, c(7, 2))
-  expect_equal(fit$operational$cost, 36)
+  expect_identical(fit$integer$status, "optimal")
+  expect_equal(fit$integer$detail$.n_issued, c(7, 2))
+  expect_equal(fit$integer$cost, 36)
   expect_equal(unname(fit$n), c(21, 9))
   expect_equal(fit$cost, 36)
-  expect_equal(fit$cv, fit$operational$cv)
+  expect_equal(fit$cv, fit$integer$cv)
   out <- capture.output(print(fit))
   expect_true(any(grepl(
     "^  continuous +exceeds the budget at expected pool sizes$",
@@ -511,8 +516,8 @@ test_that("a cv target at the floor of the stratum caps is solved", {
     )
     n1 <- fit$n[["n_phase1"]]
     expect_equal(n1, 200, tolerance = 1e-9)
-    expect_equal(fit$detail$nu * fit$detail$share * n1, c(100, 100))
-    expect_equal(fit$detail$n_int, c(100, 100))
+    expect_equal(fit$detail$.nu * fit$detail$share * n1, c(100, 100))
+    expect_equal(fit$integer$detail$.n_issued, c(100, 100))
   }
   expect_error(
     n_twophase(
@@ -576,14 +581,14 @@ test_that("a take-all stratum without variance is given a unit", {
       budget = n_twophase(f, phase1_cost = 1, budget = 2500)
     )
     for (mode in names(fits)) {
-      op <- fits[[mode]]$operational
+      op <- fits[[mode]]$integer
       info <- paste(share, mode)
-      expect_true(all(op$n_int >= 1), info = info)
+      expect_true(all(op$detail$.n_issued >= 1), info = info)
       expect_no_error(
         prec_twophase(
           fits[[mode]],
           n_phase1 = op$n[["n_phase1"]],
-          n = op$n_int
+          n = op$detail$.n_issued
         ),
         message = info
       )
@@ -624,7 +629,7 @@ test_that("a budget at the cost of the floors gives a design or an error", {
       expect_match(fit, "cannot fund 'min_n_stratum'", info = k)
       outcome <- c(outcome, "refused")
     } else {
-      expect_lte(fit$operational$cost, budget * (1 + 1e-9))
+      expect_lte(fit$integer$cost, budget * (1 + 1e-9))
       outcome <- c(outcome, "design")
     }
   }
@@ -693,7 +698,7 @@ test_that("a take_all rate at the observed yield issues each pool whole", {
         n = counts
       )
       info <- paste(n1, counts[1], counts[2])
-      expect_identical(by_rate$detail$n_issued, counts, info = info)
+      expect_identical(by_rate$detail$.n_issued, counts, info = info)
       expect_true(all(by_rate$detail$.within_bounds), info = info)
       expect_identical(by_rate$se, by_count$se, info = info)
     }

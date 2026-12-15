@@ -126,8 +126,8 @@ lowers.}
 \item{min_n_stratum}{Optional minimum phase-2 issue per stratum, given as
 one number for every stratum, one per \code{frame} row, or a vector named by
 \code{frame$stratum} where an omitted stratum has no floor. Overrides
-\code{frame$min_n_stratum}. Both the continuous and the whole design meet
-it. With \code{n_phase1} free, a floor can raise phase 1 until the expected
+\code{frame$min_n_stratum}. Both the continuous and the integer solution
+meet it. With \code{n_phase1} free, a floor can raise phase 1 until the expected
 classified pool reaches it. A \code{\link[=svyplan]{svyplan()}} profile that sets it is an
 error unless the call gives \code{min_n_stratum} itself, because the floors
 of a profile apply to single-phase strata.}
@@ -232,34 +232,34 @@ different design effects.}
 \item{\code{cv}}{Coefficient of variation achieved.}
 \item{\code{cost}}{Total cost, including \code{fixed_cost}.}
 \item{\code{detail}}{Per-stratum table: \code{stratum}, \code{share}, \code{sd},
-\code{unit_cost}, \code{deff}, \code{resp_rate}, \code{nu} (the subsampling fraction,
+\code{unit_cost}, \code{deff}, \code{resp_rate}, \code{.nu} (the subsampling fraction,
 as a share of the stratum's expected issued phase-1 units
 \code{W_h * n_phase1}. With \code{r_1} below 1 it is capped there, since
 phase 2 can only draw from the units phase 1 classified, and the
-fraction taken among those classified units is \code{nu / r_1}),
-\code{n_issued}, \code{n_int} (the whole issue of the field design, as in
-\code{operational}), \code{n_resp} (the expected responding part of
-\code{n_issued}), and \code{take_all}, which is \code{TRUE}
+fraction taken among those classified units is \code{.nu / r_1}),
+\code{.n_issued}, \code{.n_resp} (the expected responding part of
+\code{.n_issued}), and \code{take_all}, which is \code{TRUE}
 for strata given as \code{take_all} \strong{and} for those the allocator
 truncated at \code{r_1}. Only a stratum given as \code{take_all} is kept at its
-whole pool in \code{operational}, and a truncated one can be fielded
+whole pool in \code{integer}, and a truncated one can be fielded
 below it. When a stratum bound is set, \code{.lower} and \code{.upper} give
 each stratum's whole floor and ceiling, \code{NA} where it has none. With
-\code{n_classified}, the columns \code{n_classified} and \code{share_phase1} give
+\code{n_classified}, the columns \code{n_classified} and \code{.share_phase1} give
 each stratum's observed pool and its share of the classified units.}
 \item{\code{single_phase}}{The design that skips phase 1 and measures the
-variable of interest directly, as \code{c(n = , cv = , cost = )}, its
-whole-unit form \code{n_int}, \code{cv_int} and \code{cost_int} (the units the
+variable of interest directly, as \code{n}, \code{cv} and \code{cost}, its
+whole-unit form in \code{integer} with the same names (the units the
 budget buys, or the next unit up to the target), plus
 \code{reaches_target}, and \code{better}, \code{TRUE} when that whole design is
-better than the whole two-phase design in \code{operational}. Two-phase
+better than the two-phase integer solution in \code{integer}. Two-phase
 sampling is not always an improvement, and this comparison shows
 when it is not. In \code{cv} mode, a comparator that cannot reach the
 target in a population of size \code{N} is capped at \code{N}, reports the
 coefficient of variation of a census, and is never better on cost
 alone.}
-\item{\code{operational}}{The whole-unit field design: \code{n} (both phases),
-the \code{n_int} of each stratum, and its \code{cost} and \code{cv}. It is the cheapest whole design that meets the target in
+\item{\code{integer}}{The integer solution: \code{n} and \code{responding}
+(both phases), \code{cost}, \code{cv}, and \code{detail}, the stratum table at the
+whole issue. It is the cheapest whole design that meets the target in
 cv mode, and the most precise one the budget buys in budget mode,
 over every whole phase-1 size (or the one \code{n_phase1} fixes) and every
 whole phase-2 size its pool allows. A stratum supplied as \code{take_all}
@@ -270,7 +270,7 @@ first, and \code{"infeasible"} when a stratum is left unsampled, and
 stops with an error when no unit can be added. In budget mode a
 stratum whose expected phase-1 yield rounds below one unit, or that
 the budget cannot pay a unit for, is left unsampled with a warning,
-and the operational \code{cv} is then \code{Inf}. With \code{assurance}, it also
+and the integer \code{cv} is then \code{Inf}. With \code{assurance}, it also
 contains \code{assured}, the phase-2 issue per stratum at which the planned
 respondents arrive with that probability, \code{assured_phase1}, the
 phase-1 size at which the planned classified count \verb{r_1 n_phase1}
@@ -292,11 +292,11 @@ achieved, not a new unconstrained one. They are the \code{take_all} set as
 given, a fixed \code{n_phase1}, the stratum bounds, observed counts, both assurance
 settings, the stratum means, and the comparator settings.
 \code{\link[=predict]{predict()}} refits the design over a grid of scenarios.}
-\item{\code{continuous_status}}{\code{"optimal"} when the continuous design
+\item{\code{continuous_status}}{\code{"optimal"} when the continuous solution
 exists. In budget mode under stratum bounds, the expected pools can
 cost more than the budget while whole counts fit it. The status is
 then \code{"infeasible"}, and the top-level sizes, \code{cost} and \code{cv} are
-those of the whole design.}
+those of the integer solution.}
 }
 }
 \description{
@@ -355,7 +355,7 @@ pools, and a stratum with no classified unit has no weight. A floor
 still requires enough classified units. The variance adds the phase-1 term, at the
 population shares and the classified total, to the phase-2 term at the
 realized shares with a correction within each pool, and
-\code{operational$variance} reports both.
+\code{integer$variance} reports both.
 }
 
 \subsection{A stratum without variance}{
@@ -423,7 +423,7 @@ In a clustered design each design effect is evaluated at a take the plan
 itself sets. Divided by the number of clusters, \code{n_phase1} is the take
 phase 1 screens in each cluster and \code{single_phase[["n"]]} the take of
 the single-phase comparator. A phase-2 stratum is spread over the same
-clusters, so its \code{deff} belongs at its own take, its \code{n_issued} in
+clusters, so its \code{deff} belongs at its own take, its \code{.n_issued} in
 \verb{$detail} divided by the number of clusters, and at the responding take
 when the stratum has nonresponse. The aggregate \code{n_phase2} is not the
 take of any stratum. A design effect measured in an earlier survey at
@@ -467,7 +467,7 @@ respondent share \eqn{\theta}.
 
 \subsection{The whole-unit search}{
 
-The whole design in \code{operational} comes from a search over phase-1 sizes
+The integer solution in \code{integer} comes from a search over phase-1 sizes
 that is exact unless a limit stops it. The search stops after 2,000 exact
 solves, and each solve after 5,000 nodes. \code{status} is then \code{"limit"}, the
 design is the best one found, and \code{search} records the solves used, which
@@ -514,7 +514,7 @@ for (i in 1:6) {
                     phase1_deff = 1 + (m1 - 1) * 0.1,
                     single_deff = 1 + (m - 1) * 0.1)
   m1 <- fit$n[["n_phase1"]] / 1000
-  m2 <- fit$detail$n_issued / 1000
+  m2 <- fit$detail$.n_issued / 1000
   m <- fit$single_phase[["n"]] / 1000
 }
 rbind(stratum_take = m2, deff = fit$detail$deff)

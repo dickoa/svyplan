@@ -38,7 +38,7 @@ prec_cluster(x = NULL, ...)
   plan = NULL
 )
 
-\method{prec_cluster}{svyplan_cluster}(x, ...)
+\method{prec_cluster}{svyplan_cluster}(x, ..., solution = "integer")
 }
 \arguments{
 \item{x}{The first argument, which selects the method:
@@ -99,6 +99,10 @@ the unit variance of the variable, default 1. A scalar gives stage 1,
 and deeper ratios follow \verb{k_s = k_\{s-1\} * (1 - icc_\{s-1\})}. In a
 vector, an \code{NA} after the first entry is derived the same way. It must
 not be given with a \code{\link[=varcomp]{varcomp()}} result.}
+
+\item{solution}{For a fit, the solution assessed, \code{"integer"} (default),
+the design in whole units, or \code{"continuous"}, the sizes before the
+whole-unit requirement. Not with a size given in \code{...}.}
 }
 \value{
 A \code{svyplan_prec} object with \code{type = "cluster"} and the
@@ -150,7 +154,7 @@ prec_cluster(c(15, 5, 4, 8), icc = c(0.01, 0.03, 0.06), unit_relvar = rv)
 # Round trip from n_cluster()
 fit <- n_cluster(c(500, 50), icc = 0.05, cv = 0.05, unit_relvar = rv)
 prec_cluster(fit)
-prec_cluster(fit$operational$n, icc = 0.05, unit_relvar = rv)
+prec_cluster(fit$integer$n, icc = 0.05, unit_relvar = rv)
 
 # Finite population correction of each stage, applied when N is given
 prec_cluster(c(12, 20), icc = 0.05, N = c(16, 2400), unit_relvar = rv)

@@ -128,7 +128,7 @@ test_that("a moe-sized ratio row reports se and moe on the ratio scale", {
     cluster_row(moe = 20, icc_1 = 0.05, var_ratio_1 = 1),
     stage_cost = c(500, 50)
   )
-  res <- prec_cluster(sized)
+  res <- prec_cluster(sized, solution = "continuous")
 
   expect_equal(res$detail$.se, res$detail$.cv * 420, tolerance = 1e-10)
   expect_equal(
@@ -211,7 +211,7 @@ test_that("the operational design is whole units", {
     cluster_row(cv = 0.05, icc_1 = 0.05, var_ratio_1 = 1),
     stage_cost = c(500, 50)
   )
-  op <- res$operational$n
+  op <- res$integer$n
 
   expect_true(all(op == floor(op)))
   expect_true(all(op > 0))

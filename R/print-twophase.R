@@ -1,22 +1,16 @@
 ## Console display of two-phase designs and their assessments
 
-#' Each stratum's fielded subsampling fraction, whole take over whole pool
+#' Each stratum's subsampling fraction in the integer solution
+#'
+#' The fraction the integer precision uses, whole take over the expected
+#' issued phase-1 units of the stratum.
 #' @keywords internal
 #' @noRd
-.twophase_field_nu <- function(x) {
-  d <- x$detail
-  shown <- .twophase_shown(x)
-  r1 <- (x$params$resp_rate %||% 1) * (x$params[["eligibility_rate"]] %||% 1)
-  pool <- if (is.null(d[["n_classified"]])) {
-    .twophase_pool(shown$n[["n_phase1"]], r1 * d$share)
-  } else {
-    r1 <- sum(d[["n_classified"]]) / shown$n[["n_phase1"]]
-    d[["n_classified"]]
-  }
-  ifelse(pool > 0, r1 * shown$n_int / pool, 0)
+.twophase_integer_nu <- function(x) {
+  (x$integer %||% x)$detail$.nu
 }
 
-#' Which strata sit at a bound in the fielded design
+#' Which strata are at a bound in the integer solution
 #' @keywords internal
 #' @noRd
 .twophase_at_bound <- function(x) {
@@ -44,7 +38,7 @@
   )
 }
 
-#' Expected respondents of each phase at the fielded sizes
+#' Expected respondents of each phase at the integer solution
 #' @keywords internal
 #' @noRd
 .twophase_yield_entry <- function(x) {
@@ -102,7 +96,7 @@
 #' @keywords internal
 #' @noRd
 .twophase_assured_entry <- function(x) {
-  o <- x$operational
+  o <- x$integer
   if (is.null(o) || is.null(o$assured)) {
     return(NULL)
   }
@@ -128,7 +122,7 @@
 #' @keywords internal
 #' @noRd
 .twophase_screening_entry <- function(x) {
-  s <- x$operational$screening
+  s <- x$integer$screening
   if (is.null(s)) {
     return(NULL)
   }
@@ -142,8 +136,8 @@
 #' @keywords internal
 #' @noRd
 .twophase_search_entry <- function(x) {
-  search <- x$operational$search
-  if (identical(x$operational$status, "infeasible")) {
+  search <- x$integer$search
+  if (identical(x$integer$status, "infeasible")) {
     return("no feasible whole design")
   }
   if (!identical(search$status, "limit")) {
@@ -168,11 +162,11 @@
   if (is.null(s) || !is.finite(s$n)) {
     return(NULL)
   }
-  cv <- s$cv_int %||% s$cv
+  cv <- s$integer$cv %||% s$cv
   c(
     sprintf(
       "n = %s at cv %s",
-      format(s$n_int %||% round(s$n)),
+      format(s$integer$n %||% round(s$n)),
       .twophase_cv_value(cv, x$params)
     ),
     if (isTRUE(s$better)) "better here, skip phase 1" else "two-phase wins"
@@ -203,7 +197,7 @@
   )
 }
 
-#' The stratum table of the print, the fielded design only
+#' The stratum table of the print, the integer solution only
 #' @keywords internal
 #' @noRd
 .twophase_strata_rows <- function(x) {
@@ -211,7 +205,7 @@
   shown <- .twophase_shown(x)
   out <- data.frame(
     stratum = .summary_label(as.character(d$stratum)),
-    nu = .fmt_sig(.twophase_field_nu(x)),
+    nu = .fmt_sig(.twophase_integer_nu(x)),
     n = format(shown$n_int),
     stringsAsFactors = FALSE
   )
@@ -280,7 +274,7 @@
   infeasible <- identical(plan$continuous_status, "infeasible")
   designs <- data.frame(
     design = c("n_phase1", "n_phase2", "cv", "cost"),
-    field = c(
+    integer = c(
       format(shown$n[["n_phase1"]]),
       format(shown$n[["n_phase2"]]),
       .twophase_cv_value(shown$cv, p),
@@ -318,8 +312,10 @@
   if (!isTRUE(all.equal(d$resp_rate, rep(1, nrow(d))))) {
     strata$resp_rate <- .fmt_input(d$resp_rate)
   }
-  strata$nu <- .fmt_sig(d$nu)
-  strata$continuous <- .fmt_sig(d$n_issued, 6L)
+  if (!infeasible) {
+    strata$nu <- .fmt_sig(d$.nu)
+    strata$continuous <- .fmt_sig(d$.n_issued, 6L)
+  }
   strata$n <- format(shown$n_int)
   if (!is.null(d[["n_classified"]])) {
     strata$classified <- format(d[["n_classified"]])
@@ -345,11 +341,11 @@
     list(
       n = sprintf(
         "%s (continuous %s)",
-        format(s$n_int %||% round(s$n)),
+        format(s$integer$n %||% round(s$n)),
         .fmt_sig(s$n, 7L)
       ),
-      cv = .twophase_cv_value(s$cv_int %||% s$cv, p),
-      cost = format(round(s$cost_int %||% s$cost)),
+      cv = .twophase_cv_value(s$integer$cv %||% s$cv, p),
+      cost = format(round(s$integer$cost %||% s$cost)),
       verdict = paste0(
         if (isTRUE(s$better)) {
           "single-phase is better"
@@ -372,8 +368,8 @@
       nrow(d),
       p$mode
     ),
-    .joint_table("Field and continuous designs", designs, 4L, ""),
-    .titled_block("Field design", field),
+    .joint_table("Integer and continuous solutions", designs, 4L, ""),
+    .titled_block("Integer solution", field),
     .split_table("Strata", strata, "stratum", 20L, "summary()$detail"),
     if (!is.null(single)) {
       c("", "Single-phase comparator", .block_lines(single))
@@ -390,14 +386,14 @@
 .lines_twophase_prec <- function(x) {
   p <- x$params
   d <- x$detail
-  n <- c(p[["n_phase1"]], sum(d$n_issued))
+  n <- c(p[["n_phase1"]], sum(d$.n_issued))
   observed <- !is.null(p[["n_classified"]])
   classified <- if (observed) {
     sum(p[["n_classified"]])
   } else {
     n[1L] * (p[["resp_rate"]] %||% 1) * (p[["eligibility_rate"]] %||% 1)
   }
-  net <- c(classified, sum(d$n_resp))
+  net <- c(classified, sum(d$.n_resp))
   yield <- if (any(net < n)) {
     if (observed) {
       list(
@@ -421,7 +417,7 @@
     list(
       n_phase1 = paste0(
         .fmt_evaluated(n[1L]),
-        if (!is.null(note <- .continuous_optimum_note(p))) {
+        if (!is.null(note <- .solution_note(p))) {
           sprintf(" (%s)", note)
         } else {
           ""

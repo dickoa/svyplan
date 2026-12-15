@@ -9,7 +9,7 @@ test_that("prec_mean() solves the mean an rmoe target needs", {
   expect_equal(x$params$mu, x$moe / 0.04, tolerance = 1e-12)
   expect_equal(as.double(n_mean(x, rmoe = 0.04)), fit$n, tolerance = 1e-12)
   g <- predict(x, data.frame(rmoe = c(0.04, 0.08)))
-  expect_equal(g$mu, c(30, 15), tolerance = 1e-12)
+  expect_equal(g$.mu, c(30, 15), tolerance = 1e-12)
   for (a in list(
     list(cv = 0.1, rmoe = 0.1),
     list(mu = 3, rmoe = 0.1),
@@ -37,15 +37,16 @@ test_that("a two-phase fit coerces, reports its SE and takes overrides", {
   x <- n_twophase(fr, cv = 0.02, phase1_cost = 1)
   expect_identical(
     as.integer(x),
-    setNames(as.integer(x$operational$n), names(x$n))
+    setNames(as.integer(x$integer$n), names(x$n))
   )
   expect_identical(as.double(x), x$n)
   p <- prec_twophase(x)
   expect_equal(survey::SE(x), p$se, tolerance = 1e-12)
-  expect_equal(survey::SE(x), x$cv * x$params$mu, tolerance = 1e-12)
+  expect_equal(survey::SE(x), x$integer$cv * x$params$mu, tolerance = 1e-12)
   whole <- as.integer(x)[["n_phase1"]]
   q <- prec_twophase(x, n_phase1 = whole, alpha = 0.1)
   d <- x$detail
+  d$nu <- d$.nu
   ref <- prec_twophase(
     d[c("stratum", "share", "sd", "unit_cost", "deff", "resp_rate", "nu")],
     n_phase1 = whole,
@@ -56,8 +57,8 @@ test_that("a two-phase fit coerces, reports its SE and takes overrides", {
   )
   expect_equal(q$se, ref$se, tolerance = 1e-12)
   expect_equal(q$moe, ref$moe, tolerance = 1e-12)
-  expect_null(q$params$continuous_optimum)
-  expect_true(p$params$continuous_optimum)
+  expect_null(q$params$solution)
+  expect_identical(p$params$solution, "integer")
   expect_error(prec_twophase(x, foo = 1), "unused argument: 'foo'")
   nomu <- n_twophase(
     fr[names(fr) != "mean"],
@@ -233,8 +234,12 @@ test_that("above 1 the factor survives the integer round trip", {
   )
   s <- summary(fits[[3]])
   expect_identical(s$assumptions$eligible_per_unit, 2.4)
-  g <- predict(fits[[2]], data.frame(eligible_per_unit = c(1, 2.4)))
-  expect_equal(g$n1[2], fits[[2]]$n, tolerance = 1e-12)
+  g <- predict(
+    fits[[2]],
+    data.frame(eligible_per_unit = c(1, 2.4)),
+    solution = "continuous"
+  )
+  expect_equal(g$.n1[2], fits[[2]]$n, tolerance = 1e-12)
 })
 
 test_that("ratio rows take eligible_per_unit in every multi-indicator route", {

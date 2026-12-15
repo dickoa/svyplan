@@ -19,7 +19,7 @@ test_that("a panel sized at a wave reports the target's precision there", {
         resp_rate = lfs_rr,
         target_wave = w
       )
-      back <- prec_panel(plan)
+      back <- prec_panel(plan, solution = "continuous")
       expect_equal(back$moe, target$moe, tolerance = 1e-9)
       expect_equal(back$se, target$se, tolerance = 1e-9)
       expect_equal(back$cv, target$cv, tolerance = 1e-9)
@@ -37,7 +37,7 @@ test_that("a rotating period round-trips on the pooled sample", {
     resp_rate = lfs_rr,
     design = "rotating"
   )
-  back <- prec_panel(plan)
+  back <- prec_panel(plan, solution = "continuous")
   expect_equal(back$moe, target$moe, tolerance = 1e-9)
   expect_equal(back$n_entrants, plan$n_entrants, tolerance = 1e-12)
   expect_equal(back$n_in_sample, plan$n_in_sample, tolerance = 1e-12)
@@ -141,7 +141,7 @@ test_that("named overrides replace the stored assumptions", {
   expect_gt(worse$moe, plan$moe)
   # The recruitment is what was stored: it is the plan being re-read, not a
   # new one being solved.
-  expect_equal(worse$n_issued, plan$n_issued, tolerance = 1e-12)
+  expect_equal(worse$n_issued, plan$integer$n_issued, tolerance = 1e-12)
   expect_equal(
     prec_panel(plan, resp_rate = 0.6)$waves$resp_prob[1L],
     0.6,
@@ -256,7 +256,7 @@ test_that("the round trip keeps a rotation, and can change it", {
     start = "immediate",
     rotation = "2-2-2"
   )
-  back <- prec_panel(x)
+  back <- prec_panel(x, solution = "continuous")
   for (f in c(
     "n_entrants",
     "n_held",
@@ -269,7 +269,7 @@ test_that("the round trip keeps a rotation, and can change it", {
     expect_identical(back[[f]], x[[f]], label = f)
   }
   other <- prec_panel(x, rotation = "4")
-  expect_identical(other$n_entrants, x$n_entrants)
+  expect_identical(other$n_entrants, x$integer$n_entrants)
   expect_identical(other$n_held, other$n_in_sample)
   expect_false(identical(other$periods, x$periods))
   expect_identical(as.double(other$rotation), rep(1, 4))

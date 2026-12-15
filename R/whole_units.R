@@ -533,7 +533,7 @@
     stop(structure(
       list(
         message = sprintf(
-          "the count %s is past the integer range (%s), so it has no integer form. Read it as a double, from $operational$n where the result has a field design",
+          "the count %s is past the integer range (%s), so it has no integer form. Read it as a double, from $integer$n where the result has an integer solution",
           format(max(x, na.rm = TRUE), big.mark = ",", scientific = FALSE),
           format(.Machine$integer.max, big.mark = ",")
         ),

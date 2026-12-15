@@ -12,19 +12,22 @@ test_that("joint constrained allocation has stable public result semantics", {
   expect_identical(fit$type, "alloc_joint")
   expect_identical(fit$method, "bethel")
   expect_true(all(is.na(c(fit$se, fit$moe, fit$cv))))
-  expect_true(all(
-    c("n", "n_int", ".lower", ".upper") %in%
-      names(fit$detail)
-  ))
+  expect_true(all(c(".n", ".lower", ".upper") %in% names(fit$detail)))
+  expect_true(all(c(".n", ".lower", ".upper") %in% names(fit$integer$detail)))
   expect_true(all(fit$constraints$.pass))
-  expect_true(all(fit$operational$constraints$.pass))
-  expect_true(all(fit$detail$n_int == floor(fit$detail$n_int)))
-  expect_true(all(fit$detail$n_int >= ceiling(fit$detail$.lower - 1e-9)))
-  expect_true(all(fit$detail$n_int <= floor(fit$detail$.upper + 1e-9)))
+  expect_true(all(fit$integer$constraints$.pass))
+  expect_true(all(fit$integer$detail$.n == floor(fit$integer$detail$.n)))
+  expect_true(all(fit$integer$detail$.n >= ceiling(fit$detail$.lower - 1e-9)))
+  expect_true(all(fit$integer$detail$.n <= floor(fit$detail$.upper + 1e-9)))
   expect_identical(fit$optimization$classification, "optimal")
-  expect_equal(as.integer(fit), fit$operational$n)
+  expect_equal(as.integer(fit), fit$integer$n)
   expect_equal(as.double(fit), fit$n)
-  expect_equal(as.data.frame(fit), fit$detail)
+  tab <- as.data.frame(fit, solution = "continuous")
+  expect_identical(unique(tab$.solution), "continuous")
+  expect_equal(tab[names(fit$detail)], fit$detail)
+  tab <- as.data.frame(fit)
+  expect_identical(unique(tab$.solution), "integer")
+  expect_equal(tab[names(fit$integer$detail)], fit$integer$detail)
 })
 
 test_that("joint constrained allocation dispatch is strict", {
@@ -82,7 +85,7 @@ test_that("joint allocation honors plan defaults without exposing a method", {
     targets = z$targets,
     plan = svyplan(deff = 1.5, resp_rate = 0.8, min_n_stratum = 3)
   )
-  expect_equal(planned$detail$n, direct$detail$n)
+  expect_equal(planned$detail$.n, direct$detail$.n)
 })
 
 test_that("joint allocation print and predict methods are deliberate", {
@@ -163,8 +166,8 @@ test_that("an all-cv Bethel problem is bit-identical with and without df", {
 
   # a cv-metric constraint sets its variance ceiling with no quantile in it,
   # so nothing the solver sees can move
-  expect_identical(with_df$detail$n, plain$detail$n)
-  expect_identical(with_df$detail$n_int, plain$detail$n_int)
+  expect_identical(with_df$detail$.n, plain$detail$.n)
+  expect_identical(with_df$integer$detail$.n, plain$integer$detail$.n)
   expect_identical(with_df$n, plain$n)
   expect_identical(with_df$constraints$.se, plain$constraints$.se)
   expect_identical(with_df$constraints$.cv, plain$constraints$.cv)
@@ -254,7 +257,7 @@ test_that("a per-target df column takes precedence over the scalar argument", {
     measures = measures,
     targets = transform(targets, df = c(12, 40))
   )
-  expect_equal(res$detail$n, per_row$detail$n)
+  expect_equal(res$detail$.n, per_row$detail$.n)
   expect_equal(res$constraints$.moe, per_row$constraints$.moe)
 })
 
@@ -272,7 +275,7 @@ test_that("frame deff and resp_rate are stratum defaults under the measure rows"
     per_row[[col]] <- c(value, NA)
     by_frame <- n_alloc_joint(per_frame, measures = measures, targets = targets)
     by_row <- n_alloc_joint(frame, measures = per_row, targets = targets)
-    expect_equal(by_frame$detail$n, by_row$detail$n, label = col)
+    expect_equal(by_frame$detail$.n, by_row$detail$.n, label = col)
 
     # The measure row wins where it is set, the frame fills the rest.
     fill <- if (col == "deff") 3 else 0.9
@@ -281,8 +284,8 @@ test_that("frame deff and resp_rate are stratum defaults under the measure rows"
     both <- measures
     both[[col]] <- c(value, fill)
     expect_equal(
-      n_alloc_joint(other, measures = per_row, targets = targets)$detail$n,
-      n_alloc_joint(frame, measures = both, targets = targets)$detail$n,
+      n_alloc_joint(other, measures = per_row, targets = targets)$detail$.n,
+      n_alloc_joint(frame, measures = both, targets = targets)$detail$.n,
       label = col
     )
 
@@ -423,7 +426,7 @@ test_that("a lower allocation is optimal only when it passes the public rule", {
   )
   expect_identical(fit$optimization$classification, "optimal")
   expect_true(all(fit$constraints$.pass))
-  expect_gt(fit$detail$n, 917431)
+  expect_gt(fit$detail$.n, 917431)
 })
 
 ## A frame that is not a data frame

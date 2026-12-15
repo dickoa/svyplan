@@ -134,7 +134,7 @@ test_that("every sizing route reports the whole size a precision came from", {
 test_that("the summary and print of a round trip read the same whole size", {
   for (k in c(7L, 29L, 361L)) {
     fit <- n_prop(prec_prop(p = 0.3, n = k, N = 5000))
-    expect_identical(summary(fit)$sizes[["field"]], as.double(k))
+    expect_identical(summary(fit)$sizes[["integer"]], as.double(k))
     expect_true(any(grepl(
       sprintf("^  n +%d$", k),
       capture.output(print(fit))
@@ -173,7 +173,7 @@ test_that("whole numbers of any size are kept and a tiny size takes a unit", {
   x <- n_mean(var = 1e-14, moe = 1)
   expect_lt(x$n, 1e-12)
   expect_identical(as.integer(x), 1L)
-  expect_identical(summary(x)$sizes[["field"]], 1)
+  expect_identical(summary(x)$sizes[["integer"]], 1)
 })
 
 ## Counts at the integer range
@@ -192,7 +192,7 @@ test_that("a large PSU frame does not overflow a modest multistage design", {
     take_3 = 2
   )
   fit <- expect_no_warning(n_alloc(big, n = 400))
-  expect_identical(fit$detail$n_int, 400L)
+  expect_identical(fit$integer$detail$.n, 400L)
   expect_no_warning(expect_error(
     n_alloc(
       transform(big, N = 4e9, N_1 = 1e9, N_2 = 2e9),
@@ -210,14 +210,14 @@ test_that("an integer count past the range is an error, not NA", {
     min_n_stratum = 3e9
   )
   expect_error(as.integer(j), class = "svyplan_error_count_range")
-  expect_identical(j$operational$n, 3e9)
+  expect_identical(j$integer$n, 3e9)
   frac <- n_alloc_joint(
     data.frame(stratum = "A", N = 1e10),
     measures = data.frame(stratum = "A", name = "y", p = 0.3),
     targets = data.frame(name = "y", cv = 0.1),
     min_n_stratum = 3e9 + .25
   )
-  expect_identical(frac$operational$n, 3000000001)
+  expect_identical(frac$integer$n, 3000000001)
   expect_equal(frac$n, 3e9 + .25)
   at_max <- n_alloc(
     data.frame(stratum = c("A", "B"), N = 3e9, mean = 10, sd = 2),

@@ -24,13 +24,13 @@ test_that("the whole take stays at its optimum for any factorization of the tota
   drift <- vapply(
     fits,
     function(x) {
-      max(abs(x$detail$take_2_int - x$detail$take_2))
+      max(abs(x$integer$detail$.take_2 - x$detail$.take_2))
     },
     numeric(1L)
   )
   expect_true(all(drift < 1))
 
-  cost <- vapply(fits, function(x) x$operational$cost, numeric(1L))
+  cost <- vapply(fits, function(x) x$integer$cost, numeric(1L))
   psu_cost <- max(fr$cost_1 + fr$cost_2 * 20)
   expect_true(all(abs(diff(cost)) <= psu_cost))
 })
@@ -38,12 +38,12 @@ test_that("the whole take stays at its optimum for any factorization of the tota
 test_that("the field total is the closest the whole takes can reach", {
   fr <- cluster_frame()
   for (n in c(1999, 2000, 2001, 2003, 2311)) {
-    d <- n_alloc(fr, n = n)$detail
-    gap <- abs(n - sum(d$n_int))
-    expect_lt(gap, max(d$take_2_int))
-    moved <- abs(n - sum(d$n_int) + outer(c(-1, 1), d$take_2_int))
+    d <- n_alloc(fr, n = n)$integer$detail
+    gap <- abs(n - sum(d$.n))
+    expect_lt(gap, max(d$.take_2))
+    moved <- abs(n - sum(d$.n) + outer(c(-1, 1), d$.take_2))
     expect_true(all(moved >= gap))
-    expect_equal(d$n_int, d$n_1_int * d$take_2_int)
+    expect_equal(d$.n, d$.n_1 * d$.take_2)
   }
 })
 
@@ -51,21 +51,21 @@ test_that("a binding N_1 bounds the PSU count and loses no units", {
   fr <- cluster_frame(N_1 = c(40, 900))
   for (n in c(2000, 2500, 3000, 3500)) {
     x <- n_alloc(fr, n = n)
-    d <- x$detail
+    d <- x$integer$detail
     expect_identical(d$.bound_source[[1L]], "N_1")
-    expect_true(all(d$n_1_int <= fr$N_1))
-    expect_equal(d$n_1_int[[1L]], 40L)
-    expect_lt(abs(sum(d$n_int) - n), max(d$take_2_int))
-    expect_equal(x$operational$n, sum(d$n_int))
+    expect_true(all(d$.n_1 <= fr$N_1))
+    expect_equal(d$.n_1[[1L]], 40L)
+    expect_lt(abs(sum(d$.n) - n), max(d$.take_2))
+    expect_equal(x$integer$n, sum(d$.n))
   }
 })
 
 test_that("moves in several strata at once close the total", {
   fit <- n_alloc(cluster_frame(), n = 1999)
-  d <- fit$detail
-  expect_equal(d$take_2_int, c(13L, 10L))
-  expect_equal(sum(d$n_int), 1999L)
-  expect_equal(fit$operational$n, 1999)
+  d <- fit$integer$detail
+  expect_equal(d$.take_2, c(13L, 10L))
+  expect_equal(sum(d$.n), 1999L)
+  expect_equal(fit$integer$n, 1999)
 })
 
 test_that("one PSU per stratum reaches the closest total those moves allow", {
@@ -91,30 +91,34 @@ test_that("one PSU per stratum reaches the closest total those moves allow", {
 test_that("a take is chosen only if its PSU count fits the universe", {
   south <- cluster_frame(N_1 = c(40, 40))[2, ]
   fit <- n_alloc(south, n = 405, min_n_stratum = 405)
-  expect_lte(fit$detail$n_1_int, 40L)
-  expect_gte(fit$operational$n, 405)
-  expect_equal(fit$detail$n_int, fit$detail$n_1_int * fit$detail$take_2_int)
+  expect_lte(fit$integer$detail$.n_1, 40L)
+  expect_gte(fit$integer$n, 405)
+  expect_equal(
+    fit$integer$detail$.n,
+    fit$integer$detail$.n_1 * fit$integer$detail$.take_2
+  )
 })
 
 test_that("a capped stratum's shortfall moves to strata with room", {
   fr <- cluster_frame(N_1 = c(5000, 1000))
   fit <- n_alloc(fr, n = 20000)
   d <- fit$detail
+  di <- fit$integer$detail
   expect_identical(d$.bound_source[[2L]], "N_1")
-  expect_true(all(d$n_1_int <= fr$N_1))
-  expect_equal(fit$operational$n, 20000)
-  expect_gt(d$n_int[[1L]], round(d$n[[1L]]))
+  expect_true(all(di$.n_1 <= fr$N_1))
+  expect_equal(fit$integer$n, 20000)
+  expect_gt(di$.n[[1L]], round(d$.n[[1L]]))
 })
 
 test_that("a take rises rather than the total falling when every stratum is capped", {
   fr <- cluster_frame(N_1 = c(1000, 1000))
   fit <- n_alloc(fr, n = 23200)
-  d <- fit$detail
-  expect_equal(fit$operational$n, 23200)
-  expect_true(all(d$n_1_int <= fr$N_1))
-  expect_equal(d$n_int, d$n_1_int * d$take_2_int)
+  d <- fit$integer$detail
+  expect_equal(fit$integer$n, 23200)
+  expect_true(all(d$.n_1 <= fr$N_1))
+  expect_equal(d$.n, d$.n_1 * d$.take_2)
   for (n in seq(22800, 23250, by = 50)) {
-    op <- n_alloc(fr, n = n)$operational$n
+    op <- n_alloc(fr, n = n)$integer$n
     expect_lte(abs(op - n), 7, label = paste("n =", n))
   }
 })
@@ -134,9 +138,10 @@ test_that("a shortfall within half a take keeps the cost-optimal take", {
   )
   fit <- n_alloc(fr, n = 997)
   d <- fit$detail
-  expect_lt(abs(d$take_2_int - d$take_2), 1)
-  expect_lte(997 - fit$operational$n, d$take_2_int / 2)
-  expect_lte(d$n_1_int, 50L)
+  di <- fit$integer$detail
+  expect_lt(abs(di$.take_2 - d$.take_2), 1)
+  expect_lte(997 - fit$integer$n, di$.take_2 / 2)
+  expect_lte(di$.n_1, 50L)
 })
 
 test_that("an overshoot beyond half a take is an error naming the smallest design", {
@@ -151,7 +156,7 @@ test_that("an overshoot beyond half a take is an error naming the smallest desig
     cost_2 = 50
   )
   expect_error(n_alloc(fr, n = 30, min_n_stratum = 15), "holds 40 units")
-  expect_equal(n_alloc(fr, n = 36, min_n_stratum = 15)$operational$n, 40)
+  expect_equal(n_alloc(fr, n = 36, min_n_stratum = 15)$integer$n, 40)
 
   five <- data.frame(
     stratum = letters[1:5],
@@ -168,7 +173,7 @@ test_that("an overshoot beyond half a take is an error naming the smallest desig
 
 ## The field design and prec_alloc() agree
 
-test_that("prec_alloc() at the fielded stage sizes reproduces $operational", {
+test_that("prec_alloc() at the fielded stage sizes reproduces $integer", {
   fr <- cluster_frame()
   fits <- list(
     n = n_alloc(fr, n = 2000),
@@ -183,10 +188,11 @@ test_that("prec_alloc() at the fielded stage sizes reproduces $operational", {
   )
   for (mode in names(fits)) {
     fit <- fits[[mode]]
-    d <- fit$detail
-    field <- prec_alloc(fit, n = d$n_int, take_2 = d$take_2_int)
-    expect_equal(field$cv, fit$operational$cv, tolerance = 1e-12, label = mode)
-    expect_equal(field$se, fit$operational$se, tolerance = 1e-12, label = mode)
+    d <- fit$integer$detail
+    field <- prec_alloc(fit, n = d$.n, take_2 = d$.take_2)
+    expect_equal(field$cv, fit$integer$cv, tolerance = 1e-12, label = mode)
+    expect_equal(field$se, fit$integer$se, tolerance = 1e-12, label = mode)
+    expect_equal(prec_alloc(fit)$se, fit$integer$se, tolerance = 1e-12)
   }
 })
 
@@ -198,8 +204,8 @@ test_that("an element allocation's field design needs no take", {
   )
   fit <- n_alloc(fr, n = 301)
   expect_equal(
-    prec_alloc(fit, n = fit$detail$n_int)$cv,
-    fit$operational$cv,
+    prec_alloc(fit, n = fit$integer$detail$.n)$cv,
+    fit$integer$cv,
     tolerance = 1e-12
   )
   expect_error(prec_alloc(fit, take_2 = 5), "no cluster stages")
@@ -207,15 +213,15 @@ test_that("an element allocation's field design needs no take", {
 
 test_that("the take_2 override is honored and validated", {
   fit <- n_alloc(cluster_frame(), n = 2000)
-  d <- fit$detail
-  base <- prec_alloc(fit, n = d$n_int)$cv
+  d <- fit$integer$detail
+  base <- prec_alloc(fit, n = d$.n)$cv
   expect_false(isTRUE(all.equal(
-    prec_alloc(fit, n = d$n_int, take_2 = d$take_2_int)$cv,
+    prec_alloc(fit, n = d$.n, take_2 = d$.take_2)$cv,
     base
   )))
   expect_equal(
-    prec_alloc(fit, n = d$n_int, take_2 = 10)$cv,
-    prec_alloc(fit, n = d$n_int, take_2 = c(10, 10))$cv
+    prec_alloc(fit, n = d$.n, take_2 = 10)$cv,
+    prec_alloc(fit, n = d$.n, take_2 = c(10, 10))$cv
   )
   expect_error(prec_alloc(fit, take_2 = c(1, 2, 3)), "one per stratum")
   expect_error(prec_alloc(fit, take_2 = 0), "positive")
@@ -244,7 +250,11 @@ test_that("the take_2 override is honored and validated", {
     prec_alloc_joint(joint, take_2 = 40)$detail$.achieved,
     same
   )))
-  expect_identical(summary(prec_alloc_joint(joint))$basis, "continuous optimum")
+  expect_identical(summary(prec_alloc_joint(joint))$basis, "integer solution")
+  expect_identical(
+    summary(prec_alloc_joint(joint, solution = "continuous"))$basis,
+    "continuous solution"
+  )
   expect_identical(
     summary(prec_alloc_joint(joint, take_2 = 40))$basis,
     "supplied allocation"
@@ -283,11 +293,11 @@ test_that("a searched take passes the take cap prec_alloc() applies", {
       cost_2 = 10
     )
     fit <- suppressWarnings(n_alloc(f, budget = 6000, alloc = "optimal"))
-    take <- fit$detail$take_2_int
+    take <- fit$integer$detail$.take_2
     expect_true(all(take <= floor(f$N / f$N_1)), info = ratio)
     expect_no_error(
       suppressWarnings(
-        prec_alloc(transform(f, take_2 = take), n = fit$detail$n_int)
+        prec_alloc(transform(f, take_2 = take), n = fit$integer$detail$.n)
       ),
       message = paste(ratio)
     )

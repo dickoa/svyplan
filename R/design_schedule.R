@@ -25,11 +25,11 @@
 #'   identifiers for any subset of the generated selection names. Unnamed or
 #'   unknown entries are an error, and entries are never matched by
 #'   position.
-#' @param rounding The operational rounding rule, `"ceiling"` (default and
-#'   the one rule supported), applied to each panel before totals are formed
-#'   and recorded in `$rounding`. Operational counts are stored as
-#'   whole-valued numerics so plans above R's 32-bit integer range remain
-#'   representable. With a finite population, the rounded schedule must not
+#' @param rounding The rule that makes the issue of each panel whole,
+#'   `"ceiling"` (default and the one rule supported), applied to each panel
+#'   before totals are formed and recorded in `$rounding`. Whole counts are
+#'   stored as whole-valued numerics so plans above R's 32-bit integer
+#'   range remain representable. With a finite population, the rounded schedule must not
 #'   have more frame units at any period than the `N` of the target,
 #'   out-of-sample spells included.
 #' @param take `NULL` (default), or a positive whole number of units drawn
@@ -71,7 +71,10 @@
 #'   \item{`selections`}{One row per selection from the frame: `startup` at
 #'     period 1, then one named `period_k` for each later period the horizon
 #'     policy allows, each with its `entry_period`, frame role, number of
-#'     panels and issue. Continuous and operational issue remain separate.}
+#'     `panels`, and issue. `panel_issue` is the whole issue of one panel,
+#'     the issue per panel rounded up. `continuous_issue` and
+#'     `integer_issue` are the issue of the selection in assignment units,
+#'     before that rounding and after it (`panels * panel_issue`).}
 #'   \item{`schedule`}{The dense panel grid over periods 1 through `horizon`,
 #'     one row per panel at each `period` and `subround`, with the columns
 #'     described under Details. A row is in one of three states. Before a
@@ -86,7 +89,7 @@
 #'     interviews only and has fixed empty columns under the other
 #'     policies.}
 #'   \item{`issue`}{One row per subround of each period: the `selection`
-#'     made there, its continuous and operational issue in assignment units,
+#'     made there, its `continuous_issue` and `integer_issue` in assignment units,
 #'     `cohort_issue`, the units of the cohorts first interviewed there,
 #'     which is where their units are drawn, and `equilibrium`.
 #'     [as.data.frame()] returns this view.}
@@ -157,7 +160,7 @@
 #' of a group for every cohort. The PSU allocation then uses the total of
 #' the schedule. Over a frame whose units are the PSUs, with an `n_step` column
 #' set to `G`, the number of start-up panels,
-#' `n_alloc(transform(psu_frame, n_step = G), n = schedule$selections$operational_issue[1])`
+#' `n_alloc(transform(psu_frame, n_step = G), n = schedule$selections$integer_issue[1])`
 #' gives each stratum a whole number of panels, so that the master sample
 #' has the PSU count of the schedule.
 #'
@@ -399,15 +402,15 @@ design_schedule <- function(
   )
   per_panel <- entrant_issue / (.schedule_unit(take) * subrounds)
   # Whole-valued doubles remain exact far beyond R's 32-bit integer range.
-  # Operational counts are counts by value, not storage-mode integers.
+  # Whole counts are counts by value, not storage-mode integers.
   panel_issue <- .whole_count(per_panel)
   panels <- plan$panels * subrounds
   selections <- data.frame(
     selection = plan$selection,
     entry_period = as.integer(plan$entry_period),
     frame_role = c("startup", rep(refreshment, nrow(plan) - 1L)),
-    planned_issue = per_panel * panels,
-    operational_issue = panel_issue * panels,
+    continuous_issue = per_panel * panels,
+    integer_issue = panel_issue * panels,
     panels = as.integer(panels),
     panel_issue = rep(panel_issue, nrow(plan)),
     frame_vintage = .schedule_frame_vintages(frame_vintage, plan$selection),
@@ -1056,8 +1059,8 @@ design_schedule <- function(
       period = period,
       subround = subround,
       selection = if (nrow(at) == 0L) NA_character_ else at$selection[[1L]],
-      planned_issue = if (nrow(at) == 0L) 0 else at$planned_issue[[1L]],
-      operational_issue = if (nrow(at) == 0L) 0 else at$operational_issue[[1L]],
+      continuous_issue = if (nrow(at) == 0L) 0 else at$continuous_issue[[1L]],
+      integer_issue = if (nrow(at) == 0L) 0 else at$integer_issue[[1L]],
       cohort_issue = opened[[r]] * selections$panel_issue[[1L]] * unit,
       equilibrium = equilibrium[[period]],
       stringsAsFactors = FALSE
@@ -1314,8 +1317,8 @@ design_schedule <- function(
     "selection",
     "entry_period",
     "frame_role",
-    "planned_issue",
-    "operational_issue",
+    "continuous_issue",
+    "integer_issue",
     "panels",
     "panel_issue",
     "frame_vintage",
@@ -1327,8 +1330,8 @@ design_schedule <- function(
     "period",
     "subround",
     "selection",
-    "planned_issue",
-    "operational_issue",
+    "continuous_issue",
+    "integer_issue",
     "cohort_issue",
     "equilibrium"
   )
@@ -1361,12 +1364,13 @@ design_schedule <- function(
       !is.integer(selections$entry_period) ||
       anyNA(selections$entry_period) ||
       !identical(selections$entry_period, as.integer(plan$entry_period)) ||
-      !is.numeric(selections$planned_issue) ||
+      !is.numeric(selections$continuous_issue) ||
       any(
-        !is.finite(selections$planned_issue) | selections$planned_issue <= 0
+        !is.finite(selections$continuous_issue) |
+          selections$continuous_issue <= 0
       ) ||
-      !whole_counts(selections$operational_issue, lower = 1) ||
-      any(selections$operational_issue < selections$planned_issue) ||
+      !whole_counts(selections$integer_issue, lower = 1) ||
+      any(selections$integer_issue < selections$continuous_issue) ||
       !identical(selections$panels, expected_panels) ||
       !whole_counts(selections$panel_issue, lower = 1) ||
       !is.character(selections$frame_vintage) ||
@@ -1383,10 +1387,10 @@ design_schedule <- function(
   per_panel <- x$n_entrants / (unit * s)
   expected_panel_issue <- rep(.whole_count(per_panel), nrow(selections))
   if (
-    !same(selections$planned_issue, per_panel * expected_panels) ||
+    !same(selections$continuous_issue, per_panel * expected_panels) ||
       !same(selections$panel_issue, expected_panel_issue) ||
       !same(
-        selections$operational_issue,
+        selections$integer_issue,
         expected_panel_issue * expected_panels
       )
   ) {
@@ -1535,13 +1539,13 @@ design_schedule <- function(
       !is.integer(issue$subround) ||
       !identical(issue$period, rep(seq_len(horizon), each = s)) ||
       !identical(issue$subround, rep(seq_len(s), times = horizon)) ||
-      !is.numeric(issue$planned_issue) ||
-      !whole_counts(issue$operational_issue) ||
+      !is.numeric(issue$continuous_issue) ||
+      !whole_counts(issue$integer_issue) ||
       !whole_counts(issue$cohort_issue) ||
       !is.logical(issue$equilibrium) ||
       anyNA(issue$equilibrium) ||
-      any(issue$planned_issue < 0) ||
-      any(issue$operational_issue < issue$planned_issue)
+      any(issue$continuous_issue < 0) ||
+      any(issue$integer_issue < issue$continuous_issue)
   ) {
     fail("the issue profile is inconsistent")
   }

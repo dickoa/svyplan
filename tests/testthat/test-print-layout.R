@@ -198,9 +198,13 @@ test_that("a probability inside (0, 1) never prints as a bound", {
 
 test_that("a fit read back under changed inputs is not labeled its optimum", {
   x <- n_prop(p = 0.3, moe = 0.05)
-  same <- capture.output(print(prec_prop(x)))
-  changed <- capture.output(print(prec_prop(x, deff = 2)))
-  expect_match(same[2L], "(continuous optimum)", fixed = TRUE)
+  same <- capture.output(print(prec_prop(x, solution = "continuous")))
+  changed <- capture.output(print(prec_prop(
+    x,
+    deff = 2,
+    solution = "continuous"
+  )))
+  expect_match(same[2L], "(continuous solution)", fixed = TRUE)
   expect_false(any(grepl("optimum", changed)))
   expect_match(
     paste(changed, collapse = " "),
@@ -215,12 +219,16 @@ test_that("a fit read back under changed inputs is not labeled its optimum", {
   )
   f <- n_alloc(fr, cv = 0.02)
   expect_identical(
-    summary(prec_alloc(f, deff = 2))$basis,
+    summary(prec_alloc(f, deff = 2, solution = "continuous"))$basis,
     "continuous allocation from the original fit"
   )
-  expect_identical(summary(prec_alloc(f))$basis, "continuous optimum")
   expect_identical(
-    summary(prec_alloc(f, n = f$detail$n_int, deff = 2))$basis,
+    summary(prec_alloc(f, deff = 2))$basis,
+    "integer allocation from the original fit"
+  )
+  expect_identical(summary(prec_alloc(f))$basis, "integer solution")
+  expect_identical(
+    summary(prec_alloc(f, n = f$integer$detail$.n, deff = 2))$basis,
     "supplied allocation"
   )
 })

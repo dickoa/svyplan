@@ -94,11 +94,11 @@ test_that("a one-domain joint budget fit meets min_n_domain", {
 test_that("a non-Wald precision result sizes again in moe mode", {
   fit <- n_multi(data.frame(name = "a", p = 0.3, cv = 0.05))
   for (m in c("wilson", "logodds", "beta")) {
-    pr <- prec_multi(fit, prop_method = m)
+    pr <- prec_multi(fit, prop_method = m, solution = "continuous")
     again <- n_multi(pr)
     expect_equal(again$n, fit$n, tolerance = 1e-8)
     expect_equal(
-      prec_multi(again)$detail$.moe,
+      prec_multi(again, solution = "continuous")$detail$.moe,
       pr$detail$.moe,
       tolerance = 1e-8
     )
@@ -110,7 +110,7 @@ test_that("a field size rounded up to the census does not warn", {
     x <- n_multi(data.frame(name = "a", p = 0.5, moe = 0.005, N = 100))
   )
   expect_lt(x$n, 100)
-  expect_equal(x$detail$.cv_field, 0)
+  expect_equal(x$integer$detail$.cv, 0)
 })
 
 test_that("indicator table messages name the mean column", {

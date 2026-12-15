@@ -120,7 +120,7 @@ test_that("budget-mode CV is the CV prec_cluster() recomputes", {
       fit <- n_cluster(ind, stage_cost = cost, budget = 1e5)
       expect_equal(
         fit$cv,
-        prec_cluster(fit)$cv,
+        prec_cluster(fit, solution = "continuous")$cv,
         tolerance = 1e-8,
         info = sprintf("%d-stage, resp_rate=%.2f", stages, rr)
       )
@@ -151,10 +151,14 @@ test_that("a fixed stage_1 is respected by the continuous two-stage solution", {
     stage_n = c(30, NA)
   )
   expect_equal(fit$n[[1L]], 30, tolerance = 1e-8)
-  expect_equal(fit$operational$n[[1L]], 30)
+  expect_equal(fit$integer$n[[1L]], 30)
   # The take must be the one that reaches the target at that PSU count, not
   # the unconstrained cost optimum.
-  expect_equal(prec_cluster(fit)$cv, 0.08, tolerance = 1e-6)
+  expect_equal(
+    prec_cluster(fit, solution = "continuous")$cv,
+    0.08,
+    tolerance = 1e-6
+  )
 })
 
 test_that("a fixed stage_1 matches n_cluster, response or not", {
@@ -216,10 +220,12 @@ test_that("clustered n_alloc integerizes on the responding take", {
   fit <- n_alloc(frame, cv = 0.05)
   # 58 PSUs of 20 issued units, half responding, meet the target exactly under
   # the documented expected-take model.
-  expect_equal(fit$detail$n_1_int, 58)
+  expect_equal(fit$integer$detail$.n_1, 58)
   responding <- 20 * 0.5
   expect_equal(
-    sqrt((1 + 0.05 * (responding - 1)) / (fit$detail$n_1_int * responding)),
+    sqrt(
+      (1 + 0.05 * (responding - 1)) / (fit$integer$detail$.n_1 * responding)
+    ),
     0.05,
     tolerance = 1e-6
   )
@@ -236,8 +242,8 @@ test_that("the operational cluster CV is the one prec_alloc confirms", {
     resp_rate = c(0.5, 0.8)
   )
   fit <- n_alloc(frame, cv = 0.06)
-  expect_true(all(fit$detail$n_1_int <= fit$detail$n_1 + 1))
-  expect_lte(prec_alloc(fit, n = fit$detail$n_int)$cv, 0.06 * (1 + 1e-6))
+  expect_true(all(fit$integer$detail$.n_1 <= fit$detail$.n_1 + 1))
+  expect_lte(prec_alloc(fit, n = fit$integer$detail$.n)$cv, 0.06 * (1 + 1e-6))
 })
 
 ## Three-stage fixed-stage inversions
@@ -266,7 +272,12 @@ test_that("every three-stage fixed-stage combination meets an attainable target"
     fit <- n_cluster(base, stage_cost = c(500, 100, 50), stage_n = sn)
     label <- paste(sn, collapse = ",")
     expect_equal(fit$cv, 0.10, tolerance = 1e-6, info = label)
-    expect_equal(prec_cluster(fit)$cv, 0.10, tolerance = 1e-6, info = label)
+    expect_equal(
+      prec_cluster(fit, solution = "continuous")$cv,
+      0.10,
+      tolerance = 1e-6,
+      info = label
+    )
     for (s in which(!is.na(sn))) {
       expect_equal(unname(fit$n[s]), sn[s], tolerance = 1e-8, info = label)
     }
@@ -306,7 +317,7 @@ test_that("PSU response leaves the integer take alone", {
         resp_rate_1 = rp
       )
       fit <- n_alloc(frame, cv = 0.05)
-      c(fit$detail$take_2, fit$detail$take_2_int)
+      c(fit$detail$.take_2, fit$integer$detail$.take_2)
     },
     numeric(2L)
   )
@@ -329,13 +340,13 @@ test_that("the operational cluster CV reads the ultimate rate in the bracket", {
   )
   fit <- n_alloc(frame, cv = 0.05)
   responding <- 20 * 0.8
-  n_net <- fit$detail$n_1_int * responding * 0.5
+  n_net <- fit$integer$detail$.n_1 * responding * 0.5
   expect_equal(
-    fit$operational$cv,
+    fit$integer$cv,
     sqrt(
       (1 + 0.05 * (responding - 1)) /
         n_net *
-        (1 - fit$detail$n_1_int * 20 * 0.8 * 0.5 / 1e6)
+        (1 - fit$integer$detail$.n_1 * 20 * 0.8 * 0.5 / 1e6)
     ),
     tolerance = 1e-4
   )
@@ -458,14 +469,15 @@ test_that("stored rate names keep each rate on its stage when read back", {
   fit <- fit_with(c(0.6, 0.95, 0.8))
   expect_false(isTRUE(all.equal(fit$n, fit_with(c(0.8, 0.95, 0.6))$n)))
 
-  again <- n_cluster(prec_cluster(fit))
+  again <- n_cluster(prec_cluster(fit, solution = "continuous"))
   expect_equal(again$n, fit$n)
   expect_identical(again$params$resp_rate, fit$params$resp_rate)
 
-  grid <- predict(fit, data.frame(resp_rate = 0.7))
+  grid <- predict(fit, data.frame(resp_rate = 0.7), solution = "continuous")
   expect_equal(
-    unlist(grid[1, c("ea", "hh", "p")]),
-    fit_with(c(0.6, 0.95, 0.7))$n
+    unlist(grid[1, c(".ea", ".hh", ".p")]),
+    fit_with(c(0.6, 0.95, 0.7))$n,
+    ignore_attr = TRUE
   )
 
   direct <- prec_cluster(
@@ -477,12 +489,12 @@ test_that("stored rate names keep each rate on its stage when read back", {
     resp_rate = c(0.6, 0.95, 0.7)
   )
   expect_equal(
-    as.double(effective_n(fit, continuous = TRUE, resp_rate = 0.7)),
+    as.double(effective_n(fit, solution = "continuous", resp_rate = 0.7)),
     as.double(effective_n(direct))
   )
   expect_false(isTRUE(all.equal(
-    as.double(effective_n(fit, continuous = TRUE, resp_rate = 0.7)),
-    as.double(effective_n(fit, continuous = TRUE))
+    as.double(effective_n(fit, solution = "continuous", resp_rate = 0.7)),
+    as.double(effective_n(fit, solution = "continuous"))
   )))
 })
 
@@ -497,10 +509,10 @@ test_that("a cluster summary prints with named stage rates", {
   )
   s <- summary(fit)
   expect_identical(
-    names(s$field),
+    names(s$integer),
     c("respondents", "net_take", "deff", "effective", "df")
   )
-  expect_equal(s$field[["net_take"]], 14 * 0.8)
+  expect_equal(s$integer[["net_take"]], 14 * 0.8)
   out <- capture.output(print(s))
   expect_true(any(grepl("^  resp_rate +0\\.9, 0\\.8$", out)))
 })

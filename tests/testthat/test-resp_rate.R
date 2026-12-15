@@ -513,7 +513,7 @@ test_that("cost is charged on the gross take and n stays gross", {
   expect_equal(res$total_n, a * m, tolerance = 1e-9)
 
   # and the operational design pays for whole issued units
-  op <- res$operational
+  op <- res$integer
   expect_equal(
     op$cost,
     op$n[["stage_1"]] * (C1 + C2 * op$n[["stage_2"]]),
@@ -530,9 +530,9 @@ test_that("n_alloc rebuilds its inflation factor from the responding take", {
     cost_1 = c(500, 500),
     cost_2 = c(10, 10)
   )
-  base <- n_alloc(fr, n = 2000)$detail$take_2
-  unit <- n_alloc(transform(fr, resp_rate = 0.8), n = 2000)$detail$take_2
-  psu <- n_alloc(transform(fr, resp_rate_1 = 0.8), n = 2000)$detail$take_2
+  base <- n_alloc(fr, n = 2000)$detail$.take_2
+  unit <- n_alloc(transform(fr, resp_rate = 0.8), n = 2000)$detail$.take_2
+  psu <- n_alloc(transform(fr, resp_rate_1 = 0.8), n = 2000)$detail$.take_2
 
   expect_equal(
     unname(unit[1]),
@@ -559,7 +559,7 @@ test_that("the stratum SD is inflated by the responding take, not the issued one
 
   # Stratum A realizes clusters of 10 and B of 20, so A suffers less
   # clustering per issued unit and takes the larger share.
-  expect_gt(res$detail$n[1], res$detail$n[2])
+  expect_gt(res$detail$.n[1], res$detail$.n[2])
 
   # The decisive check: the cluster frame must match an element-level frame
   # whose SDs are inflated by hand at the *responding* take. Using the issued
@@ -574,7 +574,7 @@ test_that("the stratum SD is inflated by the responding take, not the issued one
     ),
     n = 2000
   )
-  expect_equal(res$detail$n, equivalent$detail$n, tolerance = 1e-10)
+  expect_equal(res$detail$.n, equivalent$detail$.n, tolerance = 1e-10)
   expect_equal(res$se, equivalent$se, tolerance = 1e-12)
 })
 
@@ -604,10 +604,10 @@ test_that("effective_n nets every stage a cluster design loses units at", {
     unit_relvar = 1
   )
   expect_equal(
-    as.double(effective_n(plan, continuous = TRUE)),
+    as.double(effective_n(plan, solution = "continuous")),
     plan$total_n *
       (0.95 * 0.9 * 0.85) /
-      as.double(design_effect(plan, continuous = TRUE)),
+      as.double(design_effect(plan, solution = "continuous")),
     tolerance = 1e-8
   )
 })
@@ -636,7 +636,11 @@ test_that("a plan and predict() pass every stage rate", {
     cv = 0.05,
     unit_relvar = 1
   )
-  grid <- predict(x, data.frame(resp_rate = c(1, 0.8, 0.6)))
+  grid <- predict(
+    x,
+    data.frame(resp_rate = c(1, 0.8, 0.6)),
+    solution = "continuous"
+  )
   expect_equal(nrow(grid), 3L)
-  expect_true(all(diff(grid$stage_2) > 0))
+  expect_true(all(diff(grid$.stage_2) > 0))
 })

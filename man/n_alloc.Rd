@@ -88,7 +88,7 @@ none.}
 \item{\code{max_n_stratum}}{Largest sample size of the stratum, \code{NA} for
 none. Element frames only.}
 \item{\code{n_step}}{Step of the whole size, \code{NA} or 1 for none, so that
-\code{n_int} is a multiple of \code{n_step}. Element frames only.}
+the integer \code{.n} is a multiple of \code{n_step}. Element frames only.}
 \item{\code{take_all}}{Logical, or 0 and 1. \code{TRUE} selects every unit of
 the stratum, a census stratum. Element frames only.}
 \item{\code{deff}, \code{resp_rate}, \code{eligibility_rate}, \code{eligible_per_unit}}{
@@ -203,24 +203,25 @@ listing can return a \code{"heuristic"} design.}
 \value{
 A \code{svyplan_alloc} object with \code{type = "alloc"} and \code{stages}, 1
 for an element frame and \eqn{S \ge 2} for a cluster frame. The total
-\code{n} and the precision \code{se}, \code{moe}, \code{cv} and \code{rmoe} are those of the
-continuous allocation. \code{binding} is \code{"lower_bound"} when a stratum is
+\code{n}, \code{cost}, \code{status} and the precision \code{se}, \code{moe}, \code{cv} and \code{rmoe}
+are those of the continuous solution. \code{binding} is \code{"lower_bound"} when a stratum is
 at its lower bound, \code{"upper_bound"} when a stratum is at its upper
 bound and none at its lower bound, and \code{"none"} otherwise.
 
-\verb{$detail}, also returned by \code{as.data.frame()}, has one row per stratum
-with \code{stratum}, \code{N}, \code{sd}, \code{unit_cost}, the continuous size \code{n}, the
-whole size \code{n_int}, the gross weight \code{weight = N / n}, the effective
-size \code{n_eff}, the bounds \code{.lower} and \code{.upper}, \code{.binding} and
-\code{.bound_source}, the precision of the stratum (\code{.se}, \code{.moe}, \code{.rmoe},
-\code{.cv}) and its share of the variance \code{.share}. A cluster frame adds
-\code{take_2}, ..., \code{take_S}, \code{n_1}, \code{n_1_int} and \code{take_2_int}, ...,
-\code{take_S_int}, and, with stage populations, \code{N_1}, ..., \verb{N_\{S-1\}} and
-the first-stage sampling fraction \code{.frac_1 = n_1 / N_1}.
+\verb{$detail} has one row per stratum with \code{stratum}, \code{N}, \code{sd},
+\code{unit_cost}, the size \code{.n}, the gross weight \code{.weight = N / .n}, the
+effective size \code{.n_eff}, the bounds \code{.lower} and \code{.upper}, \code{.binding}
+and \code{.bound_source}, the precision of the stratum (\code{.se}, \code{.moe},
+\code{.rmoe}, \code{.cv}) and its share of the variance \code{.share}. A cluster frame
+adds the takes \code{.take_2}, ..., \code{.take_S} (an input \code{take_s} is kept as a
+separate column), the PSU count \code{.n_1}, and, with stage populations, \code{N_1}, ...,
+\verb{N_\{S-1\}} and the first-stage sampling fraction \code{.frac_1 = .n_1 / N_1}.
 
-\verb{$operational} is the whole design to field, with \code{n}, \code{cost} and the
-precision of the whole sizes, and \code{status} in the searched modes.
-\code{as.integer()} returns its total. \verb{$optimization} records the search
+\verb{$integer} is the integer solution, with the same fields and its own \code{detail} and \code{domains} at the whole sizes and
+takes. Its \code{status} is the search status in the searched modes,
+\code{"optimal"} for the exact whole allocation at a fixed \code{n}, and \code{NA} for
+a rounded design. \code{as.integer()} returns its total, and
+\code{as.data.frame()} returns either table. \verb{$optimization} records the search
 in the searched modes. \verb{$domains} has one row per domain when
 \code{domains} is set. \verb{$rates} has the rates of each stratum after the
 arguments and the columns of \code{frame} are combined: \code{resp_rate_1}, ...,
@@ -276,7 +277,7 @@ For a later draw from the same element frame, \code{n} is the cumulative
 target and \code{N} stays the population size. \code{min_n_stratum} is the number
 already issued in each stratum, or an existing floor where that is
 larger, and \code{sd} is updated when new estimates exist. The next draw takes
-\code{detail$n_int} minus the issued count in each stratum, from units not
+\code{integer$detail$.n} minus the issued count in each stratum, from units not
 issued before.
 }
 
@@ -320,7 +321,7 @@ stratum proposes the whole totals near its share of \code{n} that its stage
 sizes, PSU counts and bounds allow. These are other PSU counts at its
 rounded takes, also for a stratum whose takes are all fixed, and other
 free takes that give a nearby total exactly. They keep the PSU count and
-the free takes within a factor of two of the continuous design, and allow
+the free takes within a factor of two of the continuous solution, and allow
 any PSU count and takes within the stage sizes when that design has less
 than one PSU. The totals of the strata are chosen to meet every
 \code{min_n_domain} floor and to add up to \code{n}, or to come as close to it as
@@ -330,20 +331,20 @@ not found, and a floor that only such designs meet is an error. Under
 \code{"optimal"}, a stratum whose allocation requires more than \code{N_1} PSUs
 takes every PSU and raises its free takes.
 
-In the searched modes, the whole design is found by branch-and-bound
+In the searched modes, the integer solution is found by branch-and-bound
 over the whole PSU counts and the whole takes at every stage, within the
-limits of \code{control}. \verb{$operational$status} is \code{"optimal"}, or \code{"limit"}
+limits of \code{control}. \verb{$integer$status} is \code{"optimal"}, or \code{"limit"}
 when the node limit stopped the search, and \verb{$optimization$search}
 records the search. With three or more stages, a stratum whose take
 combinations are too many to list keeps a greedy rounding of the
-continuous design. A feasible starting design that numerical pruning
+continuous solution. A feasible starting design that numerical pruning
 would lose is kept. Both cases have the status \code{"heuristic"} and give a
 warning.
 
 A target or a budget that the cost-optimal takes cannot meet is accepted
 when the search can still vary a take. The search then runs over every
-take first, and the continuous design is the design at the takes of the
-whole design, recorded in \verb{$params$searched_takes}. \code{\link[=prec_alloc]{prec_alloc()}}
+take first, and the continuous solution is the design at the takes of
+the integer solution, recorded in \verb{$params$searched_takes}. \code{\link[=prec_alloc]{prec_alloc()}}
 assesses the design at those takes, and a new target given to
 \code{\link[=n_alloc]{n_alloc()}} with that assessment sizes the original request again. The
 target is an error when the search proves that no whole design exists,
@@ -351,7 +352,7 @@ and a search that stops without a design stops with an error of class
 \code{svyplan_error_search_limit}. With \code{domains}, a domain whose design is
 set by its \code{min_n_domain} floor, or changed by the repair of that floor,
 is not proven either. Its record in \verb{$optimization$domains} is
-\code{"heuristic"} with a \code{reason}, and so is \verb{$operational$status}.
+\code{"heuristic"} with a \code{reason}, and so is \verb{$integer$status}.
 }
 
 \subsection{Domains and steps}{
@@ -362,7 +363,7 @@ population is reported in \verb{$se}, \verb{$moe} and \verb{$cv} and is not a
 constraint. \code{\link[=n_alloc_joint]{n_alloc_joint()}} applies a national target and domain
 targets together, and targets for several indicators.
 
-With \code{frame$n_step} on an element frame, the \code{n_int} of every stratum is
+With \code{frame$n_step} on an element frame, the integer \code{.n} of every stratum is
 a whole multiple of \code{n_step}.
 }
 }
@@ -393,7 +394,7 @@ n_alloc(frame, n = 600, max_n_stratum = c(B = 200))
 pilot <- data.frame(stratum = c("A", "B"), N = 500, sd = 10)
 issued <- c(A = 80, B = 20)
 wave2 <- n_alloc(pilot, n = sum(issued) + 40, min_n_stratum = issued)
-wave2$detail$n_int - issued
+wave2$integer$detail$.n - issued
 
 frame_domains <- data.frame(
   province = c("North", "North", "South", "South"),

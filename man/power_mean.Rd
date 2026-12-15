@@ -104,8 +104,8 @@ A \code{svyplan_power} object with components:
 \describe{
 \item{\code{n}}{Per-group sample size (scalar or length-2 for unequal groups).}
 \item{\code{power}}{Achieved power.}
-\item{\code{power_int}}{Power at the whole sizes when solving for \code{n}.
-For unequal sizes, \code{n_int} contains the pair used.}
+\item{\code{integer}}{When solving for \code{n}, the integer solution, \code{n} in
+whole units and \code{power} at those sizes.}
 \item{\code{effect}}{Effect size (difference in means).}
 \item{\code{type}}{\code{"mean"}.}
 \item{\code{solved}}{Which quantity was solved for

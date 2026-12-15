@@ -96,10 +96,14 @@ test_that("the budget frontier is drawn in order of cost", {
     budget = 700
   )
   fr <- predict(fit, data.frame(budget = c(900, 700, 1200, 800)))
-  expect_true(is.unsorted(fr$cost))
+  expect_true(is.unsorted(fr$.cost))
   drawn <- .frontier_xy(fit, fr)
   expect_false(is.unsorted(drawn$cost))
-  expect_equal(drawn$cv, fr$cv[order(fr$cost)])
+  expect_equal(drawn$cv, fr$.cv[order(fr$.cost)])
+  expect_equal(
+    drawn$fitted,
+    c(fit$integer$cost, sqrt(fit$integer$objective_value))
+  )
 })
 
 test_that("the default frontier grid contains no infeasible budgets", {
@@ -770,7 +774,7 @@ test_that("a budget grid starts at the cheapest whole design in scope", {
     targets = targets,
     eligibility_rate = 0.7
   )
-  expect_equal(svyplan:::.budget_grid(fit, 5)[1L], floor_fit$operational$cost)
+  expect_equal(svyplan:::.budget_grid(fit, 5)[1L], floor_fit$integer$cost)
 })
 
 test_that("the chart and the cell table take the schedule's argument names", {

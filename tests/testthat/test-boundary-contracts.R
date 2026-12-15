@@ -31,8 +31,8 @@ test_that("a budget for one PSU at the smallest take returns one PSU", {
       fit <- suppressWarnings(do.call(n_cluster, args))
       expect_gte(fit$n[["stage_1"]], 1 - 1e-9)
       expect_lte(fit$cost, cheapest + 1e-8)
-      expect_lte(fit$operational$cost, cheapest + 1e-8)
-      expect_equal(fit$operational$n[["stage_1"]], 1)
+      expect_lte(fit$integer$cost, cheapest + 1e-8)
+      expect_equal(fit$integer$n[["stage_1"]], 1)
     }
   }
 })
@@ -57,7 +57,7 @@ test_that("the review's one-PSU designs under the stage correction", {
     fpc = "stage",
     N = c(5, 40)
   ))
-  expect_equal(unname(low$operational$n), c(1, 5))
+  expect_equal(unname(low$integer$n), c(1, 5))
   expect_equal(low$cv, 1.315295, tolerance = 1e-6)
   expect_error(
     n_cluster(
@@ -173,11 +173,11 @@ test_that("the classic whole-cluster repair meets the stage-corrected target", {
     cost_2 = 10
   )
   fit <- n_alloc(frame, cv = target, fpc = "stage", alloc = "proportional")
-  expect_equal(fit$detail$n_1_int, 7L)
-  expect_equal(fit$detail$take_2_int, 2)
-  expect_lte(fit$operational$cv, target)
+  expect_equal(fit$integer$detail$.n_1, 7L)
+  expect_equal(fit$integer$detail$.take_2, 2)
+  expect_lte(fit$integer$cv, target)
   expect_equal(
-    fit$operational$cv,
+    fit$integer$cv,
     prec_cluster(
       n = c(7, 2),
       icc = 0.1,

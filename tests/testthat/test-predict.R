@@ -6,7 +6,8 @@ test_that("predict.svyplan_n returns correct shape for proportions", {
   expect_s3_class(res, "data.frame")
   expect_equal(nrow(res), 6L)
   expect_true(all(
-    c("deff", "resp_rate", "n", "se", "moe", "cv") %in% names(res)
+    c("deff", "resp_rate", ".solution", ".n", ".se", ".moe", ".cv") %in%
+      names(res)
   ))
 })
 
@@ -15,27 +16,27 @@ test_that("higher deff produces larger n for proportions", {
   nd <- data.frame(deff = c(1, 2, 3))
   res <- predict(x, nd)
 
-  expect_true(all(diff(res$n) > 0))
+  expect_true(all(diff(res$.n) > 0))
 })
 
 test_that("single-row identity for n_prop", {
   x <- n_prop(p = 0.3, moe = 0.05, deff = 1.5, resp_rate = 0.9)
   nd <- data.frame(p = 0.3, moe = 0.05, deff = 1.5, resp_rate = 0.9)
-  res <- predict(x, nd)
+  res <- predict(x, nd, solution = "continuous")
 
-  expect_equal(res$n, x$n, tolerance = 1e-8)
-  expect_equal(res$se, x$se, tolerance = 1e-8)
+  expect_equal(res$.n, x$n, tolerance = 1e-8)
+  expect_equal(res$.se, x$se, tolerance = 1e-8)
 })
 
 test_that("predict.svyplan_n switches from moe to cv mode", {
   x <- n_prop(p = 0.3, moe = 0.05)
   nd <- data.frame(cv = c(0.05, 0.10))
-  res <- predict(x, nd)
+  res <- predict(x, nd, solution = "continuous")
 
   ref1 <- n_prop(p = 0.3, cv = 0.05)
   ref2 <- n_prop(p = 0.3, cv = 0.10)
-  expect_equal(res$n[1], ref1$n, tolerance = 1e-8)
-  expect_equal(res$n[2], ref2$n, tolerance = 1e-8)
+  expect_equal(res$.n[1], ref1$n, tolerance = 1e-8)
+  expect_equal(res$.n[2], ref2$n, tolerance = 1e-8)
 })
 
 test_that("predict.svyplan_n works for means", {
@@ -44,15 +45,15 @@ test_that("predict.svyplan_n works for means", {
   res <- predict(x, nd)
 
   expect_equal(nrow(res), 2L)
-  expect_true(res$n[2] > res$n[1])
+  expect_true(res$.n[2] > res$.n[1])
 })
 
 test_that("single-row identity for n_mean", {
   x <- n_mean(var = 100, mu = 50, cv = 0.05, N = 5000)
   nd <- data.frame(var = 100, mu = 50, cv = 0.05, N = 5000)
-  res <- predict(x, nd)
+  res <- predict(x, nd, solution = "continuous")
 
-  expect_equal(res$n, x$n, tolerance = 1e-8)
+  expect_equal(res$.n, x$n, tolerance = 1e-8)
 })
 
 test_that("no duplicate columns when newdata overlaps result names", {
@@ -60,7 +61,7 @@ test_that("no duplicate columns when newdata overlaps result names", {
   nd <- data.frame(moe = c(0.03, 0.05))
   res <- predict(x, nd)
   expect_equal(sum(names(res) == "moe"), 1L)
-  expect_named(res, c("moe", "n", "se", ".moe_achieved", "cv", "rmoe"))
+  expect_named(res, c("moe", ".solution", ".n", ".se", ".moe", ".cv", ".rmoe"))
 
   nd2 <- data.frame(cv = c(0.05, 0.10))
   res2 <- predict(x, nd2)
@@ -82,10 +83,10 @@ test_that("no duplicate columns when newdata overlaps result names", {
   expect_equal(sum(names(res4) == "n"), 1L)
 })
 
-test_that("predict.svyplan_n errors on more than one precision target in newdata", {
+test_that("predict.svyplan_n errors on two precision targets in one row", {
   x <- n_prop(p = 0.3, moe = 0.05)
   nd <- data.frame(moe = 0.05, cv = 0.10)
-  expect_error(predict(x, nd), "cannot contain more than one of")
+  expect_error(predict(x, nd), "Row 1 has more than one")
 })
 
 test_that("predict.svyplan_multi supports scenario grids", {
@@ -95,10 +96,14 @@ test_that("predict.svyplan_multi supports scenario grids", {
     moe = c(0.05, 0.05)
   )
   x <- n_multi(targets)
-  res <- predict(x, data.frame(deff = c(1, 1.5), target_mult = c(1, 0.8)))
+  res <- predict(
+    x,
+    data.frame(deff = c(1, 1.5), target_mult = c(1, 0.8)),
+    solution = "continuous"
+  )
   expect_equal(nrow(res), 2L)
-  expect_equal(res$n[1], x$n, tolerance = 1e-8)
-  expect_gt(res$n[2], res$n[1])
+  expect_equal(res$.n[1], x$n, tolerance = 1e-8)
+  expect_gt(res$.n[2], res$.n[1])
   expect_error(predict(x, data.frame(cv = 0.05)), "unknown parameter")
 })
 
@@ -110,13 +115,13 @@ test_that("predict.svyplan_cluster varies budget", {
     unit_relvar = 1
   )
   nd <- data.frame(budget = c(50000, 100000, 200000))
-  res <- predict(x, nd)
+  res <- predict(x, nd, solution = "continuous")
 
   expect_equal(nrow(res), 3L)
   expect_true(all(
-    c("stage_1", "stage_2", "total_n", "cv", "cost") %in% names(res)
+    c(".stage_1", ".stage_2", ".total_n", ".cv", ".cost") %in% names(res)
   ))
-  expect_true(all(diff(res$cv) < 0))
+  expect_true(all(diff(res$.cv) < 0))
 })
 
 test_that("predict.svyplan_cluster varies cv", {
@@ -127,9 +132,9 @@ test_that("predict.svyplan_cluster varies cv", {
     unit_relvar = 1
   )
   nd <- data.frame(cv = c(0.03, 0.05, 0.10))
-  res <- predict(x, nd)
+  res <- predict(x, nd, solution = "continuous")
 
-  expect_true(all(diff(res$cost) < 0))
+  expect_true(all(diff(res$.cost) < 0))
 })
 
 test_that("predict.svyplan_cluster supports varying icc only", {
@@ -141,7 +146,7 @@ test_that("predict.svyplan_cluster supports varying icc only", {
     budget = 1e5
   )
   nd <- data.frame(icc = c(0.01, 0.05, 0.10, 0.20))
-  res <- predict(cl, nd)
+  res <- predict(cl, nd, solution = "continuous")
 
   expect_equal(nrow(res), 4L)
   expect_equal(res$icc, nd$icc)
@@ -159,7 +164,7 @@ test_that("predict.svyplan_cluster supports varying icc only", {
     },
     numeric(1)
   )
-  expect_equal(res$cv, ref_cv, tolerance = 1e-8)
+  expect_equal(res$.cv, ref_cv, tolerance = 1e-8)
 })
 
 test_that("predict.svyplan_cluster supports varying var_ratio in 2-stage", {
@@ -171,7 +176,7 @@ test_that("predict.svyplan_cluster supports varying var_ratio in 2-stage", {
     budget = 1e5
   )
   nd <- data.frame(var_ratio_1 = c(0.8, 1.0, 1.2))
-  res <- predict(cl, nd)
+  res <- predict(cl, nd, solution = "continuous")
 
   ref_cv <- vapply(
     nd$var_ratio_1,
@@ -186,11 +191,11 @@ test_that("predict.svyplan_cluster supports varying var_ratio in 2-stage", {
     },
     numeric(1)
   )
-  expect_equal(res$cv, ref_cv, tolerance = 1e-8)
+  expect_equal(res$.cv, ref_cv, tolerance = 1e-8)
 
   nd_alias <- data.frame(var_ratio = c(0.8, 1.0, 1.2))
-  res_alias <- predict(cl, nd_alias)
-  expect_equal(res_alias$cv, ref_cv, tolerance = 1e-8)
+  res_alias <- predict(cl, nd_alias, solution = "continuous")
+  expect_equal(res_alias$.cv, ref_cv, tolerance = 1e-8)
 })
 
 test_that("predict.svyplan_cluster varies unit_relvar", {
@@ -201,10 +206,10 @@ test_that("predict.svyplan_cluster varies unit_relvar", {
     cv = 0.05
   )
   nd <- data.frame(unit_relvar = c(0.5, 1, 2))
-  res <- predict(x, nd)
+  res <- predict(x, nd, solution = "continuous")
 
   expect_equal(nrow(res), 3L)
-  expect_true(all(diff(res$total_n) > 0))
+  expect_true(all(diff(res$.total_n) > 0))
 })
 
 test_that("predict.svyplan_cluster uses original mode when no cv/budget in newdata", {
@@ -215,10 +220,10 @@ test_that("predict.svyplan_cluster uses original mode when no cv/budget in newda
     unit_relvar = 1
   )
   nd <- data.frame(resp_rate_1 = c(0.8, 0.9, 1.0))
-  res <- predict(x, nd)
+  res <- predict(x, nd, solution = "continuous")
 
   expect_equal(nrow(res), 3L)
-  expect_true(res$stage_1[1] > res$stage_1[3])
+  expect_true(res$.stage_1[1] > res$.stage_1[3])
 })
 
 test_that("predict.svyplan_cluster supports varying stage costs", {
@@ -229,7 +234,7 @@ test_that("predict.svyplan_cluster supports varying stage costs", {
     unit_relvar = 1
   )
   nd <- data.frame(cost_1 = c(500, 800), cost_2 = c(50, 120))
-  res <- predict(x, nd)
+  res <- predict(x, nd, solution = "continuous")
   ref <- vapply(
     seq_len(nrow(nd)),
     function(i) {
@@ -242,7 +247,7 @@ test_that("predict.svyplan_cluster supports varying stage costs", {
     },
     numeric(1)
   )
-  expect_equal(res$cv, ref, tolerance = 1e-8)
+  expect_equal(res$.cv, ref, tolerance = 1e-8)
 
   x3 <- n_cluster(
     stage_cost = c(500, 100, 50),
@@ -255,7 +260,7 @@ test_that("predict.svyplan_cluster supports varying stage costs", {
     cost_2 = c(100, 150),
     cost_3 = c(50, 80)
   )
-  res3 <- predict(x3, nd3)
+  res3 <- predict(x3, nd3, solution = "continuous")
   ref3 <- vapply(
     seq_len(nrow(nd3)),
     function(i) {
@@ -268,7 +273,7 @@ test_that("predict.svyplan_cluster supports varying stage costs", {
     },
     numeric(1)
   )
-  expect_equal(res3$cv, ref3, tolerance = 1e-8)
+  expect_equal(res3$.cv, ref3, tolerance = 1e-8)
 })
 
 test_that("predict.svyplan_cluster supports stage-wise icc and var_ratio in 3-stage", {
@@ -285,7 +290,7 @@ test_that("predict.svyplan_cluster supports stage-wise icc and var_ratio in 3-st
     var_ratio_1 = c(1.0, 1.2),
     var_ratio_2 = c(1.0 * (1 - 0.01), 1.2 * (1 - 0.02))
   )
-  res <- predict(x, nd)
+  res <- predict(x, nd, solution = "continuous")
 
   ref <- vapply(
     seq_len(nrow(nd)),
@@ -300,7 +305,7 @@ test_that("predict.svyplan_cluster supports stage-wise icc and var_ratio in 3-st
     },
     numeric(1)
   )
-  expect_equal(res$cv, ref, tolerance = 1e-8)
+  expect_equal(res$.cv, ref, tolerance = 1e-8)
 })
 
 test_that("out-of-range cost columns are an error in predict.svyplan_cluster", {
@@ -369,11 +374,11 @@ test_that("predict.svyplan_cluster re-solves a several-indicators result", {
     icc_1 = c(0.02, 0.05)
   )
   x <- n_cluster(targets, stage_cost = c(500, 50))
-  g <- predict(x, data.frame(target_mult = c(1, 1.5)))
-  expect_equal(g$total_n[1], x$total_n, tolerance = 1e-10)
+  g <- predict(x, data.frame(target_mult = c(1, 1.5)), solution = "continuous")
+  expect_equal(g$.total_n[1], x$total_n, tolerance = 1e-10)
   looser <- transform(targets, cv = cv * 1.5)
   expect_equal(
-    g$total_n[2],
+    g$.total_n[2],
     n_cluster(looser, stage_cost = c(500, 50))$total_n,
     tolerance = 1e-10
   )
@@ -386,8 +391,8 @@ test_that("predict.svyplan_power varies n (solved for power)", {
   res <- predict(pw, nd)
 
   expect_equal(nrow(res), 4L)
-  expect_true(all(c("n", "power", "effect") %in% names(res)))
-  expect_true(all(diff(res$power) > 0))
+  expect_true(all(c("n", ".power", ".effect") %in% names(res)))
+  expect_true(all(diff(res$.power) > 0))
 })
 
 test_that("predict.svyplan_power varies power (solved for n)", {
@@ -417,8 +422,8 @@ test_that("predict.svyplan_prec varies n for proportions", {
   res <- predict(x, nd)
 
   expect_equal(nrow(res), 3L)
-  expect_true(all(c("se", "moe", "cv") %in% names(res)))
-  expect_true(all(diff(res$se) < 0))
+  expect_true(all(c(".se", ".moe", ".cv") %in% names(res)))
+  expect_true(all(diff(res$.se) < 0))
 })
 
 test_that("predict.svyplan_prec varies n for means", {
@@ -426,7 +431,8 @@ test_that("predict.svyplan_prec varies n for means", {
   nd <- data.frame(n = c(100, 400, 1600))
   res <- predict(x, nd)
 
-  expect_true(all(diff(res$se) < 0))
+  expect_length(res$.se, 3L)
+  expect_true(all(diff(res$.se) < 0))
 })
 
 test_that("single-row identity for prec_prop", {
@@ -434,8 +440,8 @@ test_that("single-row identity for prec_prop", {
   nd <- data.frame(p = 0.3, n = 400, deff = 1.5, resp_rate = 0.9)
   res <- predict(x, nd)
 
-  expect_equal(res$se, x$se, tolerance = 1e-8)
-  expect_equal(res$moe, x$moe, tolerance = 1e-8)
+  expect_equal(res$.se, x$se, tolerance = 1e-8)
+  expect_equal(res$.moe, x$moe, tolerance = 1e-8)
 })
 
 test_that("predict.svyplan_prec errors for cluster type", {
@@ -473,9 +479,9 @@ test_that("predict produces NA + warning on row failure", {
     res <- predict(x, nd),
     "predict row 2 failed"
   )
-  expect_true(is.na(res$n[2]))
-  expect_false(is.na(res$n[1]))
-  expect_false(is.na(res$n[3]))
+  expect_true(is.na(res$.n[2]))
+  expect_false(is.na(res$.n[1]))
+  expect_false(is.na(res$.n[3]))
 })
 
 test_that("predict.svyplan_cluster supports fixed_cost in newdata", {
@@ -487,11 +493,11 @@ test_that("predict.svyplan_cluster supports fixed_cost in newdata", {
     unit_relvar = 1
   )
   nd <- data.frame(fixed_cost = c(0, 5000, 10000))
-  res <- predict(x, nd)
+  res <- predict(x, nd, solution = "continuous")
   expect_equal(nrow(res), 3L)
   expect_true("fixed_cost" %in% names(res))
-  expect_true(res$cost[3] > res$cost[1])
-  expect_equal(res$stage_1[1], res$stage_1[2], tolerance = 1e-8)
+  expect_true(res$.cost[3] > res$.cost[1])
+  expect_equal(res$.stage_1[1], res$.stage_1[2], tolerance = 1e-8)
 })
 
 test_that("predict.svyplan_power errors for vector n object", {
@@ -525,7 +531,7 @@ test_that("predict.svyplan_power supports varying alternative", {
   )
   res <- predict(pw, nd)
   expect_equal(nrow(res), 2L)
-  expect_true(res$power[2] > res$power[1])
+  expect_true(res$.power[2] > res$.power[1])
 })
 
 test_that("predict works for cluster-mode n_alloc objects", {
@@ -538,9 +544,9 @@ test_that("predict works for cluster-mode n_alloc objects", {
     take_2 = c(12, 12)
   )
   x <- n_alloc(fr, n = 1000)
-  p <- predict(x, data.frame(n = c(1000, 1100)))
+  p <- predict(x, data.frame(n = c(1000, 1100)), solution = "continuous")
   expect_equal(nrow(p), 2L)
-  expect_equal(p$cv[1], x$cv, tolerance = 1e-10)
+  expect_equal(p$.cv[1], x$cv, tolerance = 1e-10)
 })
 
 test_that("predict on a classic allocation keeps its domains", {
@@ -552,27 +558,30 @@ test_that("predict on a classic allocation keeps its domains", {
     mean = 10
   )
   x <- n_alloc(fr, cv = 0.02, domains = "region")
-  p <- predict(x, data.frame(cv = c(0.02, 0.03)))
-  expect_equal(p$n[1], x$n, tolerance = 1e-10)
-  expect_gt(p$n[1], n_alloc(fr, cv = 0.02)$n)
+  p <- predict(x, data.frame(cv = c(0.02, 0.03)), solution = "continuous")
+  expect_equal(p$.n[1], x$n, tolerance = 1e-10)
+  expect_gt(p$.n[1], n_alloc(fr, cv = 0.02)$n)
 })
 
 test_that("predict keeps the beta interval's df", {
   x <- n_prop(0.02, moe = 0.01, method = "beta", df = 25)
   # deff = 1 is what the object already has, so the size must not move
-  expect_equal(predict(x, data.frame(deff = 1))$n, x$n)
+  expect_equal(
+    predict(x, data.frame(deff = 1), solution = "continuous")$.n,
+    x$n
+  )
 
   p <- prec_prop(p = 0.02, n = 900, deff = 2, method = "beta", df = 25)
-  expect_equal(predict(p, data.frame(deff = 2))$moe, p$moe)
+  expect_equal(predict(p, data.frame(deff = 2))$.moe, p$moe)
 })
 
 test_that("df can be varied on a beta grid", {
   x <- n_prop(0.02, moe = 0.01, method = "beta", df = 25)
-  g <- predict(x, data.frame(df = c(10, 25, 100)))
+  g <- predict(x, data.frame(df = c(10, 25, 100)), solution = "continuous")
 
-  expect_equal(g$n[2], x$n)
+  expect_equal(g$.n[2], x$n)
   # fewer degrees of freedom widen the interval, so the size rises
-  expect_true(all(diff(g$n) < 0))
+  expect_true(all(diff(g$.n) < 0))
 })
 
 test_that("documented sizing parameters are accepted in compatible grids", {
@@ -713,10 +722,14 @@ test_that("documented precision parameters are accepted in compatible grids", {
 
 test_that("a failed last row reads NA and keeps the other rows", {
   x <- n_prop(p = 0.3, moe = 0.05)
-  expect_warning(res <- predict(x, data.frame(p = c(0.3, 2))), "row 2 failed")
+  expect_warning(
+    res <- predict(x, data.frame(p = c(0.3, 2)), solution = "continuous"),
+    "row 2 failed"
+  )
   expect_equal(nrow(res), 2L)
-  expect_equal(res$n[1], x$n, tolerance = 1e-10)
-  expect_true(all(is.na(res[2, c("n", "se", "moe", "cv", "rmoe")])))
+  expect_equal(res$.n[1], x$n, tolerance = 1e-10)
+  expect_true(all(is.na(res[2, c(".n", ".se", ".moe", ".cv", ".rmoe")])))
+  expect_identical(res$.solution, c("continuous", "continuous"))
 })
 
 test_that("failed first and last rows of a classic allocation grid read NA", {
@@ -730,27 +743,27 @@ test_that("failed first and last rows of a classic allocation grid read NA", {
   res <- suppressWarnings(predict(x, data.frame(n = c(30, 60, 400))))
   expect_equal(nrow(res), 3L)
   expect_equal(res$n, c(30, 60, 400))
-  expect_true(is.na(res$se[1]) && is.na(res$se[3]))
-  expect_false(is.na(res$se[2]))
+  expect_true(is.na(res$.se[1]) && is.na(res$.se[3]))
+  expect_false(is.na(res$.se[2]))
 
   x <- n_alloc(fr, budget = 100)
   res <- suppressWarnings(predict(x, data.frame(budget = c(100, 1e5))))
   expect_equal(nrow(res), 2L)
-  expect_equal(res$cost[1], 100, tolerance = 1e-8)
-  expect_true(is.na(res$cost[2]) && is.na(res$se[2]))
+  expect_equal(res$.cost[1], 100, tolerance = 1e-8)
+  expect_true(is.na(res$.cost[2]) && is.na(res$.se[2]))
 })
 
 test_that("a varied target is reported with its achieved value", {
   x <- n_prop(p = 0.3, cv = 0.05, min_cases = 400)
-  res <- predict(x, data.frame(cv = c(0.03, 0.05, 0.08)))
-  expect_equal(res$cv, c(0.03, 0.05, 0.08))
-  expect_equal(res$.cv_achieved[1], 0.03, tolerance = 1e-10)
-  expect_equal(
-    res$.cv_achieved[2:3],
-    rep(res$se[3] / 0.3, 2),
-    tolerance = 1e-10
+  res <- predict(
+    x,
+    data.frame(cv = c(0.03, 0.05, 0.08)),
+    solution = "continuous"
   )
-  expect_lt(res$.cv_achieved[3], 0.045)
+  expect_equal(res$cv, c(0.03, 0.05, 0.08))
+  expect_equal(res$.cv[1], 0.03, tolerance = 1e-10)
+  expect_equal(res$.cv[2:3], rep(res$.se[3] / 0.3, 2), tolerance = 1e-10)
+  expect_lt(res$.cv[3], 0.045)
 
   fr <- data.frame(
     stratum = 1:3,
@@ -761,21 +774,26 @@ test_that("a varied target is reported with its achieved value", {
   a <- n_alloc(fr, cv = 0.05, min_n_stratum = 20)
   res <- predict(a, data.frame(cv = c(0.05, 0.5)))
   expect_equal(res$cv, c(0.05, 0.5))
-  expect_lt(res$.cv_achieved[2], 0.06)
+  expect_lt(res$.cv[2], 0.06)
 
-  m <- predict(n_prop(p = 0.3, moe = 0.05), data.frame(moe = 0.04))
-  expect_equal(m$.moe_achieved, 0.04, tolerance = 1e-10)
+  m <- predict(
+    n_prop(p = 0.3, moe = 0.05),
+    data.frame(moe = 0.04),
+    solution = "continuous"
+  )
+  expect_equal(m$.moe, 0.04, tolerance = 1e-10)
   pw <- predict(
     power_prop(p1 = 0.3, p2 = 0.4, power = 0.8),
-    data.frame(power = 0.9)
+    data.frame(power = 0.9),
+    solution = "continuous"
   )
-  expect_equal(pw$.power_achieved, 0.9, tolerance = 1e-6)
+  expect_equal(pw$.power, 0.9, tolerance = 1e-6)
 })
 
 test_that("a swept input is not repeated as a result column", {
   pw <- power_prop(p1 = 0.30, p2 = 0.35, n = 500, power = NULL)
   res <- predict(pw, data.frame(n = c(100, 200)))
-  expect_named(res, c("n", "power", "effect"))
+  expect_named(res, c("n", ".power", ".effect"))
   cl <- n_cluster(
     stage_cost = c(500, 50),
     icc = 0.05,
@@ -915,15 +933,25 @@ test_that("predict() at a fit's own values returns the fit, rates included", {
     )
   )
   for (x in fits) {
-    res <- predict(x, data.frame(alpha = 0.05))
     label <- paste(class(x)[1L], x$type)
     if (inherits(x, "svyplan_prec")) {
-      expect_equal(res$se, x$se, info = label)
+      res <- predict(x, data.frame(alpha = 0.05))
+      expect_equal(res$.se, x$se, info = label)
     } else if (identical(x$type, "change")) {
-      expect_equal(c(res$n1, res$n2), rep_len(x$n, 2L), info = label)
+      res <- predict(x, data.frame(alpha = 0.05), solution = "continuous")
+      expect_equal(c(res$.n1, res$.n2), rep_len(x$n, 2L), info = label)
+    } else if (inherits(x, c("svyplan_n", "svyplan_power"))) {
+      res <- predict(x, data.frame(alpha = 0.05), solution = "continuous")
+      expect_equal(res$.n, x$n, info = label)
+      expect_equal(res$.cv %||% res$.power, x$cv %||% x$power, info = label)
+    } else if (inherits(x, "svyplan_alloc")) {
+      res <- predict(x, data.frame(alpha = 0.05), solution = "continuous")
+      expect_equal(res$.n, x$n, info = label)
+      expect_equal(res$.cv, x$cv, info = label)
     } else {
+      res <- predict(x, data.frame(alpha = 0.05))
       expect_equal(res$n, x$n, info = label)
-      expect_equal(res$cv %||% res$power, x$cv %||% x$power, info = label)
+      expect_equal(res$cv, x$cv, info = label)
     }
   }
 
@@ -941,9 +969,9 @@ test_that("predict() at a fit's own values returns the fit, rates included", {
         e
       )
     )
-    res <- predict(cl, data.frame(icc = 0.05))
-    expect_equal(c(res$stage_1, res$stage_2), unname(cl$n))
-    expect_equal(res$total_n, cl$total_n)
+    res <- predict(cl, data.frame(icc = 0.05), solution = "continuous")
+    expect_equal(c(res$.stage_1, res$.stage_2), unname(cl$n))
+    expect_equal(res$.total_n, cl$total_n)
   }
 })
 
@@ -977,11 +1005,12 @@ test_that("predict() on a budget allocation keeps its eligibility rate", {
   )
   res <- predict(fit, data.frame(budget = 1000))
   expect_equal(
-    res$objective_value,
-    as.numeric(fit$operational$objective_value),
+    res$.objective_value,
+    as.numeric(fit$integer$objective_value),
     tolerance = 1e-5
   )
-  expect_equal(res$cv, fit$objective$.cv)
+  cont <- predict(fit, data.frame(budget = 1000), solution = "continuous")
+  expect_equal(cont$.cv, fit$objective$.cv)
 })
 
 ## Precision of a change, a pooled estimate and an allocation
@@ -996,7 +1025,7 @@ test_that("predict() varies the sizes of a change by occasion", {
   )
   res <- predict(ch, data.frame(n2 = c(700, 900)))
   expect_equal(
-    res$se,
+    res$.se,
     vapply(
       c(700, 900),
       function(n2) {
@@ -1013,7 +1042,7 @@ test_that("predict() varies the sizes of a change by occasion", {
   )
   res <- predict(ch, data.frame(n1 = 1000))
   expect_equal(
-    res$se,
+    res$.se,
     prec_change(
       var = 100,
       change = 5,
@@ -1024,7 +1053,7 @@ test_that("predict() varies the sizes of a change by occasion", {
   )
   res <- predict(ch, data.frame(n = c(900, 1100)))
   expect_equal(
-    res$se[2L],
+    res$.se[2L],
     prec_change(
       var = 100,
       change = 5,
@@ -1049,7 +1078,7 @@ test_that("predict() varies a pooled precision within its lag profile", {
   )
   res <- predict(flat, data.frame(occasions = c(3, 5), overlap = c(0.5, 0.8)))
   expect_equal(
-    res$se[2L],
+    res$.se[2L],
     prec_pooled(
       p = 0.3,
       n = 500,
@@ -1068,7 +1097,7 @@ test_that("predict() varies a pooled precision within its lag profile", {
   )
   res <- predict(decay, data.frame(cor_decay = 0.6))
   expect_equal(
-    res$se,
+    res$.se,
     prec_pooled(
       var = 100,
       mu = 20,
@@ -1080,7 +1109,7 @@ test_that("predict() varies a pooled precision within its lag profile", {
   )
   ## A decay fit extends its decay to another number of occasions.
   expect_equal(
-    predict(decay, data.frame(occasions = 3))$se,
+    predict(decay, data.frame(occasions = 3))$.se,
     prec_pooled(
       var = 100,
       mu = 20,
@@ -1106,21 +1135,21 @@ test_that("predict() rescales an allocation or compares candidate ones", {
   fixed <- prec_alloc(frame, n = c(300, 500, 200), domains = "region")
   res <- predict(fixed, data.frame(n = c(750, 1000)))
   scaled <- prec_alloc(frame, n = c(300, 500, 200) * 0.75, domains = "region")
-  expect_equal(res$cv[1L], scaled$cv)
-  expect_equal(res$cv[2L], fixed$cv)
+  expect_equal(res$.cv[1L], scaled$cv)
+  expect_equal(res$.cv[2L], fixed$cv)
   expect_equal(res$.max_domain_cv[1L], max(scaled$domains$.cv))
   cand <- data.frame(n = I(list(c(300, 500, 200), c(250, 250, 250))))
   res <- predict(fixed, cand)
-  expect_equal(res$total_n, c(1000, 750))
+  expect_equal(res$.total_n, c(1000, 750))
   expect_equal(
-    res$cv[2L],
+    res$.cv[2L],
     prec_alloc(frame, n = c(250, 250, 250), domains = "region")$cv
   )
   bad <- data.frame(alpha = 0.05)
   bad$n <- list(c(1, 2))
   expect_error(predict(fixed, bad), "must give 3 stratum sizes")
   expect_equal(
-    predict(fixed, data.frame(eligible_per_unit = 2))$se,
+    predict(fixed, data.frame(eligible_per_unit = 2))$.se,
     prec_alloc(
       frame,
       n = c(300, 500, 200),
@@ -1156,10 +1185,10 @@ test_that("predict() on a joint allocation precision reports its constraints", {
     targets = targets,
     eligible_per_unit = 1.5
   )
-  fixed <- prec_alloc_joint(fit, n = fit$detail$n_int)
+  fixed <- prec_alloc_joint(fit, n = fit$integer$detail$.n)
   res <- predict(fixed, data.frame(deff = c(1, 1.5)))
   expect_equal(res$.max_ratio[1L], max(fixed$detail$.ratio))
-  again <- prec_alloc_joint(fit, n = fit$detail$n_int, deff = 1.5)
+  again <- prec_alloc_joint(fit, n = fit$integer$detail$.n, deff = 1.5)
   expect_equal(res$.max_ratio[2L], max(again$detail$.ratio))
   expect_identical(
     res$.feasible,
@@ -1173,7 +1202,7 @@ test_that("predict() on a joint allocation precision reports its constraints", {
     max(
       prec_alloc_joint(
         frame,
-        n = fit$detail$n_int,
+        n = fit$integer$detail$.n,
         measures = measures,
         targets = targets
       )$detail$.ratio
@@ -1192,9 +1221,13 @@ test_that("predict() varies cor_decay on a rotation profile", {
     overlap = ov,
     cor_decay = 0.8
   )
-  res <- predict(x, data.frame(cor_decay = c(0.6, 0.8)))
+  res <- predict(
+    x,
+    data.frame(cor_decay = c(0.6, 0.8)),
+    solution = "continuous"
+  )
   expect_equal(
-    res$n[1L],
+    res$.n[1L],
     n_pooled(
       var = 1,
       moe = 0.1,
@@ -1203,7 +1236,7 @@ test_that("predict() varies cor_decay on a rotation profile", {
       cor_decay = 0.6
     )$n
   )
-  expect_equal(res$n[2L], x$n)
+  expect_equal(res$.n[2L], x$n)
   y <- prec_pooled(
     var = 1,
     n = 100,
@@ -1212,7 +1245,7 @@ test_that("predict() varies cor_decay on a rotation profile", {
     cor_decay = 0.8
   )
   expect_equal(
-    predict(y, data.frame(cor_decay = 0.6))$se,
+    predict(y, data.frame(cor_decay = 0.6))$.se,
     prec_pooled(
       var = 1,
       n = 100,
@@ -1253,7 +1286,7 @@ test_that("a joint assessment grid is feasible only within its budget", {
       n = I(list(c(10, 10, 10), c(20, 20, 20), c(10, 10, 15)))
     )
   )
-  expect_identical(out$cost, c(40, 80, 50))
+  expect_identical(out$.cost, c(40, 80, 50))
   expect_identical(out$.within_budget, c(TRUE, FALSE, TRUE))
   expect_identical(out$.feasible, c(TRUE, FALSE, TRUE))
   expect_output(
@@ -1276,8 +1309,9 @@ test_that("a negative sd fails its row in the mean grids", {
       out <- predict(fit, data.frame(sd = c(-4, 4))),
       "'sd' must contain positive finite values"
     )
-    expect_true(all(is.na(out[1, setdiff(names(out), "sd")])))
-    expect_false(anyNA(out$se[2]))
+    computed <- setdiff(names(out), c("sd", ".solution"))
+    expect_true(all(is.na(out[1, computed])))
+    expect_false(is.na((out$.se %||% out$se)[2]))
   }
 })
 
@@ -1304,13 +1338,25 @@ test_that("predict() varies a flat overlap and correlation of an n_pooled() fit"
       moe = 2
     )$n
   }
-  g <- predict(fit, data.frame(overlap = c(0.25, 0.75)))
-  expect_equal(g$n, c(refit(overlap = 0.25), refit(overlap = 0.75)))
-  g <- predict(fit, data.frame(overlap_cor = c(0.2, 0.9)))
-  expect_equal(g$n, c(refit(overlap_cor = 0.2), refit(overlap_cor = 0.9)))
-  g <- predict(fit, expand.grid(overlap = c(0.3, 0.8), occasions = c(2, 4)))
+  g <- predict(
+    fit,
+    data.frame(overlap = c(0.25, 0.75)),
+    solution = "continuous"
+  )
+  expect_equal(g$.n, c(refit(overlap = 0.25), refit(overlap = 0.75)))
+  g <- predict(
+    fit,
+    data.frame(overlap_cor = c(0.2, 0.9)),
+    solution = "continuous"
+  )
+  expect_equal(g$.n, c(refit(overlap_cor = 0.2), refit(overlap_cor = 0.9)))
+  g <- predict(
+    fit,
+    expand.grid(overlap = c(0.3, 0.8), occasions = c(2, 4)),
+    solution = "continuous"
+  )
   expect_equal(
-    g$n,
+    g$.n,
     mapply(
       function(o, k) refit(overlap = o, occasions = k),
       g$overlap,
@@ -1324,9 +1370,13 @@ test_that("predict() varies a flat overlap and correlation of an n_pooled() fit"
     overlap_cor = 0.6,
     moe = 2
   )
-  g <- predict(rotated, data.frame(overlap = c(0.25, 0.75)))
+  g <- predict(
+    rotated,
+    data.frame(overlap = c(0.25, 0.75)),
+    solution = "continuous"
+  )
   expect_equal(
-    g$n,
+    g$.n,
     c(refit(0.25, occasions = 2), refit(0.75, occasions = 2))
   )
   shaped <- n_pooled(

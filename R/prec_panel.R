@@ -41,6 +41,9 @@
 #'   then gives the recruitment the target requires at that level, to
 #'   compare with `n_recruit`. It is an error for a target with
 #'   `eligible_per_unit` other than 1, as in [n_panel()].
+#' @param solution For a result of [n_panel()], the solution assessed,
+#'   `"integer"` (default), the plan at the whole recruitment, or
+#'   `"continuous"`, the recruitment before the whole-unit requirement.
 #'
 #' @return A `svyplan_panel` object, the class [n_panel()] returns, with
 #'   `$solved` absent because nothing was solved for. `$n_resp` and the
@@ -54,8 +57,8 @@
 #' panel are already applied. The design effect, population size, interval
 #' method and degrees of freedom come from the target, so the round trip is
 #' exact:
-#' `prec_panel(n_panel(target, retention, target_wave = w))` reproduces the
-#' target's own precision at wave `w`.
+#' `prec_panel(n_panel(target, retention, target_wave = w), solution =
+#' "continuous")` reproduces the target's own precision at wave `w`.
 #'
 #' A rotating panel has one precision rather than one per wave, since its
 #' estimate combines every cohort alive at the period. The rows of `$waves`
@@ -78,8 +81,9 @@
 #'
 #' # The round trip: precision at the wave the panel was sized for
 #' plan <- n_panel(target, retention = ret, resp_rate = 0.728)
-#' prec_panel(plan)$moe
+#' prec_panel(plan, solution = "continuous")$moe
 #' target$moe
+#' prec_panel(plan)$moe
 #'
 #' # A stored plan assessed under a lower retention
 #' prec_panel(plan, retention = c(0.80, 0.90, 0.90, 0.92))$waves
@@ -131,9 +135,10 @@ prec_panel.default <- function(
 
 #' @rdname prec_panel
 #' @export
-prec_panel.svyplan_panel <- function(n_recruit, ...) {
+prec_panel.svyplan_panel <- function(n_recruit, ..., solution = "integer") {
   x <- n_recruit
   dots <- list(...)
+  solution <- .panel_solution(x, solution, missing(solution))
   p <- x$params
   # The stored count means different units under each design, so overriding
   # 'design' would reinterpret it rather than re-assume it.
@@ -153,7 +158,9 @@ prec_panel.svyplan_panel <- function(n_recruit, ...) {
     )
   }
   args <- list(
-    n_recruit = .panel_recruit(x),
+    n_recruit = .panel_recruit(
+      if (is.null(solution)) x else .solution_view(x, solution)
+    ),
     target = x$target,
     retention = p$retention,
     resp_rate = p$resp_rate,
@@ -165,11 +172,49 @@ prec_panel.svyplan_panel <- function(n_recruit, ...) {
     start = p$start,
     rotation = p$rotation
   )
-  do.call(
+  out <- do.call(
     prec_panel.default,
     .roundtrip_args(args, dots, prec_panel.default)
   )
+  if (is.null(solution)) out else .mark_solution(out, dots, solution)
 }
+
+#' The solution a reading of a panel takes
+#'
+#' `NULL` for an assessment of a panel, which has one solution.
+#' @keywords internal
+#' @noRd
+.panel_solution <- function(x, solution, default, several = FALSE) {
+  if (default && is.null(x[["integer"]]) && is.null(x$solved)) {
+    return(NULL)
+  }
+  .refuse_solution(is.null(x$solved))
+  solution <- .match_solution(solution, several = several)
+  if (!several && .panel_fit_without_integer(x) && solution == "integer") {
+    .stop_panel_no_integer()
+  }
+  solution
+}
+
+#' A panel fit whose whole recruitment exceeds a finite population
+#' @keywords internal
+#' @noRd
+.panel_fit_without_integer <- function(x) {
+  inherits(x, "svyplan_panel") &&
+    !is.null(x$solved) &&
+    is.null(x[["integer"]])
+}
+
+#' @keywords internal
+#' @noRd
+.stop_panel_no_integer <- function() {
+  stop(errorCondition(
+    paste0(.panel_no_integer_msg, ". Use solution = \"continuous\""),
+    class = "svyplan_error_no_solution"
+  ))
+}
+
+.panel_no_integer_msg <- "the whole recruitment of this panel exceeds the population, so it has no integer solution"
 
 #' The recruitment count, whichever of the two names holds it
 #'

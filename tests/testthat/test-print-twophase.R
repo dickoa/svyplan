@@ -58,7 +58,7 @@ tp_fits <- function() {
   frame <- tp_frame()
   rates <- transform(frame, resp_rate = c(0.8, 0.7, 0.9, 0.6))
   limit <- n_twophase(frame, phase1_cost = 1, budget = 50000)
-  limit$operational$search <- list(
+  limit$integer$search <- list(
     status = "limit",
     limit = "node",
     gap = 0.0021
@@ -124,22 +124,18 @@ test_that("the print reads every count off the fielded design", {
   for (nm in names(fits <- tp_fits())) {
     x <- fits[[nm]]
     out <- tp_print(x)
-    o <- x$operational
+    o <- x$integer
     expect_lte(max(nchar(out)), 60L)
     expect_identical(tp_row(out, "n_phase1"), format(o$n[["n_phase1"]]))
     expect_identical(tp_row(out, "n_phase2"), format(o$n[["n_phase2"]]))
     expect_identical(tp_row(out, "cost"), format(round(o$cost)))
-    expect_identical(sum(o$n_int), unname(o$n[["n_phase2"]]))
+    expect_identical(sum(o$detail$.n_issued), unname(o$n[["n_phase2"]]))
     st <- tp_table(out, "Strata")
-    expect_identical(as.numeric(st$n), o$n_int, info = nm)
+    expect_identical(as.numeric(st$n), o$detail$.n_issued, info = nm)
     if (is.null(x$detail[["n_classified"]])) {
-      r1 <- x$params$resp_rate * (x$params[["eligibility_rate"]] %||% 1)
-      pool <- floor(r1 * x$detail$share * o$n[["n_phase1"]] + 1e-8)
-      expect_equal(
-        as.numeric(st$nu),
-        signif(ifelse(pool > 0, r1 * o$n_int / pool, 0), 4),
-        info = nm
-      )
+      ## The whole take over the expected issued phase-1 units.
+      expected <- o$detail$.n_issued / (x$detail$share * o$n[["n_phase1"]])
+      expect_equal(as.numeric(st$nu), signif(expected, 4), info = nm)
     }
     resp <- x$detail$resp_rate
     if (any(resp < 1) || x$params$resp_rate < 1) {
@@ -149,7 +145,7 @@ test_that("the print reads every count off the fielded design", {
         sprintf(
           "%.1f in phase 1, %.1f in phase 2",
           o$n[["n_phase1"]] * x$params$resp_rate,
-          sum(o$n_int * resp)
+          sum(o$detail$.n_issued * resp)
         ),
         info = nm
       )
@@ -158,7 +154,7 @@ test_that("the print reads every count off the fielded design", {
     if (any(resp < 1)) {
       expect_equal(
         as.numeric(st$expected_resp),
-        round(o$n_int * resp, 1),
+        round(o$detail$.n_issued * resp, 1),
         info = nm
       )
     }
@@ -174,7 +170,7 @@ test_that("the print reads every count off the fielded design", {
 test_that("the cv is printed next to its target with the digits that distinguish them", {
   x <- tp_fits()$rates
   out <- tp_print(x)
-  cv <- x$operational$cv
+  cv <- x$integer$cv
   shown <- tp_row(out, "cv")
   expect_match(shown, " \\(target 0\\.02\\)$")
   value <- as.numeric(sub(" .*$", "", shown))
@@ -183,7 +179,7 @@ test_that("the cv is printed next to its target with the digits that distinguish
   expect_equal(value, cv, tolerance = 1e-6)
   expect_identical(
     tp_row(tp_print(tp_fits()$budget), "cv"),
-    .fmt_sig(tp_fits()$budget$operational$cv)
+    .fmt_sig(tp_fits()$budget$integer$cv)
   )
 })
 
@@ -209,7 +205,7 @@ test_that("conditional rows appear exactly when their condition is met", {
   expect_true("continuous" %in% rows("infeasible"))
   expect_false("continuous" %in% rows("budget"))
 
-  o <- fits$assured$operational
+  o <- fits$assured$integer
   expect_identical(
     tp_row(tp_print(fits$assured), "assurance"),
     sprintf(
@@ -219,7 +215,7 @@ test_that("conditional rows appear exactly when their condition is met", {
       round(o$assured_cost)
     )
   )
-  s <- fits$screening$operational$screening
+  s <- fits$screening$integer$screening
   expect_identical(
     tp_row(tp_print(fits$screening), "screening"),
     sprintf(
@@ -241,7 +237,7 @@ test_that("the single-phase row gives the whole comparator and its verdict", {
   for (nm in c("budget", "rates", "bounds")) {
     s <- fits[[nm]]$single_phase
     row <- tp_row(tp_print(fits[[nm]]), "single phase")
-    expect_match(row, sprintf("^n = %d at cv ", s$n_int), info = nm)
+    expect_match(row, sprintf("^n = %d at cv ", s$integer$n), info = nm)
     expect_match(
       row,
       if (s$better) "better here, skip phase 1$" else "two-phase wins$",
@@ -254,15 +250,15 @@ test_that("the single-phase row gives the whole comparator and its verdict", {
   )
 })
 
-test_that("the summary shows the field design next to the continuous optimum", {
+test_that("the summary shows the field design next to the continuous solution", {
   skip_on_cran()
   for (x in tp_fits()[c("rates", "bounds", "infeasible")]) {
     out <- tp_print(summary(x))
     expect_lte(max(nchar(out)), 60L)
-    d <- tp_table(out, "Field and continuous designs")
+    d <- tp_table(out, "Integer and continuous solutions")
     expect_identical(d$design, c("n_phase1", "n_phase2", "cv", "cost"))
-    expect_equal(as.numeric(d$field[1:2]), unname(x$operational$n))
-    expect_equal(as.numeric(d$field[4]), round(x$operational$cost))
+    expect_equal(as.numeric(d$integer[1:2]), unname(x$integer$n))
+    expect_equal(as.numeric(d$integer[4]), round(x$integer$cost))
     infeasible <- identical(x$continuous_status, "infeasible")
     expect_identical(is.null(d$continuous), infeasible)
     if (!infeasible) {
@@ -270,18 +266,24 @@ test_that("the summary shows the field design next to the continuous optimum", {
       expect_equal(as.numeric(d$continuous[4]), signif(x$cost, 7))
     }
     st <- tp_table(out, "Strata")
-    expect_equal(as.numeric(st$continuous), signif(x$detail$n_issued, 6))
-    expect_equal(as.numeric(st$nu), signif(x$detail$nu, 4))
+    ## An infeasible continuous solution has no rates or issues to show.
+    if (infeasible) {
+      expect_null(st$continuous)
+      expect_null(st$nu)
+    } else {
+      expect_equal(as.numeric(st$continuous), signif(x$detail$.n_issued, 6))
+      expect_equal(as.numeric(st$nu), signif(x$detail$.nu, 4))
+    }
     s <- x$single_phase
     expect_identical(
       tp_row(out, "n"),
-      sprintf("%d (continuous %s)", s$n_int, .fmt_sig(s$n, 7L))
+      sprintf("%d (continuous %s)", s$integer$n, .fmt_sig(s$n, 7L))
     )
   }
   rates <- tp_fits()$rates
-  d <- tp_table(tp_print(summary(rates)), "Field and continuous designs")
-  expect_identical(d$field[3], .fmt_versus(rates$operational$cv, 0.02))
-  expect_false(as.numeric(d$field[3]) == 0.02)
+  d <- tp_table(tp_print(summary(rates)), "Integer and continuous solutions")
+  expect_identical(d$integer[3], .fmt_versus(rates$integer$cv, 0.02))
+  expect_false(as.numeric(d$integer[3]) == 0.02)
   loose <- n_twophase(
     tp_frame(),
     phase1_cost = 1,
@@ -312,18 +314,18 @@ test_that("a two-phase assessment prints both phases as evaluated", {
   expect_lte(max(nchar(out)), 60L)
   expect_identical(
     tp_row(out, "n_phase1"),
-    sprintf("%s (continuous optimum)", .fmt_sig(pr$params$n_phase1, 7L))
+    sprintf("%s (integer solution)", .fmt_sig(pr$params$n_phase1, 7L))
   )
   expect_identical(
     tp_row(out, "n_phase2"),
-    .fmt_sig(sum(pr$detail$n_issued), 7L)
+    .fmt_sig(sum(pr$detail$.n_issued), 7L)
   )
   expect_identical(
     tp_row(out, "expected respondents"),
     sprintf(
       "%.1f in phase 1, %.1f in phase 2",
       pr$params$n_phase1 * 0.9,
-      sum(pr$detail$n_resp)
+      sum(pr$detail$.n_resp)
     )
   )
   expect_identical(tp_row(out, "se"), .fmt_sig(pr$se))

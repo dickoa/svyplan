@@ -27,7 +27,7 @@ prec_alloc(frame, ...)
   plan = NULL
 )
 
-\method{prec_alloc}{svyplan_alloc}(frame, ...)
+\method{prec_alloc}{svyplan_alloc}(frame, ..., solution = "integer")
 
 \method{prec_alloc}{svyplan_alloc_joint}(frame, ...)
 }
@@ -76,6 +76,10 @@ only.}
 or \code{"none"}, as in \code{\link[=n_alloc]{n_alloc()}}.}
 
 \item{plan}{Optional \code{\link[=svyplan]{svyplan()}} profile with design defaults.}
+
+\item{solution}{For a fit, the solution assessed, \code{"integer"} (default),
+the design in whole units, or \code{"continuous"}, the sizes before the
+whole-unit requirement. Not with sizes given in \code{...}.}
 }
 \value{
 A \code{svyplan_prec} object with \code{type = "alloc"}, the precision of
@@ -110,10 +114,9 @@ correction at every stage. The precision of a stratum in \verb{$detail} is
 the precision of the mean of that stratum, without the weight
 \eqn{W_h}.
 
-For a fitted allocation, \code{prec_alloc()} assesses its continuous sizes and
-takes by default. The field design of a cluster frame is assessed with
-\code{n = fit$detail$n_int} and the whole takes as named arguments \code{take_2},
-..., \code{take_S}, from the columns \code{take_2_int}, ..., \code{take_S_int}.
+For a fitted allocation, \code{prec_alloc()} assesses its integer solution by
+default, the whole sizes at the whole takes of a cluster frame, and its
+continuous sizes and takes with \code{solution = "continuous"}.
 
 When a bound of the strata is set, by an argument or by a column
 \code{min_n_stratum}, \code{max_n_stratum}, \code{max_weight}, \code{min_weight} or
@@ -121,9 +124,7 @@ When a bound of the strata is set, by an argument or by a column
 it, and \code{.bound_source} names the bound that a size does not meet. The
 precision uses the given sizes and the population sizes in both cases. A
 bound that no size can satisfy, such as a floor above the stratum
-population, is an error, as in \code{\link[=n_alloc]{n_alloc()}}. On a frame with \code{n_step},
-\code{n_int} follows the steps when they reach the rounded total of the
-sizes, and is the rounding of the sizes otherwise.
+population, is an error, as in \code{\link[=n_alloc]{n_alloc()}}.
 }
 \examples{
 frame <- data.frame(
@@ -139,7 +140,7 @@ prec_alloc(frame, n = c(200, 200, 200))
 cluster <- transform(frame, N_1 = N / 20, take_2 = 10, icc_1 = 0.05,
                      cost_1 = 50, cost_2 = 1)
 fit <- n_alloc(cluster, n = 600)
-prec_alloc(fit, n = fit$detail$n_int, take_2 = fit$detail$take_2_int)
+prec_alloc(fit, solution = "continuous")
 
 }
 \seealso{

@@ -22,7 +22,7 @@ test_that("a proportion summary reads sizes and precision at the field size", {
   s <- summary(x)
   expect_s3_class(s, c("summary.svyplan_n", "list"), exact = TRUE)
   expect_identical(s$kind, "scalar")
-  expect_identical(s$sizes[["field"]], 578)
+  expect_identical(s$sizes[["integer"]], 578)
   expect_equal(s$sizes[["continuous"]], x$n)
   expect_equal(s$sizes[["respondents"]], 578 * 0.8)
   expect_equal(s$sizes[["effective"]], 578 * 0.8 / 1.5)
@@ -58,7 +58,7 @@ test_that("a field moe never exceeds the target, over methods and rates", {
           s <- summary(x)
           label <- paste(method, p, resp, N)
           expect_lte(s$precision[["moe"]], 0.03 + 1e-12, label = label)
-          expect_identical(s$sizes[["field"]], ceiling(x$n), label = label)
+          expect_identical(s$sizes[["integer"]], ceiling(x$n), label = label)
           seen <- c(seen, method)
         }
       }
@@ -146,27 +146,27 @@ test_that("a cluster summary reads the field design against closed forms", {
   )
   s <- summary(x)
   expect_s3_class(s, c("summary.svyplan_cluster", "list"), exact = TRUE)
-  a <- x$operational$n[["stage_1"]]
-  m <- x$operational$n[["stage_2"]]
+  a <- x$integer$n[["stage_1"]]
+  m <- x$integer$n[["stage_2"]]
   m_r <- m * 0.9 * 0.95
   d <- s$design
   expect_equal(
-    d$field[d$row == "cv"],
+    d$integer[d$row == "cv"],
     cluster_cv(1, 0.05, a, m_r),
     tolerance = 1e-10
   )
   expect_equal(d$continuous[d$row == "cv"], x$cv)
-  expect_equal(d$field[d$row == "total_n"], a * m)
-  expect_equal(s$field[["respondents"]], a * m_r)
-  expect_equal(s$field[["deff"]], 1 + 0.05 * (m_r - 1), tolerance = 1e-10)
+  expect_equal(d$integer[d$row == "total_n"], a * m)
+  expect_equal(s$integer[["respondents"]], a * m_r)
+  expect_equal(s$integer[["deff"]], 1 + 0.05 * (m_r - 1), tolerance = 1e-10)
   expect_equal(
-    s$field[["effective"]],
+    s$integer[["effective"]],
     a * m_r / (1 + 0.05 * (m_r - 1)),
     tolerance = 1e-10
   )
-  expect_equal(s$field[["df"]], a - 1)
+  expect_equal(s$integer[["df"]], a - 1)
   expect_equal(s$cost, c(stage_1 = a * 500, stage_2 = a * m * 50))
-  expect_equal(sum(s$cost), x$operational$cost)
+  expect_equal(sum(s$cost), x$integer$cost)
 })
 
 test_that("the cost by stage adds up on every cluster route", {
@@ -197,7 +197,7 @@ test_that("the cost by stage adds up on every cluster route", {
   seen <- character(0)
   for (route in names(fits)) {
     s <- summary(fits[[route]])
-    expect_equal(sum(s$cost), fits[[route]]$operational$cost, label = route)
+    expect_equal(sum(s$cost), fits[[route]]$integer$cost, label = route)
     seen <- c(seen, route)
   }
   expect_setequal(seen, names(fits))
@@ -217,12 +217,12 @@ test_that("the design effect under stage correction is the planning one", {
     N = c(100, 4900)
   )
   s <- summary(x)
-  m <- x$operational$n[["stage_2"]]
-  expect_equal(s$field[["deff"]], 1 + 5 / 54 * (m - 1), tolerance = 1e-10)
-  srs_cv2 <- 0.54 / x$operational$total_n
+  m <- x$integer$n[["stage_2"]]
+  expect_equal(s$integer[["deff"]], 1 + 5 / 54 * (m - 1), tolerance = 1e-10)
+  srs_cv2 <- 0.54 / x$integer$total_n
   expect_false(isTRUE(all.equal(
-    s$field[["deff"]],
-    x$operational$cv^2 / srs_cv2
+    s$integer[["deff"]],
+    x$integer$cv^2 / srs_cv2
   )))
   expect_true(any(grepl(
     "^  deff \\(no fpc\\) +[0-9.]+$",
@@ -242,11 +242,11 @@ test_that("each indicator is read at the field size on its stated scale", {
   x <- n_multi(ind, resp_rate = 0.9)
   s <- summary(x)
   expect_identical(s$kind, "multi")
-  expect_identical(s$sizes[["field"]], ceiling(x$n))
+  expect_identical(s$sizes[["integer"]], ceiling(x$n))
   expect_equal(s$sizes[["respondents"]], ceiling(x$n) * 0.9)
   expected <- wald_moe(ind$p, ceiling(x$n) * 0.9, deff = ind$deff)
   expect_equal(s$indicators$achieved, expected, tolerance = 1e-10)
-  expect_equal(x$detail$.cv_field, expected / z975 / ind$p, tolerance = 1e-10)
+  expect_equal(x$integer$detail$.cv, expected / z975 / ind$p, tolerance = 1e-10)
   expect_identical(s$binding, "anemia")
   expect_identical(s$binding_cause, "precision")
 
@@ -257,7 +257,7 @@ test_that("each indicator is read at the field size on its stated scale", {
   )))
   expect_identical(rmoe$indicators$target_scale, c("rmoe", "rmoe"))
   expect_equal(rmoe$indicators$target, c(0.12, 0.12))
-  n <- rmoe$sizes[["field"]]
+  n <- rmoe$sizes[["integer"]]
   expect_equal(
     rmoe$indicators$achieved,
     wald_moe(c(0.3, 0.1), n) / c(0.3, 0.1),
@@ -290,7 +290,7 @@ test_that("the binding cause comes from the solver", {
     min_cases = c(30, NA)
   ))
   expect_identical(cases$binding_cause, "min_cases")
-  expect_gt(cases$detail$.cv_target[1L], cases$detail$.cv_achieved[1L])
+  expect_gt(cases$detail$.cv_target[1L], cases$detail$.cv[1L])
 
   dom <- data.frame(
     name = c("a", "a"),
@@ -312,8 +312,8 @@ test_that("domain rows are read at the field size of their domain", {
   sep <- n_multi(dom, domains = "region")
   s <- summary(sep)
   quota <- ceiling(sep$domains$.n)
-  expect_equal(s$domains$field, quota)
-  expect_identical(s$sizes[["field"]], sum(quota))
+  expect_equal(s$domains$integer, quota)
+  expect_identical(s$sizes[["integer"]], sum(quota))
   row_field <- quota[match(dom$region, sep$domains$region)]
   expect_equal(
     s$indicators$achieved,
@@ -329,7 +329,7 @@ test_that("domain rows are read at the field size of their domain", {
     domain_sampling = "natural"
   )
   sn <- summary(nat)
-  expect_equal(sn$domains$field, ceiling(nat$n) * c(0.4, 0.6))
+  expect_equal(sn$domains$integer, ceiling(nat$n) * c(0.4, 0.6))
   expect_equal(
     sn$indicators$achieved,
     wald_moe(dom$p, ceiling(nat$n) * rep(c(0.4, 0.6), each = 2)),
@@ -348,11 +348,11 @@ test_that("row-specific rates are reported per row, common ones once", {
   expect_true(is.na(varied$sizes["respondents"]))
   expect_equal(
     varied$indicators$respondents,
-    varied$sizes[["field"]] * c(0.9, 0.7)
+    varied$sizes[["integer"]] * c(0.9, 0.7)
   )
   out <- capture.output(print(varied))
   header <- out[which(out == "Precision") + 1L]
-  expect_match(header, "^name +target +field +deff +needs +respondents$")
+  expect_match(header, "^name +target +integer +deff +needs +respondents$")
 })
 
 ## S4 Multi-indicator cluster
@@ -366,17 +366,17 @@ test_that("a multi-indicator cluster summary reports worst cv and binding apart"
   )
   x <- n_cluster(ab, stage_cost = c(500, 50), budget = 1e5)
   s <- summary(x)
-  a <- x$operational$n[["stage_1"]]
-  m <- x$operational$n[["stage_2"]]
+  a <- x$integer$n[["stage_1"]]
+  m <- x$integer$n[["stage_2"]]
   cv <- cluster_cv((1 - ab$p) / ab$p, 0.05, a, m)
   expect_equal(s$indicators$achieved, cv, tolerance = 1e-10)
   expect_identical(s$worst$name, "a")
   expect_identical(s$binding, "b")
   expect_equal(
     s$design$continuous[s$design$row == "cv"],
-    max(x$detail$.cv_achieved)
+    max(x$detail$.cv)
   )
-  expect_null(s$field)
+  expect_null(s$integer)
   out <- capture.output(print(s))
   expect_true(any(grepl(
     sprintf("^  worst cv +%s \\(a\\)$", .fmt_sig(cv[1L])),
@@ -397,12 +397,12 @@ test_that("moe targets read moe at the field design", {
   )
   x <- n_cluster(ci, stage_cost = c(500, 50), budget = 1e5)
   s <- summary(x)
-  a <- x$operational$n[["stage_1"]]
-  m <- x$operational$n[["stage_2"]]
+  a <- x$integer$n[["stage_1"]]
+  m <- x$integer$n[["stage_2"]]
   cv <- cluster_cv((1 - ci$p) / ci$p, ci$icc_1, a, m)
   expect_identical(s$indicators$target_scale, c("moe", "moe"))
   expect_equal(s$indicators$achieved, z975 * ci$p * cv, tolerance = 1e-10)
-  expect_equal(s$indicators$cv, x$operational$cv_by_target, tolerance = 1e-12)
+  expect_equal(s$indicators$cv, x$integer$detail$.cv, tolerance = 1e-12)
 })
 
 test_that("cluster domains are read at each domain's whole design", {
@@ -424,7 +424,7 @@ test_that("cluster domains are read at each domain's whole design", {
     )
   )) {
     s <- summary(fit)
-    od <- fit$operational$domains
+    od <- fit$integer$domains
     row <- match(cd$region, od$region)
     cv <- cluster_cv((1 - cd$p) / cd$p, 0.05, od$stage_1[row], od$stage_2[row])
     expect_equal(s$indicators$achieved, cv, tolerance = 1e-10)
@@ -554,7 +554,7 @@ test_that("prints show field counts, field cvs and the summary pointer", {
   )
   out <- capture.output(print(summary(m)))
   anemia <- strsplit(grep("^anemia ", out, value = TRUE), " +")[[1]]
-  field_moe <- stats::qnorm(0.975) * m$detail$.cv_field[3L] * 0.1
+  field_moe <- stats::qnorm(0.975) * m$integer$detail$.cv[3L] * 0.1
   expect_identical(anemia[4L], .fmt_versus(field_moe, 0.03))
   expect_identical(anemia[4L], "0.02999")
   expect_false(any(grepl("summary()", capture.output(print(m)), fixed = TRUE)))
@@ -590,7 +590,7 @@ flip <- data.frame(
 test_that("the summary names the field binding, not the continuous one", {
   x <- n_cluster(flip, stage_cost = c(500, 50))
   expect_identical(x$binding, "a")
-  expect_identical(x$operational$binding, "b")
+  expect_identical(x$integer$binding, "b")
   s <- summary(x)
   expect_identical(s$binding, "b")
   expect_identical(s$indicators$binding, c(FALSE, TRUE))
@@ -605,7 +605,7 @@ test_that("each cluster domain keeps its continuous and its field binding", {
   x <- n_cluster(both, stage_cost = c(500, 50), domains = "region")
   expect_identical(x$detail$name[x$detail$.binding], c("a", "a"))
   expect_identical(x$domains$.binding, c("a", "a"))
-  expect_identical(x$operational$domains$.binding, c("b", "b"))
+  expect_identical(x$integer$domains$.binding, c("b", "b"))
 })
 
 test_that("stated targets follow their rows when domains interleave", {
@@ -688,7 +688,7 @@ test_that("the precision and rates of an unnamed indicator are those of its row"
     unnamed$region[row]
   ])
   n_resp <- field * unnamed$resp_rate[row]
-  expect_equal(s$field, field)
+  expect_equal(s$integer, field)
   expect_equal(s$respondents, n_resp)
   expect_equal(s$deff, unnamed$deff[row])
   expect_equal(
@@ -722,7 +722,7 @@ test_that("unnamed cluster indicators are read at their own domain's design", {
     s <- summary(fit)$indicators
     row <- as.integer(s$name)
     expect_identical(cd$region[row], s$domain, label = route)
-    od <- fit$operational$domains
+    od <- fit$integer$domains
     at <- match(cd$region[row], od$region)
     cv <- cluster_cv(
       (1 - cd$p[row]) / cd$p[row],
@@ -747,7 +747,7 @@ test_that("domain values holding the label separator stay apart", {
   x <- n_multi(rows, domains = c("r1", "r2"))
   s <- summary(x)$indicators
   quota <- z975^2 * rows$p * (1 - rows$p) / rows$moe^2
-  expect_equal(s$field, ceiling(quota))
+  expect_equal(s$integer, ceiling(quota))
   expect_equal(s$achieved, wald_moe(rows$p, ceiling(quota)), tolerance = 1e-10)
 })
 
@@ -816,7 +816,7 @@ test_that("the headline binding of cluster domains is the field one", {
       n_cluster(both, stage_cost = c(500, 50), domains = "region")
     }
     expect_identical(x$binding, "a", label = mode)
-    od <- x$operational$domains
+    od <- x$integer$domains
     s <- summary(x)
     expect_identical(s$binding, od$.binding[which.max(od$.cv)], label = mode)
     expect_identical(s$binding, "b", label = mode)
@@ -1132,7 +1132,7 @@ test_that("summary() produces structured summaries for n_change() and n_pooled()
   sch <- summary(ch)
   expect_s3_class(sch, "summary.svyplan_n")
   expect_identical(sch$kind, "change")
-  expect_equal(sch$n$field, ceiling(ch$n))
+  expect_equal(sch$n$integer, ceiling(ch$n))
   expect_lte(sch$precision[["moe"]], 0.03 + 1e-9)
   out_ch <- capture.output(print(sch))
   expect_true(any(grepl("change between two occasions", out_ch)))
@@ -1150,7 +1150,7 @@ test_that("summary() produces structured summaries for n_change() and n_pooled()
   expect_s3_class(spl, "summary.svyplan_n")
   expect_identical(spl$kind, "pooled")
   expect_identical(spl$occasions, 4L)
-  expect_equal(spl$sizes[["total_field"]], ceiling(pl$n) * 4)
+  expect_equal(spl$sizes[["total_integer"]], ceiling(pl$n) * 4)
   expect_lte(spl$precision[["moe"]], 0.02 + 1e-9)
   out_pl <- capture.output(print(spl))
   expect_true(any(grepl("pooled estimate \\(4 occasions\\)", out_pl)))
@@ -1203,7 +1203,7 @@ test_that("a domain fit's respondents are the survey-wide field at the rate", {
     sizes <- summary(fit)$sizes
     expect_equal(
       sizes[["respondents"]],
-      sizes[["field"]] * 0.8,
+      sizes[["integer"]] * 0.8,
       info = sampling
     )
   }

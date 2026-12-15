@@ -12,19 +12,19 @@
 \alias{predict.svyplan_prec}
 \title{Grid exploration for svyplan objects}
 \usage{
-\method{predict}{svyplan_n}(object, newdata, ...)
+\method{predict}{svyplan_n}(object, newdata, ..., solution = "integer")
 
-\method{predict}{svyplan_alloc}(object, newdata, ...)
+\method{predict}{svyplan_alloc}(object, newdata, ..., solution = "integer")
 
-\method{predict}{svyplan_twophase}(object, newdata, ...)
+\method{predict}{svyplan_twophase}(object, newdata, ..., solution = "integer")
 
-\method{predict}{svyplan_multi}(object, newdata, ...)
+\method{predict}{svyplan_multi}(object, newdata, ..., solution = "integer")
 
-\method{predict}{svyplan_alloc_joint}(object, newdata, ...)
+\method{predict}{svyplan_alloc_joint}(object, newdata, ..., solution = "integer")
 
-\method{predict}{svyplan_cluster}(object, newdata, ..., control = NULL)
+\method{predict}{svyplan_cluster}(object, newdata, ..., control = NULL, solution = "integer")
 
-\method{predict}{svyplan_power}(object, newdata, ...)
+\method{predict}{svyplan_power}(object, newdata, ..., solution = "integer")
 
 \method{predict}{svyplan_prec}(object, newdata, ...)
 }
@@ -43,51 +43,71 @@ values from the object.}
 
 \item{...}{An unused argument is an error.}
 
+\item{solution}{Which solution of the fit each scenario reports,
+\code{"integer"} (default), the design in whole units, \code{"continuous"}, the
+sizes before the whole-unit requirement, or both, one row each. For a
+size, allocation, cluster or two-phase result, and a \code{svyplan_power}
+result that solved for \code{n}.}
+
 \item{control}{For a \code{\link[=n_cluster]{n_cluster()}} result only, the whole-unit search
 settings of each refit, as in \code{\link[=n_cluster]{n_cluster()}}. Defaults to the settings
 of the fit.}
 }
 \value{
 A data frame with \code{newdata} columns followed by result
-columns. The result columns depend on the object type:
+columns, whose names start with a dot. Where \code{solution} applies, a
+scenario has one row per requested solution, named in \code{.solution}.
+The result columns depend on the object type:
 \itemize{
-\item \code{svyplan_n}: \code{n}, \code{se}, \code{moe}, \code{cv}, \code{rmoe}, except for a
-\code{type = "change"} result, which reports one size per occasion as
-\code{n1} and \code{n2} in place of \code{n}
-\item \code{svyplan_alloc} from \code{\link[=n_alloc]{n_alloc()}}: \code{n} (the total), \code{se}, \code{moe},
-\code{cv}, \code{rmoe} and \code{cost}
+\item \code{svyplan_n}: \code{.n}, \code{.se}, \code{.moe}, \code{.cv} and \code{.rmoe}, except for
+a \code{type = "change"} result, which reports one size per occasion as
+\code{.n1} and \code{.n2} in place of \code{.n}
+\item \code{svyplan_alloc} from \code{\link[=n_alloc]{n_alloc()}}: \code{.n} (the total), \code{.se}, \code{.moe},
+\code{.cv}, \code{.rmoe}, \code{.cost} and \code{.status}, the status of the solution as
+in \verb{$status} and \verb{$integer$status} of \code{\link[=n_alloc]{n_alloc()}}. The precision
+columns are those of the whole population. With \code{domains},
+\code{.max_domain_moe}, \code{.max_domain_cv} and \code{.max_domain_rmoe} give the
+largest value over the domains
 \item \code{svyplan_alloc_joint} from \code{\link[=n_alloc_joint]{n_alloc_joint()}}: the design and cost
 columns described under Details
-\item \code{svyplan_multi}: \code{n} and \code{binding}, the name of the binding indicator
-\item \code{svyplan_cluster}: stage counts (\code{stage_1}, \code{stage_2}, ..., or custom
-stage names), \code{total_n}, \code{cv}, \code{cost}, \code{.status} and \code{.nodes}. With
-several indicators, \code{binding} names the binding indicator in place of
-\code{cv}
-\item \code{svyplan_twophase}: \code{n_phase1_int}, \code{n_phase2_int}, \code{cost_int}, \code{cv_int},
-\code{.status}, and list column \code{n_int}. It adds \code{assured_phase1},
-\code{assured_phase2},
-\code{assured_cost}, \code{assured_feasible}, and \code{assured_in_budget} when
-\code{assurance} is active or varied, and \code{screening_phase1_min},
-\code{screening_lower}, and \code{screening_meets} when \code{screening_assurance} is
-active or varied
-\item \code{svyplan_power}: \code{n}, \code{power}, \code{effect}
-\item \code{svyplan_prec}: \code{se}, \code{moe}, \code{cv}, \code{rmoe}, except for an allocation.
-A classic allocation reports \code{n} (the total), \code{se}, \code{moe}, \code{cv},
-\code{rmoe} and \code{cost}, with \code{.max_domain_cv} when it has domains. A joint
-allocation reports \code{n}, \code{cost}, \code{objective_value} and \code{cv} when it has
-an objective, \code{.max_ratio} (the largest achieved over target ratio),
+\item \code{svyplan_multi}: \code{.n} and \code{.binding}, the name of the binding
+indicator
+\item \code{svyplan_cluster}: one column per stage (\code{.stage_1}, \code{.stage_2},
+..., or the custom stage names after a dot), \code{.total_n}, \code{.cv},
+\code{.cost}, \code{.status}, the status of the whole-unit search (\code{NA} on a
+continuous row), and \code{.nodes}. With several indicators, \code{.binding}
+names the binding indicator in place of \code{.cv}
+\item \code{svyplan_twophase}: \code{.n_phase1}, \code{.n_phase2}, \code{.cost}, \code{.cv},
+\code{.status}, and list column \code{.n_issued}. It adds \code{.assured_phase1},
+\code{.assured_phase2}, \code{.assured_cost}, \code{.assured_feasible}, and
+\code{.assured_in_budget} when \code{assurance} is active or varied, and
+\code{.screening_phase1_min}, \code{.screening_lower}, and \code{.screening_meets}
+when \code{screening_assurance} is active or varied. These columns are
+\code{NA} on a continuous row, and so is \code{.status}, unless the
+continuous solution does not exist under the stratum bounds: its
+row then has \code{.status} \code{"infeasible"} and missing values
+\item \code{svyplan_power}: \code{.n}, \code{.power} and \code{.effect}
+\item \code{svyplan_prec}: \code{.se}, \code{.moe}, \code{.cv}, \code{.rmoe}, except for an
+allocation. A classic allocation reports \code{.n} (the total), \code{.se},
+\code{.moe}, \code{.cv}, \code{.rmoe} and \code{.cost}, with \code{.max_domain_cv} when it has
+domains. A joint allocation reports \code{.n}, \code{.cost}, \code{.objective_value}
+and \code{.cv} when it has an objective, \code{.max_ratio} (the largest achieved over target ratio),
 \code{.n_fail}, \code{.within_budget} and \code{.feasible}. \code{.within_budget} is
 \code{NA} when the assessment has no budget. \code{.feasible} is \code{TRUE} when
 every target, bound and floor passes and the cost stays within the
-budget. Given a list column \code{n}, the total is \code{total_n}.
+budget. Given a list column \code{n}, the total is \code{.total_n}.
 }
 
 When \code{newdata} sets a target, \code{cv}, \code{moe}, \code{rmoe} or \code{power}, the
-achieved value is reported with it as \code{.cv_achieved}, \code{.moe_achieved},
-\code{.rmoe_achieved} or \code{.power_achieved}. It equals the target unless a
-floor such as \code{min_cases} or \code{min_n_stratum} binds and gives a better
-precision than the target. A result column that repeats an input set in
-\code{newdata}, such as \code{n} or \code{take_2}, is not shown twice.
+achieved value is reported with it, as \code{.cv}, \code{.moe}, \code{.rmoe} or
+\code{.power} where \code{solution} applies, and otherwise as \code{.cv_achieved},
+\code{.moe_achieved} or \code{.rmoe_achieved}. In the continuous solution it
+equals the target unless a floor such as \code{min_cases} or
+\code{min_n_stratum} binds and gives a better precision. The integer
+solution can give a better precision than the target. A result column that repeats an input set in
+\code{newdata}, such as \code{n} or \code{take_2}, is not shown twice, except in a
+table with \code{.solution}, where the integer value can differ from the
+input.
 }
 \description{
 Evaluates a svyplan result at new parameter combinations and returns a
@@ -194,12 +214,11 @@ plus \code{icc_mult} (for multistage and PSU register fits) and \code{n} and
 held fixed while assessment inputs vary.
 }
 
-For \code{svyplan_n} objects, \code{moe}, \code{rmoe}, and \code{cv} are mutually exclusive
-in \code{newdata}. If one appears, that mode is used. If none appears, the
-original mode is preserved.
+For \code{svyplan_n} and \code{n_alloc()} results, exactly one of \code{moe}, \code{rmoe}
+and \code{cv} must be set in each row of \code{newdata}, and the others must be
+\code{NA}. If none of these columns appears, the fitted target is kept.
 
-Similarly, for \code{svyplan_cluster} objects, \code{cv} and \code{budget} are
-mutually exclusive.
+For \code{svyplan_cluster} objects, \code{cv} and \code{budget} are mutually exclusive.
 
 A joint constrained allocation (\code{\link[=n_alloc_joint]{n_alloc_joint()}}) re-solves the stored
 problem at each scenario row. Valid columns include \code{target_mult} and
@@ -223,18 +242,18 @@ appear together on a budget-objective fit, one row per combination.
 row that names a target id from \code{fit$constraints$constraint} scales that
 target alone, in its own metric, and a row with \code{NA} scales every
 target. A named row adds \code{.target_base} and \code{.target}, the saved and
-requested values, and \code{.achieved} and \code{.achieved_int}, the target's
-precision at the continuous and whole designs.
+requested values, and \code{.achieved}, the target's precision.
 
-The result reports the continuous \code{n} and \code{cost}, the operational \code{n_int}
-and \code{cost_int}, \code{.status} and \code{.feasible}. A multistage fit adds the PSU counts
-\code{n_1} and \code{n_1_int}, and budget mode adds \code{objective_value}, its
-equivalent \code{cv}, \code{objective_value_int} of the field design, and
-\code{.binding}, whether the budget binds. Under \code{objective_rule = "worst"}, \code{cv} is the largest
+The result reports \code{.n}, \code{.cost}, \code{.status} and \code{.feasible}. A
+multistage fit adds the PSU count \code{.n_1}, and budget mode adds
+\code{.objective_value}, its equivalent \code{.cv}, and \code{.binding}, whether the
+budget binds the continuous solution (\code{NA} on an integer row). Under
+\code{objective_rule = "worst"}, \code{.cv} is the largest
 component CV when every priority is 1, and otherwise the largest
 \code{sqrt(priority)} times a component CV. A fit with \code{min_n_domain} keeps
-its floors in every scenario. \code{.status} reads \code{"optimal"}, \code{"gap"} or
-\code{"limit"} for a row with a plan, as \verb{$operational$status} does,
+its floors in every scenario. On an integer row, \code{.status} reads
+\code{"optimal"}, \code{"gap"} or \code{"limit"} for a row with a plan, as
+\verb{$integer$status} does,
 \code{"infeasible"} where no design exists, with \code{.feasible = FALSE}, and
 \code{"unknown"} where the search stopped before finding one or the solve
 failed, with \code{.feasible = NA}. A row without a plan has missing results
@@ -242,18 +261,17 @@ and a warning. The grid checks before solving that each requested take
 is a positive whole number.
 
 A certainty-aware fit (\code{\link[=n_alloc_joint]{n_alloc_joint()}} with \code{psu}) varies \code{take_2} too,
-and splits the PSU count \code{n_1_int} into \code{n_psu_certain} and \code{n_psu_draw}.
+and splits the PSU count \code{.n_1} into \code{.n_psu_certain} and \code{.n_psu_draw}.
 The take also sets the certainty threshold, so a larger take gives fewer
 certainty PSUs and a larger sample, and the cost curve has a minimum,
 which the grid locates. Such a fit also varies \code{certainty_cutoff}, one
 value per row applied to every stratum, to compare a relaxed certainty
 rule in the same way, and \code{n_psu_per_zone}, with \code{NA} for
 no zones, to compare zone settings. A grid that varies \code{n_psu_per_zone},
-or a fit with zones, adds \code{n_zone}. A register fit sized to an
+or a fit with zones, adds \code{.n_zone}. A register fit sized to an
 \code{objective} within a \code{budget} varies \code{budget} as well.
 
-On a register grid, in budget mode
-\code{objective_value} and \code{cv} are those of the field design. A row stopped
+On the integer rows of a register grid in budget mode, a row stopped
 by the node limit with a worse plan than at a lower budget, or with no
 plan, receives the plan of the lower budget, which fits its budget, so
 the objective never worsens as the budget grows. Its status is
@@ -276,12 +294,17 @@ predict(x, expand.grid(
   resp_rate = c(0.7, 0.8, 0.9)
 ))
 
+# Precision targets can differ by row
+x <- n_prop(p = 0.078, cv = 0.1)
+predict(x, data.frame(cv = c(0.1, NA, NA), moe = c(NA, 0.02, NA),
+                      rmoe = c(NA, NA, 0.1)))
+
 # A floor of 400 expected cases keeps n at 1334 for any cv target above
 # 0.042, so the achieved cv stays at 0.042 there
 rare <- n_prop(p = 0.3, cv = 0.05, min_cases = 400)
 predict(rare, data.frame(cv = c(0.03, 0.05, 0.08)))
 
-# Two-phase design: the whole design at three budgets
+# Two-phase design: the integer solution at three budgets
 strata <- data.frame(
   stratum = c("A", "B", "C"),
   share = c(0.5, 0.3, 0.2),
@@ -327,10 +350,10 @@ predict(alloc, data.frame(n = seq(200, 1000, 200)))
 
 # The precision of that allocation if the budget is cut or raised, the
 # stratum shares held, then three candidate allocations side by side
-fixed <- prec_alloc(alloc, n = alloc$detail$n_int)
+fixed <- prec_alloc(alloc)
 predict(fixed, data.frame(n = c(450, 600, 750)))
 predict(fixed, data.frame(n = I(list(c(200, 200, 200),
-                                     alloc$detail$n_int,
+                                     alloc$integer$detail$.n,
                                      c(100, 200, 300)))))
 
 # The precision of a change between two rounds as the panel overlap

@@ -406,8 +406,8 @@ test_that("confint is symmetric and centered on r", {
   ci <- confint(res)
 
   expect_equal(mean(as.numeric(ci)), 2, tolerance = 1e-10)
-  expect_equal(as.numeric(ci)[2L] - 2, res$moe, tolerance = 1e-10)
-  expect_equal(2 - as.numeric(ci)[1L], res$moe, tolerance = 1e-10)
+  expect_equal(as.numeric(ci)[2L] - 2, res$integer$moe, tolerance = 1e-10)
+  expect_equal(2 - as.numeric(ci)[1L], res$integer$moe, tolerance = 1e-10)
 })
 
 test_that("confint at another level widens the interval", {
@@ -446,12 +446,16 @@ test_that("predict varies the moments and recomputes the coefficient", {
     component_cor = 0.7,
     cv = 0.05
   )
-  grid <- predict(res, data.frame(component_cor = c(0.5, 0.7, 0.9)))
+  grid <- predict(
+    res,
+    data.frame(component_cor = c(0.5, 0.7, 0.9)),
+    solution = "continuous"
+  )
 
   expect_equal(nrow(grid), 3L)
-  expect_equal(grid$n[2L], res$n, tolerance = 1e-10)
+  expect_equal(grid$.n[2L], res$n, tolerance = 1e-10)
   # A stale unit_relvar would leave the column flat.
-  expect_true(all(diff(grid$n) < 0))
+  expect_true(all(diff(grid$.n) < 0))
 })
 
 test_that("predict switches the target and applies df", {
@@ -477,9 +481,13 @@ test_that("df moves the size only when the target is a margin of error", {
     component_cor = 0.7,
     cv = 0.05
   )
-  cv_grid <- predict(by_cv, data.frame(df = c(5, 1000)))
-  expect_equal(cv_grid$n[1L], cv_grid$n[2L])
-  expect_gt(cv_grid$moe[1L], cv_grid$moe[2L])
+  cv_grid <- predict(
+    by_cv,
+    data.frame(df = c(5, 1000)),
+    solution = "continuous"
+  )
+  expect_equal(cv_grid$.n[1L], cv_grid$.n[2L])
+  expect_gt(cv_grid$.moe[1L], cv_grid$.moe[2L])
 
   by_moe <- n_ratio(
     r = 2,
@@ -488,8 +496,12 @@ test_that("df moves the size only when the target is a margin of error", {
     component_cor = 0.7,
     moe = 0.2
   )
-  moe_grid <- predict(by_moe, data.frame(df = c(5, 1000)))
-  expect_gt(moe_grid$n[1L], moe_grid$n[2L])
+  moe_grid <- predict(
+    by_moe,
+    data.frame(df = c(5, 1000)),
+    solution = "continuous"
+  )
+  expect_gt(moe_grid$.n[1L], moe_grid$.n[2L])
 })
 
 test_that("a column the estimand does not have is an error in predict", {

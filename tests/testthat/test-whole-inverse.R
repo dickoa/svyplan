@@ -34,9 +34,9 @@ test_that("the Wright (2014) examples give the published allocations", {
   ## Section 2.3: rounding the Neyman shares (4.70, 3.66, 1.64) gives
   ## (5, 4, 1) with a variance of 97,013, and the optimum is (4, 4, 2).
   fit <- n_alloc(fr, n = 10, alloc = "neyman")
-  expect_identical(fit$detail$n_int, c(4L, 4L, 2L))
-  expect_equal(var_total(fit$detail$n_int), 94610, tolerance = 1e-12)
-  expect_equal((sum(fr$N) * fit$operational$se)^2, 94610, tolerance = 1e-10)
+  expect_identical(fit$integer$detail$.n, c(4L, 4L, 2L))
+  expect_equal(var_total(fit$integer$detail$.n), 94610, tolerance = 1e-12)
+  expect_equal((sum(fr$N) * fit$integer$se)^2, 94610, tolerance = 1e-10)
   expect_equal(round(var_total(c(5, 4, 1))), 97013)
 
   ## Section 4.2, Table 1: under 1 <= n1 <= 5, 2 <= n2 <= 6, 3 <= n3 <= 4.
@@ -47,8 +47,12 @@ test_that("the Wright (2014) examples give the published allocations", {
     min_n_stratum = c(1, 2, 3),
     max_n_stratum = c(5, 6, 4)
   )
-  expect_identical(fit_m$detail$n_int, c(4L, 3L, 3L))
-  expect_equal(var_total(fit_m$detail$n_int), 101290 + 1 / 3, tolerance = 1e-12)
+  expect_identical(fit_m$integer$detail$.n, c(4L, 3L, 3L))
+  expect_equal(
+    var_total(fit_m$integer$detail$.n),
+    101290 + 1 / 3,
+    tolerance = 1e-12
+  )
 })
 
 ## W2. Enumeration over every whole allocation of the total
@@ -99,7 +103,7 @@ test_that("fixed-n Neyman, power and equal-cost optimal reach the enumerated min
         min_n_stratum = lo,
         max_n_stratum = hi
       )
-      got <- fit$detail$n_int
+      got <- fit$integer$detail$.n
       objective <- function(n) sum(A[[rule]] / n)
       best <- min(apply(grid, 1L, objective))
       if (
@@ -148,7 +152,7 @@ test_that("min_n_domain at a fixed n keeps the enumerated minimum", {
     ]
     A <- (N * sd_h)^2
     best <- min(apply(grid, 1L, function(x) sum(A / x)))
-    got <- fit$detail$n_int
+    got <- fit$integer$detail$.n
     if (
       sum(got) != n ||
         sum(got[1:2]) < fl ||
@@ -246,7 +250,7 @@ test_that("the solver handles totals at the bounds, zero weights and large count
 
   f <- data.frame(N = rep(2^53, 1024), sd = seq_len(1024))
   fit <- n_alloc(f, n = 2048)
-  expect_identical(sum(fit$detail$n_int), 2048L)
+  expect_identical(sum(fit$integer$detail$.n), 2048L)
   expect_identical(
     as.integer(.Call(
       svyplan:::C_whole_inverse,
@@ -261,7 +265,7 @@ test_that("the solver handles totals at the bounds, zero weights and large count
     n_alloc(
       data.frame(N = c(1e16, 1e16), sd = c(10, 20)),
       n = 100
-    )$detail$n_int,
+    )$integer$detail$.n,
     c(33L, 67L)
   )
 })
@@ -274,7 +278,7 @@ test_that("strata_bound() at a fixed n gives the n_alloc() allocation", {
   for (rule in c("neyman", "power")) {
     sb <- strata_bound(x, n_strata = 4, n = 40, alloc = rule)
     na <- n_alloc(sb$strata, n = 40, alloc = rule, min_n_stratum = 2)
-    expect_identical(sb$strata$n, na$detail$n_int)
+    expect_identical(sb$strata$n, na$integer$detail$.n)
   }
 })
 

@@ -77,10 +77,10 @@
     return(NULL)
   }
   out <- floors$spec
-  out$required <- if (whole) ceiling(out$min_n) else out$min_n
-  out$achieved <- drop(crossprod(floors$membership, as.numeric(x)))
-  slack <- if (whole) 0 else 16 * .Machine$double.eps * pmax(1, out$required)
-  out$.pass <- out$achieved >= out$required - slack
+  out$.required <- if (whole) ceiling(out$min_n) else out$min_n
+  out$.achieved <- drop(crossprod(floors$membership, as.numeric(x)))
+  slack <- if (whole) 0 else 16 * .Machine$double.eps * pmax(1, out$.required)
+  out$.pass <- out$.achieved >= out$.required - slack
   out
 }
 
@@ -89,7 +89,7 @@
 #' @noRd
 .bethel_tight_floors <- function(floors, x) {
   held <- .bethel_floor_table(floors, x)
-  abs(held$achieved - held$min_n) <= 1e-6 * pmax(1, held$min_n)
+  abs(held$.achieved - held$min_n) <= 1e-6 * pmax(1, held$min_n)
 }
 
 #' Refuse floors the strata cannot hold, continuously or in whole units
@@ -103,14 +103,14 @@
     held <- .bethel_floor_table(floors, if (whole) upper_int else upper, whole)
     short <- !held$.pass
     if (any(short)) {
-      stop(
+      .stop_infeasible(
         sprintf(
           "joint 'min_n_domain' exceeds the %scapacity of level%s %s",
           if (whole) "whole " else "",
           if (sum(short) > 1L) "s" else "",
           paste(sQuote(held$level[short]), collapse = ", ")
         ),
-        call. = FALSE
+        integer = whole
       )
     }
   }

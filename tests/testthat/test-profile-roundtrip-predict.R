@@ -95,8 +95,8 @@ test_that("a pooled grid over occasions extends the correlation decay", {
     overlap = 0.5,
     cor_decay = 0.8
   )
-  grid <- predict(fit, data.frame(occasions = 2:4))
-  expect_equal(grid$n[1], qnorm(0.975)^2 * 400 * (1 + 0.5 * 0.8) / (2 * 4))
+  grid <- predict(fit, data.frame(occasions = 2:4), solution = "continuous")
+  expect_equal(grid$.n[1], qnorm(0.975)^2 * 400 * (1 + 0.5 * 0.8) / (2 * 4))
   direct <- vapply(
     2:4,
     function(k) {
@@ -110,7 +110,7 @@ test_that("a pooled grid over occasions extends the correlation decay", {
     },
     numeric(1)
   )
-  expect_equal(grid$n, direct)
+  expect_equal(grid$.n, direct)
   three <- n_pooled(
     var = 400,
     moe = 2,
@@ -118,7 +118,10 @@ test_that("a pooled grid over occasions extends the correlation decay", {
     overlap = 0.5,
     cor_decay = 0.8
   )
-  expect_equal(predict(three, data.frame(occasions = 4))$n, direct[3])
+  expect_equal(
+    predict(three, data.frame(occasions = 4), solution = "continuous")$.n,
+    direct[3]
+  )
 
   pf <- prec_pooled(
     var = 400,
@@ -128,7 +131,7 @@ test_that("a pooled grid over occasions extends the correlation decay", {
     cor_decay = 0.8
   )
   expect_equal(
-    predict(pf, data.frame(occasions = 2:4))$se,
+    predict(pf, data.frame(occasions = 2:4))$.se,
     vapply(
       2:4,
       function(k) {

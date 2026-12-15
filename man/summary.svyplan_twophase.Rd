@@ -18,19 +18,23 @@
 }
 \value{
 \code{summary()} returns an object of class
-\code{summary.svyplan_twophase}. Its \code{print()} method returns it invisibly.
+\code{summary.svyplan_twophase}, whose \code{detail} is the numeric stratum
+table with the fractions and issues of both solutions
+(\code{nu_continuous}, \code{nu_integer}, \code{n_continuous}, \code{n_integer}). Its
+\code{print()} method returns it invisibly.
 }
 \description{
-\code{print()} on a \code{\link[=n_twophase]{n_twophase()}} result gives the design as it would be
-fielded, with the two phase sizes in whole units, their precision and
+\code{print()} on a \code{\link[=n_twophase]{n_twophase()}} result gives the integer solution, with
+the two phase sizes in whole units, their precision and
 cost, the per-stratum subsampling fractions, and the recommended design
-of the two. Its \code{nu} is the fielded fraction, the \code{n_int} of each stratum
-over the whole pool classified at phase 1, times
-\code{resp_rate * eligibility_rate}, so a stratum whose whole pool is taken
-has that product. \code{summary()} gives the alternatives the result is
-compared with, the continuous optimum with the fielded one, the full
+of the two. Its \code{nu} is the fraction of the integer solution, the whole
+issue of each stratum over its expected issued phase-1 units, as in
+\code{integer$detail$.nu}. A stratum whose whole pool is taken has a
+fraction just below \code{resp_rate * eligibility_rate}, because its pool is
+a whole number of units. \code{summary()} gives the alternatives the result is
+compared with, the continuous solution with the integer one, the full
 stratum table with the continuous \code{nu} and issue, the single-phase
-comparator in whole units and at its continuous optimum, whether it
+comparator in whole units and at its continuous solution, whether it
 reaches the target, and the planning assumptions.
 }
 \examples{

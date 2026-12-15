@@ -9,6 +9,9 @@
 #' @param newdata Optional one-column data frame of `budget` values for
 #'   `plot.svyplan_alloc_joint()`. The default sweeps from the cheapest design
 #'   that meets the hard targets up to twice the fitted budget.
+#' @param solution For `plot.svyplan_alloc_joint()`, the solution drawn,
+#'   `"integer"` (default) or `"continuous"`, for the frontier and for the
+#'   fitted point.
 #' @param ... Additional graphical parameters passed to [barplot()]
 #'   (for strata) or [plot()] (for power and the budget frontier). They
 #'   replace the defaults, for example `main`, `col`, `ylab`, `xlab` and
@@ -35,10 +38,9 @@
 #' budgets that meet the hard targets. The fitted design is a filled dot.
 #' [predict()] returns the same curve as a table, with the exact values.
 #' Without a finite population correction, the objective falls as
-#' `1 / cost`, so each further unit of budget improves it less. A fit with a
-#' `psu` register draws its field designs, their cost and objective, as its
-#' grid reports them. For other results, `plot()` is an error that names
-#' the plottable classes.
+#' `1 / cost`, so each further unit of budget improves it less. The frontier
+#' and the fitted point are those of `solution`. For other results, `plot()`
+#' is an error that names the plottable classes.
 #'
 #' @examples
 #' # Sampling fraction per stratum
@@ -157,10 +159,11 @@ plot.svyplan_power <- function(x, npoints = 101L, ...) {
   args <- modifyList(defaults, list(...))
   do.call(plot, c(list(x = n_seq, y = pw_seq), args))
 
-  abline(h = x$power, lty = 2, col = "grey50")
-  abline(v = x$n, lty = 2, col = "grey50")
+  at <- if (is.null(x[["integer"]])) x else .solution_view(x, "integer")
+  abline(h = at$power, lty = 2, col = "grey50")
+  abline(v = at$n, lty = 2, col = "grey50")
   abline(h = x$params$alpha, lty = 3, col = "grey70")
-  points(x$n, x$power, pch = 19)
+  points(at$n, at$power, pch = 19)
 
   invisible(x)
 }
@@ -257,11 +260,18 @@ plot.svyplan_schedule <- function(x, ...) {
 
 #' @rdname plot.svyplan
 #' @export
-plot.svyplan_alloc_joint <- function(x, npoints = 25L, newdata = NULL, ...) {
+plot.svyplan_alloc_joint <- function(
+  x,
+  npoints = 25L,
+  newdata = NULL,
+  ...,
+  solution = "integer"
+) {
   if (!identical(x$params$mode, "budget_objective")) {
     .refuse_plot(x)
   }
   .check_npoints(npoints)
+  solution <- .match_solution(solution, several = FALSE)
 
   # One lonely-PSU warning per drawn budget is noise; predict() keeps them.
   fr <- withCallingHandlers(
@@ -269,7 +279,7 @@ plot.svyplan_alloc_joint <- function(x, npoints = 25L, newdata = NULL, ...) {
       if (is.null(newdata)) {
         newdata <- data.frame(budget = .budget_grid(x, npoints))
       }
-      predict(x, newdata)
+      predict(x, newdata, solution = solution)
     },
     svyplan_warning_lonely_psu = function(w) invokeRestart("muffleWarning")
   )
@@ -296,7 +306,7 @@ plot.svyplan_alloc_joint <- function(x, npoints = 25L, newdata = NULL, ...) {
     main = .frontier_title(x$params$objective)
   )
   args <- modifyList(defaults, list(...))
-  xy <- .frontier_xy(x, fr)
+  xy <- .frontier_xy(x, fr, solution)
   do.call(plot, c(list(x = xy$cost, y = xy$cv), args))
 
   abline(h = xy$fitted[2], lty = 2, col = "grey50")
@@ -968,24 +978,16 @@ plot.svyplan_overlap <- function(x, ...) {
   sub("^0$", "", out)
 }
 
-#' The frontier's cost and cv, and the fitted design's
-#'
-#' A register fit plans its field design, which its grid reports, so its
-#' frontier and fitted point are that design's.
+#' The frontier's cost and cv, and the fitted design's, of one solution
 #' @keywords internal
 #' @noRd
-.frontier_xy <- function(x, fr) {
-  register <- !is.null(x$params$psu)
-  cost <- if (register) fr$cost_int else fr$cost
-  by_cost <- order(cost)
+.frontier_xy <- function(x, fr, solution = "integer") {
+  v <- .solution_view(x, solution)
+  by_cost <- order(fr$.cost)
   list(
-    cost = cost[by_cost],
-    cv = fr$cv[by_cost],
-    fitted = if (register) {
-      c(x$operational$cost, sqrt(x$operational$objective_value))
-    } else {
-      c(x$params$achieved$cost, sqrt(x$objective_value))
-    }
+    cost = fr$.cost[by_cost],
+    cv = fr$.cv[by_cost],
+    fitted = c(v$cost, sqrt(v$objective_value))
   )
 }
 
@@ -1050,9 +1052,9 @@ plot.svyplan_overlap <- function(x, ...) {
       ),
       error = function(e) NULL
     )
-    # the integer design is the true floor: the continuous optimum is not
+    # the integer solution is the true floor: the continuous solution is not
     # itself affordable in whole units
-    if (!is.null(floor_fit)) lo <- floor_fit$operational$cost
+    if (!is.null(floor_fit)) lo <- floor_fit$integer$cost
   } else if (!is.null(problem <- .joint_problem(x))) {
     # the cheapest whole design meeting the floors, which a fractional
     # floor rounds up, or every stratum at its lower bound

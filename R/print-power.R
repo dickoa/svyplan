@@ -51,7 +51,7 @@
   p <- x$params
   did <- startsWith(x$type, "did")
   solved_n <- identical(x$solved, "n")
-  n <- if (solved_n) .field_n(x) else p$n %||% x$n
+  n <- if (solved_n) .integer_n(x) else p$n %||% x$n
   shown <- .fmt_evaluated(n)
   rate <- (p$resp_rate %||% 1) * .params_yield(p)
   yield_label <- if (!is.null(p[["eligible_per_unit"]])) {
@@ -81,7 +81,7 @@
     )
   }
   power <- if (solved_n) {
-    achieved <- x[["power_int"]] %||% x$power
+    achieved <- x$integer$power
     sprintf(
       "%s (target %s)",
       .fmt_versus(achieved, p$power),

@@ -612,9 +612,8 @@ varcomp <- function(x, ...) {
 #'   weights are an error. Within each cluster the summed weights estimate
 #'   the cluster population size. A multistage sample requires the
 #'   within-cluster weights, not the full design weight (see Details). For
-#'   a three-stage sample, two columns (`~w2 + w3`, or a matrix or data
-#'   frame of two columns) give the stage-2 and stage-3 conditional
-#'   weights, which the element-stage correction requires when many of the
+#'   a three-stage sample, two variables (`~w2 + w3`, or a list of two
+#'   vectors) give the stage-2 and stage-3 conditional weights, which the element-stage correction requires when many of the
 #'   elements of each SSU are sampled.
 #'   `NULL` (default) computes frame components.
 #' @param estimator Estimator of the components, `"expansion"`
@@ -667,11 +666,9 @@ varcomp.formula <- function(
         call. = FALSE
       )
     }
-    weights <- if (length(w_name) == 1L) {
-      data[[w_name]]
-    } else {
-      as.data.frame(data)[w_name]
-    }
+    weights <- .varcomp_weight_vars(
+      stats::setNames(lapply(w_name, function(v) data[[v]]), w_name)
+    )
   }
   if (is.null(weights) && inherits(data, "tbl_sample")) {
     warning(
@@ -866,15 +863,13 @@ varcomp.survey.design <- function(
 
   x <- .varcomp_survey_element_ids(
     x,
-    has_stage3_weights = identical(ncol(weights), 2L)
+    has_stage3_weights = is.list(weights) && length(weights) == 2L
   )
   sw <- if (is.null(weights)) {
     w <- .varcomp_survey_within_w(x)
     list(w = w, w3 = if (!is.null(w)) .varcomp_survey_stage3_w(x))
-  } else if (is.matrix(weights) || is.data.frame(weights)) {
-    .varcomp_split_w(weights)
   } else {
-    .varcomp_split_w(as.numeric(weights))
+    .varcomp_split_w(weights)
   }
 
   y_name <- all.vars(formula)
@@ -889,6 +884,7 @@ varcomp.survey.design <- function(
       call. = FALSE
     )
   }
+  y <- .varcomp_outcome(y, sprintf("'%s'", y_name))
 
   cl <- x$cluster
   n_stages <- ncol(cl)
@@ -974,7 +970,8 @@ varcomp.survey.design <- function(
       call. = FALSE
     )
   }
-  if (length(nm) == 1L) x$variables[[nm]] else as.data.frame(x$variables)[nm]
+  cols <- stats::setNames(lapply(nm, function(v) x$variables[[v]]), nm)
+  if (max_vars > 1L) .varcomp_weight_vars(cols) else cols[[1L]]
 }
 
 #' Within-cluster weights implied by a survey design
@@ -1214,31 +1211,81 @@ varcomp.survey.design <- function(
 
 #' Within-cluster weights, with the stage-3 weight when it is given
 #'
-#' One column is the within-cluster weight. Two columns are the stage-2 and
-#' stage-3 conditional weights of a three-stage sample, whose product is
-#' the within-cluster weight and whose second column alone sums to each
-#' SSU's population count. Weights whose product is 1 describe a frame.
+#' One vector is the within-cluster weight. A list of two vectors gives the
+#' stage-2 and stage-3 conditional weights of a three-stage sample, whose
+#' product is the within-cluster weight and whose second vector alone sums
+#' to each SSU's population count. Weights whose product is 1 describe a
+#' frame.
 #' @keywords internal
 #' @noRd
 .varcomp_split_w <- function(w, what = "'weights'") {
-  if (!is.matrix(w) && !is.data.frame(w)) {
+  if (!is.list(w) && is.null(dim(w))) {
     return(list(w = .varcomp_check_w(w, what), w3 = NULL))
   }
-  if (ncol(w) != 2L) {
+  if (!is.list(w) || is.data.frame(w) || length(w) != 2L) {
     stop(
       sprintf(
-        "%s takes one column of within-cluster weights, or two giving the stage-2 and stage-3 weights of a three-stage design",
+        "%s must be one vector of within-cluster weights, or a list of two vectors giving the stage-2 and stage-3 weights of a three-stage design",
         what
       ),
       call. = FALSE
     )
   }
-  w2 <- as.numeric(w[, 1L, drop = TRUE])
-  w3 <- as.numeric(w[, 2L, drop = TRUE])
+  if (
+    any(vapply(w, NCOL, integer(1)) != 1L) ||
+      length(w[[1L]]) != length(w[[2L]])
+  ) {
+    stop(
+      sprintf(
+        "the stage-2 and stage-3 weights in %s must be two vectors of the same length",
+        what
+      ),
+      call. = FALSE
+    )
+  }
+  w2 <- as.numeric(w[[1L]])
+  w3 <- as.numeric(w[[2L]])
   .varcomp_positive_w(w2, what)
   .varcomp_positive_w(w3, what)
   within <- .varcomp_check_w(w2 * w3, what)
   list(w = within, w3 = if (!is.null(within)) w3)
+}
+
+#' The weights named by a formula, one vector or a list of two
+#' @keywords internal
+#' @noRd
+.varcomp_weight_vars <- function(cols) {
+  wide <- names(cols)[vapply(cols, NCOL, integer(1)) > 1L]
+  if (length(wide) > 0L) {
+    stop(
+      sprintf(
+        "each 'weights' variable must hold one value per row. '%s' has several columns. Give the stage-2 and stage-3 weights as two variables, as in ~ w2 + w3",
+        wide[1L]
+      ),
+      call. = FALSE
+    )
+  }
+  cols <- lapply(cols, as.vector)
+  if (length(cols) == 1L) cols[[1L]] else unname(cols)
+}
+
+#' The outcome as a vector, refused when it has several columns
+#' @keywords internal
+#' @noRd
+.varcomp_outcome <- function(y, name) {
+  if (NCOL(y) > 1L) {
+    stop(
+      sprintf(
+        "the outcome %s must hold one value per row. It has several columns",
+        name
+      ),
+      call. = FALSE
+    )
+  }
+  if (is.data.frame(y)) {
+    return(y[[1L]])
+  }
+  if (!is.null(dim(y))) as.vector(y) else y
 }
 
 #' Parse formula interface and dispatch
@@ -1305,6 +1352,7 @@ varcomp.survey.design <- function(
   if (is.null(y)) {
     stop(sprintf("variable '%s' not found in 'data'", y_name), call. = FALSE)
   }
+  y <- .varcomp_outcome(y, sprintf("'%s'", y_name))
 
   stage_id <- lapply(stage_names, function(nm) {
     col <- data[[nm]]
@@ -1398,6 +1446,7 @@ varcomp.survey.design <- function(
   if (is.null(stage_id) || !is.list(stage_id)) {
     stop("'stage_id' must be a list of ID vectors", call. = FALSE)
   }
+  x <- .varcomp_outcome(x, "'x'")
   sw <- .varcomp_split_w(w)
   .varcomp_dispatch(
     x,

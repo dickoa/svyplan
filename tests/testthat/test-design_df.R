@@ -10,7 +10,7 @@ test_that("certainty PSU allocations cannot be counted as element samples", {
     targets = data.frame(name = "y", cv = .2),
     psu = psu
   )
-  expect_true(any(fit$psu$certainty))
+  expect_true(any(fit$psu$.certainty))
   expect_error(
     design_df(fit),
     "does not accept allocations containing certainty PSUs"
@@ -27,8 +27,8 @@ test_that("PSU registers without certainty units count operational PSUs", {
     targets = data.frame(name = "y", cv = .2),
     psu = psu
   )
-  expect_false(any(fit$psu$certainty))
-  expect_equal(fit$detail$n_psu_draw, 10)
+  expect_false(any(fit$psu$.certainty))
+  expect_equal(fit$integer$detail$.n_psu_draw, 10)
   d <- design_df(fit)
   expect_equal(as.double(d), 9)
   expect_equal(d$n_units, 10)
@@ -51,7 +51,7 @@ test_that("PSU-register counts subtract one constraint per stratum", {
     level = c("A", "B")
   )
   fit <- n_alloc_joint(frame, measures = measures, targets = targets, psu = psu)
-  expect_false(any(fit$psu$certainty))
+  expect_false(any(fit$psu$.certainty))
   d <- design_df(fit)
   expect_equal(d$strata$n_units, c(10, 10))
   expect_equal(d$strata$df, c(9, 9))
@@ -97,7 +97,7 @@ test_that("a zoned register counts its variance strata", {
       psu = psu,
       n_psu_per_zone = m
     )
-    expect_false(any(fit$psu$certainty))
+    expect_false(any(fit$psu$.certainty))
     d <- design_df(fit)
     expect_equal(as.double(d), 12)
     expect_equal(as.double(d), .zoned_degf(fit, m))
@@ -116,7 +116,7 @@ test_that("zones collapsed across strata give a stratum no df", {
     psu = z$psu,
     n_psu_per_zone = 1
   )
-  expect_false(any(fit$psu$certainty))
+  expect_false(any(fit$psu$.certainty))
   d <- design_df(fit)
   expect_equal(as.double(d), .zoned_degf(fit, 1L))
   expect_identical(d$strata$.status, c("ok", "ok", "collapsed"))
@@ -127,7 +127,7 @@ test_that("zones collapsed across strata give a stratum no df", {
   })
   expect_equal(
     d$strata$df,
-    fit$detail$n_zone - as.numeric(groups[fit$detail$stratum])
+    fit$integer$detail$.n_zone - as.numeric(groups[fit$detail$stratum])
   )
   expect_identical(d$strata$df[3], 0)
   expect_equal(
@@ -169,9 +169,9 @@ test_that("two PSUs per zone give one df per zone in each stratum", {
     n_psu_per_zone = 2
   )
   d <- design_df(fit)
-  expect_equal(d$strata$df, fit$detail$n_zone)
-  expect_equal(d$strata$n_variance_strata, fit$detail$n_zone)
-  expect_equal(as.double(d), sum(fit$detail$n_zone))
+  expect_equal(d$strata$df, fit$integer$detail$.n_zone)
+  expect_equal(d$strata$n_variance_strata, fit$integer$detail$.n_zone)
+  expect_equal(as.double(d), sum(fit$integer$detail$.n_zone))
 })
 
 alloc_cluster_frame <- function() {
@@ -213,7 +213,7 @@ test_that("an unstratified cluster design counts its whole PSUs", {
     unit_relvar = 1
   )
   d <- design_df(plan)
-  expect_equal(as.double(d), plan$operational$n[["stage_1"]] - 1)
+  expect_equal(as.double(d), plan$integer$n[["stage_1"]] - 1)
   expect_identical(d$stage, "psu")
   # the whole-unit count, never the continuous optimum
   expect_false(isTRUE(all.equal(as.double(d), plan$n[["stage_1"]] - 1)))
@@ -222,16 +222,16 @@ test_that("an unstratified cluster design counts its whole PSUs", {
 test_that("a stratified element allocation counts units minus strata", {
   alloc <- n_alloc(alloc_element_frame(), n = 300)
   d <- design_df(alloc)
-  expect_equal(as.double(d), sum(alloc$detail$n_int) - 3)
+  expect_equal(as.double(d), sum(alloc$integer$detail$.n) - 3)
   expect_identical(d$stage, "element")
 })
 
 test_that("a stratified cluster allocation counts PSUs minus strata", {
   alloc <- n_alloc(alloc_cluster_frame(), n = 3000)
   d <- design_df(alloc)
-  expect_equal(as.double(d), sum(alloc$detail$n_1_int) - 3)
+  expect_equal(as.double(d), sum(alloc$integer$detail$.n_1) - 3)
   expect_identical(d$stage, "psu")
-  expect_equal(d$n_units, sum(alloc$detail$n_1_int))
+  expect_equal(d$n_units, sum(alloc$integer$detail$.n_1))
 })
 
 test_that("a stratification counts its allocation", {
@@ -252,7 +252,7 @@ test_that("a two-phase allocation counts its phase-2 units", {
   )
   tp <- n_twophase(frame, phase1_cost = 2, budget = 20000)
   d <- design_df(tp)
-  expect_equal(as.double(d), sum(tp$detail$n_int) - 2)
+  expect_equal(as.double(d), sum(tp$integer$detail$.n_issued) - 2)
 })
 
 test_that("counts can be given directly with no plan", {
@@ -322,7 +322,7 @@ test_that("a take-all stratum is a census in element mode and drops out", {
   expect_identical(d$strata$.status, c("census", "ok", "ok"))
   expect_equal(d$strata$df[1L], 0)
   expect_identical(d$n_strata, 2L)
-  expect_equal(as.double(d), sum(alloc$detail$n_int[2:3]) - 2)
+  expect_equal(as.double(d), sum(alloc$integer$detail$.n[2:3]) - 2)
   expect_equal(sum(d$strata$df), as.double(d))
 })
 
@@ -342,7 +342,7 @@ test_that("cluster strata contribute their PSUs minus one to design df", {
   alloc <- n_alloc(frame, n = 3000)
   d <- design_df(alloc)
   expect_false(any(d$strata$.status == "census"))
-  expect_equal(as.double(d), sum(alloc$detail$n_1_int) - 3)
+  expect_equal(as.double(d), sum(alloc$integer$detail$.n_1) - 3)
 })
 
 ## T3. Singleton strata
@@ -382,7 +382,7 @@ test_that("a one-unit element stratum warns as a lonely PSU", {
     mean = 10
   )
   fit <- n_alloc(f, n = 200)
-  expect_identical(fit$detail$n_int[1L], 1L)
+  expect_identical(fit$integer$detail$.n[1L], 1L)
   expect_warning(
     design_df(fit),
     "single unit",
@@ -431,7 +431,7 @@ test_that("a small but positive df is reported, never warned about", {
 test_that("svyplan_df is drop-in numeric", {
   alloc <- n_alloc(alloc_cluster_frame(), n = 3000)
   d <- design_df(alloc)
-  value <- sum(alloc$detail$n_1_int) - 3
+  value <- sum(alloc$integer$detail$.n_1) - 3
 
   expect_true(is.numeric(d))
   expect_length(d, 1L)
@@ -648,15 +648,23 @@ test_that("Korn-Graubard and Wald agree on the direction and rough size of the w
 test_that("a round trip with df set is exact", {
   for (m in c("wald", "wilson", "logodds", "beta")) {
     res <- n_prop(p = 0.2, moe = 0.04, method = m, df = 18)
-    back <- prec_prop(res)
+    back <- prec_prop(res, solution = "continuous")
     expect_equal(back$params$df, 18)
     expect_equal(back$moe, 0.04, tolerance = 1e-8)
     expect_equal(n_prop(back)$n, res$n, tolerance = 1e-8)
   }
   mres <- n_mean(var = 100, mu = 20, moe = 1, df = 18)
-  expect_equal(prec_mean(mres)$params$df, 18)
-  expect_equal(prec_mean(mres)$moe, 1, tolerance = 1e-8)
-  expect_equal(n_mean(prec_mean(mres))$n, mres$n, tolerance = 1e-8)
+  expect_equal(prec_mean(mres, solution = "continuous")$params$df, 18)
+  expect_equal(
+    prec_mean(mres, solution = "continuous")$moe,
+    1,
+    tolerance = 1e-8
+  )
+  expect_equal(
+    n_mean(prec_mean(mres, solution = "continuous"))$n,
+    mres$n,
+    tolerance = 1e-8
+  )
 })
 
 test_that("confint reads the design's own df", {
@@ -798,8 +806,8 @@ test_that("design degrees of freedom cannot be modified in place", {
 test_that("satterthwaite combines the strata by their variance shares", {
   fit <- n_alloc(.sat_frame, n = 600, alloc = "proportional")
   got <- design_df(fit, method = "satterthwaite")
-  share <- fit$detail$.share
-  nu <- fit$detail$n_int - 1
+  share <- fit$integer$detail$.share
+  nu <- fit$integer$detail$.n - 1
   expect_equal(as.double(got), 1 / sum(share^2 / nu), tolerance = 1e-12)
   expect_equal(attr(got, "nominal"), as.double(design_df(fit)))
   expect_gt(as.double(got), min(nu))
@@ -817,8 +825,8 @@ test_that("a cluster allocation counts PSUs in each stratum's df", {
   frame <- transform(.sat_frame, icc_1 = 0.05, take_2 = 10)
   fit <- n_alloc(frame, n = 3000)
   got <- design_df(fit, method = "satterthwaite")
-  nu <- fit$detail$n_1_int - 1
-  share <- fit$detail$.share
+  nu <- fit$integer$detail$.n_1 - 1
+  share <- fit$integer$detail$.share
   expect_equal(as.double(got), 1 / sum(share^2 / nu), tolerance = 1e-12)
   expect_identical(attr(got, "stage"), "psu")
 })
@@ -881,7 +889,14 @@ test_that("a prec_cluster() result counts its whole PSUs", {
     cv = 0.05,
     unit_relvar = 1
   )
-  expect_error(design_df(prec_cluster(fit)), "continuous count")
+  expect_error(
+    design_df(prec_cluster(fit, solution = "continuous")),
+    "continuous count"
+  )
+  expect_equal(
+    as.double(design_df(prec_cluster(fit))),
+    fit$integer$n[["stage_1"]] - 1
+  )
   three <- prec_cluster(n = c(20, 4, 6), icc = c(0.05, 0.1), unit_relvar = 1)
   expect_equal(as.double(design_df(three)), 19)
 })
@@ -935,7 +950,7 @@ test_that("a cluster plan with domains counts each domain as a stratum", {
     region = c("A", "B")
   )
   x <- n_cluster(tab, stage_cost = c(100, 10), domains = "region")
-  op <- x$operational$domains
+  op <- x$integer$domains
   d <- design_df(x)
   expect_equal(as.double(d), sum(op$stage_1) - 2)
   expect_equal(d$domains$region, c("A", "B"))
@@ -948,7 +963,7 @@ test_that("a cluster plan with domains counts each domain as a stratum", {
   )
   expect_equal(
     as.double(design_df(three)),
-    sum(three$operational$domains$stage_1) - 2
+    sum(three$integer$domains$stage_1) - 2
   )
 })
 
@@ -969,7 +984,7 @@ test_that("a prec_alloc() result without a fielded count table is an error", {
     sd = c(5, 10)
   )
   expect_error(
-    design_df(prec_alloc(n_alloc(el, n = 51))),
+    design_df(prec_alloc(n_alloc(el, n = 51), solution = "continuous")),
     "stratum counts that are not whole"
   )
 
@@ -983,7 +998,11 @@ test_that("a prec_alloc() result without a fielded count table is an error", {
     cost_2 = 10
   )
   plan <- n_alloc(cl, cv = 0.05)
-  expect_error(design_df(prec_alloc(plan)), "PSU counts that are not whole")
+  expect_error(
+    design_df(prec_alloc(plan, solution = "continuous")),
+    "PSU counts that are not whole"
+  )
+  expect_no_error(design_df(prec_alloc(plan)))
   fixed <- transform(cl, take_2 = 10, cost_1 = NULL, cost_2 = NULL)
   d <- design_df(prec_alloc(fixed, n = c(30, 120)))
   expect_equal(as.double(d), 3 + 12 - 2)
@@ -1060,7 +1079,7 @@ test_that("a stratum drawing every PSU is a first-stage census", {
   )
   for (fpc in c("unit", "stage", "none")) {
     fit <- suppressWarnings(n_alloc(fr, cv = 0.03, fpc = fpc))
-    a <- fit$detail$n_1_int
+    a <- fit$integer$detail$.n_1
     expect_identical(a[1], 3L, info = fpc)
     d <- design_df(fit)
     expect_identical(as.numeric(d), a[2] - 1, info = fpc)
@@ -1087,7 +1106,7 @@ test_that("a one-PSU stratum drawn whole is a census, not a lonely PSU", {
   fr3 <- transform(fr, N_2 = c(10, 2000), take_3 = 5, icc_2 = 0.02, cost_3 = 5)
   for (frame in list(fr, fr3)) {
     expect_no_warning(fit <- n_alloc(frame, cv = 0.03))
-    expect_equal(fit$detail$n_1_int[1L], 1)
+    expect_equal(fit$integer$detail$.n_1[1L], 1)
     expect_no_warning(d <- design_df(fit))
     expect_identical(d$strata$.status, c("census", "ok"))
   }
@@ -1122,7 +1141,7 @@ test_that("a joint cluster allocation warns at construction for a lonely PSU", {
     "stratum 'a'",
     class = cls
   )
-  expect_equal(fit$detail$n_1_int[1L], 1)
+  expect_equal(fit$integer$detail$.n_1[1L], 1)
   expect_warning(
     n_alloc_joint(
       frame,
@@ -1136,7 +1155,7 @@ test_that("a joint cluster allocation warns at construction for a lonely PSU", {
   )
   census <- transform(frame, take_2 = 10, N = c(20, 60000), N_1 = c(1, 600))
   expect_no_warning(fit <- n_alloc_joint(census, measures, targets = targets))
-  expect_equal(fit$detail$n_1_int[1L], 1)
+  expect_equal(fit$integer$detail$.n_1[1L], 1)
 })
 
 # A design that takes the only PSU of a known population is a first-stage
@@ -1210,7 +1229,7 @@ test_that("an indicator-table census gives no warning on any route", {
     expect_length(ws, 1L)
     expect_s3_class(ws[[1L]], "svyplan_warning_lonely_psu")
     expect_match(conditionMessage(ws[[1L]]), "stratum 'y' has a single PSU")
-    expect_equal(unname(fit$operational$domains$stage_1), c(1, 1))
+    expect_equal(unname(fit$integer$domains$stage_1), c(1, 1))
     expect_warning(
       d <- design_df(fit),
       "'y'",
@@ -1262,7 +1281,7 @@ test_that("a given design on a single PSU warns, and its summary stays quiet", {
     budget = 9000,
     unit_relvar = 1
   ))
-  expect_equal(fit$operational$n[[1L]], 1)
+  expect_equal(fit$integer$n[[1L]], 1)
   expect_no_warning(summary(fit))
   expect_warning(prec_cluster(fit, n = as.integer(fit)), "single PSU")
 })

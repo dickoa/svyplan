@@ -1,8 +1,8 @@
 ---
 title: "Joint allocation for survey targets and budgets"
 description: >
-  Build an allocation across strata for several estimates, check the whole
-  field design, and plan with a PSU register.
+  Build an allocation across strata for several estimates, check the
+  integer solution, and plan with a PSU register.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Joint allocation for survey targets and budgets}
@@ -61,15 +61,17 @@ this one does, must name every level it targets.
 
 ```{r minimum-cost}
 fit <- n_alloc_joint(frame, measures, targets = targets)
-fit$detail[c("stratum", "n", "n_int")]
-fit$operational$status
-field <- prec_alloc_joint(fit, n = fit$detail$n_int)
+both <- as.data.frame(fit, solution = c("integer", "continuous"))
+both[c("stratum", ".solution", ".n")]
+fit$integer$status
+field <- prec_alloc_joint(fit)
 field$detail[c("constraint", ".target", ".achieved", ".pass")]
 ```
 
-`n` is continuous and `n_int` is the whole count to plan for in each stratum.
-For this element fit, `prec_alloc_joint(fit)` checks the continuous design.
-Passing `n_int` checks the field design. The pass column tests the achieved
+`.n` is the size of each stratum in the solution named in `.solution`, and
+the integer solution is the whole count to plan for. `prec_alloc_joint(fit)`
+checks the integer solution, and `solution = "continuous"` the continuous
+one. The pass column tests the achieved
 value against the target on its own scale. Read the whole-design status
 before treating its cost or precision as an optimum.
 
@@ -84,45 +86,45 @@ several estimates differently, use an objective table with `name` and
 bought <- n_alloc_joint(
   frame, measures, targets = targets, objective = "income", budget = 400
 )
-bought$detail[c("stratum", "n", "n_int")]
-bought$operational[c("cost", "objective_value")]
-frontier <- predict(bought, data.frame(budget = c(250, 300, 400, 600)))
-frontier[c("budget", "cost_int", "objective_value", "objective_value_int",
-           ".feasible")]
+bought$integer$detail[c("stratum", ".n")]
+bought$integer[c("cost", "objective_value")]
+frontier <- predict(bought, data.frame(budget = c(250, 300, 400, 600)),
+                    solution = c("integer", "continuous"))
+frontier[c("budget", ".solution", ".cost", ".objective_value", ".feasible")]
 ```
 
 Each unit costs 1 here, so the budget is a total sample size. The
 minimum-cost design above requires 268 units, and a budget of 400 spends
 the remaining units where they reduce the income objective most. Along
-the grid, `cv` is the CV equivalent of `objective_value`, and both fall
-as the budget grows. The grid's `objective_value` describes the
-continuous design and `objective_value_int` the whole design at each
-budget.
+the grid, `.cv` is the CV equivalent of `.objective_value`, and both fall
+as the budget grows. Each budget has a row for the integer solution and
+a row for the continuous solution, named in `.solution`.
 
-A budget of 250 cannot fund the hard targets, so its row is missing,
-`.feasible` is false, and a warning gives the shortfall. A false
+A budget of 250 cannot fund the hard targets, so its rows have missing
+values, `.feasible` is false, and a warning gives the shortfall. A false
 `.feasible` on a grid without a register can also mean the solve failed,
 so read the warning for that row.
 
 To price one target, name it by its id in `target_constraint` and scale
 it with `target_mult`. Every other target keeps its value, and the row
-reports the requested target and its achieved precision in both designs.
+reports the requested target and its achieved precision.
 
 ```{r joint-named}
 named <- predict(bought, data.frame(
   target_constraint = "coverage@.overall:cv",
   target_mult = c(0.9, 0.81, 0.8)
 ))
-named[c("target_mult", ".target", ".achieved_int", "cost_int",
-        "objective_value_int", ".status")]
+named[c("target_mult", ".target", ".achieved", ".cost",
+        ".objective_value", ".status")]
 ```
 
-The coverage target is slack at 0.9 of its value. At 0.81 it binds and
-the income objective rises, and at 0.8 no design within the budget meets
+The coverage target is slack at 0.9 of its value. At 0.81 it binds in
+the continuous solution and the income objective rises. The integer
+row achieves a value slightly below that target. At 0.8 no design within the budget meets
 it, so that row reads `"infeasible"` with a warning.
 
 To assess a fixed allocation at different response rates, use
-`predict(prec_alloc_joint(fit, n = fit$detail$n_int), ...)` with a scenario
+`predict(prec_alloc_joint(fit), ...)` with a scenario
 data frame instead of predicting from the allocation itself.
 
 ## Hold every estimate to one level
@@ -151,7 +153,7 @@ worst rule lowers that to 1.063 and marks income as the component at the
 level. Coverage stays below that level because its hard target already bounds
 it.
 `level$optimization$objective_weights` gives the sum-rule priorities that
-return the same continuous design.
+return the same continuous solution.
 
 ## Keep a minimum sample in a region
 
@@ -167,8 +169,8 @@ floored <- n_alloc_joint(
   frame, measures, targets = targets, objective = "income", budget = 400,
   min_n_domain = data.frame(domain = "region", level = "South", min_n = 150)
 )
-floored$operational$domain_floors
-floored$operational$objective_value / bought$operational$objective_value
+floored$integer$domain_floors
+floored$integer$objective_value / bought$integer$objective_value
 ```
 
 The floor costs the income objective the ratio printed last, and
@@ -187,8 +189,8 @@ both <- n_alloc_joint(frame, measures, targets = targets,
                       objective = c("coverage", "income"), budget = 400)
 trade <- tradeoff_alloc(both, improve = "income@.overall",
                         allow = "coverage@.overall", cv_mult = c(0.99, 0.95))
-trade[c("cv_mult", "requested_cv", "field_improve_cv", "field_allow_cv",
-        "field_cost", "field_status")]
+trade[c("cv_mult", "requested_cv", "integer_improve_cv", "integer_allow_cv",
+        "integer_cost", "integer_status")]
 ```
 
 A row reads `"infeasible"` when the budget cannot buy the requested CV
@@ -215,15 +217,15 @@ open <- n_alloc_joint(
   transform(cluster, take_2 = NULL), coverage, targets = goal,
   take_2_min = 2, take_2_max = 20
 )
-held$detail[c("stratum", "n_1_int", "take_2", "n_int")]
-open$detail[c("stratum", "n_1_int", "take_2_int", "n_int")]
-open$operational[c("cost", "status")]
-prec_alloc_joint(open, n = open$detail$n_int)$detail[c(".achieved", ".pass")]
+held$integer$detail[c("stratum", ".n_1", "take_2", ".n")]
+open$integer$detail[c("stratum", ".n_1", ".take_2", ".n")]
+open$integer[c("cost", "status")]
+prec_alloc_joint(open)$detail[c(".achieved", ".pass")]
 ```
 
 The cheaper field plan can use fewer PSU visits and more ultimate units.
-Supplying whole totals to the free-take assessment uses its saved whole
-takes. The continuous take can differ from the take the field team uses.
+The assessment of the integer solution uses its whole takes. The
+continuous take can differ from the take the field team uses.
 
 ## Plan from a PSU register
 
@@ -239,19 +241,19 @@ zoned <- n_alloc_joint(
   coverage[1, ], targets = transform(goal, cv = 0.08),
   psu = register, n_psu_per_zone = 2
 )
-zoned$detail[c("n_psu_certain", "n_psu_draw", "n_zone", "n_int")]
-head(zoned$psu[c("psu_id", "certainty", "take_2", ".zone")])
+zoned$integer$detail[c(".n_psu_certain", ".n_psu_draw", ".n_zone", ".n")]
+head(zoned$psu[c("psu_id", ".certainty", ".take_2", ".zone")])
 prec_alloc_joint(zoned)$detail[c(".achieved", ".pass")]
 design_df(zoned)
 ```
 
 This equal-size register draws 24 PSUs across 12 zones. Certainty PSUs
 are included automatically when the design calls for them or when the
-input register flags them. On a remainder row, `take_2` is the take
+input register flags them. On a remainder row, `.take_2` is the take
 if the PSU is drawn. The draw counts and zones of the field plan give the
 sampling team the number of PSUs to select. The plan's `stages` is 2, and
-`prec_alloc_joint(zoned)` assesses the stored field design directly, as
-does `prec_alloc_joint(zoned, n = zoned$detail$n_int)`. Any other `n`
+`prec_alloc_joint(zoned)` assesses the stored integer solution directly, as
+does `prec_alloc_joint(zoned, n = zoned$integer$detail$.n)`. Any other `n`
 rebuilds the design. For a raw register assessment, supply the stratum
 totals to assess as
 `n` and put the fixed `take_2` in `frame`. See `?merge_psus` when

@@ -15,11 +15,11 @@
   detail = NULL,
   binding = NULL,
   domains = NULL,
-  operational = NULL,
   constraints = NULL,
   optimization = NULL,
   objective = NULL,
-  objective_value = NULL
+  objective_value = NULL,
+  whole = NULL
 ) {
   .check_size_range(n)
   stopifnot(
@@ -30,7 +30,6 @@
     is.list(params),
     is.null(detail) || is.data.frame(detail),
     is.null(domains) || is.data.frame(domains),
-    is.null(operational) || is.list(operational),
     is.null(constraints) || is.data.frame(constraints),
     is.null(optimization) || is.list(optimization),
     is.null(objective) || is.data.frame(objective),
@@ -59,8 +58,7 @@
     targets = targets,
     detail = detail,
     binding = binding,
-    domains = domains,
-    operational = operational
+    domains = domains
   )
   cases <- .expected_cases(n, params, type)
   if (!is.null(cases)) {
@@ -81,7 +79,41 @@
     out$objective_value <- objective_value
   }
 
-  structure(out, class = c("svyplan_n", "list"))
+  out <- structure(out, class = c("svyplan_n", "list"))
+  if (type != "multi") {
+    out$integer <- .integer_size(out, whole %||% .whole_count(n))
+  }
+  out
+}
+
+#' The integer solution of a single-indicator size, its precision recomputed
+#' @keywords internal
+#' @noRd
+.integer_size <- function(x, whole) {
+  if (all(whole == x$n)) {
+    return(x[intersect(
+      c("n", "se", "moe", "cv", "rmoe", "expected_cases"),
+      names(x)
+    )])
+  }
+  ## The fit has already warned about its inputs.
+  fp <- suppressWarnings(switch(
+    x$type,
+    proportion = prec_prop(x, n = whole),
+    mean = prec_mean(x, n = whole),
+    ratio = prec_ratio(x, n = whole),
+    change = prec_change(x, n = whole),
+    pooled = prec_pooled(x, n = whole)
+  ))
+  out <- list(
+    n = whole,
+    se = fp$se,
+    moe = fp$moe,
+    cv = fp$cv,
+    rmoe = fp$rmoe %||% NA_real_
+  )
+  out$expected_cases <- fp$expected_cases
+  out
 }
 
 #' Construct a svyplan_multi object
@@ -857,7 +889,7 @@
   cost,
   detail,
   single_phase,
-  operational = NULL,
+  integer = NULL,
   params = list()
 ) {
   stopifnot(
@@ -879,7 +911,7 @@
       cost = cost,
       detail = detail,
       single_phase = single_phase,
-      operational = operational,
+      integer = integer,
       params = params
     ),
     class = c("svyplan_twophase", "list")

@@ -15,6 +15,9 @@
 #'   under natural domain sampling the expected yield `n * share`. Rows with
 #'   only a respondent floor are left out, because they have no precision.
 #' @param ... Arguments passed to methods. An unused argument is an error.
+#' @param solution For a fit, the solution assessed, `"integer"` (default),
+#'   the design in whole units, or `"continuous"`, the sizes before the
+#'   whole-unit requirement.
 #' @param domains Character vector of the columns of `indicators` that
 #'   define the domains, or `NULL` (default) for none. The domain columns
 #'   are kept in the result, for the conversion back to [n_multi()], so none
@@ -164,6 +167,7 @@ prec_multi.default <- function(
   if (!is.null(merged)) {
     return(do.call(prec_multi.default, c(merged, list(...))))
   }
+  indicators <- .check_table_columns(indicators, "'indicators'")
   .check_multi_split_args(list(...), "prec_cluster(<table>, ...)")
   .check_unused_dots(...)
   .refuse_unnumbered_stage_columns(indicators, "indicators")
@@ -443,27 +447,28 @@ prec_multi.default <- function(
 
 #' @rdname prec_multi
 #' @export
-prec_multi.svyplan_multi <- function(indicators, ...) {
-  .prec_multi_from_fit(indicators, list(...))
+prec_multi.svyplan_multi <- function(indicators, ..., solution = "integer") {
+  solution <- .match_solution(solution, several = FALSE)
+  .prec_multi_from_fit(indicators, list(...), solution)
 }
 
 #' @rdname prec_multi
 #' @export
-prec_multi.svyplan_n <- function(indicators, ...) {
-  .prec_multi_from_fit(indicators, list(...))
+prec_multi.svyplan_n <- function(indicators, ..., solution = "integer") {
+  solution <- .match_solution(solution, several = FALSE)
+  .prec_multi_from_fit(indicators, list(...), solution)
 }
 
-#' Read a multi-indicator size back as precision
+#' Read a multi-indicator size back as precision, at one of its solutions
 #'
-#' At the size the fit chose, or with `field = TRUE` at the size it fields:
-#' the whole total, each separate quota ceiled, or the whole total times
-#' each domain's share under natural incidence.
+#' Under natural incidence each domain receives the total times its share.
 #' @keywords internal
 #' @noRd
-.prec_multi_from_fit <- function(x, dots, field = FALSE) {
+.prec_multi_from_fit <- function(x, dots, solution = "integer") {
   if (x$type != "multi") {
     stop("prec_multi requires a svyplan_n of type 'multi'", call. = FALSE)
   }
+  x <- .solution_view(x, solution)
   tgt <- x$indicators
   if ("prop_method" %in% names(dots)) {
     tgt$prop_method <- NA_character_
@@ -485,7 +490,7 @@ prec_multi.svyplan_n <- function(indicators, ...) {
   tgt <- tgt[!.floor_only_rows(tgt), , drop = FALSE]
   tgt$min_cases <- NULL
   tgt$min_respondents <- NULL
-  total <- if (field) .whole_count(x$n) else x$n
+  total <- x$n
   tgt$n <- total
   tgt$moe <- NULL
   tgt$cv <- NULL
@@ -497,8 +502,6 @@ prec_multi.svyplan_n <- function(indicators, ...) {
     dom_idx <- match(tgt_key, dom_key)
     tgt$n <- if (".share" %in% names(dom)) {
       total * dom$.share[dom_idx]
-    } else if (field) {
-      .whole_count(dom$.n[dom_idx])
     } else {
       dom$.n[dom_idx]
     }
@@ -517,7 +520,7 @@ prec_multi.svyplan_n <- function(indicators, ...) {
   )) {
     if (!is.null(x$params[[p]])) res$params[[p]] <- x$params[[p]]
   }
-  if (field) res else .mark_continuous_optimum(res, dots)
+  .mark_solution(res, dots, solution)
 }
 
 #' @rdname prec_multi

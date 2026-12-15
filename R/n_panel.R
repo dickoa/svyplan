@@ -121,6 +121,11 @@
 #'     composition behind the precision of each period. Both are continuous,
 #'     as `waves` is.}
 #'   \item{`target`}{The embedded object, unchanged.}
+#'   \item{`integer`}{The plan at the whole recruitment, without
+#'     assurance, under the names above (`n_issued` or `n_entrants`,
+#'     `n_in_sample`, `n_held`, `n_resp`, `se`, `moe`, `cv`, `rmoe`,
+#'     `waves`, `periods`, `period_visits`). Absent when the whole
+#'     recruitment exceeds a finite population.}
 #' }
 #'
 #' @details
@@ -394,7 +399,7 @@ n_panel <- function(
     tgt$n_target / sum(q)
   }
 
-  .panel_result(
+  .panel_store_integer(.panel_result(
     tgt,
     n_recruit,
     resp_rate,
@@ -408,7 +413,42 @@ n_panel <- function(
     rotation = rotation,
     rot = rot,
     eligibility_rate = eligibility_rate
+  ))
+}
+
+#' The integer solution of a panel plan
+#'
+#' The plan at the whole recruitment, without assurance. Absent when the
+#' whole recruitment exceeds a finite population.
+#' @keywords internal
+#' @noRd
+.panel_store_integer <- function(x) {
+  recruit <- .panel_recruit(x)
+  whole <- .whole_count(recruit)
+  at <- if (whole == recruit) {
+    x
+  } else {
+    tryCatch(.panel_at(x, whole, assurance = NULL), error = function(e) NULL)
+  }
+  if (is.null(at)) {
+    return(x)
+  }
+  fields <- c(
+    "n_issued",
+    "n_entrants",
+    "n_in_sample",
+    "n_held",
+    "n_resp",
+    "se",
+    "moe",
+    "cv",
+    "rmoe",
+    "waves",
+    "periods",
+    "period_visits"
   )
+  x$integer <- unclass(at)[intersect(fields, names(at))]
+  x
 }
 
 #' The responding requirement and the estimand a panel target carries
@@ -813,7 +853,7 @@ n_panel <- function(
   }
   warning(
     sprintf(
-      "the whole-unit design %s against a population of %s, though the continuous design of %s fits; equal cohorts cannot be fielded at this size",
+      "the integer solution %s against a population of %s, though the continuous solution of %s fits; equal cohorts cannot be fielded at this size",
       sprintf(
         if (gapped) "holds %s units" else "puts %s units in sample",
         .fmt_count_n(units)

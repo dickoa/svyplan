@@ -743,7 +743,7 @@ test_that("the rounding gap keeps its own message", {
     ),
     warning = conditionMessage
   )
-  expect_match(w, "though the continuous design of 33.3 fits")
+  expect_match(w, "though the continuous solution of 33.3 fits")
   expect_false(grepl("unattainable", w, fixed = TRUE))
 })
 
@@ -976,7 +976,11 @@ test_that("the coercions return the recruitment, not the analysis sample", {
   # design: which number to field stays the planner's call.
   expect_gt(plan$n_assured, as.double(plan))
   expect_match(format(plan), "^svyplan_panel \\[fixed, 5 waves")
-  expect_identical(as.data.frame(plan), plan$waves)
+  expect_identical(
+    as.data.frame(plan, solution = "continuous")[-1L],
+    plan$waves
+  )
+  expect_identical(as.data.frame(plan)[-1L], plan$integer$waves)
   expect_error(as.integer(plan, digits = 2), "unused argument")
 })
 
@@ -1197,12 +1201,12 @@ test_that("start is validated and is an error for a fixed panel", {
 
 test_that("prec_panel keeps the start-up through the round trip", {
   plan <- .lfs(start = "immediate")
-  back <- prec_panel(plan)
+  back <- prec_panel(plan, solution = "continuous")
   expect_identical(back$start, "immediate")
   expect_equal(back$periods, plan$periods, tolerance = 1e-12)
 
   # start moves no stored quantity, so unlike design it may be overridden
-  swapped <- prec_panel(plan, start = "gradual")
+  swapped <- prec_panel(plan, start = "gradual", solution = "continuous")
   expect_identical(swapped$start, "gradual")
   expect_equal(swapped$n_entrants, plan$n_entrants, tolerance = 1e-12)
   expect_equal(swapped$n_resp, plan$n_resp, tolerance = 1e-12)
@@ -1566,7 +1570,10 @@ test_that("a panel keeps the population the target was sized against", {
       "sized against 50 units in scope"
     )
     expect_equal(plan$moe, target$moe)
-    expect_warning(back <- prec_panel(plan), "keeps that population")
+    expect_warning(
+      back <- prec_panel(plan, solution = "continuous"),
+      "keeps that population"
+    )
     expect_equal(back$moe, target$moe)
     # matching eligibility: no warning, same precision
     expect_no_warning(

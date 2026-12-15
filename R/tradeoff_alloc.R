@@ -11,7 +11,7 @@
 #' The targets, stratum bounds, sample floors and budget of the fit all
 #' apply. A component whose baseline CV is 0, a census, keeps its strata at
 #' their upper counts. The refit is a budget fit under the sum rule, so its
-#' continuous and whole designs, statuses and search bound have the meaning
+#' continuous and integer solutions, statuses and search bound have the meaning
 #' they have in [n_alloc_joint()].
 #'
 #' With `baseline = "continuous"` and slopes that the fit reports as
@@ -34,19 +34,19 @@
 #' @param improve,allow Two different components of `object$objective$component`.
 #' @param cv_mult Positive multipliers of the baseline CV of `improve`, each
 #'   at most 1. One row per value.
-#' @param baseline `"field"` (default) compares with the whole design of
-#'   `object`, `"continuous"` with its continuous design.
+#' @param baseline `"integer"` (default) compares with the integer solution
+#'   of `object`, `"continuous"` with its continuous solution.
 #' @param control Search settings as in [n_alloc_joint()]. The default is
 #'   the setting of the fit.
 #' @return A data frame, one row per `cv_mult`, with `requested_cv` for
 #'   `improve`, `baseline_allow_cv` and `estimated_allow_cv`, for the
-#'   continuous design `continuous_improve_cv`, `continuous_allow_cv`,
-#'   `continuous_cost` and `continuous_status`, for the whole design
-#'   `field_improve_cv`, `field_allow_cv`, `field_cost`, `field_status` and
-#'   `field_allow_lower_bound`, a CV below which no whole design within the
+#'   continuous solution `continuous_improve_cv`, `continuous_allow_cv`,
+#'   `continuous_cost` and `continuous_status`, for the integer solution
+#'   `integer_improve_cv`, `integer_allow_cv`, `integer_cost`,
+#'   `integer_status` and `integer_allow_lower_bound`, a CV below which no whole design within the
 #'   budget goes, and the list columns `components` (the baseline, cap,
-#'   continuous and field CV of each component) and `n_continuous` and
-#'   `n_field` (the allocations, `NULL` when none). A status is `"optimal"`, `"feasible"`,
+#'   continuous and integer CV of each component) and `n_continuous` and
+#'   `n_integer` (the allocations, `NULL` when none). A status is `"optimal"`, `"feasible"`,
 #'   `"limit"` or `"gap"` as in [n_alloc_joint()], `"infeasible"` when no
 #'   design meets the caps within the budget, or `"unknown"` when the solver
 #'   cannot determine either.
@@ -65,18 +65,26 @@
 #'                      budget = 900)
 #' tradeoff_alloc(fit, improve = "income@.overall",
 #'                allow = "coverage@.overall", cv_mult = c(0.98, 0.95))[
-#'   c("cv_mult", "requested_cv", "field_improve_cv", "field_allow_cv",
-#'     "field_cost", "field_status")]
+#'   c("cv_mult", "requested_cv", "integer_improve_cv", "integer_allow_cv",
+#'     "integer_cost", "integer_status")]
 #' @export
 tradeoff_alloc <- function(
   object,
   improve,
   allow,
   cv_mult = 0.99,
-  baseline = c("field", "continuous"),
+  baseline = "integer",
   control = NULL
 ) {
-  baseline <- match.arg(baseline)
+  if (
+    !is.character(baseline) ||
+      !is.null(dim(baseline)) ||
+      length(baseline) != 1L ||
+      !baseline %in% c("integer", "continuous")
+  ) {
+    stop("'baseline' must be \"integer\" or \"continuous\"", call. = FALSE)
+  }
+  baseline <- unname(baseline)
   p <- object$params
   if (
     !inherits(object, "svyplan_alloc_joint") ||
@@ -117,8 +125,8 @@ tradeoff_alloc <- function(
   }
   i <- match(improve, ids)
   j <- match(allow, ids)
-  base <- if (baseline == "field") {
-    object$operational$objective
+  base <- if (baseline == "integer") {
+    object$integer$objective
   } else {
     object$objective
   }
@@ -136,13 +144,13 @@ tradeoff_alloc <- function(
       .bethel_objective_value(problem, x)$components$.cv
     }
     cont <- cv_at(out$x)
-    field <- cv_at(out$whole)
+    int <- cv_at(out$whole)
     components <- object$objective[c("component", "name", "domain", "level")]
     components$baseline_cv <- base_cv
     components$cap_cv <- requested
     components$cap_cv[j] <- NA_real_
     components$continuous_cv <- cont
-    components$field_cv <- field
+    components$integer_cv <- int
     data.frame(
       cv_mult = m,
       requested_cv = requested[i],
@@ -155,14 +163,14 @@ tradeoff_alloc <- function(
       continuous_allow_cv = cont[j],
       continuous_cost = out$cost %||% NA_real_,
       continuous_status = out$continuous_status,
-      field_improve_cv = field[i],
-      field_allow_cv = field[j],
-      field_cost = out$field_cost %||% NA_real_,
-      field_status = out$field_status,
-      field_allow_lower_bound = out$bound %||% NA_real_,
+      integer_improve_cv = int[i],
+      integer_allow_cv = int[j],
+      integer_cost = out$integer_cost %||% NA_real_,
+      integer_status = out$integer_status,
+      integer_allow_lower_bound = out$bound %||% NA_real_,
       components = I(list(components)),
       n_continuous = I(list(out$x)),
-      n_field = I(list(out$whole)),
+      n_integer = I(list(out$whole)),
       stringsAsFactors = FALSE
     )
   })
@@ -237,7 +245,7 @@ tradeoff_alloc <- function(
   ## projected out of every column.
   hold <- function(a) a
   if (!is.null(problem$floors)) {
-    n <- object$detail$n[match(problem$stratum_ids, object$detail$stratum)]
+    n <- object$detail$.n[match(problem$stratum_ids, object$detail$stratum)]
     tight <- .bethel_tight_floors(problem$floors, n)
     if (any(tight)) {
       g <- qr(problem$floors$membership[free, tight, drop = FALSE] * n[free]^2)
@@ -291,8 +299,8 @@ tradeoff_alloc <- function(
 #' strata at their upper counts. A component other than `improve` whose
 #' strata all have fixed counts takes no cap, because its variance cannot
 #' move and a cap at its own value leaves the solver a flat dual. The
-#' continuous design is solved first, so a whole design that the budget
-#' cannot buy leaves it in place.
+#' continuous solution is solved first, so an integer solution that the
+#' budget cannot buy leaves it in place.
 #' @keywords internal
 #' @noRd
 .tradeoff_refit <- function(object, requested, improve, allow, control) {
@@ -419,11 +427,11 @@ tradeoff_alloc <- function(
       "unknown"
     }
   }
-  out <- list(continuous_status = "unknown", field_status = "unknown")
+  out <- list(continuous_status = "unknown", integer_status = "unknown")
   cont <- run(FALSE)
   if (inherits(cont, "error")) {
     out$continuous_status <- status_of(cont)
-    out$field_status <- out$continuous_status
+    out$integer_status <- out$continuous_status
     return(out)
   }
   out$x <- stats::setNames(cont$detail$n, cont$detail$stratum)
@@ -431,12 +439,15 @@ tradeoff_alloc <- function(
   out$continuous_status <- cont$optimization$classification
   fit <- run(TRUE)
   if (inherits(fit, "error")) {
-    out$field_status <- status_of(fit)
+    out$integer_status <- status_of(fit)
     return(out)
   }
-  out$whole <- stats::setNames(as.numeric(fit$detail$n_int), fit$detail$stratum)
-  out$field_cost <- fit$operational$cost
-  out$field_status <- fit$operational$status
+  out$whole <- stats::setNames(
+    as.numeric(fit$detail$n_int),
+    fit$detail$stratum
+  )
+  out$integer_cost <- fit$operational$cost
+  out$integer_status <- fit$operational$status
   out$bound <- sqrt(max(0, fit$optimization$search$bound))
   out
 }

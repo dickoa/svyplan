@@ -10,9 +10,9 @@ test_that("a ceiling caps the sample while N stays in weights and precision", {
     mean = c(50, 55, 48)
   )
   fit <- n_alloc(fr, n = 300, max_n_stratum = c(90, NA, NA))
-  expect_equal(fit$detail$n[1], 90, tolerance = 1e-8)
-  expect_identical(fit$detail$n_int[1], 90L)
-  expect_equal(fit$detail$weight[1], 200 / 90, tolerance = 1e-10)
+  expect_equal(fit$detail$.n[1], 90, tolerance = 1e-8)
+  expect_identical(fit$integer$detail$.n[1], 90L)
+  expect_equal(fit$detail$.weight[1], 200 / 90, tolerance = 1e-10)
   expect_equal(fit$detail$.upper, c(90, 300, 500))
   expect_true(fit$detail$.binding[1])
   expect_identical(fit$detail$.bound_source[1], "max_n_stratum")
@@ -23,22 +23,25 @@ test_that("a ceiling caps the sample while N stays in weights and precision", {
 
   ## The other strata share the rest in proportion to N * sd.
   a <- fr$N[2:3] * fr$sd[2:3]
-  expect_equal(fit$detail$n[2:3], 210 * a / sum(a), tolerance = 1e-10)
+  expect_equal(fit$detail$.n[2:3], 210 * a / sum(a), tolerance = 1e-10)
 
   fr_col <- transform(fr, max_n_stratum = c(90, NA, NA))
-  expect_identical(n_alloc(fr_col, n = 300)$detail$n_int, fit$detail$n_int)
+  expect_identical(
+    n_alloc(fr_col, n = 300)$integer$detail$.n,
+    fit$integer$detail$.n
+  )
   over <- n_alloc(fr_col, n = 300, max_n_stratum = 110)
-  expect_true(all(over$detail$n_int <= 110L))
+  expect_true(all(over$integer$detail$.n <= 110L))
   expect_equal(over$detail$.upper, c(110, 110, 110))
 
   back <- n_alloc(prec_alloc(fit), n = 300)
-  expect_identical(back$detail$n_int, fit$detail$n_int)
+  expect_identical(back$integer$detail$.n, fit$integer$detail$.n)
   expect_equal(back$detail$.upper, fit$detail$.upper)
 
   plan <- svyplan(max_n_stratum = 110)
   expect_identical(
-    n_alloc(fr, n = 300, plan = plan)$detail$n_int,
-    over$detail$n_int
+    n_alloc(fr, n = 300, plan = plan)$integer$detail$.n,
+    over$integer$detail$.n
   )
   expect_error(svyplan(max_n_stratum = c(1, 2)))
 })
@@ -66,13 +69,13 @@ test_that("named bounds align to frame$stratum and leave omitted strata free", {
     min_n_stratum = floors_rev,
     max_n_stratum = c(C = 14)
   )
-  expect_identical(fit_named$detail$n_int, fit_pos$detail$n_int)
+  expect_identical(fit_named$integer$detail$.n, fit_pos$integer$detail$.n)
   expect_identical(fit_named$detail$.upper, c(25, 25, 50, 14))
   expect_equal(fit_named$params$min_n_stratum, floors_pos)
   expect_equal(fit_named$params$max_n_stratum, c(NA, NA, NA, 14))
   expect_identical(
-    n_alloc(prec_alloc(fit_named), n = 50)$detail$n_int,
-    fit_pos$detail$n_int
+    n_alloc(prec_alloc(fit_named), n = 50)$integer$detail$.n,
+    fit_pos$integer$detail$.n
   )
 
   fr_j <- fr[, c("stratum", "N")]
@@ -97,7 +100,7 @@ test_that("named bounds align to frame$stratum and leave omitted strata free", {
     min_n_stratum = c(B = 10),
     max_n_stratum = c(C = 14)
   )
-  expect_identical(fj_named$detail$n_int, fj_pos$detail$n_int)
+  expect_identical(fj_named$integer$detail$.n, fj_pos$integer$detail$.n)
   pj_named <- prec_alloc_joint(
     fr_j,
     n = c(10, 10, 8, 16),
@@ -126,8 +129,12 @@ test_that("named bounds align to frame$stratum and leave omitted strata free", {
   ## Without a stratum column, names are row numbers.
   fr_rows <- fr[, c("N", "sd", "mean")]
   expect_identical(
-    n_alloc(fr_rows, n = 50, max_n_stratum = c("4" = 14))$detail$n_int,
-    n_alloc(fr_rows, n = 50, max_n_stratum = c(NA, NA, NA, 14))$detail$n_int
+    n_alloc(fr_rows, n = 50, max_n_stratum = c("4" = 14))$integer$detail$.n,
+    n_alloc(
+      fr_rows,
+      n = 50,
+      max_n_stratum = c(NA, NA, NA, 14)
+    )$integer$detail$.n
   )
 })
 
@@ -221,8 +228,8 @@ test_that("a ceiling below a floor, a weight cap or a take-all census is an erro
   )
   ## Closed form: B and C share 80 in proportion to N * sd, 3000 to 3600.
   ok <- n_alloc(take, n = 180, max_n_stratum = c(NA, 60, 60))
-  expect_equal(ok$detail$n, c(100, 80 * c(3000, 3600) / 6600))
-  expect_identical(ok$detail$n_int, c(100L, 36L, 44L))
+  expect_equal(ok$detail$.n, c(100, 80 * c(3000, 3600) / 6600))
+  expect_identical(ok$integer$detail$.n, c(100L, 36L, 44L))
 
   cl <- transform(fr, icc_1 = 0.05, cost_1 = 200, cost_2 = 20)
   expect_error(
@@ -240,7 +247,7 @@ test_that("a ceiling below a floor, a weight cap or a take-all census is an erro
 test_that("a binding ceiling leaves the budget unspent and the print reports it", {
   f <- data.frame(stratum = c("A", "B"), N = c(100, 100), sd = c(10, 20))
   fit <- n_alloc(f, budget = 175, max_n_stratum = c(A = 50))
-  expect_identical(fit$detail$n_int, c(50L, 100L))
+  expect_identical(fit$integer$detail$.n, c(50L, 100L))
   expect_equal(fit$params$achieved$cost, 150)
   expect_output(
     print(fit),
@@ -268,7 +275,7 @@ test_that("a budget above the census is an error under any ceiling", {
     )
   }
   short <- n_alloc(f, budget = 199.5, max_n_stratum = c(99, NA))
-  expect_identical(short$detail$n_int, c(99L, 100L))
+  expect_identical(short$integer$detail$.n, c(99L, 100L))
   expect_equal(short$params$achieved$cost, 199)
 })
 
@@ -291,7 +298,7 @@ test_that("prec_alloc() reports counts outside the bounds and keeps the precisio
     max_n_stratum = c(A = 50)
   )
   expect_identical(bounded$detail$.within_bounds, c(FALSE, FALSE))
-  expect_equal(bounded$detail$n_int, n)
+  expect_equal(bounded$detail$n, n)
   expect_identical(bounded$se, plain$se)
   expect_identical(bounded$cv, plain$cv)
   column <- prec_alloc(transform(f, max_n_stratum = c(50, NA)), n = n)
@@ -309,7 +316,7 @@ test_that("prec_alloc() reports counts outside the bounds and keeps the precisio
   )
   field <- prec_alloc(fit, n = n)
   expect_identical(field$detail$.within_bounds, c(FALSE, FALSE))
-  expect_equal(n_alloc(field, n = 120)$detail$n_int, fit$detail$n_int)
+  expect_equal(n_alloc(field, n = 120)$integer$detail$.n, fit$integer$detail$.n)
 })
 
 ## C6. The joint problem keeps N as the anchor of the correction
@@ -368,9 +375,9 @@ test_that("a ceiling below N leaves the joint variance at its population", {
   )
   tg <- data.frame(name = "y", cv = 0.012)
   fit <- n_alloc_joint(fr, meas, targets = tg, max_n_stratum = c(A = 120))
-  n <- fit$detail$n
+  n <- fit$detail$.n
   expect_equal(n[1], 120, tolerance = 1e-8)
-  expect_equal(fit$detail$weight, fr$N / n, tolerance = 1e-10)
+  expect_equal(fit$detail$.weight, fr$N / n, tolerance = 1e-10)
   ## Closed form of the stratified mean's cv with N in the correction. With
   ## the cap there, stratum A would add no variance and B would need less.
   W <- fr$N / sum(fr$N)
@@ -386,7 +393,7 @@ test_that("a ceiling below N leaves the joint variance at its population", {
     min_n_stratum = c(A = 120),
     max_n_stratum = c(A = 120)
   )
-  n <- fixed$detail$n
+  n <- fixed$detail$.n
   expect_identical(n[1], 120)
   v <- sum(W^2 * meas$sd^2 / n * (1 - n / fr$N))
   expect_equal(sqrt(v) / sum(W * meas$mean), 0.012, tolerance = 1e-8)
@@ -410,14 +417,14 @@ test_that("n_alloc_joint() honors a ceiling column, which is an error on cluster
   tg <- data.frame(name = c("y1", "y2"), cv = c(0.03, 0.04))
 
   fit <- n_alloc_joint(fr, meas, targets = tg)
-  expect_lte(fit$detail$n[1], 80 + 1e-8)
-  expect_lte(fit$detail$n_int[1], 80)
+  expect_lte(fit$detail$.n[1], 80 + 1e-8)
+  expect_lte(fit$integer$detail$.n[1], 80)
   expect_equal(fit$detail$.upper, c(80, 300, 250))
-  expect_equal(fit$detail$weight[1], 200 / fit$detail$n[1], tolerance = 1e-10)
-  expect_identical(fit$operational$status, "optimal")
+  expect_equal(fit$detail$.weight[1], 200 / fit$detail$.n[1], tolerance = 1e-10)
+  expect_identical(fit$integer$status, "optimal")
 
-  back <- n_alloc_joint(prec_alloc_joint(fit))
-  expect_equal(back$detail$n, fit$detail$n, tolerance = 1e-6)
+  back <- n_alloc_joint(prec_alloc_joint(fit, solution = "continuous"))
+  expect_equal(back$detail$.n, fit$detail$.n, tolerance = 1e-6)
   expect_equal(back$detail$.upper, fit$detail$.upper)
 
   for (rule in c("sum", "worst")) {
@@ -428,7 +435,7 @@ test_that("n_alloc_joint() honors a ceiling column, which is an error on cluster
       budget = 400,
       objective_rule = rule
     )
-    expect_lte(fit_b$detail$n_int[1], 80)
+    expect_lte(fit_b$integer$detail$.n[1], 80)
   }
 
   fr_ms <- data.frame(
@@ -463,8 +470,8 @@ test_that("issued counts as named floors give the next wave", {
   fr <- data.frame(stratum = c("A", "B"), N = c(500, 500), sd = c(10, 10))
   issued <- c(A = 80, B = 20)
   fit <- n_alloc(fr, n = sum(issued) + 40, min_n_stratum = issued)
-  expect_identical(fit$detail$n_int, c(80L, 60L))
-  expect_identical(fit$detail$n_int - as.integer(issued), c(0L, 40L))
+  expect_identical(fit$integer$detail$.n, c(80L, 60L))
+  expect_identical(fit$integer$detail$.n - as.integer(issued), c(0L, 40L))
 })
 
 test_that("fractional bounds and steps keep whole counts inside the ceiling", {
@@ -475,27 +482,31 @@ test_that("fractional bounds and steps keep whole counts inside the ceiling", {
     mean = c(50, 80, 20)
   )
   frac <- n_alloc(fr, n = 100, max_n_stratum = c(10.5, NA, NA))
-  expect_equal(frac$detail$n[1], 10.5)
-  expect_identical(frac$detail$n_int[1], 10L)
-  expect_identical(sum(frac$detail$n_int), 100L)
+  expect_equal(frac$detail$.n[1], 10.5)
+  expect_identical(frac$integer$detail$.n[1], 10L)
+  expect_identical(sum(frac$integer$detail$.n), 100L)
 
   stepped <- n_alloc(
     transform(fr, n_step = 4),
     n = 120,
     max_n_stratum = c(A = 46)
   )
-  expect_true(all(stepped$detail$n_int %% 4L == 0L))
-  expect_lte(stepped$detail$n_int[1], 44L)
-  expect_identical(sum(stepped$detail$n_int), 120L)
+  expect_true(all(stepped$integer$detail$.n %% 4L == 0L))
+  expect_lte(stepped$integer$detail$.n[1], 44L)
+  expect_identical(sum(stepped$integer$detail$.n), 120L)
 
   fit <- n_alloc(fr, n = 200, max_n_stratum = c(NA, 80, NA))
   expect_warning(
-    grid <- predict(fit, data.frame(max_n_stratum = c(40, 80, 120))),
+    grid <- predict(
+      fit,
+      data.frame(max_n_stratum = c(40, 80, 120)),
+      solution = "continuous"
+    ),
     "predict row 1 failed: 'n' exceeds the maximum feasible total \\(stratum ceiling\\)"
   )
-  expect_true(is.na(grid$se[1]))
-  expect_equal(grid$se[2], n_alloc(fr, n = 200, max_n_stratum = 80)$se)
-  expect_lt(grid$se[3], grid$se[2])
+  expect_true(is.na(grid$.se[1]))
+  expect_equal(grid$.se[2], n_alloc(fr, n = 200, max_n_stratum = 80)$se)
+  expect_lt(grid$.se[3], grid$.se[2])
 })
 
 ## C9. The continuous allocation under ceilings is the bounded ratio
@@ -530,9 +541,12 @@ test_that("random ceilings give the bounded ratio allocation", {
     p <- list(a_h = N * S / sqrt(rr), n_total = n, m_h = lo, M_h = hi)
     ok <- identical(d$.upper, as.numeric(hi)) &&
       identical(d$.lower, as.numeric(lo)) &&
-      is_bounded_ratio(p, d$n) &&
-      sum(d$n_int) == n &&
-      all(d$n_int >= ceiling(lo) & d$n_int <= floor(hi))
+      is_bounded_ratio(p, d$.n) &&
+      sum(fit$integer$detail$.n) == n &&
+      all(
+        fit$integer$detail$.n >= ceiling(lo) &
+          fit$integer$detail$.n <= floor(hi)
+      )
     if (!ok) {
       failed <- c(failed, i)
     }
@@ -637,8 +651,8 @@ test_that("a fractional ceiling keeps the whole design at its cv target", {
     mean = c(50, 60, 40)
   )
   fit <- n_alloc(f, cv = 0.0217, alloc = "power", max_n_stratum = 0.135 * f$N)
-  expect_equal(fit$detail$n_int, c(56, 40, 20))
-  expect_lte(cv_of(f, fit$detail$n_int), 0.0217)
+  expect_equal(fit$integer$detail$.n, c(56, 40, 20))
+  expect_lte(cv_of(f, fit$integer$detail$.n), 0.0217)
 
   grid <- expand.grid(
     rate = c(0.135, 0.11, 0.27),
@@ -661,11 +675,15 @@ test_that("a fractional ceiling keeps the whole design at its cv target", {
       max_n_stratum = floor(cap)
     )
     label <- paste(grid[i, ], collapse = " ")
-    expect_lte(cv_of(f, fit$detail$n_int), target * (1 + 1e-12), label = label)
-    expect_true(all(fit$detail$n_int <= cap), info = label)
-    expect_equal(fit$detail$n_int, whole$detail$n_int, info = label)
+    expect_lte(
+      cv_of(f, fit$integer$detail$.n),
+      target * (1 + 1e-12),
+      label = label
+    )
+    expect_true(all(fit$integer$detail$.n <= cap), info = label)
+    expect_equal(fit$integer$detail$.n, whole$integer$detail$.n, info = label)
     checked <- checked + 1L
-    above <- above + any(fit$detail$n > floor(cap))
+    above <- above + any(fit$detail$.n > floor(cap))
   }
   expect_identical(checked, 36L)
   expect_identical(above, 3L)
@@ -721,10 +739,14 @@ test_that("prec_alloc() evaluates counts off the steps of the frame", {
     n_step = 2
   )
   fit <- n_alloc(f, cv = 0.3)
-  expect_equal(round(sum(fit$detail$n)) %% 2, 1)
-  expect_equal(prec_alloc(fit)$cv, 0.3, tolerance = 1e-6)
-  expect_equal(prec_alloc(f, n = c(13, 4))$detail$n_int, c(13, 4))
-  expect_equal(prec_alloc(f, n = c(14, 4))$detail$n_int, c(14, 4))
+  expect_equal(round(sum(fit$detail$.n)) %% 2, 1)
+  expect_equal(
+    prec_alloc(fit, solution = "continuous")$cv,
+    0.3,
+    tolerance = 1e-6
+  )
+  expect_equal(prec_alloc(f, n = c(13, 4))$detail$n, c(13, 4))
+  expect_equal(prec_alloc(f, n = c(14, 4))$detail$n, c(14, 4))
   expect_error(n_alloc(f, n = 17), "no allocation in steps of 'n_step'")
 })
 
@@ -765,12 +787,16 @@ test_that("a joint target reached only at the ceilings holds its strata there", 
       max_n_stratum = c(A = 30, B = 20)
     )
     expect_equal(
-      fit$detail$n,
+      fit$detail$.n,
       c(cap, n_c),
       tolerance = 1e-6,
       info = paste("shift", shift)
     )
-    expect_equal(fit$detail$n_int, c(cap, n_c), info = paste("shift", shift))
+    expect_equal(
+      fit$integer$detail$.n,
+      c(cap, n_c),
+      info = paste("shift", shift)
+    )
   }
   expect_error(
     n_alloc_joint(
@@ -802,7 +828,7 @@ test_that("a joint target taken at the ceilings returns the ceilings", {
     tg <- tg0
     tg$moe <- prec_alloc_joint(fr, meas, targets = tg0, n = cap)$detail$.moe[1]
     fit <- n_alloc_joint(fr, meas, targets = tg, max_n_stratum = cap)
-    expect_equal(fit$detail$n_int, cap, info = paste("case", i))
+    expect_equal(fit$integer$detail$.n, cap, info = paste("case", i))
     checked <- checked + 1L
   }
   expect_identical(checked, 40L)
@@ -823,24 +849,24 @@ test_that("min_weight caps a stratum at N / min_weight", {
   )
   fit <- n_alloc(fr, n = 120, alloc = "neyman")
   expect_equal(
-    fit$detail$n,
+    fit$detail$.n,
     c(100 * 1000 / 2600, 100 * 1600 / 2600, 20),
     tolerance = 1e-10
   )
   expect_equal(fit$detail$.upper, c(1000, 400, 20))
   expect_identical(fit$detail$.bound_source[3], "min_weight")
   expect_true(fit$detail$.binding[3])
-  expect_identical(sum(fit$detail$n_int), 120L)
-  expect_true(fit$detail$n_int[3] <= 20L)
+  expect_identical(sum(fit$integer$detail$.n), 120L)
+  expect_true(fit$integer$detail$.n[3] <= 20L)
 
   ## A fractional cap 100 / 4.5 = 22.2 with steps of 5 rounds down to 20.
   st <- transform(fr, min_weight = c(NA, NA, 4.5), n_step = 5)
   fit_st <- n_alloc(st, n = 120, alloc = "neyman")
   expect_equal(fit_st$detail$.upper[3], 20)
   expect_identical(fit_st$detail$.bound_source[3], "min_weight")
-  expect_true(fit_st$detail$n_int[3] <= 20L)
-  expect_true(all(fit_st$detail$n_int %% 5L == 0L))
-  expect_identical(sum(fit_st$detail$n_int), 120L)
+  expect_true(fit_st$integer$detail$.n[3] <= 20L)
+  expect_true(all(fit_st$integer$detail$.n %% 5L == 0L))
+  expect_identical(sum(fit_st$integer$detail$.n), 120L)
 })
 
 ## C17. The weight columns are validated together
@@ -893,10 +919,13 @@ test_that("min_weight is validated and is an error with max_weight or take_all",
   )
   ## A minimum weight of 1 allows the census and changes nothing.
   same <- n_alloc(transform(take, min_weight = c(1, NA, NA)), n = 180)
-  expect_identical(same$detail$n_int, n_alloc(take, n = 180)$detail$n_int)
   expect_identical(
-    n_alloc(transform(fr, min_weight = NA), n = 100)$detail$n_int,
-    n_alloc(fr, n = 100)$detail$n_int
+    same$integer$detail$.n,
+    n_alloc(take, n = 180)$integer$detail$.n
+  )
+  expect_identical(
+    n_alloc(transform(fr, min_weight = NA), n = 100)$integer$detail$.n,
+    n_alloc(fr, n = 100)$integer$detail$.n
   )
 
   expect_error(
@@ -1047,7 +1076,7 @@ test_that("a binding min_weight cap leaves the budget unspent and the print repo
     min_weight = c(2, NA)
   )
   fit <- n_alloc(f, budget = 175)
-  expect_identical(fit$detail$n_int, c(50L, 100L))
+  expect_identical(fit$integer$detail$.n, c(50L, 100L))
   expect_identical(fit$detail$.bound_source[1], "min_weight")
   expect_equal(fit$params$achieved$cost, 150)
   expect_output(
@@ -1064,7 +1093,7 @@ test_that("a budget above the census is an error under a min_weight cap", {
   capped <- transform(f, min_weight = c(1.25, NA))
   expect_error(n_alloc(capped, budget = 500), "census bound")
   short <- n_alloc(capped, budget = 185)
-  expect_identical(short$detail$n_int, c(80L, 100L))
+  expect_identical(short$integer$detail$.n, c(80L, 100L))
   expect_equal(short$params$achieved$cost, 180)
 })
 
@@ -1075,7 +1104,7 @@ test_that("n above the total min_weight allows is an error, as for a stratum cei
     "maximum feasible total (stratum ceiling)",
     fixed = TRUE
   )
-  expect_identical(sum(n_alloc(fr, n = 300)$detail$n_int), 300L)
+  expect_identical(sum(n_alloc(fr, n = 300)$integer$detail$.n), 300L)
 })
 
 ## The standard error is the closed form sqrt(sum(W_h^2 S_h^2 (1 / n_h -
@@ -1113,13 +1142,13 @@ test_that("n_alloc_joint() honors a min_weight column", {
   tg <- data.frame(name = c("y1", "y2"), cv = c(0.012, 0.016))
   fit <- n_alloc_joint(fr, meas, targets = tg)
   expect_equal(fit$detail$.upper, c(80, 300, 250))
-  expect_equal(fit$detail$n[1], 80, tolerance = 1e-8)
-  expect_lte(fit$detail$n_int[1], 80)
+  expect_equal(fit$detail$.n[1], 80, tolerance = 1e-8)
+  expect_lte(fit$integer$detail$.n[1], 80)
   expect_true(fit$detail$.binding[1])
-  expect_identical(fit$operational$status, "optimal")
+  expect_identical(fit$integer$status, "optimal")
 
-  back <- n_alloc_joint(prec_alloc_joint(fit))
-  expect_equal(back$detail$n, fit$detail$n, tolerance = 1e-6)
+  back <- n_alloc_joint(prec_alloc_joint(fit, solution = "continuous"))
+  expect_equal(back$detail$.n, fit$detail$.n, tolerance = 1e-6)
   expect_equal(back$detail$.upper, fit$detail$.upper)
   over <- prec_alloc_joint(
     fr,
@@ -1140,9 +1169,9 @@ test_that("whole counts stay inside a fractional min_weight cap with steps", {
     mean = c(50, 80, 20)
   )
   frac <- n_alloc(transform(fr, min_weight = c(38, NA, NA)), n = 100)
-  expect_equal(frac$detail$n[1], 400 / 38)
-  expect_identical(frac$detail$n_int[1], 10L)
-  expect_identical(sum(frac$detail$n_int), 100L)
+  expect_equal(frac$detail$.n[1], 400 / 38)
+  expect_identical(frac$integer$detail$.n[1], 10L)
+  expect_identical(sum(frac$integer$detail$.n), 100L)
 
   ## The cap 400 / 8.7 = 45.98 holds 44 in steps of 4.
   stepped <- n_alloc(
@@ -1150,9 +1179,9 @@ test_that("whole counts stay inside a fractional min_weight cap with steps", {
     n = 120
   )
   expect_equal(stepped$detail$.upper[1], 44)
-  expect_true(all(stepped$detail$n_int %% 4L == 0L))
-  expect_lte(stepped$detail$n_int[1], 44L)
-  expect_identical(sum(stepped$detail$n_int), 120L)
+  expect_true(all(stepped$integer$detail$.n %% 4L == 0L))
+  expect_lte(stepped$integer$detail$.n[1], 44L)
+  expect_identical(sum(stepped$integer$detail$.n), 120L)
 })
 
 ## Oracle: the closed form of the stratified cv, as in C12. The cap of each
@@ -1187,10 +1216,14 @@ test_that("a fractional min_weight cap keeps the whole design at its cv target",
       alloc = grid$alloc[i]
     )
     label <- paste(grid[i, ], collapse = " ")
-    expect_lte(cv_of(f, fit$detail$n_int), target * (1 + 1e-12), label = label)
-    expect_true(all(fit$detail$n_int <= cap + 1e-9), info = label)
+    expect_lte(
+      cv_of(f, fit$integer$detail$.n),
+      target * (1 + 1e-12),
+      label = label
+    )
+    expect_true(all(fit$integer$detail$.n <= cap + 1e-9), info = label)
     checked <- checked + 1L
-    above <- above + any(fit$detail$n > floor(cap) + 1e-9)
+    above <- above + any(fit$detail$.n > floor(cap) + 1e-9)
   }
   expect_identical(checked, 36L)
   expect_gt(above, 0L)
@@ -1243,8 +1276,8 @@ test_that("a joint target reached only at the min_weight caps holds its strata t
     meas,
     targets = data.frame(name = c("y1", "y2"), cv = c(cv1, cv2))
   )
-  expect_equal(fit$detail$n, c(cap, n_c), tolerance = 1e-6)
-  expect_equal(fit$detail$n_int, c(cap, n_c))
+  expect_equal(fit$detail$.n, c(cap, n_c), tolerance = 1e-6)
+  expect_equal(fit$integer$detail$.n, c(cap, n_c))
   expect_error(
     n_alloc_joint(
       fr,
@@ -1276,7 +1309,7 @@ test_that("a joint target taken at the min_weight caps returns the caps", {
       meas,
       targets = tg
     )
-    expect_equal(fit$detail$n_int, cap, info = paste("case", i))
+    expect_equal(fit$integer$detail$.n, cap, info = paste("case", i))
     checked <- checked + 1L
   }
   expect_identical(checked, 40L)
@@ -1343,7 +1376,7 @@ test_that("whole counts respect min_weight, max_n_stratum and max_weight", {
       budget = tryCatch(
         n_alloc(
           f,
-          budget = sum(base$detail$n * f$unit_cost),
+          budget = sum(base$detail$.n * f$unit_cost),
           alloc = rule,
           max_n_stratum = maxn
         ),
@@ -1357,20 +1390,23 @@ test_that("whole counts respect min_weight, max_n_stratum and max_weight", {
     d <- fit$detail
     has_w <- !is.na(wmin)
     expect_true(
-      all(d$n_int[has_w] <= floor(N[has_w] / wmin[has_w] + 1e-9)),
+      all(fit$integer$detail$.n[has_w] <= floor(N[has_w] / wmin[has_w] + 1e-9)),
       info = paste(i, label)
     )
     if (with_maxn) {
       has_m <- !is.na(maxn)
       expect_true(
-        all(d$n_int[has_m] <= floor(maxn[has_m] + 1e-9)),
+        all(fit$integer$detail$.n[has_m] <= floor(maxn[has_m] + 1e-9)),
         info = paste(i, label)
       )
     }
     if (with_maxw) {
       has_x <- !is.na(f$max_weight)
       expect_true(
-        all(N[has_x] / d$n_int[has_x] <= f$max_weight[has_x] * (1 + 1e-12)),
+        all(
+          N[has_x] / fit$integer$detail$.n[has_x] <=
+            f$max_weight[has_x] * (1 + 1e-12)
+        ),
         info = paste(i, label)
       )
     }
@@ -1383,8 +1419,8 @@ test_that("whole counts respect min_weight, max_n_stratum and max_weight", {
       ifelse(cap_m < N, "max_n_stratum", "N")
     )
     on_upper <- d$.binding &
-      abs(d$n - d$.upper) < 1e-6 &
-      abs(d$n - d$.lower) >= 1e-6
+      abs(d$.n - d$.upper) < 1e-6 &
+      abs(d$.n - d$.lower) >= 1e-6
     expect_identical(
       d$.bound_source[on_upper],
       expect_src[on_upper],
@@ -1398,8 +1434,8 @@ test_that("whole counts respect min_weight, max_n_stratum and max_weight", {
     ## Refits read the stored frame, which keeps the column.
     expect_identical(summary(fit)$bounds$upper, d$.upper)
     if (mode == "n") {
-      again <- predict(fit, data.frame(n = n_mid))
-      expect_equal(again$se, fit$se, tolerance = 1e-10, info = paste(i, label))
+      again <- predict(fit, data.frame(n = n_mid), solution = "continuous")
+      expect_equal(again$.se, fit$se, tolerance = 1e-10, info = paste(i, label))
       refits <- refits + 1L
     }
   }
@@ -1434,13 +1470,13 @@ test_that("a fractional ceiling in a domain is met at the whole counts", {
     domains = "domain",
     max_n_stratum = cap(16.5)
   )
-  expect_identical(fit$detail$n_int, c(16L, 59L, 2L, 2L))
+  expect_identical(fit$integer$detail$.n, c(16L, 59L, 2L, 2L))
   cv_d1 <- function(n) {
     sqrt(sum(0.25 * c(40, 10)^2 / n * (1 - n / 1000))) / 100
   }
   expect_lte(cv_d1(c(16, 59)), 0.05)
   expect_gt(cv_d1(c(16, 58)), 0.05)
-  field <- prec_alloc(fr, n = fit$detail$n_int, domains = "domain")
+  field <- prec_alloc(fr, n = fit$integer$detail$.n, domains = "domain")
   expect_equal(field$domains$.cv[1], cv_d1(c(16, 59)))
   expect_true(all(field$domains$.cv <= 0.05))
   for (a1 in c(15.9, 15)) {

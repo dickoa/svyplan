@@ -131,15 +131,15 @@ test_that("a joint print reads the field design the object stores", {
     out <- capture.output(print(x))
     expect_identical(
       row_value(out, "n"),
-      .fmt_count_n(x$operational$n),
+      .fmt_count_n(x$integer$n),
       info = nm
     )
     expect_identical(
       as.numeric(row_value(out, "cost")),
-      round(x$operational$cost, 2),
+      round(x$integer$cost, 2),
       info = nm
     )
-    oc <- x$operational$constraints
+    oc <- x$integer$constraints
     if (nrow(oc) > 0L) {
       expect_identical(
         row_value(out, "targets"),
@@ -156,7 +156,7 @@ test_that("the bounds entry counts the field design, not the continuous one", {
   seen <- character(0)
   for (nm in names(fits)) {
     x <- fits[[nm]]
-    status <- summary(x)$bounds$field_status
+    status <- summary(x)$bounds$integer_status
     entry <- row_value(capture.output(print(x)), "bounds")
     active <- sum(status != "interior")
     if (active == 0L) {
@@ -227,7 +227,7 @@ test_that("the sensitivity table shows the stored slope of each binding target",
 test_that("a register summary gives the split and the draws the print gives", {
   skip_on_cran()
   x <- joint_fits()$register
-  expect_gt(sum(x$psu$certainty), 0L)
+  expect_gt(sum(x$psu$.certainty), 0L)
   printed <- capture.output(print(x))
   summarized <- capture.output(print(summary(x)))
   # The summary adds the certainty sources after the count.
@@ -243,8 +243,8 @@ test_that("a register summary gives the split and the draws the print gives", {
     row_value(printed, "PSUs to draw"),
     sprintf(
       "%d of %d",
-      x$operational$n_psu_draw,
-      nrow(x$psu) - sum(x$psu$certainty)
+      x$integer$n_psu_draw,
+      nrow(x$psu) - sum(x$psu$.certainty)
     )
   )
 })
@@ -268,18 +268,22 @@ test_that("an amount keeps its cents and drops trailing zeros", {
 
 ## An assessment names the allocation it was computed on
 
-test_that("an assessment states whether it read the continuous, stored or supplied design", {
+test_that("an assessment states whether it read the integer, continuous or supplied design", {
   skip_on_cran()
   old <- options(width = 60)
   on.exit(options(old), add = TRUE)
   fits <- joint_fits()
   cases <- list(
-    list(prec_alloc_joint(fits$targets), "continuous optimum"),
     list(
-      prec_alloc_joint(fits$targets, n = fits$targets$detail$n_int),
+      prec_alloc_joint(fits$targets, solution = "continuous"),
+      "continuous solution"
+    ),
+    list(prec_alloc_joint(fits$targets), "integer solution"),
+    list(
+      prec_alloc_joint(fits$targets, n = fits$targets$integer$detail$.n),
       "supplied allocation"
     ),
-    list(prec_alloc_joint(fits$register), "stored field design")
+    list(prec_alloc_joint(fits$register), "integer solution")
   )
   for (case in cases) {
     a <- case[[1L]]
@@ -304,8 +308,8 @@ test_that("an assessment states whether it read the continuous, stored or suppli
     expect_identical(row_value(out, "n"), .fmt_assessed_n(n))
   }
   continuous <- cases[[1L]][[1L]]$params$achieved$n
-  expect_false(continuous == sum(fits$targets$detail$n_int))
-  expect_identical(summary(fits$targets)$basis, "field design")
+  expect_false(continuous == sum(fits$targets$integer$detail$.n))
+  expect_identical(summary(fits$targets)$basis, "integer solution")
 })
 
 test_that("a reassessment under changed inputs does not call the fit's allocation optimal", {
@@ -314,18 +318,18 @@ test_that("a reassessment under changed inputs does not call the fit's allocatio
   a <- prec_alloc_joint(fits$targets, deff = 2)
   expect_false(all(a$detail$.pass))
   s <- summary(a)
-  expect_identical(s$basis, "continuous allocation from the original fit")
+  expect_identical(s$basis, "integer allocation from the original fit")
   expect_match(s$question, "under changed inputs", fixed = TRUE)
   expect_identical(
     capture.output(print(s))[3L],
-    "Continuous allocation from the original fit"
+    "Integer allocation from the original fit"
   )
   out <- capture.output(print(a))
-  expect_match(out[2L], "(continuous, from the original fit)", fixed = TRUE)
+  expect_match(out[2L], "(integer, from the original fit)", fixed = TRUE)
   expect_false(any(grepl("optimum", out)))
   expect_identical(
     summary(prec_alloc_joint(fits$targets))$basis,
-    "continuous optimum"
+    "integer solution"
   )
 })
 

@@ -248,9 +248,9 @@ design_effect <- function(x = NULL, ...) {
 #'   \eqn{[0, 1)} between the survey variable and auxiliary calibration
 #'   variables. It multiplies the design effect by \eqn{1 - R^2}. When the
 #'   variance or `icc` inputs are computed on residuals, it is left unset.
-#' @param continuous For an [n_cluster()] result, `TRUE` reads the continuous
-#'   optimum. The default `FALSE` reads the field design that `print()` and
-#'   [design_df()] describe.
+#' @param solution For an [n_cluster()] or [n_alloc()] result, the solution
+#'   read: `"integer"` (default), the design that `print()` and
+#'   [design_df()] describe, or `"continuous"`.
 #'
 #' @export
 design_effect.default <- function(
@@ -291,8 +291,8 @@ design_effect.numeric <- function(x, ...) {
 }
 
 #' @describeIn design_effect Reads `icc`, `var_ratio` and the stage takes
-#'   of an [n_cluster()] or [prec_cluster()] result, the field design of an
-#'   [n_cluster()] result unless `continuous = TRUE`. The takes are those
+#'   of an [n_cluster()] or [prec_cluster()] result, the integer solution of an
+#'   [n_cluster()] result unless `solution = "continuous"`. The takes are those
 #'   that respond, with `eligibility_rate` and `eligible_per_unit` at the
 #'   final stage, so the design effect and `cv` describe one design. A plan
 #'   sized from an indicator table has no single design effect and is an
@@ -304,23 +304,23 @@ design_effect.svyplan_cluster <- function(
   weights = NULL,
   strata = NULL,
   aux_r2 = NULL,
-  continuous = FALSE
+  solution = "integer"
 ) {
   .check_unused_dots(...)
+  solution <- .match_solution(solution, several = FALSE)
   if (!is.null(x$indicators)) {
     stop(
       paste(
         "this plan sizes an 'indicators' table, where each row has",
         "its own icc and each domain its own takes, so it has no",
         "single design effect; build one row's with design_effect(icc =",
-        "..., take = ...) from its icc and the takes in $operational"
+        "..., take = ...) from its icc and the takes in $integer"
       ),
       call. = FALSE
     )
   }
-  .check_continuous_flag(continuous)
   take <- .deff_cluster_takes(
-    .cluster_design_n(x, continuous),
+    .cluster_design_n(x, identical(solution, "continuous")),
     x$stages,
     x$params
   )
@@ -418,7 +418,7 @@ design_effect.svyplan_varcomp <- function(
 
 #' @describeIn design_effect Reads the planned allocation of an
 #'   [n_alloc()] result, at its whole counts and whole takes unless
-#'   `continuous = TRUE`, as `print()` and [design_df()] do. It returns the
+#'   `solution = "continuous"`, as `print()` and [design_df()] do. It returns the
 #'   variance ratio of the allocation, computed from the stratum sizes,
 #'   takes, standard deviations, means and cluster factors, not a product of
 #'   weighting and stratification approximations. An allocation from
@@ -433,42 +433,47 @@ design_effect.svyplan_alloc <- function(
   ...,
   weights = NULL,
   aux_r2 = NULL,
-  continuous = FALSE
+  solution = "integer"
 ) {
   .check_unused_dots(...)
-  .check_continuous_flag(continuous)
+  solution <- .match_solution(solution, several = FALSE)
   .deff_alloc(
-    .alloc_design(x, continuous),
+    .alloc_design(x, solution),
     weights,
     aux_r2 = aux_r2,
-    continuous = continuous
+    solution = solution
   )
 }
 
-#' An allocation at its whole counts, unless the continuous one is asked for
+#' An allocation fit assessed at its integer solution, unless asked otherwise
 #' @keywords internal
 #' @noRd
-.alloc_design <- function(x, continuous = FALSE) {
+.alloc_design <- function(x, solution = "integer") {
   if (
-    continuous ||
+    identical(solution, "continuous") ||
       !identical(x$type, "alloc") ||
-      is.null(x$detail[["n_int"]]) ||
+      is.null(x[["integer"]]) ||
       all(is.na(x$detail[["sd"]]))
   ) {
     return(x)
   }
-  do.call(prec_alloc, c(list(x, n = x$detail$n_int), .field_takes(x)))
+  prec_alloc(x)
 }
 
-#' The whole takes of a fit's field design, as `prec_alloc()` arguments
+#' An allocation table with its sizes and design takes under plain names
+#'
+#' A fit stores them dotted, an assessment of given sizes plain.
 #' @keywords internal
 #' @noRd
-.field_takes <- function(x) {
-  cols <- grep("^take_[0-9]+_int$", names(x$detail), value = TRUE)
-  stats::setNames(
-    lapply(cols, function(k) x$detail[[k]]),
-    sub("_int$", "", cols)
-  )
+.alloc_plain_detail <- function(d) {
+  if (!".n" %in% names(d)) {
+    return(d)
+  }
+  takes <- grep("^\\.take_[0-9]+$", names(d), value = TRUE)
+  d <- d[setdiff(names(d), substring(takes, 2L))]
+  moved <- names(d) %in% c(".n", takes)
+  names(d)[moved] <- substring(names(d)[moved], 2L)
+  d
 }
 
 #' @describeIn design_effect A sizing result stores the `deff` given as
@@ -492,7 +497,7 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
   x,
   weights = NULL,
   aux_r2 = NULL,
-  continuous = FALSE
+  solution = "integer"
 ) {
   if (!x$type %in% c("alloc", "alloc_joint")) {
     stop(
@@ -517,7 +522,12 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
     # A size-only allocation identifies no variance ratio. Its weights are
     # all it has, and under equal stratum variances their loss is the ratio.
     rates <- .alloc_summary_response_rates(x)
-    n_h <- if (continuous) x$detail$n else x$detail[["n_int"]] %||% x$detail$n
+    n_h <- x$detail[["n"]] %||%
+      (if (identical(solution, "continuous")) {
+        x$detail$.n
+      } else {
+        x$integer$detail$.n
+      })
     loss <- .deff_from_allocation(
       x$detail$N * rates$eligibility,
       n_h * rates$combined
@@ -526,7 +536,11 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
     notes <- c(
       weighting = paste0(
         loss$note,
-        if (continuous) ", continuous takes" else ", whole takes",
+        if (identical(solution, "continuous")) {
+          ", continuous takes"
+        } else {
+          ", whole takes"
+        },
         ", equal stratum variances assumed (Kish)"
       )
     )
@@ -567,7 +581,7 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
 #' @keywords internal
 #' @noRd
 .deff_alloc_ratio <- function(x) {
-  detail <- x$detail
+  detail <- .alloc_plain_detail(x$detail)
   missing_cols <- setdiff(c("N", "n", "sd", "mean"), names(detail))
   if (length(missing_cols) > 0L) {
     stop(
@@ -938,6 +952,7 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
   if (is.null(strata)) {
     return(NULL)
   }
+  strata <- .check_table_columns(strata, "'strata'")
   if (!is.data.frame(strata) || nrow(strata) == 0L) {
     stop("'strata' must be a non-empty data frame", call. = FALSE)
   }
@@ -1018,23 +1033,12 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
   as.numeric(value)
 }
 
-#' Stage sizes of a cluster fit, its field design unless asked otherwise
+#' Stage sizes of a cluster fit, its integer solution unless asked otherwise
 #' @keywords internal
 #' @noRd
 .cluster_design_n <- function(x, continuous = FALSE) {
-  op <- x$operational$n
+  op <- x$integer$n
   if (continuous || is.null(op) || anyNA(op)) x$n else op
-}
-
-#' @keywords internal
-#' @noRd
-.check_continuous_flag <- function(continuous) {
-  if (
-    !is.logical(continuous) || length(continuous) != 1L || is.na(continuous)
-  ) {
-    stop("'continuous' must be TRUE or FALSE", call. = FALSE)
-  }
-  invisible(NULL)
 }
 
 #' The responding takes a cluster result's precision reads

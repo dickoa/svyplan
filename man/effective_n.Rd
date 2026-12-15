@@ -47,7 +47,7 @@ effective_n(x = NULL, ...)
   weights = NULL,
   strata = NULL,
   aux_r2 = NULL,
-  continuous = FALSE
+  solution = "integer"
 )
 
 \method{effective_n}{svyplan_prec}(
@@ -82,7 +82,7 @@ effective_n(x = NULL, ...)
   eligibility_rate = NULL,
   weights = NULL,
   aux_r2 = NULL,
-  continuous = FALSE
+  solution = "integer"
 )
 
 \method{effective_n}{svyplan_n}(
@@ -138,9 +138,9 @@ plan given as \code{x} uses its own value.}
 the same meaning as in \code{\link[=design_effect]{design_effect()}}. \code{aux_r2} must not be given
 with \code{deff}, which already includes any calibration gain.}
 
-\item{continuous}{For an \code{\link[=n_cluster]{n_cluster()}} result, \code{TRUE} reads the continuous
-optimum, its total and design effect. The default \code{FALSE} reads the
-field design.}
+\item{solution}{For an \code{\link[=n_cluster]{n_cluster()}} or \code{\link[=n_alloc]{n_alloc()}} result, the solution
+read, \code{"integer"} (default) or \code{"continuous"}, its total and design
+effect. A given \code{n} reads the continuous allocation.}
 }
 \value{
 A numeric scalar, the effective sample size
@@ -164,7 +164,7 @@ Response and eligibility reduce \code{n} before the design effect applies. A
 design that issues \code{n} units and analyzes
 \code{n * resp_rate * eligibility_rate * eligible_per_unit} of them has the
 precision of that count divided by \code{deff} in simple random sampling. The
-allocation and precision functions plan on this identity. The \code{n_eff}
+allocation and precision functions plan on this identity. The \code{.n_eff}
 column of an \code{\link[=n_alloc]{n_alloc()}} table applies it in each stratum, with the
 design effect of that stratum. \code{effective_n()} of the allocation applies
 it to the whole sample, with the variance ratio of the allocation from
@@ -206,10 +206,9 @@ eligible respondents, as \code{cv} does.
 
 \item \code{effective_n(svyplan_prec)}: Uses the total and the design of a
 \code{\link[=prec_cluster]{prec_cluster()}} result, or the stratum counts of a \code{\link[=prec_alloc]{prec_alloc()}}
-result as for an allocation. \code{prec_alloc(x, n = x$detail$n_int)} gives
-the whole stratum counts. On a cluster frame it keeps the continuous
-takes of the plan, and the field design also requires the whole takes,
-as in \code{take_2 = x$detail$take_2_int}. The other \code{svyplan_prec} types
+result as for an allocation. On an \code{\link[=n_alloc]{n_alloc()}} fit, \code{prec_alloc(x)}
+assesses the integer solution, its whole counts and whole takes. The
+other \code{svyplan_prec} types
 store the \code{deff} given as input, and are an error.
 
 \item \code{effective_n(svyplan_varcomp)}: Uses the design of a \code{\link[=varcomp]{varcomp()}} estimate. \code{n}
@@ -224,9 +223,8 @@ or the frame, reduce the count of that stratum, so the result is the
 population variance over the variance of the plan without finite
 population correction. It reads the whole stratum counts and, on a cluster frame, the
 whole takes, as \code{print()} does, and the continuous allocation with
-\code{continuous = TRUE}. A scalar \code{n} rescales
-the continuous allocation and keeps its stratum shares. An allocation
-from stratum sizes alone reads its whole counts in every case.
+\code{solution = "continuous"}. A scalar \code{n} rescales
+the continuous allocation and keeps its stratum shares.
 
 \item \code{effective_n(svyplan_n)}: A sizing result stores the \code{deff} given as
 input and is an error.

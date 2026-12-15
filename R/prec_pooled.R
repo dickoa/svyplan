@@ -12,6 +12,9 @@
 #'   [n_pooled()], whose inputs are reused.
 #' @param ... For a `svyplan_n` object, arguments of the default method that
 #'   replace the stored values. An unused argument is an error.
+#' @param solution For a fit, the solution assessed, `"integer"` (default),
+#'   the design in whole units, or `"continuous"`, the sizes before the
+#'   whole-unit requirement. Not with a size given in `...`.
 #' @param n Size per occasion, the units issued on each occasion.
 #' @param occasions Number of occasions in the average, at least 2.
 #' @param sd Population standard deviation on one occasion, an alternative
@@ -462,8 +465,13 @@ prec_pooled.default <- function(
 
 #' @rdname prec_pooled
 #' @export
-prec_pooled.svyplan_n <- function(var, ...) {
+prec_pooled.svyplan_n <- function(var, ..., solution = "integer") {
   x <- var
+  .refuse_solution(!missing(solution) && "n" %in% names(list(...)))
+  solution <- .match_solution(solution, several = FALSE)
+  if (!"n" %in% names(list(...))) {
+    x <- .solution_view(x, solution)
+  }
   if (x$type != "pooled") {
     stop("prec_pooled requires a svyplan_n of type 'pooled'", call. = FALSE)
   }
@@ -489,5 +497,5 @@ prec_pooled.svyplan_n <- function(var, ...) {
     prec_pooled.default,
     .roundtrip_args(args, list(...), prec_pooled.default)
   )
-  .mark_continuous_optimum(out, list(...))
+  .mark_solution(out, list(...), solution)
 }

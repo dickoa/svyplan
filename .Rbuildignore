@@ -3,7 +3,7 @@
 ^NEWS\.md$
 ^NEWS$
 ^cran-comments\.md$
-^README\.Rmd$
+^README\.qmd$
 ^README\.html$
 ^\.appveyor\.yml$
 ^\.gitlab-ci\.yml$

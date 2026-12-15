@@ -1,8 +1,17 @@
 #' Refuse a plan proven infeasible, with a class a caller can catch
+#'
+#' `integer = TRUE` marks a failure of the whole-unit stage only, after a
+#' continuous solution was found.
 #' @keywords internal
 #' @noRd
-.stop_infeasible <- function(message) {
-  stop(errorCondition(message, class = "svyplan_error_alloc_infeasible"))
+.stop_infeasible <- function(message, integer = FALSE) {
+  stop(errorCondition(
+    message,
+    class = c(
+      if (integer) "svyplan_error_integer_infeasible",
+      "svyplan_error_alloc_infeasible"
+    )
+  ))
 }
 
 #' Internal controls for joint constrained allocation
@@ -235,12 +244,11 @@
   upper_int <- floor(upper + 1e-9)
   if (any(lower_int > upper_int)) {
     bad <- stratum_ids[lower_int > upper_int]
-    stop(
+    .stop_infeasible(
       sprintf(
         "no integer allocation satisfies the bounds for stratum: %s",
         paste(bad, collapse = ", ")
-      ),
-      call. = FALSE
+      )
     )
   }
   structure(
@@ -862,7 +870,7 @@
     variance_model = vmodel
   )
   if (any(floor(upper + 1e-9) < 1)) {
-    stop("fixed takes exceed the available stage populations", call. = FALSE)
+    .stop_infeasible("fixed takes exceed the available stage populations")
   }
   ultimate_bounds <- .alloc_bounds(
     N,
@@ -3106,7 +3114,8 @@
         "no integer allocation fits the budget: the smallest allocation satisfying the stratum bounds costs %.6g against a budget of %.6g",
         lowest,
         budget
-      )
+      ),
+      integer = TRUE
     )
   }
   K <- ncol(problem$A)
@@ -3139,7 +3148,8 @@
             cheapest$cost,
             budget,
             ceiling(cheapest$cost * 100) / 100
-          )
+          ),
+          integer = TRUE
         )
       }
       stop(structure(

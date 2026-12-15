@@ -255,11 +255,11 @@
   )
 }
 
-#' The whole sizes a fit fields, its stored pair or its size rounded up
+#' The sizes of the integer solution of a fit, or its sizes when given
 #' @keywords internal
 #' @noRd
-.field_n <- function(x) {
-  x[["n_int"]] %||% .whole_count(x$n)
+.integer_n <- function(x) {
+  x[["integer"]][["n"]] %||% x$n
 }
 
 #' A solved size must fit the frame once rounded up

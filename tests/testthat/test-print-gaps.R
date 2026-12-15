@@ -77,13 +77,13 @@ test_that("an empty field block drops its heading", {
   budget <- capture.output(print(summary(
     n_twophase(frame4, phase1_cost = 1, budget = 50000)
   )))
-  expect_false("Field design" %in% budget)
+  expect_false("Integer solution" %in% budget)
   cv <- capture.output(print(summary(
     n_twophase(frame4, phase1_cost = 1, cv = 0.05)
   )))
-  expect_true("Field design" %in% cv)
+  expect_true("Integer solution" %in% cv)
   expect_identical(
-    .titled_block("Field design", list(a = NULL)),
+    .titled_block("Integer solution", list(a = NULL)),
     character(0)
   )
 })
@@ -149,14 +149,21 @@ test_that("a multi-indicator read-back marks its size and its assumptions", {
     deff = 1.5
   )
   fit <- n_multi(ind, resp_rate = 0.8)
-  out <- capture.output(print(prec_multi(fit)))
-  expect_true(any(grepl("^  n +720.2735 \\(continuous optimum\\)$", out)))
+  out <- capture.output(print(prec_multi(fit, solution = "continuous")))
+  expect_true(any(grepl("^  n +720.2735 \\(continuous solution\\)$", out)))
   expect_true(any(grepl("assumptions +deff = 1.5, resp_rate = 0.8$", out)))
-  expect_true(isTRUE(prec_multi(fit)$params$continuous_optimum))
-  changed <- capture.output(print(prec_multi(fit, resp_rate = 0.9)))
+  expect_identical(
+    prec_multi(fit, solution = "continuous")$params$solution,
+    "continuous"
+  )
+  changed <- capture.output(print(prec_multi(
+    fit,
+    resp_rate = 0.9,
+    solution = "continuous"
+  )))
   expect_true(any(grepl("continuous, from the original fit", changed)))
   plain <- prec_multi(data.frame(name = "a", p = 0.3, n = 400))
-  expect_null(plain$params$continuous_optimum)
+  expect_null(plain$params$solution)
 })
 
 ## Summaries that dropped an input

@@ -57,8 +57,8 @@ test_that("an immediate schedule has stable components and a dense grid", {
   expect_true(all(is.na(x$selections$frame_vintage[-(1:2)])))
 
   period_n <- ceiling(plan$n_entrants)
-  expect_equal(x$selections$planned_issue[[1L]], plan$n_in_sample)
-  expect_equal(x$selections$operational_issue[[1L]], 4L * period_n)
+  expect_equal(x$selections$continuous_issue[[1L]], plan$n_in_sample)
+  expect_equal(x$selections$integer_issue[[1L]], 4L * period_n)
   expect_equal(x$selections$panel_issue[[1L]], period_n)
 
   expect_identical(nrow(x$schedule), 6L * (4L + 5L))
@@ -211,12 +211,12 @@ test_that("horizon policies separate issue, commitments and tail composition", {
   closed <- make("complete_lives")
 
   expect_equal(
-    sum(continuing$issue$operational_issue),
-    sum(truncated$issue$operational_issue)
+    sum(continuing$issue$integer_issue),
+    sum(truncated$issue$integer_issue)
   )
   expect_gt(
-    sum(continuing$issue$operational_issue),
-    sum(closed$issue$operational_issue)
+    sum(continuing$issue$integer_issue),
+    sum(closed$issue$integer_issue)
   )
   expect_gt(nrow(continuing$tail_commitments), 0L)
   expect_identical(nrow(truncated$tail_commitments), 0L)
@@ -466,7 +466,7 @@ test_that("the schedule is validated at construction", {
       z
     },
     component_issue = function(z) {
-      z$selections$planned_issue[[1L]] <- 1
+      z$selections$continuous_issue[[1L]] <- 1
       z
     },
     issue_profile = function(z) {
@@ -546,9 +546,9 @@ test_that("operational counts remain whole-valued above the integer range", {
   )
   expect_type(x$selections$panel_issue, "double")
   expect_equal(x$selections$panel_issue[[1L]], large)
-  expect_equal(x$selections$operational_issue[[1L]], 4 * large)
+  expect_equal(x$selections$integer_issue[[1L]], 4 * large)
   expect_true(all(
-    x$selections$operational_issue == floor(x$selections$operational_issue)
+    x$selections$integer_issue == floor(x$selections$integer_issue)
   ))
   expect_invisible(svyplan:::.validate_schedule_schema(unclass(x)))
 })
@@ -720,7 +720,7 @@ test_that("summary returns every table that print does not show", {
     sprintf("^  units in sample +%d across %d cohorts$", shown, x$n_cohorts),
     out
   )))
-  expect_identical(shown, x$issue$operational_issue[[1L]])
+  expect_identical(shown, x$issue$integer_issue[[1L]])
 })
 
 ## A rotation, and nothing that merely describes one
@@ -1135,8 +1135,8 @@ test_that("take counts PSUs and the units drawn for each cohort", {
   expect_identical(psu, ceiling(e / 14))
   expect_gte(psu * 14, e)
   expect_lt(psu * 14 - e, 14)
-  expect_equal(x$selections$planned_issue, e / 14 * x$selections$panels)
-  expect_identical(x$selections$operational_issue, psu * x$selections$panels)
+  expect_equal(x$selections$continuous_issue, e / 14 * x$selections$panels)
+  expect_identical(x$selections$integer_issue, psu * x$selections$panels)
   expect_identical(x$rounding$level, "psu")
   expect_identical(x$take, 14)
   opened <- tapply(
@@ -1678,7 +1678,7 @@ test_that("a rounded schedule beyond the finite population is an error", {
     refreshment = "entrant_register",
     take = 25
   )
-  expect_equal(x$selections$operational_issue[[1L]] * 25, 100)
+  expect_equal(x$selections$integer_issue[[1L]] * 25, 100)
   # infinite N never triggers
   inf <- n_panel(
     prec_prop(n = 90, p = 0.5),
@@ -1756,8 +1756,8 @@ test_that("a plan with an assurance declares which count it fields", {
   expect_identical(assured$entrant_basis, "assured")
   expect_identical(expected$entrant_basis, "expected")
   expect_equal(assured$n_entrants, 68)
-  expect_equal(assured$selections$operational_issue[[2L]], 68)
-  expect_equal(expected$selections$operational_issue[[2L]], 63)
+  expect_equal(assured$selections$integer_issue[[2L]], 68)
+  expect_equal(expected$selections$integer_issue[[2L]], 63)
   expect_equal(assured$n_in_sample, 136)
   expect_true(any(grepl(
     "^  entrants +68 per period, assured count \\(plan 68,",

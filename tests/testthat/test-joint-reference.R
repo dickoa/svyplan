@@ -26,8 +26,8 @@ test_that("the Bethel minimum cost at a CV of 0.06 matches an independent solve"
   expect_identical(m[3:4], c(0, 0))
   ## Unit costs make every whole cost an integer, so 242 is the least whole
   ## cost above 241.14.
-  expect_identical(fit$operational$cost, 242)
-  expect_true(fit$operational$all_pass)
+  expect_identical(fit$integer$cost, 242)
+  expect_true(fit$integer$all_pass)
 })
 
 test_that("the equal-priority sum within a budget matches its closed form", {
@@ -46,7 +46,7 @@ test_that("the equal-priority sum within a budget matches its closed form", {
   n <- 241 * sqrt(D) / sum(sqrt(D))
   relvar <- drop(ref$d_qh %*% (1 / n))
   expect_identical(fit$optimization$classification, "optimal")
-  expect_equal(fit$detail$n, unname(n), tolerance = 1e-8)
+  expect_equal(fit$detail$.n, unname(n), tolerance = 1e-8)
   expect_equal(fit$objective$.relvar, unname(relvar), tolerance = 1e-8)
   expect_equal(fit$objective_value, sum(relvar), tolerance = 1e-8)
   expect_equal(max(sqrt(fit$objective$.relvar)), 0.0645398, tolerance = 1e-6)
@@ -456,7 +456,7 @@ test_that("every slope is withheld at a whole budget floor", {
     budget = 100,
     fpc = "none"
   )
-  expect_identical(fit$operational$cost, 100)
+  expect_identical(fit$integer$cost, 100)
   expect_identical(fit$optimization$slopes, "budget_at_minimum")
   expect_true(is.na(fit$optimization$budget_sensitivity))
   expect_true(is.na(fit$constraints$.objective_sensitivity))
@@ -493,8 +493,8 @@ test_that("the worst rule ties beyond an expensive stratum and reaches a census"
       objective_rule = "worst",
       fpc = fpc
     )
-    expect_equal(fit$detail$n_int, c(2, 2, 1), label = fpc)
-    expect_identical(fit$operational$status, "optimal", label = fpc)
+    expect_equal(fit$integer$detail$.n, c(2, 2, 1), label = fpc)
+    expect_identical(fit$integer$status, "optimal", label = fpc)
     expect_equal(
       fit$objective_value,
       if (fpc == "unit") 0 else 1,

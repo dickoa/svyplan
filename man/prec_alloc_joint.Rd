@@ -34,7 +34,7 @@ prec_alloc_joint(frame, ...)
   plan = NULL
 )
 
-\method{prec_alloc_joint}{svyplan_alloc_joint}(frame, ...)
+\method{prec_alloc_joint}{svyplan_alloc_joint}(frame, ..., solution = "integer")
 }
 \arguments{
 \item{frame}{For the default method, a stratum-level data frame as in
@@ -102,6 +102,10 @@ column of \code{frame}, as in \code{\link[=n_alloc_joint]{n_alloc_joint()}}. Ele
 or \code{"none"}. A PSU register requires the default.}
 
 \item{plan}{Optional \code{\link[=svyplan]{svyplan()}} profile with design defaults.}
+
+\item{solution}{For a fit, the solution assessed, \code{"integer"} (default),
+the design in whole units, or \code{"continuous"}, the sizes before the
+whole-unit requirement. Not with sizes given in \code{...}.}
 }
 \value{
 A \code{svyplan_prec} object with \code{type = "alloc_joint"}, per-constraint
@@ -124,12 +128,12 @@ the remainder.
 they are within the population. \verb{$bounds} reports each bound, and the
 bounds do not enter the variance.
 \item For an element or cluster fit, \code{prec_alloc_joint(fit)} assesses the
-continuous design, and \code{n = fit$detail$n_int} assesses its whole
-counts. A free-take fit uses its stored whole takes with explicit \code{n}.
-\item For a register fit, \code{prec_alloc_joint(fit)} assesses the stored whole
-field design, including its certainty split, remainder draw, and
-per-PSU takes, and so does \code{n = fit$detail$n_int}, as on the other
-fits. Any other \code{n}, or a supplied \code{frame}, \code{psu}, \code{certainty_cutoff},
+integer solution, and \code{solution = "continuous"} the continuous one. A
+free-take fit uses its stored whole takes with explicit \code{n}.
+\item For a register fit, \code{prec_alloc_joint(fit)} assesses the stored integer
+solution, including its certainty split, remainder draw, and per-PSU
+takes, and so does \code{n = fit$integer$detail$.n}. Any other \code{n}, or a
+supplied \code{frame}, \code{psu}, \code{certainty_cutoff},
 or \code{n_psu_per_zone}, computes the assessment again. A data frame with
 \code{psu} requires the totals \code{n} and a fixed \code{take_2} in the frame.
 }
@@ -160,22 +164,22 @@ targets <- data.frame(
 )
 fit <- n_alloc_joint(frame, measures, targets = targets)
 prec_alloc_joint(fit)
-prec_alloc_joint(fit, n = fit$detail$n_int)
+prec_alloc_joint(fit, solution = "continuous")
 
-# Assess the fixed-take field design at two response rates
+# Assess the integer solution of a fixed-take design at two response rates
 cluster <- data.frame(
   stratum = "A", N = 100000, N_1 = 100, take_2 = 10, cost_1 = 50, cost_2 = 1
 )
 measure <- data.frame(stratum = "A", name = "coverage", p = 0.5, icc_1 = 0.05)
 goal <- data.frame(name = "coverage", cv = 0.08)
 cluster_fit <- n_alloc_joint(cluster, measure, targets = goal)
-assessment <- prec_alloc_joint(cluster_fit, n = cluster_fit$detail$n_int)
+assessment <- prec_alloc_joint(cluster_fit)
 predict(assessment, data.frame(resp_rate = c(1, 0.8)))
 
 }
 \seealso{
 \code{\link[=n_alloc_joint]{n_alloc_joint()}} to optimize an assessment again,
-\code{\link[=design_df]{design_df()}} for the degrees of freedom of the field design, and
+\code{\link[=design_df]{design_df()}} for the degrees of freedom of the assessed design, and
 \code{\link[=prec_alloc]{prec_alloc()}} for the allocation of one indicator.
 
 Other stratified design functions:

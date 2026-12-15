@@ -61,8 +61,8 @@
 #' \describe{
 #'   \item{`n`}{Per-group sample size (scalar or length-2 for unequal groups).}
 #'   \item{`power`}{Achieved power.}
-#'   \item{`power_int`}{Power at the whole sizes when solving for `n`.
-#'     For unequal sizes, `n_int` contains the pair used.}
+#'   \item{`integer`}{When solving for `n`, the integer solution, `n` in
+#'     whole units and `power` at those sizes.}
 #'   \item{`effect`}{Effect size (difference in means).}
 #'   \item{`type`}{`"mean"`.}
 #'   \item{`solved`}{Which quantity was solved for
@@ -357,10 +357,10 @@ power_mean.default <- function(
       solved = "n",
       params = params
     )
-    if (length(n0) == 2L) {
-      out$n_int <- whole
-    }
-    out$power_int <- power_of(whole)
+    out$integer <- list(
+      n = if (length(n0) == 2L) whole else .whole_count(n0),
+      power = power_of(whole)
+    )
     out
   } else if (is.null(power)) {
     params$effect <- effect

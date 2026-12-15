@@ -159,7 +159,7 @@ test_that("a free take starts at one expected respondent", {
     f$cost_2 <- 100
     fit <- n_alloc_joint(f, take_measures(), targets = take_target)
     # The cheapest take is the smallest allowed, and 1 / 0.4 rounds up to 3.
-    expect_identical(fit$detail$take_2_int, c(3, 3), info = nm)
+    expect_identical(fit$integer$detail$.take_2, c(3, 3), info = nm)
     expect_error(
       n_alloc_joint(f, take_measures(), targets = take_target, take_2_min = 2),
       paste0("'take_2_min' = 2 at ", rate_label[[nm]])

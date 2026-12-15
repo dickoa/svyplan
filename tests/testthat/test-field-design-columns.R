@@ -1,5 +1,5 @@
 ## Whole field design columns of every allocation
-## n_int is n_1_int times each take_s_int, or the PSU table sum for a register.
+## The integer .n is .n_1 times each .take_s, or the PSU table sum for a register.
 
 field_measures <- function() {
   data.frame(
@@ -21,13 +21,14 @@ field_frame <- data.frame(
 )
 
 expect_whole_design <- function(d, stages, label) {
-  take_int <- paste0("take_", seq_len(stages)[-1L], "_int")
-  expect_true(all(take_int %in% names(d)), label = label)
-  units <- d$n_1_int * Reduce(`*`, d[take_int])
-  expect_equal(units, d$n_int, label = label)
+  takes <- paste0(".take_", seq_len(stages)[-1L])
+  expect_true(all(takes %in% names(d)), label = label)
+  expect_true(all(d$.n_1 == round(d$.n_1)), label = label)
+  units <- d$.n_1 * Reduce(`*`, d[takes])
+  expect_equal(units, d$.n, label = label)
 }
 
-test_that("every non-register allocation reports n_1_int and take_s_int", {
+test_that("every non-register allocation reports whole PSU counts and takes", {
   classic <- n_alloc(
     data.frame(
       stratum = c("A", "B"),
@@ -68,18 +69,17 @@ test_that("every non-register allocation reports n_1_int and take_s_int", {
     take_2_step = 4
   )
 
-  expect_whole_design(classic$detail, 2L, "classic")
-  expect_whole_design(fixed_2$detail, 2L, "fixed, 2 stages")
-  expect_whole_design(fixed_3$detail, 3L, "fixed, 3 stages")
-  expect_whole_design(free$detail, 2L, "free")
-  expect_identical(fixed_3$detail$take_2_int, c(4, 3))
-  expect_identical(fixed_3$detail$take_3_int, c(6, 8))
+  expect_whole_design(classic$integer$detail, 2L, "classic")
+  expect_whole_design(fixed_2$integer$detail, 2L, "fixed, 2 stages")
+  expect_whole_design(fixed_3$integer$detail, 3L, "fixed, 3 stages")
+  expect_whole_design(free$integer$detail, 2L, "free")
+  expect_identical(fixed_3$integer$detail$.take_2, c(4, 3))
+  expect_identical(fixed_3$integer$detail$.take_3, c(6, 8))
   expect_identical(
-    names(free$detail)[
-      names(free$detail) %in%
-        c("take_2", "n_1", "n_1_int", "take_2_int")
+    names(free$integer$detail)[
+      names(free$integer$detail) %in% c(".take_2", ".n_1", ".n")
     ],
-    c("take_2", "n_1", "n_1_int", "take_2_int")
+    c(".take_2", ".n_1", ".n")
   )
 })
 
@@ -131,23 +131,23 @@ test_that("a register field design is rebuilt from its PSU table", {
   checked <- character()
   for (mode in names(fits)) {
     fit <- fits[[mode]]
-    d <- fit$detail
-    expect_true(all(d$n_psu_certain > 0), label = mode)
-    expect_equal(d$n_1_int, d$n_psu_certain + d$n_psu_draw, label = mode)
-    expect_equal(d$take_2_int, d$take_2, label = mode)
-    held <- fit$psu$certainty
+    d <- fit$integer$detail
+    expect_true(all(d$.n_psu_certain > 0), label = mode)
+    expect_equal(d$.n_1, d$.n_psu_certain + d$.n_psu_draw, label = mode)
+    expect_equal(d$.take_2, fit$detail$.take_2, label = mode)
+    held <- fit$psu$.certainty
     by_stratum <- factor(fit$psu$stratum, levels = d$stratum)
-    certain_take <- as.numeric(tapply(fit$psu$take_2 * held, by_stratum, sum))
-    expect_equal(certain_take, d$n_certain_int, label = mode)
+    certain_take <- as.numeric(tapply(fit$psu$.take_2 * held, by_stratum, sum))
+    expect_equal(certain_take, d$.n_certain, label = mode)
     expect_equal(
-      certain_take + d$n_psu_draw * d$take_2_int,
-      d$n_int,
+      certain_take + d$.n_psu_draw * d$.take_2,
+      d$.n,
       label = mode
     )
     rest <- !held
     expect_equal(
-      fit$psu$take_2[rest],
-      d$take_2_int[match(fit$psu$stratum[rest], d$stratum)],
+      fit$psu$.take_2[rest],
+      d$.take_2[match(fit$psu$stratum[rest], d$stratum)],
       label = mode
     )
     expect_false("n_take" %in% names(fit$psu))
@@ -156,13 +156,13 @@ test_that("a register field design is rebuilt from its PSU table", {
   expect_setequal(checked, c("fixed", "free", "budget"))
 })
 
-test_that("register grid rows report n_1_int, missing when the row fails", {
+test_that("register grid rows report the PSU count, missing when the row fails", {
   fit <- register_fits()$budget
   grid <- suppressWarnings(predict(fit, data.frame(budget = c(50, 3000))))
   expect_identical(grid$.status, c("infeasible", "optimal"))
-  expect_true(is.na(grid$n_1_int[1]))
-  expect_identical(grid$n_1_int[2], grid$n_psu_certain[2] + grid$n_psu_draw[2])
-  expect_identical(grid$n_1_int[2], sum(fit$detail$n_1_int))
+  expect_true(is.na(grid$.n_1[1]))
+  expect_identical(grid$.n_1[2], grid$.n_psu_certain[2] + grid$.n_psu_draw[2])
+  expect_identical(grid$.n_1[2], sum(fit$integer$detail$.n_1))
   cols <- names(grid)
-  expect_lt(match("n_1_int", cols), match("n_int", cols))
+  expect_lt(match(".n_1", cols), match(".n", cols))
 })

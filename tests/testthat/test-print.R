@@ -15,7 +15,10 @@ test_that("print.svyplan_cluster outputs correctly", {
   )
   out <- capture.output(print(result))
   expect_identical(out[1], "Optimal cluster allocation (2 stages, budget)")
-  expect_match(out[2], "^  field design +[0-9]+ x [0-9]+ \\([0-9]+ units\\)$")
+  expect_match(
+    out[2],
+    "^  integer solution +[0-9]+ x [0-9]+ \\([0-9]+ units\\)$"
+  )
   expect_match(out[3], "^  cv +0\\.[0-9]+$")
 })
 
@@ -60,10 +63,10 @@ test_that("as.integer.svyplan_cluster returns the operational stage vector", {
   )
   expect_identical(
     as.integer(result),
-    setNames(as.integer(result$operational$n), c("stage_1", "stage_2"))
+    setNames(as.integer(result$integer$n), c("stage_1", "stage_2"))
   )
   expect_length(as.integer(result), 2L)
-  expect_lte(result$operational$cost, 100000)
+  expect_lte(result$integer$cost, 100000)
 })
 
 test_that("cluster integer coercion preserves three-stage and fallback names", {
@@ -77,8 +80,8 @@ test_that("cluster integer coercion preserves three-stage and fallback names", {
     names(as.integer(result)),
     c("stage_1", "stage_2", "stage_3")
   )
-  expect_identical(unname(as.integer(result)), as.integer(result$operational$n))
-  result$operational <- NULL
+  expect_identical(unname(as.integer(result)), as.integer(result$integer$n))
+  result$integer <- NULL
   expect_identical(
     as.integer(result),
     setNames(as.integer(ceiling(result$n)), names(result$n))
@@ -113,7 +116,7 @@ test_that("print hides fixed_cost when 0", {
   expect_false(any(grepl("fixed", out)))
 })
 
-test_that("print shows field design and continuous optimum for cluster", {
+test_that("print shows field design and continuous solution for cluster", {
   x <- n_cluster(
     stage_cost = c(500, 50),
     icc = 0.05,
@@ -121,10 +124,10 @@ test_that("print shows field design and continuous optimum for cluster", {
     unit_relvar = 1
   )
   out <- capture.output(print(x))
-  expect_true(any(grepl("^  field design ", out)))
+  expect_true(any(grepl("^  integer solution ", out)))
   expect_false(any(grepl("continuous", out)))
   expect_true(any(grepl(
-    sprintf("\\(%d units\\)$", x$operational$total_n),
+    sprintf("\\(%d units\\)$", x$integer$total_n),
     out
   )))
 })
@@ -230,8 +233,9 @@ test_that("as.data.frame.svyplan_n returns the alloc detail table", {
   )
   res <- n_alloc(frame, n = 50, alloc = "neyman")
   df <- as.data.frame(res)
-  expect_identical(df, res$detail)
-  expect_true(all(c("stratum", "n", "n_int", "weight") %in% names(df)))
+  expect_identical(df$.solution, rep("integer", 2L))
+  expect_identical(df[names(df) != ".solution"], res$integer$detail)
+  expect_true(all(c("stratum", ".n", ".weight") %in% names(df)))
 })
 
 test_that("as.data.frame.svyplan_n returns domains for n_multi", {
@@ -242,18 +246,23 @@ test_that("as.data.frame.svyplan_n returns domains for n_multi", {
     cv = 0.08
   )
   res <- n_multi(targets, domains = "domain")
-  expect_identical(as.data.frame(res), res$domains)
+  tab <- as.data.frame(res, solution = "continuous")
+  expect_identical(tab[names(res$domains)], res$domains)
+  expect_identical(tab$.solution, rep("continuous", nrow(res$domains)))
+  expect_identical(as.data.frame(res)[names(res$domains)], res$integer$domains)
 
   no_dom <- n_multi(data.frame(name = "x", p = 0.3, cv = 0.08))
-  expect_identical(as.data.frame(no_dom), no_dom$detail)
+  tab <- as.data.frame(no_dom, solution = "continuous")
+  expect_identical(tab[names(no_dom$detail)], no_dom$detail)
 })
 
 test_that("as.data.frame.svyplan_n returns one-row summary otherwise", {
   res <- n_prop(p = 0.3, moe = 0.05)
   df <- as.data.frame(res)
   expect_equal(nrow(df), 1L)
+  expect_equal(df$n, as.numeric(as.integer(res)))
+  df <- as.data.frame(res, solution = "continuous")
   expect_equal(df$n, res$n)
-  expect_equal(df$n_int, as.integer(res))
 })
 
 test_that("as.data.frame.svyplan_cluster returns the stage table", {
@@ -263,10 +272,13 @@ test_that("as.data.frame.svyplan_cluster returns the stage table", {
     unit_relvar = 1,
     stage_cost = c(500, 50)
   )
-  df <- as.data.frame(res)
-  expect_equal(df$stage, c("stage_1", "stage_2"))
-  expect_equal(df$n, as.numeric(res$n))
-  expect_identical(df$n_int, unname(as.integer(res)))
+  df <- as.data.frame(res, solution = c("integer", "continuous"))
+  expect_named(df, c(".solution", "stage", "n"))
+  expect_equal(df$stage, rep(c("stage_1", "stage_2"), 2))
+  expect_equal(df$.solution, rep(c("integer", "continuous"), each = 2))
+  expect_equal(df$n[3:4], as.numeric(res$n))
+  expect_equal(df$n[1:2], unname(as.numeric(as.integer(res))))
+  expect_identical(as.data.frame(res), df[1:2, ])
   expect_false(identical(as.integer(ceiling(res$n)), unname(as.integer(res))))
 })
 
@@ -279,7 +291,18 @@ test_that("as.data.frame.svyplan_cluster returns domains when present", {
     icc_1 = 0.05
   )
   res <- n_cluster(targets, domains = "domain", stage_cost = c(500, 50))
-  expect_identical(as.data.frame(res), res$domains)
+  both <- as.data.frame(res, solution = c("integer", "continuous"))
+  expect_named(both, c("domain", ".solution", names(res$domains)[-1L]))
+  expect_equal(
+    both[both$.solution == "continuous", names(res$domains)],
+    res$domains,
+    ignore_attr = TRUE
+  )
+  expect_equal(
+    both[both$.solution == "integer", names(res$domains)],
+    res$integer$domains,
+    ignore_attr = TRUE
+  )
 })
 
 test_that("as.data.frame.svyplan_prec returns a single-indicator summary", {
@@ -323,18 +346,17 @@ test_that("as.data.frame.svyplan_power has a stable two-group schema", {
   equal <- power_prop(p1 = 0.30, p2 = 0.35)
   unequal <- power_prop(p1 = 0.30, p2 = 0.35, ratio = 2)
   expected_names <- c(
+    ".solution",
     "n1",
     "n2",
-    "n1_int",
-    "n2_int",
     "power",
     "effect",
     "type",
     "solved"
   )
 
-  equal_df <- as.data.frame(equal)
-  unequal_df <- as.data.frame(unequal)
+  equal_df <- as.data.frame(equal, solution = "continuous")
+  unequal_df <- as.data.frame(unequal, solution = "continuous")
   expect_identical(names(equal_df), expected_names)
   expect_identical(names(unequal_df), expected_names)
   expect_equal(equal_df$n1, equal_df$n2)
@@ -366,7 +388,9 @@ test_that("a single binding constraint prints on one line with the total", {
   expect_false(any(grepl("optimal", out, fixed = TRUE)))
   expect_false(any(grepl("bounds", out, fixed = TRUE)))
 
-  prec_out <- capture.output(print(prec_alloc_joint(fit)))
+  prec_out <- capture.output(
+    print(prec_alloc_joint(fit, solution = "continuous"))
+  )
   expect_true(any(grepl("^Binding$", prec_out)))
   expect_true(any(grepl(paste0("^  targets +", total, "$"), prec_out)))
 })
@@ -508,7 +532,12 @@ test_that("a two-phase result and a two-occasion change convert to tables", {
   )
   fit <- n_twophase(frame, phase1_cost = 1, budget = 50000)
   expect_s3_class(fit, "list")
-  expect_identical(as.data.frame(fit), fit$detail)
+  tab <- as.data.frame(fit, solution = "continuous")
+  expect_identical(tab[names(tab) != ".solution"], fit$detail)
+  expect_identical(
+    as.data.frame(fit)[names(fit$integer$detail)],
+    fit$integer$detail
+  )
   change <- as.data.frame(n_change(p = c(0.3, 0.35), moe = 0.03, ratio = 2))
   expect_identical(change$occasion, 1:2)
   expect_null(as.data.frame(n_prop(p = 0.3, moe = 0.05))$occasion)
@@ -516,7 +545,8 @@ test_that("a two-phase result and a two-occasion change convert to tables", {
 
 test_that("one-row tables and allocation predictions have rmoe", {
   x <- n_prop(p = 0.3, moe = 0.05)
-  expect_equal(as.data.frame(x)$rmoe, x$rmoe)
+  expect_equal(as.data.frame(x, solution = "continuous")$rmoe, x$rmoe)
+  expect_equal(as.data.frame(x)$rmoe, x$integer$rmoe)
   p <- prec_prop(p = 0.3, n = 300)
   expect_equal(as.data.frame(p)$rmoe, p$rmoe)
   expect_true(is.na(as.data.frame(prec_mean(var = 100, n = 300))$rmoe))
@@ -524,7 +554,7 @@ test_that("one-row tables and allocation predictions have rmoe", {
     data.frame(stratum = c("a", "b"), N = c(1000, 2000), p = c(0.2, 0.4)),
     cv = 0.05
   )
-  expect_equal(predict(a, data.frame(alpha = 0.05))$rmoe, a$rmoe)
+  expect_equal(predict(a, data.frame(alpha = 0.05))$.rmoe, a$integer$rmoe)
 })
 
 test_that("cv() and SE() read every result class", {
@@ -540,10 +570,13 @@ test_that("cv() and SE() read every result class", {
   panel <- n_panel(n_prop(p = 0.3, moe = 0.03), retention = c(0.9, 0.9))
   set.seed(1)
   strata <- strata_bound(rlnorm(500), n_strata = 3, cv = 0.05)
-  for (x in list(twophase, panel, strata)) {
-    expect_equal(survey::cv(x), x$cv, info = class(x)[1L])
+  ## A fit is read at its integer solution, as prec_*() assesses it.
+  for (x in list(twophase, panel)) {
+    expect_equal(survey::cv(x), x$integer$cv, info = class(x)[1L])
   }
-  expect_equal(survey::SE(panel), panel$se)
+  expect_equal(survey::cv(strata), strata$cv)
+  expect_equal(survey::cv(panel), prec_panel(panel)$cv, tolerance = 1e-12)
+  expect_equal(survey::SE(panel), prec_panel(panel)$se, tolerance = 1e-12)
   expect_equal(
     survey::SE(twophase),
     prec_twophase(twophase)$se,

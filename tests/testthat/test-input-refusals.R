@@ -90,12 +90,12 @@ test_that("an argument with a frame column of the same name is an error", {
   expect_error(n_alloc(fc, n = 400, deff = 3), "column 'deff' has a value")
   ## A profile default yields to the column instead.
   expect_equal(
-    n_alloc(fc, n = 400, plan = svyplan(resp_rate = 0.8))$detail$n,
-    n_alloc(fc, n = 400)$detail$n
+    n_alloc(fc, n = 400, plan = svyplan(resp_rate = 0.8))$detail$.n,
+    n_alloc(fc, n = 400)$detail$.n
   )
   expect_equal(
-    (svyplan(deff = 3) |> n_alloc(fc, n = 400))$detail$n,
-    n_alloc(fc, n = 400)$detail$n
+    (svyplan(deff = 3) |> n_alloc(fc, n = 400))$detail$.n,
+    n_alloc(fc, n = 400)$detail$.n
   )
   expect_error(
     prec_alloc(fc, n = c(150, 250), resp_rate = 0.8),
@@ -126,17 +126,21 @@ test_that("predict() varies resp_rate and deff over a frame column", {
     deff = c(2, 1.5)
   )
   fit <- n_alloc(fc, cv = 0.02)
-  g <- predict(fit, data.frame(resp_rate = 0.7, deff = 1.2))
+  g <- predict(
+    fit,
+    data.frame(resp_rate = 0.7, deff = 1.2),
+    solution = "continuous"
+  )
   f0 <- fc[, c("stratum", "N", "sd", "mean")]
   expect_equal(
-    g$n,
+    g$.n,
     n_alloc(f0, cv = 0.02, resp_rate = 0.7, deff = 1.2)$n,
     tolerance = 1e-10
   )
   pr <- prec_alloc(fit)
   gp <- predict(pr, data.frame(resp_rate = 0.7))
   expect_equal(
-    gp$cv,
+    gp$.cv,
     prec_alloc(
       transform(fc, resp_rate = NULL),
       n = pr$params$n,
@@ -225,7 +229,7 @@ test_that("prec_alloc() keeps a census and a fit at the bound", {
   expect_equal(prec_alloc(f, n = c(100, 200))$se, 0)
   near <- prec_alloc(f, n = c(100, 200) * (1 + 1e-12))
   expect_equal(near$se, 0)
-  expect_equal(near$detail$n_int, c(100, 200))
+  expect_equal(near$detail$.weight, c(1, 1))
   expect_equal(
     prec_alloc(f, n = c(100, 200), fpc = "none")$se,
     0.0577350269,
@@ -262,7 +266,7 @@ test_that("more PSUs than N_1 at the takes is an error in prec_alloc()", {
   )
   rise <- prec_alloc(free, n = 980)
   expect_equal(rise$detail$take_2, 19.6)
-  expect_equal(rise$detail$n_1, 50)
+  expect_equal(rise$detail$.n_1, 50)
   room <- data.frame(
     stratum = "A",
     N = 40,
@@ -297,14 +301,14 @@ test_that("a precision grid fails only the rows above the population", {
     g <- predict(pr, data.frame(n = I(list(c(50, 80), c(110, 150))))),
     "predict row 2 failed: 'n' exceeds the population bound for stratum: A"
   )
-  expect_equal(g$se[1], pr$se)
-  expect_true(is.na(g$se[2]))
+  expect_equal(g$.se[1], pr$se)
+  expect_true(is.na(g$.se[2]))
   expect_warning(
     g <- predict(pr, data.frame(n = c(130, 400))),
     "predict row 2 failed: 'n' exceeds the population bound"
   )
-  expect_equal(g$se[1], pr$se)
-  expect_true(is.na(g$se[2]))
+  expect_equal(g$.se[1], pr$se)
+  expect_true(is.na(g$.se[2]))
 })
 
 ## A significance level below 1e-10, where 1 - alpha / 2 loses accuracy in

@@ -21,9 +21,9 @@ prec_multi(indicators, ...)
   plan = NULL
 )
 
-\method{prec_multi}{svyplan_multi}(indicators, ...)
+\method{prec_multi}{svyplan_multi}(indicators, ..., solution = "integer")
 
-\method{prec_multi}{svyplan_n}(indicators, ...)
+\method{prec_multi}{svyplan_n}(indicators, ..., solution = "integer")
 
 \method{prec_multi}{svyplan_cluster}(indicators, ...)
 }
@@ -62,6 +62,10 @@ unit, positive and possibly above 1, for rows whose \code{eligible_per_unit}
 column is absent or \code{NA}. \code{\link[=n_multi]{n_multi()}} describes the column.}
 
 \item{plan}{Optional \code{\link[=svyplan]{svyplan()}} object providing design defaults.}
+
+\item{solution}{For a fit, the solution assessed, \code{"integer"} (default),
+the design in whole units, or \code{"continuous"}, the sizes before the
+whole-unit requirement.}
 }
 \value{
 A \code{svyplan_prec} object whose \verb{$detail} data frame gives the

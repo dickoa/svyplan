@@ -1,15 +1,16 @@
-test_that("continuous and operational precision round-trip exactly", {
+test_that("the precision of both solutions round-trips exactly", {
   z <- .bethel_fixture()
   fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
-  continuous <- prec_alloc_joint(fit)
-  operational <- prec_alloc_joint(fit, n = fit$detail$n_int)
+  continuous <- prec_alloc_joint(fit, solution = "continuous")
+  operational <- prec_alloc_joint(fit, n = fit$integer$detail$.n)
+  expect_equal(prec_alloc_joint(fit)$detail, operational$detail)
 
   expect_s3_class(continuous, "svyplan_prec")
   expect_identical(continuous$method, "bethel")
   expect_equal(continuous$detail$.achieved, fit$constraints$.achieved)
   expect_equal(
     operational$detail$.achieved,
-    fit$operational$constraints$.achieved
+    fit$integer$constraints$.achieved
   )
   expect_equal(as.data.frame(continuous), continuous$detail)
 })
@@ -17,7 +18,7 @@ test_that("continuous and operational precision round-trip exactly", {
 test_that("named adopted allocations are matched by stratum", {
   z <- .bethel_fixture()
   fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
-  n <- setNames(fit$detail$n_int, fit$detail$stratum)
+  n <- setNames(fit$integer$detail$.n, fit$detail$stratum)
   reordered <- n[rev(names(n))]
   x <- prec_alloc_joint(fit, n = n)
   y <- prec_alloc_joint(fit, n = reordered)
@@ -35,13 +36,13 @@ test_that("named adopted allocations are matched by stratum", {
   )
 })
 
-test_that("generalized precision inverts to the same continuous optimum", {
+test_that("generalized precision inverts to the same continuous solution", {
   z <- .bethel_fixture()
   first <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
-  precision <- prec_alloc_joint(first)
+  precision <- prec_alloc_joint(first, solution = "continuous")
   second <- n_alloc_joint(precision)
 
-  expect_equal(second$detail$n, first$detail$n, tolerance = 1e-5)
+  expect_equal(second$detail$.n, first$detail$.n, tolerance = 1e-5)
   expect_equal(
     second$params$achieved$cost,
     first$params$achieved$cost,
@@ -58,7 +59,7 @@ test_that("explicit default-method generalized assessment works", {
   fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
   assessed <- prec_alloc_joint(
     z$frame,
-    n = fit$detail$n,
+    n = fit$detail$.n,
     measures = z$measures,
     targets = z$targets
   )

@@ -90,7 +90,7 @@ test_that("a Korn-Graubard cluster size round-trips and is minimal", {
       for (moe in c(0.05, 0.08, 0.12, 0.18, 0.25)) {
         ind <- kg_indicator(moe, icc, df)
         fit <- suppressWarnings(n_cluster(ind, stage_cost = c(50, 5)))
-        op <- as.numeric(fit$operational$n)
+        op <- as.numeric(fit$integer$n)
         at <- suppressWarnings(kg_design(ind, op[1], op[2]))
         expect_lte(at$detail$.moe, moe * (1 + 1e-9))
         if (op[1] > 1) {
@@ -115,7 +115,7 @@ test_that("each domain's design reads its own net size", {
     region = c("N", "S")
   )
   fit <- n_cluster(ind, stage_cost = c(50, 5), domains = "region")
-  dom <- fit$operational$domains
+  dom <- fit$integer$domains
   for (d in seq_len(nrow(dom))) {
     row <- ind[d, setdiff(names(ind), c("moe", "region"))]
     row$n_1 <- dom$stage_1[d]
@@ -149,7 +149,7 @@ test_that("a beta row in a budget cluster solve reads its target at the design",
   expect_equal(unname(cl$n[1]), 35000 / (1000 + 50 * m_star), tolerance = 1e-6)
   at_field <- svyplan:::.convert_moe_to_cv(
     transform(ind, alpha = 0.05),
-    rep(cl$operational$total_n, 2)
+    rep(cl$integer$total_n, 2)
   )$cv
   expect_equal(cl$detail$.cv_target, at_field)
   expect_true(cl$detail$.binding[1])

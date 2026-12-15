@@ -20,7 +20,7 @@ test_that("a trade-off on the education survey prices the local rate", {
     baseline = "continuous"
   )
   expect_identical(res$continuous_status, c("optimal", "infeasible"))
-  expect_identical(res$field_status[2], "infeasible")
+  expect_identical(res$integer_status[2], "infeasible")
   expect_equal(
     res$estimated_allow_cv[1],
     res$continuous_allow_cv[1],
@@ -29,15 +29,18 @@ test_that("a trade-off on the education survey prices the local rate", {
   comp <- res$components[[1]]
   held <- !is.na(comp$cap_cv)
   expect_true(all(comp$continuous_cv[held] <= comp$cap_cv[held] * (1 + 1e-6)))
-  expect_true(all(comp$field_cv[held] <= comp$cap_cv[held] * (1 + 1e-6)))
-  expect_lte(res$field_cost[1], 241)
-  expect_lte(res$field_allow_lower_bound[1], res$field_allow_cv[1] * (1 + 1e-9))
-  expect_null(res$n_field[[2]])
+  expect_true(all(comp$integer_cv[held] <= comp$cap_cv[held] * (1 + 1e-6)))
+  expect_lte(res$integer_cost[1], 241)
+  expect_lte(
+    res$integer_allow_lower_bound[1],
+    res$integer_allow_cv[1] * (1 + 1e-9)
+  )
+  expect_null(res$n_integer[[2]])
 })
 
-test_that("a trade-off's field design is the best whole design under the caps", {
+test_that("a trade-off's integer solution is the best whole design under the caps", {
   ## Oracle: every whole design of three strata within the budget, with the
-  ## other components at their baseline field CVs and the improved one at
+  ## other components at their baseline integer CVs and the improved one at
   ## its requested CV.
   frame <- data.frame(
     stratum = letters[1:3],
@@ -68,7 +71,7 @@ test_that("a trade-off's field design is the best whole design under the caps", 
     },
     numeric(nrow(states))
   )
-  base <- fit$operational$objective$.cv
+  base <- fit$integer$objective$.cv
   within <- drop(states %*% frame$unit_cost) <= 24
   for (r in seq_len(nrow(res))) {
     ok <- within &
@@ -76,19 +79,19 @@ test_that("a trade-off's field design is the best whole design under the caps", 
       cv[, "z"] <= base[3] * (1 + 1e-9)
     label <- sprintf("cv_mult %g", res$cv_mult[r])
     if (!any(ok)) {
-      expect_identical(res$field_status[r], "infeasible", label = label)
+      expect_identical(res$integer_status[r], "infeasible", label = label)
       next
     }
-    expect_identical(res$field_status[r], "optimal", label = label)
+    expect_identical(res$integer_status[r], "optimal", label = label)
     expect_equal(
-      res$field_allow_cv[r],
+      res$integer_allow_cv[r],
       min(cv[ok, "y"]),
       tolerance = 1e-10,
       label = label
     )
   }
   ## The original design meets every cap at cv_mult = 1.
-  expect_lte(res$field_allow_cv[1], base[2] * (1 + 1e-12))
+  expect_lte(res$integer_allow_cv[1], base[2] * (1 + 1e-12))
 })
 
 test_that("a trade-off keeps a continuous result and protects a census", {
@@ -110,17 +113,17 @@ test_that("a trade-off keeps a continuous result and protects a census", {
   )
   res <- tradeoff_alloc(fit, "Improve", "Allow", 0.88, baseline = "continuous")
   expect_identical(res$continuous_status, "optimal")
-  expect_identical(res$field_status, "infeasible")
+  expect_identical(res$integer_status, "infeasible")
   expect_lte(res$continuous_improve_cv, res$requested_cv * (1 + 1e-6))
-  expect_null(res$n_field[[1]])
+  expect_null(res$n_integer[[1]])
 
   frame$N[3] <- 3
   frame$take_all <- c(FALSE, FALSE, TRUE)
   fit <- n_alloc_joint(frame, measures, objective = objective, budget = 13)
   res <- tradeoff_alloc(fit, "Improve", "Allow", 0.99)
-  expect_identical(res$field_status, "optimal")
-  expect_identical(res$components[[1]]$field_cv[3], 0)
-  expect_equal(unname(res$n_field[[1]][3]), 3)
+  expect_identical(res$integer_status, "optimal")
+  expect_identical(res$components[[1]]$integer_cv[3], 0)
+  expect_equal(unname(res$n_integer[[1]][3]), 3)
 })
 
 test_that("a trade-off keeps the fit's floors and targets", {
@@ -148,8 +151,8 @@ test_that("a trade-off keeps the fit's floors and targets", {
     min_n_domain = floor
   )
   res <- tradeoff_alloc(fit, "z@.overall", "y@.overall", 0.98)
-  expect_identical(res$field_status, "optimal")
-  n <- res$n_field[[1]]
+  expect_identical(res$integer_status, "optimal")
+  n <- res$n_integer[[1]]
   expect_gte(sum(n[3:4]), 150)
   assessed <- prec_alloc_joint(fit, n = unname(n))
   expect_true(all(assessed$detail$.pass))
@@ -188,6 +191,22 @@ test_that("inputs that tradeoff_alloc() cannot compare are an error", {
     tradeoff_alloc(fit, "Age@.overall", "Oil@.overall", 1.1),
     "at most 1"
   )
+  for (bad in list("int", c("integer", "continuous"), NA_character_, 1)) {
+    expect_error(
+      tradeoff_alloc(fit, "Age@.overall", "Oil@.overall", baseline = bad),
+      "'baseline' must be \"integer\" or \"continuous\"",
+      fixed = TRUE
+    )
+  }
+  expect_identical(
+    tradeoff_alloc(
+      fit,
+      "Age@.overall",
+      "Oil@.overall",
+      baseline = c(b = "continuous")
+    ),
+    tradeoff_alloc(fit, "Age@.overall", "Oil@.overall", baseline = "continuous")
+  )
 })
 
 test_that("a trade-off keeps a census that the budget paid for", {
@@ -211,10 +230,10 @@ test_that("a trade-off keeps a census that the budget paid for", {
     component = c("Improve", "Allow", "Protect")
   )
   fit <- n_alloc_joint(frame, measures, objective = objective, budget = 15)
-  expect_identical(as.numeric(fit$detail$n_int[3]), 3)
+  expect_identical(as.numeric(fit$integer$detail$.n[3]), 3)
   res <- tradeoff_alloc(fit, "Improve", "Allow", 0.95)
-  expect_identical(res$field_status, "optimal")
-  expect_identical(res$components[[1]]$field_cv[3], 0)
+  expect_identical(res$integer_status, "optimal")
+  expect_identical(res$components[[1]]$integer_cv[3], 0)
 })
 
 test_that("a trade-off tightens a target that the fit has on the same estimate", {
@@ -238,8 +257,8 @@ test_that("a trade-off tightens a target that the fit has on the same estimate",
     fpc = "none"
   )
   res <- tradeoff_alloc(fit, "x@.overall", "y@.overall", 0.97)
-  expect_identical(res$field_status, "optimal")
-  expect_lte(res$field_improve_cv, res$requested_cv * (1 + 1e-9))
+  expect_identical(res$integer_status, "optimal")
+  expect_lte(res$integer_improve_cv, res$requested_cv * (1 + 1e-9))
 })
 
 test_that("the trade-off estimate counts a binding target on improve", {
@@ -349,7 +368,7 @@ test_that("a target named like a trade-off cap keeps both rows", {
       targets = data.frame(name = "a", moe = 0.8, constraint = id)
     )
     tradeoff_alloc(fit, "a@.overall", "b@.overall", 0.98)[
-      c("continuous_status", "field_status", "field_allow_cv")
+      c("continuous_status", "integer_status", "integer_allow_cv")
     ]
   }
   expect_identical(run(".tradeoff:a@.overall"), run("a"))
@@ -643,7 +662,7 @@ test_that("with a floor kept at its level, a combined target stays in the span",
   )
   expect_true(fit$constraints$.binding)
   expect_false(any(fit$detail$.binding))
-  expect_equal(fit$domain_floors$achieved, 4)
+  expect_equal(fit$domain_floors$.achieved, 4)
   y <- tradeoff_alloc(
     fit,
     "a@.overall",
@@ -692,7 +711,7 @@ test_that("a component that a binding floor keeps constant still gives no estima
   )
   expect_identical(fit$optimization$slopes, "available")
   expect_false(any(fit$detail$.binding))
-  expect_equal(fit$detail$n, c(25, 25, 2, 3), tolerance = 1e-8)
+  expect_equal(fit$detail$.n, c(25, 25, 2, 3), tolerance = 1e-8)
   y <- tradeoff_alloc(
     fit,
     "y@region=out",
@@ -750,7 +769,7 @@ test_that("with a constant component, the estimate between two others remains", 
       objective_rule = rule
     )
     expect_identical(fit$optimization$slopes, "available")
-    expect_equal(fit$detail$n[5:6], c(2, 3), tolerance = 1e-8)
+    expect_equal(fit$detail$.n[5:6], c(2, 3), tolerance = 1e-8)
     ids <- fit$objective$component
     for (pair in list(c(2, 3), c(3, 2), c(1, 2), c(1, 3), c(2, 1), c(3, 1))) {
       y <- tradeoff_alloc(
@@ -816,7 +835,7 @@ test_that("a binding target on a third component keeps the estimate", {
   free <- n_alloc_joint(frame, measures, objective = c("y", "z"), budget = 150)
   w_cv <- sqrt(sum(
     (frame$N * measures$sd[11:15])^2 *
-      (1 / free$detail$n - 1 / frame$N)
+      (1 / free$detail$.n - 1 / frame$N)
   )) /
     sum(frame$N)
   fit <- n_alloc_joint(

@@ -45,6 +45,7 @@ n_cluster.data.frame <- function(
   if (!is.null(.plan)) {
     return(do.call(n_cluster.data.frame, c(.plan, dots)))
   }
+  x <- .check_table_columns(x, "'x'")
   .check_unused_dots(...)
   .refuse_unnumbered_stage_columns(x, "x")
   for (nm in c(
@@ -476,6 +477,16 @@ n_cluster.data.frame <- function(
   stages <- length(stage_cost)
   stage_nms <- .stage_names(stages, names(stage_cost))
   names(stage_cost) <- stage_nms
+  clash <- intersect(as.character(domains), stage_nms)
+  if (length(clash) > 0L) {
+    stop(
+      sprintf(
+        "domain column(s) %s are named like a stage of the design. Rename them, or name the stages in 'stage_cost'",
+        paste(sQuote(clash), collapse = ", ")
+      ),
+      call. = FALSE
+    )
+  }
   resp_vec <- .expand_stage_resp_rate(resp_rate, stages, stage_nms)
 
   if (!is.null(budget)) {
@@ -669,7 +680,12 @@ n_cluster.data.frame <- function(
   if (!is.null(control)) {
     res$params$control <- control
   }
-  .attach_target_provenance(res, provenance, indicators, domain_cols)
+  .attach_target_provenance(
+    .cluster_store_solutions(res),
+    provenance,
+    indicators,
+    domain_cols
+  )
 }
 
 #' Refuse cv targets below their floor, naming the indicator and the remedy
@@ -914,7 +930,7 @@ n_cluster.data.frame <- function(
   cont_ratios <- cont_cv_by_t / cv_t
   cont_binding_idx <- which(cont_ratios >= max(cont_ratios) - 1e-7)[1L]
 
-  # Whole-unit operational design via C branch-and-bound
+  # Integer solution via C branch-and-bound
   box <- .stage_whole_box(rates, pop_collapsed, stage_n)
   lower_int <- box$lower
   upper_int <- box$upper
@@ -1004,6 +1020,12 @@ n_cluster.data.frame <- function(
     .binding = seq_len(nrow(indicators)) == cont_binding_idx,
     stringsAsFactors = FALSE
   )
+  if (!is.null(operational)) {
+    operational$detail <- detail
+    operational$detail$.cv_achieved <- op_cvs
+    operational$detail$.binding <- seq_len(nrow(indicators)) ==
+      which.max(op_cvs / cv_t)
+  }
 
   params <- list(
     stage_cost = stage_cost,
@@ -1562,6 +1584,7 @@ n_cluster.data.frame <- function(
   searches <- vector("list", nd)
   search_labels <- character(nd)
   detail_list <- vector("list", nd)
+  op_detail_list <- vector("list", nd)
   cont_ratio <- numeric(nd)
   op_ratio <- numeric(nd)
   op_cv_rows <- rep(NA_real_, nrow(indicators))
@@ -1600,6 +1623,11 @@ n_cluster.data.frame <- function(
     op_cv_rows[rows] <- fit$operational$cv_by_target
     det <- cbind(indicators[rows, domain_cols, drop = FALSE], det)
     detail_list[[d]] <- det
+    op_det <- det
+    op_det$.cv_achieved <- fit$operational$cv_by_target
+    op_det$.binding <- seq_len(nrow(det)) ==
+      which.max(op_det$.cv_achieved / det$.cv_target)
+    op_detail_list[[d]] <- op_det
   }
 
   dom_df <- do.call(rbind, dom_rows)
@@ -1617,6 +1645,8 @@ n_cluster.data.frame <- function(
   .warn_singleton_strata(search_labels[op_psu %in% 1 & !census], "psu")
   detail_df <- do.call(rbind, detail_list)
   rownames(detail_df) <- NULL
+  op_detail_df <- do.call(rbind, op_detail_list)
+  rownames(op_detail_df) <- NULL
 
   binding_cause <- "precision"
   if (!is.null(min_n_domain)) {
@@ -1649,6 +1679,7 @@ n_cluster.data.frame <- function(
     cv_by_target = op_cv_rows,
     binding = op_dom_df$.binding[which.max(op_ratio)],
     domains = op_dom_df,
+    detail = op_detail_df,
     search = .stage_search_domains(searches, search_labels)
   )
 
@@ -1733,6 +1764,7 @@ prec_cluster.data.frame <- function(
   if (!is.null(.plan)) {
     return(do.call(prec_cluster.data.frame, c(.plan, dots)))
   }
+  x <- .check_table_columns(x, "'x'")
   .check_unused_dots(...)
   .refuse_unnumbered_stage_columns(x, "x")
 

@@ -118,10 +118,11 @@ test_that("a common cost scale changes neither the design nor its spending", {
     at <- lapply(c(1e-12, 1, 1e12), function(k) {
       fit <- suppressWarnings(scale_families[[nm]](k))
       cont <- fit$params$achieved$cost %||% fit$cost
+      whole <- fit$integer
       c(
-        whole = fit$operational$cost / k,
+        whole = whole$cost / k,
         cont = cont / k,
-        objective = fit$operational$cv %||% fit$objective_value
+        objective = whole$cv %||% fit$objective_value
       )
     })
     for (a in at) {
@@ -152,7 +153,7 @@ test_that("a continuous free-take design stays within its budget", {
     mb <- data.frame(stratum = c("A", "B"), name = "y", p = .37, icc_1 = icc)
     fit <- n_alloc_joint(fb, mb, objective = "y", budget = 600)
     expect_lte(fit$params$achieved$cost, 600 * (1 + 1e-6))
-    expect_lte(fit$operational$cost, 600)
+    expect_lte(fit$integer$cost, 600)
     expect_identical(fit$optimization$classification, "feasible")
   }
 })
@@ -188,8 +189,8 @@ test_that("a budget that only the cheapest design fits returns that design", {
   expect_identical(fit$optimization$classification, "feasible")
   expect_true(is.na(fit$optimization$objective_lower_bound))
   expect_equal(fit$params$achieved$cost, 11)
-  expect_equal(fit$operational$cost, 11)
-  expect_equal(c(fit$detail$n_1_int, fit$detail$take_2_int), c(1, 1))
+  expect_equal(fit$integer$cost, 11)
+  expect_equal(c(fit$integer$detail$.n_1, fit$integer$detail$.take_2), c(1, 1))
   expect_error(
     n_alloc_joint(f, m, objective = "y", budget = 10.9),
     "cannot fund the precision targets"
@@ -273,14 +274,14 @@ test_that("a budget just below a design's cost does not buy it", {
         alloc = "optimal",
         fpc = "none"
       ))
-      expect_equal(over$operational$cost / scale, below[[nm]])
+      expect_equal(over$integer$cost / scale, below[[nm]])
       fits <- suppressWarnings(n_alloc(
         fr,
         budget = 6 * scale,
         alloc = "optimal",
         fpc = "none"
       ))
-      expect_equal(fits$operational$cost / scale, 6)
+      expect_equal(fits$integer$cost / scale, 6)
     }
     checked <- c(checked, nm)
   }
@@ -305,7 +306,7 @@ test_that("a budget that funds a design within the target tolerance is accepted"
       fpc = "none"
     )
     expect_lte(fit$params$achieved$cost, 1100 * (1 + 1e-6))
-    expect_equal(fit$operational$cost, 1100)
+    expect_equal(fit$integer$cost, 1100)
     expect_true(all(prec_alloc_joint(fit)$detail$.pass))
     expect_error(
       n_alloc_joint(

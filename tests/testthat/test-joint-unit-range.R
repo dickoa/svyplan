@@ -139,7 +139,7 @@ test_that("an unrelated target's unit cannot give equivalent targets separate pr
     mixed$constraints$.sensitivity,
     ref$constraints$.sensitivity
   )
-  expect_equal(mixed$detail$n, ref$detail$n, tolerance = 1e-6)
+  expect_equal(mixed$detail$.n, ref$detail$.n, tolerance = 1e-6)
 })
 
 test_that("fixed-take worst caps use relative variances at extreme totals", {
@@ -165,8 +165,8 @@ test_that("fixed-take worst caps use relative variances at extreme totals", {
       scaled$optimization$budget_sensitivity,
       ref$optimization$budget_sensitivity
     )
-    expect_equal(scaled$detail$n, ref$detail$n, tolerance = 1e-6)
-    expect_identical(scaled$detail$n_int, ref$detail$n_int)
+    expect_equal(scaled$detail$.n, ref$detail$.n, tolerance = 1e-6)
+    expect_identical(scaled$integer$detail$.n, ref$integer$detail$.n)
   }
 })
 
@@ -226,7 +226,7 @@ test_that("an objective whose mean is negligible against its sd, or the reverse,
     for (k in c(1e70, 1e-70)) {
       inside <- fit(k, rule)
       expect_identical(inside$optimization$slopes, "available")
-      expect_identical(inside$detail$n_int, ref$detail$n_int)
+      expect_identical(inside$integer$detail$.n, ref$integer$detail$.n)
     }
   }
   ft <- function(k, rule) {
@@ -315,7 +315,7 @@ test_that("an objective measured in a unit near 1e-157 gives the unit-1 fit", {
       fits[[2]]$optimization$budget_sensitivity,
       fits[[1]]$optimization$budget_sensitivity
     )
-    expect_identical(fits[[2]]$detail$n_int, fits[[1]]$detail$n_int)
+    expect_identical(fits[[2]]$integer$detail$.n, fits[[1]]$integer$detail$.n)
   }
 })
 
@@ -333,7 +333,7 @@ test_that("free-take designs do not depend on the measure's unit", {
   one <- cheapest(1)
   for (k in c(1e-19, 1e-100, 1e-158)) {
     fit <- cheapest(k)
-    expect_identical(fit$operational$cost, one$operational$cost)
+    expect_identical(fit$integer$cost, one$integer$cost)
     expect_identical(fit$optimization$slopes, "available")
     expect_same_values(
       fit$constraints$.sensitivity,

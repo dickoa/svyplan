@@ -8,11 +8,11 @@ test_that("n_alloc: neyman allocation correctness", {
   expect_equal(res$type, "alloc")
   expect_equal(res$method, "neyman")
   expect_true(!is.null(res$detail))
-  expect_true(abs(sum(res$detail$n) - 600) < 1)
+  expect_true(abs(sum(res$detail$.n) - 600) < 1)
 
   a_h <- frame$N * frame$sd
   expected_frac <- a_h / sum(a_h)
-  actual_frac <- res$detail$n / sum(res$detail$n)
+  actual_frac <- res$detail$.n / sum(res$detail$.n)
   expect_equal(actual_frac, expected_frac, tolerance = 0.02)
 })
 
@@ -23,7 +23,7 @@ test_that("n_alloc: proportional allocation", {
   )
   res <- n_alloc(frame, n = 600, alloc = "proportional")
   expected_frac <- frame$N / sum(frame$N)
-  actual_frac <- res$detail$n / sum(res$detail$n)
+  actual_frac <- res$detail$.n / sum(res$detail$.n)
   expect_equal(actual_frac, expected_frac, tolerance = 0.02)
 })
 
@@ -36,7 +36,7 @@ test_that("n_alloc: optimal allocation with cost", {
   res <- n_alloc(frame, n = 600, alloc = "optimal")
   a_h <- frame$N * frame$sd / sqrt(c(1, 4, 1))
   expected_frac <- a_h / sum(a_h)
-  actual_frac <- res$detail$n / sum(res$detail$n)
+  actual_frac <- res$detail$.n / sum(res$detail$.n)
   expect_equal(actual_frac, expected_frac, tolerance = 0.02)
   expect_true("unit_cost" %in% names(res$detail))
   expect_false("cost" %in% names(res$detail))
@@ -51,7 +51,7 @@ test_that("n_alloc: power allocation", {
   res <- n_alloc(frame, n = 600, alloc = "power", alloc_q = 0.5)
   a_h <- frame$sd / abs(frame$mean) * (frame$N * abs(frame$mean))^0.5
   expected_frac <- a_h / sum(a_h)
-  actual_frac <- res$detail$n / sum(res$detail$n)
+  actual_frac <- res$detail$.n / sum(res$detail$.n)
   expect_equal(actual_frac, expected_frac, tolerance = 0.02)
 })
 
@@ -61,7 +61,7 @@ test_that("n_alloc: ORIC rounding preserves sum", {
     sd = c(5, 10, 15, 8)
   )
   res <- n_alloc(frame, n = 50)
-  n_int <- res$detail$n_int
+  n_int <- res$integer$detail$.n
   expect_equal(sum(n_int), 50L)
   expect_true(all(n_int == floor(n_int)))
 })
@@ -72,7 +72,7 @@ test_that("n_alloc: min_n_stratum floor respected", {
     sd = c(100, 1, 1)
   )
   res <- n_alloc(frame, n = 20, min_n_stratum = 5)
-  expect_true(all(res$detail$n >= 5 - 1e-6))
+  expect_true(all(res$detail$.n >= 5 - 1e-6))
 })
 
 test_that("n_alloc: max_weight column constraint", {
@@ -82,7 +82,7 @@ test_that("n_alloc: max_weight column constraint", {
     max_weight = c(10, 10, 10)
   )
   res <- n_alloc(frame, n = 600)
-  weights <- frame$N / res$detail$n
+  weights <- frame$N / res$detail$.n
   expect_true(all(weights <= 10 + 0.5))
 })
 
@@ -93,7 +93,7 @@ test_that("n_alloc: take_all column", {
     take_all = c(FALSE, FALSE, TRUE)
   )
   res <- n_alloc(frame, n = 400)
-  expect_equal(res$detail$n[3], 50, tolerance = 1e-6)
+  expect_equal(res$detail$.n[3], 50, tolerance = 1e-6)
 })
 
 test_that("n_alloc: tight take-all allocation preserves requested total", {
@@ -105,9 +105,9 @@ test_that("n_alloc: tight take-all allocation preserves requested total", {
   )
   res <- n_alloc(frame, n = 45, alloc = "neyman")
 
-  expect_equal(sum(res$detail$n), 45, tolerance = 1e-8)
-  expect_equal(res$detail$n[frame$take_all], 40, tolerance = 1e-8)
-  expect_equal(sum(res$detail$n_int), 45L)
+  expect_equal(sum(res$detail$.n), 45, tolerance = 1e-8)
+  expect_equal(res$detail$.n[frame$take_all], 40, tolerance = 1e-8)
+  expect_equal(sum(res$integer$detail$.n), 45L)
 })
 
 test_that("n_alloc: cv target without domains", {
@@ -136,7 +136,7 @@ test_that("n_alloc: budget mode", {
   )
   res <- n_alloc(frame, budget = 500)
   expect_s3_class(res, "svyplan_alloc")
-  total_cost <- sum(res$detail$n * frame$unit_cost)
+  total_cost <- sum(res$detail$.n * frame$unit_cost)
   expect_true(abs(total_cost - 500) < 1)
 })
 
@@ -171,7 +171,10 @@ test_that("n_alloc: detail columns", {
   )
   res <- n_alloc(frame, n = 600)
   expect_true(all(
-    c("stratum", "N", "sd", "n", "n_int", "weight") %in% names(res$detail)
+    c("stratum", "N", "sd", ".n", ".weight") %in% names(res$detail)
+  ))
+  expect_true(all(
+    c("stratum", "N", "sd", ".n", ".weight") %in% names(res$integer$detail)
   ))
 })
 
@@ -343,7 +346,7 @@ test_that("n_alloc: all-zero mean warns about Inf CV", {
 test_that("n_alloc: single stratum", {
   frame <- data.frame(N = 1000, sd = 10)
   res <- n_alloc(frame, n = 100)
-  expect_true(abs(res$detail$n - 100) < 1)
+  expect_true(abs(res$detail$.n - 100) < 1)
 })
 
 test_that("n_alloc: all take_all", {
@@ -353,8 +356,8 @@ test_that("n_alloc: all take_all", {
     take_all = c(TRUE, TRUE)
   )
   res <- n_alloc(frame, n = 80)
-  expect_equal(res$detail$n[1], 50, tolerance = 1e-6)
-  expect_equal(res$detail$n[2], 30, tolerance = 1e-6)
+  expect_equal(res$detail$.n[1], 50, tolerance = 1e-6)
+  expect_equal(res$detail$.n[2], 30, tolerance = 1e-6)
 })
 
 test_that("n_alloc: infeasible n (too small)", {
@@ -487,7 +490,7 @@ test_that("n_alloc: predict grid", {
   res <- n_alloc(frame, n = 600)
   grid <- predict(res, data.frame(deff = c(1, 1.5, 2)))
   expect_equal(nrow(grid), 3L)
-  expect_true("n" %in% names(grid))
+  expect_true(".n" %in% names(grid))
 })
 
 test_that("n_alloc: predict with resp_rate", {
@@ -510,7 +513,7 @@ test_that("n_alloc: predict returns cost column", {
   )
   res <- n_alloc(frame, n = 600)
   grid <- predict(res, data.frame(deff = c(1, 1.5)))
-  expect_true("cost" %in% names(grid))
+  expect_true(".cost" %in% names(grid))
 })
 
 test_that("n_alloc: several mode switches in predict are an error", {
@@ -522,7 +525,7 @@ test_that("n_alloc: several mode switches in predict are an error", {
   res <- n_alloc(frame, n = 600)
   expect_error(
     predict(res, data.frame(n = 500, cv = 0.05)),
-    "at most one"
+    "one of the three at a time"
   )
 })
 
@@ -535,7 +538,7 @@ test_that("n_alloc: predict switches from n to cv mode", {
   res <- n_alloc(frame, n = 600)
   grid <- predict(res, data.frame(cv = c(0.05, 0.10)))
   expect_equal(nrow(grid), 2L)
-  expect_true(grid$n[1] > grid$n[2])
+  expect_true(grid$.n[1] > grid$.n[2])
 })
 
 test_that("n_alloc: domains must be character", {
@@ -576,8 +579,8 @@ test_that("cluster mode matches n_cluster closed forms for one stratum", {
     unit_relvar = (0.458 / 0.3)^2,
     stage_cost = c(500, 50)
   )
-  expect_equal(res$detail$take_2, nc$n[["stage_2"]], tolerance = 1e-6)
-  expect_equal(res$detail$n_1, nc$n[["stage_1"]], tolerance = 1e-4)
+  expect_equal(res$detail$.take_2, nc$n[["stage_2"]], tolerance = 1e-6)
+  expect_equal(res$detail$.n_1, nc$n[["stage_1"]], tolerance = 1e-4)
   expect_equal(res$n, nc$total_n, tolerance = 1e-4)
 
   resb <- n_alloc(fr, budget = 100000)
@@ -603,11 +606,12 @@ test_that("cluster mode aggregate CV matches the hand formula", {
   res <- n_alloc(fr, cv = 0.05)
   d <- res$detail
   W <- fr$N / sum(fr$N)
-  S_eff <- fr$sd * sqrt(1 + fr$icc_1 * (d$take_2 - 1))
-  V <- sum(W^2 * S_eff^2 * (1 - d$n_eff / fr$N) / d$n_eff)
+  S_eff <- fr$sd * sqrt(1 + fr$icc_1 * (d$.take_2 - 1))
+  V <- sum(W^2 * S_eff^2 * (1 - d$.n_eff / fr$N) / d$.n_eff)
   expect_equal(sqrt(V) / sum(W * fr$mean), 0.05, tolerance = 1e-8)
   expect_equal(res$cv, 0.05, tolerance = 1e-8)
-  expect_true(all(c("take_2", "n_1", "n_1_int") %in% names(d)))
+  expect_true(all(c(".take_2", ".n_1") %in% names(d)))
+  expect_true(all(c(".take_2", ".n_1") %in% names(res$integer$detail)))
   expect_equal(d$sd, fr$sd)
 })
 
@@ -621,15 +625,15 @@ test_that("cluster mode respects a fixed take_2 column", {
     take_2 = c(20, 10)
   )
   res <- n_alloc(fr, cv = 0.02)
-  expect_equal(res$detail$take_2, c(20, 10))
+  expect_equal(res$detail$.take_2, c(20, 10))
 
   fr$take_2 <- c(20, NA)
   fr$cost_1 <- c(300, 300)
   fr$cost_2 <- c(30, 30)
   res2 <- n_alloc(fr, cv = 0.02)
-  expect_equal(res2$detail$take_2[1], 20)
+  expect_equal(res2$detail$.take_2[1], 20)
   expect_equal(
-    res2$detail$take_2[2],
+    res2$detail$.take_2[2],
     sqrt(300 / 30 * 0.95 / 0.05),
     tolerance = 1e-8
   )
@@ -646,9 +650,9 @@ test_that("cluster mode works with constraints and n mode", {
     take_all = c(FALSE, FALSE, FALSE)
   )
   res <- n_alloc(fr, n = 3000, min_n_stratum = 500)
-  expect_equal(sum(res$detail$n), 3000, tolerance = 1e-6)
-  expect_true(all(res$detail$n >= 500 - 1e-8))
-  expect_equal(res$detail$n_1, res$detail$n / 12)
+  expect_equal(sum(res$detail$.n), 3000, tolerance = 1e-6)
+  expect_true(all(res$detail$.n >= 500 - 1e-8))
+  expect_equal(res$detail$.n_1, res$detail$.n / 12)
 })
 
 test_that("cluster mode round-trips through prec_alloc", {
@@ -662,10 +666,10 @@ test_that("cluster mode round-trips through prec_alloc", {
     cost_2 = c(40, 60)
   )
   res <- n_alloc(fr, cv = 0.05)
-  prec <- prec_alloc(res)
+  prec <- prec_alloc(res, solution = "continuous")
   expect_equal(prec$cv, res$cv, tolerance = 1e-8)
   back <- n_alloc(prec)
-  expect_equal(back$detail$n, res$detail$n, tolerance = 1e-6)
+  expect_equal(back$detail$.n, res$detail$.n, tolerance = 1e-6)
 })
 
 test_that("cluster mode validates its columns", {
@@ -697,7 +701,7 @@ test_that("cluster mode var_ratio_1 requires an exact column name", {
   base <- n_alloc(fr, n = 600)
   fr$var_ratio_psu_backup <- c(2, 9)
   same <- n_alloc(fr, n = 600)
-  expect_equal(same$detail$n, base$detail$n)
+  expect_equal(same$detail$.n, base$detail$.n)
 
   fr$var_ratio_psu_backup <- NULL
   fr$var_ratio_1 <- c(2, 9)
@@ -706,7 +710,7 @@ test_that("cluster mode var_ratio_1 requires an exact column name", {
   S_eff <- fr$sd * sqrt(fr$var_ratio_1 * (1 + fr$icc_1 * (fr$take_2 - 1)))
   d <- with_k$detail
   W <- fr$N / sum(fr$N)
-  V <- sum(W^2 * S_eff^2 * (1 - d$n_eff / fr$N) / d$n_eff)
+  V <- sum(W^2 * S_eff^2 * (1 - d$.n_eff / fr$N) / d$.n_eff)
   expect_equal(with_k$cv, sqrt(V) / sum(W * fr$mean), tolerance = 1e-8)
 })
 
@@ -767,7 +771,7 @@ test_that("cluster mode guards take_2 against the stratum population", {
     expect_warning(res <- n_alloc(fr, n = 200), "clamped to 'N'"),
     "single PSU"
   )
-  expect_equal(res$detail$take_2[1], 300)
+  expect_equal(res$detail$.take_2[1], 300)
 })
 
 test_that("budget-mode integer allocation stays within budget", {
@@ -778,8 +782,8 @@ test_that("budget-mode integer allocation stays within budget", {
     unit_cost = c(1, 10, 100)
   )
   x <- n_alloc(fr, budget = 180, alloc = "optimal")
-  expect_lte(sum(x$detail$n_int * fr$unit_cost), 180)
-  expect_equal(sum(x$detail$n * fr$unit_cost), 180, tolerance = 1e-6)
+  expect_lte(sum(x$integer$detail$.n * fr$unit_cost), 180)
+  expect_equal(sum(x$detail$.n * fr$unit_cost), 180, tolerance = 1e-6)
 })
 
 test_that("cv-mode integer allocation meets the cv target", {
@@ -789,9 +793,9 @@ test_that("cv-mode integer allocation meets the cv target", {
     mean = c(50, 60, 55)
   )
   x <- n_alloc(fr, cv = 0.02)
-  d <- x$detail
+  d <- x$integer$detail
   W <- d$N / sum(d$N)
-  v_int <- sum(W^2 * d$sd^2 * (1 - d$n_int / d$N) / d$n_int)
+  v_int <- sum(W^2 * d$sd^2 * (1 - d$.n / d$N) / d$.n)
   cv_int <- sqrt(v_int) / sum(W * d$mean)
   expect_lte(cv_int, 0.02 + 1e-10)
 })
@@ -828,16 +832,16 @@ test_that("fractional lower bounds are integerized before feasibility", {
     "integer lower bounds"
   )
   x <- n_alloc(fr, budget = 3, min_n_stratum = 1.5)
-  expect_gte(min(x$detail$n_int), 2)
-  expect_lte(sum(x$detail$n_int * fr$unit_cost), 3)
+  expect_gte(min(x$integer$detail$.n), 2)
+  expect_lte(sum(x$integer$detail$.n * fr$unit_cost), 3)
 })
 
 test_that("fixed-total rounding respects integer bounds or errors", {
   fr <- data.frame(N = c(100, 100), sd = c(1, 1), mean = c(1, 1))
   expect_error(n_alloc(fr, n = 3, min_n_stratum = 1.5), "no integer allocation")
   x <- n_alloc(fr, n = 4, min_n_stratum = 1.5)
-  expect_equal(x$detail$n_int, c(2L, 2L))
-  expect_equal(sum(x$detail$n_int), 4L)
+  expect_equal(x$integer$detail$.n, c(2L, 2L))
+  expect_equal(sum(x$integer$detail$.n), 4L)
 })
 
 test_that("operational element metrics match the integer allocation", {
@@ -848,13 +852,13 @@ test_that("operational element metrics match the integer allocation", {
     unit_cost = c(1, 10, 100)
   )
   x <- n_alloc(fr, budget = 180, alloc = "optimal")
-  op <- x$operational
-  d <- x$detail
-  expect_equal(op$n, sum(d$n_int))
-  expect_equal(op$cost, sum(d$n_int * fr$unit_cost))
+  op <- x$integer
+  d <- x$integer$detail
+  expect_equal(op$n, sum(d$.n))
+  expect_equal(op$cost, sum(d$.n * fr$unit_cost))
   expect_lte(op$cost, 180)
   W <- d$N / sum(d$N)
-  cv_chk <- sqrt(sum(W^2 * d$sd^2 * (1 - d$n_int / d$N) / d$n_int)) /
+  cv_chk <- sqrt(sum(W^2 * d$sd^2 * (1 - d$.n / d$N) / d$.n)) /
     sum(W * d$mean)
   expect_equal(op$cv, cv_chk, tolerance = 1e-10)
   expect_identical(as.integer(x), as.integer(op$n))
@@ -871,12 +875,12 @@ test_that("cluster-mode operational design uses whole PSUs within budget", {
   )
   # a budget this small buys one PSU, which warns
   expect_warning(x <- n_alloc(fr, budget = 1200), "single PSU")
-  d <- x$detail
-  op <- x$operational
-  expect_true(all(d$n_1_int == round(d$n_1_int)))
-  expect_true(all(d$take_2_int == round(d$take_2_int)))
-  expect_equal(d$n_int, d$n_1_int * d$take_2_int)
-  expect_equal(op$cost, sum(d$n_1_int * (fr$cost_1 + fr$cost_2 * d$take_2_int)))
+  d <- x$integer$detail
+  op <- x$integer
+  expect_true(all(d$.n_1 == round(d$.n_1)))
+  expect_true(all(d$.take_2 == round(d$.take_2)))
+  expect_equal(d$.n, d$.n_1 * d$.take_2)
+  expect_equal(op$cost, sum(d$.n_1 * (fr$cost_1 + fr$cost_2 * d$.take_2)))
   expect_lte(op$cost, 1200)
   expect_error(n_alloc(fr, budget = 500), "cannot fund one whole PSU")
 })
@@ -892,10 +896,10 @@ test_that("cluster-mode operational cv design meets the target", {
     cost_2 = c(40, 60)
   )
   x <- n_alloc(fr, cv = 0.05)
-  op <- x$operational
+  op <- x$integer
   expect_lte(op$cv, 0.05 + 1e-10)
-  d <- x$detail
-  expect_equal(d$n_int, d$n_1_int * d$take_2_int)
+  d <- x$integer$detail
+  expect_equal(d$.n, d$.n_1 * d$.take_2)
 })
 
 test_that("cluster operational designs enforce lower and take-all bounds", {
@@ -937,16 +941,16 @@ test_that("cluster n-mode comes as close to the total as whole takes allow", {
     cost_2 = 50
   )
   expect_warning(x <- n_alloc(fr, n = 73, min_n_stratum = 8), "single PSU")
-  d <- x$detail
+  d <- x$integer$detail
 
-  gap <- abs(73 - sum(d$n_int))
-  up <- d$n_int + d$take_2_int <= floor(d$.upper + 1e-9)
-  down <- d$n_int - d$take_2_int >= ceiling(d$.lower - 1e-9)
-  expect_true(all(abs(73 - sum(d$n_int) - d$take_2_int[up]) >= gap))
-  expect_true(all(abs(73 - sum(d$n_int) + d$take_2_int[down]) >= gap))
-  expect_equal(d$n_int, d$n_1_int * d$take_2_int)
-  expect_true(all(d$n_int >= ceiling(d$.lower - 1e-9)))
-  expect_true(all(d$n_int <= floor(d$.upper + 1e-9)))
+  gap <- abs(73 - sum(d$.n))
+  up <- d$.n + d$.take_2 <= floor(d$.upper + 1e-9)
+  down <- d$.n - d$.take_2 >= ceiling(d$.lower - 1e-9)
+  expect_true(all(abs(73 - sum(d$.n) - d$.take_2[up]) >= gap))
+  expect_true(all(abs(73 - sum(d$.n) + d$.take_2[down]) >= gap))
+  expect_equal(d$.n, d$.n_1 * d$.take_2)
+  expect_true(all(d$.n >= ceiling(d$.lower - 1e-9)))
+  expect_true(all(d$.n <= floor(d$.upper + 1e-9)))
 })
 
 test_that("cluster n-mode keeps a fixed take fixed and moves the total instead", {
@@ -959,15 +963,15 @@ test_that("cluster n-mode keeps a fixed take fixed and moves the total instead",
     take_2 = c(7, 9, 11)
   )
   x <- n_alloc(fr, n = 73, min_n_stratum = 8)
-  d <- x$detail
+  d <- x$integer$detail
 
   # the take is what was asked for, in every stratum
-  expect_equal(d$take_2_int, c(7L, 9L, 11L))
-  expect_equal(d$n_int, d$n_1_int * d$take_2_int)
-  expect_true(all(d$n_int >= ceiling(d$.lower - 1e-9)))
-  expect_true(all(d$n_int <= floor(d$.upper + 1e-9)))
+  expect_equal(d$.take_2, c(7L, 9L, 11L))
+  expect_equal(d$.n, d$.n_1 * d$.take_2)
+  expect_true(all(d$.n >= ceiling(d$.lower - 1e-9)))
+  expect_true(all(d$.n <= floor(d$.upper + 1e-9)))
   # the total is the price of that, and it stays close
-  expect_lt(abs(sum(d$n_int) - 73L), 0.1 * 73)
+  expect_lt(abs(sum(d$.n) - 73L), 0.1 * 73)
 })
 
 test_that("a fixed take survives a stratum total with no useful divisor", {
@@ -985,9 +989,9 @@ test_that("a fixed take survives a stratum total with no useful divisor", {
   )
   x <- n_alloc(fr, n = 601)
 
-  expect_equal(x$detail$take_2_int, 10L)
-  expect_equal(x$detail$n_1_int, 60L)
-  expect_equal(x$detail$n_int, 600L)
+  expect_equal(x$integer$detail$.take_2, 10L)
+  expect_equal(x$integer$detail$.n_1, 60L)
+  expect_equal(x$integer$detail$.n, 600L)
 })
 
 test_that("randomized operational invariants hold", {
@@ -1003,14 +1007,14 @@ test_that("randomized operational invariants hold", {
     budget <- sum(fr$unit_cost) * runif(1, 3, 30)
     x <- try(n_alloc(fr, budget = budget), silent = TRUE)
     if (!inherits(x, "try-error")) {
-      expect_lte(x$operational$cost, budget + 1e-8)
+      expect_lte(x$integer$cost, budget + 1e-8)
     }
     target <- runif(1, 0.01, 0.08)
     y <- try(n_alloc(fr, cv = target), silent = TRUE)
     if (!inherits(y, "try-error")) {
-      expect_lte(y$operational$cv, target + 1e-10)
-      expect_true(all(y$detail$n_int >= 1))
-      expect_true(all(y$detail$n_int <= fr$N))
+      expect_lte(y$integer$cv, target + 1e-10)
+      expect_true(all(y$integer$detail$.n >= 1))
+      expect_true(all(y$integer$detail$.n <= fr$N))
     }
   }
 })
@@ -1044,11 +1048,11 @@ test_that("randomized clustered operational invariants hold", {
       )
     )
     if (!inherits(x, "try-error")) {
-      d <- x$detail
-      expect_true(all(d$n_int >= ceiling(d$.lower - 1e-9)))
-      expect_true(all(d$n_int <= floor(d$.upper + 1e-9)))
-      expect_equal(d$n_int, d$n_1_int * d$take_2_int)
-      expect_lte(x$operational$cost, budget + 1e-8)
+      d <- x$integer$detail
+      expect_true(all(d$.n >= ceiling(d$.lower - 1e-9)))
+      expect_true(all(d$.n <= floor(d$.upper + 1e-9)))
+      expect_equal(d$.n, d$.n_1 * d$.take_2)
+      expect_lte(x$integer$cost, budget + 1e-8)
     }
   }
 })
@@ -1185,7 +1189,7 @@ test_that("prec_alloc reports the same domain table n_alloc does", {
     dom = c("N", "N", "S", "S")
   )
   fit <- n_alloc(f, cv = 0.05, domains = "dom")
-  assessed <- prec_alloc(f, n = fit$detail$n, domains = "dom")
+  assessed <- prec_alloc(f, n = fit$detail$.n, domains = "dom")
   expect_equal(assessed$domains, fit$domains)
   expect_equal(assessed$cv, fit$cv)
 })
@@ -1228,11 +1232,11 @@ test_that("the four allocation rules include their response and deff factors", {
   prop_to <- function(a) n * a / sum(a)
 
   expect_equal(
-    n_alloc(f, n = n, alloc = "neyman", deff = d, resp_rate = r)$detail$n,
+    n_alloc(f, n = n, alloc = "neyman", deff = d, resp_rate = r)$detail$.n,
     prop_to(f$N * f$sd * adj)
   )
   expect_equal(
-    n_alloc(f, n = n, alloc = "optimal", deff = d, resp_rate = r)$detail$n,
+    n_alloc(f, n = n, alloc = "optimal", deff = d, resp_rate = r)$detail$.n,
     prop_to(f$N * f$sd * adj / sqrt(f$unit_cost))
   )
   expect_equal(
@@ -1243,12 +1247,18 @@ test_that("the four allocation rules include their response and deff factors", {
       alloc_q = 0.5,
       deff = d,
       resp_rate = r
-    )$detail$n,
+    )$detail$.n,
     prop_to(f$sd / abs(f$mean) * (f$N * abs(f$mean))^0.5 * adj)
   )
   # proportional is a count rule: 1 / r, and no deff
   expect_equal(
-    n_alloc(f, n = n, alloc = "proportional", deff = d, resp_rate = r)$detail$n,
+    n_alloc(
+      f,
+      n = n,
+      alloc = "proportional",
+      deff = d,
+      resp_rate = r
+    )$detail$.n,
     prop_to(f$N / r)
   )
 })
@@ -1280,7 +1290,7 @@ test_that("the allocation rules use the eligible count of each stratum", {
       deff = d,
       fpc = "none",
       ...
-    )$detail$n
+    )$detail$.n
   }
 
   expect_equal(fit("neyman"), prop_to(f$N * e * f$sd * sqrt(d / lambda)))
@@ -1300,7 +1310,7 @@ test_that("the allocation rules use the eligible count of each stratum", {
       alloc = "power",
       alloc_q = 1,
       eligibility_rate = c(1, 0.25)
-    )$detail$n,
+    )$detail$.n,
     c(10, 20)
   )
 })
@@ -1308,7 +1318,7 @@ test_that("the allocation rules use the eligible count of each stratum", {
 test_that("proportional allocation self-weights the responding sample", {
   f <- data.frame(N = c(800, 1200, 1500, 300), sd = rep(1, 4))
   r <- c(0.6, 0.9, 0.95, 0.75)
-  n_h <- n_alloc(f, n = 600, alloc = "proportional", resp_rate = r)$detail$n
+  n_h <- n_alloc(f, n = 600, alloc = "proportional", resp_rate = r)$detail$.n
   respondent_weight <- f$N / (n_h * r)
   expect_equal(respondent_weight, rep(respondent_weight[1], 4))
 })
@@ -1328,7 +1338,7 @@ test_that("a constant vector is identical to the scalar it repeats", {
       deff = rep(1.7, 4),
       resp_rate = rep(0.8, 4)
     )
-    expect_identical(vector$detail$n, scalar$detail$n)
+    expect_identical(vector$detail$.n, scalar$detail$.n)
     expect_identical(vector$cv, scalar$cv)
     expect_identical(vector$se, scalar$se)
   }
@@ -1338,8 +1348,8 @@ test_that("frame columns and vector arguments are two routes to one design", {
   f <- data.frame(N = c(800, 1200, 1500, 300), sd = sqrt(c(9, 16, 25, 4)))
   d <- c(1.5, 1.2, 2, 1)
   r <- c(0.9, 0.8, 0.85, 1)
-  from_args <- n_alloc(f, n = 600, deff = d, resp_rate = r)$detail$n
-  from_cols <- n_alloc(transform(f, deff = d, resp_rate = r), n = 600)$detail$n
+  from_args <- n_alloc(f, n = 600, deff = d, resp_rate = r)$detail$.n
+  from_cols <- n_alloc(transform(f, deff = d, resp_rate = r), n = 600)$detail$.n
   expect_identical(from_cols, from_args)
 
   # NA in a column falls back to the scalar argument
@@ -1348,13 +1358,13 @@ test_that("frame columns and vector arguments are two routes to one design", {
       transform(f, deff = c(1.5, 1.2, NA, NA)),
       n = 600,
       deff = 2
-    )$detail$n,
-    n_alloc(f, n = 600, deff = c(1.5, 1.2, 2, 2))$detail$n
+    )$detail$.n,
+    n_alloc(f, n = 600, deff = c(1.5, 1.2, 2, 2))$detail$.n
   )
   # a vector argument overrides the column outright
   expect_identical(
-    n_alloc(transform(f, deff = rep(9, 4)), n = 600, deff = d)$detail$n,
-    n_alloc(f, n = 600, deff = d)$detail$n
+    n_alloc(transform(f, deff = rep(9, 4)), n = 600, deff = d)$detail$.n,
+    n_alloc(f, n = 600, deff = d)$detail$.n
   )
 })
 
@@ -1374,7 +1384,7 @@ test_that("per-stratum values reach the domain and precision tables", {
   d <- c(1.5, 1.2, 2, 1)
   r <- c(0.9, 0.8, 0.85, 1)
   fit <- n_alloc(f, n = 600, domains = "dom", deff = d, resp_rate = r)
-  n_h <- fit$detail$n
+  n_h <- fit$detail$.n
   # each stratum's own se reads its own deff and response rate
   expect_equal(
     fit$detail$.se,
@@ -1406,10 +1416,10 @@ test_that("effective_n nets a per-stratum response rate to one overall rate", {
   )
   r <- c(0.9, 0.8, 0.85, 1)
   fit <- n_alloc(f, n = 600, resp_rate = r)
-  overall <- sum(fit$detail$n * r) / sum(fit$detail$n)
+  overall <- sum(fit$detail$.n * r) / sum(fit$detail$.n)
   expect_equal(
-    as.double(effective_n(fit, continuous = TRUE)),
-    600 * overall / as.double(design_effect(fit, continuous = TRUE))
+    as.double(effective_n(fit, solution = "continuous")),
+    600 * overall / as.double(design_effect(fit, solution = "continuous"))
   )
 })
 
@@ -1428,18 +1438,23 @@ test_that("N_1 bounds the classic cluster allocation and its integerization", {
   )
   res <- n_alloc(fr, n = 2000)
   d <- res$detail
+  di <- res$integer$detail
 
   # Unbounded, stratum A wanted about 82 PSUs from a universe of 60.
-  expect_true(all(d$n_1 <= d$N_1 + 1e-8))
-  expect_true(all(d$n_1_int <= d$N_1))
+  expect_true(all(d$.n_1 <= d$N_1 + 1e-8))
+  expect_true(all(di$.n_1 <= d$N_1))
   expect_equal(d$.upper[1], 60 * 10)
   expect_true(d$.binding[1])
   expect_equal(d$.bound_source[1], "N_1")
-  expect_equal(d$.frac_1, d$n_1 / d$N_1)
+  expect_equal(d$.frac_1, d$.n_1 / d$N_1)
 
-  odd <- n_alloc(fr, n = 1995)$detail
-  expect_true(any(odd$n_1 != odd$n_1_int))
-  expect_equal(odd$.frac_1, odd$n_1 / odd$N_1)
+  odd <- n_alloc(fr, n = 1995)
+  expect_true(any(odd$detail$.n_1 != odd$integer$detail$.n_1))
+  expect_equal(odd$detail$.frac_1, odd$detail$.n_1 / odd$detail$N_1)
+  expect_equal(
+    odd$integer$detail$.frac_1,
+    odd$integer$detail$.n_1 / odd$detail$N_1
+  )
 })
 
 test_that("a missing N_1 does not change the unbounded approximation", {
@@ -1453,7 +1468,7 @@ test_that("a missing N_1 does not change the unbounded approximation", {
     cost_2 = c(10, 10)
   )
   d <- n_alloc(fr, n = 2000)$detail
-  expect_equal(d$n, c(819.6721, 1180.3279), tolerance = 1e-4)
+  expect_equal(d$.n, c(819.6721, 1180.3279), tolerance = 1e-4)
   expect_false(".frac_1" %in% names(d))
   expect_true(all(is.na(d$.bound_source)))
 })
@@ -1550,11 +1565,12 @@ test_that("integerization is bounded by N_1 independently of the element bound",
     cost_2 = 100,
     N_1 = 10
   )
-  d <- n_alloc(fr, n = 95)$detail
-  expect_equal(d$take_2, 9.5, tolerance = 1e-9)
+  fit <- n_alloc(fr, n = 95)
+  d <- fit$detail
+  expect_equal(d$.take_2, 9.5, tolerance = 1e-9)
   expect_equal(d$.upper, 95)
-  expect_lte(d$n_1_int, d$N_1)
-  expect_equal(d$n_1_int, 10L)
+  expect_lte(fit$integer$detail$.n_1, d$N_1)
+  expect_equal(fit$integer$detail$.n_1, 10L)
 })
 
 ## The whole-unit budget design stays inside the budget. Lifting a stratum to
@@ -1573,8 +1589,8 @@ test_that("a budget design whose lower bound rounds up stays in budget", {
   )
   budget <- 10 * 1001 / 3 + 500
   fit <- n_alloc(frame, budget = budget, alloc = "optimal")
-  expect_lte(sum(frame$unit_cost * fit$detail$n_int), budget)
-  expect_true(all(fit$detail$n_int >= ceiling(fit$detail$.lower - 1e-9)))
+  expect_lte(sum(frame$unit_cost * fit$integer$detail$.n), budget)
+  expect_true(all(fit$integer$detail$.n >= ceiling(fit$detail$.lower - 1e-9)))
 })
 
 ## Budget rounding scores the variance the result reports
@@ -1605,8 +1621,8 @@ test_that("budget rounding weighs each stratum by its design effect and response
       },
       0
     )
-    expect_identical(f$detail$n_int, c(3L, 7L))
-    expect_equal(f$operational$se^2, min(se2))
+    expect_identical(f$integer$detail$.n, c(3L, 7L))
+    expect_equal(f$integer$se^2, min(se2))
   }
   # A stratum without variance gives up its unit first, and an empty one
   # with variance is never chosen.
@@ -1641,10 +1657,10 @@ test_that("min_n_stratum takes one floor per stratum, as a vector or column", {
     alloc_q = 0.25,
     min_n_stratum = rep(15, 4)
   )
-  expect_equal(same$detail$n, scalar$detail$n)
+  expect_equal(same$detail$.n, scalar$detail$.n)
 
   plain <- n_alloc(sizes, n = 200, alloc = "power", alloc_q = 0.25)
-  expect_lt(plain$detail$n[1], 40)
+  expect_lt(plain$detail$.n[1], 40)
   vec <- n_alloc(
     sizes,
     n = 200,
@@ -1653,9 +1669,9 @@ test_that("min_n_stratum takes one floor per stratum, as a vector or column", {
     min_n_stratum = c(40, NA, NA, NA)
   )
   w <- sizes$N[-1]^0.25
-  expect_equal(vec$detail$n, c(40, 160 * w / sum(w)))
-  expect_equal(vec$detail$n_int[1], 40)
-  expect_equal(sum(vec$detail$n_int), 200)
+  expect_equal(vec$detail$.n, c(40, 160 * w / sum(w)))
+  expect_equal(vec$integer$detail$.n[1], 40)
+  expect_equal(sum(vec$integer$detail$.n), 200)
 
   col <- n_alloc(
     transform(sizes, min_n_stratum = c(40, NA, NA, NA)),
@@ -1663,7 +1679,7 @@ test_that("min_n_stratum takes one floor per stratum, as a vector or column", {
     alloc = "power",
     alloc_q = 0.25
   )
-  expect_equal(col$detail$n, vec$detail$n)
+  expect_equal(col$detail$.n, vec$detail$.n)
   over <- n_alloc(
     transform(sizes, min_n_stratum = c(40, NA, NA, NA)),
     n = 200,
@@ -1671,7 +1687,7 @@ test_that("min_n_stratum takes one floor per stratum, as a vector or column", {
     alloc_q = 0.25,
     min_n_stratum = 5
   )
-  expect_equal(over$detail$n, plain$detail$n)
+  expect_equal(over$detail$.n, plain$detail$.n)
 
   expect_equal(predict(vec, data.frame(n = 200))$n, 200)
   expect_output(print(vec), "min_n_stratum = per stratum")
@@ -1693,8 +1709,8 @@ test_that("per-stratum floors are validated", {
       n = 100,
       alloc = "proportional",
       min_n_stratum = c(NA, NA)
-    )$detail$n,
-    n_alloc(sizes, n = 100, alloc = "proportional")$detail$n
+    )$detail$.n,
+    n_alloc(sizes, n = 100, alloc = "proportional")$detail$.n
   )
 })
 
@@ -1707,27 +1723,27 @@ test_that("joint allocation honors a floor per stratum", {
   )
   targets <- data.frame(name = "coverage", cv = 0.06)
   base <- n_alloc_joint(frame, measures = measures, targets = targets)
-  lift <- base$detail$n[1] + 50
+  lift <- base$detail$.n[1] + 50
   fl <- n_alloc_joint(
     frame,
     measures = measures,
     targets = targets,
     min_n_stratum = c(lift, NA, NA)
   )
-  expect_gte(fl$detail$n[1], lift - 1e-8)
+  expect_gte(fl$detail$.n[1], lift - 1e-8)
   expect_equal(
-    fl$detail$n,
+    fl$detail$.n,
     n_alloc_joint(
       transform(frame, min_n_stratum = c(lift, NA, NA)),
       measures = measures,
       targets = targets
-    )$detail$n
+    )$detail$.n
   )
   expect_equal(
-    prec_alloc_joint(fl)$detail$.achieved,
+    prec_alloc_joint(fl, solution = "continuous")$detail$.achieved,
     prec_alloc_joint(
       frame,
-      n = fl$detail$n,
+      n = fl$detail$.n,
       measures = measures,
       targets = targets
     )$detail$.achieved
@@ -1810,9 +1826,9 @@ test_that("an all-NA min_n_stratum overrides a frame floor in joint mode", {
     min_n_stratum = c(NA, NA)
   )
   bare <- n_alloc_joint(frame[, 1:2], measures = measures, targets = targets)
-  expect_equal(none$detail$n, bare$detail$n)
+  expect_equal(none$detail$.n, bare$detail$.n)
   floored <- n_alloc_joint(frame, measures = measures, targets = targets)
-  expect_equal(floored$detail$n[1], 500)
+  expect_equal(floored$detail$.n[1], 500)
   pa <- prec_alloc_joint(
     frame,
     n = c(100, 100),
@@ -1832,13 +1848,13 @@ test_that("an all-NA min_n_stratum overrides a frame floor in joint mode", {
 test_that("a one-stratum NA floor means no floor, classic and joint", {
   one <- data.frame(stratum = "A", N = 1000, min_n_stratum = NA_real_)
   classic <- n_alloc(one, n = 100, alloc = "proportional")
-  expect_equal(classic$detail$n, 100)
+  expect_equal(classic$detail$.n, 100)
   expect_output(print(classic), "\n  n +100\n")
   m <- data.frame(stratum = "A", name = "p", p = 0.5)
   t <- data.frame(name = "p", cv = 0.1)
   expect_equal(
-    n_alloc_joint(one, measures = m, targets = t)$detail$n,
-    n_alloc_joint(one[, 1:2], measures = m, targets = t)$detail$n
+    n_alloc_joint(one, measures = m, targets = t)$detail$.n,
+    n_alloc_joint(one[, 1:2], measures = m, targets = t)$detail$.n
   )
   expect_no_error(prec_alloc_joint(one, n = 50, measures = m, targets = t))
   two <- data.frame(stratum = c("A", "B"), N = c(1000, 2000))
@@ -1848,8 +1864,8 @@ test_that("a one-stratum NA floor means no floor, classic and joint", {
       n = 100,
       alloc = "proportional",
       min_n_stratum = NA_real_
-    )$detail$n,
-    n_alloc(two, n = 100, alloc = "proportional")$detail$n
+    )$detail$.n,
+    n_alloc(two, n = 100, alloc = "proportional")$detail$.n
   )
 })
 
@@ -1908,8 +1924,8 @@ test_that("classic and joint read the same variance from p at two stages", {
 test_that("a supplied sd or var keeps priority over p", {
   f <- transform(.p_frame(), sd = c(0.3, 0.4, 0.2))
   expect_equal(
-    n_alloc(f, cv = 0.05)$detail$n,
-    n_alloc(transform(f, p = NULL, mean = p), cv = 0.05)$detail$n
+    n_alloc(f, cv = 0.05)$detail$.n,
+    n_alloc(transform(f, p = NULL, mean = p), cv = 0.05)$detail$.n
   )
 })
 
@@ -1918,13 +1934,13 @@ test_that("every rule and target accepts p alone", {
   explicit <- transform(f, sd = sqrt(p * (1 - p) * N / (N - 1)))
   for (alloc in c("neyman", "optimal", "power")) {
     expect_equal(
-      n_alloc(f, n = 600, alloc = alloc)$detail$n,
-      n_alloc(explicit, n = 600, alloc = alloc)$detail$n
+      n_alloc(f, n = 600, alloc = alloc)$detail$.n,
+      n_alloc(explicit, n = 600, alloc = alloc)$detail$.n
     )
   }
   expect_equal(
-    n_alloc(f, cv = 0.05)$detail$n,
-    n_alloc(explicit, cv = 0.05)$detail$n
+    n_alloc(f, cv = 0.05)$detail$.n,
+    n_alloc(explicit, cv = 0.05)$detail$.n
   )
   prop <- n_alloc(f, n = 600, alloc = "proportional")
   expect_false(is.na(prop$cv))
@@ -1970,7 +1986,8 @@ test_that("an allocation's rmoe divides by the mean of the population in scope",
   for (fit in list(as_column, as_arg)) {
     expect_equal(fit$rmoe, qnorm(0.975) * fit$cv)
     expect_equal(fit$rmoe, fit$moe / (20000 / 1100))
-    expect_equal(prec_alloc(fit)$rmoe, fit$rmoe)
+    expect_equal(prec_alloc(fit, solution = "continuous")$rmoe, fit$rmoe)
+    expect_equal(prec_alloc(fit)$rmoe, fit$integer$rmoe)
   }
   expect_equal(as_column$rmoe, 0.07785942, tolerance = 1e-6)
 })
@@ -1986,8 +2003,12 @@ test_that("n_alloc() supports moe and rmoe targets across element, cluster, and 
   fit_moe <- n_alloc(frame, moe = 1.5, alloc = "optimal")
   expect_s3_class(fit_moe, "svyplan_alloc")
   expect_equal(fit_moe$moe, 1.5, tolerance = 1e-6)
-  expect_lte(fit_moe$operational$moe, 1.5 + 1e-6)
-  expect_equal(prec_alloc(fit_moe)$moe, 1.5, tolerance = 1e-6)
+  expect_lte(fit_moe$integer$moe, 1.5 + 1e-6)
+  expect_equal(
+    prec_alloc(fit_moe, solution = "continuous")$moe,
+    1.5,
+    tolerance = 1e-6
+  )
   expect_equal(
     n_alloc(prec_alloc(fit_moe), moe = 1.5)$n,
     fit_moe$n,
@@ -1996,12 +2017,12 @@ test_that("n_alloc() supports moe and rmoe targets across element, cluster, and 
 
   fit_rmoe <- n_alloc(frame, rmoe = 0.03, alloc = "neyman")
   expect_equal(fit_rmoe$rmoe, 0.03, tolerance = 1e-6)
-  expect_lte(fit_rmoe$operational$rmoe, 0.03 + 1e-6)
+  expect_lte(fit_rmoe$integer$rmoe, 0.03 + 1e-6)
   # rmoe = z * cv, so rmoe = z * 0.02 matches cv = 0.02
   z <- stats::qnorm(0.975)
   expect_equal(
-    n_alloc(frame, rmoe = z * 0.02)$detail$n,
-    n_alloc(frame, cv = 0.02)$detail$n,
+    n_alloc(frame, rmoe = z * 0.02)$detail$.n,
+    n_alloc(frame, cv = 0.02)$detail$.n,
     tolerance = 1e-6
   )
 
@@ -2015,7 +2036,7 @@ test_that("n_alloc() supports moe and rmoe targets across element, cluster, and 
   )
   dom_moe <- n_alloc(fd, domains = "province", moe = 2.0)
   expect_true(all(dom_moe$domains$.moe <= 2.0 + 1e-6))
-  expect_true(all(dom_moe$operational$domains$.moe <= 2.0 + 1e-6))
+  expect_true(all(dom_moe$integer$domains$.moe <= 2.0 + 1e-6))
 
   # Cluster frame with moe target
   fc <- data.frame(
@@ -2029,7 +2050,7 @@ test_that("n_alloc() supports moe and rmoe targets across element, cluster, and 
   )
   cl_moe <- n_alloc(fc, moe = 0.025, alloc = "optimal")
   expect_equal(cl_moe$moe, 0.025, tolerance = 1e-6)
-  expect_lte(cl_moe$operational$moe, 0.025 + 1e-6)
+  expect_lte(cl_moe$integer$moe, 0.025 + 1e-6)
 
   # predict() can vary moe and rmoe
   grid <- predict(fit_moe, data.frame(moe = c(1.0, 1.5, 2.0)))
@@ -2047,8 +2068,8 @@ test_that("classic n_alloc(), n_alloc_joint(), and n_multi() accept strict data.
   fr_tbl <- .strict_df(fr_df)
   expect_no_warning(
     expect_equal(
-      n_alloc(fr_tbl, cv = 0.03)$detail$n,
-      n_alloc(fr_df, cv = 0.03)$detail$n
+      n_alloc(fr_tbl, cv = 0.03)$detail$.n,
+      n_alloc(fr_df, cv = 0.03)$detail$.n
     )
   )
   expect_no_warning(
@@ -2072,8 +2093,12 @@ test_that("classic n_alloc(), n_alloc_joint(), and n_multi() accept strict data.
         .strict_df(fr_df[, c("stratum", "N")]),
         .strict_df(ms_df),
         targets = .strict_df(tg_df)
-      )$detail$n,
-      n_alloc_joint(fr_df[, c("stratum", "N")], ms_df, targets = tg_df)$detail$n
+      )$detail$.n,
+      n_alloc_joint(
+        fr_df[, c("stratum", "N")],
+        ms_df,
+        targets = tg_df
+      )$detail$.n
     )
   )
 
@@ -2116,7 +2141,7 @@ test_that("a margin of error sizes the same design in any unit", {
     r <- suppressWarnings(
       n_alloc(transform(fr, sd = sd * s), moe = 0.1 * s, ...)
     )
-    c(r$n, r$operational$n, r$detail$n_int)
+    c(r$n, r$integer$n, r$integer$detail$.n)
   }
   cases <- list(
     proportional = list(base, alloc = "proportional"),

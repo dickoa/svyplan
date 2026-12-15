@@ -14,6 +14,9 @@
 #'   stratum or, when the frame gives `N_1`, `N_1` times the product of the
 #'   takes of the stratum.
 #' @param ... Arguments passed to methods. An unused argument is an error.
+#' @param solution For a fit, the solution assessed, `"integer"` (default),
+#'   the design in whole units, or `"continuous"`, the sizes before the
+#'   whole-unit requirement. Not with sizes given in `...`.
 #' @param domains Character vector of columns of `frame` that define
 #'   domains, or `NULL` (default).
 #' @param alpha Significance level, default 0.05.
@@ -63,10 +66,9 @@
 #' the precision of the mean of that stratum, without the weight
 #' \eqn{W_h}.
 #'
-#' For a fitted allocation, `prec_alloc()` assesses its continuous sizes and
-#' takes by default. The field design of a cluster frame is assessed with
-#' `n = fit$detail$n_int` and the whole takes as named arguments `take_2`,
-#' ..., `take_S`, from the columns `take_2_int`, ..., `take_S_int`.
+#' For a fitted allocation, `prec_alloc()` assesses its integer solution by
+#' default, the whole sizes at the whole takes of a cluster frame, and its
+#' continuous sizes and takes with `solution = "continuous"`.
 #'
 #' When a bound of the strata is set, by an argument or by a column
 #' `min_n_stratum`, `max_n_stratum`, `max_weight`, `min_weight` or
@@ -74,9 +76,7 @@
 #' it, and `.bound_source` names the bound that a size does not meet. The
 #' precision uses the given sizes and the population sizes in both cases. A
 #' bound that no size can satisfy, such as a floor above the stratum
-#' population, is an error, as in [n_alloc()]. On a frame with `n_step`,
-#' `n_int` follows the steps when they reach the rounded total of the
-#' sizes, and is the rounding of the sizes otherwise.
+#' population, is an error, as in [n_alloc()].
 #'
 #' @family stratified design functions
 #' @seealso [n_alloc()] for the allocation for a target, and
@@ -96,7 +96,7 @@
 #' cluster <- transform(frame, N_1 = N / 20, take_2 = 10, icc_1 = 0.05,
 #'                      cost_1 = 50, cost_2 = 1)
 #' fit <- n_alloc(cluster, n = 600)
-#' prec_alloc(fit, n = fit$detail$n_int, take_2 = fit$detail$take_2_int)
+#' prec_alloc(fit, solution = "continuous")
 #'
 #' @export
 prec_alloc <- function(frame, ...) {
@@ -135,6 +135,7 @@ prec_alloc.default <- function(
   if (!is.null(.plan)) {
     return(do.call(prec_alloc.default, c(.plan, list(...))))
   }
+  frame <- .check_table_columns(frame, "'frame'")
   .check_alloc_joint_args(list(...), "prec_alloc_joint()")
   .check_unused_dots(...)
   .refuse_unnumbered_stage_columns(frame, "frame")
@@ -281,6 +282,9 @@ prec_alloc.default <- function(
 
   carried <- .alloc_carry_labels(detail, frame)
   detail <- carried$detail
+  detail <- detail[setdiff(names(detail), c("n_int", "n_1_int"))]
+  computed <- names(detail) %in% c("weight", "n_eff", "n_1")
+  names(detail)[computed] <- paste0(".", names(detail)[computed])
 
   .new_svyplan_prec(
     se = metrics$se,
@@ -315,13 +319,14 @@ prec_alloc.default <- function(
 
 #' @rdname prec_alloc
 #' @export
-prec_alloc.svyplan_alloc <- function(frame, ...) {
+prec_alloc.svyplan_alloc <- function(frame, ..., solution = "integer") {
   obj <- frame
+  dots_in <- list(...)
+  .refuse_solution(!missing(solution) && "n" %in% names(dots_in))
+  solution <- .match_solution(solution, several = FALSE)
+  whole <- identical(solution, "integer") && !"n" %in% names(dots_in)
   p <- obj$params
-  n_h <- p$n_h
-  if (is.null(n_h) && !is.null(obj$detail) && "n" %in% names(obj$detail)) {
-    n_h <- obj$detail$n
-  }
+  n_h <- if (whole) obj$integer$detail$.n else p$n_h %||% obj$detail$.n
   if (is.null(n_h)) {
     stop(
       "allocation detail does not contain stratum sample sizes",
@@ -333,6 +338,12 @@ prec_alloc.svyplan_alloc <- function(frame, ...) {
   take <- .alloc_take_override(p$frame, list(...), .alloc_is_cluster(p$frame))
   sizing <- take$frame
   searched <- p$searched_takes
+  if (whole && .alloc_is_cluster(p$frame)) {
+    di <- obj$integer$detail
+    cols <- grep("^\\.take_[0-9]+$", names(di), value = TRUE)
+    searched <- as.matrix(di[cols])
+    colnames(searched) <- substring(cols, 2L)
+  }
   if (!is.null(searched)) {
     searched <- searched[,
       setdiff(
@@ -369,11 +380,12 @@ prec_alloc.svyplan_alloc <- function(frame, ...) {
   out$params$control <- p[["control"]]
   if (!is.null(searched) && ncol(searched) > 0L) {
     out$params$frame <- sizing
-    out$params$searched_takes <- searched
+    if (!whole) {
+      out$params$searched_takes <- searched
+    }
   }
-  dots_in <- list(...)
   take_nms <- grep("^take_[0-9]+$", names(dots_in), value = TRUE)
-  .mark_continuous_optimum(out, dots_in, c("n", take_nms))
+  .mark_solution(out, dots_in, solution, c("n", take_nms))
 }
 
 #' @rdname prec_alloc

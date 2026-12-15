@@ -15,7 +15,7 @@ test_that("the whole pair of n_change() round-trips at the overlap bound", {
       expect_lte(1 / ratio, whole[2] / whole[1])
       back <- prec_change(fit, n = as.numeric(whole))
       expect_lte(back$moe, moe * (1 + 1e-9))
-      expect_identical(summary(fit)$n$field, as.numeric(whole))
+      expect_identical(summary(fit)$n$integer, as.numeric(whole))
       expect_identical(
         capture.output(print(fit))[2],
         sprintf("  n            %d then %d", whole[1], whole[2])
@@ -81,7 +81,7 @@ test_that("the whole pair of the power functions round-trips at the bound", {
 test_that("an equal pair and a single size round as before", {
   fit <- n_change(var = 100, moe = 1.5, overlap = 0.5, overlap_cor = 0.5)
   expect_identical(as.integer(fit), as.integer(ceiling(fit$n)))
-  expect_null(fit$n_int)
+  expect_identical(fit$integer$n, ceiling(fit$n))
 })
 
 ## The continuous pair is (2.76, 5.52). The partner's whole size 6 needs
@@ -95,7 +95,7 @@ test_that("a frame-bound pair takes the largest partner the frame holds", {
     ratio = 0.5,
     moe = 0.982
   )
-  expect_identical(as.numeric(fit$n_int), c(3, 5))
+  expect_identical(as.numeric(fit$integer$n), c(3, 5))
   moe <- function(n) {
     prec_change(var = c(1, 0.25), n = n, N = 8, overlap = 0.25)$moe
   }
@@ -227,7 +227,7 @@ test_that("the whole pair near the frame bound matches enumeration", {
       )
       none <- none + 1L
     } else {
-      expect_identical(as.numeric(fit$n_int), oracle, label = label)
+      expect_identical(as.numeric(fit$integer$n), oracle, label = label)
     }
     if (!fits(w, g$N, g$overlap)) {
       bound <- bound + 1L
@@ -246,7 +246,7 @@ test_that("a power target from a whole first-occasion size keeps that size", {
   )$power
   fit <- do.call(power_prop, c(pa, list(power = target, ratio = 0.8)))
   expect_identical(fit$n, c(9, 11.25))
-  expect_identical(as.numeric(fit$n_int), c(9, 12))
+  expect_identical(as.numeric(fit$integer$n), c(9, 12))
   past <- 0L
   seen <- 0L
   for (n1 in 3:15) {
@@ -261,7 +261,7 @@ test_that("a power target from a whole first-occasion size keeps that size", {
           next
         }
         fit <- power_prop(p1 = 0.3, p2 = 0.6, power = p, ratio = r, N = N)
-        past <- past + any(fit$n_int > ceiling(n - 1e-9))
+        past <- past + any(fit$integer$n > ceiling(n - 1e-9))
         seen <- seen + 1L
       }
     }
@@ -283,8 +283,8 @@ test_that("a whole pair stays within a fractional frame on each occasion", {
       },
       logical(1)
     )
-    expect_identical(as.numeric(fit$n_int), c(8, big[meets][1]))
-    expect_no_error(do.call(prec_change, c(a, list(n = fit$n_int))))
+    expect_identical(as.numeric(fit$integer$n), c(8, big[meets][1]))
+    expect_no_error(do.call(prec_change, c(a, list(n = fit$integer$n))))
   }
   N <- c(8.5, 21)
   target <- power_mean(
@@ -295,9 +295,15 @@ test_that("a whole pair stays within a fractional frame on each occasion", {
     power = NULL
   )$power
   fit <- power_mean(var = 1, effect = 0.4, ratio = 0.5, N = N, power = target)
-  expect_identical(as.numeric(fit$n_int), c(8, 19))
+  expect_identical(as.numeric(fit$integer$n), c(8, 19))
   expect_gte(
-    power_mean(var = 1, effect = 0.4, n = fit$n_int, N = N, power = NULL)$power,
+    power_mean(
+      var = 1,
+      effect = 0.4,
+      n = fit$integer$n,
+      N = N,
+      power = NULL
+    )$power,
     target - 1e-9
   )
 })
@@ -308,8 +314,11 @@ test_that("a whole size stays within a large fractional frame", {
   N <- c(2e9 + 0.5, 2e10)
   goal <- prec_change(var = 1, N = N, n = c(2e9 + 0.4, 4e9 + 0.8))$moe
   fit <- n_change(var = 1, N = N, ratio = 0.5, moe = goal)
-  expect_lte(fit$n_int[1L], 2e9)
-  expect_lte(prec_change(var = 1, N = N, n = fit$n_int)$moe, goal * (1 + 1e-9))
+  expect_lte(fit$integer$n[1L], 2e9)
+  expect_lte(
+    prec_change(var = 1, N = N, n = fit$integer$n)$moe,
+    goal * (1 + 1e-9)
+  )
   expect_error(
     .check_gross_n(2e9 + 1, 2e9 + 0.5, whole = TRUE),
     "exceeds the population"
@@ -520,7 +529,7 @@ test_that("a whole pair with no frame cap matches enumeration", {
       if (!is.null(oracle)) break
     }
     label <- paste(g, collapse = " ")
-    expect_identical(as.numeric(fit$n_int), oracle, label = label)
+    expect_identical(as.numeric(fit$integer$n), oracle, label = label)
     kept <- kept + all(oracle == w)
     seen <- c(seen, label)
   }
@@ -537,7 +546,7 @@ test_that("the reported pairs keep the ratio and reach the target", {
     overlap_cor = 0.9,
     ratio = 2
   )
-  expect_identical(as.numeric(fit$n_int), c(802, 401))
+  expect_identical(as.numeric(fit$integer$n), c(802, 401))
   ch <- n_change(
     var = c(1000, 10),
     moe = 2,
@@ -545,7 +554,7 @@ test_that("the reported pairs keep the ratio and reach the target", {
     overlap_cor = 0.9,
     ratio = 0.5
   )
-  expect_identical(as.numeric(ch$n_int), c(922, 1844))
+  expect_identical(as.numeric(ch$integer$n), c(922, 1844))
   did <- power_did(
     treat = c(50, 55.35),
     control = c(50, 50),
@@ -555,9 +564,9 @@ test_that("the reported pairs keep the ratio and reach the target", {
     overlap = 0.5,
     overlap_cor = 0.5
   )
-  expect_identical(as.numeric(did$n_int), c(66, 45))
+  expect_identical(as.numeric(did$integer$n), c(66, 45))
   expect_equal(
-    did$power_int,
+    did$integer$power,
     power_did(
       treat = c(50, 55.35),
       control = c(50, 50),
@@ -643,8 +652,8 @@ test_that("a frame that excludes the rounded pair gives a smaller small size", {
   }
   target <- did(c(133.2, 266.4))$power
   fit <- did(NULL, power = target, ratio = 0.5)
-  expect_identical(fit$n_int, c(133, 268))
-  ranked_first(outcome(did, target), fit$n, fit$n_int, 200)
+  expect_identical(fit$integer$n, c(133, 268))
+  ranked_first(outcome(did, target), fit$n, fit$integer$n, 200)
 
   ## Only the small group's frame is finite, so the partner has no cap.
   did_open <- function(n, power = NULL, ratio = 1) {
@@ -662,8 +671,8 @@ test_that("a frame that excludes the rounded pair gives a smaller small size", {
   }
   target <- did_open(c(133.2, 266.4))$power
   fit <- did_open(NULL, power = target, ratio = 0.5)
-  expect_identical(fit$n_int, c(133, 268))
-  ranked_first(outcome(did_open, target), fit$n, fit$n_int, 2^20)
+  expect_identical(fit$integer$n, c(133, 268))
+  ranked_first(outcome(did_open, target), fit$n, fit$integer$n, 2^20)
 
   mean_pair <- function(n, power = NULL, ratio = 1) {
     power_mean(
@@ -679,8 +688,8 @@ test_that("a frame that excludes the rounded pair gives a smaller small size", {
   }
   target <- mean_pair(c(144.365, 111.05))$power
   fit <- mean_pair(NULL, power = target, ratio = 1.3)
-  expect_identical(fit$n_int, c(145, 111))
-  ranked_first(outcome(mean_pair, target), fit$n, fit$n_int, 184)
+  expect_identical(fit$integer$n, c(145, 111))
+  ranked_first(outcome(mean_pair, target), fit$n, fit$integer$n, 184)
 })
 
 test_that("the downward pair scan stops once the partner is at its cap", {
@@ -858,7 +867,7 @@ test_that("a frame past 2^53 bounds the partner search at 2^53", {
   goal <- did(n, NULL, N = c(2e14, Inf))$power
   open <- did(NULL, goal, n[1] / n[2], N = c(2e14, Inf))
   framed <- did(NULL, goal, n[1] / n[2], N = c(2e14, 2^54))
-  expect_identical(open$n_int[2], 2^51)
-  expect_lte(framed$n_int[2], 2^53)
-  expect_gt(framed$n_int[2], 2^50)
+  expect_identical(open$integer$n[2], 2^51)
+  expect_lte(framed$integer$n[2], 2^53)
+  expect_gt(framed$integer$n[2], 2^50)
 })

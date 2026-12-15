@@ -950,7 +950,7 @@ test_that("'weights' argument is validated", {
     "one variable, or two for the stage-2 and stage-3 weights"
   )
   expect_error(
-    varcomp(s$y, stage_id = list(s$psu), weights = cbind(s$w, s$w)),
+    varcomp(s$y, stage_id = list(s$psu), weights = list(s$w, s$w)),
     "this design has two stages"
   )
 })
@@ -1523,7 +1523,7 @@ test_that("three-stage probs recover the conditional weights", {
   ref <- varcomp(
     s$y,
     stage_id = list(s$psu, s$ssu),
-    weights = cbind(rep(1 / 0.5, nrow(s)), rep(1 / 0.6, nrow(s)))
+    weights = list(rep(1 / 0.5, nrow(s)), rep(1 / 0.6, nrow(s)))
   )
   expect_equal(auto$icc, ref$icc, tolerance = 1e-12)
   expect_equal(auto$stages, 3L)
@@ -1781,7 +1781,7 @@ test_that(
       }))
       s <- pop[idx, ]
       one <- rep((M / m) * (Nij / n), nrow(s))
-      two <- cbind(rep(M / m, nrow(s)), rep(Nij / n, nrow(s)))
+      two <- list(rep(M / m, nrow(s)), rep(Nij / n, nrow(s)))
       c(
         one = varcomp(y ~ psu / ssu, data = s, weights = one)$within_relvar[[
           "within_relvar_1"
@@ -1850,7 +1850,7 @@ test_that(
             v <- varcomp(
               s$y,
               stage_id = list(s$psu, s$ssu),
-              weights = cbind(s$w2, s$w3)
+              weights = list(s$w2, s$w3)
             )
             c(
               v$between_relvar,
@@ -1890,11 +1890,11 @@ test_that("every interface takes the stage-3 weight the same way", {
   ref <- varcomp(
     s$y,
     stage_id = list(s$psu, s$ssu),
-    weights = cbind(s$w2, s$w3)
+    weights = list(s$w2, s$w3)
   )
   fits <- list(
     varcomp(y ~ psu / ssu, data = s, weights = ~ w2 + w3),
-    varcomp(y ~ psu / ssu, data = s, weights = s[c("w2", "w3")]),
+    varcomp(y ~ psu / ssu, data = s, weights = list(s$w2, s$w3)),
     varcomp(
       survey::svydesign(ids = ~ psu + ssu, probs = ~ p1 + p2 + p3, data = s),
       ~y
@@ -1917,7 +1917,11 @@ test_that("every interface takes the stage-3 weight the same way", {
   )
   expect_equal(
     census$icc,
-    varcomp(s$y, stage_id = list(s$psu, s$ssu), weights = cbind(s$w2, 1))$icc,
+    varcomp(
+      s$y,
+      stage_id = list(s$psu, s$ssu),
+      weights = list(s$w2, rep(1, nrow(s)))
+    )$icc,
     tolerance = 1e-12
   )
 })
@@ -2215,18 +2219,17 @@ test_that(
       varcomp(
         wd$y,
         stage_id = list(wd$psu, wd$id),
-        weights = wd[, c("w2", "w3")]
+        weights = list(wd$w2, wd$w3)
       )
     )
     ref_two <- varcomp(wd$y, stage_id = list(wd$psu), weights = wd$w2)
     d <- survey::svydesign(~ psu + id, probs = ~ p1 + p2, data = wd)
-    for (w in list(
-      ~ w2 + w3,
-      as.matrix(wd[, c("w2", "w3")]),
-      wd[, c("w2", "w3")]
-    )) {
+    for (w in list(~ w2 + w3, list(wd$w2, wd$w3))) {
       expect_warning(v <- varcomp(d, ~y, weights = w), "singletons")
       expect_equal(fields(v), fields(ref_three))
+    }
+    for (w in list(as.matrix(wd[, c("w2", "w3")]), wd[, c("w2", "w3")])) {
+      expect_error(varcomp(d, ~y, weights = w), "or a list of two vectors")
     }
     expect_equal(fields(varcomp(d, ~y)), fields(ref_two))
     expect_equal(fields(varcomp(d, ~y, weights = ~w2)), fields(ref_two))
@@ -2249,7 +2252,7 @@ test_that(
     )
     bad <- transform(wd, w3 = c(0, w3[-1]))
     expect_error(
-      varcomp(d, ~y, weights = bad[, c("w2", "w3")]),
+      varcomp(d, ~y, weights = list(bad$w2, bad$w3)),
       "must be positive and finite"
     )
   })
@@ -2592,4 +2595,38 @@ test_that("a sample of four or more stages is an error, unit weights included", 
     varcomp(y ~ a / b / c, data = d, weights = rep(1, nrow(d))),
     "supports up to 3 stages"
   )
+})
+
+test_that("the two stage weights of a list have one value per row each", {
+  set.seed(11)
+  s <- data.frame(
+    psu = rep(1:20, each = 10),
+    ssu = rep(1:100, each = 2),
+    y = rnorm(200),
+    w2 = runif(200, 1, 2),
+    w3 = runif(200, 1, 2)
+  )
+  for (bad in list(
+    list(s$w2, s$w3[-1]),
+    list(s$w2, s$w3[1:100]),
+    list(s$w2, 2),
+    list(cbind(s$w2, s$w2), s$w3)
+  )) {
+    expect_error(
+      varcomp(y ~ psu / ssu, data = s, weights = bad),
+      "the stage-2 and stage-3 weights in 'weights' must be two vectors of the same length",
+      fixed = TRUE
+    )
+  }
+  ## Rung 5: a one-column matrix gives the result of its vector.
+  s$wm <- matrix(s$w2)
+  for (f in list(y ~ psu, y ~ psu / ssu)) {
+    w <- if (length(all.vars(f)) == 2L) ~wm else ~ wm + w3
+    v <- if (length(all.vars(f)) == 2L) ~w2 else ~ w2 + w3
+    expect_equal(
+      suppressWarnings(varcomp(f, data = s, weights = w))$varcomp,
+      suppressWarnings(varcomp(f, data = s, weights = v))$varcomp,
+      tolerance = 0
+    )
+  }
 })

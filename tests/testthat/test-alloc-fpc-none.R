@@ -79,7 +79,7 @@ test_that("classic and joint allocation agree under fpc = none", {
     targets = targets,
     fpc = "none"
   )
-  expect_equal(joint$detail$n, classic$detail$n, tolerance = 1e-5)
+  expect_equal(joint$detail$.n, classic$detail$.n, tolerance = 1e-5)
   expect_gt(classic$n, n_alloc(fr, cv = 0.03)$n)
 
   assessed <- prec_alloc_joint(
@@ -99,7 +99,7 @@ test_that("classic and joint allocation agree under fpc = none", {
 test_that("round trips and predict keep fpc = none", {
   fit <- n_alloc(.none_frame, cv = 0.03, fpc = "none")
   expect_identical(fit$params$fpc, "none")
-  back <- prec_alloc(fit)
+  back <- prec_alloc(fit, solution = "continuous")
   expect_identical(back$params$fpc, "none")
   expect_equal(back$cv, 0.03, tolerance = 1e-8)
   again <- n_alloc(back)
@@ -107,10 +107,10 @@ test_that("round trips and predict keep fpc = none", {
   expect_equal(again$n, fit$n, tolerance = 1e-8)
   expect_identical(n_alloc(back, cv = 0.05)$params$fpc, "none")
 
-  grid <- predict(fit, data.frame(cv = c(0.03, 0.05)))
-  expect_equal(grid$n[1], fit$n, tolerance = 1e-8)
+  grid <- predict(fit, data.frame(cv = c(0.03, 0.05)), solution = "continuous")
+  expect_equal(grid$.n[1], fit$n, tolerance = 1e-8)
   expect_equal(
-    grid$n[2],
+    grid$.n[2],
     n_alloc(.none_frame, cv = 0.05, fpc = "none")$n,
     tolerance = 1e-8
   )
@@ -152,7 +152,7 @@ test_that("a take-all stratum keeps its sampling variance under fpc = none", {
 test_that("summary evaluates the field design without the correction", {
   fit <- n_alloc(.none_frame, cv = 0.03, fpc = "none")
   s <- summary(fit)
-  n_int <- fit$detail$n_int
+  n_int <- fit$integer$detail$.n
   expect_equal(
     s$overall$cv,
     prec_alloc(.none_frame, n = n_int, fpc = "none")$cv,
@@ -202,17 +202,17 @@ test_that("a stratum above the integer range allocates", {
     n_alloc(huge, n = 600, alloc = "proportional"),
     n_alloc(huge, cv = 0.05)
   )) {
-    expect_type(fit$detail$n_int, "integer")
-    expect_false(anyNA(fit$detail$n_int))
+    expect_type(fit$integer$detail$.n, "integer")
+    expect_false(anyNA(fit$integer$detail$.n))
   }
-  expect_equal(sum(n_alloc(huge, n = 600)$detail$n_int), 600L)
+  expect_equal(sum(n_alloc(huge, n = 600)$integer$detail$.n), 600L)
   expect_equal(
     prec_alloc(huge, n = c(300, 300))$cv,
     prec_alloc(huge, n = c(300, 300), fpc = "none")$cv,
     tolerance = 1e-3
   )
   stepped <- transform(huge, n_step = 4)
-  expect_equal(n_alloc(stepped, n = 600)$detail$n_int %% 4, c(0, 0))
+  expect_equal(n_alloc(stepped, n = 600)$integer$detail$.n %% 4, c(0, 0))
 
   measures <- data.frame(stratum = huge$stratum, name = "x", p = huge$p)
   targets <- data.frame(name = "x", domain = ".overall", cv = 0.05)
@@ -221,6 +221,9 @@ test_that("a stratum above the integer range allocates", {
     measures = measures,
     targets = targets
   )
-  expect_false(anyNA(joint$detail$n_int))
-  expect_equal(joint$detail$n_int, n_alloc(huge, cv = 0.05)$detail$n_int)
+  expect_false(anyNA(joint$integer$detail$.n))
+  expect_equal(
+    joint$integer$detail$.n,
+    n_alloc(huge, cv = 0.05)$integer$detail$.n
+  )
 })

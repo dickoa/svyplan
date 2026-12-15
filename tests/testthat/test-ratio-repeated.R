@@ -78,7 +78,7 @@ test_that("a ratio panel round-trips and takes every target form", {
     deff = 2
   )
   fx <- n_panel(cont, retention = c(0.9, 0.9), resp_rate = 0.7, assurance = 0.9)
-  back <- prec_panel(fx)
+  back <- prec_panel(fx, solution = "continuous")
   expect_equal(back$cv, fx$cv, tolerance = 1e-10)
   expect_equal(back$n_issued, fx$n_issued, tolerance = 1e-10)
 
@@ -217,13 +217,13 @@ test_that("a ratio change round-trips with its moments", {
       list(moe = 0.005, overlap = 0.8, overlap_cor = 0.54, ratio = 1.2)
     )
   )
-  back <- prec_change(fit)
+  back <- prec_change(fit, solution = "continuous")
   expect_equal(back$moe, 0.005, tolerance = 1e-10)
   expect_equal(back$params[["r"]], fit$params[["r"]])
   expect_equal(back$params$component_cor, ur$component_cor)
   expect_equal(n_change(back)$n, fit$n, tolerance = 1e-10)
   # An override of a moment reaches the rebuild, so the stored one does too
-  worse <- prec_change(fit, component_cor = 0)
+  worse <- prec_change(fit, component_cor = 0, solution = "continuous")
   expect_gt(worse$se, back$se)
 })
 
@@ -236,7 +236,11 @@ test_that("predict() varies a ratio change's moments", {
       list(moe = 0.005, overlap = 0.8, overlap_cor = 0.54)
     )
   )
-  grid <- predict(fit, data.frame(component_cor = c(0, 0.3)))
+  grid <- predict(
+    fit,
+    data.frame(component_cor = c(0, 0.3)),
+    solution = "continuous"
+  )
   direct <- vapply(
     c(0, 0.3),
     function(cc) {
@@ -252,9 +256,9 @@ test_that("predict() varies a ratio change's moments", {
     },
     numeric(1)
   )
-  expect_equal(grid$n1, direct, tolerance = 1e-10)
+  expect_equal(grid$.n1, direct, tolerance = 1e-10)
   expect_error(predict(fit, data.frame(change = 0.01)), "change")
-  pf <- prec_change(fit)
+  pf <- prec_change(fit, solution = "continuous")
   pgrid <- predict(pf, data.frame(cv_num = c(4, 5)))
   expect_equal(nrow(pgrid), 2L)
 })
@@ -391,11 +395,11 @@ test_that("a pooled ratio round-trips, predicts and prints", {
     n_pooled,
     c(ur, list(cv = 0.03, occasions = 4, overlap = 0.75, cor_decay = 0.8))
   )
-  back <- prec_pooled(fit)
+  back <- prec_pooled(fit, solution = "continuous")
   expect_equal(back$cv, 0.03, tolerance = 1e-10)
   expect_equal(back$params[["r"]], ur$r)
   expect_equal(n_pooled(back, cv = 0.03)$n, fit$n, tolerance = 1e-10)
-  grid <- predict(fit, data.frame(r = c(0.05, 0.08)))
+  grid <- predict(fit, data.frame(r = c(0.05, 0.08)), solution = "continuous")
   direct <- vapply(
     c(0.05, 0.08),
     function(rr) {
@@ -412,7 +416,7 @@ test_that("a pooled ratio round-trips, predicts and prints", {
     },
     numeric(1)
   )
-  expect_equal(grid$n, direct, tolerance = 1e-10)
+  expect_equal(grid$.n, direct, tolerance = 1e-10)
   expect_error(predict(fit, data.frame(mu = 0.05)), "mu")
   pgrid <- predict(back, data.frame(r = c(0.05, 0.08)))
   pdirect <- vapply(
@@ -431,7 +435,7 @@ test_that("a pooled ratio round-trips, predicts and prints", {
     },
     numeric(1)
   )
-  expect_equal(pgrid$se, pdirect, tolerance = 1e-10)
+  expect_equal(pgrid$.se, pdirect, tolerance = 1e-10)
   expect_equal(mean(confint(fit)), ur$r, tolerance = 1e-10)
   out <- capture.output(print(fit))
   expect_match(out[1L], "ratio of totals")

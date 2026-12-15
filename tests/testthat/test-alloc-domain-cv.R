@@ -20,7 +20,7 @@ per_domain <- function(fr, dom, ...) {
   parts <- lapply(split(fr, fr[[dom]]), function(f) n_alloc(f, ...))
   list(
     n = sum(vapply(parts, function(x) x$n, numeric(1))),
-    n_int = sum(vapply(parts, function(x) sum(x$detail$n_int), numeric(1)))
+    n_int = sum(vapply(parts, function(x) sum(x$integer$detail$.n), numeric(1)))
   )
 }
 
@@ -48,7 +48,7 @@ test_that("the domain minimum is the joint mode's minimum", {
     targets = data.frame(name = "y", domain = "region", cv = 0.05)
   )
   expect_equal(fit$n, joint$n, tolerance = 1e-6)
-  expect_equal(sum(fit$detail$n_int), sum(joint$detail$n_int))
+  expect_equal(sum(fit$integer$detail$.n), sum(joint$integer$detail$.n))
 })
 
 test_that("the documented example needs 104 units", {
@@ -66,7 +66,7 @@ test_that("the documented example needs 104 units", {
     alloc = "power",
     alloc_q = 0.3
   )
-  expect_identical(sum(fit$detail$n_int), 104L)
+  expect_identical(sum(fit$integer$detail$.n), 104L)
 })
 
 test_that("a floor raises only the domains the target leaves below it", {
@@ -125,7 +125,8 @@ test_that("a cluster frame takes each domain's minimum", {
   )
   expect_equal(fit$domains$.n, unname(own))
   expect_true(all(
-    as.numeric(tapply(fit$detail$n_int, fr$province, sum)) >= unname(own) - 1e-9
+    as.numeric(tapply(fit$integer$detail$.n, fr$province, sum)) >=
+      unname(own) - 1e-9
   ))
 })
 
@@ -156,7 +157,11 @@ test_that("each domain's whole design is its cheapest", {
         }
       }
     }
-    expect_equal(sum(fr$unit_cost[idx] * fit$detail$n_int[idx]), best, info = r)
+    expect_equal(
+      sum(fr$unit_cost[idx] * fit$integer$detail$.n[idx]),
+      best,
+      info = r
+    )
   }
 })
 
@@ -207,13 +212,13 @@ expect_domains_searched <- function(fr, cv, alloc) {
     idx <- which(fr$region == r)
     own <- suppressWarnings(n_alloc(fr[idx, ], cv = cv, alloc = alloc))
     expect_identical(
-      fit$detail$n_1_int[idx],
-      own$detail$n_1_int,
+      fit$integer$detail$.n_1[idx],
+      own$integer$detail$.n_1,
       info = paste(alloc, r)
     )
     expect_identical(
-      fit$detail$take_2_int[idx],
-      own$detail$take_2_int,
+      fit$integer$detail$.take_2[idx],
+      own$integer$detail$.take_2,
       info = paste(alloc, r)
     )
   }
@@ -235,7 +240,7 @@ test_that("a free take rises past N_1 * take_2 in a domain search", {
   fr$N_1 <- c(12, 15, 8, 10, 5, 6)
   fit <- expect_domains_searched(fr, 0.05, "optimal")
   # The PSU universe binds, so the take rises above the rule's take.
-  expect_true(any(fit$detail$n_1_int == fr$N_1))
+  expect_true(any(fit$integer$detail$.n_1 == fr$N_1))
 })
 
 test_that("a domain mixing fixed and free takes is searched as one", {
@@ -253,18 +258,24 @@ test_that("a floor still holds the cluster domains it binds", {
     cv = 0.08,
     min_n_domain = 700
   ))
-  totals <- as.numeric(tapply(held$detail$n_int, fr$region, sum))
+  totals <- as.numeric(tapply(held$integer$detail$.n, fr$region, sum))
   expect_true(all(totals >= 700))
   low <- free$domains$.n < 700
   expect_identical(held$domains$.floor_binding, low)
   # A domain the floor leaves alone keeps its searched design.
   keep <- which(fr$region %in% unique(fr$region)[!low])
-  expect_identical(held$detail$n_1_int[keep], free$detail$n_1_int[keep])
+  expect_identical(
+    held$integer$detail$.n_1[keep],
+    free$integer$detail$.n_1[keep]
+  )
   # A held domain keeps the rule's shares at the floor, each stratum within
   # one PSU of its continuous size.
   floored <- which(fr$region %in% unique(fr$region)[low])
-  d <- held$detail[floored, ]
-  expect_true(all(abs(d$n_1_int * d$take_2_int - d$n) <= d$take_2_int + 1e-9))
+  d <- held$integer$detail[floored, ]
+  expect_gt(length(floored), 0L)
+  expect_true(all(
+    abs(d$.n_1 * d$.take_2 - held$detail$.n[floored]) <= d$.take_2 + 1e-9
+  ))
 })
 
 ## C3. Domains tied at the worst cv
@@ -318,13 +329,13 @@ test_that("a domain that passes takes no PSU from a tie elsewhere", {
     own <- vapply(
       seq_len(nrow(fr)),
       function(h) {
-        fit_at(fr[h, ])$detail$n_1_int
+        fit_at(fr[h, ])$integer$detail$.n_1
       },
       numeric(1)
     )
     for (ord in list(1:3, c(2, 1, 3), c(3, 2, 1))) {
       fit <- fit_at(fr[ord, ])
-      got <- setNames(fit$detail$n_1_int, fr$stratum[ord])[fr$stratum]
+      got <- setNames(fit$integer$detail$.n_1, fr$stratum[ord])[fr$stratum]
       expect_equal(unname(got), own, info = paste(k, collapse = " "))
       expect_true(all(fit$domains$.cv <= goal + 1e-8))
       seen <- c(seen, paste(c(k, ord), collapse = "/"))

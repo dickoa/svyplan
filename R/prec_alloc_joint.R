@@ -13,6 +13,9 @@
 #' @param measures Long data frame of per-stratum indicator statistics, as in
 #'   [n_alloc_joint()].
 #' @param ... Arguments passed to methods. An unused argument is an error.
+#' @param solution For a fit, the solution assessed, `"integer"` (default),
+#'   the design in whole units, or `"continuous"`, the sizes before the
+#'   whole-unit requirement. Not with sizes given in `...`.
 #' @param targets Optional precision targets data frame, as in
 #'   [n_alloc_joint()].
 #' @param objective Optional objective specification, as in [n_alloc_joint()].
@@ -64,12 +67,12 @@
 #'   they are within the population. `$bounds` reports each bound, and the
 #'   bounds do not enter the variance.
 #' * For an element or cluster fit, `prec_alloc_joint(fit)` assesses the
-#'   continuous design, and `n = fit$detail$n_int` assesses its whole
-#'   counts. A free-take fit uses its stored whole takes with explicit `n`.
-#' * For a register fit, `prec_alloc_joint(fit)` assesses the stored whole
-#'   field design, including its certainty split, remainder draw, and
-#'   per-PSU takes, and so does `n = fit$detail$n_int`, as on the other
-#'   fits. Any other `n`, or a supplied `frame`, `psu`, `certainty_cutoff`,
+#'   integer solution, and `solution = "continuous"` the continuous one. A
+#'   free-take fit uses its stored whole takes with explicit `n`.
+#' * For a register fit, `prec_alloc_joint(fit)` assesses the stored integer
+#'   solution, including its certainty split, remainder draw, and per-PSU
+#'   takes, and so does `n = fit$integer$detail$.n`. Any other `n`, or a
+#'   supplied `frame`, `psu`, `certainty_cutoff`,
 #'   or `n_psu_per_zone`, computes the assessment again. A data frame with
 #'   `psu` requires the totals `n` and a fixed `take_2` in the frame.
 #'
@@ -79,7 +82,7 @@
 #'
 #' @family stratified design functions
 #' @seealso [n_alloc_joint()] to optimize an assessment again,
-#'   [design_df()] for the degrees of freedom of the field design, and
+#'   [design_df()] for the degrees of freedom of the assessed design, and
 #'   [prec_alloc()] for the allocation of one indicator.
 #'
 #' @examples
@@ -104,16 +107,16 @@
 #' )
 #' fit <- n_alloc_joint(frame, measures, targets = targets)
 #' prec_alloc_joint(fit)
-#' prec_alloc_joint(fit, n = fit$detail$n_int)
+#' prec_alloc_joint(fit, solution = "continuous")
 #'
-#' # Assess the fixed-take field design at two response rates
+#' # Assess the integer solution of a fixed-take design at two response rates
 #' cluster <- data.frame(
 #'   stratum = "A", N = 100000, N_1 = 100, take_2 = 10, cost_1 = 50, cost_2 = 1
 #' )
 #' measure <- data.frame(stratum = "A", name = "coverage", p = 0.5, icc_1 = 0.05)
 #' goal <- data.frame(name = "coverage", cv = 0.08)
 #' cluster_fit <- n_alloc_joint(cluster, measure, targets = goal)
-#' assessment <- prec_alloc_joint(cluster_fit, n = cluster_fit$detail$n_int)
+#' assessment <- prec_alloc_joint(cluster_fit)
 #' predict(assessment, data.frame(resp_rate = c(1, 0.8)))
 #'
 #' @export
@@ -161,6 +164,12 @@ prec_alloc_joint.default <- function(
   if (!is.null(.plan)) {
     return(do.call(prec_alloc_joint.default, c(.plan, list(...))))
   }
+  frame <- .check_table_columns(frame, "'frame'")
+  measures <- .check_table_columns(measures, "'measures'")
+  targets <- .check_table_columns(targets, "'targets'")
+  objective <- .check_table_columns(objective, "'objective'")
+  min_n_domain <- .check_table_columns(min_n_domain, "'min_n_domain'")
+  psu <- .check_table_columns(psu, "'psu'")
   .check_alloc_classic_args(list(...), "prec_alloc()")
   .check_unused_dots(...)
   .refuse_unnumbered_stage_columns(frame, "frame")
@@ -265,10 +274,21 @@ prec_alloc_joint.default <- function(
 
 #' @rdname prec_alloc_joint
 #' @export
-prec_alloc_joint.svyplan_alloc_joint <- function(frame, ...) {
+prec_alloc_joint.svyplan_alloc_joint <- function(
+  frame,
+  ...,
+  solution = "integer"
+) {
   obj <- frame
   p <- obj$params
   dots <- list(...)
+  dot_names <- names(dots)
+  n_explicit <- length(dots) > 0L &&
+    (is.null(dot_names) || any(!nzchar(dot_names)) || "n" %in% dot_names)
+  .refuse_solution(!missing(solution) && n_explicit)
+  solution <- .match_solution(solution, several = FALSE)
+  whole <- identical(solution, "integer")
+  sol <- .solution_view(obj, solution)$detail
   if (!is.null(p$psu) && any(grepl("^take_[0-9]+$", names(dots)))) {
     stop(
       "stage take overrides cannot override a PSU register, whose takes come from the register itself",
@@ -293,39 +313,44 @@ prec_alloc_joint.svyplan_alloc_joint <- function(frame, ...) {
   p$frame <- take$frame
   dots <- take$dots
   dot_names <- names(dots)
-  n_explicit <- length(dots) > 0L &&
-    (is.null(dot_names) || any(!nzchar(dot_names)) || "n" %in% dot_names)
   if (!is.null(p$psu)) {
     design <- c("n", "frame", "psu", "certainty_cutoff", "n_psu_per_zone")
     stored_n <- "n" %in%
       dot_names &&
       identical(
         as.numeric(.align_stratum_vector(dots$n, obj$detail$stratum, "n")),
-        unname(as.numeric(obj$detail$n_int))
+        unname(as.numeric(obj$integer$detail$.n))
       )
     if (
-      (!n_explicit || stored_n) &&
+      ((!n_explicit && whole) || stored_n) &&
         !any(setdiff(dot_names, "n") %in% design)
     ) {
       rest <- dots[setdiff(dot_names, "n")]
       .roundtrip_args(list(), rest, .prec_alloc_psu)
       out <- .prec_alloc_psu_design(obj, rest)
-      out$params$stored_field <- TRUE
+      out$params$solution <- "integer"
+      out$params$inputs_changed <- if (length(rest) > 0L) TRUE
       return(out)
     }
     if (isTRUE(p$free_take) && !("frame" %in% dot_names)) {
-      p$frame$take_2 <- obj$detail$take_2_int
+      p$frame$take_2 <- obj$integer$detail$.take_2
       p$frame <- p$frame[,
         setdiff(names(p$frame), c("take_2_min", "take_2_max", "take_2_step")),
         drop = FALSE
       ]
     }
-    held <- p$psu
-    held$certainty <- obj$psu$certainty
+    held <- if (!"psu" %in% dot_names) {
+      list(
+        certain = obj$psu$.certainty,
+        source = obj$psu$.certainty_source,
+        exact = !n_explicit && !any(setdiff(dot_names, "n") %in% design)
+      )
+    }
     args <- list(
       frame = p$frame,
-      psu = held,
-      n = obj$detail$n,
+      psu = p$psu,
+      .held = held,
+      n = sol$.n,
       measures = p$measures,
       targets = p$targets,
       objective = p$objective,
@@ -349,7 +374,7 @@ prec_alloc_joint.svyplan_alloc_joint <- function(frame, ...) {
       out$params$psu <- p$psu
     }
     out$params$control <- p[["control"]]
-    out$params$continuous_optimum <- if (!n_explicit) TRUE
+    out$params$solution <- if (!n_explicit) solution
     out$params$inputs_changed <- if (!n_explicit && length(dots) > 0L) TRUE
     return(out)
   }
@@ -357,8 +382,8 @@ prec_alloc_joint.svyplan_alloc_joint <- function(frame, ...) {
     if (!n_explicit) {
       args_ft <- list(
         frame = p$frame,
-        n = obj$detail$n,
-        take_2 = obj$detail$take_2,
+        n = sol$.n,
+        take_2 = sol$.take_2,
         measures = p$measures,
         targets = p$targets,
         objective = p$objective,
@@ -381,11 +406,11 @@ prec_alloc_joint.svyplan_alloc_joint <- function(frame, ...) {
         .roundtrip_args(args_ft, dots, .prec_alloc_freetake)
       )
       out$params$control <- p[["control"]]
-      out$params$continuous_optimum <- TRUE
+      out$params$solution <- solution
       out$params$inputs_changed <- if (length(dots) > 0L) TRUE
       return(out)
     }
-    p$frame$take_2 <- obj$detail$take_2_int
+    p$frame$take_2 <- obj$integer$detail$.take_2
     p$frame <- p$frame[,
       setdiff(names(p$frame), c("take_2_min", "take_2_max", "take_2_step")),
       drop = FALSE
@@ -393,7 +418,7 @@ prec_alloc_joint.svyplan_alloc_joint <- function(frame, ...) {
   }
   args <- list(
     frame = p$frame,
-    n = obj$detail$n,
+    n = sol$.n,
     measures = p$measures,
     targets = p$targets,
     objective = p$objective,
@@ -418,7 +443,7 @@ prec_alloc_joint.svyplan_alloc_joint <- function(frame, ...) {
     .roundtrip_args(args, dots, .prec_alloc_bethel)
   )
   out$params$control <- p[["control"]]
-  out$params$continuous_optimum <- if (!n_explicit && !take_overridden) TRUE
+  out$params$solution <- if (!n_explicit && !take_overridden) solution
   out$params$inputs_changed <- if (
     !n_explicit && !take_overridden && length(dots) > 0L
   ) {

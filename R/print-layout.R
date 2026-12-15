@@ -254,7 +254,7 @@
 #' @noRd
 .stage_rows <- function(a) {
   cols <- grep(
-    "^(N_[0-9]+|n_1(_continuous|_field|_supplied)?|take_[0-9]+(_continuous|_field)?)$",
+    "^(N_[0-9]+|n_1(_continuous|_integer|_supplied)?|take_[0-9]+(_continuous|_integer)?)$",
     names(a),
     value = TRUE
   )
@@ -264,7 +264,7 @@
   out <- data.frame(stratum = a$stratum, stringsAsFactors = FALSE)
   for (nm in cols) {
     label <- sub(
-      "_(field|supplied)$",
+      "_(integer|supplied)$",
       "",
       sub("_continuous$", " continuous", nm)
     )

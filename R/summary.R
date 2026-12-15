@@ -4,8 +4,8 @@
 #'
 #' `print()` gives the result of [n_prop()], [n_mean()], [n_ratio()],
 #' [n_multi()], [n_cluster()], [n_change()] and [n_pooled()]. `summary()`
-#' gives the quantities derived from it at the fielded design, the whole
-#' sample size or the whole stage sizes in `$operational`, with the
+#' gives the quantities derived from it at the integer solution, the whole
+#' sample size or the whole stage sizes in `$integer`, with the
 #' continuous solution they round.
 #'
 #' @param object A result of [n_prop()], [n_mean()], [n_ratio()],
@@ -23,7 +23,7 @@
 #'   multi-indicator size has `kind = "multi"` and the fields `sizes`,
 #'   `binding`, `binding_cause`, `n_domain_max`, `domains`, `domain_values`,
 #'   `indicators` and `assumptions`. A single-indicator cluster size has `kind = "single"` and
-#'   the fields `stages`, `question`, `design`, `field`, `eligible`, `cost`
+#'   the fields `stages`, `question`, `design`, `integer`, `eligible`, `cost`
 #'   and `assumptions`. A multi-indicator cluster size has `kind = "multi"`
 #'   and the fields `stages`, `question`, `design`, `domains`,
 #'   `domain_values`, `total`, `worst`, `binding`, `binding_cause`,
@@ -37,19 +37,19 @@
 #' Results of [n_alloc()] have their own summary, described in
 #' [summary.svyplan_alloc].
 #'
-#' ## Field size
+#' ## Integer solution
 #'
 #' A one-stage size is fielded as `ceiling(n)`. Separate domain quotas are
 #' fielded one by one, so their total is the sum of the whole quotas. Under
 #' natural incidence the whole total is fielded and each domain is expected
 #' at that total times its share, which need not be whole. A cluster design
-#' is fielded as `$operational`, and a cluster design with domains as each
-#' row of `$operational$domains`.
+#' is fielded as `$integer`, and a cluster design with domains as each
+#' row of `$integer$domains`.
 #'
-#' ## Precision at the field size
+#' ## Precision at the integer solution
 #'
 #' The precision is that of the matching `prec_*()` function evaluated at
-#' the field size, so it can be slightly better than the target the
+#' the integer solution, so it can be slightly better than the target the
 #' continuous size meets exactly. The target and achieved precision of each
 #' indicator are reported on the scale of the target (`moe`, `rmoe` or
 #' `cv`). A row with only a respondent floor has no precision and is
@@ -58,7 +58,7 @@
 #'
 #' ## Derived sizes
 #'
-#' Expected respondents are the field size times the response and
+#' Expected respondents are the whole size times the response and
 #' eligibility rates, and eligible respondents multiply that by
 #' `eligible_per_unit`. The effective size divides the units analyzed by the
 #' design effect. For a cluster design the design effect and the effective
@@ -73,9 +73,9 @@
 #' the size, and `binding_cause` gives the requirement that set it: `"precision"`,
 #' `"min_cases"`, `"min_respondents"` or `"min_n_domain"`. For a
 #' multi-indicator cluster design it is the row with the largest ratio of
-#' achieved to target cv at the field design, which need not be the row with
+#' achieved to target cv at the integer solution, which need not be the row with
 #' the worst cv. With domains it is that row in the domain with the worst cv
-#' at the field design.
+#' at the integer solution.
 #'
 #' ## Domains
 #'
@@ -194,29 +194,17 @@ summary.svyplan_cluster <- function(object, ...) {
   )
 }
 
-#' Precision of a single-indicator size at the size it fields
-#' @keywords internal
-#' @noRd
-.field_prec_scalar <- function(x, n) {
-  switch(
-    x$type,
-    proportion = prec_prop(x, n = n),
-    mean = prec_mean(x, n = n),
-    ratio = prec_ratio(x, n = n)
-  )
-}
-
 #' Structured summary of a proportion, mean or ratio size
 #' @keywords internal
 #' @noRd
 .summary_scalar_n <- function(object) {
   p <- object$params
-  field <- .whole_count(object$n)
-  fp <- .muffle_refit_warnings(.field_prec_scalar(object, field))
+  field <- object$integer$n
+  fp <- object$integer
   resp <- (p[["resp_rate"]] %||% 1) * (p[["eligibility_rate"]] %||% 1)
   epu <- p[["eligible_per_unit"]]
 
-  sizes <- c(continuous = object$n, field = field)
+  sizes <- c(continuous = object$n, integer = field)
   if (resp < 1) {
     sizes[["respondents"]] <- field * resp
   }
@@ -229,7 +217,7 @@ summary.svyplan_cluster <- function(object, ...) {
   interval <- NULL
   level <- 1 - p[["alpha"]]
   if (identical(object$type, "proportion") && method != "wald") {
-    interval <- as.numeric(stats::confint(fp, level = level))
+    interval <- as.numeric(stats::confint(prec_prop(object), level = level))
   }
 
   assumptions <- list(
@@ -303,8 +291,8 @@ summary.svyplan_cluster <- function(object, ...) {
 #' @noRd
 .summary_change_n <- function(object) {
   p <- object$params
-  field <- .field_n(object)
-  fp <- .muffle_refit_warnings(prec_change(object, n = field))
+  field <- object$integer$n
+  fp <- object$integer
   resp <- (p[["resp_rate"]] %||% 1) * (p[["eligibility_rate"]] %||% 1)
   epu <- p[["eligible_per_unit"]]
   deff <- p[["deff"]] %||% 1
@@ -334,7 +322,7 @@ summary.svyplan_cluster <- function(object, ...) {
       target = .summary_target(p),
       n = list(
         continuous = object$n,
-        field = field,
+        integer = field,
         respondents = if (any(resp < 1)) field * resp else NULL,
         eligible = if (!is.null(epu)) field * resp * epu else NULL,
         effective = field * resp * (epu %||% 1) / deff
@@ -356,14 +344,18 @@ summary.svyplan_cluster <- function(object, ...) {
 #' @noRd
 .summary_pooled_n <- function(object) {
   p <- object$params
-  field <- .whole_count(object$n)
-  fp <- .muffle_refit_warnings(prec_pooled(object, n = field))
+  field <- object$integer$n
+  fp <- object$integer
   resp <- (p[["resp_rate"]] %||% 1) * (p[["eligibility_rate"]] %||% 1)
   epu <- p[["eligible_per_unit"]]
   deff <- p[["deff"]] %||% 1
   occ <- as.integer(p[["occasions"]])
 
-  sizes <- c(continuous = object$n, field = field, total_field = field * occ)
+  sizes <- c(
+    continuous = object$n,
+    integer = field,
+    total_integer = field * occ
+  )
   if (resp < 1) {
     sizes[["respondents"]] <- field * resp
   }
@@ -444,7 +436,7 @@ summary.svyplan_cluster <- function(object, ...) {
   out
 }
 
-#' Join a field precision table onto the per-row detail
+#' Join a precision table at the integer solution onto the per-row detail
 #'
 #' Rows are matched by name within domain, which the input checks make
 #' present and unique. A row with only a respondent floor has no precision
@@ -461,7 +453,7 @@ summary.svyplan_cluster <- function(object, ...) {
       anyDuplicated(prec_key) > 0L
   ) {
     stop(
-      "internal error: the field precision rows do not match the fit's rows one to one",
+      "internal error: the precision rows of the integer solution do not match the fit's rows one to one",
       call. = FALSE
     )
   }
@@ -527,13 +519,9 @@ summary.svyplan_cluster <- function(object, ...) {
   ind <- object$indicators
   detail <- object$detail
   dom_cols <- object$params$domain_cols %||% character(0)
-  fp <- .muffle_refit_warnings(.prec_multi_from_fit(
-    object,
-    list(),
-    field = TRUE
-  ))
+  fp <- .muffle_refit_warnings(.prec_multi_from_fit(object, list()))
   prec <- .summary_join_prec(detail, fp$detail, dom_cols)
-  field_total <- .multi_field_n(object)
+  field_total <- object$integer$n
 
   dom <- object$domains
   row_field <- rep(field_total, nrow(detail))
@@ -552,7 +540,7 @@ summary.svyplan_cluster <- function(object, ...) {
     )]
     domains <- data.frame(
       domain = dom_label,
-      field = dom_field,
+      integer = dom_field,
       binding = dom$.binding
     )
     domain_values <- .summary_domain_values(dom, dom_cols)
@@ -580,16 +568,16 @@ summary.svyplan_cluster <- function(object, ...) {
     achieved = .summary_achieved(detail$.target_scale, prec),
     cv = prec$.cv,
     deff = deff,
-    field = row_field,
+    integer = row_field,
     respondents = respondents,
     needs = detail$.n,
     binding = detail$.binding,
     constraint = detail$.constraint %||% rep("precision", nrow(detail))
   )
 
-  sizes <- c(continuous = object$n, field = field_total)
-  # Survey-wide respondents are the field size at the common rate. A row
-  # reads its own domain's field, so a row's respondents are not the total.
+  sizes <- c(continuous = object$n, integer = field_total)
+  # Survey-wide respondents are the integer size at the common rate. A row
+  # reads its own domain's size, so a row's respondents are not the total.
   net <- respondents / row_field
   if (
     length(unique(signif(net, 10))) == 1L &&
@@ -681,14 +669,14 @@ summary.svyplan_cluster <- function(object, ...) {
   base
 }
 
-#' Field and continuous designs side by side
+#' Integer and continuous solutions side by side
 #' @keywords internal
 #' @noRd
 .summary_cluster_design <- function(object) {
-  op <- object$operational
+  op <- object$integer
   data.frame(
     row = c(names(object$n), "total_n", "cv", "cost"),
-    field = c(unname(op$n), op$total_n, op$cv, op$cost),
+    integer = c(unname(op$n), op$total_n, op$cv, op$cost),
     continuous = c(unname(object$n), object$total_n, object$cv, object$cost)
   )
 }
@@ -698,10 +686,8 @@ summary.svyplan_cluster <- function(object, ...) {
 #' @noRd
 .summary_single_cluster <- function(object) {
   p <- object$params
-  op <- object$operational
-  fp <- .muffle_refit_warnings(
-    .prec_cluster_from_fit(object, list(), field = TRUE)
-  )
+  op <- object$integer
+  fp <- .muffle_refit_warnings(.prec_cluster_from_fit(object, list()))
   rr <- unname(p[["resp_rate"]] %||% rep(1, object$stages))
   resp_1 <- if (length(rr) == object$stages) rr[1L] else 1
   resp_all <- prod(rr) * (p[["eligibility_rate"]] %||% 1)
@@ -751,7 +737,7 @@ summary.svyplan_cluster <- function(object, ...) {
       stages = object$stages,
       question = .summary_cluster_question(p),
       design = .summary_cluster_design(object),
-      field = field,
+      integer = field,
       eligible = !is.null(epu),
       cost = .summary_stage_cost(op$n, p$stage_cost, p$fixed_cost),
       assumptions = assumptions,
@@ -768,10 +754,10 @@ summary.svyplan_cluster <- function(object, ...) {
 .summary_multi_cluster <- function(object) {
   object <- .summary_label_rows(object)
   p <- object$params
-  op <- object$operational
+  op <- object$integer
   dom_cols <- p$domain_cols %||% character(0)
   detail <- object$detail
-  fp <- .prec_cluster_from_indicator_fit(object, list(), field = TRUE)
+  fp <- .prec_cluster_from_indicator_fit(object, list())
   prec <- .summary_join_prec(detail, fp$detail, dom_cols)
 
   indicators <- data.frame(
@@ -871,7 +857,7 @@ summary.svyplan_cluster <- function(object, ...) {
           fpc = if (identical(p[["fpc"]], "stage")) "stage"
         )
       ),
-      search = object$operational$search,
+      search = op$search,
       mode = .cluster_mode(p)
     ),
     class = c("summary.svyplan_cluster", "list")
@@ -1060,7 +1046,7 @@ print.summary.svyplan_n <- function(x, ...) {
   }
   sizes <- list(
     continuous = .fmt_summary_size(s[["continuous"]]),
-    n = .fmt_count_n(s[["field"]]),
+    n = .fmt_count_n(s[["integer"]]),
     `expected respondents` = if (respondents) {
       .fmt_expected(s[["respondents"]])
     },
@@ -1141,7 +1127,7 @@ print.summary.svyplan_n <- function(x, ...) {
     "Sizes",
     .block_lines(sizes),
     "",
-    sprintf("Precision at n = %s", .fmt_count_n(s[["field"]])),
+    sprintf("Precision at n = %s", .fmt_count_n(s[["integer"]])),
     .block_lines(precision),
     "",
     "Assumptions",

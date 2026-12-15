@@ -60,7 +60,7 @@ test_that("a proportion summary keeps its fields and types", {
   )
   expect_identical(
     names(s$sizes),
-    c("continuous", "field", "respondents", "effective")
+    c("continuous", "integer", "respondents", "effective")
   )
   expect_identical(names(s$precision), c("se", "moe", "rmoe", "cv"))
   expect_identical(names(s$target), c("scale", "value"))
@@ -85,7 +85,7 @@ test_that("a binding min_cases and eligible units keep their fields", {
   ))
   expect_identical(
     names(s$sizes),
-    c("continuous", "field", "respondents", "eligible", "effective")
+    c("continuous", "integer", "respondents", "eligible", "effective")
   )
   expect_identical(
     names(s$assumptions),
@@ -157,6 +157,7 @@ joint_fields <- c(
   "kind",
   "question",
   "basis",
+  "solution",
   "mode",
   "stages",
   "status",
@@ -164,9 +165,7 @@ joint_fields <- c(
   "continuous",
   "allocation",
   "constraints",
-  "operational_constraints",
   "objective",
-  "operational_objective",
   "bounds",
   "optimization",
   "assumptions",
@@ -199,7 +198,7 @@ test_that("a joint design summary keeps its fields and types", {
   )
   expect_identical(
     names(s$allocation),
-    c("stratum", "population", "n_continuous", "n_field", "weight", "cost")
+    c("stratum", "population", "n_continuous", "n_integer", "weight", "cost")
   )
   expect_identical(
     names(s$bounds),
@@ -207,10 +206,10 @@ test_that("a joint design summary keeps its fields and types", {
       "stratum",
       "lower",
       "continuous",
-      "field",
+      "integer",
       "upper",
       "continuous_status",
-      "field_status"
+      "integer_status"
     )
   )
   expect_type(s$sensitivity_note, "character")
@@ -218,7 +217,7 @@ test_that("a joint design summary keeps its fields and types", {
 
 test_that("a joint assessment summary keeps its fields", {
   fit <- joint_contract_fit()
-  s <- summary(prec_alloc_joint(fit, n = fit$detail$n_int))
+  s <- summary(prec_alloc_joint(fit, n = fit$integer$detail$.n))
   expect_identical(
     names(s),
     setdiff(joint_fields, "sensitivity_note")
@@ -251,6 +250,7 @@ test_that("a stratified design summary keeps its fields and types", {
       "kind",
       "question",
       "basis",
+      "solution",
       "method",
       "mode",
       "overall",
@@ -296,7 +296,7 @@ test_that("a stratified design summary keeps its fields and types", {
       "response_rate",
       "unit_cost",
       "n_continuous",
-      "n_field",
+      "n_integer",
       "expected_respondents",
       "weight",
       "cost"
@@ -308,7 +308,7 @@ test_that("a stratified design summary keeps its fields and types", {
   )
   expect_identical(
     names(s$bounds),
-    c("stratum", "lower", "field", "upper", "binding", "source")
+    c("stratum", "lower", "integer", "upper", "binding", "source")
   )
   expect_identical(
     names(s$assumptions),
@@ -337,6 +337,7 @@ test_that("a stratified assessment summary keeps its fields", {
       "kind",
       "question",
       "basis",
+      "solution",
       "method",
       "mode",
       "overall",
@@ -387,7 +388,7 @@ test_that("a single-indicator cluster summary keeps its fields and types", {
       "stages",
       "question",
       "design",
-      "field",
+      "integer",
       "eligible",
       "cost",
       "assumptions",
@@ -399,7 +400,7 @@ test_that("a single-indicator cluster summary keeps its fields and types", {
       stages = "integer",
       question = "character",
       design = "data.frame",
-      field = "numeric",
+      integer = "numeric",
       eligible = "logical",
       cost = "numeric",
       assumptions = "list",
@@ -408,10 +409,10 @@ test_that("a single-indicator cluster summary keeps its fields and types", {
     )
   )
   expect_identical(
-    names(s$field),
+    names(s$integer),
     c("respondents", "net_take", "deff", "effective", "df")
   )
-  expect_identical(names(s$design), c("row", "field", "continuous"))
+  expect_identical(names(s$design), c("row", "integer", "continuous"))
 })
 
 test_that("a multi-indicator cluster summary keeps its fields and types", {
@@ -511,7 +512,7 @@ test_that("a multi-indicator summary keeps its fields and types", {
     "assumptions"
   )
   expect_identical(names(s), fields)
-  expect_identical(names(s$sizes), c("continuous", "field", "respondents"))
+  expect_identical(names(s$sizes), c("continuous", "integer", "respondents"))
   expect_identical(
     names(s$indicators),
     c(
@@ -522,7 +523,7 @@ test_that("a multi-indicator summary keeps its fields and types", {
       "achieved",
       "cv",
       "deff",
-      "field",
+      "integer",
       "respondents",
       "needs",
       "binding",
@@ -553,7 +554,7 @@ test_that("a multi-indicator summary keeps its fields and types", {
   )
   d <- summary(n_multi(dom, domains = "region", min_n_domain = 400))
   expect_identical(names(d), fields)
-  expect_identical(names(d$domains), c("domain", "field", "binding"))
+  expect_identical(names(d$domains), c("domain", "integer", "binding"))
   expect_identical(names(d$domain_values), "region")
   expect_type(d$n_domain_max, "double")
 })
@@ -585,7 +586,7 @@ test_that("pooled and change summaries keep their fields and types", {
   )
   expect_identical(
     names(pooled$sizes),
-    c("continuous", "field", "total_field", "respondents", "effective")
+    c("continuous", "integer", "total_integer", "respondents", "effective")
   )
   expect_type(pooled$overlap_line, "character")
   expect_length(pooled$overlap_line, 1L)
@@ -602,9 +603,9 @@ test_that("pooled and change summaries keep their fields and types", {
     c("kind", "type", "method", "target", "n", "precision", "assumptions")
   )
   expect_true(all(
-    c("continuous", "field", "respondents", "effective") %in% names(change$n)
+    c("continuous", "integer", "respondents", "effective") %in% names(change$n)
   ))
-  expect_type(change$n$field, "double")
+  expect_type(change$n$integer, "double")
   expect_identical(
     names(change$assumptions),
     c(
@@ -639,15 +640,25 @@ test_that("a two-phase summary keeps its fields and types", {
   s <- summary(fit)
   expect_identical(
     names(s),
-    c("plan", "n", "operational", "detail", "single_phase", "params")
+    c("plan", "n", "integer", "detail", "single_phase", "params")
   )
   expect_identical(s$plan, fit)
   expect_identical(s$n, fit$n)
-  expect_identical(s$operational, fit$operational)
+  expect_identical(s$integer, fit$integer)
   expect_identical(s$single_phase, fit$single_phase)
   expect_s3_class(s$detail, "data.frame")
-  expect_true(all(c("stratum", "nu", "n_issued", "n_int") %in% names(s$detail)))
-  expect_true(all(vapply(s$detail, is.character, NA)))
+  expect_true(all(
+    c(
+      "stratum",
+      "nu_continuous",
+      "nu_integer",
+      "n_continuous",
+      "n_integer"
+    ) %in%
+      names(s$detail)
+  ))
+  numeric <- setdiff(names(s$detail), c("stratum", "take_all"))
+  expect_true(all(vapply(s$detail[numeric], is.numeric, NA)))
 })
 
 ## S8. Design effects and design degrees of freedom

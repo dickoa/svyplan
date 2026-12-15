@@ -28,7 +28,7 @@ prec_twophase(frame, ...)
   plan = NULL
 )
 
-\method{prec_twophase}{svyplan_twophase}(frame, ...)
+\method{prec_twophase}{svyplan_twophase}(frame, ..., solution = "integer")
 }
 \arguments{
 \item{frame}{For the default method, the phase-2 stratum frame described
@@ -62,6 +62,10 @@ The issue is assessed whether or not it meets the bounds.
 \code{detail$.within_bounds} reports whether each stratum meets them, and a
 \code{take_all} stratum its whole pool. \code{.bound_source} names the bound a
 stratum misses. An issue above an observed pool is an error.}
+
+\item{solution}{For a fit, the solution assessed, \code{"integer"} (default),
+the design in whole units, or \code{"continuous"}, the sizes before the
+whole-unit requirement. Not with \code{n_phase1} given in \code{...}.}
 }
 \value{
 A \code{svyplan_prec} object with \code{type = "twophase"}, with
@@ -70,14 +74,11 @@ A \code{svyplan_prec} object with \code{type = "twophase"}, with
 as a fraction of the population mean the design estimates. With
 \code{n_classified}, \verb{$variance} gives the phase-1 and phase-2 terms.
 
-The print shows both phase sizes as evaluated. A fit is read back at
-its continuous optimum, as the print states, so \verb{$cv} is the \verb{$cv} of
-the fit. The whole design the fit fields, and the cv it achieves, are
-the fit's \verb{$operational$n} and \verb{$operational$cv}. A whole \code{n_phase1}
-given alone keeps the fit's continuous rates \code{nu}, so the phase-2
-sizes stay continuous. The field design is assessed from both stored
-counts, with \code{nu} set to \verb{$operational$n_int} over the expected
-issued units \code{n_phase1 * share}, as in the example.
+The print shows both phase sizes as evaluated, and for a fit the
+solution assessed. The integer solution is assessed with \code{nu} set to
+its whole issue over the expected issued units \code{n_phase1 * share}, so
+\verb{$cv} is the fit's \verb{$integer$cv}. A whole \code{n_phase1} given alone keeps
+the continuous rates \code{nu}, so the phase-2 sizes need not be whole.
 }
 \description{
 Computes the precision of a given two-phase design, the inverse of
@@ -94,14 +95,10 @@ frame <- data.frame(
 )
 prec_twophase(frame, n_phase1 = 2000, phase1_cost = 1)
 
-# Round trip from n_twophase, then the whole design it fields
+# The integer solution of a fit, then its continuous solution
 res <- n_twophase(frame[names(frame) != "nu"], cv = 0.02, phase1_cost = 1)
 prec_twophase(res)
-n1 <- as.integer(res)[["n_phase1"]]
-field <- frame
-field$nu <- res$operational$n_int / (n1 * res$detail$share)
-prec_twophase(field, n_phase1 = n1, phase1_cost = 1)$cv
-res$operational$cv
+prec_twophase(res, solution = "continuous")$cv
 
 # Ten units in two strata of five, all of the phase-1 sample measured:
 # an SRS of 4, whose variance S2 * (1/4 - 1/10) requires the exact 'between'

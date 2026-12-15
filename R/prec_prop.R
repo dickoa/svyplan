@@ -11,6 +11,9 @@
 #'   are reused.
 #' @param ... For a `svyplan_n` object, arguments of the default method
 #'   that replace the stored values. An unused argument is an error.
+#' @param solution For a fit, the solution assessed, `"integer"` (default),
+#'   the design in whole units, or `"continuous"`, the sizes before the
+#'   whole-unit requirement. Not with a size given in `...`.
 #' @param n Sample size in sampled units, gross of response and
 #'   eligibility. With a finite `N`, `n` must not exceed `N`.
 #' @param cv Target coefficient of variation, given instead of `p` to solve
@@ -188,11 +191,11 @@
 #' prec_prop(p = 0.28, n = 6000, deff = 2.5, resp_rate = 0.9,
 #'           eligible_per_unit = 0.41)
 #'
-#' # Round trip from n_prop, at the continuous optimum and at the whole
-#' # sample to field
+#' # Round trip from n_prop, at the whole sample to field and at the
+#' # continuous solution
 #' res <- n_prop(p = 0.3, moe = 0.05)
 #' prec_prop(res)
-#' prec_prop(res, n = ceiling(res$n))
+#' prec_prop(res, solution = "continuous")
 #'
 #' @export
 prec_prop <- function(p, ...) {
@@ -300,8 +303,13 @@ prec_prop.default <- function(
 
 #' @rdname prec_prop
 #' @export
-prec_prop.svyplan_n <- function(p, ...) {
+prec_prop.svyplan_n <- function(p, ..., solution = "integer") {
   x <- p
+  .refuse_solution(!missing(solution) && "n" %in% names(list(...)))
+  solution <- .match_solution(solution, several = FALSE)
+  if (!"n" %in% names(list(...))) {
+    x <- .solution_view(x, solution)
+  }
   if (x$type != "proportion") {
     stop("prec_prop requires a svyplan_n of type 'proportion'", call. = FALSE)
   }
@@ -322,5 +330,5 @@ prec_prop.svyplan_n <- function(p, ...) {
     prec_prop.default,
     .roundtrip_args(args, list(...), prec_prop.default)
   )
-  .mark_continuous_optimum(out, list(...))
+  .mark_solution(out, list(...), solution)
 }

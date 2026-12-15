@@ -84,9 +84,9 @@ freedom").
 }
 
 
-The counts are read from the whole-unit columns a plan reports
-(\code{n_int}, \code{n_1_int}, \code{n_psu_draw}, \code{operational$n}), never from the continuous
-optimum, since a degree of freedom is a unit that will be fielded. They
+The counts are read from the integer solution a plan reports, never
+from the continuous solution, since a degree of freedom is a unit that
+will be fielded. They
 are issued counts and are not adjusted for nonresponse. For an element
 design, fewer respondents generally mean fewer degrees of freedom. For
 a cluster design, element nonresponse need not change the PSU count,
@@ -139,7 +139,7 @@ allocation are an error, since neither has one share per stratum.
 Certainty, or self-representing, PSUs contribute no between-PSU variance
 and do not count toward the first-stage df. For a PSU register given to
 \code{\link[=n_alloc_joint]{n_alloc_joint()}} without certainty PSUs, \code{design_df()} counts the
-operational PSUs (\code{n_psu_draw}) minus the variance strata of the design.
+remainder PSUs drawn (\code{.n_psu_draw}) minus the variance strata of the design.
 These are the strata without zones, the zones at \code{n_psu_per_zone = 2},
 and the collapsed zones in \verb{$psu$.variance_stratum} at
 \code{n_psu_per_zone = 1}. Collapsed zones can combine strata, so a stratum
@@ -175,8 +175,8 @@ domain.
 
 \item \code{design_df(svyplan_prec)}: Counts the PSUs of a \code{\link[=prec_cluster]{prec_cluster()}} result, or
 the stratum counts of a \code{\link[=prec_alloc]{prec_alloc()}} result as for an allocation. A
-precision result contains the counts given to it, not the operational
-design of a plan, so counts that are not whole are an error, stratum
+precision result contains the counts given to it, not the integer
+solution of a plan, so counts that are not whole are an error, stratum
 sizes on an element frame and PSU counts on a cluster frame. A
 \code{\link[=prec_alloc_joint]{prec_alloc_joint()}} result is also an error.
 

@@ -26,7 +26,7 @@ test_that("none >= unit >= stage at every sampling fraction", {
     frame <- .fpc_frame(N, N / 40, m)
     got <- vapply(
       c("none", "unit", "stage"),
-      function(f) n_alloc(frame, cv = 0.10, resp_rate = 0.5, fpc = f)$detail$n,
+      function(f) n_alloc(frame, cv = 0.10, resp_rate = 0.5, fpc = f)$detail$.n,
       numeric(1)
     )
     expect_gte(got[["none"]], got[["unit"]] - 1e-8)
@@ -39,7 +39,7 @@ test_that("the three corrections converge as the fractions vanish", {
   frame <- .fpc_frame(2e9, 2e5, 20)
   got <- vapply(
     c("none", "unit", "stage"),
-    function(f) n_alloc(frame, cv = 0.10, resp_rate = 0.5, fpc = f)$detail$n,
+    function(f) n_alloc(frame, cv = 0.10, resp_rate = 0.5, fpc = f)$detail$.n,
     numeric(1)
   )
   expect_equal(got[["unit"]], got[["none"]], tolerance = 2e-3)
@@ -54,8 +54,8 @@ test_that("growing N alone does not close the gap, because f2 does not move", {
     c(2e5, 2e7, 2e9),
     function(N) {
       frame <- .fpc_frame(N, N / 40, 20)
-      n_alloc(frame, cv = 0.10, resp_rate = 0.5, fpc = "stage")$detail$n /
-        n_alloc(frame, cv = 0.10, resp_rate = 0.5, fpc = "none")$detail$n
+      n_alloc(frame, cv = 0.10, resp_rate = 0.5, fpc = "stage")$detail$.n /
+        n_alloc(frame, cv = 0.10, resp_rate = 0.5, fpc = "none")$detail$.n
     },
     numeric(1)
   )
@@ -78,10 +78,10 @@ test_that("fpc = none reproduces n_cluster at an appreciable fraction", {
   )$n[["stage_1"]]
   # N chosen so that n/N is around 12 percent, where "unit" visibly departs.
   frame <- .fpc_frame(5e3, 250, m)
-  by_alloc <- n_alloc(frame, cv = 0.10, resp_rate = 0.5, fpc = "none")$detail$n
+  by_alloc <- n_alloc(frame, cv = 0.10, resp_rate = 0.5, fpc = "none")$detail$.n
   expect_equal(by_alloc / m, by_cluster, tolerance = 1e-6)
 
-  unit <- n_alloc(frame, cv = 0.10, resp_rate = 0.5, fpc = "unit")$detail$n
+  unit <- n_alloc(frame, cv = 0.10, resp_rate = 0.5, fpc = "unit")$detail$.n
   expect_lt(unit, by_alloc - 1)
 })
 
@@ -153,7 +153,7 @@ test_that("fpc = stage reproduces the exact three-stage variance", {
     fpc = "stage"
   )
 
-  a <- fit$detail$n / (m * q)
+  a <- fit$detail$.n / (m * q)
   S2 <- .fpc_p * (1 - .fpc_p)
   k2 <- 1 - d1
   qr <- q * r
@@ -233,8 +233,8 @@ test_that("ordinary and generalized cluster paths agree under every fpc", {
         measures = measures,
         targets = targets,
         fpc = mode
-      )$detail$n,
-      n_alloc(ordinary, cv = 0.10, resp_rate = r, fpc = mode)$detail$n,
+      )$detail$.n,
+      n_alloc(ordinary, cv = 0.10, resp_rate = r, fpc = mode)$detail$.n,
       tolerance = 1e-6
     )
   }
@@ -246,7 +246,7 @@ test_that("prec_alloc reproduces the target under every fpc", {
   frame <- .fpc_frame(2e5, 5e3, 20)
   for (mode in c("none", "unit", "stage")) {
     fit <- n_alloc(frame, cv = 0.10, resp_rate = 0.5, fpc = mode)
-    back <- prec_alloc(frame, n = fit$detail$n, resp_rate = 0.5, fpc = mode)
+    back <- prec_alloc(frame, n = fit$detail$.n, resp_rate = 0.5, fpc = mode)
     expect_equal(back$cv, 0.10, tolerance = 1e-8)
   }
 })
@@ -266,13 +266,13 @@ test_that("the operational block reads the take it actually fields", {
     cost_2 = 25
   )
   fit <- n_alloc(frame, cv = 0.10, resp_rate = 0.6, fpc = "stage")
-  a <- fit$detail$n_1_int
-  b <- fit$detail$take_2_int
+  a <- fit$integer$detail$.n_1
+  b <- fit$integer$detail$.take_2
   S2 <- .fpc_p * (1 - .fpc_p)
   f1 <- a / 500
   f2 <- b * 0.6 / (2e4 / 500)
   exact <- (1 - f1) * S2 * 0.05 / a + (1 - f2) * S2 * (1 - 0.05) / (a * b * 0.6)
-  expect_equal(fit$operational$cv, sqrt(exact) / .fpc_p, tolerance = 1e-8)
+  expect_equal(fit$integer$cv, sqrt(exact) / .fpc_p, tolerance = 1e-8)
 })
 
 ## T7. The stage correction is refused where there are no stages
@@ -335,7 +335,12 @@ test_that("fpc survives the round trip through prec_alloc", {
   for (mode in c("none", "unit", "stage")) {
     fit <- n_alloc(frame, cv = 0.10, resp_rate = 0.5, fpc = mode)
     expect_identical(fit$params$fpc, mode)
-    expect_equal(prec_alloc(fit)$cv, fit$cv, tolerance = 1e-8)
+    expect_equal(
+      prec_alloc(fit, solution = "continuous")$cv,
+      fit$cv,
+      tolerance = 1e-8
+    )
+    expect_equal(prec_alloc(fit)$cv, fit$integer$cv, tolerance = 1e-8)
   }
 })
 
@@ -343,8 +348,8 @@ test_that("fpc survives the round trip back to n_alloc", {
   frame <- .fpc_frame(2e5, 5e3, 20)
   for (mode in c("none", "unit", "stage")) {
     fit <- n_alloc(frame, cv = 0.10, resp_rate = 0.5, fpc = mode)
-    back <- n_alloc(prec_alloc(fit))
-    expect_equal(back$detail$n, fit$detail$n, tolerance = 1e-6)
+    back <- n_alloc(prec_alloc(fit, solution = "continuous"))
+    expect_equal(back$detail$.n, fit$detail$.n, tolerance = 1e-6)
   }
 })
 
@@ -379,7 +384,7 @@ test_that("fpc survives the generalized round trip", {
       fpc = mode
     )
     expect_identical(fit$params$fpc, mode)
-    back <- prec_alloc_joint(fit)
+    back <- prec_alloc_joint(fit, solution = "continuous")
     expect_equal(
       back$detail$.achieved[1L],
       fit$constraints$.achieved[1L],
@@ -392,8 +397,12 @@ test_that("predict() sweeps under the fit's own correction", {
   frame <- .fpc_frame(2e5, 5e3, 20)
   for (mode in c("none", "unit", "stage")) {
     fit <- n_alloc(frame, cv = 0.10, resp_rate = 0.5, fpc = mode)
-    swept <- predict(fit, data.frame(cv = c(0.10, 0.08)))
-    expect_equal(swept$n[1L], fit$detail$n, tolerance = 1e-6)
+    swept <- predict(
+      fit,
+      data.frame(cv = c(0.10, 0.08)),
+      solution = "continuous"
+    )
+    expect_equal(swept$.n[1L], fit$detail$.n, tolerance = 1e-6)
   }
   # The modes must stay distinguishable through predict(), or a dropped
   # mode would look like agreement rather than like a bug.
@@ -402,8 +411,9 @@ test_that("predict() sweeps under the fit's own correction", {
     function(m) {
       predict(
         n_alloc(frame, cv = 0.10, resp_rate = 0.5, fpc = m),
-        data.frame(cv = 0.08)
-      )$n
+        data.frame(cv = 0.08),
+        solution = "continuous"
+      )$.n
     },
     numeric(1)
   )
@@ -486,10 +496,10 @@ test_that("predict() on a generalized fit keeps the fit's correction", {
         targets = z$targets,
         fpc = mode
       )
-      pred <- predict(fit, data.frame(take_2 = 20))
+      pred <- predict(fit, data.frame(take_2 = 20), solution = "continuous")
       # Re-solving at the fitted take must return the fitted design.
-      expect_equal(pred$n, fit$detail$n, tolerance = 1e-6)
-      pred$n
+      expect_equal(pred$.n, fit$detail$.n, tolerance = 1e-6)
+      pred$.n
     },
     numeric(1)
   )
@@ -557,8 +567,15 @@ test_that("domain_sampling survives the n_multi round trip", {
     function(mode) {
       fit <- n_multi(indicators, domains = "domain", domain_sampling = mode)
       expect_identical(fit$params$domain_sampling, mode)
-      expect_identical(prec_multi(fit)$params$domain_sampling, mode)
-      expect_equal(n_multi(prec_multi(fit))$n, fit$n, tolerance = 1e-8)
+      expect_identical(
+        prec_multi(fit, solution = "continuous")$params$domain_sampling,
+        mode
+      )
+      expect_equal(
+        n_multi(prec_multi(fit, solution = "continuous"))$n,
+        fit$n,
+        tolerance = 1e-8
+      )
       fit$n
     },
     numeric(1)
@@ -602,9 +619,9 @@ test_that("the stage take minimizes the corrected variance at fixed budget", {
     frame = frame,
     tol = 1e-10
   )$minimum
-  expect_equal(fit$detail$take_2, 7, tolerance = 1e-10)
-  expect_equal(fit$detail$take_2, best, tolerance = 1e-6)
-  expect_equal(fit$detail$n_1, 1000 / 33, tolerance = 1e-10)
+  expect_equal(fit$detail$.take_2, 7, tolerance = 1e-10)
+  expect_equal(fit$detail$.take_2, best, tolerance = 1e-6)
+  expect_equal(fit$detail$.n_1, 1000 / 33, tolerance = 1e-10)
   expect_equal(fit$se^2, .stage_take_var(7, 1000, frame), tolerance = 1e-10)
 })
 
@@ -614,7 +631,7 @@ test_that("the stage take reads the unit response rate", {
   fit <- n_alloc(frame, budget = 1000, resp_rate = r, fpc = "stage")
   D <- 5 / 54 - (49 / 54) / 49
   expect_equal(
-    fit$detail$take_2,
+    fit$detail$.take_2,
     sqrt(12 * (49 / 54) / (3 * r * D)),
     tolerance = 1e-10
   )
@@ -623,7 +640,7 @@ test_that("the stage take reads the unit response rate", {
 test_that("below 1 / (M + 1) the stage take is the whole PSU", {
   frame <- .stage_take_frame(icc = 0.015)
   expect_no_warning(fit <- n_alloc(frame, budget = 1000, fpc = "stage"))
-  expect_equal(fit$detail$take_2, 49)
+  expect_equal(fit$detail$.take_2, 49)
 })
 
 test_that("unit and none keep the uncorrected take", {
@@ -631,15 +648,15 @@ test_that("unit and none keep the uncorrected take", {
   uncorrected <- sqrt(12 / 3 * (49 / 54) / (5 / 54))
   for (f in c("unit", "none")) {
     fit <- n_alloc(frame, budget = 1000, fpc = f)
-    expect_equal(fit$detail$take_2, uncorrected, tolerance = 1e-10)
+    expect_equal(fit$detail$.take_2, uncorrected, tolerance = 1e-10)
   }
 })
 
 test_that("the stage take survives the round trip through prec_alloc", {
   fit <- n_alloc(.stage_take_frame(), budget = 1000, fpc = "stage")
-  back <- n_alloc(prec_alloc(fit))
-  expect_equal(back$detail$take_2, fit$detail$take_2, tolerance = 1e-10)
-  expect_equal(back$detail$n, fit$detail$n, tolerance = 1e-8)
+  back <- n_alloc(prec_alloc(fit, solution = "continuous"))
+  expect_equal(back$detail$.take_2, fit$detail$.take_2, tolerance = 1e-10)
+  expect_equal(back$detail$.n, fit$detail$.n, tolerance = 1e-8)
 })
 
 ## T13. n_cluster() and prec_cluster() under the stage correction
@@ -705,8 +722,8 @@ test_that("past N[1] PSUs the budget goes to the take", {
   fit <- do.call(n_cluster, c(.st_args, list(budget = 6000)))
   expect_equal(fit$n[["stage_1"]], 100)
   expect_equal(fit$n[["stage_2"]], (6000 / 100 - 12) / 3, tolerance = 1e-10)
-  expect_lte(fit$operational$n[["stage_1"]], 100)
-  expect_lte(fit$operational$n[["stage_2"]], 49)
+  expect_lte(fit$integer$n[["stage_1"]], 100)
+  expect_lte(fit$integer$n[["stage_2"]], 49)
 })
 
 test_that("past N[1] PSUs the precision target goes to the take", {
@@ -714,8 +731,8 @@ test_that("past N[1] PSUs the precision target goes to the take", {
   expect_equal(fit$n[["stage_1"]], 100)
   expect_equal(fit$cv, 0.01, tolerance = 1e-10)
   expect_lte(fit$n[["stage_2"]], 49)
-  expect_lte(fit$operational$cv, 0.01 + 1e-12)
-  expect_lte(fit$operational$n[["stage_1"]], 100)
+  expect_lte(fit$integer$cv, 0.01 + 1e-12)
+  expect_lte(fit$integer$n[["stage_1"]], 100)
 })
 
 test_that("a fixed take that requires more than N[1] PSUs is an error", {
@@ -885,14 +902,18 @@ test_that("three stages require length-3 N and two stages require length-2 N", {
 
 test_that("the stage correction survives every round trip", {
   fit <- do.call(n_cluster, c(.st_args, list(budget = 1000)))
-  prec <- prec_cluster(fit)
+  prec <- prec_cluster(fit, solution = "continuous")
   expect_equal(prec$cv, fit$cv, tolerance = 1e-12)
   expect_identical(prec$params$fpc, "stage")
   back <- n_cluster(prec)
   expect_equal(back$n, fit$n, tolerance = 1e-10)
-  swept <- predict(fit, data.frame(budget = c(800, 1000)))
-  expect_equal(swept$stage_2[2], 7, tolerance = 1e-10)
-  expect_equal(swept$cv[2], fit$cv, tolerance = 1e-12)
+  swept <- predict(
+    fit,
+    data.frame(budget = c(800, 1000)),
+    solution = "continuous"
+  )
+  expect_equal(swept$.stage_2[2], 7, tolerance = 1e-10)
+  expect_equal(swept$.cv[2], fit$cv, tolerance = 1e-12)
 })
 
 ## T14. Three stages under the stage correction
@@ -1025,7 +1046,7 @@ test_that("a unit fraction at or past R2 / R3 = 1 / C takes whole SSUs", {
   expect_equal(by_cv$n[["stage_3"]], 5)
   expect_lte(by_cv$cost, .st3_grid_best(icc, 40, 10, 5, cv = 0.05) + 1e-8)
   for (fit in list(by_budget, by_cv)) {
-    expect_lte(fit$operational$n[["stage_3"]], 5)
+    expect_lte(fit$integer$n[["stage_3"]], 5)
   }
 })
 
@@ -1042,7 +1063,7 @@ test_that("an SSU fraction at or past R1 = R2 / Q takes every SSU of a PSU", {
   expect_equal(by_cv$n[["stage_2"]], 4)
   expect_lte(by_cv$cost, .st3_grid_best(icc, 40, 4, 30, cv = 0.08) + 1e-8)
   for (fit in list(by_budget, by_cv)) {
-    expect_lte(fit$operational$n[["stage_2"]], 4)
+    expect_lte(fit$integer$n[["stage_2"]], 4)
   }
 })
 
@@ -1052,17 +1073,17 @@ test_that("past N[1] PSUs the three-stage budget and target go to the takes", {
   expect_equal(fit$cost, 1e5, tolerance = 1e-10)
   expect_lte(fit$n[["stage_2"]], 10)
   expect_lte(fit$n[["stage_3"]], 30)
-  op <- fit$operational$n
+  op <- fit$integer$n
   expect_true(
     op[["stage_1"]] <= 40 && op[["stage_2"]] <= 10 && op[["stage_3"]] <= 30
   )
-  expect_lte(fit$operational$cost, 1e5)
+  expect_lte(fit$integer$cost, 1e5)
 
   tight <- do.call(n_cluster, c(.st3_args, list(cv = 0.02)))
   expect_equal(tight$n[["stage_1"]], 40)
   expect_equal(tight$cv, 0.02, tolerance = 1e-10)
-  expect_lte(tight$operational$cv, 0.02 + 1e-12)
-  op <- tight$operational$n
+  expect_lte(tight$integer$cv, 0.02 + 1e-12)
+  op <- tight$integer$n
   expect_true(
     op[["stage_1"]] <= 40 && op[["stage_2"]] <= 10 && op[["stage_3"]] <= 30
   )
@@ -1094,14 +1115,18 @@ test_that("three-stage stage sizes are bounded by the population", {
 
 test_that("the three-stage stage correction survives every round trip", {
   fit <- do.call(n_cluster, c(.st3_args, list(cv = 0.06, resp_rate = 0.8)))
-  prec <- prec_cluster(fit)
+  prec <- prec_cluster(fit, solution = "continuous")
   expect_equal(prec$cv, fit$cv, tolerance = 1e-12)
   expect_identical(prec$params$N, c(40, 400, 12000))
   back <- n_cluster(prec)
   expect_equal(back$n, fit$n, tolerance = 1e-10)
-  swept <- predict(fit, data.frame(N_2 = c(400, 800), cv = 0.06))
-  expect_equal(swept$stage_1[1], fit$n[["stage_1"]], tolerance = 1e-10)
-  expect_false(isTRUE(all.equal(swept$stage_1[2], swept$stage_1[1])))
+  swept <- predict(
+    fit,
+    data.frame(N_2 = c(400, 800), cv = 0.06),
+    solution = "continuous"
+  )
+  expect_equal(swept$.stage_1[1], fit$n[["stage_1"]], tolerance = 1e-10)
+  expect_false(isTRUE(all.equal(swept$.stage_1[2], swept$.stage_1[1])))
 })
 
 ## T15. N[S] counts final-stage units, and eligible units are N[S] * eligible_per_unit
@@ -1121,7 +1146,7 @@ test_that("the take counts final-stage units and the variance eligible ones", {
   ## 24.5 eligible units per PSU, and 0.015 < 1 / 25.5, so whole PSUs.
   half <- do.call(n_cluster, c(args, list(eligible_per_unit = 0.5)))
   expect_equal(half$n[["stage_2"]], 49)
-  expect_lte(half$operational$n[["stage_2"]], 49)
+  expect_lte(half$integer$n[["stage_2"]], 49)
   expect_identical(half$params$N, c(100, 4900))
   ## 98 eligible units per PSU, and 0.015 > 1 / 99, so the corrected take.
   double <- do.call(n_cluster, c(args, list(eligible_per_unit = 2)))
@@ -1185,11 +1210,11 @@ test_that("every row meets its corrected target and one binds", {
     },
     numeric(1)
   )
-  expect_equal(fit$detail$.cv_achieved, each, tolerance = 1e-12)
+  expect_equal(fit$detail$.cv, each, tolerance = 1e-12)
   expect_true(all(each <= .st_rows$cv * (1 + 1e-8)))
   expect_equal(max(each / .st_rows$cv), 1, tolerance = 1e-6)
   expect_lte(fit$n[["stage_1"]], 60)
-  expect_true(all(fit$operational$cv_by_target <= .st_rows$cv + 1e-12))
+  expect_true(all(fit$integer$detail$.cv <= .st_rows$cv + 1e-12))
 })
 
 test_that("prec_cluster reads the indicators under the stage correction", {
@@ -1200,9 +1225,9 @@ test_that("prec_cluster reads the indicators under the stage correction", {
     N = c(60, 3000),
     resp_rate = 0.8
   )
-  prec <- prec_cluster(fit)
+  prec <- prec_cluster(fit, solution = "continuous")
   expect_identical(prec$params$fpc, "stage")
-  expect_equal(prec$detail$.cv, fit$detail$.cv_achieved, tolerance = 1e-10)
+  expect_equal(prec$detail$.cv, fit$detail$.cv, tolerance = 1e-10)
   back <- n_cluster(prec)
   expect_equal(back$n, fit$n, tolerance = 1e-7)
   expect_identical(back$params$N, c(60, 3000))
@@ -1227,7 +1252,7 @@ test_that("three-stage indicators stay within the population", {
   expect_lte(fit$n[["stage_1"]], 40)
   expect_lte(fit$n[["stage_2"]], 10)
   expect_lte(fit$n[["stage_3"]], 30)
-  op <- fit$operational
+  op <- fit$integer
   expect_true(
     op$n[["stage_1"]] <= 40 &&
       op$n[["stage_2"]] <= 10 &&
@@ -1273,7 +1298,7 @@ test_that("the whole-unit three-stage indicators design is the best affordable",
     worst <- pmax(worst, cv / rows$cv[j])
   }
   expect_equal(
-    max(fit$operational$cv_by_target / rows$cv),
+    max(fit$integer$detail$.cv / rows$cv),
     min(worst),
     tolerance = 1e-12
   )
@@ -1410,7 +1435,7 @@ test_that("a joint budget equalizes the corrected worst ratio", {
             stage_cost = c(120, 10),
             budget = share * 25000
           )
-          max(one$detail$.cv_achieved / .dm_rows$cv)
+          max(one$detail$.cv / .dm_rows$cv)
         },
         numeric(1)
       ))
@@ -1445,7 +1470,7 @@ test_that("precision with domains reads each domain's population", {
     domains = "region",
     fpc = "stage"
   )
-  prec <- prec_cluster(fit)
+  prec <- prec_cluster(fit, solution = "continuous")
   expect_identical(prec$params$fpc, "stage")
   for (i in 1:2) {
     scalar <- vapply(

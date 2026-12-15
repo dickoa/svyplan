@@ -124,13 +124,13 @@ test_that("the print reports the field design the object stores", {
   for (nm in names(fits)) {
     x <- fits[[nm]]
     out <- capture.output(print(x))
-    op <- x$operational
+    op <- x$integer
     expect_identical(strat_number(out, "n"), as.numeric(op$n), label = nm)
     expect_identical(strat_rows(out, "cost"), .fmt_amount(op$cost), label = nm)
-    if ("n_1_int" %in% names(x$detail)) {
+    if (".n_1" %in% names(x$integer$detail)) {
       expect_identical(
         strat_number(out, "n_1"),
-        as.numeric(sum(x$detail$n_1_int)),
+        as.numeric(sum(x$integer$detail$.n_1)),
         label = nm
       )
     } else {
@@ -149,14 +149,14 @@ test_that("expected respondents use the field design and every rate", {
   fits <- strat_fits()
   x <- fits$eligible
   out <- capture.output(print(x))
-  want <- sum(x$detail$n_int * 0.9 * 0.6 * 1.5)
+  want <- sum(x$integer$detail$.n * 0.9 * 0.6 * 1.5)
   expect_equal(
     strat_number(out, "expected respondents"),
     want,
     tolerance = 0.05
   )
   x <- fits$rates
-  want <- sum(x$detail$n_int * c(0.9, 0.8, 0.7))
+  want <- sum(x$integer$detail$.n * c(0.9, 0.8, 0.7))
   expect_equal(
     strat_number(capture.output(print(x)), "expected respondents"),
     want,
@@ -210,7 +210,7 @@ test_that("an unspent budget prints its remainder", {
     printed,
     sprintf(
       "2000 (not binding at the upper bounds, %s unspent)",
-      .fmt_amount(2000 - x$operational$cost)
+      .fmt_amount(2000 - x$integer$cost)
     )
   )
   printed <- strat_rows(capture.output(print(strat_fits()$budget)), "budget")
@@ -225,8 +225,8 @@ test_that("the summary blocks show the field and continuous values", {
     x <- fits[[nm]]
     s <- summary(x)
     out <- capture.output(print(s))
-    field <- strat_table(out, "Field design")
-    continuous <- strat_table(out, "Continuous design")
+    field <- strat_table(out, "Integer solution")
+    continuous <- strat_table(out, "Continuous solution")
     expect_identical(strat_number(field, "n"), as.numeric(s$overall$n))
     expect_equal(
       strat_number(continuous, "n"),
@@ -247,7 +247,7 @@ test_that("the summary blocks show the field and continuous values", {
       "",
       4L
     )
-    expect_identical(as.numeric(n_col), as.numeric(s$allocation$n_field))
+    expect_identical(as.numeric(n_col), as.numeric(s$allocation$n_integer))
     checked <- c(checked, nm)
   }
   expect_setequal(checked, c("budget", "cluster", "rates"))
@@ -275,12 +275,12 @@ test_that("the summary lists the planning inputs that vary by stratum", {
 
 test_that("an assessment prints a continuous size with seven digits", {
   x <- strat_fits()$rates
-  out <- capture.output(print(prec_alloc(x)))
+  out <- capture.output(print(prec_alloc(x, solution = "continuous")))
   shown <- strat_rows(out, "n")
-  expect_match(shown, "\\(continuous optimum\\)$")
-  expect_equal(strat_number(out, "n"), sum(x$detail$n), tolerance = 1e-7)
-  out <- capture.output(print(prec_alloc(x, n = x$detail$n_int)))
-  expect_identical(strat_rows(out, "n"), format(sum(x$detail$n_int)))
+  expect_match(shown, "\\(continuous solution\\)$")
+  expect_equal(strat_number(out, "n"), sum(x$detail$.n), tolerance = 1e-7)
+  out <- capture.output(print(prec_alloc(x, n = x$integer$detail$.n)))
+  expect_identical(strat_rows(out, "n"), format(sum(x$integer$detail$.n)))
 })
 
 test_that("the title names the stages read from the take columns", {
@@ -321,17 +321,17 @@ test_that("a stratified assessment summary names its basis", {
     mean = 10
   )
   f <- n_alloc(fr, cv = 0.02)
-  a <- prec_alloc(f)
+  a <- prec_alloc(f, solution = "continuous")
   s <- summary(a)
-  expect_identical(s$basis, "continuous optimum")
+  expect_identical(s$basis, "continuous solution")
   out <- capture.output(print(s))
-  expect_identical(out[3L], "Continuous optimum")
+  expect_identical(out[3L], "Continuous solution")
   expect_identical(
     trimws(sub("^  n", "", out[4L])),
-    .fmt_sig(sum(f$detail$n), 7L)
+    .fmt_sig(sum(f$detail$.n), 7L)
   )
-  s <- summary(prec_alloc(f, n = f$detail$n_int))
+  s <- summary(prec_alloc(f, n = f$integer$detail$.n))
   expect_identical(s$basis, "supplied allocation")
   expect_identical(capture.output(print(s))[3L], "Supplied allocation")
-  expect_identical(summary(f)$basis, "field design")
+  expect_identical(summary(f)$basis, "integer solution")
 })

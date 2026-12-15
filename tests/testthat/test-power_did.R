@@ -515,8 +515,8 @@ test_that("power_did: predict grid (power solve)", {
   )
   grid <- predict(res, data.frame(n = c(300, 500, 700)))
   expect_equal(nrow(grid), 3L)
-  expect_true("power" %in% names(grid))
-  expect_true(grid$power[3] > grid$power[1])
+  expect_true(".power" %in% names(grid))
+  expect_true(grid$.power[3] > grid$.power[1])
 })
 
 test_that("power_did: predict for MDE", {
@@ -531,8 +531,8 @@ test_that("power_did: predict for MDE", {
   )
   grid <- predict(res, data.frame(n = c(300, 500, 700)))
   expect_equal(nrow(grid), 3L)
-  expect_true("effect" %in% names(grid))
-  expect_true(grid$effect[1] > grid$effect[3])
+  expect_true(".effect" %in% names(grid))
+  expect_true(grid$.effect[1] > grid$.effect[3])
 })
 
 test_that("power_did: predict for n solve", {
@@ -545,7 +545,7 @@ test_that("power_did: predict for n solve", {
   )
   grid <- predict(res, data.frame(power = c(0.70, 0.80, 0.90)))
   expect_equal(nrow(grid), 3L)
-  expect_true(grid$n[3] > grid$n[1])
+  expect_true(grid$.n[3] > grid$.n[1])
 })
 
 test_that("power_did: coercion", {

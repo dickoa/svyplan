@@ -42,7 +42,7 @@ test_that("prec_change inverts n_change exactly in every target mode", {
     )
   )
   for (res in cases) {
-    back <- prec_change(res)
+    back <- prec_change(res, solution = "continuous")
     expect_equal(back$se, res$se, tolerance = 1e-12)
     expect_equal(back$moe, res$moe, tolerance = 1e-12)
     if (!is.na(res$cv)) expect_equal(back$cv, res$cv, tolerance = 1e-12)
@@ -182,7 +182,11 @@ test_that("deff inflates the variance the fpc then corrects", {
   # The same ordering n_mean documents: inflating a corrected size instead
   # would give a different answer at a non-negligible sampling fraction.
   res <- n_change(var = 100, moe = 2, N = 2000, deff = 2)
-  expect_equal(prec_change(res)$moe, 2, tolerance = 1e-12)
+  expect_equal(
+    prec_change(res, solution = "continuous")$moe,
+    2,
+    tolerance = 1e-12
+  )
   expect_lt(res$n, 2 * n_change(var = 100, moe = 2, N = 2000)$n)
 })
 
@@ -233,8 +237,11 @@ test_that("as.integer rounds the gross size up", {
 test_that("confint is centered on the change the size was computed for", {
   res <- n_change(var = 100, moe = 2, change = 5)
   ci <- confint(res)
-  expect_equal(unname(ci[1L]), 3, tolerance = 1e-9)
-  expect_equal(unname(ci[2L]), 7, tolerance = 1e-9)
+  ## At the integer solution, 193 units: moe = z sqrt(2 * 100 / 193).
+  moe <- qnorm(0.975) * sqrt(2 * 100 / 193)
+  expect_identical(res$integer$n, 193)
+  expect_equal(unname(ci[1L]), 5 - moe, tolerance = 1e-9)
+  expect_equal(unname(ci[2L]), 5 + moe, tolerance = 1e-9)
 })
 
 test_that("print reports the size per occasion and the overlap", {
@@ -301,11 +308,15 @@ test_that("n_change at overlap 0 is twice the n_prop size at a finite N", {
 
 test_that("predict sweeps overlap and reports one size per occasion", {
   x <- n_change(var = 100, moe = 2, overlap = 0.5, overlap_cor = 0.6)
-  grid <- predict(x, data.frame(overlap = c(0, 0.25, 0.5, 0.75)))
+  grid <- predict(
+    x,
+    data.frame(overlap = c(0, 0.25, 0.5, 0.75)),
+    solution = "continuous"
+  )
   expect_equal(nrow(grid), 4L)
-  expect_true(all(c("n1", "n2", "se", "moe") %in% names(grid)))
-  expect_true(all(diff(grid$n2) < 0))
-  expect_equal(grid$moe, rep(2, 4L), tolerance = 1e-12)
+  expect_true(all(c(".n1", ".n2", ".se", ".moe") %in% names(grid)))
+  expect_true(all(diff(grid$.n2) < 0))
+  expect_equal(grid$.moe, rep(2, 4L), tolerance = 1e-12)
 })
 
 test_that("predict keeps the proportion scale, where change is an error", {

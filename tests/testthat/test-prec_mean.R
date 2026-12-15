@@ -89,7 +89,7 @@ test_that("prec_mean round-trip with FPC and deff", {
 
 test_that("prec_mean round-trip via S3 dispatch", {
   s <- n_mean(var = 100, mu = 50, moe = 2)
-  p <- prec_mean(s)
+  p <- prec_mean(s, solution = "continuous")
   expect_equal(p$moe, 2, tolerance = 1e-6)
   s2 <- n_mean(p)
   expect_equal(s2$n, s$n, tolerance = 1e-6)
@@ -145,7 +145,7 @@ test_that("mu and cv are mutually exclusive but both stay optional", {
 test_that("predict on a solved mean varies cv, not mu", {
   r <- prec_mean(var = 25, n = 1500, cv = 0.10)
   grid <- predict(r, expand.grid(n = c(500, 1500)))
-  expect_true("mu" %in% names(grid))
-  expect_equal(grid$cv, rep(0.10, 2))
-  expect_equal(grid$mu[2], r$params$mu)
+  expect_true(".mu" %in% names(grid))
+  expect_equal(grid$.cv, rep(0.10, 2))
+  expect_equal(grid$.mu[2], r$params$mu)
 })

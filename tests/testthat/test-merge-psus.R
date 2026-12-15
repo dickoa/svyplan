@@ -164,7 +164,7 @@ test_that("a register that is an error with small PSUs plans after merging", {
   expect_true(all(merged$N >= 8))
   expect_identical(sum(merged$N), sum(register$N))
   plan <- plan_for(merged)
-  expect_true(all(plan$psu$take_2 <= plan$psu$N))
+  expect_true(all(plan$psu$.take_2 <= plan$psu$N))
 })
 
 test_that("a register naming a PSU twice is an error", {

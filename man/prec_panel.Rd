@@ -22,7 +22,7 @@ prec_panel(n_recruit, ...)
   rotation = NULL
 )
 
-\method{prec_panel}{svyplan_panel}(n_recruit, ...)
+\method{prec_panel}{svyplan_panel}(n_recruit, ..., solution = "integer")
 }
 \arguments{
 \item{n_recruit}{For the default method, the units recruited, the whole
@@ -71,6 +71,10 @@ recruitment is fixed before the start-up is computed.}
 design, as in \code{\link[=n_panel]{n_panel()}}. On a stored plan, it can be replaced, as
 \code{start} can. It changes the start-up and the units held, and no stored
 quantity.}
+
+\item{solution}{For a result of \code{\link[=n_panel]{n_panel()}}, the solution assessed,
+\code{"integer"} (default), the plan at the whole recruitment, or
+\code{"continuous"}, the recruitment before the whole-unit requirement.}
 }
 \value{
 A \code{svyplan_panel} object, the class \code{\link[=n_panel]{n_panel()}} returns, with
@@ -91,8 +95,7 @@ respondents of the wave, with \code{resp_rate = 1}, since the losses of the
 panel are already applied. The design effect, population size, interval
 method and degrees of freedom come from the target, so the round trip is
 exact:
-\code{prec_panel(n_panel(target, retention, target_wave = w))} reproduces the
-target's own precision at wave \code{w}.
+\code{prec_panel(n_panel(target, retention, target_wave = w), solution = "continuous")} reproduces the target's own precision at wave \code{w}.
 
 A rotating panel has one precision rather than one per wave, since its
 estimate combines every cohort alive at the period. The rows of \verb{$waves}
@@ -110,8 +113,9 @@ short
 
 # The round trip: precision at the wave the panel was sized for
 plan <- n_panel(target, retention = ret, resp_rate = 0.728)
-prec_panel(plan)$moe
+prec_panel(plan, solution = "continuous")$moe
 target$moe
+prec_panel(plan)$moe
 
 # A stored plan assessed under a lower retention
 prec_panel(plan, retention = c(0.80, 0.90, 0.90, 0.92))$waves

@@ -117,8 +117,8 @@
 #' @param min_n_domain Optional sample floors on the levels of one domain
 #'   column of `frame`, as a data frame with columns `domain` (the name of
 #'   that column), `level` and `min_n`. A floor counts issued units
-#'   before response. The continuous design meets `min_n`, and the whole
-#'   design meets it rounded up. Element frames only, under both objective
+#'   before response. The continuous solution meets `min_n`, and the
+#'   integer solution meets it rounded up. Element frames only, under both objective
 #'   rules and in cost mode.
 #' @param take_2_min Smallest take per PSU of a free take, a positive whole
 #'   number, one value or one per row of `frame`, replacing
@@ -140,14 +140,15 @@
 #'     cluster frame, and 2 for a PSU register. In a register fit,
 #'     `params$stages` is 1 because clustering enters the precision model
 #'     through a design effect.
-#'   * `n` is the continuous total. In `detail`, `n` and `n_int` give
-#'     continuous and whole ultimate units by stratum. Cluster frames also
-#'     report PSU counts `n_1` and `n_1_int`, and stage takes `take_2`, ...,
-#'     `take_S` with their whole values `take_2_int`, ..., `take_S_int`.
-#'     The whole field design is `n_1_int` PSUs with `take_s_int` units at
+#'   * `n`, `cost` and `status` are those of the continuous solution, and
+#'     `detail` gives its ultimate units `.n` and weights `.weight` by
+#'     stratum. Cluster frames also report PSU counts `.n_1` and stage takes
+#'     `.take_2`, ..., `.take_S` (an input `take_s` is kept as a separate
+#'     column).
+#'     `integer` is the integer solution, with the same fields and its own `detail`: `.n_1` PSUs with `.take_s` units at
 #'     each later stage.
 #'   * `constraints` reports each target, achieved precision, and pass
-#'     indicator at the continuous design. `.multiplier` prices each target
+#'     indicator at the continuous solution. `.multiplier` prices each target
 #'     in cost, and `.sensitivity` is the change in minimum cost per unit
 #'     relaxation of the target. In budget mode, `.sensitivity` keeps the
 #'     objective fixed, and `.objective_sensitivity` gives the change in the
@@ -160,14 +161,14 @@
 #'     `$optimization$slopes` reads `"available"`, or names why slopes are
 #'     withheld. `"budget_at_minimum"` (the budget equals the cheapest cost
 #'     meeting the targets), `"register"`, and for free takes
-#'     `"not_optimal"` (the continuous design is only `"feasible"`) and
+#'     `"not_optimal"` (the continuous solution is only `"feasible"`) and
 #'     `"multipliers_not_verified"` (no multipliers price the full free-take
 #'     problem at the design) withhold every slope.
 #'     `"objective_multiplier_not_positive"` and `"not_identifiable"` (the
 #'     objective shares its price with the targets) withhold
 #'     `.objective_sensitivity` and `$optimization$budget_sensitivity`, and
 #'     `"budget_not_binding"` withholds `budget_sensitivity`. A refit with
-#'     the changed target or budget then measures its effect. `operational`
+#'     the changed target or budget then measures its effect. `integer`
 #'     gives the whole total, the cost, the constraint results, `all_pass`
 #'     and the status of the search.
 #'     Whole counts are stored as doubles and can represent integers
@@ -175,21 +176,30 @@
 #'   * `optimization` describes the continuous solution and contains the
 #'     record of the whole-unit search in `search`. Fixed-budget runs also report
 #'     `objective` and `objective_value`.
-#'   * With `min_n_domain`, `domain_floors` gives each floor's `required`
-#'     and `achieved` count and `.pass` at the continuous design, and
-#'     `operational$domain_floors` the same at the whole design.
+#'   * With `min_n_domain`, `domain_floors` gives each floor's `.required`
+#'     and `.achieved` count and `.pass` at the continuous solution, and
+#'     `integer$domain_floors` the same at the integer solution.
 #'     `.sensitivity` is the change in minimum cost per unit of floor, and
 #'     in budget mode `.objective_sensitivity` the change in the objective
 #'     per unit of floor at the fixed budget. Both are 0 for a floor with
 #'     slack, and follow `$optimization$slopes` as the target slopes do.
-#'   * For registers, `detail$n_psu_certain` and `detail$n_psu_draw` count
-#'     the certainty PSUs and the remainder draws, and `detail$n_1_int` is
-#'     their sum. `detail$take_2` and `take_2_int` give the remainder take.
-#'     Zoned fits add `detail$n_zone`. The `psu` table gives `certainty` and
-#'     `take_2` per PSU, plus `psu_id` if supplied, `.zone` for zoned fits,
-#'     and `.variance_stratum` with one PSU per zone. On a certainty row,
-#'     `take_2` is the take of that PSU. On a remainder row, it is the take
-#'     if the PSU is drawn.
+#'   * For registers, `detail$.n_psu_certain` counts the certainty PSUs, and
+#'     `integer$detail` adds the remainder draws `.n_psu_draw`, their sum
+#'     with the certainty PSUs `.n_1`, and the units in certainty PSUs
+#'     `.n_certain`. `.take_2` gives the remainder take. Zoned fits add
+#'     `integer$detail$.n_zone`. The `psu` table gives `.certainty` and
+#'     `.take_2` per PSU, plus `psu_id` and the input `certainty` if
+#'     supplied, `.zone` for zoned fits, and `.variance_stratum` with one
+#'     PSU per zone. On a certainty row, `.take_2` is the take of that PSU.
+#'     On a remainder row, it is the take if the PSU is drawn.
+#'     `.threshold` is the size from which a PSU is taken with certainty, and
+#'     `.distance` is `N / .threshold - 1`. `.certainty_source` gives the
+#'     first mechanism that makes a PSU certain, in this order:
+#'     `"prespecified"` when `psu$certainty` marks it, `"threshold"` when its
+#'     size reaches `.threshold`, `"rounding"` or `"zone"` when the whole
+#'     number of draws in the stratum or in its zone lifts its probability to
+#'     the cutoff, and `"optimization"` when the allocation takes it below
+#'     its threshold.
 #'   * `rates` gives the rates the fit used, one row per stratum and
 #'     indicator that a target or the objective reads, with `stratum`,
 #'     `name`, `resp_rate_1`, ..., `resp_rate_{S-1}` for the stages of the
@@ -225,10 +235,10 @@
 #' design improves in every component (Steuer and Choo, 1983, Theorem 4.6).
 #'
 #' `$optimization$objective_weights` gives sum-rule priorities, summing to 1,
-#' under which the sum rule returns the same continuous design. A component
+#' under which the sum rule returns the same continuous solution. A component
 #' with weight 0 does not affect the design at this budget. The prices and
 #' slopes come from the first stage, so `budget_sensitivity` and
-#' `.objective_sensitivity` are changes in the level. The whole design comes
+#' `.objective_sensitivity` are changes in the level. The integer solution comes
 #' from a bisection on the level, each trial an exact minimum-cost search
 #' with every component capped. `$optimization$search` records the proven
 #' `bound`, the `gap`, the number of `trials`, and the status of the whole
@@ -254,14 +264,14 @@
 #'
 #' With a `psu` register, `n_alloc_joint()` separates the certainty PSUs
 #' from the remainder, counts the cost of the certainty PSUs with the drawn
-#' PSUs, and chooses the whole field design by a branch-and-bound search
+#' PSUs, and chooses the integer solution by a branch-and-bound search
 #' over the designs of each stratum.
 #' A cluster frame or register cannot use `take_all`.
 #'
-#' ## The field design and its certificate
+#' ## The integer solution and its certificate
 #'
-#' `$operational` is the design for fieldwork, and its whole counts can
-#' differ from the continuous design. `$operational$status` and
+#' `$integer` is the design for fieldwork, and its whole counts can
+#' differ from the continuous solution. `$integer$status` and
 #' `$optimization$search` report whether the search proved optimality,
 #' reached the requested gap or stopped at its node limit.
 #'
@@ -339,7 +349,7 @@
 #' )
 #' fit <- n_alloc_joint(frame, measures, targets = targets)
 #' fit
-#' prec_alloc_joint(fit, n = fit$detail$n_int)
+#' prec_alloc_joint(fit, solution = "continuous")
 #'
 #' # Fixed-budget weighted objective subject to the same targets
 #' bought <- n_alloc_joint(
@@ -362,7 +372,7 @@
 #'   objective = c("coverage", "income"), budget = 400,
 #'   min_n_domain = data.frame(domain = "region", level = "South", min_n = 150)
 #' )
-#' floored$operational$domain_floors
+#' floored$integer$domain_floors
 #'
 #' # A ceiling of 60 on North urban moves sample to the other strata
 #' capped <- n_alloc_joint(
@@ -370,7 +380,7 @@
 #'   objective = "income", budget = 400,
 #'   max_n_stratum = c("North urban" = 60)
 #' )
-#' capped$detail[c("stratum", "n_int", ".upper", ".binding")]
+#' capped$integer$detail[c("stratum", ".n", ".upper", ".binding")]
 #'
 #' # Fixed and free takes for a two-stage coverage plan
 #' cluster <- data.frame(
@@ -384,8 +394,8 @@
 #' held <- n_alloc_joint(cluster, coverage, targets = goal)
 #' open <- n_alloc_joint(transform(cluster, take_2 = NULL), coverage,
 #'                       targets = goal, take_2_min = 2, take_2_max = 20)
-#' held$detail[c("n_1_int", "take_2")]
-#' open$detail[c("n_1_int", "take_2_int")]
+#' held$integer$detail[c(".n_1", "take_2")]
+#' open$integer$detail[c(".n_1", ".take_2")]
 #'
 #' # A register with two remainder PSUs drawn per zone
 #' register <- data.frame(stratum = "A", psu_id = seq_len(100), N = 1000)
@@ -394,7 +404,7 @@
 #'   coverage[1, ], targets = transform(goal, cv = 0.08),
 #'   psu = register, n_psu_per_zone = 2
 #' )
-#' zoned$detail[c("n_psu_certain", "n_psu_draw", "n_zone", "n_int")]
+#' zoned$integer$detail[c(".n_psu_certain", ".n_psu_draw", ".n_zone", ".n")]
 #' prec_alloc_joint(zoned)
 #'
 #' @export
@@ -446,6 +456,12 @@ n_alloc_joint.default <- function(
   if (!is.null(.plan)) {
     return(do.call(n_alloc_joint.default, c(.plan, list(...))))
   }
+  frame <- .check_table_columns(frame, "'frame'")
+  measures <- .check_table_columns(measures, "'measures'")
+  targets <- .check_table_columns(targets, "'targets'")
+  objective <- .check_table_columns(objective, "'objective'")
+  min_n_domain <- .check_table_columns(min_n_domain, "'min_n_domain'")
+  psu <- .check_table_columns(psu, "'psu'")
   .check_alloc_classic_args(list(...), "n_alloc()")
   .check_unused_dots(...)
   .refuse_unnumbered_stage_columns(frame, "frame")
@@ -545,7 +561,7 @@ n_alloc_joint.default <- function(
       )
     }
     .refuse_objective_rule_route(objective_rule, "register")
-    return(.psu_result(.n_alloc_psu(
+    return(.alloc_store_solutions(.psu_result(.n_alloc_psu(
       frame = frame,
       psu = psu,
       measures = measures,
@@ -566,7 +582,7 @@ n_alloc_joint.default <- function(
       take_2_min = take_2_min,
       take_2_max = take_2_max,
       take_2_step = take_2_step
-    )))
+    ))))
   }
 
   sc <- .search_control(control)
@@ -595,7 +611,7 @@ n_alloc_joint.default <- function(
     )
     fit$params$control <- control
     .warn_joint_lonely_psu(fit)
-    return(fit)
+    return(.alloc_store_solutions(fit))
   }
   fit <- .n_alloc_bethel(
     frame = frame,
@@ -621,7 +637,7 @@ n_alloc_joint.default <- function(
   )
   fit$params$control <- control
   .warn_joint_lonely_psu(fit)
-  fit
+  .alloc_store_solutions(fit)
 }
 
 #' Warn for the sampled strata of a joint cluster design that draw one PSU

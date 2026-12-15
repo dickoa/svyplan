@@ -1488,3 +1488,32 @@ check_resp_rate <- function(resp_rate, name = "resp_rate") {
   }
   invisible(TRUE)
 }
+
+#' Require one value per row in each column of an input table
+#'
+#' A one-column matrix or data frame column becomes its vector. A column
+#' with several columns is an error that names it.
+#' @keywords internal
+#' @noRd
+.check_table_columns <- function(x, arg) {
+  if (!is.data.frame(x)) {
+    return(x)
+  }
+  ncols <- vapply(x, NCOL, integer(1))
+  wide <- names(x)[ncols > 1L]
+  if (length(wide) > 0L) {
+    stop(
+      sprintf(
+        "each column of %s must hold one value per row. %s %s several columns",
+        arg,
+        paste(sQuote(wide), collapse = ", "),
+        if (length(wide) == 1L) "has" else "have"
+      ),
+      call. = FALSE
+    )
+  }
+  for (j in which(vapply(x, function(v) !is.null(dim(v)), logical(1)))) {
+    x[[j]] <- if (is.data.frame(x[[j]])) x[[j]][[1L]] else as.vector(x[[j]])
+  }
+  x
+}

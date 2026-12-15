@@ -32,7 +32,7 @@ design_effect(x = NULL, ...)
   weights = NULL,
   strata = NULL,
   aux_r2 = NULL,
-  continuous = FALSE
+  solution = "integer"
 )
 
 \method{design_effect}{svyplan_prec}(x, ..., weights = NULL, strata = NULL, aux_r2 = NULL)
@@ -46,7 +46,7 @@ design_effect(x = NULL, ...)
   aux_r2 = NULL
 )
 
-\method{design_effect}{svyplan_alloc}(x, ..., weights = NULL, aux_r2 = NULL, continuous = FALSE)
+\method{design_effect}{svyplan_alloc}(x, ..., weights = NULL, aux_r2 = NULL, solution = "integer")
 
 \method{design_effect}{svyplan_n}(x, ..., weights = NULL)
 }
@@ -93,9 +93,9 @@ component. All four give both.}
 variables. It multiplies the design effect by \eqn{1 - R^2}. When the
 variance or \code{icc} inputs are computed on residuals, it is left unset.}
 
-\item{continuous}{For an \code{\link[=n_cluster]{n_cluster()}} result, \code{TRUE} reads the continuous
-optimum. The default \code{FALSE} reads the field design that \code{print()} and
-\code{\link[=design_df]{design_df()}} describe.}
+\item{solution}{For an \code{\link[=n_cluster]{n_cluster()}} or \code{\link[=n_alloc]{n_alloc()}} result, the solution
+read: \code{"integer"} (default), the design that \code{print()} and
+\code{\link[=design_df]{design_df()}} describe, or \code{"continuous"}.}
 }
 \value{
 A \code{svyplan_deff} object, a numeric scalar with its components as
@@ -257,8 +257,8 @@ components. A component not used is left \code{NULL}.
 not identify the design component it describes.
 
 \item \code{design_effect(svyplan_cluster)}: Reads \code{icc}, \code{var_ratio} and the stage takes
-of an \code{\link[=n_cluster]{n_cluster()}} or \code{\link[=prec_cluster]{prec_cluster()}} result, the field design of an
-\code{\link[=n_cluster]{n_cluster()}} result unless \code{continuous = TRUE}. The takes are those
+of an \code{\link[=n_cluster]{n_cluster()}} or \code{\link[=prec_cluster]{prec_cluster()}} result, the integer solution of an
+\code{\link[=n_cluster]{n_cluster()}} result unless \code{solution = "continuous"}. The takes are those
 that respond, with \code{eligibility_rate} and \code{eligible_per_unit} at the
 final stage, so the design effect and \code{cv} describe one design. A plan
 sized from an indicator table has no single design effect and is an
@@ -275,7 +275,7 @@ estimate. The stage takes are a design choice, so \code{take}, of length
 
 \item \code{design_effect(svyplan_alloc)}: Reads the planned allocation of an
 \code{\link[=n_alloc]{n_alloc()}} result, at its whole counts and whole takes unless
-\code{continuous = TRUE}, as \code{print()} and \code{\link[=design_df]{design_df()}} do. It returns the
+\code{solution = "continuous"}, as \code{print()} and \code{\link[=design_df]{design_df()}} do. It returns the
 variance ratio of the allocation, computed from the stratum sizes,
 takes, standard deviations, means and cluster factors, not a product of
 weighting and stratification approximations. An allocation from

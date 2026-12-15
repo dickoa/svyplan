@@ -327,7 +327,7 @@ test_that("a named pair of equal N is one population and adds no names", {
     expect_null(names(fit$n))
     expect_null(names(fit$se))
     expect_null(names(fit$moe))
-    expect_equal(prec_change(fit)$moe, 0.3)
+    expect_equal(prec_change(fit, solution = "continuous")$moe, 0.3)
   }
   expect_silent(power_mean(var = 1, effect = 1, N = N, overlap = 0.5))
   expect_silent(power_prop(0.2, p2 = 0.6, N = N, overlap = 0.5))

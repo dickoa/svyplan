@@ -155,7 +155,7 @@ test_that("the round trip is exact in every target mode", {
       target
     )
     size <- do.call(n_ratio, args)
-    prec <- prec_ratio(size)
+    prec <- prec_ratio(size, solution = "continuous")
     back <- n_ratio(prec)
 
     expect_equal(prec$cv, size$cv, tolerance = 1e-10, info = names(target))
@@ -177,7 +177,7 @@ test_that("the round trip preserves every design parameter", {
     resp_rate = 0.72,
     df = 18
   )
-  prec <- prec_ratio(size)
+  prec <- prec_ratio(size, solution = "continuous")
   back <- n_ratio(prec)
 
   for (nm in c(
@@ -221,7 +221,7 @@ test_that("a round trip can override a design parameter", {
     component_cor = 0.7,
     cv = 0.05
   )
-  prec <- prec_ratio(size, deff = 2)
+  prec <- prec_ratio(size, deff = 2, solution = "continuous")
 
   expect_equal(prec$params$deff, 2)
   expect_equal(prec$se, 2 * sqrt(RELVAR * 2 / size$n), tolerance = 1e-10)
@@ -309,11 +309,12 @@ test_that("predict on a precision result varies n and the moments", {
   )
 
   by_n <- predict(res, data.frame(n = c(400, 1600)))
-  expect_equal(by_n$se[1L], res$se, tolerance = 1e-10)
-  expect_equal(by_n$se[1L] / by_n$se[2L], 2, tolerance = 1e-8)
+  expect_equal(by_n$.se[1L], res$se, tolerance = 1e-10)
+  expect_equal(by_n$.se[1L] / by_n$.se[2L], 2, tolerance = 1e-8)
 
   by_cor <- predict(res, data.frame(component_cor = c(0.3, 0.7, 0.95)))
-  expect_true(all(diff(by_cor$se) < 0))
+  expect_length(by_cor$.se, 3L)
+  expect_true(all(diff(by_cor$.se) < 0))
 })
 
 test_that("existing prec schemas are untouched", {

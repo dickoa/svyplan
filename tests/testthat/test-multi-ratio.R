@@ -117,8 +117,8 @@ test_that("a mixed table sizes proportions, means, and ratios together", {
     tolerance = 1e-10
   )
   # Every row reports the CV it achieves at the winning size.
-  expect_equal(res$detail$.cv_achieved[1L], 0.05, tolerance = 1e-10)
-  expect_true(all(res$detail$.cv_achieved[2:3] < 0.05))
+  expect_equal(res$detail$.cv[1L], 0.05, tolerance = 1e-10)
+  expect_true(all(res$detail$.cv[2:3] < 0.05))
 })
 
 test_that("a ratio row can be the binding indicator", {

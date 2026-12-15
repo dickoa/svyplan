@@ -331,7 +331,8 @@ test_that("a profile fills the columns a table lacks, and a column takes precede
     transform(ci, alpha = 0.1, df = 25, prop_method = "beta"),
     stage_cost = c(50, 5)
   )
-  expect_identical(fit$operational$n, want$operational$n)
+  expect_identical(fit$integer$n, want$integer$n)
+  expect_length(fit$integer$n, 2L)
   expect_identical(fit$params$prop_method, "beta")
   pc <- prec_cluster(
     transform(ci[, -3], n_1 = 9, take_2 = 12),
@@ -358,9 +359,10 @@ test_that("a profile fills the columns a table lacks, and a column takes precede
       ci,
       stage_cost = c(50, 5),
       plan = svyplan(deff = 3)
-    )$operational$n,
-    n_cluster(ci, stage_cost = c(50, 5))$operational$n
+    )$integer$n,
+    n_cluster(ci, stage_cost = c(50, 5))$integer$n
   )
+  expect_length(n_cluster(ci, stage_cost = c(50, 5))$integer$n, 2L)
 })
 
 test_that("a profile deff is an error in a two-phase design", {

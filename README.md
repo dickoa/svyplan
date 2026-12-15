@@ -65,24 +65,24 @@ response-rate adjustment increases that number so the expected
 responding sample meets the precision target. It does not correct
 nonresponse bias.
 
-The printed recommendation is 570 whole units. The paired precision
-function checks the unrounded plan of about 569.44 units. Call
-`summary(coverage)` for precision at the whole field size.
+The printed recommendation is 570 whole units, and the paired precision
+function checks this integer solution. With `solution = "continuous"`,
+it checks the unrounded plan of about 569.44 units.
 
 ``` r
 prec_prop(coverage)
 #> Sampling precision for proportion (Wald)
-#>   n                     569.4398 (continuous optimum)
-#>   expected respondents  484.0
-#>   se                    0.02551
-#>   moe                   0.05 at 95%
-#>   cv                    0.03644
-#>   rmoe                  0.07143 at 95%
-#>   expected cases        338.8
+#>   n                     570 (integer solution)
+#>   expected respondents  484.5
+#>   se                    0.0255
+#>   moe                   0.04998 at 95%
+#>   cv                    0.03643
+#>   rmoe                  0.07139 at 95%
+#>   expected cases        339.1
 #>   assumptions           p = 0.7, deff = 1.5, resp_rate = 0.85
 confint(coverage)
-#>  2.5 % 97.5 %
-#>   0.65   0.75
+#>      2.5 %    97.5 %
+#>  0.6500246 0.7499754
 ```
 
 The interval is an expected interval under the planning values. Survey
@@ -96,11 +96,11 @@ predict(
   coverage,
   data.frame(resp_rate = c(0.70, 0.80, 0.90, 1.00))
 )
-#>   resp_rate        n         se  moe         cv       rmoe
-#> 1       0.7 691.4626 0.02551067 0.05 0.03644382 0.07142857
-#> 2       0.8 605.0298 0.02551067 0.05 0.03644382 0.07142857
-#> 3       0.9 537.8042 0.02551067 0.05 0.03644382 0.07142857
-#> 4       1.0 484.0238 0.02551067 0.05 0.03644382 0.07142857
+#>   resp_rate .solution  .n        .se       .moe        .cv      .rmoe
+#> 1       0.7   integer 692 0.02550077 0.04998058 0.03642966 0.07140083
+#> 2       0.8   integer 606 0.02549024 0.04995996 0.03641463 0.07137137
+#> 3       0.9   integer 538 0.02550603 0.04999090 0.03643719 0.07141557
+#> 4       1.0   integer 485 0.02548499 0.04994966 0.03640712 0.07135665
 ```
 
 ## Find the right function

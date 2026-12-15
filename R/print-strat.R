@@ -200,17 +200,20 @@
   s <- summary(x)
   o <- s$overall
   rates <- .alloc_summary_response_rates(x)$combined
-  cluster <- !is.null(detail) && "n_1_int" %in% names(detail)
+  cluster <- ".n_1" %in% names(detail)
   mode <- p$mode %||% "n"
   target <- if (mode %in% c("cv", "moe", "se", "rmoe")) p[[mode]]
+  ## A target with domains applies in each domain, not to the overall row.
+  per_domain <- !is.null(target) && !is.null(s$domains)
+  dom_metric <- if (per_domain) mode else "cv"
   unspent <- if (
     identical(mode, "budget") &&
       !is.null(p$budget) &&
       any(detail[[".bound_source"]] %in% c("max_n_stratum", "min_weight")) &&
-      !is.na(x$operational$cost) &&
-      sum(detail$n * p$cost_h) < p$budget * (1 - 1e-8)
+      !is.na(x$integer$cost) &&
+      sum(detail$.n * p$cost_h) < p$budget * (1 - 1e-8)
   ) {
-    p$budget - x$operational$cost
+    p$budget - x$integer$cost
   }
   steps <- if (!is.null(detail$n_step)) {
     sort(unique(detail$n_step[detail$n_step > 1L]))
@@ -218,7 +221,7 @@
   rows <- c(
     list(
       n = .fmt_count_n(o$n),
-      n_1 = if (cluster) .fmt_count_n(sum(detail$n_1_int)),
+      n_1 = if (cluster) .fmt_count_n(sum(x$integer$detail$.n_1)),
       `expected respondents` = if (any(rates != 1)) {
         .fmt_expected(o$expected_respondents)
       },
@@ -238,19 +241,30 @@
       }
     ),
     if (!.alloc_size_only(x)) {
-      .alloc_precision_entry(o, mode, target, p$alpha)
+      .alloc_precision_entry(o, mode, if (!per_domain) target, p$alpha)
     },
     list(
       precision = if (.alloc_size_only(x)) {
         "not assessed (no sd, var or p in the frame)"
-      },
-      `worst domain cv` = if (!is.null(o$worst_domain_cv)) {
-        .fmt_sig(o$worst_domain_cv)
-      },
+      }
+    ),
+    if (!is.null(s$domains)) {
+      worst <- .alloc_precision_entry(
+        stats::setNames(list(max(s$domains[[dom_metric]])), dom_metric),
+        dom_metric,
+        if (per_domain) target,
+        p$alpha
+      )
+      stats::setNames(worst, paste("worst domain", names(worst)))
+    },
+    list(
       bounds = .alloc_bounds_entry(s$bounds),
       `design df` = if (isTRUE(is.finite(o$design_df))) .fmt_input(o$design_df),
       `size steps` = if (length(steps) > 0L) .fmt_input(steps),
-      `PSU fractions` = .alloc_psu_fraction_entry(detail, p$fpc %||% "unit"),
+      `PSU fractions` = .alloc_psu_fraction_entry(
+        x$integer$detail,
+        p$fpc %||% "unit"
+      ),
       search = .joint_search_entry(x$optimization$search)
     ),
     stats::setNames(
@@ -265,7 +279,7 @@
     if (!is.null(s$domains)) {
       .joint_table(
         "Domains",
-        .alloc_domain_rows(s$domains, c("n", "cv")),
+        .alloc_domain_rows(s$domains, c("n", dom_metric)),
         6L,
         "summary()$domains"
       )
@@ -283,7 +297,7 @@
   detail <- x$detail
   cluster <- "n_1" %in% names(s$allocation)
   rates <- s$assumptions$response_rate * (s$assumptions$eligibility_rate %||% 1)
-  note <- .continuous_optimum_note(p)
+  note <- .solution_note(p)
   level <- .fmt_level(p$alpha)
   rows <- list(
     n = paste0(
@@ -393,7 +407,7 @@
   }
   field <- first_stage(
     field,
-    if (design) "n_1_field" else "n_1",
+    if (design) "n_1_integer" else "n_1",
     if (design) .fmt_count_n else .fmt_input
   )
   continuous <- if (design) {
@@ -417,7 +431,7 @@
   )
   if (design) {
     allocation$continuous <- .fmt_sig(al$n_continuous)
-    allocation$n <- vapply(al$n_field, .fmt_count_n, "")
+    allocation$n <- vapply(al$n_integer, .fmt_count_n, "")
   } else {
     allocation$n <- .fmt_input(al$n_supplied)
   }
@@ -432,7 +446,7 @@
   pr <- x$precision
   precision <- if (!is.null(pr)) {
     out <- data.frame(stratum = pr$stratum, stringsAsFactors = FALSE)
-    n_shown <- if (design) al$n_field else al$n_supplied
+    n_shown <- if (design) al$n_integer else al$n_supplied
     if (any(abs(pr$effective_n - n_shown) > 1e-8 * pmax(1, n_shown))) {
       out$`eff. n` <- .fmt_sig(pr$effective_n)
     }
@@ -452,7 +466,7 @@
     data.frame(
       stratum = b$stratum[active],
       lower = .fmt_input(b$lower[active]),
-      n = .fmt_input(b$field[active]),
+      n = .fmt_input(b$integer[active]),
       upper = .fmt_input(b$upper[active]),
       source = ifelse(is.na(b$source[active]), "", b$source[active]),
       stringsAsFactors = FALSE
@@ -524,7 +538,7 @@
     "",
     .basis_heading(x$basis),
     .block_lines(field),
-    if (design) c("", "Continuous design", .block_lines(continuous)),
+    if (design) c("", "Continuous solution", .block_lines(continuous)),
     .split_table("Allocation", allocation, "stratum", 20L, where),
     .stage_lines(al, 20L, where),
     if (is.null(pr)) {

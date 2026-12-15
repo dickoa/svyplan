@@ -488,7 +488,7 @@ test_that("expected cases are reported on every proportion result", {
 
 test_that("expected cases agree across the round trip", {
   res <- n_prop(p = 0.02, moe = 0.02, min_cases = 30, resp_rate = 0.9)
-  back <- prec_prop(res)
+  back <- prec_prop(res, solution = "continuous")
   expect_equal(back$expected_cases, res$expected_cases)
   expect_equal(n_prop(back)$n, res$n)
   expect_equal(n_prop(back)$expected_cases, res$expected_cases)
@@ -533,8 +533,12 @@ test_that("min_cases applies to every interval method", {
 
 test_that("predict varies the case floor", {
   res <- n_prop(p = 0.02, moe = 0.02, min_cases = 30)
-  grid <- predict(res, data.frame(min_cases = c(10, 30, 60)))
-  expect_equal(grid$n, c(500, 1500, 3000))
+  grid <- predict(
+    res,
+    data.frame(min_cases = c(10, 30, 60)),
+    solution = "continuous"
+  )
+  expect_equal(grid$.n, c(500, 1500, 3000))
   expect_identical(grid$min_cases, c(10, 30, 60))
 })
 
@@ -725,7 +729,7 @@ test_that("df = Inf sizes a beta sample as df = NULL does", {
         df = Inf
       )
       expect_equal(b$n, a$n)
-      expect_equal(prec_prop(b)$moe, moe)
+      expect_equal(prec_prop(b, solution = "continuous")$moe, moe)
     }
   }
 })
@@ -748,11 +752,10 @@ test_that("df = Inf gives the beta size and margin of df = NULL at any accepted 
 test_that("a data frame keeps a count past the integer range", {
   x <- n_prop(p = 0.5, moe = 1e-5)
   expect_no_warning(d <- as.data.frame(x))
-  expect_equal(d$n_int, 9603647052)
+  expect_equal(d$n, 9603647052)
   expect_no_warning(
     d <- as.data.frame(power_prop(p1 = 0.5, p2 = 0.50001, power = 0.8))
   )
-  expect_equal(d$n1_int, d$n2_int)
-  expect_gt(d$n1_int, .Machine$integer.max)
-  expect_type(as.data.frame(n_prop(p = 0.3, moe = 0.05))$n_int, "integer")
+  expect_equal(d$n1, d$n2)
+  expect_gt(d$n1, .Machine$integer.max)
 })

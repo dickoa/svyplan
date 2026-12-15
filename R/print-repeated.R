@@ -481,6 +481,9 @@ as.data.frame.svyplan_overlap <- function(
 #' @param row.names,optional,stringsAsFactors,validRN Standard
 #'   `as.data.frame()` arguments.
 #' @param ... An unused argument is an error.
+#' @param solution For `as.data.frame()` on a result of [n_panel()], the
+#'   solution of the wave table, `"integer"` (default), `"continuous"`, or
+#'   both, stacked and named in `.solution`.
 #' @return The method-specific result:
 #' \describe{
 #'   \item{`print()`}{Returns its argument invisibly.}
@@ -489,9 +492,13 @@ as.data.frame.svyplan_overlap <- function(
 #'     at each period.}
 #'   \item{`format()`}{Returns a string.}
 #'   \item{`as.double()`}{Returns the recruitment count.}
-#'   \item{`as.integer()`}{Returns the whole units to which the recruitment
-#'     count rounds up.}
-#'   \item{`as.data.frame()`}{Returns the wave table.}
+#'   \item{`as.integer()`}{Returns the whole recruitment. If the panel
+#'     has no integer solution, the method stops with an error of class
+#'     `svyplan_error_no_solution`.}
+#'   \item{`as.data.frame()`}{Returns the wave table. If the requested
+#'     integer solution does not exist, its rows have missing results
+#'     and the method issues a warning of class
+#'     `svyplan_warning_no_solution`.}
 #' }
 #'
 #' @examples
@@ -590,6 +597,15 @@ print.summary.svyplan_panel <- function(x, ...) {
 #' @noRd
 .panel_operational <- function(x) {
   .panel_resp_prob(x)
+  if (!is.null(x[["integer"]])) {
+    return(structure(.solution_view(x, "integer"), whole = TRUE))
+  }
+  if (
+    identical(x$solved, "n_recruit") ||
+      identical(x$params[["solution"]], "continuous")
+  ) {
+    return(structure(x, whole = if (is.null(x$solved)) NA else FALSE))
+  }
   recruit <- .whole_count(.panel_recruit(x))
   if (recruit == .panel_recruit(x)) {
     return(structure(x, whole = TRUE))
@@ -650,10 +666,16 @@ print.summary.svyplan_panel <- function(x, ...) {
 format.svyplan_panel <- function(x, ...) {
   .check_unused_dots(...)
   sprintf(
-    "svyplan_panel [%s, %d waves, recruit %g]",
+    "svyplan_panel [%s, %d waves, recruit %s]",
     x$design,
     nrow(x$waves),
-    .panel_recruit(x)
+    if (.panel_fit_without_integer(x)) {
+      paste(format(.panel_recruit(x)), "continuous")
+    } else if (is.null(x[["integer"]])) {
+      format(.panel_recruit(x))
+    } else {
+      format(as.integer(x))
+    }
   )
 }
 
@@ -669,6 +691,12 @@ as.double.svyplan_panel <- function(x, ...) {
 as.integer.svyplan_panel <- function(x, ...) {
   .check_unused_dots(...)
   # Not $n_assured. Which count to field is the planner's call.
+  if (.panel_fit_without_integer(x)) {
+    .stop_panel_no_integer()
+  }
+  if (!is.null(x[["integer"]])) {
+    return(.coerce_count(.panel_recruit(.solution_view(x, "integer"))))
+  }
   .coerce_count(.whole_count(.panel_recruit(x)))
 }
 
@@ -680,10 +708,36 @@ as.data.frame.svyplan_panel <- function(
   optional = FALSE,
   stringsAsFactors = FALSE,
   validRN = TRUE,
-  ...
+  ...,
+  solution = "integer"
 ) {
   .check_unused_dots(...)
-  out <- x$waves
+  solution <- .panel_solution(x, solution, missing(solution), several = TRUE)
+  out <- if (is.null(solution)) {
+    x$waves
+  } else if (.panel_fit_without_integer(x)) {
+    if ("integer" %in% solution) {
+      warning(warningCondition(
+        paste0(
+          .panel_no_integer_msg,
+          " and its integer rows have missing results. Use solution = \"continuous\""
+        ),
+        class = "svyplan_warning_no_solution"
+      ))
+    }
+    ## The absent integer solution keeps the wave design, without results.
+    rows <- lapply(solution, function(s) {
+      w <- x$waves
+      if (s == "integer") {
+        computed <- c("n_resp", "se", "moe", "cv", "expected_cases")
+        w[intersect(computed, names(w))] <- NA_real_
+      }
+      cbind(data.frame(.solution = s, stringsAsFactors = FALSE), w)
+    })
+    do.call(rbind, rows)
+  } else {
+    .solution_rows(x, solution, function(v) v$waves)
+  }
   if (!is.null(row.names)) {
     rownames(out) <- row.names
   }

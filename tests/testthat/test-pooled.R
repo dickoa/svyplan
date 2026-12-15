@@ -629,7 +629,7 @@ test_that("n_pooled inverts prec_pooled exactly", {
       overlap = g$ov,
       cor_decay = 0.8
     )
-    back <- prec_pooled(res)
+    back <- prec_pooled(res, solution = "continuous")
     expect_equal(
       back$moe,
       1,
@@ -697,7 +697,7 @@ test_that("every target is attainable at full response with no overlap", {
   # N and never past it.
   res <- n_pooled(var = 100, moe = 0.01, occasions = 4, N = 500)
   expect_true(res$n < 500)
-  expect_equal(prec_pooled(res)$moe, 0.01)
+  expect_equal(prec_pooled(res, solution = "continuous")$moe, 0.01)
 })
 
 test_that("a size beyond the population is reported as unattainable", {
@@ -711,11 +711,11 @@ test_that("a size beyond the population is reported as unattainable", {
 
 test_that("relative targets round-trip on both scales", {
   a <- n_pooled(var = 100, mu = 20, rmoe = 0.05, occasions = 4)
-  expect_equal(prec_pooled(a)$rmoe, 0.05)
+  expect_equal(prec_pooled(a, solution = "continuous")$rmoe, 0.05)
   b <- n_pooled(var = 100, mu = 20, cv = 0.02, occasions = 4)
-  expect_equal(prec_pooled(b)$cv, 0.02)
+  expect_equal(prec_pooled(b, solution = "continuous")$cv, 0.02)
   d <- n_pooled(p = 0.3, rmoe = 0.05, occasions = 4)
-  expect_equal(prec_pooled(d)$rmoe, 0.05)
+  expect_equal(prec_pooled(d, solution = "continuous")$rmoe, 0.05)
 })
 
 test_that("cv and rmoe need a level", {
@@ -814,11 +814,17 @@ test_that("print reports the net size when response is below full", {
 test_that("confint centers on the level and requires one", {
   res <- n_pooled(var = 100, mu = 20, moe = 1, occasions = 4)
   ci <- confint(res)
-  expect_equal(unname(ci[1, 1]), 20 - res$moe)
-  expect_equal(unname(ci[1, 2]), 20 + res$moe)
+  ## At the integer solution, 97 units: moe = z sqrt(100 / (4 * 97)).
+  moe <- qnorm(0.975) * sqrt(100 / (4 * 97))
+  expect_identical(res$integer$n, 97)
+  expect_equal(unname(ci[1, 1]), 20 - moe)
+  expect_equal(unname(ci[1, 2]), 20 + moe)
   bare <- n_pooled(var = 100, moe = 1, occasions = 4)
   expect_error(confint(bare), "'mu'")
-  expect_equal(unname(confint(prec_pooled(res))[1, 1]), 20 - res$moe)
+  expect_equal(
+    unname(confint(prec_pooled(res, solution = "continuous"))[1, 1]),
+    20 - res$moe
+  )
 })
 
 test_that("predict varies a pooled target over a grid", {
@@ -861,7 +867,7 @@ test_that("predict varies occasions only where the profile is flat", {
 test_that("predict on a pooled precision object refits each row", {
   res <- prec_pooled(var = 100, n = 500, occasions = 4)
   out <- predict(res, data.frame(n = c(100, 200)))
-  expect_equal(out$se[2L], prec_pooled(var = 100, n = 200, occasions = 4)$se)
+  expect_equal(out$.se[2L], prec_pooled(var = 100, n = 200, occasions = 4)$se)
 })
 
 test_that("the round trip requires a result of type pooled", {
@@ -970,13 +976,16 @@ test_that("a stored issued profile is an error when a round trip lowers response
     cor_decay = 0.8
   )
   expect_equal(x$params$overlap_basis, "issued")
-  expect_error(prec_pooled(x, resp_rate = 0.8), "issued samples")
+  expect_error(
+    prec_pooled(x, resp_rate = 0.8, solution = "continuous"),
+    "issued samples"
+  )
   expect_error(
     expect_warning(predict(x, data.frame(resp_rate = 0.8)), "issued samples"),
     "all rows failed"
   )
   # Re-reading it unchanged is fine, response still being full.
-  expect_equal(prec_pooled(x)$moe, 1)
+  expect_equal(prec_pooled(x, solution = "continuous")$moe, 1)
   expect_equal(nrow(predict(x, data.frame(moe = c(0.5, 1)))), 2L)
 })
 
@@ -1552,10 +1561,10 @@ test_that("predict() keeps an inherited rotation and drops a replaced one", {
     overlap_cor = 1
   )
   inherited <- predict(x, data.frame(n = 2))
-  expect_equal(inherited$se, x$se, tolerance = 1e-12)
+  expect_equal(inherited$.se, x$se, tolerance = 1e-12)
   replaced <- predict(x, data.frame(overlap = 0))
   expect_equal(
-    replaced$se,
+    replaced$.se,
     prec_pooled(
       var = 3.5,
       n = 2,
@@ -1567,10 +1576,14 @@ test_that("predict() keeps an inherited rotation and drops a replaced one", {
     tolerance = 1e-12
   )
   y <- n_pooled(x)
-  expect_equal(predict(y, data.frame(moe = y$moe))$n, y$n, tolerance = 1e-9)
+  expect_equal(
+    predict(y, data.frame(moe = y$moe), solution = "continuous")$.n,
+    y$n,
+    tolerance = 1e-9
+  )
   # Over a longer horizon the rotation re-derives its lags.
   expect_equal(
-    predict(y, data.frame(occasions = 3))$n,
+    predict(y, data.frame(occasions = 3), solution = "continuous")$.n,
     n_pooled(
       var = 3.5,
       moe = y$moe,
@@ -1602,20 +1615,20 @@ test_that("a pooled round trip rebuilds its lags from the inputs as given", {
     overlap = 0.5,
     cor_decay = 0.8
   )
-  pr <- prec_pooled(fit)
+  pr <- prec_pooled(fit, solution = "continuous")
   fresh <- function(...) {
     prec_pooled(var = 100, mu = 10, n = fit$n, overlap = 0.5, ...)$se
   }
   expect_equal(
-    prec_pooled(fit, cor_decay = 0.7)$se,
+    prec_pooled(fit, cor_decay = 0.7, solution = "continuous")$se,
     fresh(occasions = 4, cor_decay = 0.7)
   )
   expect_equal(
-    prec_pooled(fit, occasions = 6)$se,
+    prec_pooled(fit, occasions = 6, solution = "continuous")$se,
     fresh(occasions = 6, cor_decay = 0.8)
   )
   expect_equal(
-    prec_pooled(fit, overlap_cor = 0.6)$se,
+    prec_pooled(fit, overlap_cor = 0.6, solution = "continuous")$se,
     fresh(occasions = 4, overlap_cor = 0.6)
   )
   expect_equal(
@@ -1649,8 +1662,8 @@ test_that("a pooled round trip rebuilds its lags from the inputs as given", {
     overlap_cor = 0.6
   )
   expect_error(
-    prec_pooled(shaped, occasions = 6),
+    prec_pooled(shaped, occasions = 6, solution = "continuous"),
     "one number or one per lag \\(5 for 6 occasions\\)"
   )
-  expect_equal(prec_pooled(fit)$se, pr$se)
+  expect_equal(prec_pooled(fit, solution = "continuous")$se, pr$se)
 })

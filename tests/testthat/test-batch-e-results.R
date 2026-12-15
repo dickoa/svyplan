@@ -1,6 +1,6 @@
 ## Results, displays and messages
 
-test_that("a cluster domain design reports its national cv in $operational", {
+test_that("a cluster domain design reports its national cv in $integer", {
   frame <- data.frame(
     region = c("N", "N", "S", "S"),
     stratum = c("a", "b", "c", "d"),
@@ -17,7 +17,7 @@ test_that("a cluster domain design reports its national cv in $operational", {
     alloc = "optimal",
     domains = "region"
   ))
-  op <- two$operational
+  op <- two$integer
   expect_equal(op$cv, op$rmoe / qnorm(0.975), tolerance = 1e-12)
   expect_equal(
     op$cv,
@@ -31,7 +31,7 @@ test_that("a cluster domain design reports its national cv in $operational", {
     alloc = "optimal",
     domains = "region"
   ))
-  op3 <- three$operational
+  op3 <- three$integer
   expect_equal(op3$cv, op3$rmoe / qnorm(0.975), tolerance = 1e-12)
 })
 
@@ -50,7 +50,7 @@ test_that("$detail flags the continuous binding row, as $domains names it", {
   ))
   expect_false(identical(
     fit$domains$.binding,
-    fit$operational$domains$.binding
+    fit$integer$domains$.binding
   ))
   for (lev in c("N", "S")) {
     det <- fit$detail[fit$detail$region == lev, ]
@@ -77,7 +77,7 @@ test_that("the binding domain is the one furthest from its target", {
   ))
   expect_equal(fit$domains$.cv[1], fit$domains$.cv[2])
   expect_identical(fit$binding, "b")
-  expect_identical(fit$operational$binding, "b")
+  expect_identical(fit$integer$binding, "b")
 })
 
 test_that("the two-phase print counts phase-1 respondents among eligible units", {
@@ -97,7 +97,7 @@ test_that("the two-phase print counts phase-1 respondents among eligible units",
   )
   rate <- fit$responding[["n_phase1"]] / fit$n[["n_phase1"]]
   expect_equal(rate, 0.72)
-  expected <- fit$operational$n[["n_phase1"]] * rate
+  expected <- fit$integer$n[["n_phase1"]] * rate
   expect_output(
     print(fit),
     sprintf("expected respondents  %.1f in phase 1", expected)
@@ -120,7 +120,10 @@ test_that("a cluster n_alloc() print names its stages and its PSU total", {
     out[1L],
     "Stratified allocation (optimal, 2 stages, 2 strata)"
   )
-  expect_true(any(grepl(sprintf("^  n_1 +%d$", sum(two$detail$n_1_int)), out)))
+  expect_true(any(grepl(
+    sprintf("^  n_1 +%d$", sum(two$integer$detail$.n_1)),
+    out
+  )))
   three <- n_alloc(
     transform(frame, icc_2 = 0.1, cost_3 = 5),
     cv = 0.03,
@@ -132,7 +135,7 @@ test_that("a cluster n_alloc() print names its stages and its PSU total", {
     "Stratified allocation (optimal, 3 stages, 2 strata)"
   )
   expect_true(any(grepl(
-    sprintf("^  n_1 +%d$", sum(three$detail$n_1_int)),
+    sprintf("^  n_1 +%d$", sum(three$integer$detail$.n_1)),
     out
   )))
 })
@@ -193,12 +196,20 @@ test_that("a free-take summary shows both takes and calls them optimized", {
   expect_no_match(stage_f, "take_2 continuous")
 })
 
-test_that("prec_cluster() of a fit at an explicit n is not called the continuous optimum", {
+test_that("prec_cluster() of a fit at an explicit n is not called the continuous solution", {
   fit <- n_cluster(c(500, 50), icc = 0.05, cv = 0.05, unit_relvar = 1)
   at_n <- prec_cluster(fit, n = c(100, 10))
-  expect_null(at_n$params$continuous_optimum)
-  expect_false(any(grepl("continuous optimum", capture.output(print(at_n)))))
-  expect_true(prec_cluster(fit)$params$continuous_optimum)
+  expect_null(at_n$params$solution)
+  expect_false(any(grepl("continuous solution", capture.output(print(at_n)))))
+  expect_identical(prec_cluster(fit)$params$solution, "integer")
+  expect_identical(
+    prec_cluster(fit, solution = "continuous")$params$solution,
+    "continuous"
+  )
+  expect_error(
+    prec_cluster(fit, n = c(100, 10), solution = "integer"),
+    "only to sizes solved by a fit"
+  )
 })
 
 test_that("stage labels read as words and population sizes have stage names", {
@@ -210,7 +221,7 @@ test_that("stage labels read as words and population sizes have stage names", {
     unit_relvar = 1
   )
   out <- capture.output(print(fit))
-  expect_true("  stages        ea x hh" %in% out)
+  expect_true("  stages            ea x hh" %in% out)
   expect_match(paste(out, collapse = " "), "N = (200, 20000)", fixed = TRUE)
   expect_output(print(summary(fit)), "N +200, 20000")
   expect_output(print(summary(fit)), "\nea +[0-9]+ +[0-9.]+\n")
@@ -269,7 +280,7 @@ test_that("the budget frontier of a bounded free take starts at a feasible budge
     take_2_max = 18,
     take_2_step = 3
   )
-  expect_equal(grid[1], floor_fit$operational$cost)
+  expect_equal(grid[1], floor_fit$integer$cost)
   expect_no_error(expect_no_warning(
     n_alloc_joint(
       frame,
@@ -311,8 +322,8 @@ test_that("a register budget that buys a census gives objective 0", {
     budget = 7000,
     psu = psu
   )
-  expect_equal(fit$operational$objective_value, 0, tolerance = 1e-12)
-  expect_lte(fit$operational$cost, 7000)
+  expect_equal(fit$integer$objective_value, 0, tolerance = 1e-12)
+  expect_lte(fit$integer$cost, 7000)
 })
 
 test_that("the summary of a register precision assessment prints", {
@@ -346,7 +357,7 @@ test_that("the summary of a register precision assessment prints", {
   )
   out <- expect_no_error(capture.output(print(summary(prec_alloc_joint(fit)))))
   expect_true(any(grepl(
-    sprintf("^  certainty PSUs +%d \\(", sum(fit$psu$certainty)),
+    sprintf("^  certainty PSUs +%d \\(", sum(fit$psu$.certainty)),
     out
   )))
 })
@@ -435,6 +446,6 @@ test_that("a domain summary flags the field binding with the field precision", {
     domains = "region"
   ))
   s <- summary(fit)
-  field <- fit$operational$domains$.binding
+  field <- fit$integer$domains$.binding
   expect_identical(s$indicators$name[s$indicators$binding], field)
 })

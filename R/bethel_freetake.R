@@ -199,7 +199,7 @@
           if (length(label) > 5L) {
             shown <- sprintf("%s and %d more", shown, length(label) - 5L)
           }
-          stop(
+          .stop_infeasible(
             sprintf(
               "%d PSU%s in 'psu' hold%s fewer units than the take 'take_2' of %s stratum (%s). Merge each with a neighboring PSU, as merge_psus() does, or flag it in 'psu$certainty'",
               length(label),
@@ -207,8 +207,7 @@
               if (length(label) == 1L) "s" else "",
               if (length(label) == 1L) "its" else "their",
               shown
-            ),
-            call. = FALSE
+            )
           )
         }
         m_max_int[h] <- b_h
@@ -230,7 +229,7 @@
             if (length(label) > 5L) {
               shown <- sprintf("%s and %d more", shown, length(label) - 5L)
             }
-            stop(
+            .stop_infeasible(
               sprintf(
                 "%d PSU%s in 'psu' hold%s fewer units than 'take_2_min' (%d) in stratum '%s' (%s). Lower 'take_2_min', merge with merge_psus(), or flag in 'psu$certainty'",
                 length(label),
@@ -239,8 +238,7 @@
                 as.integer(t_min[h]),
                 stratum[h],
                 shown
-              ),
-              call. = FALSE
+              )
             )
           }
           cap_h <- if (is.na(t_max_user[h])) {
@@ -465,9 +463,8 @@
   m_step <- ifelse(free, t_step, 1)
 
   if (any(free & m_min > m_max_int)) {
-    stop(
-      "'take_2_min' exceeds the maximum feasible take in at least one stratum",
-      call. = FALSE
+    .stop_infeasible(
+      "'take_2_min' exceeds the maximum feasible take in at least one stratum"
     )
   }
 
@@ -841,12 +838,11 @@
   y_min <- pmax(L_ult, ft_spec$take_2_min)
   if (any(y_min > y_max + 1e-8)) {
     bad <- stratum[y_min > y_max + 1e-8]
-    stop(
+    .stop_infeasible(
       sprintf(
         "stratum bounds and take bounds are infeasible for stratum: %s",
         paste(bad, collapse = ", ")
-      ),
-      call. = FALSE
+      )
     )
   }
 
@@ -2173,12 +2169,12 @@
     hi <- pmin(prob$N_1[h], floor(prob$N[h] / ms + 1e-9))
     ok <- lo <= hi
     if (!any(ok)) {
-      stop(
+      .stop_infeasible(
         sprintf(
           "no integer (n_1, take_2) satisfies the bounds for stratum '%s'",
           prob$stratum_ids[h]
         ),
-        call. = FALSE
+        integer = TRUE
       )
     }
     owner_list[[h]] <- rep.int(h, sum(ok))
@@ -2291,12 +2287,12 @@
     if (!length(bad)) {
       bad <- prob$constraint_ids
     }
-    stop(
+    .stop_infeasible(
       sprintf(
         "no feasible integer allocation meets constraints: %s",
         paste(bad, collapse = ", ")
       ),
-      call. = FALSE
+      integer = TRUE
     )
   }
   if (is.null(r$x)) {
@@ -2343,13 +2339,13 @@
   }
   lowest <- sum(bt$cost[cheap_b] * cheap_x)
   if (lowest > budget + budget_tol) {
-    stop(
+    .stop_infeasible(
       sprintf(
         "no integer allocation fits the budget: the smallest allocation satisfying the stratum bounds costs %.6g against a budget of %.6g",
         lowest,
         budget
       ),
-      call. = FALSE
+      integer = TRUE
     )
   }
 
@@ -2362,13 +2358,13 @@
     )
     if (cost_cheap > budget + budget_tol) {
       if (cheapest$r$bound > budget + budget_tol) {
-        stop(
+        .stop_infeasible(
           sprintf(
             "no integer allocation meets the precision targets within the budget: the cheapest target-feasible integer allocation costs %.6g against a budget of %.6g",
             cost_cheap,
             budget
           ),
-          call. = FALSE
+          integer = TRUE
         )
       }
       stop(structure(
@@ -2670,12 +2666,11 @@
       control = control
     )
     if (identical(solved$classification, "infeasible")) {
-      stop(
+      .stop_infeasible(
         sprintf(
           "precision targets are infeasible: %s",
           paste(solved$infeasible, collapse = ", ")
-        ),
-        call. = FALSE
+        )
       )
     }
     if (!solved$classification %in% c("optimal", "feasible")) {
@@ -2701,23 +2696,21 @@
       .freetake_budget_solve_continuous(prob, budget, control)
     }
     if (identical(fit$status, "infeasible_targets")) {
-      stop(
+      .stop_infeasible(
         sprintf(
           "precision targets are infeasible: %s",
           paste(fit$infeasible, collapse = ", ")
-        ),
-        call. = FALSE
+        )
       )
     }
     if (identical(fit$status, "unaffordable")) {
-      stop(
+      .stop_infeasible(
         sprintf(
           "'budget' cannot fund the precision targets: the cheapest target-feasible design costs %s%.6g, short by %.6g",
           if (isTRUE(fit$exact)) "" else "at least ",
           fit$cost_min,
           fit$shortfall
-        ),
-        call. = FALSE
+        )
       )
     }
     if (identical(fit$status, "unknown")) {

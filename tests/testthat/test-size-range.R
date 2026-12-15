@@ -84,7 +84,7 @@ test_that("an infinite size and a total past 2^53 are an error", {
     )
   }
   expect_error(cluster(1e8 + 1), class = cls)
-  expect_identical(unname(cluster(1e7)$operational$n), c(10000000L, 10000000L))
+  expect_identical(unname(cluster(1e7)$integer$n), c(10000000L, 10000000L))
   joint <- function(floor) {
     n_alloc_joint(
       data.frame(stratum = c("a", "b"), N = 6e15),
@@ -94,5 +94,5 @@ test_that("an infinite size and a total past 2^53 are an error", {
     )
   }
   expect_error(joint(5e15), class = cls)
-  expect_identical(joint(4e15)$operational$n, 8e15)
+  expect_identical(joint(4e15)$integer$n, 8e15)
 })

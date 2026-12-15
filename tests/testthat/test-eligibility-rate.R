@@ -338,8 +338,8 @@ test_that("the inverse functions pass eligibility_rate both ways", {
     resp_rate = 0.9,
     eligibility_rate = 0.9
   )
-  expect_equal(prec_prop(x)$moe, 0.03)
-  expect_equal(n_prop(prec_prop(x))$n, x$n)
+  expect_equal(prec_prop(x, solution = "continuous")$moe, 0.03)
+  expect_equal(n_prop(prec_prop(x, solution = "continuous"))$n, x$n)
   m <- n_mean(
     var = 4,
     moe = 0.2,
@@ -347,7 +347,7 @@ test_that("the inverse functions pass eligibility_rate both ways", {
     resp_rate = 0.9,
     eligibility_rate = 0.8
   )
-  expect_equal(prec_mean(m)$moe, 0.2)
+  expect_equal(prec_mean(m, solution = "continuous")$moe, 0.2)
   q <- n_ratio(
     r = 0.5,
     cv_num = 0.8,
@@ -358,7 +358,7 @@ test_that("the inverse functions pass eligibility_rate both ways", {
     resp_rate = 0.9,
     eligibility_rate = 0.9
   )
-  expect_equal(prec_ratio(q)$cv, 0.05)
+  expect_equal(prec_ratio(q, solution = "continuous")$cv, 0.05)
   ch <- n_change(
     p = c(0.3, 0.35),
     moe = 0.04,
@@ -368,7 +368,7 @@ test_that("the inverse functions pass eligibility_rate both ways", {
     overlap = 0.5,
     overlap_cor = 0.4
   )
-  expect_equal(prec_change(ch)$moe, 0.04)
+  expect_equal(prec_change(ch, solution = "continuous")$moe, 0.04)
   po <- n_pooled(
     p = 0.3,
     occasions = 4,
@@ -379,7 +379,7 @@ test_that("the inverse functions pass eligibility_rate both ways", {
     overlap = 0.5,
     overlap_cor = 0.5
   )
-  expect_equal(prec_pooled(po)$moe, 0.02)
+  expect_equal(prec_pooled(po, solution = "continuous")$moe, 0.02)
   cl <- n_cluster(
     stage_cost = c(500, 50),
     icc = 0.05,
@@ -390,7 +390,7 @@ test_that("the inverse functions pass eligibility_rate both ways", {
     N = c(400, 40000),
     unit_relvar = 1
   )
-  expect_equal(n_cluster(prec_cluster(cl))$n, cl$n)
+  expect_equal(n_cluster(prec_cluster(cl, solution = "continuous"))$n, cl$n)
   # The panel's eligibility converts respondents to issued units, and the
   # target's population of 20000 stays behind the requirement
   expect_warning(
@@ -402,7 +402,10 @@ test_that("the inverse functions pass eligibility_rate both ways", {
     ),
     "sized against 20000 units in scope"
   )
-  expect_warning(back <- prec_panel(pa), "keeps that population")
+  expect_warning(
+    back <- prec_panel(pa, solution = "continuous"),
+    "keeps that population"
+  )
   expect_equal(back$n_resp, pa$n_resp)
   expect_equal(pa$moe, 0.03)
 })
@@ -464,7 +467,7 @@ test_that("n_multi() sizes every row with its own eligibility_rate", {
     n_mean(var = 4, mu = 10, moe = 0.3, N = 5000, resp_rate = 0.9)$n
   )
   expect_equal(res$detail$.n, rows)
-  expect_equal(prec_multi(res)$detail$.moe[1L], 0.03)
+  expect_equal(prec_multi(res, solution = "continuous")$detail$.moe[1L], 0.03)
   floor <- n_multi(
     data.frame(p = 0.3, moe = 0.03, min_cases = 200),
     resp_rate = 0.9,
@@ -509,7 +512,11 @@ test_that("cluster indicators take eligibility_rate as one argument", {
   )
   expect_equal(a$n, b$n)
   expect_equal(a$indicators$resp_rate, ind$resp_rate)
-  expect_equal(n_cluster(prec_cluster(a))$n, a$n, tolerance = 1e-6)
+  expect_equal(
+    n_cluster(prec_cluster(a, solution = "continuous"))$n,
+    a$n,
+    tolerance = 1e-6
+  )
   expect_error(
     n_cluster(transform(ind, eligibility_rate = 0.9), stage_cost = c(500, 50)),
     "give the argument 'eligibility_rate'"
@@ -527,7 +534,7 @@ test_that("n_alloc() weights strata by their population in scope", {
   )
   e <- c(0.95, 0.75)
   ney <- n_alloc(fr, n = 800, resp_rate = 0.9, eligibility_rate = e)
-  expect_equal(ney$detail$n, 800 * sqrt(e) / sum(sqrt(e)))
+  expect_equal(ney$detail$.n, 800 * sqrt(e) / sum(sqrt(e)))
   prop <- n_alloc(
     fr,
     n = 800,
@@ -535,19 +542,19 @@ test_that("n_alloc() weights strata by their population in scope", {
     resp_rate = 0.9,
     eligibility_rate = e
   )
-  resp <- prop$detail$n * 0.9 * e
+  resp <- prop$detail$.n * 0.9 * e
   expect_equal(resp / sum(resp), e / sum(e))
   W <- e / sum(e)
-  n_h <- ney$detail$n
+  n_h <- ney$detail$.n
   se <- sqrt(sum(W^2 * 100 / (n_h * 0.9 * e) * (1 - n_h * 0.9 / 5000)))
-  expect_equal(prec_alloc(ney)$se, se)
+  expect_equal(prec_alloc(ney, solution = "continuous")$se, se)
   expect_equal(
     n_alloc(
       transform(fr, eligibility_rate = e),
       n = 800,
       resp_rate = 0.9
-    )$detail$n,
-    ney$detail$n
+    )$detail$.n,
+    ney$detail$.n
   )
 })
 
@@ -560,7 +567,7 @@ test_that("a scalar eligibility_rate in n_alloc() matches a frame of N * e", {
   )
   a <- n_alloc(fr, cv = 0.01, resp_rate = 0.9, eligibility_rate = 0.8)
   b <- n_alloc(transform(fr, N = N * 0.8), cv = 0.01, resp_rate = 0.9)
-  expect_equal(a$detail$n, b$detail$n / 0.8)
+  expect_equal(a$detail$.n, b$detail$.n / 0.8)
   cl <- data.frame(
     stratum = c("u", "r"),
     N = c(50000, 50000),
@@ -584,7 +591,7 @@ test_that("a scalar eligibility_rate in n_alloc() matches a frame of N * e", {
       resp_rate = 0.9,
       fpc = fpc
     )
-    expect_equal(a$detail$n, b$detail$n / 0.9)
+    expect_equal(a$detail$.n, b$detail$.n / 0.9)
   }
   ms <- data.frame(
     stratum = rep(c("u", "r"), 2),
@@ -606,7 +613,7 @@ test_that("a scalar eligibility_rate in n_alloc() matches a frame of N * e", {
     targets = tg,
     resp_rate = 0.9
   )
-  expect_equal(a$detail$n, b$detail$n / 0.9)
+  expect_equal(a$detail$.n, b$detail$.n / 0.9)
 })
 
 test_that("allocation output reads the population in scope", {
@@ -618,17 +625,18 @@ test_that("allocation output reads the population in scope", {
     eligibility_rate = c(0.95, 0.75)
   )
   a <- n_alloc(fr, n = 800, resp_rate = 0.9)
-  expect_equal(prec_alloc(a)$cv, a$cv)
+  expect_equal(prec_alloc(a, solution = "continuous")$cv, a$cv)
+  expect_equal(prec_alloc(a)$cv, a$integer$cv)
   expect_equal(
-    effective_n(a, continuous = TRUE),
-    sum(a$detail$n * 0.9 * c(0.95, 0.75)) /
-      as.double(design_effect(a, continuous = TRUE))
+    effective_n(a, solution = "continuous"),
+    sum(a$detail$.n * 0.9 * c(0.95, 0.75)) /
+      as.double(design_effect(a, solution = "continuous"))
   )
   g <- predict(
     n_alloc(fr[1:4], n = 800, resp_rate = 0.9),
     data.frame(eligibility_rate = c(0.8, 1))
   )
-  expect_gt(g$se[1L], g$se[2L])
+  expect_gt(g$.se[1L], g$.se[2L])
   out <- capture.output(summary(a))
   expect_true(any(grepl("eligibility_rate +0.75 to 0.95 by stratum", out)))
 })
@@ -645,8 +653,12 @@ test_that("eligibility_rate is printed and stored only when it is set", {
   expect_equal(x$expected_cases, x$n * 0.9 * 0.95 * 0.3)
   pw <- power_prop(p1 = 0.3, p2 = 0.4, resp_rate = 0.9, eligibility_rate = 0.9)
   expect_true(any(grepl("\\beligibility_rate = 0.9\\b", capture.output(pw))))
-  g <- predict(x, data.frame(eligibility_rate = c(0.9, 1)))
-  expect_equal(g$n[2L], n_prop(p = 0.3, moe = 0.03, resp_rate = 0.9)$n)
+  g <- predict(
+    x,
+    data.frame(eligibility_rate = c(0.9, 1)),
+    solution = "continuous"
+  )
+  expect_equal(g$.n[2L], n_prop(p = 0.3, moe = 0.03, resp_rate = 0.9)$n)
 })
 
 ## Refusals
@@ -718,7 +730,7 @@ test_that("a register allocation takes eligibility_rate per stratum", {
     resp_rate = 0.9,
     eligibility_rate = 1
   )
-  expect_identical(same$detail$n, base$detail$n)
+  expect_identical(same$detail$.n, base$detail$.n)
   fr <- transform(z$frame, eligibility_rate = c(0.95, 0.9, 0.8, 0.7))
   fit <- n_alloc_joint(
     fr,
@@ -727,7 +739,7 @@ test_that("a register allocation takes eligibility_rate per stratum", {
     psu = z$psu,
     resp_rate = 0.9
   )
-  expect_false(isTRUE(all.equal(fit$detail$n, base$detail$n)))
+  expect_false(isTRUE(all.equal(fit$detail$.n, base$detail$.n)))
   assessed <- prec_alloc_joint(fit)$detail
   expect_true(all(assessed$.cv <= z$targets$cv + 1e-9))
   bad <- transform(z$measures, eligibility_rate = 0.9)
@@ -748,7 +760,7 @@ test_that("a register solve is the joint solve at the register design effect", {
     psu = z$psu,
     resp_rate = 0.9
   )
-  certain <- fit$psu$certainty
+  certain <- fit$psu$.certainty
   h_of <- match(z$measures$stratum, fr$stratum)
   deff_r <- vapply(
     seq_len(nrow(z$measures)),
@@ -774,7 +786,7 @@ test_that("a register solve is the joint solve at the register design effect", {
     targets = z$targets,
     resp_rate = 0.9
   )
-  expect_equal(fit$detail$n, joint$detail$n, tolerance = 1e-3)
+  expect_equal(fit$detail$.n, joint$detail$.n, tolerance = 1e-3)
 })
 
 test_that("a register state's score is its variance over the population in scope", {
@@ -861,14 +873,14 @@ test_that("a cluster design effect reads the take in scope", {
       unit_relvar = 1
     )
     expect_equal(
-      as.double(design_effect(scoped, continuous = TRUE)),
-      as.double(design_effect(folded, continuous = TRUE))
+      as.double(design_effect(scoped, solution = "continuous")),
+      as.double(design_effect(folded, solution = "continuous"))
     )
     expect_equal(
-      effective_n(scoped, continuous = TRUE),
-      effective_n(folded, continuous = TRUE)
+      effective_n(scoped, solution = "continuous"),
+      effective_n(folded, solution = "continuous")
     )
-    expect_equal(effective_n(scoped, continuous = TRUE), 1 / 0.05^2)
+    expect_equal(effective_n(scoped, solution = "continuous"), 1 / 0.05^2)
   }
   scoped <- prec_cluster(
     icc = 0.05,
@@ -1026,8 +1038,12 @@ test_that("an issued overlap profile is accepted at full response in scope", {
     overlap = rot,
     cor_decay = 0.8
   )
-  res <- predict(fit, data.frame(eligibility_rate = c(0.7, 0.8)))
-  expect_equal(res$n[2L], fit$n)
+  res <- predict(
+    fit,
+    data.frame(eligibility_rate = c(0.7, 0.8)),
+    solution = "continuous"
+  )
+  expect_equal(res$.n[2L], fit$n)
   expect_error(
     expect_warning(
       predict(fit, data.frame(resp_rate = 0.9)),

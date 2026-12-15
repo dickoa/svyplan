@@ -41,7 +41,7 @@ test_that("a register without psu_id or certainty plans without a warning", {
       psu = z$psu
     )
   )
-  expect_false(any(fit$psu$certainty))
+  expect_false(any(fit$psu$.certainty))
   expect_null(fit$psu$psu_id)
   expect_no_warning(prec_alloc_joint(fit))
   expect_no_warning(
@@ -147,8 +147,9 @@ test_that("a register with psu_id and certainty still has both", {
     psu = psu
   )
   expect_identical(fit$psu$psu_id, psu$psu_id)
-  expect_true(fit$psu$certainty[1L])
-  expect_true(fit$psu$.certainty_source[1L] %in% c("supplied", "threshold"))
+  expect_true(fit$psu$.certainty[1L])
+  expect_identical(fit$psu$.certainty_source[1L], "prespecified")
+  expect_identical(fit$psu$certainty, psu$certainty)
 })
 
 test_that("indicators with moe targets and no var plan without a warning", {

@@ -284,8 +284,17 @@ test_that("confint on a ratio uses the t quantile when df is set", {
   ci <- confint(res)
   half <- (ci[2L] - ci[1L]) / 2
 
-  expect_equal(half, qt(0.975, 7) * res$se, tolerance = 1e-10)
-  expect_gt(half, qnorm(0.975) * res$se)
+  ## The interval of the integer solution, 259 units.
+  expect_identical(res$integer$n, 259)
+  se <- prec_ratio(
+    r = 2,
+    n = 259,
+    cv_num = 1.1,
+    cv_den = 0.6,
+    component_cor = 0.7
+  )$se
+  expect_equal(half, qt(0.975, 7) * se, tolerance = 1e-10)
+  expect_gt(half, qnorm(0.975) * se)
 })
 
 test_that("a negative ratio is precise at a strongly negative correlation", {
@@ -308,7 +317,7 @@ test_that("a ratio result round-trips through prec_multi() and back", {
     component_cor = 0.7,
     cv = 0.05
   ))
-  prec <- prec_multi(sized)
+  prec <- prec_multi(sized, solution = "continuous")
   back <- n_multi(prec)
 
   expect_s3_class(prec, "svyplan_prec")
@@ -328,7 +337,7 @@ test_that("a clustered ratio result round-trips in both directions", {
     ),
     stage_cost = c(500, 50)
   )
-  prec <- prec_cluster(sized)
+  prec <- prec_cluster(sized, solution = "continuous")
   back <- n_cluster(prec)
 
   expect_equal(prec$detail$.cv, 0.05, tolerance = 1e-6)
@@ -346,7 +355,7 @@ test_that("a mixed table round-trips with its ratio row intact", {
     cv = 0.05
   )
   sized <- n_multi(tbl)
-  back <- n_multi(prec_multi(sized))
+  back <- n_multi(prec_multi(sized, solution = "continuous"))
 
   expect_equal(back$n, sized$n, tolerance = 1e-10)
   expect_equal(back$indicators$r, sized$indicators$r)
@@ -429,12 +438,12 @@ test_that("a refit on another estimand drops the ratio moments", {
   )
   direct <- prec_change(var = c(1, 2), change = 0.1, n = ch$n)
   expect_equal(
-    prec_change(ch, var = c(1, 2), change = 0.1)$moe,
+    prec_change(ch, var = c(1, 2), change = 0.1, solution = "continuous")$moe,
     direct$moe,
     tolerance = 1e-12
   )
   expect_equal(
-    prec_change(ch, p = c(0.3, 0.4))$moe,
+    prec_change(ch, p = c(0.3, 0.4), solution = "continuous")$moe,
     prec_change(p = c(0.3, 0.4), n = ch$n)$moe,
     tolerance = 1e-12
   )
@@ -449,7 +458,7 @@ test_that("a refit on another estimand drops the ratio moments", {
     overlap_cor = 0.3
   )
   expect_equal(
-    prec_pooled(pl, var = 2)$moe,
+    prec_pooled(pl, var = 2, solution = "continuous")$moe,
     prec_pooled(
       occasions = 3,
       var = 2,

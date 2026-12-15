@@ -139,16 +139,16 @@ test_that("cluster prints and summaries fit 60 columns at width 60", {
   expect_setequal(shown, names(fits))
 })
 
-test_that("the print reports the whole field design the object stores", {
+test_that("the print reports the integer solution the object stores", {
   fits <- cl_fits()
   single <- c("budget", "named", "three", "rates", "eligible", "limit")
   checked <- character(0)
   for (nm in single) {
     x <- fits[[nm]]
-    op <- x$operational
+    op <- x$integer
     out <- capture.output(print(x))
     expect_identical(
-      cl_rows(out, "field design"),
+      cl_rows(out, "integer solution"),
       sprintf("%s (%d units)", paste(op$n, collapse = " x "), op$total_n),
       label = nm
     )
@@ -168,14 +168,14 @@ test_that("the respondent row multiplies every rate into the field total", {
   x <- fits$rates
   expect_equal(
     cl_number(capture.output(print(x)), "expected respondents"),
-    x$operational$total_n * 0.95 * 0.85,
+    x$integer$total_n * 0.95 * 0.85,
     tolerance = 0.05
   )
   x <- fits$eligible
   out <- capture.output(print(x))
   expect_equal(
     cl_number(out, "eligible respondents"),
-    x$operational$total_n * 0.9 * 0.7 * 1.4,
+    x$integer$total_n * 0.9 * 0.7 * 1.4,
     tolerance = 0.05
   )
   expect_length(cl_rows(out, "expected respondents"), 0L)
@@ -264,7 +264,7 @@ test_that("the domain table reads each whole domain design", {
   fits <- cl_fits()
   for (nm in c("domains", "joint")) {
     x <- fits[[nm]]
-    od <- x$operational$domains
+    od <- x$integer$domains
     table <- cl_table(capture.output(print(x)), "Domains")
     rows <- strsplit(table[-1L], " +")
     expect_identical(
@@ -288,14 +288,14 @@ test_that("the summary design table pairs the field and continuous designs", {
     d <- summary(x)$design
     table <- cl_table(
       capture.output(print(summary(x))),
-      "Field and continuous designs"
+      "Integer and continuous solutions"
     )
     rows <- strsplit(trimws(table[-1L]), " {2,}")
     expect_length(rows, nrow(d))
     field <- vapply(rows, `[`, "", 2L)
     continuous <- vapply(rows, `[`, "", 3L)
     sizes <- !d$row %in% c("cv", "cost")
-    expect_identical(as.numeric(field[sizes]), d$field[sizes], label = nm)
+    expect_identical(as.numeric(field[sizes]), d$integer[sizes], label = nm)
     expect_equal(
       as.numeric(continuous[sizes]),
       d$continuous[sizes],
@@ -319,7 +319,7 @@ test_that("the summary precision table has a pass column only on a failure", {
   expect_match(cl_table(out, "Precision")[1L], " pass$")
   out <- capture.output(print(summary(fits$multi)))
   header <- cl_table(out, "Precision")[1L]
-  expect_match(header, "^name +target +field +needs$")
+  expect_match(header, "^name +target +integer +needs$")
   needs <- vapply(strsplit(cl_table(out, "Precision")[-1L], " +"), `[`, "", 5L)
   expect_identical(
     as.numeric(needs),
@@ -327,15 +327,15 @@ test_that("the summary precision table has a pass column only on a failure", {
   )
 })
 
-test_that("an assessment at the continuous optimum shows seven digits", {
+test_that("an assessment at the continuous solution shows seven digits", {
   x <- cl_fits()$named
-  out <- capture.output(print(prec_cluster(x)))
+  out <- capture.output(print(prec_cluster(x, solution = "continuous")))
   expect_identical(out[1L], "Cluster precision (2 stages)")
-  expect_match(cl_rows(out, "n"), "\\(continuous optimum\\)$")
+  expect_match(cl_rows(out, "n"), "\\(continuous solution\\)$")
   expect_equal(cl_number(out, "n"), prod(x$n), tolerance = 5e-7)
   expect_identical(cl_rows(out, "stages"), "ea x hh")
-  out <- capture.output(print(prec_cluster(x, n = x$operational$n)))
-  expect_identical(cl_rows(out, "n"), format(x$operational$total_n))
+  out <- capture.output(print(prec_cluster(x, n = x$integer$n)))
+  expect_identical(cl_rows(out, "n"), format(x$integer$total_n))
 })
 
 test_that("a multi-indicator assessment lists its designs when they differ", {

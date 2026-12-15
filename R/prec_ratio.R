@@ -13,6 +13,9 @@
 #' @param n Sample size to evaluate, gross of nonresponse. The responding
 #'   sample is `n * resp_rate * eligibility_rate * eligible_per_unit`.
 #' @param ... Arguments passed to methods. An unused argument is an error.
+#' @param solution For a fit, the solution assessed, `"integer"` (default),
+#'   the design in whole units, or `"continuous"`, the sizes before the
+#'   whole-unit requirement. Not with a size given in `...`.
 #' @param cv_num Coefficient of variation of the numerator variable,
 #'   strictly positive.
 #' @param cv_den Coefficient of variation of the denominator variable,
@@ -55,10 +58,10 @@
 #'
 #' Nothing here is rounded, so passing a continuous `n` back from
 #' [n_ratio()] reproduces its `se`, `moe`, `cv` and `rmoe` exactly.
-#' The print shows `n` as evaluated, and for a fit it states that `n` is
-#' the continuous optimum. For a fit `size`, the whole sample to field is
-#' `ceiling(size$n)`, and `prec_ratio(size, n = ceiling(size$n))` gives its
-#' precision.
+#' The print shows `n` as evaluated, and for a fit it names the solution
+#' assessed. For a fit `size`, `prec_ratio(size)` gives the precision of the
+#' whole sample to field, and `prec_ratio(size, solution = "continuous")`
+#' that of the continuous solution.
 #'
 #' @details
 #'
@@ -198,8 +201,13 @@ prec_ratio.default <- function(
 
 #' @rdname prec_ratio
 #' @export
-prec_ratio.svyplan_n <- function(r, ...) {
+prec_ratio.svyplan_n <- function(r, ..., solution = "integer") {
   x <- r
+  .refuse_solution(!missing(solution) && "n" %in% names(list(...)))
+  solution <- .match_solution(solution, several = FALSE)
+  if (!"n" %in% names(list(...))) {
+    x <- .solution_view(x, solution)
+  }
   if (x$type != "ratio") {
     stop("prec_ratio requires a svyplan_n of type 'ratio'", call. = FALSE)
   }
@@ -222,5 +230,5 @@ prec_ratio.svyplan_n <- function(r, ...) {
     prec_ratio.default,
     .roundtrip_args(args, list(...), prec_ratio.default)
   )
-  .mark_continuous_optimum(out, list(...))
+  .mark_solution(out, list(...), solution)
 }

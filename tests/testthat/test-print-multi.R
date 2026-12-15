@@ -118,7 +118,7 @@ test_that("the printed n and yield are the field size and its yield", {
     x <- fits[[nm]]
     out <- capture.output(print(x))
     n <- as.numeric(sub(" .*$", "", ml_rows(out, "n")))
-    expect_identical(n, as.numeric(.multi_field_n(x)), label = nm)
+    expect_identical(n, as.numeric(x$integer$n), label = nm)
     s <- summary(x)
     if (is.na(s$sizes["respondents"])) {
       expect_length(ml_rows(out, "expected respondents"), 0L)
@@ -200,9 +200,9 @@ test_that("the domain table gives each domain's size and what binds it", {
       expect_identical(
         vapply(rows, `[`, "", 2L),
         if (natural) {
-          sprintf("%.1f", s$domains$field)
+          sprintf("%.1f", s$domains$integer)
         } else {
-          format(s$domains$field)
+          format(s$domains$integer)
         },
         label = nm
       )
@@ -257,7 +257,7 @@ test_that("the summary Precision table shows every indicator", {
     expect_length(tab, nrow(ind) + 1L)
     head <- ml_cells(tab[1L])
     rows <- lapply(tab[-1L], ml_cells)
-    field <- match("field", head)
+    field <- match("integer", head)
     needs <- match("needs", head)
     for (i in seq_len(nrow(ind))) {
       expect_identical(
@@ -276,7 +276,7 @@ test_that("the summary Precision table shows every indicator", {
     capture.output(print(summary(fits$deff))),
     "Precision"
   )[1L])
-  expect_identical(head, c("name", "target", "field", "deff", "needs"))
+  expect_identical(head, c("name", "target", "integer", "deff", "needs"))
 })
 
 test_that("a wide summary Precision table splits within 60 columns", {
@@ -331,13 +331,13 @@ test_that("an assessment prints its sizes and precision from the object", {
   rows <- lapply(ml_table(out, "Precision")[-1L], ml_cells)
   expect_identical(vapply(rows, `[`, "", 2L), c("400", "400", "500"))
 
-  fit <- prec_multi(ml_fits()$simple)
+  fit <- prec_multi(ml_fits()$simple, solution = "continuous")
   n <- fit$params$indicators$n[1L]
   expect_false(n == floor(n))
   shown <- ml_rows(capture.output(print(fit)), "n")
   value <- as.numeric(sub(" .*$", "", shown))
   expect_equal(value, n, tolerance = 5e-7)
-  expect_identical(shown, paste(.fmt_sig(n, 7L), "(continuous optimum)"))
+  expect_identical(shown, paste(.fmt_sig(n, 7L), "(continuous solution)"))
 })
 
 test_that("a domain assessment gives each domain its size", {
@@ -386,9 +386,9 @@ test_that("an assessment of an unnamed table prints its numbered rows", {
   expect_identical(vapply(rows, `[`, "", 3L), c("400", "200"))
 
   fit <- n_multi(data.frame(p = c(0.2, 0.4), moe = c(0.05, 0.04)))
-  back <- prec_multi(fit)
+  back <- prec_multi(fit, solution = "continuous")
   expect_identical(
     ml_rows(capture.output(print(back)), "n"),
-    paste(.fmt_sig(fit$n, 7L), "(continuous optimum)")
+    paste(.fmt_sig(fit$n, 7L), "(continuous solution)")
   )
 })

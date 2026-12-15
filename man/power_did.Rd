@@ -125,8 +125,8 @@ A \code{svyplan_power} object with components:
 \describe{
 \item{\code{n}}{Per-arm sample size (scalar or length-2).}
 \item{\code{power}}{Achieved power.}
-\item{\code{power_int}}{Power at the whole sizes when solving for \code{n}.
-For unequal sizes, \code{n_int} contains the pair used.}
+\item{\code{integer}}{When solving for \code{n}, the integer solution, \code{n} in
+whole units and \code{power} at those sizes.}
 \item{\code{effect}}{DiD effect size.}
 \item{\code{type}}{\code{"did_prop"} or \code{"did_mean"}.}
 \item{\code{solved}}{Which quantity was solved for

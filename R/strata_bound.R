@@ -100,7 +100,7 @@
 #'   \item{n}{Total sample size.}
 #'   \item{cv}{Coefficient of variation of the whole allocation in
 #'     `$strata$n`. `params$cv_continuous` is the coefficient of variation
-#'     of the continuous optimum, and `params$cv_target` the target.}
+#'     of the continuous solution, and `params$cv_target` the target.}
 #'   \item{strata}{Data frame with one row per stratum: `stratum`, `lower`,
 #'     `upper`, `N`, `share`, `sd`, `mean`, `n` and `take_all`. Its `N`,
 #'     `sd` and `mean` are the columns of [n_alloc()], which accepts the
@@ -216,10 +216,10 @@
 #' argument cannot express it.
 #'
 #' The reported `$cv` is the coefficient of variation of the whole
-#' allocation in `$strata$n`. The top-level `n` of [n_alloc()] is a
-#' continuous optimum, so it differs from the total here by the rounding to
+#' allocation in `$strata$n`. The top-level `n` of [n_alloc()] is the
+#' continuous solution, so it differs from the total here by the rounding to
 #' whole units, not by the model. Without a take-all stratum and with
-#' `min_n_stratum = 2`, the whole allocation `$detail$n_int` of
+#' `min_n_stratum = 2`, the integer allocation `$integer$detail$.n` of
 #' [n_alloc()] equals the allocation here for `"neyman"`, `"optimal"` and
 #' `"power"` with a fixed `n`.
 #'

@@ -80,9 +80,8 @@ Each weight is an expansion factor of at least 1, so normalized
 weights are an error. Within each cluster the summed weights estimate
 the cluster population size. A multistage sample requires the
 within-cluster weights, not the full design weight (see Details). For
-a three-stage sample, two columns (\code{~w2 + w3}, or a matrix or data
-frame of two columns) give the stage-2 and stage-3 conditional
-weights, which the element-stage correction requires when many of the
+a three-stage sample, two variables (\code{~w2 + w3}, or a list of two
+vectors) give the stage-2 and stage-3 conditional weights, which the element-stage correction requires when many of the
 elements of each SSU are sampled.
 \code{NULL} (default) computes frame components.}
 

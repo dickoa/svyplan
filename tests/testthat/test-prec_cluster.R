@@ -383,7 +383,7 @@ printed_numbers <- function(line) {
   as.numeric(regmatches(clean, gregexpr("[0-9]+(\\.[0-9]+)?", clean))[[1]])
 }
 
-test_that("a fit prints its continuous optimum, labeled, with its cv", {
+test_that("a fit prints its continuous solution, labeled, with its cv", {
   fits <- list(
     n_cluster(
       stage_cost = c(1050, 105),
@@ -400,11 +400,11 @@ test_that("a fit prints its continuous optimum, labeled, with its cv", {
   )
   for (fit in fits) {
     expect_false(all(fit$n == floor(fit$n)))
-    pr <- prec_cluster(fit)
+    pr <- prec_cluster(fit, solution = "continuous")
     expect_equal(pr$cv, fit$cv, tolerance = 1e-10)
     out <- capture.output(print(pr))
     expect_match(out[1], "^Cluster precision \\([23] stages\\)$")
-    expect_match(out[3], "\\(continuous optimum\\)$")
+    expect_match(out[3], "\\(continuous solution\\)$")
     shown <- c(printed_numbers(out[2]), printed_numbers(out[3]))
     expect_equal(shown, c(unname(fit$n), prod(fit$n)), tolerance = 1e-6)
     expect_equal(
@@ -422,13 +422,13 @@ test_that("the field design of a fit is read by passing its whole sizes", {
     unit_relvar = 0.673,
     budget = 5800
   )
-  pr <- prec_cluster(n = fit$operational$n, icc = 0.166, unit_relvar = 0.673)
-  expect_equal(pr$cv, fit$operational$cv, tolerance = 1e-10)
+  pr <- prec_cluster(n = fit$integer$n, icc = 0.166, unit_relvar = 0.673)
+  expect_equal(pr$cv, fit$integer$cv, tolerance = 1e-10)
   out <- capture.output(print(pr))
   expect_identical(out[1], "Cluster precision (2 stages)")
   expect_equal(
     c(printed_numbers(out[2]), printed_numbers(out[3])),
-    c(unname(fit$operational$n), fit$operational$total_n)
+    c(unname(fit$integer$n), fit$integer$total_n)
   )
 })
 

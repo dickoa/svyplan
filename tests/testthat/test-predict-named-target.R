@@ -23,16 +23,17 @@ named_inputs <- function() {
 }
 
 ## Oracle for each row: n_alloc_joint() refitted with that one target scaled.
-expect_named_rows <- function(fit, grid, refit) {
+## grid holds the integer rows and cgrid the continuous rows.
+expect_named_rows <- function(fit, grid, refit, cgrid) {
   checked <- character(0)
   for (i in seq_len(nrow(grid))) {
     id <- grid$target_constraint[i]
     label <- sprintf("row %d %s", i, id %||% "all")
     direct <- refit(id, grid$target_mult[i])
-    expect_equal(grid$n[i], direct$n, tolerance = 1e-8, label = label)
-    expect_equal(grid$cost_int[i], direct$operational$cost, label = label)
-    expect_equal(grid$n_int[i], direct$operational$n, label = label)
-    expect_identical(grid$.status[i], direct$operational$status, label = label)
+    expect_equal(cgrid$.n[i], direct$n, tolerance = 1e-8, label = label)
+    expect_equal(grid$.cost[i], direct$integer$cost, label = label)
+    expect_equal(grid$.n[i], direct$integer$n, label = label)
+    expect_identical(grid$.status[i], direct$integer$status, label = label)
     if (!is.na(id)) {
       k <- match(id, direct$constraints$constraint)
       expect_equal(
@@ -41,14 +42,14 @@ expect_named_rows <- function(fit, grid, refit) {
         label = label
       )
       expect_equal(
-        grid$.achieved[i],
+        cgrid$.achieved[i],
         direct$constraints$.achieved[k],
         tolerance = 1e-10,
         label = label
       )
       expect_equal(
-        grid$.achieved_int[i],
-        direct$operational$constraints$.achieved[k],
+        grid$.achieved[i],
+        direct$integer$constraints$.achieved[k],
         tolerance = 1e-10,
         label = label
       )
@@ -81,6 +82,7 @@ test_that("a named row equals a refit with that target scaled", {
       target_mult = c(0.95, 1.2, 0.98)
     )
     grid <- predict(fit, newdata)
+    cgrid <- predict(fit, newdata, solution = "continuous")
     refit <- function(id, m) {
       targets <- fit$params$targets
       if (is.na(id)) {
@@ -104,20 +106,23 @@ test_that("a named row equals a refit with that target scaled", {
     expect_equal(grid$.target[1:2], c(0.057, 3.6))
     expect_true(all(is.na(grid[3, c(".target_base", ".target")])))
     expect_equal(
-      grid$objective_value_int,
+      grid$.objective_value,
       vapply(
         seq_len(3),
         function(i) {
           refit(
             newdata$target_constraint[i],
             newdata$target_mult[i]
-          )$operational$objective_value
+          )$integer$objective_value
         },
         1
       ),
       tolerance = 1e-12
     )
-    checked <- c(checked, paste(rule, expect_named_rows(fit, grid, refit)))
+    checked <- c(
+      checked,
+      paste(rule, expect_named_rows(fit, grid, refit, cgrid))
+    )
   }
   expect_length(checked, 6L)
   ## A row without a name is the target_mult row of a grid without names.
@@ -177,13 +182,12 @@ test_that("a named row on a cluster and a free-take frame matches its refit", {
       args <- c(args, list(take_2_min = 2, take_2_max = 20))
     }
     fit <- do.call(n_alloc_joint, args)
-    grid <- predict(
-      fit,
-      data.frame(
-        target_constraint = c("north", "national"),
-        target_mult = c(0.8, 0.9)
-      )
+    newdata <- data.frame(
+      target_constraint = c("north", "national"),
+      target_mult = c(0.8, 0.9)
     )
+    grid <- predict(fit, newdata)
+    cgrid <- predict(fit, newdata, solution = "continuous")
     refit <- function(id, m) {
       targets <- goal
       targets$cv[targets$constraint == id] <- targets$cv[
@@ -198,7 +202,10 @@ test_that("a named row on a cluster and a free-take frame matches its refit", {
         )
       )
     }
-    checked <- c(checked, paste(free, expect_named_rows(fit, grid, refit)))
+    checked <- c(
+      checked,
+      paste(free, expect_named_rows(fit, grid, refit, cgrid))
+    )
   }
   expect_length(checked, 4L)
 })
@@ -212,14 +219,13 @@ test_that("a named grid takes a budget column too", {
     objective = "income",
     budget = 400
   )
-  grid <- predict(
-    fit,
-    data.frame(
-      budget = c(400, 500),
-      target_constraint = "coverage@.overall:cv",
-      target_mult = 0.9
-    )
+  newdata <- data.frame(
+    budget = c(400, 500),
+    target_constraint = "coverage@.overall:cv",
+    target_mult = 0.9
   )
+  grid <- predict(fit, newdata)
+  cgrid <- predict(fit, newdata, solution = "continuous")
   for (i in 1:2) {
     targets <- fit$params$targets
     targets$cv[1] <- 0.054
@@ -231,13 +237,13 @@ test_that("a named grid takes a budget column too", {
       budget = grid$budget[i]
     )
     expect_equal(
-      grid$objective_value[i],
+      cgrid$.objective_value[i],
       direct$objective_value,
       tolerance = 1e-10
     )
     expect_equal(
-      grid$.achieved_int[i],
-      direct$operational$constraints$.achieved[1],
+      grid$.achieved[i],
+      direct$integer$constraints$.achieved[1],
       tolerance = 1e-10
     )
   }
@@ -267,10 +273,10 @@ test_that("every joint grid reports its search status", {
     fpc = "unit"
   )
   grid <- predict(fit, data.frame(budget = 8000))
-  expect_identical(grid$.status, fit$operational$status)
+  expect_identical(grid$.status, fit$integer$status)
   expect_identical(grid$.status, "limit")
   expect_true(grid$.feasible)
-  expect_equal(grid$objective_value_int, fit$operational$objective_value)
+  expect_equal(grid$.objective_value, fit$integer$objective_value)
 
   ## A refit that proves nothing reads "unknown" with .feasible NA, and a
   ## refused one "infeasible" with .feasible FALSE.
@@ -388,9 +394,9 @@ test_that("a register grid passes a plan only to the same scenario", {
     )
   ))
   expect_identical(same$.status, c("optimal", "limit"))
-  expect_identical(same$cost_int[2], same$cost_int[1])
-  expect_identical(same$.achieved_int[2], same$.achieved_int[1])
-  expect_false(is.na(same$.achieved_int[2]))
+  expect_identical(same$.cost[2], same$.cost[1])
+  expect_identical(same$.achieved[2], same$.achieved[1])
+  expect_false(is.na(same$.achieved[2]))
 })
 
 test_that("a named rmoe target on fixed and free takes matches its refit", {
@@ -434,34 +440,33 @@ test_that("a named rmoe target on fixed and free takes matches its refit", {
         )
       }
       fit <- fit_with(targets)
-      grid <- predict(
-        fit,
-        data.frame(
-          target_constraint = "coverage@.overall:rmoe",
-          target_mult = 0.8
-        )
+      newdata <- data.frame(
+        target_constraint = "coverage@.overall:rmoe",
+        target_mult = 0.8
       )
+      grid <- predict(fit, newdata)
+      cgrid <- predict(fit, newdata, solution = "continuous")
       direct <- fit_with(transform(targets, rmoe = 0.2 * 0.8))
       label <- paste(if (free) "free" else "fixed", rule)
-      expect_equal(grid$n, direct$n, tolerance = 1e-8, label = label)
-      expect_equal(grid$cost_int, direct$operational$cost, label = label)
+      expect_equal(cgrid$.n, direct$n, tolerance = 1e-8, label = label)
+      expect_equal(grid$.cost, direct$integer$cost, label = label)
       expect_equal(
-        grid$objective_value_int,
-        direct$operational$objective_value,
+        grid$.objective_value,
+        direct$integer$objective_value,
         tolerance = 1e-12,
         label = label
       )
-      expect_identical(grid$.status, direct$operational$status, label = label)
+      expect_identical(grid$.status, direct$integer$status, label = label)
       expect_equal(grid$.target, 0.16, tolerance = 1e-15, label = label)
       expect_equal(
-        grid$.achieved,
+        cgrid$.achieved,
         direct$constraints$.achieved,
         tolerance = 1e-10,
         label = label
       )
       expect_equal(
-        grid$.achieved_int,
-        direct$operational$constraints$.achieved,
+        grid$.achieved,
+        direct$integer$constraints$.achieved,
         tolerance = 1e-10,
         label = label
       )

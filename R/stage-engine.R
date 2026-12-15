@@ -12,7 +12,45 @@
   if (anyNA(nms) || any(!nzchar(nms)) || anyDuplicated(nms)) {
     return(default)
   }
+  .check_stage_names(nms)
   nms
+}
+
+#' Stage names must not collide with the columns predict() reads or writes
+#' @keywords internal
+#' @noRd
+.check_stage_names <- function(nms) {
+  fixed <- c(
+    "total_n",
+    "cost",
+    "cv",
+    "binding",
+    "status",
+    "nodes",
+    "solution",
+    "budget",
+    "unit_relvar",
+    "resp_rate",
+    "eligibility_rate",
+    "eligible_per_unit",
+    "fixed_cost",
+    "icc",
+    "var_ratio",
+    "N"
+  )
+  reserved <- startsWith(nms, ".") |
+    nms %in% fixed |
+    grepl("^(n|take|cost|icc|var_ratio|resp_rate|N)_[0-9]+$", nms)
+  if (any(reserved)) {
+    stop(
+      sprintf(
+        "stage names must differ from the columns of predict() and must not start with a dot. Rename %s",
+        paste(sQuote(nms[reserved]), collapse = ", ")
+      ),
+      call. = FALSE
+    )
+  }
+  invisible(NULL)
 }
 
 #' Expand scalar or length-(S-1) var_ratio to length S - 1

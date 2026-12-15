@@ -108,7 +108,7 @@ test_that(
       )
       for (case in cases) {
         fit <- budget_fit(z, case$budget, case$hard)
-        op <- fit$operational
+        op <- fit$integer
         label <- sprintf(
           "seed %d, budget %g, hard %s",
           seed,
@@ -143,7 +143,7 @@ test_that("a budget below the cheapest plan is an error that gives its cost", {
     expect_error(
       budget_fit(z, 0.99 * cheapest, FALSE),
       sprintf(
-        "'budget' is below the cheapest field design, which costs %.6g",
+        "'budget' is below the cheapest whole design, which costs %.6g",
         cheapest
       ),
       fixed = TRUE
@@ -153,7 +153,7 @@ test_that("a budget below the cheapest plan is an error that gives its cost", {
     expect_error(
       budget_fit(z, 0.99 * cheapest_hard, TRUE),
       sprintf(
-        "the cheapest field design meeting them costs %.6g",
+        "the cheapest whole design meeting them costs %.6g",
         cheapest_hard
       ),
       fixed = TRUE
@@ -191,11 +191,11 @@ test_that(
       psu = psu,
       min_n_stratum = 12
     )
-    expect_equal(fit$operational$cost, 200)
-    expect_equal(fit$detail$n_int, c(12, 12))
+    expect_equal(fit$integer$cost, 200)
+    expect_equal(fit$integer$detail$.n, c(12, 12))
     expect_identical(
-      fit$psu$.certainty_source[fit$psu$certainty],
-      c("planned", "planned")
+      fit$psu$.certainty_source[fit$psu$.certainty],
+      c("optimization", "optimization")
     )
     expect_error(
       n_alloc_joint(
@@ -206,7 +206,7 @@ test_that(
         psu = psu,
         min_n_stratum = 12
       ),
-      "'budget' is below the cheapest field design, which costs 200",
+      "'budget' is below the cheapest whole design, which costs 200",
       fixed = TRUE
     )
   })
@@ -227,7 +227,7 @@ test_that("a register budget fit reports the field design it plans", {
     budget = budget,
     psu = z$psu
   )
-  op <- fit$operational
+  op <- fit$integer
   expect_identical(fit$params$mode, "budget_objective")
   expect_identical(fit$params$budget, budget)
   expect_identical(fit$optimization$budget, budget)
@@ -254,9 +254,9 @@ test_that("a register budget fit reports the field design it plans", {
   expect_equal(
     op$cost,
     sum(
-      (fit$detail$n_psu_certain + fit$detail$n_psu_draw) *
+      (fit$detail$.n_psu_certain + fit$integer$detail$.n_psu_draw) *
         400 +
-        fit$detail$n_int * 20
+        fit$integer$detail$.n * 20
     )
   )
 
@@ -266,11 +266,11 @@ test_that("a register budget fit reports the field design it plans", {
   expect_equal(pa$psu, fit$psu)
   again <- n_alloc_joint(pa)
   expect_equal(
-    again$operational$objective_value,
+    again$integer$objective_value,
     op$objective_value,
     tolerance = 1e-12
   )
-  expect_lte(again$operational$cost, budget)
+  expect_lte(again$integer$cost, budget)
 
   # The same budget buys no worse a design without the hard targets, and
   # the closure family at unit cost is planned the same way.
@@ -281,7 +281,7 @@ test_that("a register budget fit reports the field design it plans", {
     budget = budget,
     psu = z$psu
   )
-  expect_lte(free$operational$objective_value, op$objective_value)
+  expect_lte(free$integer$objective_value, op$objective_value)
   unit <- n_alloc_joint(
     z$frame,
     measures = z$measures,
@@ -290,11 +290,11 @@ test_that("a register budget fit reports the field design it plans", {
     psu = z$psu
   )
   expect_identical(unit$optimization$search$family, "closure")
-  expect_lte(unit$operational$cost, 900)
+  expect_lte(unit$integer$cost, 900)
 })
 
 test_that("the relaxation is solved at a larger budget when the targets need it", {
-  # At the cheapest field design meeting the targets, the continuous model
+  # At the cheapest whole design meeting the targets, the continuous model
   # under the same certainty prices visits by size share and needs more.
   z <- .psu_fixture()
   fr <- z$frame
@@ -307,7 +307,7 @@ test_that("the relaxation is solved at a larger budget when the targets need it"
     targets = z$targets,
     psu = z$psu
   )
-  budget <- target$operational$cost
+  budget <- target$integer$cost
   fit <- n_alloc_joint(
     fr,
     measures = z$measures,
@@ -316,8 +316,8 @@ test_that("the relaxation is solved at a larger budget when the targets need it"
     budget = budget,
     psu = z$psu
   )
-  expect_equal(fit$operational$cost, budget)
-  expect_equal(fit$operational$budget_residual, 0)
+  expect_equal(fit$integer$cost, budget)
+  expect_equal(fit$integer$budget_residual, 0)
   expect_identical(fit$optimization$budget, budget)
   expect_lt(fit$optimization$budget_residual, 0)
   expect_equal(
@@ -340,7 +340,7 @@ test_that("a register assessment prices certainty visits in its residual", {
   )
   pa <- prec_alloc_joint(
     fr,
-    n = fit$detail$n,
+    n = fit$detail$.n,
     measures = z$measures,
     targets = z$targets,
     objective = objective,
@@ -393,10 +393,10 @@ test_that("a register budget grid reports the field design", {
   )
   expect_identical(g$.status, c("infeasible", "optimal"))
   expect_identical(g$.feasible, c(FALSE, TRUE))
-  expect_equal(g$objective_value[2], fit$operational$objective_value)
-  expect_equal(g$cv[2], sqrt(fit$operational$objective_value))
-  expect_equal(g$cost_int[2], fit$operational$cost)
-  expect_equal(g$n[2], fit$n)
+  expect_equal(g$.objective_value[2], fit$integer$objective_value)
+  expect_equal(g$.cv[2], sqrt(fit$integer$objective_value))
+  expect_equal(g$.cost[2], fit$integer$cost)
+  expect_equal(g$.n[2], fit$integer$n)
 })
 
 test_that("a node limit without a plan is unknown, not infeasible", {
@@ -420,7 +420,7 @@ test_that("a node limit without a plan is unknown, not infeasible", {
     psu = z$psu
   )
   e <- tryCatch(
-    .psu_plan(ev, fit$detail$n / fr$N, 1, budget = 34800),
+    .psu_plan(ev, fit$detail$.n / fr$N, 1, budget = 34800),
     error = function(e) e
   )
   expect_s3_class(e, "svyplan_error_search_limit")
@@ -432,9 +432,15 @@ test_that("a node limit without a plan is unknown, not infeasible", {
   )) {
     expect_identical(.plan_error_status(simpleError(msg)), "unknown")
   }
+  ## Only a classed infeasibility proves a row infeasible.
+  proved <- tryCatch(
+    .stop_infeasible("'budget' is below the cheapest whole design"),
+    error = identity
+  )
+  expect_identical(.plan_error_status(proved), "infeasible")
   expect_identical(
-    .plan_error_status(simpleError("'budget' is below the cheapest")),
-    "infeasible"
+    .plan_error_status(simpleError("'deff' must be positive")),
+    "unknown"
   )
   cols <- .bethel_predict_cols(TRUE, 1L, certainty = TRUE)
   row <- .bethel_predict_row(NULL, cols, "unknown")
@@ -449,9 +455,8 @@ test_that("a budget grid row never reports a worse plan than a lower budget", {
     zone = c(1, 1, 1, 1, 2, 2)
   )
   values <- data.frame(
-    n = c(30, 10, 20, 40, 11, 21),
-    objective_value = c(0.5, 0.9, 0.4, 0.45, 0.8, NA),
-    n_int = c(31, 11, 21, 41, 12, NA),
+    .n = c(31, 11, 21, 41, 12, NA),
+    .objective_value = c(0.5, 0.9, 0.4, 0.45, 0.8, NA),
     .status = c("limit", "optimal", "optimal", "optimal", "limit", "unknown"),
     .feasible = c(TRUE, TRUE, TRUE, TRUE, TRUE, NA),
     stringsAsFactors = FALSE
@@ -459,16 +464,15 @@ test_that("a budget grid row never reports a worse plan than a lower budget", {
   out <- .predict_budget_monotone(newdata, values)
   # Budget 3 stopped at 0.5 takes budget 2's 0.4. Budget 4 is optimal and
   # keeps its own, worse than nothing below it can be.
-  expect_equal(out$objective_value[1], 0.4)
-  expect_equal(out$n_int[1], 21)
-  expect_equal(out$n[1], 30)
+  expect_equal(out$.objective_value[1], 0.4)
+  expect_equal(out$.n[1], 21)
   expect_identical(out$.status[1], "limit")
   expect_identical(out[2:4, ], values[2:4, ])
   # In the second group the unknown row takes the lower budget's plan.
-  expect_equal(out$objective_value[6], 0.8)
+  expect_equal(out$.objective_value[6], 0.8)
   expect_identical(out$.status[6], "limit")
   expect_identical(out$.feasible[6], TRUE)
-  expect_equal(out$n[6], 21)
+  expect_equal(out$.n[6], 12)
   expect_identical(.predict_budget_monotone(newdata["zone"], values), values)
 })
 
@@ -489,8 +493,8 @@ test_that("predict() reuses a lower budget's plan in a register grid", {
   # Stand-ins for a search stopped at the node limit, one on a worse plan
   # and one with none.
   worse <- fit
-  worse$operational$status <- "limit"
-  worse$operational$objective_value <- 2 * fit$operational$objective_value
+  worse$integer$status <- "limit"
+  worse$integer$objective_value <- 2 * fit$integer$objective_value
   local_mocked_bindings(n_alloc_joint.default = function(..., budget) {
     if (budget == 40000) {
       return(fit)
@@ -503,13 +507,21 @@ test_that("predict() reuses a lower budget's plan in a register grid", {
       class = c("svyplan_error_search_limit", "error", "condition")
     ))
   })
-  expect_no_warning(
-    g <- predict(fit, data.frame(budget = c(60000, 50000, 40000)))
+  ## The repaired integer row holds; the continuous row stays unknown.
+  expect_warning(
+    both <- predict(
+      fit,
+      data.frame(budget = c(60000, 50000, 40000)),
+      solution = c("integer", "continuous")
+    ),
+    "feasibility of budget = 60000 is unknown in the continuous solution: no plan"
   )
-  expect_equal(g$objective_value, rep(fit$operational$objective_value, 3))
+  g <- both[both$.solution == "integer", ]
+  expect_equal(g$.objective_value, rep(fit$integer$objective_value, 3))
   expect_identical(g$.status, c("limit", "limit", "optimal"))
   expect_identical(g$.feasible, rep(TRUE, 3))
-  expect_true(is.na(g$n[1]))
+  expect_equal(g$.n, rep(fit$integer$n, 3))
+  expect_true(is.na(both$.n[both$.solution == "continuous"][1]))
   expect_warning(
     g <- predict(fit, data.frame(budget = 60000)),
     "feasibility of budget = 60000 is unknown: no plan"
@@ -565,14 +577,14 @@ test_that("a register frontier draws the field designs from the register floor",
     psu = z$psu
   )
   grid <- .budget_grid(fit, 3)
-  expect_equal(grid, seq(target$operational$cost, 80000, length.out = 3))
+  expect_equal(grid, seq(target$integer$cost, 80000, length.out = 3))
   g <- predict(fit, data.frame(budget = grid))
   xy <- .frontier_xy(fit, g)
-  expect_equal(xy$cost, g$cost_int)
-  expect_equal(xy$cv, g$cv)
+  expect_equal(xy$cost, g$.cost)
+  expect_equal(xy$cv, g$.cv)
   expect_equal(
     xy$fitted,
-    c(fit$operational$cost, sqrt(fit$operational$objective_value))
+    c(fit$integer$cost, sqrt(fit$integer$objective_value))
   )
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off(), add = TRUE)
@@ -600,7 +612,7 @@ test_that("an assessment override keeps a register fit's field design", {
   expect_equal(heavier$detail$.se, sqrt(1.5) * a$detail$.se)
   expect_equal(
     prec_alloc_joint(fit, unit_cost = 2)$params$achieved$cost,
-    2 * fit$operational$cost
+    2 * fit$integer$cost
   )
   # A new allocation is a new design, built from the totals.
   # An override is checked as a supplied allocation would be.
@@ -617,7 +629,7 @@ test_that("an assessment override keeps a register fit's field design", {
   m$eligible_per_unit <- 0.5
   for (call in list(
     quote(prec_alloc_joint(fit, measures = m)),
-    quote(prec_alloc_joint(fit, n = fit$detail$n, measures = m))
+    quote(prec_alloc_joint(fit, n = fit$detail$.n, measures = m))
   )) {
     expect_error(
       eval(call),
@@ -641,7 +653,7 @@ test_that("an assessment override keeps a register fit's field design", {
     prec_alloc_joint(staged, unit_cost = 2),
     "uses stage costs; do not supply 'unit_cost'"
   )
-  rebuilt <- prec_alloc_joint(fit, n = fit$detail$n)
+  rebuilt <- prec_alloc_joint(fit, n = fit$detail$.n)
   expect_false(isTRUE(all.equal(
     rebuilt$params$achieved$n,
     a$params$achieved$n
@@ -699,6 +711,6 @@ test_that("the cost grain never claims a step the costs do not have", {
   grid <- expand.grid(lapply(menu, function(m) seq_len(nrow(m$states))))
   cost <- menu[[1]]$states$cost[grid[[1]]] + menu[[2]]$states$cost[grid[[2]]]
   load <- menu[[1]]$C[grid[[1]], 1] + menu[[2]]$C[grid[[2]], 1]
-  expect_equal(fit$operational$cost, min(cost[load <= 1 + 1e-9]))
-  expect_identical(fit$operational$status, "optimal")
+  expect_equal(fit$integer$cost, min(cost[load <= 1 + 1e-9]))
+  expect_identical(fit$integer$status, "optimal")
 })

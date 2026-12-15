@@ -111,8 +111,8 @@
 #' @param min_n_stratum Optional minimum phase-2 issue per stratum, given as
 #'   one number for every stratum, one per `frame` row, or a vector named by
 #'   `frame$stratum` where an omitted stratum has no floor. Overrides
-#'   `frame$min_n_stratum`. Both the continuous and the whole design meet
-#'   it. With `n_phase1` free, a floor can raise phase 1 until the expected
+#'   `frame$min_n_stratum`. Both the continuous and the integer solution
+#'   meet it. With `n_phase1` free, a floor can raise phase 1 until the expected
 #'   classified pool reaches it. A [svyplan()] profile that sets it is an
 #'   error unless the call gives `min_n_stratum` itself, because the floors
 #'   of a profile apply to single-phase strata.
@@ -188,34 +188,34 @@
 #'   \item{`cv`}{Coefficient of variation achieved.}
 #'   \item{`cost`}{Total cost, including `fixed_cost`.}
 #'   \item{`detail`}{Per-stratum table: `stratum`, `share`, `sd`,
-#'     `unit_cost`, `deff`, `resp_rate`, `nu` (the subsampling fraction,
+#'     `unit_cost`, `deff`, `resp_rate`, `.nu` (the subsampling fraction,
 #'     as a share of the stratum's expected issued phase-1 units
 #'     `W_h * n_phase1`. With `r_1` below 1 it is capped there, since
 #'     phase 2 can only draw from the units phase 1 classified, and the
-#'     fraction taken among those classified units is `nu / r_1`),
-#'     `n_issued`, `n_int` (the whole issue of the field design, as in
-#'     `operational`), `n_resp` (the expected responding part of
-#'     `n_issued`), and `take_all`, which is `TRUE`
+#'     fraction taken among those classified units is `.nu / r_1`),
+#'     `.n_issued`, `.n_resp` (the expected responding part of
+#'     `.n_issued`), and `take_all`, which is `TRUE`
 #'     for strata given as `take_all` **and** for those the allocator
 #'     truncated at `r_1`. Only a stratum given as `take_all` is kept at its
-#'     whole pool in `operational`, and a truncated one can be fielded
+#'     whole pool in `integer`, and a truncated one can be fielded
 #'     below it. When a stratum bound is set, `.lower` and `.upper` give
 #'     each stratum's whole floor and ceiling, `NA` where it has none. With
-#'     `n_classified`, the columns `n_classified` and `share_phase1` give
+#'     `n_classified`, the columns `n_classified` and `.share_phase1` give
 #'     each stratum's observed pool and its share of the classified units.}
 #'   \item{`single_phase`}{The design that skips phase 1 and measures the
-#'     variable of interest directly, as `c(n = , cv = , cost = )`, its
-#'     whole-unit form `n_int`, `cv_int` and `cost_int` (the units the
+#'     variable of interest directly, as `n`, `cv` and `cost`, its
+#'     whole-unit form in `integer` with the same names (the units the
 #'     budget buys, or the next unit up to the target), plus
 #'     `reaches_target`, and `better`, `TRUE` when that whole design is
-#'     better than the whole two-phase design in `operational`. Two-phase
+#'     better than the two-phase integer solution in `integer`. Two-phase
 #'     sampling is not always an improvement, and this comparison shows
 #'     when it is not. In `cv` mode, a comparator that cannot reach the
 #'     target in a population of size `N` is capped at `N`, reports the
 #'     coefficient of variation of a census, and is never better on cost
 #'     alone.}
-#'   \item{`operational`}{The whole-unit field design: `n` (both phases),
-#'     the `n_int` of each stratum, and its `cost` and `cv`. It is the cheapest whole design that meets the target in
+#'   \item{`integer`}{The integer solution: `n` and `responding`
+#'     (both phases), `cost`, `cv`, and `detail`, the stratum table at the
+#'     whole issue. It is the cheapest whole design that meets the target in
 #'     cv mode, and the most precise one the budget buys in budget mode,
 #'     over every whole phase-1 size (or the one `n_phase1` fixes) and every
 #'     whole phase-2 size its pool allows. A stratum supplied as `take_all`
@@ -226,7 +226,7 @@
 #'     stops with an error when no unit can be added. In budget mode a
 #'     stratum whose expected phase-1 yield rounds below one unit, or that
 #'     the budget cannot pay a unit for, is left unsampled with a warning,
-#'     and the operational `cv` is then `Inf`. With `assurance`, it also
+#'     and the integer `cv` is then `Inf`. With `assurance`, it also
 #'     contains `assured`, the phase-2 issue per stratum at which the planned
 #'     respondents arrive with that probability, `assured_phase1`, the
 #'     phase-1 size at which the planned classified count `r_1 n_phase1`
@@ -248,11 +248,11 @@
 #'     given, a fixed `n_phase1`, the stratum bounds, observed counts, both assurance
 #'     settings, the stratum means, and the comparator settings.
 #'     [predict()] refits the design over a grid of scenarios.}
-#'   \item{`continuous_status`}{`"optimal"` when the continuous design
+#'   \item{`continuous_status`}{`"optimal"` when the continuous solution
 #'     exists. In budget mode under stratum bounds, the expected pools can
 #'     cost more than the budget while whole counts fit it. The status is
 #'     then `"infeasible"`, and the top-level sizes, `cost` and `cv` are
-#'     those of the whole design.}
+#'     those of the integer solution.}
 #' }
 #'
 #' @details
@@ -295,7 +295,7 @@
 #' still requires enough classified units. The variance adds the phase-1 term, at the
 #' population shares and the classified total, to the phase-2 term at the
 #' realized shares with a correction within each pool, and
-#' `operational$variance` reports both.
+#' `integer$variance` reports both.
 #'
 #' ## A stratum without variance
 #'
@@ -360,7 +360,7 @@
 #' itself sets. Divided by the number of clusters, `n_phase1` is the take
 #' phase 1 screens in each cluster and `single_phase[["n"]]` the take of
 #' the single-phase comparator. A phase-2 stratum is spread over the same
-#' clusters, so its `deff` belongs at its own take, its `n_issued` in
+#' clusters, so its `deff` belongs at its own take, its `.n_issued` in
 #' `$detail` divided by the number of clusters, and at the responding take
 #' when the stratum has nonresponse. The aggregate `n_phase2` is not the
 #' take of any stratum. A design effect measured in an earlier survey at
@@ -402,7 +402,7 @@
 #'
 #' ## The whole-unit search
 #'
-#' The whole design in `operational` comes from a search over phase-1 sizes
+#' The integer solution in `integer` comes from a search over phase-1 sizes
 #' that is exact unless a limit stops it. The search stops after 2,000 exact
 #' solves, and each solve after 5,000 nodes. `status` is then `"limit"`, the
 #' design is the best one found, and `search` records the solves used, which
@@ -470,7 +470,7 @@
 #'                     phase1_deff = 1 + (m1 - 1) * 0.1,
 #'                     single_deff = 1 + (m - 1) * 0.1)
 #'   m1 <- fit$n[["n_phase1"]] / 1000
-#'   m2 <- fit$detail$n_issued / 1000
+#'   m2 <- fit$detail$.n_issued / 1000
 #'   m <- fit$single_phase[["n"]] / 1000
 #' }
 #' rbind(stratum_take = m2, deff = fit$detail$deff)
@@ -545,6 +545,7 @@ n_twophase.default <- function(
   if (!is.null(merged)) {
     return(do.call(n_twophase.default, c(merged, list(...))))
   }
+  frame <- .check_table_columns(frame, "'frame'")
   .check_unused_dots(...)
 
   spec <- .twophase_frame(frame, between, mu)
@@ -1076,30 +1077,32 @@ n_twophase.default <- function(
   }
   # Compare the whole designs. In cv mode a cheaper comparator that misses the
   # target is not an alternative, so it does not win on cost alone.
+  single_int <- single$integer
   single$better <- if (!is.null(budget)) {
     # Two designs at the same precision, a census on both sides included,
     # are told apart by what they cost.
     tied <- isTRUE(
       is.finite(operational$cv) &&
-        abs(single$cv_int - operational$cv) <=
-          1e-9 * max(single$cv_int, operational$cv, 1)
+        abs(single_int$cv - operational$cv) <=
+          1e-9 * max(single_int$cv, operational$cv, 1)
     )
     isTRUE(
-      is.finite(single$cv_int) &&
+      is.finite(single_int$cv) &&
         !is.na(operational$cv) &&
         if (tied) {
-          single$cost_int < operational$cost
+          single_int$cost < operational$cost
         } else {
-          single$cv_int < operational$cv
+          single_int$cv < operational$cv
         }
     )
   } else {
     isTRUE(
       single$reaches_target &&
-        is.finite(single$cost_int) &&
-        single$cost_int < operational$cost
+        is.finite(single_int$cost) &&
+        single_int$cost < operational$cost
     )
   }
+  single <- single[c(setdiff(names(single), "integer"), "integer")]
   if (!is.null(assurance)) {
     operational <- .twophase_response_assurance(
       operational,
@@ -1133,10 +1136,9 @@ n_twophase.default <- function(
     unit_cost = spec$cost,
     deff = spec$d2,
     resp_rate = spec$r2,
-    nu = nu,
-    n_issued = nu * spec$W * n1,
-    n_int = operational$n_int,
-    n_resp = spec$r2 * nu * spec$W * n1,
+    .nu = nu,
+    .n_issued = nu * spec$W * n1,
+    .n_resp = spec$r2 * nu * spec$W * n1,
     take_all = fit$pinned & spec$W > 0,
     stringsAsFactors = FALSE
   )
@@ -1146,7 +1148,7 @@ n_twophase.default <- function(
   }
   if (!is.null(n_classified)) {
     detail$n_classified <- n_classified
-    detail$share_phase1 <- spec$W
+    detail$.share_phase1 <- spec$W
     operational$variance <- c(
       phase1 = observed_variance$phase1,
       phase2 = .twophase_conditional_variance(
@@ -1168,7 +1170,7 @@ n_twophase.default <- function(
     cost = cost,
     detail = detail,
     single_phase = single,
-    operational = operational,
+    integer = .twophase_integer(operational, detail, spec, r1_eff),
     params = c(
       list(
         phase1_cost = phase1_cost,
@@ -1244,6 +1246,30 @@ n_twophase.default <- function(
   near <- is.finite(x) &
     out + 1 - x <= pmin(1e-3, 8 * .Machine$double.eps * x)
   out[near] <- out[near] + 1
+  out
+}
+
+#' The integer solution of a two-phase design
+#'
+#' The search result, with the per-stratum issue moved to a stratum table
+#' read at the whole sizes.
+#' @keywords internal
+#' @noRd
+.twophase_integer <- function(operational, detail, spec, r1) {
+  take <- operational$n_int
+  n1 <- operational$n[["n_phase1"]]
+  out <- operational
+  out$n_int <- NULL
+  out <- c(
+    out["n"],
+    list(responding = c(n_phase1 = r1 * n1, n_phase2 = sum(spec$r2 * take))),
+    out[setdiff(names(out), "n")]
+  )
+  d <- detail
+  d$.nu <- ifelse(spec$W > 0 & n1 > 0, take / (spec$W * n1), 0)
+  d$.n_issued <- take
+  d$.n_resp <- spec$r2 * take
+  out$detail <- d
   out
 }
 
@@ -2195,7 +2221,7 @@ n_twophase.default <- function(
   list(n1 = n1, nu = nu, pinned = pinned_out)
 }
 
-#' Whole-unit field design
+#' Integer solution
 #'
 #' Both respect the phase-2 pool, which is what stops either from reaching a
 #' stratum whose expected phase-1 yield rounds to zero.
@@ -2516,8 +2542,8 @@ n_twophase.default <- function(
       warning(
         sprintf(
           paste(
-            "the phase-1 pool rounds to zero units in %s, so the operational",
-            "design cannot estimate %s and its 'cv' is Inf; enlarge phase 1,",
+            "the phase-1 pool rounds to zero units in %s, so the integer",
+            "solution cannot estimate %s and its 'cv' is Inf; enlarge phase 1,",
             "or collapse the stratum into a neighbor"
           ),
           named(empty),
@@ -2530,8 +2556,8 @@ n_twophase.default <- function(
       warning(
         sprintf(
           paste(
-            "the budget leaves no phase-2 unit for %s, so the operational",
-            "design cannot estimate %s and its 'cv' is Inf; raise the budget,",
+            "the budget leaves no phase-2 unit for %s, so the integer",
+            "solution cannot estimate %s and its 'cv' is Inf; raise the budget,",
             "or screen fewer units"
           ),
           named(unpaid),
@@ -3030,11 +3056,9 @@ n_twophase.default <- function(
     n = NA_real_,
     cv = NA_real_,
     cost = NA_real_,
-    n_int = NA_real_,
-    cv_int = NA_real_,
-    cost_int = NA_real_,
     reaches_target = FALSE,
-    better = FALSE
+    better = FALSE,
+    integer = list(n = NA_real_, cv = NA_real_, cost = NA_real_)
   )
   if (unit <= 0) {
     return(none)
@@ -3067,14 +3091,16 @@ n_twophase.default <- function(
     cv = .twophase_cv(n, var_unit, spec$mu, N, var_pop),
     cost = fixed_cost + n * unit,
     reaches_target = reaches,
-    n_int = n_int,
-    cv_int = if (n_int > 0) {
-      .twophase_cv(n_int, var_unit, spec$mu, N, var_pop)
-    } else {
-      Inf
-    },
-    cost_int = fixed_cost + n_int * unit,
-    better = FALSE
+    better = FALSE,
+    integer = list(
+      n = n_int,
+      cv = if (n_int > 0) {
+        .twophase_cv(n_int, var_unit, spec$mu, N, var_pop)
+      } else {
+        Inf
+      },
+      cost = fixed_cost + n_int * unit
+    )
   )
 }
 
@@ -3109,6 +3135,9 @@ n_twophase.default <- function(
 #'   default is 0.05. A two-phase design is sized against a cv, but the
 #'   half-width it achieves follows from the standard error either way, so
 #'   `$moe` is reported alongside `$cv`.
+#' @param solution For a fit, the solution assessed, `"integer"` (default),
+#'   the design in whole units, or `"continuous"`, the sizes before the
+#'   whole-unit requirement. Not with `n_phase1` given in `...`.
 #'
 #' @return A `svyplan_prec` object with `type = "twophase"`, with
 #'   `$se`, `$moe`, `$rmoe`, `$cv`, and the per-stratum table in `$detail`.
@@ -3116,14 +3145,11 @@ n_twophase.default <- function(
 #'   as a fraction of the population mean the design estimates. With
 #'   `n_classified`, `$variance` gives the phase-1 and phase-2 terms.
 #'
-#'   The print shows both phase sizes as evaluated. A fit is read back at
-#'   its continuous optimum, as the print states, so `$cv` is the `$cv` of
-#'   the fit. The whole design the fit fields, and the cv it achieves, are
-#'   the fit's `$operational$n` and `$operational$cv`. A whole `n_phase1`
-#'   given alone keeps the fit's continuous rates `nu`, so the phase-2
-#'   sizes stay continuous. The field design is assessed from both stored
-#'   counts, with `nu` set to `$operational$n_int` over the expected
-#'   issued units `n_phase1 * share`, as in the example.
+#'   The print shows both phase sizes as evaluated, and for a fit the
+#'   solution assessed. The integer solution is assessed with `nu` set to
+#'   its whole issue over the expected issued units `n_phase1 * share`, so
+#'   `$cv` is the fit's `$integer$cv`. A whole `n_phase1` given alone keeps
+#'   the continuous rates `nu`, so the phase-2 sizes need not be whole.
 #'
 #' @family two-phase design functions
 #' @seealso [n_twophase()] for the inverse.
@@ -3139,14 +3165,10 @@ n_twophase.default <- function(
 #' )
 #' prec_twophase(frame, n_phase1 = 2000, phase1_cost = 1)
 #'
-#' # Round trip from n_twophase, then the whole design it fields
+#' # The integer solution of a fit, then its continuous solution
 #' res <- n_twophase(frame[names(frame) != "nu"], cv = 0.02, phase1_cost = 1)
 #' prec_twophase(res)
-#' n1 <- as.integer(res)[["n_phase1"]]
-#' field <- frame
-#' field$nu <- res$operational$n_int / (n1 * res$detail$share)
-#' prec_twophase(field, n_phase1 = n1, phase1_cost = 1)$cv
-#' res$operational$cv
+#' prec_twophase(res, solution = "continuous")$cv
 #'
 #' # Ten units in two strata of five, all of the phase-1 sample measured:
 #' # an SRS of 4, whose variance S2 * (1/4 - 1/10) requires the exact 'between'
@@ -3203,6 +3225,7 @@ prec_twophase.default <- function(
   if (!is.null(merged)) {
     return(do.call(prec_twophase.default, c(merged, list(...))))
   }
+  frame <- .check_table_columns(frame, "'frame'")
   .check_unused_dots(...)
   check_scalar(phase1_cost, "phase1_cost")
   check_fixed_cost(fixed_cost)
@@ -3369,8 +3392,8 @@ prec_twophase.default <- function(
     deff = spec$d2,
     resp_rate = spec$r2,
     nu = nu,
-    n_issued = issued,
-    n_resp = spec$r2 * issued,
+    .n_issued = issued,
+    .n_resp = spec$r2 * issued,
     take_all = spec$pinned,
     stringsAsFactors = FALSE
   )
@@ -3378,7 +3401,7 @@ prec_twophase.default <- function(
   max_n_stratum <- .resolve_max_n_stratum(max_n_stratum, frame)
   if (!is.null(classified)) {
     detail$n_classified <- classified
-    detail$share_phase1 <- W
+    detail$.share_phase1 <- W
   }
   if (
     !is.null(classified) ||
@@ -3554,14 +3577,18 @@ n_twophase.svyplan_prec <- function(frame, ..., cv = NULL, budget = NULL) {
 
 #' @rdname prec_twophase
 #' @export
-prec_twophase.svyplan_twophase <- function(frame, ...) {
+prec_twophase.svyplan_twophase <- function(frame, ..., solution = "integer") {
   p <- frame$params
+  dots <- list(...)
+  .refuse_solution(!missing(solution) && "n_phase1" %in% names(dots))
+  solution <- .match_solution(solution, several = FALSE)
   args <- .twophase_refit_args(p, frame$detail, cv = NULL, budget = NULL)
   args <- args[intersect(names(args), names(formals(prec_twophase.default)))]
-  args$frame$nu <- frame$detail$nu
-  args$n_phase1 <- frame$n[["n_phase1"]]
+  given <- "n_phase1" %in% names(dots)
+  view <- if (given) frame else .solution_view(frame, solution)
+  args$frame$nu <- view$detail$.nu
+  args$n_phase1 <- view$n[["n_phase1"]]
   args$alpha <- p$alpha %||% 0.05
-  dots <- list(...)
   out <- do.call(
     prec_twophase.default,
     .roundtrip_args(args, dots, prec_twophase.default)
@@ -3579,10 +3606,7 @@ prec_twophase.svyplan_twophase <- function(frame, ...) {
   out$params$single_deff <- p$single_deff
   out$params$single_resp_rate <- p$single_resp_rate
   out$params$single_cost <- p$single_cost
-  if (!identical(frame$continuous_status, "infeasible")) {
-    out <- .mark_continuous_optimum(out, dots, c("n_phase1", "n"))
-  }
-  out
+  .mark_solution(out, dots, solution, "n_phase1")
 }
 
 #' Validate a scalar two-phase design effect

@@ -117,7 +117,7 @@ A \code{svyplan_strata} object with components:
 \item{n}{Total sample size.}
 \item{cv}{Coefficient of variation of the whole allocation in
 \verb{$strata$n}. \code{params$cv_continuous} is the coefficient of variation
-of the continuous optimum, and \code{params$cv_target} the target.}
+of the continuous solution, and \code{params$cv_target} the target.}
 \item{strata}{Data frame with one row per stratum: \code{stratum}, \code{lower},
 \code{upper}, \code{N}, \code{share}, \code{sd}, \code{mean}, \code{n} and \code{take_all}. Its \code{N},
 \code{sd} and \code{mean} are the columns of \code{\link[=n_alloc]{n_alloc()}}, which accepts the
@@ -245,10 +245,10 @@ design effect that differs between strata would move them, and a scalar
 argument cannot express it.
 
 The reported \verb{$cv} is the coefficient of variation of the whole
-allocation in \verb{$strata$n}. The top-level \code{n} of \code{\link[=n_alloc]{n_alloc()}} is a
-continuous optimum, so it differs from the total here by the rounding to
+allocation in \verb{$strata$n}. The top-level \code{n} of \code{\link[=n_alloc]{n_alloc()}} is the
+continuous solution, so it differs from the total here by the rounding to
 whole units, not by the model. Without a take-all stratum and with
-\code{min_n_stratum = 2}, the whole allocation \verb{$detail$n_int} of
+\code{min_n_stratum = 2}, the integer allocation \verb{$integer$detail$.n} of
 \code{\link[=n_alloc]{n_alloc()}} equals the allocation here for \code{"neyman"}, \code{"optimal"} and
 \code{"power"} with a fixed \code{n}.
 }

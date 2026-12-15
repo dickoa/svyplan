@@ -166,7 +166,7 @@
 .lines_repeated_n <- function(x) {
   p <- x$params
   pooled <- identical(x$type, "pooled")
-  field <- if (!is.null(x[["n_int"]])) x[["n_int"]] else .whole_count(x$n)
+  field <- x$integer$n
   rows <- c(
     .repeated_n_row(vapply(field, .fmt_count_n, "")),
     .repeated_yield_row(field, p),
@@ -211,7 +211,7 @@
   rows <- c(
     .repeated_n_row(
       .fmt_evaluated(n),
-      if (!is.null(note <- .continuous_optimum_note(p))) sprintf("(%s)", note)
+      if (!is.null(note <- .solution_note(p))) sprintf("(%s)", note)
     ),
     .repeated_yield_row(n, p),
     list(covariance = .repeated_covariance(x$type, p)),
@@ -242,7 +242,7 @@
       n = paste0(
         .fmt_evaluated(n),
         if (length(p$n) > 1L) sprintf(" (%d strata)", length(p$n)) else "",
-        if (!is.null(note <- .continuous_optimum_note(p))) {
+        if (!is.null(note <- .solution_note(p))) {
           sprintf(" (%s)", note)
         } else {
           ""
@@ -296,11 +296,11 @@
   }
   sizes <- list(
     continuous = both(.fmt_sig(s$continuous, 7L)),
-    n = both(vapply(s$field, .fmt_count_n, "")),
+    n = both(vapply(s$integer, .fmt_count_n, "")),
     `total n` = if (pooled) {
       sprintf(
         "%s over %d occasions",
-        .fmt_count_n(s$total_field),
+        .fmt_count_n(s$total_integer),
         as.integer(x$occasions)
       )
     },
@@ -394,7 +394,7 @@
     "Sizes, per occasion",
     .block_lines(sizes),
     "",
-    sprintf("Precision at n = %s", both(vapply(s$field, .fmt_count_n, ""))),
+    sprintf("Precision at n = %s", both(vapply(s$integer, .fmt_count_n, ""))),
     .block_lines(precision),
     "",
     "Assumptions",

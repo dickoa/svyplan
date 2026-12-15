@@ -50,7 +50,7 @@
 #'     \item{`max_n_stratum`}{Largest sample size of the stratum, `NA` for
 #'       none. Element frames only.}
 #'     \item{`n_step`}{Step of the whole size, `NA` or 1 for none, so that
-#'       `n_int` is a multiple of `n_step`. Element frames only.}
+#'       the integer `.n` is a multiple of `n_step`. Element frames only.}
 #'     \item{`take_all`}{Logical, or 0 and 1. `TRUE` selects every unit of
 #'       the stratum, a census stratum. Element frames only.}
 #'     \item{`deff`, `resp_rate`, `eligibility_rate`, `eligible_per_unit`}{
@@ -142,24 +142,25 @@
 #'
 #' @return A `svyplan_alloc` object with `type = "alloc"` and `stages`, 1
 #'   for an element frame and \eqn{S \ge 2} for a cluster frame. The total
-#'   `n` and the precision `se`, `moe`, `cv` and `rmoe` are those of the
-#'   continuous allocation. `binding` is `"lower_bound"` when a stratum is
+#'   `n`, `cost`, `status` and the precision `se`, `moe`, `cv` and `rmoe`
+#'   are those of the continuous solution. `binding` is `"lower_bound"` when a stratum is
 #'   at its lower bound, `"upper_bound"` when a stratum is at its upper
 #'   bound and none at its lower bound, and `"none"` otherwise.
 #'
-#'   `$detail`, also returned by `as.data.frame()`, has one row per stratum
-#'   with `stratum`, `N`, `sd`, `unit_cost`, the continuous size `n`, the
-#'   whole size `n_int`, the gross weight `weight = N / n`, the effective
-#'   size `n_eff`, the bounds `.lower` and `.upper`, `.binding` and
-#'   `.bound_source`, the precision of the stratum (`.se`, `.moe`, `.rmoe`,
-#'   `.cv`) and its share of the variance `.share`. A cluster frame adds
-#'   `take_2`, ..., `take_S`, `n_1`, `n_1_int` and `take_2_int`, ...,
-#'   `take_S_int`, and, with stage populations, `N_1`, ..., `N_{S-1}` and
-#'   the first-stage sampling fraction `.frac_1 = n_1 / N_1`.
+#'   `$detail` has one row per stratum with `stratum`, `N`, `sd`,
+#'   `unit_cost`, the size `.n`, the gross weight `.weight = N / .n`, the
+#'   effective size `.n_eff`, the bounds `.lower` and `.upper`, `.binding`
+#'   and `.bound_source`, the precision of the stratum (`.se`, `.moe`,
+#'   `.rmoe`, `.cv`) and its share of the variance `.share`. A cluster frame
+#'   adds the takes `.take_2`, ..., `.take_S` (an input `take_s` is kept as a
+#'   separate column), the PSU count `.n_1`, and, with stage populations, `N_1`, ...,
+#'   `N_{S-1}` and the first-stage sampling fraction `.frac_1 = .n_1 / N_1`.
 #'
-#'   `$operational` is the whole design to field, with `n`, `cost` and the
-#'   precision of the whole sizes, and `status` in the searched modes.
-#'   `as.integer()` returns its total. `$optimization` records the search
+#'   `$integer` is the integer solution, with the same fields and its own `detail` and `domains` at the whole sizes and
+#'   takes. Its `status` is the search status in the searched modes,
+#'   `"optimal"` for the exact whole allocation at a fixed `n`, and `NA` for
+#'   a rounded design. `as.integer()` returns its total, and
+#'   `as.data.frame()` returns either table. `$optimization` records the search
 #'   in the searched modes. `$domains` has one row per domain when
 #'   `domains` is set. `$rates` has the rates of each stratum after the
 #'   arguments and the columns of `frame` are combined: `resp_rate_1`, ...,
@@ -205,7 +206,7 @@
 #' target and `N` stays the population size. `min_n_stratum` is the number
 #' already issued in each stratum, or an existing floor where that is
 #' larger, and `sd` is updated when new estimates exist. The next draw takes
-#' `detail$n_int` minus the issued count in each stratum, from units not
+#' `integer$detail$.n` minus the issued count in each stratum, from units not
 #' issued before.
 #'
 #' ## Cluster designs within strata
@@ -248,7 +249,7 @@
 #' sizes, PSU counts and bounds allow. These are other PSU counts at its
 #' rounded takes, also for a stratum whose takes are all fixed, and other
 #' free takes that give a nearby total exactly. They keep the PSU count and
-#' the free takes within a factor of two of the continuous design, and allow
+#' the free takes within a factor of two of the continuous solution, and allow
 #' any PSU count and takes within the stage sizes when that design has less
 #' than one PSU. The totals of the strata are chosen to meet every
 #' `min_n_domain` floor and to add up to `n`, or to come as close to it as
@@ -258,20 +259,20 @@
 #' `"optimal"`, a stratum whose allocation requires more than `N_1` PSUs
 #' takes every PSU and raises its free takes.
 #'
-#' In the searched modes, the whole design is found by branch-and-bound
+#' In the searched modes, the integer solution is found by branch-and-bound
 #' over the whole PSU counts and the whole takes at every stage, within the
-#' limits of `control`. `$operational$status` is `"optimal"`, or `"limit"`
+#' limits of `control`. `$integer$status` is `"optimal"`, or `"limit"`
 #' when the node limit stopped the search, and `$optimization$search`
 #' records the search. With three or more stages, a stratum whose take
 #' combinations are too many to list keeps a greedy rounding of the
-#' continuous design. A feasible starting design that numerical pruning
+#' continuous solution. A feasible starting design that numerical pruning
 #' would lose is kept. Both cases have the status `"heuristic"` and give a
 #' warning.
 #'
 #' A target or a budget that the cost-optimal takes cannot meet is accepted
 #' when the search can still vary a take. The search then runs over every
-#' take first, and the continuous design is the design at the takes of the
-#' whole design, recorded in `$params$searched_takes`. [prec_alloc()]
+#' take first, and the continuous solution is the design at the takes of
+#' the integer solution, recorded in `$params$searched_takes`. [prec_alloc()]
 #' assesses the design at those takes, and a new target given to
 #' [n_alloc()] with that assessment sizes the original request again. The
 #' target is an error when the search proves that no whole design exists,
@@ -279,7 +280,7 @@
 #' `svyplan_error_search_limit`. With `domains`, a domain whose design is
 #' set by its `min_n_domain` floor, or changed by the repair of that floor,
 #' is not proven either. Its record in `$optimization$domains` is
-#' `"heuristic"` with a `reason`, and so is `$operational$status`.
+#' `"heuristic"` with a `reason`, and so is `$integer$status`.
 #'
 #' ## Domains and steps
 #'
@@ -289,7 +290,7 @@
 #' constraint. [n_alloc_joint()] applies a national target and domain
 #' targets together, and targets for several indicators.
 #'
-#' With `frame$n_step` on an element frame, the `n_int` of every stratum is
+#' With `frame$n_step` on an element frame, the integer `.n` of every stratum is
 #' a whole multiple of `n_step`.
 #'
 #' @references
@@ -348,7 +349,7 @@
 #' pilot <- data.frame(stratum = c("A", "B"), N = 500, sd = 10)
 #' issued <- c(A = 80, B = 20)
 #' wave2 <- n_alloc(pilot, n = sum(issued) + 40, min_n_stratum = issued)
-#' wave2$detail$n_int - issued
+#' wave2$integer$detail$.n - issued
 #'
 #' frame_domains <- data.frame(
 #'   province = c("North", "North", "South", "South"),
@@ -417,6 +418,8 @@ n_alloc.default <- function(
   if (!is.null(.plan)) {
     return(do.call(n_alloc.default, c(.plan, list(...))))
   }
+  frame <- .check_table_columns(frame, "'frame'")
+  min_n_domain <- .check_table_columns(min_n_domain, "'min_n_domain'")
   .check_alloc_joint_args(list(...), "n_alloc_joint()")
   .check_unused_dots(...)
   call_args <- mget(
@@ -1057,6 +1060,7 @@ n_alloc.default <- function(
   }
 
   whole <- NULL
+  floor_repaired <- FALSE
   if (isTRUE(prep$cluster)) {
     prep$given_whole <- attr(frame, "svyplan_whole_takes")
     opc <- .alloc_operational_cluster(
@@ -1169,6 +1173,7 @@ n_alloc.default <- function(
             k_step
         )
       } else {
+        floor_repaired <- TRUE
         a <- .alloc_floor_repair(
           round(detail$n_int / step),
           cont = n_h / step,
@@ -1240,7 +1245,56 @@ n_alloc.default <- function(
       df = df
     )
     operational$status <- whole$status
+    if (
+      is.null(whole) &&
+        !floor_repaired &&
+        .alloc_whole_exact(mode, alloc, prep, a_h, n_h)
+    ) {
+      operational$status <- "optimal"
+    }
   }
+  n_whole <- detail$n_int
+  on_lower <- n_whole <= lo_i
+  operational$binding <- on_lower | n_whole >= hi_i
+  operational$bound_source <- ifelse(
+    !operational$binding,
+    NA_character_,
+    ifelse(
+      on_lower,
+      prep$m_src %||% NA_character_,
+      prep$M_src %||% NA_character_
+    )
+  )
+  if (!is.null(floors)) {
+    total_w <- vapply(
+      seq_along(floor_d),
+      function(d) sum(n_whole[dom == d]),
+      numeric(1)
+    )
+    binds_w <- floors$floor > lo_d + tol &
+      total_w <= ceiling(floor_d - 1e-9)
+    raised_w <- binds_w[dom] & !operational$binding
+    operational$binding[raised_w] <- TRUE
+    operational$bound_source[raised_w] <- "min_n_domain"
+  }
+
+  if (!is.null(domain_summary)) {
+    prep_w <- prep
+    prep_w[names(operational$whole_prep)] <- operational$whole_prep
+    operational$domains <- .alloc_domain_summary(
+      prep = prep_w,
+      n_h = n_whole,
+      alpha = alpha,
+      deff = deff,
+      resp_rate = resp_rate,
+      df = df
+    )
+    if (!is.null(floors)) {
+      operational$domains$.min_n <- domain_summary$.min_n
+      operational$domains$.floor_binding <- binds_w
+    }
+  }
+  operational$whole_prep <- NULL
 
   carried <- .alloc_carry_labels(detail, frame)
   detail <- carried$detail
@@ -1277,7 +1331,49 @@ n_alloc.default <- function(
     }
   )
 
-  obj
+  .alloc_store_solutions(
+    obj,
+    status = if (
+      !isTRUE(prep$cluster) &&
+        is.null(floors) &&
+        .alloc_variance_rule(alloc, mode, prep$cost_h)
+    ) {
+      "optimal"
+    }
+  )
+}
+
+#' Whether an allocation rule solves the variance problem of its mode
+#'
+#' Neyman allocation gives the least variance at a fixed total and the least
+#' total at a precision target, optimal allocation the least cost at a target
+#' and the least variance at a budget, and both coincide under equal costs.
+#' @keywords internal
+#' @noRd
+.alloc_variance_rule <- function(alloc, mode, cost_h) {
+  equal <- all(cost_h == cost_h[1L])
+  switch(
+    alloc,
+    neyman = mode %in% c("n", "cv") || equal,
+    optimal = mode %in% c("cv", "budget") || equal,
+    FALSE
+  )
+}
+
+#' Whether the whole element allocation at a fixed `n` is the exact one
+#'
+#' The exact whole allocation (Wright, 2014) of a rule that minimizes the
+#' variance, within the bounds and on a common step that divides `n`.
+#' @keywords internal
+#' @noRd
+.alloc_whole_exact <- function(mode, alloc, prep, a_h, n_h) {
+  step <- prep$step_h %||% 1L
+  identical(mode, "n") &&
+    alloc %in% c("neyman", "optimal") &&
+    !is.null(a_h) &&
+    .inverse_eligible_fixed_n(alloc, prep$cost_h, prep$S_h, a_h) &&
+    all(step == step[1L]) &&
+    round(sum(n_h)) %% step[1L] == 0
 }
 
 #' @rdname n_alloc
@@ -1661,7 +1757,8 @@ n_alloc.svyplan_prec <- function(
   if (length(labels) == 0L) {
     return(list(detail = detail, keys = NULL))
   }
-  clash <- intersect(labels, names(detail))
+  stored <- paste0(".", sub("_int$", "", names(detail)))
+  clash <- intersect(labels, c(names(detail), stored, ".solution"))
   if (length(clash) > 0L) {
     stop(
       sprintf(
@@ -3490,7 +3587,7 @@ n_alloc.svyplan_prec <- function(
   )
 }
 
-#' The whole field design of a two-stage cv or budget mode, by exact search
+#' The integer solution of a two-stage cv or budget mode, by exact search
 #'
 #' A take stays at `b_rule` without stage costs and `N_1`, since then the
 #' smallest sample would take one unit a PSU or no size would bound the take.
@@ -3827,11 +3924,10 @@ n_alloc.svyplan_prec <- function(
   )
 }
 
-#' Operational (integer) design for an element allocation
+#' Integer solution for an element allocation
 #'
-#' Recomputes cost and precision from the integer allocation so the
-#' operational metrics describe the fieldable design, not the
-#' continuous optimum.
+#' Recomputes cost and precision from the integer allocation, so that the
+#' metrics describe the integer solution, not the continuous one.
 #' @keywords internal
 #' @noRd
 .alloc_operational_element <- function(
@@ -3862,7 +3958,129 @@ n_alloc.svyplan_prec <- function(
     se = m$se,
     moe = m$moe,
     cv = m$cv,
-    rmoe = m$rmoe
+    rmoe = m$rmoe,
+    by_stratum = .alloc_stratum_metrics(m)
+  )
+}
+
+#' Store the two solutions of an allocation
+#'
+#' The solvers build one table with `_int` columns and an `$operational`
+#' list. The result keeps the continuous table in `$detail` and moves the
+#' integer one to `$integer$detail`, both with the same columns, the
+#' computed ones dotted. A fit already stored is returned unchanged.
+#' @keywords internal
+#' @noRd
+.alloc_store_solutions <- function(fit, status = NULL) {
+  if (!is.null(fit[["integer"]])) {
+    return(fit)
+  }
+  d <- fit$detail
+  op <- fit$operational
+  frame <- fit$params$frame
+  given <- if (is.data.frame(frame) && nrow(frame) == nrow(d)) {
+    intersect(grep("^take_[0-9]+$", names(d), value = TRUE), names(frame))
+  } else {
+    character(0)
+  }
+  dotted <- c(
+    "n",
+    "n_1",
+    "weight",
+    "n_eff",
+    "n_psu_certain",
+    "n_psu_rest",
+    "threshold"
+  )
+  whole_only <- c(
+    n_1_int = ".n_1",
+    n_certain_int = ".n_certain",
+    n_psu_draw = ".n_psu_draw",
+    n_zone = ".n_zone"
+  )
+  n_whole <- d$n_int
+  cont <- list()
+  int <- list()
+  put <- function(nm, c_val, i_val) {
+    cont[[nm]] <<- c_val
+    int[[nm]] <<- i_val
+  }
+  for (nm in names(d)) {
+    v <- d[[nm]]
+    if (nm == "n_int" || grepl("^take_[0-9]+_int$", nm)) {
+      base <- sub("_int$", "", nm)
+      if (nm != "n_int" && !base %in% names(d)) {
+        put(paste0(".", base), NA_real_, v)
+      }
+    } else if (nm %in% names(whole_only)) {
+      if (nm != "n_1_int" || !"n_1" %in% names(d)) {
+        put(whole_only[[nm]], NA_real_, v)
+      }
+    } else if (grepl("^take_[0-9]+$", nm)) {
+      if (nm %in% given) {
+        put(nm, frame[[nm]], frame[[nm]])
+      }
+      put(paste0(".", nm), v, d[[paste0(nm, "_int")]] %||% v)
+    } else if (nm %in% dotted) {
+      whole <- switch(
+        nm,
+        n = n_whole,
+        n_1 = d$n_1_int %||% NA_real_,
+        weight = d$N / n_whole,
+        n_eff = ifelse(d$n > 0, n_whole * d$n_eff / d$n, 0),
+        v
+      )
+      put(paste0(".", nm), v, whole)
+    } else if (nm %in% names(op$by_stratum)) {
+      put(nm, v, op$by_stratum[[nm]])
+    } else if (nm == ".frac_1") {
+      put(nm, v, d$n_1_int / d$N_1)
+    } else if (nm == ".binding") {
+      put(nm, v, op$binding %||% .alloc_whole_binding(d))
+    } else if (nm == ".bound_source") {
+      put(nm, v, op$bound_source %||% v)
+    } else {
+      put(nm, v, v)
+    }
+  }
+  as_table <- function(x) {
+    x <- lapply(x, rep_len, length.out = nrow(d))
+    as.data.frame(x, optional = TRUE, stringsAsFactors = FALSE)
+  }
+  integer <- op[setdiff(names(op), c("by_stratum", "binding", "bound_source"))]
+  integer$status <- op$status %||% NA_character_
+  integer$detail <- as_table(int)
+  fit$detail <- as_table(cont)
+  fit$operational <- NULL
+  fit$cost <- fit$params$achieved$cost
+  fit$status <- status %||%
+    fit$optimization$classification %||%
+    NA_character_
+  fit$integer <- integer
+  fit
+}
+
+#' Whether each stratum of a whole joint design sits on a bound
+#' @keywords internal
+#' @noRd
+.alloc_whole_binding <- function(d) {
+  cluster <- ".lower_n_1" %in% names(d)
+  x <- if (cluster) d$n_1_int else d$n_int
+  lower <- if (cluster) d$.lower_n_1 else d$.lower
+  upper <- if (cluster) d$.upper_n_1 else d$.upper
+  x <= ceiling(lower - 1e-9) | x >= floor(upper + 1e-9)
+}
+
+#' Stratum precision columns of an allocation table
+#' @keywords internal
+#' @noRd
+.alloc_stratum_metrics <- function(m) {
+  list(
+    .se = m$se_h,
+    .moe = m$moe_h,
+    .rmoe = m$rmoe_h,
+    .cv = m$cv_h,
+    .share = m$share_h
   )
 }
 
@@ -4180,7 +4398,7 @@ n_alloc.svyplan_prec <- function(
   structure(as.integer(a_h + d), totals = base + dev[is.finite(cost)])
 }
 
-#' Whole-unit field design of a stratified cluster allocation
+#' Integer solution of a stratified cluster allocation
 #' @keywords internal
 #' @noRd
 .alloc_operational_cluster <- function(
@@ -4682,7 +4900,9 @@ n_alloc.svyplan_prec <- function(
     se = m$se,
     moe = m$moe,
     cv = m$cv,
-    rmoe = m$rmoe
+    rmoe = m$rmoe,
+    by_stratum = .alloc_stratum_metrics(m),
+    whole_prep = list(S_h = S_op, N_fpc_h = N_fpc_op)
   )
   if (!is.null(searched_a)) {
     whole <- domain_whole
@@ -4696,7 +4916,7 @@ n_alloc.svyplan_prec <- function(
   )
 }
 
-#' Whole-unit field design for a stratified S-stage allocation (S >= 3)
+#' Integer solution of a stratified S-stage allocation (S >= 3)
 #'
 #' Searched modes run the exact search, the others round greedily.
 #' @keywords internal
@@ -5059,7 +5279,9 @@ n_alloc.svyplan_prec <- function(
     moe = m$moe,
     cv = m$cv,
     rmoe = m$rmoe,
-    status = status
+    status = status,
+    by_stratum = .alloc_stratum_metrics(m),
+    whole_prep = list(S_h = S_op, N_fpc_h = N_fpc_op, cost_h = elem_cost)
   )
   list(
     operational = operational,

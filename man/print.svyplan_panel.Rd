@@ -28,7 +28,8 @@
   optional = FALSE,
   stringsAsFactors = FALSE,
   validRN = TRUE,
-  ...
+  ...,
+  solution = "integer"
 )
 }
 \arguments{
@@ -41,6 +42,10 @@
 
 \item{row.names, optional, stringsAsFactors, validRN}{Standard
 \code{as.data.frame()} arguments.}
+
+\item{solution}{For \code{as.data.frame()} on a result of \code{\link[=n_panel]{n_panel()}}, the
+solution of the wave table, \code{"integer"} (default), \code{"continuous"}, or
+both, stacked and named in \code{.solution}.}
 }
 \value{
 The method-specific result:
@@ -51,9 +56,13 @@ plan, full wave table, the table by period, and the visits in sample
 at each period.}
 \item{\code{format()}}{Returns a string.}
 \item{\code{as.double()}}{Returns the recruitment count.}
-\item{\code{as.integer()}}{Returns the whole units to which the recruitment
-count rounds up.}
-\item{\code{as.data.frame()}}{Returns the wave table.}
+\item{\code{as.integer()}}{Returns the whole recruitment. If the panel
+has no integer solution, the method stops with an error of class
+\code{svyplan_error_no_solution}.}
+\item{\code{as.data.frame()}}{Returns the wave table. If the requested
+integer solution does not exist, its rows have missing results
+and the method issues a warning of class
+\code{svyplan_warning_no_solution}.}
 }
 }
 \description{

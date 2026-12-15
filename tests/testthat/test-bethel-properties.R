@@ -12,8 +12,8 @@ test_that("generalized allocation is invariant to table permutations", {
       targets = z$targets[nrow(z$targets):1, , drop = FALSE]
     )
 
-    x <- setNames(fit$detail$n, fit$detail$stratum)
-    y <- setNames(permuted$detail$n, permuted$detail$stratum)
+    x <- setNames(fit$detail$.n, fit$detail$stratum)
+    y <- setNames(permuted$detail$.n, permuted$detail$stratum)
     expect_equal(x[sort(names(x))], y[sort(names(y))], tolerance = 1e-5)
     xc <- fit$constraints[order(fit$constraints$constraint), ]
     yc <- permuted$constraints[order(permuted$constraints$constraint), ]
@@ -45,7 +45,7 @@ test_that("rescaling every field cost preserves the continuous allocation", {
       targets = z$targets
     )
 
-    expect_equal(scaled$detail$n, fit$detail$n, tolerance = 1e-5)
+    expect_equal(scaled$detail$.n, fit$detail$.n, tolerance = 1e-5)
     expect_equal(
       scaled$params$achieved$cost,
       scale * fit$params$achieved$cost,
@@ -122,13 +122,14 @@ test_that("joint result schemas are stable across one to three stages", {
 
     expect_identical(names(fit$constraints), constraint_names)
     expect_identical(
-      names(fit$operational),
+      names(fit$integer),
       c(
         "n",
         "cost",
         "constraints",
         "all_pass",
-        "status"
+        "status",
+        "detail"
       )
     )
     expect_identical(names(assessed$bounds), bounds_names)
@@ -138,8 +139,8 @@ test_that("joint result schemas are stable across one to three stages", {
       unique(fit$constraints$.tolerance),
       fit$params$feasibility_tolerance
     )
-    expect_true(is.double(fit$detail$n))
-    expect_true(is.double(fit$detail$n_int))
+    expect_true(is.double(fit$detail$.n))
+    expect_true(is.double(fit$integer$detail$.n))
     expect_true(is.logical(fit$constraints$.pass))
     expect_true(is.logical(assessed$bounds$.pass))
   }

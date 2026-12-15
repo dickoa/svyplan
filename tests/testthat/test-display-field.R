@@ -61,7 +61,7 @@ test_that("a power print shows the power of the size it prints", {
     n = whole,
     power = NULL
   )$power
-  expect_equal(f$power_int, at, tolerance = 1e-12)
+  expect_equal(f$integer$power, at, tolerance = 1e-12)
   out <- capture.output(print(f))
   expect_identical(out[2], sprintf("  n per group  %d", whole))
   expect_identical(
@@ -71,13 +71,13 @@ test_that("a power print shows the power of the size it prints", {
   expect_match(out[5], "var = 100")
   p <- power_prop(p1 = 0.3, p2 = 0.4, ratio = 1.5)
   expect_equal(
-    p$power_int,
-    power_prop(p1 = 0.3, p2 = 0.4, n = p$n_int, power = NULL)$power,
+    p$integer$power,
+    power_prop(p1 = 0.3, p2 = 0.4, n = p$integer$n, power = NULL)$power,
     tolerance = 1e-12
   )
   d <- power_did(treat = c(0.3, 0.4), control = c(0.3, 0.32), outcome = "prop")
   expect_equal(
-    d$power_int,
+    d$integer$power,
     power_did(
       treat = c(0.3, 0.4),
       control = c(0.3, 0.32),
@@ -122,10 +122,19 @@ test_that("the two-phase print reads the pool phase 1 classifies", {
     resp_rate = 0.9,
     eligibility_rate = 0.7
   )
-  tab <- svyplan:::.fmt_twophase_detail(x, brief = TRUE)
+  tab <- svyplan:::.twophase_strata_rows(x)
   pinned <- x$detail$take_all
   expect_true(any(pinned))
-  expect_equal(as.numeric(tab$nu[pinned]), rep(0.63, sum(pinned)))
+  ## A pinned stratum takes its whole pool, floor(n_1 * 0.63 * share).
+  n1 <- x$integer$n[["n_phase1"]]
+  pool <- floor(n1 * 0.63 * fr$share[pinned])
+  expect_identical(x$integer$detail$.n_issued[pinned], pool)
+  expect_equal(
+    as.numeric(tab$nu[pinned]),
+    pool / (fr$share[pinned] * n1),
+    tolerance = 1e-3
+  )
+  expect_true(all(as.numeric(tab$nu[pinned]) <= 0.63))
 })
 
 test_that("stratum labels follow the assignment rule", {

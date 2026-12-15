@@ -47,6 +47,9 @@
 #'   result so that [n_cluster()] can size the design again from it. Costs
 #'   do not enter the precision.
 #' @param plan Optional [svyplan()] object providing design defaults.
+#' @param solution For a fit, the solution assessed, `"integer"` (default),
+#'   the design in whole units, or `"continuous"`, the sizes before the
+#'   whole-unit requirement. Not with a size given in `...`.
 #'
 #' @return A `svyplan_prec` object with `type = "cluster"` and the
 #'   components `$se`, `$moe` and `$cv`. In the single-indicator method,
@@ -101,7 +104,7 @@
 #' # Round trip from n_cluster()
 #' fit <- n_cluster(c(500, 50), icc = 0.05, cv = 0.05, unit_relvar = rv)
 #' prec_cluster(fit)
-#' prec_cluster(fit$operational$n, icc = 0.05, unit_relvar = rv)
+#' prec_cluster(fit$integer$n, icc = 0.05, unit_relvar = rv)
 #'
 #' # Finite population correction of each stage, applied when N is given
 #' prec_cluster(c(12, 20), icc = 0.05, N = c(16, 2400), unit_relvar = rv)
@@ -342,20 +345,25 @@ prec_cluster.default <- function(
 
 #' @rdname prec_cluster
 #' @export
-prec_cluster.svyplan_cluster <- function(x, ...) {
+prec_cluster.svyplan_cluster <- function(x, ..., solution = "integer") {
+  .refuse_solution(!missing(solution) && "n" %in% names(list(...)))
+  solution <- .match_solution(solution, several = FALSE)
   if (!is.null(x[["indicators"]])) {
-    return(.prec_cluster_from_indicator_fit(x, list(...)))
+    return(.prec_cluster_from_indicator_fit(x, list(...), solution))
   }
-  .prec_cluster_from_fit(x, list(...))
+  .prec_cluster_from_fit(x, list(...), solution)
 }
 
 #' Read a single-indicator cluster allocation back as precision
 #' @keywords internal
 #' @noRd
-.prec_cluster_from_fit <- function(x, dots, field = FALSE) {
+.prec_cluster_from_fit <- function(x, dots, solution = "integer") {
   p <- x$params
+  if (!"n" %in% names(dots)) {
+    x <- .solution_view(x, solution)
+  }
   args <- list(
-    n = if (field) x$operational$n else x$n,
+    n = x$n,
     icc = p$icc,
     unit_relvar = p$unit_relvar,
     var_ratio = p[["var_ratio_input"]] %||% p$var_ratio,
@@ -382,7 +390,7 @@ prec_cluster.svyplan_cluster <- function(x, ...) {
   if (!is.null(p[["control"]])) {
     out$params$control <- p[["control"]]
   }
-  if (field) out else .mark_continuous_optimum(out, dots)
+  .mark_solution(out, dots, solution)
 }
 
 #' Refuse scalar inputs that the indicator frame carries per row
@@ -409,7 +417,8 @@ prec_cluster.svyplan_cluster <- function(x, ...) {
 #' Read a several-indicators cluster allocation back as precision
 #' @keywords internal
 #' @noRd
-.prec_cluster_from_indicator_fit <- function(x, dots, field = FALSE) {
+.prec_cluster_from_indicator_fit <- function(x, dots, solution = "integer") {
+  x <- .solution_view(x, solution)
   tgt <- x$indicators
   stages <- x$stages
   stage_nms <- names(x$n) %||% paste0("stage_", seq_len(stages))
@@ -427,7 +436,7 @@ prec_cluster.svyplan_cluster <- function(x, ...) {
   }
   tgt$cv <- NULL
   tgt$moe <- NULL
-  stage_n <- if (field) x$operational$n else x$n
+  stage_n <- x$n
   tgt$n_1 <- unname(stage_n[1L])
   for (s in 2L:stages) {
     tgt[[paste0("take_", s)]] <- unname(stage_n[s])
@@ -435,7 +444,7 @@ prec_cluster.svyplan_cluster <- function(x, ...) {
 
   dom_cols <- x$params$domain_cols %||% character(0)
   if (!is.null(x$domains) && length(dom_cols) > 0L) {
-    dom <- if (field) x$operational$domains else x$domains
+    dom <- x$domains
     tgt_key <- .domain_key(tgt, dom_cols)
     dom_key <- .domain_key(dom, dom_cols)
     dom_idx <- match(tgt_key, dom_key)
@@ -512,5 +521,5 @@ prec_cluster.svyplan_cluster <- function(x, ...) {
     if (!is.null(x$params[[p]])) res$params[[p]] <- x$params[[p]]
   }
   res$params$cv_target <- x$indicators$cv
-  res
+  .mark_solution(res, dots, solution)
 }

@@ -25,7 +25,7 @@ prec_ratio(r = NULL, ...)
   plan = NULL
 )
 
-\method{prec_ratio}{svyplan_n}(r, ...)
+\method{prec_ratio}{svyplan_n}(r, ..., solution = "integer")
 }
 \arguments{
 \item{r}{For the default method, the anticipated ratio,
@@ -76,6 +76,10 @@ unit, as the section on eligible units in \code{\link[=n_prop]{n_prop()}} descri
 interval quantile from normal to t. \code{NULL} (default) applies none.}
 
 \item{plan}{Optional \code{\link[=svyplan]{svyplan()}} object providing design defaults.}
+
+\item{solution}{For a fit, the solution assessed, \code{"integer"} (default),
+the design in whole units, or \code{"continuous"}, the sizes before the
+whole-unit requirement. Not with a size given in \code{...}.}
 }
 \value{
 A \code{svyplan_prec} object with \code{type = "ratio"} and
@@ -90,10 +94,10 @@ A \code{svyplan_prec} object with \code{type = "ratio"} and
 
 Nothing here is rounded, so passing a continuous \code{n} back from
 \code{\link[=n_ratio]{n_ratio()}} reproduces its \code{se}, \code{moe}, \code{cv} and \code{rmoe} exactly.
-The print shows \code{n} as evaluated, and for a fit it states that \code{n} is
-the continuous optimum. For a fit \code{size}, the whole sample to field is
-\code{ceiling(size$n)}, and \code{prec_ratio(size, n = ceiling(size$n))} gives its
-precision.
+The print shows \code{n} as evaluated, and for a fit it names the solution
+assessed. For a fit \code{size}, \code{prec_ratio(size)} gives the precision of the
+whole sample to field, and \code{prec_ratio(size, solution = "continuous")}
+that of the continuous solution.
 }
 \description{
 Computes the standard error, margin of error and coefficient of variation

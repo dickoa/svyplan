@@ -81,7 +81,11 @@
   count <- if (isTRUE(shown$whole)) {
     .fmt_count_n(shown$recruit)
   } else {
-    .fmt_sig(shown$recruit)
+    .fmt_sig(shown$recruit, if (is.na(shown$whole)) 7L else 4L)
+  }
+  note <- .solution_note(x$params)
+  if (!is.null(note)) {
+    count <- sprintf("%s (%s)", count, note)
   }
   if (identical(x$design, "fixed")) {
     list(issued = count)
@@ -132,7 +136,7 @@
 #' @keywords internal
 #' @noRd
 .panel_whole_row <- function(x) {
-  if (isTRUE(.panel_shown(x)$whole)) {
+  if (!isFALSE(.panel_shown(x)$whole)) {
     return(NULL)
   }
   whole <- .whole_count(.panel_recruit(x))
@@ -379,7 +383,7 @@
 #' @keywords internal
 #' @noRd
 .schedule_issue_pieces <- function(x) {
-  v <- as.vector(tapply(x$issue$operational_issue, x$issue$period, sum))
+  v <- as.vector(tapply(x$issue$integer_issue, x$issue$period, sum))
   psu <- if (is.na(x$take)) "" else " PSUs"
   closed <- if (x$retain_psus) "no new PSUs from" else "no new cohort from"
   parts <- sprintf("%s%s at start-up", format(v[[1L]]), psu)
@@ -473,7 +477,7 @@
   )
 }
 
-#' A planned issue at two decimals, a whole one without
+#' A continuous issue at two decimals, a whole one without
 #' @keywords internal
 #' @noRd
 .fmt_planned <- function(v) {
@@ -521,8 +525,8 @@
     profile$sub <- format(issue$subround, trim = TRUE)
   }
   profile$selection <- ifelse(is.na(issue$selection), "", issue$selection)
-  profile$planned <- .fmt_planned(issue$planned_issue)
-  profile$issue <- format(issue$operational_issue, trim = TRUE)
+  profile$continuous <- .fmt_planned(issue$continuous_issue)
+  profile$issue <- format(issue$integer_issue, trim = TRUE)
   profile$cohort <- format(issue$cohort_issue, trim = TRUE)
   profile$equil <- ifelse(issue$equilibrium, "yes", "")
   sel <- .fmt_schedule_selections(x$selections)
@@ -530,8 +534,8 @@
     selection = sel$selection,
     entry = format(sel$entry_period, trim = TRUE),
     role = sel$frame_role,
-    planned = .fmt_planned(sel$planned_issue),
-    issue = format(sel$operational_issue, trim = TRUE),
+    continuous = .fmt_planned(sel$continuous_issue),
+    issue = format(sel$integer_issue, trim = TRUE),
     panels = format(sel$panels, trim = TRUE),
     `per panel` = format(sel$panel_issue, trim = TRUE),
     check.names = FALSE

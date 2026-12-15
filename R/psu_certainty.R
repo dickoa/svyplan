@@ -145,18 +145,36 @@
   psu
 }
 
+#' The PSU table of a register design
+#'
+#' An input `certainty` column stays as given, and the final classification
+#' is `.certainty`.
+#' @keywords internal
+#' @noRd
+.psu_table <- function(psu, certain, take, source, threshold) {
+  out <- data.frame(stratum = psu$stratum, N = psu$N, stringsAsFactors = FALSE)
+  if (!is.null(psu[["certainty"]])) {
+    out$certainty <- psu$certainty
+  }
+  out$.certainty <- certain
+  out$.take_2 <- take
+  out$.certainty_source <- source
+  out$.threshold <- threshold
+  out
+}
+
 #' Certainty classification of one stratum's PSUs
 #'
-#' A supplied flag adds to the size rule and never removes from it.
+#' A prespecified flag adds to the size rule and never removes from it, and
+#' it is the source of every PSU it marks.
 #' @keywords internal
 #' @noRd
 .psu_classify <- function(sizes, threshold, forced = NULL) {
   certain <- sizes >= threshold
   source <- ifelse(certain, "threshold", NA_character_)
   if (!is.null(forced)) {
-    added <- forced & !certain
     certain <- certain | forced
-    source[added] <- "supplied"
+    source[forced] <- "prespecified"
   }
   list(certain = certain, source = source)
 }
@@ -171,9 +189,9 @@
   max((size_certain + size_rest * (1 + icc * (take - 1))) / N_h, 1)
 }
 
-#' Whole-unit counts of one stratum's field design
+#' Whole-unit counts of one stratum's integer solution
 #'
-#' The closure and the operational design share it. A remainder always draws at
+#' The closure and the integer solution share it. A remainder always draws at
 #' least one PSU, or part of the stratum would be unreachable.
 #' @keywords internal
 #' @noRd
@@ -193,9 +211,9 @@
   )
 }
 
-#' Design effect of a stratum's field design, from its own takes
+#' Design effect of a stratum's integer solution, from its own takes
 #'
-#' The field design's two parts are not at the stratum rate `.psu_deff()`
+#' The two parts of the integer solution are not at the stratum rate `.psu_deff()`
 #' assumes, so that function cannot stand in.
 #' @keywords internal
 #' @noRd
@@ -352,17 +370,21 @@
   m = 0L,
   key = NULL
 ) {
-  operational <- logical(length(sizes))
+  rounding <- zone <- logical(length(sizes))
   repeat {
     k <- .psu_stratum_counts(n_h, N_h, take, sizes, certain, m)$n_psu_draw
     hit <- .psu_crossing(k, sizes, certain, cutoff, m, key)
     if (!any(hit)) {
       break
     }
+    if (any(.psu_crossing(k, sizes, certain, cutoff))) {
+      rounding <- rounding | hit
+    } else {
+      zone <- zone | hit
+    }
     certain <- certain | hit
-    operational <- operational | hit
   }
-  list(certain = certain, operational = operational)
+  list(certain = certain, rounding = rounding, zone = zone)
 }
 
 #' Refuse register settings that have no register to apply to
@@ -541,7 +563,7 @@
     if (length(label) > 5L) {
       shown <- sprintf("%s and %d more", shown, length(label) - 5L)
     }
-    stop(
+    .stop_infeasible(
       sprintf(
         "%d PSU%s in 'psu' hold%s fewer units than the take 'take_2' of %s stratum (%s). Merge each with a neighboring PSU, as merge_psus() does, or flag it in 'psu$certainty'",
         length(label),
@@ -549,8 +571,7 @@
         if (length(label) == 1L) "s" else "",
         if (length(label) == 1L) "its" else "their",
         shown
-      ),
-      call. = FALSE
+      )
     )
   }
   take
@@ -801,7 +822,7 @@
     error = function(e) NULL
   )
   if (is.null(fit) && !is.null(budget) && !is.null(targets)) {
-    # The continuous model can need more than the budget the field design fits.
+    # The continuous model can need more than the budget the integer solution fits.
     # It is then solved at the cost of its cheapest whole design.
     fit <- tryCatch(
       {
@@ -851,7 +872,7 @@
   )
   if (!all(assessed$detail$.pass)) {
     stop(
-      "internal error: the planned field design misses a target",
+      "internal error: the integer solution misses a target",
       call. = FALSE
     )
   }
@@ -861,7 +882,7 @@
         1e-12 + 1e-9 * max(abs(assessed$objective_value), abs(plan$value))
   ) {
     stop(
-      "internal error: the planned field design's objective does not reassess",
+      "internal error: the objective of the integer solution does not reassess",
       call. = FALSE
     )
   }
@@ -930,7 +951,7 @@
   invisible(NULL)
 }
 
-#' Fold a planned field design into the allocation object it refines
+#' Fold an integer solution into the allocation object it refines
 #'
 #' The class does not change, so `predict()`, `summary()` and `design_df()` keep
 #' working.
@@ -993,7 +1014,7 @@
     fit$operational$budget_residual <- x$budget - fit$operational$cost
     if (fit$operational$budget_residual < -1e-9 * x$budget) {
       stop(
-        "internal error: the planned field design exceeds the budget",
+        "internal error: the integer solution exceeds the budget",
         call. = FALSE
       )
     }
@@ -1022,14 +1043,12 @@
   }
 
   stratum_of <- x$psu$stratum
-  fit$psu <- data.frame(
-    stratum = stratum_of,
-    N = x$psu$N,
-    certainty = x$certainty,
-    take_2 = take_psu,
-    .certainty_source = x$source,
-    .threshold = x$threshold[match(stratum_of, x$stratum)],
-    stringsAsFactors = FALSE
+  fit$psu <- .psu_table(
+    x$psu,
+    x$certainty,
+    take_psu,
+    x$source,
+    x$threshold[match(stratum_of, x$stratum)]
   )
   if (!is.null(x$psu[["psu_id"]])) {
     fit$psu <- cbind(
@@ -1039,7 +1058,7 @@
   }
   fit$psu$.distance <- fit$psu$N / fit$psu$.threshold - 1
   if (x$zone_m >= 1L) {
-    # The zones the field design draws from, cut at its final draw.
+    # The zones the integer solution draws from, cut at its final draw.
     zone <- rep(NA_integer_, nrow(x$psu))
     for (h in seq_along(x$idx_of)) {
       i <- x$idx_of[[h]]
@@ -1090,7 +1109,7 @@
   fit
 }
 
-#' Assess a whole-unit field design on its own takes
+#' Assess an integer solution on its own takes
 #'
 #' Each row's design effect is `.psu_field_deff()` on the design's
 #' certainty takes and remainder draw, times the caller's, and the
@@ -1191,7 +1210,7 @@
   )
 }
 
-#' The precision of a register fit's own field design
+#' The precision of the integer solution of a register fit
 #' @keywords internal
 #' @noRd
 .prec_alloc_psu_design <- function(fit, overrides = list()) {
@@ -1218,9 +1237,9 @@
   )
   stratum <- as.character(p$frame[["stratum"]] %||% seq_len(nrow(p$frame)))
   idx_of <- split(seq_len(nrow(psu)), factor(psu$stratum, levels = stratum))
-  certain <- fit$psu$certainty
-  per_psu <- lapply(idx_of, function(i) fit$psu[["take_2"]][i][certain[i]])
-  take_override <- if (free_take) fit$detail$take_2_int else NULL
+  certain <- fit$psu$.certainty
+  per_psu <- lapply(idx_of, function(i) fit$psu$.take_2[i][certain[i]])
+  take_override <- if (free_take) fit$integer$detail$.take_2 else NULL
   out <- .psu_field_assess(
     p$frame,
     psu,
@@ -1236,13 +1255,13 @@
     p$df,
     certain,
     per_psu,
-    fit$detail$n_psu_draw,
+    fit$integer$detail$.n_psu_draw,
     eligibility_rate = p[["eligibility_rate"]] %||% 1,
     take_override = take_override
   )
   n_certain <- vapply(idx_of, function(i) sum(certain[i]), numeric(1))
   stage_cost <- all(c("cost_1", "cost_2") %in% names(p$frame))
-  cost <- if (stage_cost) fit$operational$cost else out$params$achieved$cost
+  cost <- if (stage_cost) fit$integer$cost else out$params$achieved$cost
   out$params$achieved$cost <- cost
   if (!is.null(p$budget)) {
     out$params$budget_residual <- p$budget - cost
@@ -1257,7 +1276,7 @@
     out$params$take_2_min <- p[["take_2_min"]]
     out$params$take_2_max <- p[["take_2_max"]]
     out$params$take_2_step <- p[["take_2_step"]]
-    out$params$take_2_int <- fit$detail$take_2_int
+    out$params$take_2_int <- fit$integer$detail$.take_2
   }
   out$params$frame <- p$frame
   out$params$measures <- p$measures
@@ -1265,8 +1284,8 @@
   out$params$certainty <- list(
     n_psu_certain = n_certain,
     n_psu_rest = lengths(idx_of) - n_certain,
-    threshold = fit$detail$threshold,
-    n_psu_draw = fit$detail$n_psu_draw
+    threshold = fit$detail$.threshold,
+    n_psu_draw = fit$integer$detail$.n_psu_draw
   )
   out
 }
@@ -1294,7 +1313,8 @@
   certainty_cutoff = NULL,
   n_psu_per_zone = NULL,
   .allow_fractional_stages = FALSE,
-  eligibility_rate = 1
+  eligibility_rate = 1,
+  .held = NULL
 ) {
   if (is.null(n)) {
     stop("'n' is required", call. = FALSE)
@@ -1375,12 +1395,18 @@
   threshold <- cutoff * take / (n_h / N_h)
   above <- psu$N >= threshold[match(psu$stratum, stratum)]
   certain <- if (is.null(forced)) above else above | forced
-  source <- ifelse(
-    above,
-    "threshold",
-    ifelse(if (is.null(forced)) FALSE else forced, "supplied", NA_character_)
-  )
-  for (h in seq_len(H)) {
+  source <- ifelse(above, "threshold", NA_character_)
+  if (!is.null(.held)) {
+    ## The certainty set of a fit keeps the source the fit gave it.
+    certain <- if (.held$exact) .held$certain else certain | .held$certain
+    source[.held$certain] <- .held$source[.held$certain]
+  }
+  if (!is.null(forced)) {
+    source[forced] <- "prespecified"
+  }
+  ## The continuous solution of a fit is solved at its set, with no closure.
+  closing <- if (is.null(.held) || !.held$exact) seq_len(H) else integer(0)
+  for (h in closing) {
     i <- idx_of[[h]]
     closed <- .psu_draw_closure(
       n_h[h],
@@ -1392,7 +1418,8 @@
       zone_m,
       zone_key[i]
     )
-    source[i[closed$operational]] <- "operational"
+    source[i[closed$rounding]] <- "rounding"
+    source[i[closed$zone]] <- "zone"
     certain[i] <- closed$certain
   }
   source[!certain] <- NA_character_
@@ -1459,7 +1486,7 @@
     }
   }
   n_all <- vapply(idx_of, length, numeric(1))
-  # Same take rule as the solver's operational design.
+  # Same take rule as the solver's integer solution.
   f_of <- (n_h / N_h)[match(psu$stratum, stratum)]
   take_psu <- ifelse(
     certain,
@@ -1467,14 +1494,12 @@
     take[match(psu$stratum, stratum)]
   )
 
-  out$psu <- data.frame(
-    stratum = psu$stratum,
-    N = psu$N,
-    certainty = certain,
-    take_2 = take_psu,
-    .certainty_source = source,
-    .threshold = threshold[match(psu$stratum, stratum)],
-    stringsAsFactors = FALSE
+  out$psu <- .psu_table(
+    psu,
+    certain,
+    take_psu,
+    source,
+    threshold[match(psu$stratum, stratum)]
   )
   if (!is.null(psu[["psu_id"]])) {
     out$psu <- cbind(

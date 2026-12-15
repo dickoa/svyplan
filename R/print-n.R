@@ -13,6 +13,11 @@
 #' @param validRN Logical. Accepted for compatibility with [data.frame()] in
 #'   R 4.7.0 and later. Svyplan results already have valid row names.
 #' @param ... An unused argument is an error.
+#' @param solution For `as.data.frame()`, the solution of the fit the
+#'   table describes, `"integer"` (default), the design in whole units,
+#'   `"continuous"`, the sizes before the whole-unit requirement, or both,
+#'   stacked. For a size, allocation, cluster or two-phase result, and a
+#'   `svyplan_power` result that solved for `n`.
 #'
 #' @return `print()` returns `x` invisibly. `format()` returns a character
 #'   vector, `as.integer()` and `as.double()` return numeric vectors, and
@@ -25,59 +30,62 @@
 #' ## Print and coercion
 #'
 #' Constrained designs (`n_cluster()`, `n_alloc()`) have two
-#' representations: the continuous design in the top-level
-#' fields (`n`, `cv`, `cost`, ...) and the whole-unit field design in
-#' `$operational`, whose cost and precision are recomputed from the
-#' integer design. `print()` shows the field design. For `n_cluster()` the
-#' continuous optimum is read in `summary()` (see [summary.svyplan_n]). For
-#' `n_alloc()`, the print also shows the continuous design of the
+#' representations: the continuous solution in the top-level
+#' fields (`n`, `cv`, `cost`, ...) and the integer solution in
+#' `$integer`, whose cost and precision are recomputed from the
+#' whole sizes. `print()` shows the integer solution. For `n_cluster()` the
+#' continuous solution is read in `summary()` (see [summary.svyplan_n]). For
+#' `n_alloc()`, the print also shows the continuous solution of the
 #' allocation rule, which a two-stage frame with a finite population
 #' correction can improve on, as [n_alloc()] describes.
 #'
-#' `as.integer(x)` returns the operational design in the same shape as
+#' `as.integer(x)` returns the integer solution in the same shape as
 #' `x$n`: the named integer stage vector for `svyplan_cluster` objects,
-#' the operational total for allocation results, the sum of the ceiled
+#' the integer total for allocation results, the sum of the ceiled
 #' quotas for `n_multi()` with separate domain quotas, and the ceiled scalar
 #' otherwise. A count past R's integer range has no integer form, and
 #' `as.integer(x)` then stops with an error of class `svyplan_error_count_range`.
-#' `x$operational$n` keeps such a field count as a double. In the sizing
+#' The stored integer solution keeps such a count as a double. In the sizing
 #' functions, a solved size above `2^53`, where whole counts are no longer
 #' exact, is an error of the same class. `as.double(x)` returns the
 #' continuous counterpart of the same shape. For `svyplan_strata`, both coercions return the total sample
 #' size. Boundary cutpoints remain available in `$boundaries`. For a
 #' two-phase design, both return the named pair `n_phase1`, `n_phase2`,
-#' the field design from `as.integer()` and the continuous optimum from
-#' `as.double()`.
+#' the integer solution from `as.integer()` and the continuous solution
+#' from `as.double()`, which stops with an error of class
+#' `svyplan_error_no_solution` when that solution is infeasible under the
+#' stratum bounds.
 #'
 #' `as.data.frame()` returns the tabular form of a result, the stable form
 #' for other packages. For `svyplan_alloc`
-#' ([n_alloc()] results): the stratum allocation table (`$detail`). For
+#' ([n_alloc()] results): the stratum table of the solution. For
 #' `svyplan_n`: the per-domain table (`$domains`, falling back
 #' to `$detail`) for `n_multi()` results, and a one-row summary
-#' (`n`, `n_int`, `se`, `moe`, `cv`, `rmoe`) otherwise, with an `occasion`
-#' column and one row per occasion for a two-occasion `n_change()`. For
-#' `svyplan_cluster`:
-#' the per-domain table when domains are present, otherwise a stage
-#' table with columns `stage`, `n`, and `n_int`, where `n` is the continuous
-#' optimum and `n_int` is the constraint-preserving operational design.
+#' (`n`, `se`, `moe`, `cv`, `rmoe`) otherwise, with an `occasion`
+#' column and one row per occasion for a two-occasion `n_change()`. The
+#' allocation, `svyplan_n`, `svyplan_cluster` and `svyplan_twophase`
+#' (stratum table) tables give one solution per block of rows, named in
+#' `.solution`. For `svyplan_cluster`: the
+#' per-domain table when domains are present, otherwise a stage table with
+#' columns `stage` and `n`.
 #' For `svyplan_prec`, multi-indicator and allocation results with a
 #' `$detail` return it. Single-indicator results return their sample size and
 #' precision measures in one row. For `svyplan_varcomp`, stratified results
 #' return `$strata`, while unstratified results return one row containing the
 #' two- or three-stage components. For `svyplan_power`, one row contains the
-#' two group sizes, their integer counterparts, power, effect, type, and the
-#' quantity that was solved for.
+#' two group sizes, power, effect, type, and the quantity that was solved
+#' for, with `.solution` when the sizes were solved.
 #'
 #' A planning profile from [svyplan()] prints its defaults, and
 #' `format()` gives their count on one line. With the
 #' survey package loaded, `survey::SE()` and `survey::cv()` return the
-#' standard error and coefficient of variation stored in a result, and `NA`
-#' when it has none.
+#' standard error and coefficient of variation of a result, at the
+#' integer solution of a fit, and `NA` when it has none.
 #'
 #' @seealso [confint.svyplan] for confidence intervals on a result.
 #'
 #' @examples
-#' # print starts with the operational (whole-unit) design
+#' # print starts with the integer solution
 #' n_cluster(stage_cost = c(500, 50), icc = 0.05, cv = 0.05,
 #'           unit_relvar = (1 - 0.3) / 0.3)
 #'
@@ -346,28 +354,32 @@ print.svyplan_alloc <- function(x, ...) {
 #' @keywords internal
 #' @noRd
 .assessed_basis <- function(p) {
-  if (isTRUE(p[["stored_field"]])) {
-    "stored field design"
-  } else if (isTRUE(p[["inputs_changed"]])) {
-    "continuous allocation from the original fit"
-  } else if (isTRUE(p[["continuous_optimum"]])) {
-    "continuous optimum"
-  } else {
+  solution <- p[["solution"]]
+  if (is.null(solution)) {
     "supplied allocation"
+  } else if (isTRUE(p[["inputs_changed"]])) {
+    paste(solution, "allocation from the original fit")
+  } else if (solution == "integer") {
+    "integer solution"
+  } else {
+    "continuous solution"
   }
 }
 
-#' Header note for a fit read back at its continuous optimum
+#' Header note for a fit read back at one of its solutions
 #' @keywords internal
 #' @noRd
-.continuous_optimum_note <- function(p) {
-  if (!isTRUE(p[["continuous_optimum"]])) {
+.solution_note <- function(p) {
+  solution <- p[["solution"]]
+  if (is.null(solution)) {
     return(NULL)
   }
   if (isTRUE(p[["inputs_changed"]])) {
-    "continuous, from the original fit"
+    paste0(solution, ", from the original fit")
+  } else if (solution == "integer") {
+    "integer solution"
   } else {
-    "continuous optimum"
+    "continuous solution"
   }
 }
 
@@ -391,13 +403,13 @@ print.svyplan_alloc <- function(x, ...) {
   format(x, trim = TRUE, scientific = FALSE)
 }
 
-#' Field size of a multi-indicator result
+#' Integer size of a multi-indicator result
 #'
 #' Separate quotas are fielded one by one, so the total is the sum of the
 #' whole quotas, which can exceed the rounded continuous total.
 #' @keywords internal
 #' @noRd
-.multi_field_n <- function(x) {
+.multi_integer_n <- function(x) {
   dom <- x$domains
   if (!is.null(dom) && !identical(x$params$domain_sampling, "natural")) {
     return(sum(.whole_count(dom$.n)))
@@ -465,10 +477,9 @@ print.svyplan_power <- function(x, ...) {
 #' @export
 format.svyplan_n <- function(x, ...) {
   .check_unused_dots(...)
-  n_field <- if (identical(x$type, "multi")) .multi_field_n(x) else .field_n(x)
   paste0(
     "svyplan_n [n=",
-    paste(n_field, collapse = " then "),
+    paste(.integer_n(x), collapse = " then "),
     ", ",
     x$type,
     "]"
@@ -479,7 +490,7 @@ format.svyplan_n <- function(x, ...) {
 #' @export
 format.svyplan_alloc <- function(x, ...) {
   .check_unused_dots(...)
-  n_field <- if (!is.null(x$operational)) x$operational$n else .whole_count(x$n)
+  n_field <- x$integer$n
   cls <- if (inherits(x, "svyplan_alloc_joint")) {
     "svyplan_alloc_joint"
   } else {
@@ -492,8 +503,8 @@ format.svyplan_alloc <- function(x, ...) {
 #' @export
 format.svyplan_cluster <- function(x, ...) {
   .check_unused_dots(...)
-  total <- if (!is.null(x$operational)) {
-    x$operational$total_n
+  total <- if (!is.null(x$integer)) {
+    x$integer$total_n
   } else {
     prod(.whole_count(x$n))
   }
@@ -552,7 +563,7 @@ format.svyplan_varcomp <- function(x, ...) {
 #' @export
 format.svyplan_power <- function(x, ...) {
   .check_unused_dots(...)
-  n_str <- paste(.field_n(x), collapse = ",")
+  n_str <- paste(.integer_n(x), collapse = ",")
   paste0("svyplan_power [", x$type, ", ", x$solved, ", n=", n_str, "]")
 }
 
@@ -624,7 +635,8 @@ format.svyplan_power <- function(x, ...) {
 #' Confidence intervals for svyplan results
 #'
 #' Computes a confidence interval for the parameter of a sizing or
-#' precision result, at the planned sample size.
+#' precision result, at the planned sample size. A sizing result gives
+#' the interval at its integer solution, as `prec_*()` on it does.
 #'
 #' @param object A sizing or precision result from [n_prop()]/[prec_prop()],
 #'   [n_mean()]/[prec_mean()], [n_ratio()]/[prec_ratio()],
@@ -757,6 +769,7 @@ confint.svyplan_alloc <- function(object, parm, level = 0.95, ...) {
 confint.svyplan_n <- function(object, parm, level = 0.95, ...) {
   .check_unused_dots(...)
   .check_level(level)
+  object <- .solution_view(object, "integer")
   if (object$type == "multi" || is.na(object$se)) {
     stop(
       "confint requires a single-indicator svyplan_n object with computed SE",
@@ -891,13 +904,7 @@ confint.svyplan_prec <- function(object, parm, level = 0.95, ...) {
 #' @export
 as.integer.svyplan_n <- function(x, ...) {
   .check_unused_dots(...)
-  if (!is.null(x$operational)) {
-    return(.coerce_count(x$operational$n))
-  }
-  if (identical(x$type, "multi")) {
-    return(.coerce_count(.multi_field_n(x)))
-  }
-  .coerce_count(.field_n(x))
+  .coerce_count(.integer_n(x))
 }
 
 #' @rdname print.svyplan
@@ -911,10 +918,7 @@ as.double.svyplan_n <- function(x, ...) {
 #' @export
 as.integer.svyplan_alloc <- function(x, ...) {
   .check_unused_dots(...)
-  if (!is.null(x$operational)) {
-    return(.coerce_count(x$operational$n))
-  }
-  .coerce_count(.whole_count(x$n))
+  .coerce_count(x$integer$n)
 }
 
 #' @rdname print.svyplan
@@ -932,17 +936,20 @@ as.data.frame.svyplan_alloc <- function(
   optional = FALSE,
   stringsAsFactors = FALSE,
   validRN = TRUE,
-  ...
+  ...,
+  solution = "integer"
 ) {
   .check_unused_dots(...)
-  as.data.frame(x$detail, row.names = row.names, optional = optional)
+  solution <- .match_solution(solution)
+  out <- .solution_rows(x, solution, function(v) v$detail)
+  as.data.frame(out, row.names = row.names, optional = optional)
 }
 
 #' @rdname print.svyplan
 #' @export
 as.integer.svyplan_cluster <- function(x, ...) {
   .check_unused_dots(...)
-  n <- if (!is.null(x$operational)) x$operational$n else .whole_count(x$n)
+  n <- if (!is.null(x$integer)) x$integer$n else .whole_count(x$n)
   setNames(.coerce_count(n), names(n))
 }
 
@@ -961,25 +968,25 @@ as.data.frame.svyplan_n <- function(
   optional = FALSE,
   stringsAsFactors = FALSE,
   validRN = TRUE,
-  ...
+  ...,
+  solution = "integer"
 ) {
   .check_unused_dots(...)
-  out <- if (identical(x$type, "multi")) {
-    x$domains %||% x$detail
-  } else {
+  solution <- .match_solution(solution)
+  out <- .solution_rows(x, solution, function(v) {
+    if (identical(v$type, "multi")) {
+      return(v$domains %||% v$detail)
+    }
     out <- data.frame(
-      n = x$n,
-      n_int = .count_column(
-        if (is.null(x$operational)) .field_n(x) else x$operational$n
-      ),
-      se = x$se,
-      moe = x$moe,
-      cv = x$cv,
-      rmoe = x[["rmoe"]] %||% NA_real_,
+      n = v$n,
+      se = v$se,
+      moe = v$moe,
+      cv = v$cv,
+      rmoe = v[["rmoe"]] %||% NA_real_,
       stringsAsFactors = stringsAsFactors
     )
     if (nrow(out) == 2L) cbind(occasion = 1:2, out) else out
-  }
+  })
   as.data.frame(out, row.names = row.names, optional = optional)
 }
 
@@ -995,6 +1002,12 @@ as.integer.svyplan_twophase <- function(x, ...) {
 #' @export
 as.double.svyplan_twophase <- function(x, ...) {
   .check_unused_dots(...)
+  if (identical(x$continuous_status, "infeasible")) {
+    stop(errorCondition(
+      "the continuous solution of this result is infeasible under its bounds. Use as.integer() for the integer solution",
+      class = "svyplan_error_no_solution"
+    ))
+  }
   x$n
 }
 
@@ -1006,10 +1019,13 @@ as.data.frame.svyplan_twophase <- function(
   optional = FALSE,
   stringsAsFactors = FALSE,
   validRN = TRUE,
-  ...
+  ...,
+  solution = "integer"
 ) {
   .check_unused_dots(...)
-  as.data.frame(x$detail, row.names = row.names, optional = optional)
+  solution <- .match_solution(solution)
+  out <- .solution_rows(x, solution, function(v) v$detail)
+  as.data.frame(out, row.names = row.names, optional = optional)
 }
 
 #' @rdname print.svyplan
@@ -1125,18 +1141,23 @@ as.data.frame.svyplan_cluster <- function(
   optional = FALSE,
   stringsAsFactors = FALSE,
   validRN = TRUE,
-  ...
+  ...,
+  solution = "integer"
 ) {
   .check_unused_dots(...)
-  out <- if (!is.null(x$domains)) {
-    x$domains
-  } else {
+  out <- .solution_rows(x, .match_solution(solution), function(v) {
+    if (!is.null(v$domains)) {
+      return(v$domains)
+    }
     data.frame(
-      stage = names(x$n),
-      n = as.numeric(x$n),
-      n_int = as.integer(x),
+      stage = names(v$n),
+      n = as.numeric(v$n),
       stringsAsFactors = stringsAsFactors
     )
+  })
+  if (!is.null(x$domains)) {
+    keep <- x$params$domain_cols
+    out <- out[c(keep, ".solution", setdiff(names(out), c(keep, ".solution")))]
   }
   as.data.frame(out, row.names = row.names, optional = optional)
 }
@@ -1145,7 +1166,7 @@ as.data.frame.svyplan_cluster <- function(
 #' @export
 as.integer.svyplan_power <- function(x, ...) {
   .check_unused_dots(...)
-  .coerce_count(.field_n(x))
+  .coerce_count(.integer_n(x))
 }
 
 #' @rdname print.svyplan
@@ -1163,22 +1184,28 @@ as.data.frame.svyplan_power <- function(
   optional = FALSE,
   stringsAsFactors = FALSE,
   validRN = TRUE,
-  ...
+  ...,
+  solution = "integer"
 ) {
   .check_unused_dots(...)
-  n_pair <- rep_len(x$n, 2L)
-  whole <- rep_len(.field_n(x), 2L)
-  out <- data.frame(
-    n1 = unname(n_pair[1L]),
-    n2 = unname(n_pair[2L]),
-    n1_int = .count_column(whole[1L]),
-    n2_int = .count_column(whole[2L]),
-    power = x$power,
-    effect = x$effect,
-    type = x$type,
-    solved = x$solved,
-    stringsAsFactors = stringsAsFactors
-  )
+  row <- function(v) {
+    n_pair <- rep_len(v$n, 2L)
+    data.frame(
+      n1 = unname(n_pair[1L]),
+      n2 = unname(n_pair[2L]),
+      power = v$power,
+      effect = v$effect,
+      type = v$type,
+      solved = v$solved,
+      stringsAsFactors = stringsAsFactors
+    )
+  }
+  out <- if (identical(x$solved, "n")) {
+    .solution_rows(x, .match_solution(solution), row)
+  } else {
+    .refuse_solution(!missing(solution))
+    row(x)
+  }
   as.data.frame(out, row.names = row.names, optional = optional)
 }
 

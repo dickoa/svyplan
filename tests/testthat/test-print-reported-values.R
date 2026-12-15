@@ -273,7 +273,7 @@ test_that("an allocation cv keeps three significant digits", {
   x <- n_alloc(frame, cv = 0.00004)
   shown <- printed_after(print_lines(x), "^  cv +")
   # Rung 5: the field cv the object stores.
-  expect_lte(abs(shown - x$operational$cv), 5e-3 * x$operational$cv)
+  expect_lte(abs(shown - x$integer$cv), 5e-3 * x$integer$cv)
 })
 
 test_that("a target prints as the user gave it, with its level", {
@@ -324,7 +324,7 @@ test_that("n_alloc() print shows no continuous design", {
   x <- n_alloc(frame, budget = 50000, alloc = "optimal", min_n_stratum = 30)
   out <- print_lines(x)
   expect_false(any(grepl("continuous", out, fixed = TRUE)))
-  expect_identical(printed_after(out, "^  n +"), as.numeric(x$operational$n))
+  expect_identical(printed_after(out, "^  n +"), as.numeric(x$integer$n))
 })
 
 test_that("n_alloc_joint() print gives the field value of the binding target", {
@@ -345,9 +345,9 @@ test_that("n_alloc_joint() print gives the field value of the binding target", {
     targets = data.frame(name = c("income", "expenditure"), cv = c(0.05, 0.04))
   )
   out <- print_lines(x)
-  expect_false(any(grepl("continuous optimum", out, fixed = TRUE)))
+  expect_false(any(grepl("continuous solution", out, fixed = TRUE)))
   bind <- x$constraints$constraint[x$constraints$.binding]
-  field <- x$operational$constraints
+  field <- x$integer$constraints
   want <- field$.achieved[field$constraint == bind]
   # Rung 5: the field value the object stores, which differs from the
   # continuous one on this fixture.
@@ -466,7 +466,7 @@ test_that("a scalar print gives the field count and the yield summary() has", {
     out <- print_lines(fits[[nm]])
     s <- summary(fits[[nm]])$sizes
     # Rung 5: the summary's own sizes.
-    expect_identical(printed_after(out, "^  n +"), s[["field"]], info = nm)
+    expect_identical(printed_after(out, "^  n +"), s[["integer"]], info = nm)
     if (!is.na(s["respondents"])) {
       expect_identical(
         printed_after(out, "expected respondents +"),

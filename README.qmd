@@ -74,9 +74,9 @@ The reported sample is the number of eligible people to approach. The
 response-rate adjustment increases that number so the expected responding
 sample meets the precision target. It does not correct nonresponse bias.
 
-The printed recommendation is 570 whole units. The paired precision
-function checks the unrounded plan of about 569.44 units. Call
-`summary(coverage)` for precision at the whole field size.
+The printed recommendation is 570 whole units, and the paired precision
+function checks this integer solution. With `solution = "continuous"`, it
+checks the unrounded plan of about 569.44 units.
 
 ```{r}
 #| label: quick-check

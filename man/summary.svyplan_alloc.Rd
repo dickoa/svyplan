@@ -29,7 +29,7 @@ joint result from \code{\link[=n_alloc_joint]{n_alloc_joint()}} or \code{\link[=
 \value{
 For a classic allocation, \code{summary()} returns a
 \code{summary.svyplan_alloc} object with fields \code{kind}, \code{question}, \code{basis},
-\code{method}, \code{mode}, \code{overall}, \code{continuous}, \code{allocation}, \code{precision}, \code{bounds},
+\code{solution}, \code{method}, \code{mode}, \code{overall}, \code{continuous}, \code{allocation}, \code{precision}, \code{bounds},
 \code{domains}, and \code{assumptions}. For a joint allocation or assessment it
 returns a \code{summary.svyplan_alloc_joint} object as described in Details.
 Numeric quantities remain unformatted. Formatting is applied by the summary print
@@ -42,22 +42,22 @@ other \code{svyplan_prec} result has no structured summary yet, and
 \code{summary()} separates a classic \code{\link[=n_alloc]{n_alloc()}} or \code{\link[=prec_alloc]{prec_alloc()}} result into
 the overall result, the per-stratum allocation, achieved precision,
 allocation bounds, domains, and assumptions. The design summary evaluates
-the whole-unit field allocation. The precision summary evaluates the
+the integer solution. The precision summary evaluates the
 given allocation exactly. Joint results from \code{\link[=n_alloc_joint]{n_alloc_joint()}} or
 \code{\link[=prec_alloc_joint]{prec_alloc_joint()}} have a diagnostic summary with constraint,
 objective, optimization, and bound tables.
 }
 \details{
 For \code{n_alloc()}, \code{overall}, \code{allocation}, \code{precision}, and \code{domains}
-describe \verb{$detail$n_int} and the operational cluster takes when present.
-The mathematical optimum remains in \code{continuous}. For \code{prec_alloc()}, the
-same fields describe \verb{$detail$n}, the allocation given to the precision
-calculation. \code{continuous} is \code{NULL}, and \code{bounds} is \code{NULL}
-unless bounds were given, then one row per stratum with \code{.within_bounds}.
-\code{basis} is
-\code{"field design"} for a fit and, for an assessment, \code{"continuous optimum"},
-\code{"continuous allocation from the original fit"} when other inputs were
-changed, \code{"stored field design"} or \code{"supplied allocation"}.
+describe the integer solution \verb{$integer}, with its whole cluster takes
+when present. The continuous solution remains in \code{continuous}. For
+\code{prec_alloc()}, the same fields describe \verb{$detail$n}, the allocation
+given to the precision calculation. \code{continuous} is \code{NULL}, and \code{bounds}
+is \code{NULL} unless bounds were given, then one row per stratum with
+\code{.within_bounds}. \code{basis} is \code{"integer solution"} for a fit and, for an
+assessment of a fit, the solution it reads (\code{"integer solution"} or
+\code{"continuous solution"}, named in \code{solution}), or \code{"integer allocation from the original fit"} or \code{"continuous allocation from the original fit"} when other inputs were changed. For sizes given in \code{...} it is
+\code{"supplied allocation"} and \code{solution} is \code{NULL}.
 
 Stratum standard errors, margins of error, and CVs do not add to their
 overall counterparts. \code{variance_share} is the stratum's contribution to
@@ -65,13 +65,14 @@ the overall variance and sums to one when that variance is positive.
 Domain rows are separate subpopulation assessments, not contributions to
 add to the overall row.
 
-A joint allocation summary has fields \code{kind}, \code{question}, \code{basis}, \code{mode},
-\code{stages}, \code{status}, \code{overall}, \code{continuous}, \code{allocation}, \code{constraints},
-\code{operational_constraints}, \code{objective}, \code{operational_objective}, \code{bounds},
+A joint allocation summary has fields \code{kind}, \code{question}, \code{basis},
+\code{solution}, \code{mode}, \code{stages}, \code{status}, \code{overall}, \code{continuous},
+\code{allocation}, \code{constraints}, \code{objective}, \code{domain_floors}, \code{bounds},
 \code{optimization}, and \code{assumptions}, plus \code{sensitivity_note} in a budget
-fit and in a fit whose slopes are withheld. For a fitted design the headline and
-allocation describe the integer field recommendation, while \code{continuous}
-and \code{constraints} describe the continuous design. For a precision
+fit and in a fit whose slopes are withheld. For a fitted design the
+headline, allocation, constraints and objective describe the integer
+solution, and \code{continuous} holds the continuous solution with its own
+\code{constraints}, \code{objective} and \code{domain_floors}. For a precision
 assessment they describe the assessed allocation exactly. In \code{overall},
 \code{all_pass} is \code{TRUE} when every precision target and every
 \code{min_n_domain} floor is met. \code{feasible} also requires every stratum bound
@@ -101,7 +102,7 @@ frame <- data.frame(
 )
 allocation <- n_alloc(frame, n = 1200)
 summary(allocation)
-summary(prec_alloc(allocation, n = allocation$detail$n_int))
+summary(prec_alloc(allocation, n = allocation$integer$detail$.n))
 
 }
 \seealso{

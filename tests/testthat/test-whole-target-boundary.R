@@ -65,9 +65,9 @@ test_that("a two-phase target read back from prec_twophase() is met at its cost"
   designs <- twophase_designs(twophase_frame, 18, 0.75, 18, 1)
   best <- min(designs$cost[meets(designs$cv, known$cv)])
   expect_equal(best, 31)
-  expect_equal(fit$operational$cost, best)
-  expect_identical(fit$operational$status, "optimal")
-  expect_true(meets(fit$operational$cv, known$cv))
+  expect_equal(fit$integer$cost, best)
+  expect_identical(fit$integer$status, "optimal")
+  expect_true(meets(fit$integer$cv, known$cv))
 })
 
 test_that("every attainable two-phase cv is met at the least cost", {
@@ -85,11 +85,11 @@ test_that("every attainable two-phase cv is met at the least cost", {
     )
     label <- sprintf("design %d", i)
     expect_equal(
-      fit$operational$cost,
+      fit$integer$cost,
       min(designs$cost[meets(designs$cv, target)]),
       label = label
     )
-    expect_true(meets(fit$operational$cv, target), label = label)
+    expect_true(meets(fit$integer$cv, target), label = label)
     seen <- c(seen, label)
   }
   expect_length(unique(seen), length(picks))
@@ -131,12 +131,12 @@ test_that("an allocation's own cv as the target returns the least design", {
     objective <- drop(grid %*% weight)
     for (start in c(0.03, 0.06, 0.1)) {
       fit <- n_alloc(alloc_frame, cv = start, alloc = alloc)
-      target <- fit$operational$cv
+      target <- fit$integer$cv
       again <- n_alloc(alloc_frame, cv = target, alloc = alloc)
       label <- sprintf("%s at %.2f", alloc, start)
       best <- min(objective[meets(cv, target)])
-      expect_equal(sum(again$detail$n_int * weight), best, label = label)
-      expect_equal(sum(fit$detail$n_int * weight), best, label = label)
+      expect_equal(sum(again$integer$detail$.n * weight), best, label = label)
+      expect_equal(sum(fit$integer$detail$.n * weight), best, label = label)
       seen <- c(seen, label)
     }
   }
@@ -158,21 +158,21 @@ test_that("a two-stage allocation's own cv as the target costs no more", {
   for (alloc in c("neyman", "optimal")) {
     for (start in c(0.01, 0.02)) {
       fit <- n_alloc(fr, cv = start, alloc = alloc)
-      again <- n_alloc(fr, cv = fit$operational$cv, alloc = alloc)
+      again <- n_alloc(fr, cv = fit$integer$cv, alloc = alloc)
       label <- sprintf("%s at %.2f", alloc, start)
       # The design that set the target meets it, so the least design costs
       # no more than it does.
       if (alloc == "neyman") {
         expect_lte(
-          sum(again$detail$n_int),
-          sum(fit$detail$n_int),
+          sum(again$integer$detail$.n),
+          sum(fit$integer$detail$.n),
           label = label
         )
       } else {
-        expect_lte(again$operational$cost, fit$operational$cost, label = label)
+        expect_lte(again$integer$cost, fit$integer$cost, label = label)
       }
       expect_true(
-        meets(again$operational$cv, fit$operational$cv),
+        meets(again$integer$cv, fit$integer$cv),
         label = label
       )
       seen <- c(seen, label)

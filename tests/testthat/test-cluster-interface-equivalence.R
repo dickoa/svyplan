@@ -50,7 +50,7 @@ test_that("two-stage cluster interfaces agree at full response", {
     stage_cost = c(300, 25)
   )$n[["stage_1"]]
 
-  by_alloc <- n_alloc(.eq_alloc_frame(icc, m), cv = .eq_cv)$detail$n / m
+  by_alloc <- n_alloc(.eq_alloc_frame(icc, m), cv = .eq_cv)$detail$.n / m
 
   by_generalized <- n_alloc_joint(
     data.frame(
@@ -69,7 +69,7 @@ test_that("two-stage cluster interfaces agree at full response", {
       var_ratio_1 = 1
     ),
     targets = .eq_targets
-  )$detail$n /
+  )$detail$.n /
     m
 
   expect_equal(by_multi, by_cluster, tolerance = 1e-6)
@@ -102,7 +102,7 @@ test_that("two-stage cluster interfaces agree below full response", {
     .eq_alloc_frame(icc, m),
     cv = .eq_cv,
     resp_rate = rr
-  )$detail$n /
+  )$detail$.n /
     m
 
   by_generalized <- n_alloc_joint(
@@ -123,7 +123,7 @@ test_that("two-stage cluster interfaces agree below full response", {
       resp_rate = rr
     ),
     targets = .eq_targets
-  )$detail$n /
+  )$detail$.n /
     m
 
   expect_equal(by_multi, by_cluster, tolerance = 1e-6)
@@ -171,7 +171,7 @@ test_that("three-stage cluster interfaces agree below full response", {
       resp_rate = rr
     ),
     targets = .eq_targets
-  )$detail$n /
+  )$detail$.n /
     (m * q)
 
   expect_equal(by_generalized, by_cluster, tolerance = 1e-4)
@@ -204,7 +204,7 @@ test_that("ultimate-unit response enters the clustering bracket", {
       resp_rate = rr
     ),
     targets = .eq_targets
-  )$detail$n /
+  )$detail$.n /
     m
 
   # a = V * bracket / (cv^2 * m * r), so the bracket is recoverable exactly.
@@ -238,7 +238,7 @@ test_that("PSU response scales the design without touching the bracket", {
         resp_rate_1 = psu_rate
       ),
       targets = .eq_targets
-    )$detail$n /
+    )$detail$.n /
       m
   }
 
@@ -282,7 +282,7 @@ test_that("the two stage rates are not recoverable from one another", {
         ...
       ),
       targets = .eq_targets
-    )$detail$n /
+    )$detail$.n /
       m
   }
 
@@ -374,7 +374,7 @@ test_that("the allocation FPC sits between no correction and the exact one", {
       cost_1 = 300,
       cost_2 = 25
     )
-    got <- n_alloc(frame, cv = .eq_cv)$detail$n
+    got <- n_alloc(frame, cv = .eq_cv)$detail$.n
 
     no_fpc <- .eq_relvar * (1 + icc * (m - 1)) / .eq_cv^2
     expect_lte(got, no_fpc + 1e-6)
@@ -474,8 +474,8 @@ test_that("one row of indicators reproduces the scalar allocation", {
           info = label
         )
         expect_identical(
-          as.integer(multi$operational$n),
-          as.integer(scalar$operational$n),
+          as.integer(multi$integer$n),
+          as.integer(scalar$integer$n),
           info = label
         )
         expect_equal(multi$cv, scalar$cv, tolerance = tol, info = label)
@@ -513,7 +513,11 @@ test_that("one row of indicators reproduces the scalar precision", {
 test_that("an indicators allocation reports the target it was sized against", {
   row <- data.frame(name = "y", p = .eq_p, cv = .eq_cv, icc_1 = 0.05)
   fit <- n_cluster(row, stage_cost = c(300, 25))
-  expect_equal(prec_cluster(fit)$detail$.cv, .eq_cv, tolerance = 1e-8)
+  expect_equal(
+    prec_cluster(fit, solution = "continuous")$detail$.cv,
+    .eq_cv,
+    tolerance = 1e-8
+  )
 })
 
 test_that("an indicators precision rebuilds the design it describes", {
@@ -524,7 +528,7 @@ test_that("an indicators precision rebuilds the design it describes", {
     icc_1 = c(0.02, 0.05)
   )
   fit <- n_cluster(row, stage_cost = c(300, 25))
-  back <- n_cluster(prec_cluster(fit))
+  back <- n_cluster(prec_cluster(fit, solution = "continuous"))
   expect_equal(unname(back$n), unname(fit$n), tolerance = 1e-6)
   expect_equal(back$cv, fit$cv, tolerance = 1e-6)
 })
@@ -577,12 +581,12 @@ test_that("n_cluster and n_alloc agree under the stage correction", {
     by_cluster <- do.call(.eq_stage_cluster, mode)
     expect_equal(
       by_cluster$n[["stage_2"]],
-      by_alloc$detail$take_2,
+      by_alloc$detail$.take_2,
       tolerance = 1e-10
     )
     expect_equal(
       by_cluster$n[["stage_1"]],
-      by_alloc$detail$n_1,
+      by_alloc$detail$.n_1,
       tolerance = 1e-10
     )
     expect_equal(by_cluster$cv, by_alloc$cv, tolerance = 1e-10)
@@ -629,7 +633,7 @@ test_that("three-stage n_cluster and n_alloc agree under the stage correction", 
       ),
       targets = .eq_targets,
       fpc = "stage"
-    )$detail$n /
+    )$detail$.n /
       20
     by_cluster <- n_cluster(
       icc = c(0.05, 0.10),
@@ -699,8 +703,8 @@ test_that("one indicator under the stage correction returns the scalar design", 
         expect_equal(got$several$n, got$scalar$n, tolerance = tol)
         expect_equal(got$several$cv, got$scalar$cv, tolerance = tol)
         expect_equal(
-          got$several$operational$n,
-          got$scalar$operational$n,
+          got$several$integer$n,
+          got$scalar$integer$n,
           tolerance = 0
         )
       }

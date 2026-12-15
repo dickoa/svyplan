@@ -102,8 +102,8 @@
   out <- logical(nrow(fit$psu))
   for (j in seq_len(nrow(fit$detail))) {
     h <- fit$detail$stratum[j]
-    i <- which(fit$psu$stratum == h & !fit$psu$certainty)
-    k <- fit$detail$n_psu_draw[j]
+    i <- which(fit$psu$stratum == h & !fit$psu$.certainty)
+    k <- fit$integer$detail$.n_psu_draw[j]
     if (k > 0 && length(i)) {
       out[i] <- k * fit$psu$N[i] / sum(fit$psu$N[i]) >=
         cutoff[j] - 100 * .Machine$double.eps

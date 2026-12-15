@@ -551,9 +551,9 @@ test_that("as.integer returns the operational stage vector", {
   )
   expect_identical(
     as.integer(res),
-    setNames(as.integer(res$operational$n), names(res$operational$n))
+    setNames(as.integer(res$integer$n), names(res$integer$n))
   )
-  expect_named(res$operational$n, c("stage_1", "stage_2"))
+  expect_named(res$integer$n, c("stage_1", "stage_2"))
 })
 
 test_that("fixed_cost round-trip n_cluster -> prec_cluster -> n_cluster", {
@@ -564,7 +564,7 @@ test_that("fixed_cost round-trip n_cluster -> prec_cluster -> n_cluster", {
     fixed_cost = 5000,
     unit_relvar = 1
   )
-  prec <- prec_cluster(orig)
+  prec <- prec_cluster(orig, solution = "continuous")
   expect_equal(prec$params$fixed_cost, 5000)
   back <- n_cluster(prec)
   expect_equal(unname(back$n), unname(orig$n), tolerance = 1e-4)
@@ -578,7 +578,7 @@ test_that("cluster display totals come from the operational design", {
     budget = 100000,
     unit_relvar = 1
   )
-  op <- x$operational
+  op <- x$integer
   expect_equal(op$total_n, prod(op$n))
   expect_match(format(x), as.character(op$total_n))
   out <- capture.output(print(x))
@@ -1136,7 +1136,7 @@ test_that("stage_n 3-stage round-trip n_cluster -> prec_cluster -> n_cluster", {
     stage_n = c(50, NA, 8),
     unit_relvar = 1
   )
-  prec <- prec_cluster(orig)
+  prec <- prec_cluster(orig, solution = "continuous")
   expect_equal(unname(prec$params$stage_n), c(50, NA, 8))
   back <- n_cluster(prec)
   expect_equal(unname(back$n), unname(orig$n), tolerance = 1e-4)
@@ -1290,7 +1290,7 @@ test_that("operational budget designs never exceed the budget", {
     if (inherits(x, "try-error")) {
       next
     }
-    op <- x$operational
+    op <- x$integer
     expect_lte(op$cost, g$budget + 1e-8)
     expect_true(all(op$n >= 1))
     expect_equal(
@@ -1309,7 +1309,7 @@ test_that("operational cv designs meet the target at whole units", {
       cv = target,
       unit_relvar = 1
     )
-    op <- x$operational
+    op <- x$integer
     expect_lte(op$cv, target + 1e-10)
     expect_true(all(op$n == round(op$n)))
     x3 <- n_cluster(
@@ -1318,7 +1318,7 @@ test_that("operational cv designs meet the target at whole units", {
       cv = target,
       unit_relvar = 1
     )
-    op3 <- x3$operational
+    op3 <- x3$integer
     expect_lte(op3$cv, target + 1e-10)
     expect_gte(x3$cost, 0.99 * op3$cost - 2 * (500 + 100 + 50))
   }
@@ -1331,7 +1331,7 @@ test_that("3-stage operational budget design fits and is more precise than the n
     budget = 20000,
     unit_relvar = 1
   )
-  op <- x$operational
+  op <- x$integer
   expect_lte(op$cost, 20000)
   expect_equal(op$total_n, prod(op$n))
   naive <- ceiling(x$n)
@@ -1408,7 +1408,7 @@ test_that("the three-stage search finds the whole-unit optimum a q window misses
     icc = c(0.02, 0.0005),
     unit_relvar = 1.5
   ))
-  op <- x$operational
+  op <- x$integer
   expect_identical(as.integer(op$n), c(13L, 1L, 833L))
   expect_equal(op$cost, 15816.58, tolerance = 1e-6)
   expect_lte(op$cv, 0.05)
@@ -1441,8 +1441,8 @@ test_that("three-stage cv designs match an exhaustive whole-unit search", {
       unit_relvar = g$V
     ))
     ref <- op3_reference(c(1000, 200, g$C3), icc, vr, g$V, cv = g$cv)
-    expect_lte(x$operational$cv, g$cv + 1e-12)
-    expect_equal(x$operational$cost, ref$cost, tolerance = 1e-9)
+    expect_lte(x$integer$cv, g$cv + 1e-12)
+    expect_equal(x$integer$cost, ref$cost, tolerance = 1e-9)
   }
 })
 
@@ -1463,8 +1463,8 @@ test_that("three-stage budget designs match an exhaustive whole-unit search", {
       unit_relvar = 1
     ))
     ref <- op3_reference(c(500, 100, g$C3), icc, vr, budget = g$budget)
-    expect_lte(x$operational$cost, g$budget + 1e-8)
-    expect_lte(x$operational$cv, ref$cv * (1 + 1e-9))
+    expect_lte(x$integer$cost, g$budget + 1e-8)
+    expect_lte(x$integer$cv, ref$cv * (1 + 1e-9))
   }
 })
 
@@ -1478,7 +1478,7 @@ test_that("a cheap final stage buys a take past any window on the continuous one
     icc = c(0.02, 0.0005),
     unit_relvar = 1
   ))
-  op <- x$operational
+  op <- x$integer
   expect_gt(op$n[["stage_3"]], 400)
   expect_lte(op$cost, 5e4 + 1e-8)
   ref <- op3_reference(
@@ -1525,11 +1525,11 @@ test_that("the three-stage search is exact with stages fixed", {
         )
       )
       if (is.null(mode$budget)) {
-        expect_lte(x$operational$cv, 0.05 + 1e-12)
-        expect_equal(x$operational$cost, ref$cost, tolerance = 1e-9)
+        expect_lte(x$integer$cv, 0.05 + 1e-12)
+        expect_equal(x$integer$cost, ref$cost, tolerance = 1e-9)
       } else {
-        expect_lte(x$operational$cost, 3e5 + 1e-8)
-        expect_lte(x$operational$cv, ref$cv * (1 + 1e-9))
+        expect_lte(x$integer$cost, 3e5 + 1e-8)
+        expect_lte(x$integer$cv, ref$cv * (1 + 1e-9))
       }
     }
   }
@@ -1555,8 +1555,8 @@ test_that("stage response rates keep the three-stage search exact", {
     resp_rate_ssu = 0.85,
     resp_rate = 0.8
   )
-  expect_lte(x$operational$cv, 0.06 + 1e-12)
-  expect_equal(x$operational$cost, ref$cost, tolerance = 1e-9)
+  expect_lte(x$integer$cv, 0.06 + 1e-12)
+  expect_equal(x$integer$cost, ref$cost, tolerance = 1e-9)
 })
 
 test_that("a loose target settles on a single PSU rather than below one", {
@@ -1566,7 +1566,7 @@ test_that("a loose target settles on a single PSU rather than below one", {
     icc = c(0.005, 0.02),
     unit_relvar = 1
   ))
-  op <- x$operational
+  op <- x$integer
   expect_identical(op$n[["stage_1"]], 1L)
   expect_lte(op$cv, 0.4 + 1e-12)
   ref <- op3_reference(
@@ -1594,8 +1594,8 @@ test_that("one indicator row reaches the same three-stage design", {
     stage_cost = c(1000, 200, 0.02)
   ))
   nm <- suppressWarnings(n_cluster(ind, stage_cost = c(1000, 200, 0.02)))
-  expect_identical(as.integer(nm$operational$n), as.integer(nc$operational$n))
-  expect_equal(nm$operational$cost, nc$operational$cost)
+  expect_identical(as.integer(nm$integer$n), as.integer(nc$integer$n))
+  expect_equal(nm$integer$cost, nc$integer$cost)
 
   ncb <- suppressWarnings(n_cluster(
     budget = 2e5,
@@ -1615,7 +1615,7 @@ test_that("one indicator row reaches the same three-stage design", {
     stage_cost = c(500, 100, 20),
     budget = 2e5
   ))
-  expect_identical(as.integer(nmb$operational$n), as.integer(ncb$operational$n))
+  expect_identical(as.integer(nmb$integer$n), as.integer(ncb$integer$n))
 })
 
 test_that("the binding indicator drives the multi-indicator three-stage search", {
@@ -1633,10 +1633,10 @@ test_that("the binding indicator drives the multi-indicator three-stage search",
     stage_cost = c(1000, 200, 0.02)
   ))
   expect_identical(
-    as.integer(nm$operational$n),
-    as.integer(tight$operational$n)
+    as.integer(nm$integer$n),
+    as.integer(tight$integer$n)
   )
-  expect_true(all(nm$operational$cv_by_target <= ind$cv + 1e-12))
+  expect_true(all(nm$integer$detail$.cv <= ind$cv + 1e-12))
 })
 
 ## The two entry modes refuse each other's arguments
@@ -1737,8 +1737,8 @@ test_that("a budget below one PSU at the optimal take gets a one-PSU design", {
     ),
     "single PSU"
   )
-  expect_identical(two$operational$n[[1]], 1L)
-  expect_lte(two$operational$cost, 2500)
+  expect_identical(two$integer$n[[1]], 1L)
+  expect_lte(two$integer$cost, 2500)
 
   expect_warning(
     three <- n_cluster(
@@ -1749,8 +1749,8 @@ test_that("a budget below one PSU at the optimal take gets a one-PSU design", {
     ),
     "single PSU"
   )
-  expect_identical(three$operational$n[[1]], 1L)
-  expect_lte(three$operational$cost, 2493)
+  expect_identical(three$integer$n[[1]], 1L)
+  expect_lte(three$integer$cost, 2493)
 })
 
 test_that("a budget below the cheapest PSU is an error that gives that cost", {
@@ -1803,9 +1803,9 @@ test_that("a fixed PSU count finds the cheapest take, however large", {
     fit$params$var_ratio,
     args$stage_cost
   )
-  expect_equal(fit$operational$cost, min(all$cost))
-  expect_lte(fit$operational$cv, 0.05 + 1e-12)
-  expect_gt(fit$operational$n[["stage_2"]], 500)
+  expect_equal(fit$integer$cost, min(all$cost))
+  expect_lte(fit$integer$cv, 0.05 + 1e-12)
+  expect_gt(fit$integer$n[["stage_2"]], 500)
   multi <- n_cluster(
     data.frame(
       name = "y",
@@ -1819,8 +1819,8 @@ test_that("a fixed PSU count finds the cheapest take, however large", {
     stage_n = c(2, NA, NA)
   )
   expect_identical(
-    as.integer(multi$operational$n),
-    as.integer(fit$operational$n)
+    as.integer(multi$integer$n),
+    as.integer(fit$integer$n)
   )
   expect_error(
     n_cluster(
@@ -1848,8 +1848,8 @@ test_that("a fixed PSU count under a budget searches every affordable take", {
   cv <- sqrt(
     1 / (2 * m * q) * (k[1] * 0.0049 * m * q + k[2] * (1 + 0.05 * (q - 1)))
   )
-  expect_equal(fit$operational$cv, min(cv[q >= 1]), tolerance = 1e-12)
-  expect_gt(fit$operational$n[["stage_2"]], 400)
+  expect_equal(fit$integer$cv, min(cv[q >= 1]), tolerance = 1e-12)
+  expect_gt(fit$integer$n[["stage_2"]], 400)
 })
 
 test_that("a fixed PSU count and ultimate take leave the SSU take free", {
@@ -1867,7 +1867,7 @@ test_that("a fixed PSU count and ultimate take leave the SSU take free", {
     1 / (2 * m * 19) * (k[1] * icc[1] * m * 19 + k[2] * (1 + icc[2] * 18))
   )
   expect_identical(
-    fit$operational$n[["stage_2"]],
+    fit$integer$n[["stage_2"]],
     as.integer(min(m[cv <= 0.05 + 1e-12]))
   )
   bud <- n_cluster(
@@ -1877,8 +1877,8 @@ test_that("a fixed PSU count and ultimate take leave the SSU take free", {
     stage_n = c(2, NA, 19),
     unit_relvar = 1
   )
-  expect_identical(bud$operational$n[["stage_2"]], 1000L)
-  expect_equal(bud$operational$cost, 41000)
+  expect_identical(bud$integer$n[["stage_2"]], 1000L)
+  expect_equal(bud$integer$cost, 41000)
   for (args in list(list(cv = 0.05), list(budget = 41000))) {
     multi <- do.call(
       n_cluster,
@@ -1900,8 +1900,8 @@ test_that("a fixed PSU count and ultimate take leave the SSU take free", {
     )
     scalar <- if (is.null(args$budget)) fit else bud
     expect_identical(
-      as.integer(multi$operational$n),
-      as.integer(scalar$operational$n)
+      as.integer(multi$integer$n),
+      as.integer(scalar$integer$n)
     )
   }
 })
@@ -2019,7 +2019,7 @@ test_that("named scalar arguments give the unnamed design", {
           next
         }
         expect_identical(named$n, bare$n, info = info)
-        expect_identical(named$operational$n, bare$operational$n, info = info)
+        expect_identical(named$integer$n, bare$integer$n, info = info)
       }
     }
   }
@@ -2057,7 +2057,7 @@ test_that("an exact integer take comes back as the least feasible take", {
       cv = p$cv,
       stage_n = c(10, NA),
       unit_relvar = 1
-    )$operational$n[2])
+    )$integer$n[2])
     meets <- function(k) {
       prec_cluster(c(10, k), icc = 0.5, unit_relvar = 1)$cv^2 <=
         p$cv^2 * (1 + 1e-9)
@@ -2075,7 +2075,7 @@ test_that("an exact integer take comes back as the least feasible take", {
         cv = p$cv,
         stage_n = c(10, NA),
         unit_relvar = 1
-      )$operational$n[2]),
+      )$integer$n[2]),
       501
     )
   }
@@ -2141,8 +2141,8 @@ test_that("a Korn-Graubard cycle under a budget returns the design nearest its t
       if (max(moe / 0.05) < best[1]) best <- c(max(moe / 0.05), n1, take)
     }
   }
-  expect_equal(unname(fit$operational$n), best[2:3])
-  expect_lte(fit$operational$cost, 15500)
+  expect_equal(unname(fit$integer$n), best[2:3])
+  expect_lte(fit$integer$cost, 15500)
 
   by_dom <- n_cluster(
     rbind(cbind(dom = "D1", ind), cbind(dom = "D2", ind)),
@@ -2150,7 +2150,7 @@ test_that("a Korn-Graubard cycle under a budget returns the design nearest its t
     budget = 15500,
     domains = "dom"
   )
-  op <- by_dom$operational$domains
+  op <- by_dom$integer$domains
   expect_equal(op$stage_1, rep(best[2], 2))
   expect_equal(op$stage_2, rep(best[3], 2))
   expect_true(all(op$.cost <= 15500))
@@ -2192,7 +2192,7 @@ test_that("each domain settles its own Korn-Graubard cycle", {
         }
       }
     }
-    op <- fit$operational$domains[fit$operational$domains$dom == d, ]
+    op <- fit$integer$domains[fit$integer$domains$dom == d, ]
     expect_equal(c(op$stage_1, op$stage_2), best[2:3], info = d)
     alone <- n_cluster(rows, stage_cost = c(500, 20), budget = 15500)
     expect_equal(
@@ -2201,4 +2201,31 @@ test_that("each domain settles its own Korn-Graubard cycle", {
       info = d
     )
   }
+})
+
+test_that("a domain column named like a stage is an error", {
+  tab <- data.frame(
+    stage_1 = rep(c("N", "S"), each = 2),
+    name = rep(c("y1", "y2"), 2),
+    p = c(0.3, 0.5, 0.35, 0.45),
+    cv = c(0.08, 0.06, 0.08, 0.06),
+    icc_1 = 0.05
+  )
+  expect_error(
+    n_cluster(tab, stage_cost = c(500, 50), domains = "stage_1"),
+    "domain column(s) 'stage_1' are named like a stage of the design",
+    fixed = TRUE
+  )
+  named <- n_cluster(
+    tab,
+    stage_cost = c(ea = 500, hh = 50),
+    domains = "stage_1"
+  )
+  expect_identical(named$integer$domains$stage_1, c("N", "S"))
+  names(tab)[1] <- "ea"
+  expect_error(
+    n_cluster(tab, stage_cost = c(ea = 500, hh = 50), domains = "ea"),
+    "domain column(s) 'ea' are named like a stage of the design",
+    fixed = TRUE
+  )
 })

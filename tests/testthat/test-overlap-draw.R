@@ -360,7 +360,7 @@ test_that("round trips keep the independent draw", {
     overlap_cor = 0.8,
     overlap_draw = "independent"
   )
-  back <- prec_change(res)
+  back <- prec_change(res, solution = "continuous")
   expect_identical(back$params$overlap_draw, "independent")
   expect_equal(back$moe, 4, tolerance = 1e-9)
   expect_equal(n_change(back)$n, res$n, tolerance = 1e-9)
@@ -374,7 +374,7 @@ test_that("round trips keep the independent draw", {
     overlap_cor = 0.8,
     overlap_draw = "independent"
   )
-  pback <- prec_pooled(pool)
+  pback <- prec_pooled(pool, solution = "continuous")
   expect_identical(pback$params$overlap_draw, "independent")
   expect_equal(pback$moe, 2.5, tolerance = 1e-9)
   expect_equal(n_pooled(pback)$n, pool$n, tolerance = 1e-9)
@@ -389,7 +389,7 @@ test_that("predict reproduces direct calls under the independent draw", {
     overlap_cor = 0.8,
     overlap_draw = "independent"
   )
-  got <- predict(res, data.frame(N = c(300, 800)))
+  got <- predict(res, data.frame(N = c(300, 800)), solution = "continuous")
   for (i in 1:2) {
     direct <- n_change(
       var = 100,
@@ -399,7 +399,7 @@ test_that("predict reproduces direct calls under the independent draw", {
       overlap_cor = 0.8,
       overlap_draw = "independent"
     )
-    expect_equal(got$n1[i], direct$n, tolerance = 1e-12)
+    expect_equal(got$.n1[i], direct$n, tolerance = 1e-12)
   }
 
   pool <- n_pooled(
@@ -411,9 +411,9 @@ test_that("predict reproduces direct calls under the independent draw", {
     overlap_cor = 0.8,
     overlap_draw = "independent"
   )
-  pgot <- predict(pool, data.frame(N = 800))
+  pgot <- predict(pool, data.frame(N = 800), solution = "continuous")
   expect_equal(
-    pgot$n,
+    pgot$.n,
     n_pooled(
       var = 100,
       moe = 2.5,
@@ -435,7 +435,7 @@ test_that("predict reproduces direct calls under the independent draw", {
     overlap_draw = "independent"
   )
   expect_equal(
-    predict(pm, data.frame(N = 800))$n,
+    predict(pm, data.frame(N = 800), solution = "continuous")$.n,
     power_mean(
       var = 100,
       effect = 4,
@@ -455,7 +455,7 @@ test_that("predict reproduces direct calls under the independent draw", {
     overlap_draw = "independent"
   )
   expect_equal(
-    predict(pp, data.frame(N = 900))$n,
+    predict(pp, data.frame(N = 900), solution = "continuous")$.n,
     power_prop(
       p1 = 0.3,
       p2 = 0.4,
@@ -478,7 +478,7 @@ test_that("predict reproduces direct calls under the independent draw", {
     overlap_draw = "independent"
   )
   expect_equal(
-    predict(pd, data.frame(N = 800))$power,
+    predict(pd, data.frame(N = 800))$.power,
     power_did(
       treat = c(0.3, 0.4),
       control = c(0.3, 0.32),
@@ -576,6 +576,6 @@ test_that("a full panel with a small change in scale has the closed-form size", 
       overlap_cor = 1
     )
     expect_equal(fit$n, 1 / ((0.2 / qnorm(0.975))^2 + 1 / N))
-    expect_equal(prec_change(fit)$moe / 2e-5, 1)
+    expect_equal(prec_change(fit, solution = "continuous")$moe / 2e-5, 1)
   }
 })

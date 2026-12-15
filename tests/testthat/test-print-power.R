@@ -107,7 +107,7 @@ test_that("the printed sizes are the fielded sizes, or the sizes given", {
   for (nm in names(fits)) {
     x <- fits[[nm]]
     out <- capture.output(print(x))
-    n <- if (identical(x$solved, "n")) .field_n(x) else x$params$n
+    n <- if (identical(x$solved, "n")) x$integer$n else x$params$n
     did <- startsWith(x$type, "did")
     if (length(n) == 1L) {
       label <- if (did) "n per arm per wave" else "n per group"
@@ -129,15 +129,15 @@ test_that("the yield is the fielded size times the rates", {
   fits <- pw_fits()
   expect_identical(
     pw_rows(capture.output(print(fits$prop_n)), "expected respondents"),
-    sprintf("%.1f per group", .field_n(fits$prop_n) * 0.85)
+    sprintf("%.1f per group", fits$prop_n$integer$n * 0.85)
   )
   expect_identical(
     pw_rows(capture.output(print(fits$prop_ratio)), "eligible respondents"),
-    sprintf("%.1f in total", sum(.field_n(fits$prop_ratio)) * 1.3)
+    sprintf("%.1f in total", sum(fits$prop_ratio$integer$n) * 1.3)
   )
   expect_identical(
     pw_rows(capture.output(print(fits$did_ratio)), "expected respondents"),
-    sprintf("%.1f in total", sum(.field_n(fits$did_ratio)) * 0.8)
+    sprintf("%.1f in total", sum(fits$did_ratio$integer$n) * 0.8)
   )
   expect_length(
     pw_rows(capture.output(print(fits$mean_overlap)), "expected respondents"),
@@ -153,7 +153,7 @@ test_that("power and effect report which one was solved", {
       pw_rows(capture.output(print(x)), "power"),
       sprintf(
         "%s (target %s)",
-        .fmt_versus(x$power_int, x$params$power),
+        .fmt_versus(x$integer$power, x$params$power),
         format(x$params$power)
       ),
       label = nm

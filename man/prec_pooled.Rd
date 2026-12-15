@@ -34,7 +34,7 @@ prec_pooled(var = NULL, ...)
   plan = NULL
 )
 
-\method{prec_pooled}{svyplan_n}(var, ...)
+\method{prec_pooled}{svyplan_n}(var, ..., solution = "integer")
 }
 \arguments{
 \item{var}{For the default method, the population variance \eqn{S^2} on
@@ -144,6 +144,10 @@ them for a plan. A finite \code{df} replaces the normal quantile by the t
 quantile. \code{NULL} (default) treats the variance as known.}
 
 \item{plan}{Optional \code{\link[=svyplan]{svyplan()}} object providing design defaults.}
+
+\item{solution}{For a fit, the solution assessed, \code{"integer"} (default),
+the design in whole units, or \code{"continuous"}, the sizes before the
+whole-unit requirement. Not with a size given in \code{...}.}
 }
 \value{
 A \code{svyplan_prec} object with \code{type = "pooled"}:

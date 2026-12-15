@@ -50,9 +50,11 @@ test_that("svyplan_n for multi gives NA precision", {
 test_that("survey::SE and survey::cv work when survey is loaded", {
   skip_if_not_installed("survey")
 
+  ## A fit is read at its integer solution, here 323 units.
   s1 <- n_prop(p = 0.3, moe = 0.05)
-  expect_equal(survey::SE(s1), s1$se)
-  expect_equal(survey::cv(s1), s1$cv)
+  expect_identical(s1$integer$n, 323)
+  expect_equal(survey::SE(s1), sqrt(0.3 * 0.7 / 323), tolerance = 1e-12)
+  expect_equal(survey::cv(s1), sqrt(0.3 * 0.7 / 323) / 0.3, tolerance = 1e-12)
 
   p1 <- prec_prop(p = 0.3, n = 400)
   expect_equal(survey::SE(p1), p1$se)
@@ -65,5 +67,6 @@ test_that("survey::SE and survey::cv work when survey is loaded", {
     unit_relvar = 1
   )
   expect_true(is.na(survey::SE(c1)))
-  expect_equal(survey::cv(c1), c1$cv)
+  expect_equal(survey::cv(c1), c1$integer$cv)
+  expect_equal(survey::cv(c1), prec_cluster(c1)$cv, tolerance = 1e-12)
 })

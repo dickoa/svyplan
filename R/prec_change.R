@@ -11,6 +11,9 @@
 #'   `sd`, `p` and `r` is given. For a `svyplan_n` object, a result of
 #'   [n_change()].
 #' @param ... Arguments passed to methods. An unused argument is an error.
+#' @param solution For a fit, the solution assessed, `"integer"` (default),
+#'   the design in whole units, or `"continuous"`, the sizes before the
+#'   whole-unit requirement. Not with a size given in `...`.
 #' @param n Sample size, gross units drawn, one size for both occasions or
 #'   one per occasion. With two sizes, `overlap` is directional, since it
 #'   counts the shared units against the first occasion.
@@ -111,8 +114,8 @@
 #' }
 #'
 #' For a fit `res` from [n_change()], `prec_change(res)` evaluates the
-#' continuous sizes. Use `prec_change(res, n = as.integer(res))` for the
-#' whole sizes.
+#' integer solution and `prec_change(res, solution = "continuous")` the
+#' continuous sizes.
 #'
 #' @details
 #' The estimand is the net change between occasion estimates. A gross
@@ -335,8 +338,13 @@ prec_change.default <- function(
 
 #' @rdname prec_change
 #' @export
-prec_change.svyplan_n <- function(var, ...) {
+prec_change.svyplan_n <- function(var, ..., solution = "integer") {
   x <- var
+  .refuse_solution(!missing(solution) && "n" %in% names(list(...)))
+  solution <- .match_solution(solution, several = FALSE)
+  if (!"n" %in% names(list(...))) {
+    x <- .solution_view(x, solution)
+  }
   if (x$type != "change") {
     stop("prec_change requires a svyplan_n of type 'change'", call. = FALSE)
   }
@@ -361,5 +369,5 @@ prec_change.svyplan_n <- function(var, ...) {
     prec_change.default,
     .roundtrip_args(args, list(...), prec_change.default)
   )
-  .mark_continuous_optimum(out, list(...))
+  .mark_solution(out, list(...), solution)
 }

@@ -162,7 +162,7 @@
   if (!is.null(value)) list(`design df` = .fmt_input(as.double(value)))
 }
 
-#' Indicator rows of a multi-indicator design at its field design
+#' Indicator rows of a multi-indicator design at its integer solution
 #' @keywords internal
 #' @noRd
 .cluster_indicator_rows <- function(ind, rows) {
@@ -172,7 +172,7 @@
     out$domain <- .summary_label(ind$domain)
   }
   out$target <- .fmt_summary_target(ind$target_scale, ind$target)
-  out$field <- vapply(
+  out$integer <- vapply(
     seq_len(nrow(ind)),
     function(i) .fmt_versus(ind$achieved[i], ind$target[i]),
     ""
@@ -180,7 +180,7 @@
   out
 }
 
-#' Whether each indicator misses its target at the field design
+#' Whether each indicator misses its target at the integer solution
 #' @keywords internal
 #' @noRd
 .cluster_short <- function(ind) {
@@ -192,7 +192,7 @@
 #' @noRd
 .lines_cluster_n <- function(x) {
   p <- x$params
-  op <- x$operational
+  op <- x$integer
   mode <- .cluster_mode(p)
   search <- .cluster_search_entry(op$search, mode)
   if (!is.null(x$indicators)) {
@@ -204,7 +204,7 @@
   cost <- if (!is.null(op)) op$cost else x$cost
   rows <- c(
     list(
-      `field design` = .cluster_chain(n),
+      `integer solution` = .cluster_chain(n),
       stages = .cluster_stage_names(x$n)
     ),
     .cluster_yield_row(p, total),
@@ -232,7 +232,7 @@
 #' @noRd
 .lines_cluster_multi_n <- function(x, mode, search) {
   p <- x$params
-  op <- x$operational
+  op <- x$integer
   s <- summary(x)
   ind <- s$indicators
   short <- .cluster_short(ind)
@@ -249,7 +249,7 @@
   rows <- if (is.null(domains)) {
     n <- if (!is.null(op)) op$n else .whole_count(x$n)
     list(
-      `field design` = .cluster_chain(n),
+      `integer solution` = .cluster_chain(n),
       stages = .cluster_stage_names(x$n),
       cost = .fmt_amount(op$cost %||% x$cost),
       targets = n_targets
@@ -279,7 +279,7 @@
       c("domain", "total_n", "cv", "cost", "binding")
     )
     out <- .summary_domain_table(s$domain_values)
-    out$`field design` <- vapply(
+    out$`integer solution` <- vapply(
       seq_len(nrow(domains)),
       function(i) .cluster_chain(unlist(domains[i, stage_cols]), total = FALSE),
       ""
@@ -320,7 +320,7 @@
   n <- p$n
   whole <- all(n == floor(n))
   fmt <- if (whole) .fmt_count_n else function(v) .fmt_sig(v, 7L)
-  note <- .continuous_optimum_note(p)
+  note <- .solution_note(p)
   rows <- c(
     list(
       design = .cluster_chain(n, fmt, total = FALSE),
@@ -381,6 +381,7 @@
     unique(out)
   }
   n_domains <- if (length(key)) nrow(unique(d[key])) else 0L
+  note <- .solution_note(p)
   c(
     sprintf(
       "Cluster precision (%d stages, %s)",
@@ -392,7 +393,10 @@
       }
     ),
     .block_lines(list(
-      design = if (shared) design[1L],
+      design = if (shared) {
+        paste0(design[1L], if (!is.null(note)) sprintf(" (%s)", note))
+      },
+      solution = if (!shared) note,
       assumptions = .cluster_assumptions(p, "cv")
     )),
     .joint_table("Designs", designs, 12L, "$detail"),
@@ -419,7 +423,7 @@
     if (multi) {
       label[label == "cv"] <- "worst cv"
     }
-    if (all(is.na(d$field[d$row == "cv"]))) {
+    if (all(is.na(d$integer[d$row == "cv"]))) {
       keep <- d$row != "cv"
       d <- d[keep, , drop = FALSE]
       label <- label[keep]
@@ -429,25 +433,25 @@
     for (i in seq_len(nrow(d))) {
       row <- d$row[i]
       if (row == "cv") {
-        if (is.na(d$field[i])) {
+        if (is.na(d$integer[i])) {
           field[i] <- "NA"
           continuous[i] <- "NA"
         } else {
-          pair <- .fmt_pair(d$field[i], d$continuous[i])
+          pair <- .fmt_pair(d$integer[i], d$continuous[i])
           field[i] <- pair[1L]
           continuous[i] <- pair[2L]
         }
       } else if (row == "cost") {
-        field[i] <- .fmt_amount(d$field[i])
+        field[i] <- .fmt_amount(d$integer[i])
         continuous[i] <- .fmt_amount(d$continuous[i])
       } else {
-        field[i] <- .fmt_count_n(d$field[i])
+        field[i] <- .fmt_count_n(d$integer[i])
         continuous[i] <- .fmt_sig(d$continuous[i], 6L)
       }
     }
     data.frame(
       ` ` = label,
-      field = field,
+      integer = field,
       continuous = continuous,
       check.names = FALSE,
       stringsAsFactors = FALSE
@@ -455,7 +459,7 @@
   }
 
   field_rows <- if (!multi) {
-    f <- x$field
+    f <- x$integer
     c(
       stats::setNames(
         list(.fmt_expected(f[["respondents"]])),
@@ -470,7 +474,7 @@
         `deff (no fpc)` = .fmt_sig(f[["deff"]]),
         `effective n (no fpc)` = .fmt_expected(f[["effective"]]),
         `design df` = if (!is.na(f[["df"]])) .fmt_input(f[["df"]]),
-        cv = if (all(is.na(x$design$field[x$design$row == "cv"]))) {
+        cv = if (all(is.na(x$design$integer[x$design$row == "cv"]))) {
           "needs unit_relvar"
         }
       )
@@ -501,7 +505,7 @@
       c("domain", "total_n", "cv", "cost", "binding")
     )
     out <- .summary_domain_table(x$domain_values)
-    out$`field design` <- vapply(
+    out$`integer solution` <- vapply(
       seq_len(nrow(dd)),
       function(i) .cluster_chain(unlist(dd[i, stage_cols]), total = FALSE),
       ""
@@ -575,8 +579,8 @@
       domains = if (is.null(x$domains)) 0L else nrow(x$domains)
     ),
     header,
-    .joint_table("Field and continuous designs", design, 20L, where),
-    .titled_block("Field design", field_rows),
+    .joint_table("Integer and continuous solutions", design, 20L, where),
+    .titled_block("Integer solution", field_rows),
     .joint_table("Domains", domains, 20L, where),
     .joint_table("Precision", precision, 20L, where),
     if (!is.null(cost)) c("", "Cost by stage", .block_lines(cost)),

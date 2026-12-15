@@ -51,7 +51,7 @@ Here `p` is the anticipated proportion and `moe` is the desired interval
 half-width. The result keeps a continuous calculation in `$n`. Printing and
 `as.integer()` give the whole-unit sample to field:
 
-```{r exact-and-operational}
+```{r exact-and-integer}
 c(
   continuous = as.double(coverage),
   fielded = as.integer(coverage)
@@ -121,7 +121,8 @@ stage-indexed `resp_rate` vector.
 ## Check expected precision
 
 Every core `n_*()` function has a paired `prec_*()` function. When the
-sample-size result is passed, the precision calculation uses its assumptions:
+sample-size result is passed, the precision calculation uses its assumptions
+and its integer solution, the whole sample size:
 
 ```{r precision-check}
 coverage_precision <- prec_prop(coverage)
@@ -130,17 +131,17 @@ confint(coverage)
 ```
 
 The interval is the interval expected at the planning value of 70%. It is not
-an interval estimated from survey data. Under the same method and continuous
-design assumptions, passing the precision result back to `n_prop()` recovers
-the original calculation:
+an interval estimated from survey data. Under the same method, passing the
+precision of the continuous solution back to `n_prop()` recovers the original
+calculation:
 
 ```{r round-trip}
-n_prop(coverage_precision)
+n_prop(prec_prop(coverage, solution = "continuous"))
 ```
 
-Operational rounding and constrained allocations can make a fielded design
-slightly more precise than its continuous target. In those cases, assess the
-reported operational allocation rather than expecting exact numerical
+Rounding to whole units and constrained allocations can make the integer
+solution slightly more precise than its continuous target. In those cases,
+assess the reported integer solution rather than expecting exact numerical
 reversal.
 
 ## Compare uncertain assumptions

@@ -9,6 +9,9 @@
 #'   size result from [n_mean()], whose inputs are reused.
 #' @param ... For a `svyplan_n` object, arguments of the default method that
 #'   replace the stored values. An unused argument is an error.
+#' @param solution For a fit, the solution assessed, `"integer"` (default),
+#'   the design in whole units, or `"continuous"`, the sizes before the
+#'   whole-unit requirement. Not with a size given in `...`.
 #' @param sd Population standard deviation, an alternative to `var`.
 #' @param n Sample size in sampled units, gross of response and
 #'   eligibility. With a finite `N`, `n` must not exceed `N`.
@@ -255,8 +258,13 @@ prec_mean.default <- function(
 
 #' @rdname prec_mean
 #' @export
-prec_mean.svyplan_n <- function(var, ...) {
+prec_mean.svyplan_n <- function(var, ..., solution = "integer") {
   x <- var
+  .refuse_solution(!missing(solution) && "n" %in% names(list(...)))
+  solution <- .match_solution(solution, several = FALSE)
+  if (!"n" %in% names(list(...))) {
+    x <- .solution_view(x, solution)
+  }
   if (x$type != "mean") {
     stop("prec_mean requires a svyplan_n of type 'mean'", call. = FALSE)
   }
@@ -277,5 +285,5 @@ prec_mean.svyplan_n <- function(var, ...) {
     prec_mean.default,
     .roundtrip_args(args, list(...), prec_mean.default)
   )
-  .mark_continuous_optimum(out, list(...))
+  .mark_solution(out, list(...), solution)
 }

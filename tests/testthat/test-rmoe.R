@@ -62,7 +62,11 @@ test_that("rmoe = q * cv holds under wald alone", {
 test_that("an rmoe target round trips through prec_prop", {
   for (m in c("wald", "wilson", "logodds", "beta")) {
     sized <- n_prop(p = 0.2, rmoe = 0.12, method = m)
-    expect_equal(prec_prop(sized)$rmoe, 0.12, tolerance = 1e-9)
+    expect_equal(
+      prec_prop(sized, solution = "continuous")$rmoe,
+      0.12,
+      tolerance = 1e-9
+    )
   }
 })
 
@@ -130,10 +134,10 @@ test_that("a census has no proportion to solve for from rmoe", {
 test_that("predict on an rmoe solve keeps the rmoe metric", {
   fitted <- prec_prop(n = 1500, rmoe = 0.20, method = "beta", N = 2e6)
   grid <- predict(fitted, expand.grid(n = c(500, 1500, 5000)))
-  expect_true(all(c("p", "rmoe") %in% names(grid)))
-  expect_equal(grid$rmoe, rep(0.20, 3L), tolerance = 1e-8)
+  expect_true(all(c(".p", ".rmoe") %in% names(grid)))
+  expect_equal(grid$.rmoe, rep(0.20, 3L), tolerance = 1e-8)
   # Larger designs report the same relative half-width at a smaller level.
-  expect_equal(grid$p, sort(grid$p, decreasing = TRUE))
+  expect_equal(grid$.p, sort(grid$.p, decreasing = TRUE))
   expect_error(predict(fitted, data.frame(cv = 0.1)), "unknown parameter")
 })
 
@@ -233,7 +237,7 @@ test_that("an rmoe target allocates exactly as cv = rmoe / q", {
     measures = measures,
     targets = data.frame(name = "A", cv = r / q)
   )
-  expect_equal(by_rmoe$detail$n, by_cv$detail$n, tolerance = 1e-10)
+  expect_equal(by_rmoe$detail$.n, by_cv$detail$.n, tolerance = 1e-10)
   expect_equal(by_rmoe$n, by_cv$n, tolerance = 1e-10)
 
   # Reported in the units the target was stated in, not in its cv form.
@@ -270,11 +274,11 @@ test_that("an rmoe allocation round trips through prec_alloc", {
     measures = measures,
     targets = data.frame(name = "A", rmoe = 0.06)
   )
-  assessed <- prec_alloc_joint(fitted)
+  assessed <- prec_alloc_joint(fitted, solution = "continuous")
   expect_identical(assessed$detail$.metric, "rmoe")
   refitted <- n_alloc_joint(assessed)
   expect_identical(refitted$constraints$.metric, "rmoe")
-  expect_equal(refitted$detail$n, fitted$detail$n, tolerance = 1e-8)
+  expect_equal(refitted$detail$.n, fitted$detail$.n, tolerance = 1e-8)
 })
 
 test_that("stratum and domain tables have .rmoe with .moe", {
@@ -443,14 +447,18 @@ test_that("rmoe must be positive and finite", {
 
 test_that("predict varies rmoe as a target and reports it back", {
   sized <- n_prop(p = 0.3, rmoe = 0.10)
-  grid <- predict(sized, data.frame(rmoe = c(0.05, 0.10, 0.20)))
+  grid <- predict(
+    sized,
+    data.frame(rmoe = c(0.05, 0.10, 0.20)),
+    solution = "continuous"
+  )
   expect_true("rmoe" %in% names(grid))
   expect_equal(grid$rmoe, c(0.05, 0.10, 0.20), tolerance = 1e-10)
-  expect_equal(grid$n, sort(grid$n, decreasing = TRUE))
-  expect_equal(grid$n[2L], sized$n, tolerance = 1e-10)
+  expect_equal(grid$.n, sort(grid$.n, decreasing = TRUE))
+  expect_equal(grid$.n[2L], sized$n, tolerance = 1e-10)
   expect_error(
     predict(sized, data.frame(rmoe = 0.1, cv = 0.05)),
-    "cannot contain more than one of"
+    "Row 1 has more than one"
   )
 })
 
