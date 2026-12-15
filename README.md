@@ -28,8 +28,7 @@ Analyze the sample with
 
 ## Installation
 
-Version 0.31.0 is an unreleased snapshot. Install the development
-version from GitLab.
+svyplan is not on CRAN yet. Install the development version from GitLab.
 
 ``` r
 ## install.packages("pak")

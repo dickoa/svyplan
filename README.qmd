@@ -43,8 +43,7 @@ or [srvyr](https://cran.r-project.org/package=srvyr).
 
 ## Installation
 
-Version 0.31.0 is an unreleased snapshot. Install the development version
-from GitLab.
+svyplan is not on CRAN yet. Install the development version from GitLab.
 
 ```r
 ## install.packages("pak")
