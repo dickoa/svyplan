@@ -79,6 +79,108 @@ n_cluster.data.frame <- function(
   )
 }
 
+#' Read a 'deff' column as the stage model without clustering
+#'
+#' A design effect D measured at the fixed takes gives
+#' cv^2 = unit_relvar * D / (net total), which is the stage model with every
+#' icc 0, every var_ratio 1 and the unit relvariance multiplied by D. The
+#' column `deff` is replaced by `icc_1`, ..., `icc_{S-1}` set to 0, and
+#' `.cluster_deff_scale()` multiplies the filled relvariance. Returns NULL
+#' without a `deff` column.
+#' @keywords internal
+#' @noRd
+.cluster_deff_split <- function(indicators, stages, resp_vec, N_arg, fpc) {
+  nms <- names(indicators)
+  if (!"deff" %in% nms) {
+    return(NULL)
+  }
+  stage_cols <- grep("^(icc|var_ratio)_[0-9]+$", nms, value = TRUE)
+  if (length(stage_cols) > 0L) {
+    stop(
+      sprintf(
+        "give either a 'deff' column or the stage columns %s, not both",
+        paste(sQuote(stage_cols), collapse = ", ")
+      ),
+      call. = FALSE
+    )
+  }
+  pop_cols <- grep("^N(_[0-9]+)?$", nms, value = TRUE)
+  if (length(pop_cols) > 0L || !is.null(N_arg) || identical(fpc, "stage")) {
+    stop(
+      "stage population sizes are not supported with a 'deff' column. Drop 'N', the N_ columns and fpc = \"stage\"",
+      call. = FALSE
+    )
+  }
+  stage_rates <- unlist(
+    indicators[grep("^resp_rate_[0-9]+$", nms)],
+    use.names = FALSE
+  )
+  if (
+    any(resp_vec[-stages] != 1) || any(stage_rates[!is.na(stage_rates)] != 1)
+  ) {
+    stop(
+      "with a 'deff' column, 'resp_rate' must be one value for the final stage, with no resp_rate_ columns",
+      call. = FALSE
+    )
+  }
+  deff <- indicators$deff
+  if (
+    !is.numeric(deff) || anyNA(deff) || any(!is.finite(deff)) || any(deff <= 0)
+  ) {
+    stop("'deff' values must be positive and finite", call. = FALSE)
+  }
+  deff <- as.double(deff)
+  at <- match("deff", nms)
+  icc <- stats::setNames(
+    as.data.frame(matrix(0, nrow(indicators), stages - 1L)),
+    paste0("icc_", seq_len(stages - 1L))
+  )
+  keep <- indicators[setdiff(
+    nms,
+    c("deff", grep("^resp_rate_[0-9]+$", nms, value = TRUE))
+  )]
+  before <- setdiff(
+    nms[seq_len(at - 1L)],
+    grep("^resp_rate_[0-9]+$", nms, value = TRUE)
+  )
+  out <- cbind(keep[before], icc, keep[setdiff(names(keep), before)])
+  list(indicators = out, deff = deff, stages = stages)
+}
+
+#' Multiply the filled unit relvariance by the design effect of each row
+#' @keywords internal
+#' @noRd
+.cluster_deff_scale <- function(indicators, split) {
+  if (is.null(split)) {
+    return(indicators)
+  }
+  indicators$unit_relvar <- indicators$unit_relvar * split$deff
+  indicators
+}
+
+#' Give back the 'deff' column and the unit relvariance in a result table
+#' @keywords internal
+#' @noRd
+.cluster_deff_restore <- function(tbl, split) {
+  if (is.null(split) || is.null(tbl)) {
+    return(tbl)
+  }
+  b <- seq_len(split$stages - 1L)
+  if ("unit_relvar" %in% names(tbl)) {
+    tbl$unit_relvar <- tbl$unit_relvar / split$deff
+  }
+  nms <- names(tbl)
+  at <- match("icc_1", nms)
+  drop <- c(paste0("icc_", b), paste0("var_ratio_", b), paste0("resp_rate_", b))
+  keep <- tbl[setdiff(nms, drop)]
+  before <- setdiff(nms[seq_len(at - 1L)], drop)
+  cbind(
+    keep[before],
+    data.frame(deff = split$deff),
+    keep[setdiff(names(keep), before)]
+  )
+}
+
 #' Extract stage matrices (R, rates, M) from a validated indicator data frame
 #' @keywords internal
 #' @noRd
@@ -290,7 +392,7 @@ n_cluster.data.frame <- function(
   used <- numeric(nd)
   ratio_of <- function(d, n) {
     dd <- dom_data[[d]]
-    max(sqrt(.stage_cv2(n, dd$R, dd$rates, dd$M)) / dd$cv_t)
+    max(sqrt(.stage_cv2(n, dd$R, dd$rates, dd$M)) / dd$cv_w)
   }
   trial <- function(t) {
     designs <- vector("list", nd)
@@ -306,7 +408,7 @@ n_cluster.data.frame <- function(
           dd$R,
           dd$rates,
           dd$M,
-          (t * dd$cv_t)^2,
+          (t * dd$cv_w)^2,
           cost_vec,
           dd$lower_int,
           dd$upper_int,
@@ -431,9 +533,8 @@ n_cluster.data.frame <- function(
   }
   indicators_input <- indicators
   max_nodes <- .stage_max_nodes(control)
-  if (is.null(stage_cost)) {
-    stop("'stage_cost' is required (directly or via plan)", call. = FALSE)
-  }
+  costs <- .cluster_cost_or_standin(stage_cost, stage_n, budget, fixed_cost)
+  stage_cost <- costs$stage_cost
   if (!is.character(allocation) || anyNA(allocation)) {
     stop("'allocation' must be \"separate\" or \"joint\"", call. = FALSE)
   }
@@ -494,6 +595,16 @@ n_cluster.data.frame <- function(
   }
   check_fixed_cost(fixed_cost, budget)
   sn <- .validate_stage_n(stage_n, stages, stage_nms)
+  deff_split <- .cluster_deff_split(indicators, stages, resp_vec, N_arg, fpc)
+  if (!is.null(deff_split)) {
+    if (!is.null(budget) || is.null(sn) || !is.na(sn[1L]) || anyNA(sn[-1L])) {
+      stop(
+        "with a 'deff' column, 'stage_n' must fix every stage after the first, and the target must be a cv or moe, not 'budget'",
+        call. = FALSE
+      )
+    }
+    indicators <- deff_split$indicators
+  }
 
   indicators <- .indicators_var_from_sd(indicators, domains)
   .stop_min_cases_column(
@@ -507,7 +618,8 @@ n_cluster.data.frame <- function(
     TRUE,
     domains = domains,
     stages = stages,
-    context = "n_cluster()"
+    context = "n_cluster()",
+    icc_open = is.null(deff_split)
   )
   indicators <- .fill_defaults(
     indicators,
@@ -516,6 +628,7 @@ n_cluster.data.frame <- function(
     resp_rate = resp_vec
   )
   indicators <- .fill_eligible_per_unit(indicators, eligible_per_unit)
+  indicators <- .cluster_deff_scale(indicators, deff_split)
   indicators_moe <- indicators
   indicators <- .convert_moe_to_cv(indicators)
 
@@ -585,15 +698,27 @@ n_cluster.data.frame <- function(
         mode = mode,
         domain_sampling = domain_sampling,
         row_pops = row_pops,
-        max_nodes = max_nodes
+        max_nodes = max_nodes,
+        floor_total = !is.null(deff_split)
+      )
+    }
+  }
+  # A Korn-Graubard cv target depends on the net size, so the solve repeats
+  # until the continuous and the whole design each meet it at their own size.
+  kg <- .kg_cluster_rows(indicators_moe)
+  budget_mode <- identical(mode, "budget")
+  if (any(kg)) {
+    indicators$.cv_whole <- indicators$cv
+    if (!budget_mode) {
+      indicators$.min_total <- .kg_min_total(
+        indicators_moe,
+        indicators,
+        kg,
+        stages
       )
     }
   }
   res <- solve_at(indicators)
-  # A Korn-Graubard cv target depends on the net size, so the solve repeats
-  # at each design found. It converges from below in cv mode.
-  kg <- .kg_cluster_rows(indicators_moe)
-  budget_mode <- identical(mode, "budget")
   if (any(kg)) {
     ## Separate domains settle on their own, a joint or single design as one.
     by_domain <- length(domain_cols) > 0L && !joint
@@ -607,15 +732,20 @@ n_cluster.data.frame <- function(
     }
     seen <- vector("list", max(group))
     settled <- logical(max(group))
-    for (iter in seq_len(25L)) {
-      n_net <- .kg_design_net(res, indicators, domain_cols, stages)
-      again <- .convert_moe_to_cv(indicators_moe, n_net)$cv
-      tighter <- if (budget_mode) {
-        kg & abs(again - indicators$cv) > 1e-9 * indicators$cv
+    moved <- function(again, cv) {
+      if (budget_mode) {
+        kg & abs(again - cv) > 1e-9 * cv
       } else {
-        kg & again < indicators$cv * (1 - 1e-12)
+        kg & again < cv * (1 - 1e-12)
       }
-      tighter <- tighter & !settled[group]
+    }
+    for (iter in seq_len(25L)) {
+      net_c <- .kg_design_net(res, indicators, domain_cols, stages, FALSE)
+      again_c <- .convert_moe_to_cv(indicators_moe, net_c)$cv
+      moved_c <- moved(again_c, indicators$cv)
+      n_net <- .kg_design_net(res, indicators, domain_cols, stages, TRUE)
+      again <- .convert_moe_to_cv(indicators_moe, n_net)$cv
+      tighter <- moved(again, indicators$.cv_whole) & !settled[group]
       restored <- FALSE
       ## A budget design that comes back keeps the visited one nearest its
       ## targets. The first pass, solved before any adjustment, is not one.
@@ -634,25 +764,25 @@ n_cluster.data.frame <- function(
             nrow(indicators)
           )
         }
-        ratio <- op$cv_by_target / ifelse(kg, again, indicators$cv)
+        ratio <- op$cv_by_target / ifelse(kg, again, indicators$.cv_whole)
         for (g in unique(group[tighter])) {
           rows <- group == g
           key <- key_row[rows][1L]
           if (key %in% names(seen[[g]])) {
             best <- seen[[g]][[which.min(vapply(seen[[g]], `[[`, 1, "worst"))]]
-            indicators$cv[rows] <- best$cv
+            indicators$.cv_whole[rows] <- best$cv
             settled[g] <- TRUE
             tighter[rows] <- FALSE
             restored <- TRUE
           } else {
             seen[[g]][[key]] <- list(
-              cv = indicators$cv[rows],
+              cv = indicators$.cv_whole[rows],
               worst = max(ratio[rows])
             )
           }
         }
       }
-      if (!any(tighter) && !restored) {
+      if (!any(tighter) && !any(moved_c) && !restored) {
         break
       }
       if (iter == 25L) {
@@ -661,9 +791,12 @@ n_cluster.data.frame <- function(
           call. = FALSE
         )
       }
-      indicators$cv[tighter] <- again[tighter]
+      indicators$.cv_whole[tighter] <- again[tighter]
+      indicators$cv[moved_c] <- again_c[moved_c]
       res <- solve_at(indicators)
     }
+    keep <- setdiff(names(res$indicators), c(".cv_whole", ".min_total"))
+    res$indicators <- res$indicators[keep]
   }
 
   res$indicators$resp_rate <- given_resp
@@ -680,6 +813,10 @@ n_cluster.data.frame <- function(
   if (!is.null(control)) {
     res$params$control <- control
   }
+  if (!costs$given) {
+    res <- .cluster_drop_costs(res)
+  }
+  res$indicators <- .cluster_deff_restore(res$indicators, deff_split)
   .attach_target_provenance(
     .cluster_store_solutions(res),
     provenance,
@@ -775,14 +912,14 @@ n_cluster.data.frame <- function(
     indicators$prop_method %in% "beta"
 }
 
-#' Net size of each row's whole design, its domain's where it has domains
+#' Net size of each row's design, its domain's where it has domains
+#'
+#' `whole` selects the whole design in `$operational` or the continuous one.
 #' @keywords internal
 #' @noRd
-.kg_design_net <- function(res, indicators, domain_cols, stages) {
-  rate_cols <- c(paste0("resp_rate_", seq_len(stages - 1L)), "resp_rate")
-  rate_cols <- intersect(rate_cols, names(indicators))
-  rate <- apply(as.matrix(indicators[, rate_cols, drop = FALSE]), 1L, prod)
-  op <- res$operational
+.kg_design_net <- function(res, indicators, domain_cols, stages, whole) {
+  rate <- .kg_net_rate(indicators, stages)
+  op <- if (whole) res$operational else res
   total <- if (length(domain_cols) == 0L) {
     rep(op$total_n, nrow(indicators))
   } else {
@@ -792,6 +929,31 @@ n_cluster.data.frame <- function(
     op$domains$.total_n[match(key(indicators), key(op$domains))]
   }
   total * rate
+}
+
+#' Net units per issued final-stage unit of each row
+#' @keywords internal
+#' @noRd
+.kg_net_rate <- function(indicators, stages) {
+  rate_cols <- c(paste0("resp_rate_", seq_len(stages - 1L)), "resp_rate")
+  rate_cols <- intersect(rate_cols, names(indicators))
+  apply(as.matrix(indicators[, rate_cols, drop = FALSE]), 1L, prod)
+}
+
+#' Issued total that gives a beta row the net size `n_prop()` requires
+#'
+#' `df + 1` net units, or the turning point of the adjusted margin when
+#' larger, divided by the row's net rate. Other rows have 0.
+#' @keywords internal
+#' @noRd
+.kg_min_total <- function(indicators_moe, indicators, kg, stages) {
+  rate <- .kg_net_rate(indicators, stages)
+  out <- numeric(nrow(indicators))
+  for (i in which(kg)) {
+    net <- .kg_floor(indicators_moe$alpha[i], .row_df(indicators_moe, i))
+    out[i] <- (net %||% 0) / rate[i]
+  }
+  out
 }
 
 #' Solve a single-population S-stage multi-indicator cluster problem
@@ -821,6 +983,9 @@ n_cluster.data.frame <- function(
   rates <- mats$rates
   M <- mats$M
   cv_t <- indicators$cv
+  cv_w <- indicators[[".cv_whole"]] %||% cv_t
+  kg_min <- max(0, indicators[[".min_total"]])
+  min_total <- max(min_total, kg_min)
 
   # Check fixed stage sizes against population caps & expected takes
   if (!is.null(stage_n)) {
@@ -898,6 +1063,16 @@ n_cluster.data.frame <- function(
         call. = FALSE
       )
     }
+    if (identical(sol$reason, "min_total") && min_total == kg_min) {
+      stop(
+        sprintf(
+          "a \"beta\" row with 'df' requires at least %s issued units, above the maximum population total %.0f",
+          .fmt_count_n(min_total),
+          prod(upper)
+        ),
+        call. = FALSE
+      )
+    }
     if (identical(sol$reason, "min_total")) {
       stop(
         sprintf(
@@ -953,7 +1128,7 @@ n_cluster.data.frame <- function(
       R,
       rates,
       M,
-      cv_t^2,
+      cv_w^2,
       cost_vec,
       lower_int,
       upper_int,
@@ -997,7 +1172,8 @@ n_cluster.data.frame <- function(
       cost = .stage_cost(op_n, cost_vec, fixed_cost),
       cv = max(op_cvs),
       cv_by_target = op_cvs,
-      binding = labels[which.max(op_cvs / cv_t)],
+      cv_target = cv_w,
+      binding = labels[which.max(op_cvs / cv_w)],
       search = .stage_search_record(disc, max_nodes)
     )
   }
@@ -1022,9 +1198,10 @@ n_cluster.data.frame <- function(
   )
   if (!is.null(operational)) {
     operational$detail <- detail
+    operational$detail$.cv_target <- cv_w
     operational$detail$.cv_achieved <- op_cvs
     operational$detail$.binding <- seq_len(nrow(indicators)) ==
-      which.max(op_cvs / cv_t)
+      which.max(op_cvs / cv_w)
   }
 
   params <- list(
@@ -1079,7 +1256,8 @@ n_cluster.data.frame <- function(
   mode = "cv",
   domain_sampling = "separate",
   row_pops = NULL,
-  max_nodes = 2e7
+  max_nodes = 2e7,
+  floor_total = FALSE
 ) {
   key <- .domain_key(indicators, domain_cols)
   domain_levels <- unique(key)
@@ -1125,6 +1303,7 @@ n_cluster.data.frame <- function(
       domain_cols = character(0),
       mode = mode,
       record_pop = FALSE,
+      min_total = if (floor_total) min_n_domain %||% 0 else 0,
       max_nodes = max_nodes
     ))
   })
@@ -1143,7 +1322,8 @@ n_cluster.data.frame <- function(
     fixed_cost,
     mode = mode,
     domain_sampling = domain_sampling,
-    joint = FALSE
+    joint = FALSE,
+    floor_total = floor_total
   )
   if (!is.null(row_pops)) {
     res$params$fpc <- "stage"
@@ -1239,6 +1419,7 @@ n_cluster.data.frame <- function(
       rates = mats$rates,
       M = mats$M,
       cv_t = sub$cv,
+      cv_w = sub[[".cv_whole"]] %||% sub$cv,
       lower = lower,
       upper = upper,
       lower_int = lower_int,
@@ -1457,7 +1638,7 @@ n_cluster.data.frame <- function(
   used <- mm$nodes_by_domain
   ratio_of <- function(d, n) {
     dd <- dom_data[[d]]
-    max(sqrt(.stage_cv2(n, dd$R, dd$rates, dd$M)) / dd$cv_t)
+    max(sqrt(.stage_cv2(n, dd$R, dd$rates, dd$M)) / dd$cv_w)
   }
   if (!is.null(mm$discs)) {
     spare <- var_budget -
@@ -1475,7 +1656,7 @@ n_cluster.data.frame <- function(
           dd$R,
           dd$rates,
           dd$M,
-          dd$cv_t^2,
+          dd$cv_w^2,
           cost_vec,
           dd$lower_int,
           dd$upper_int,
@@ -1508,7 +1689,8 @@ n_cluster.data.frame <- function(
     op$cost <- .stage_cost(n_d, cost_vec, 0)
     op$cv <- max(cvs)
     op$cv_by_target <- cvs
-    op$binding <- results[[d]]$detail$name[which.max(cvs / dd$cv_t)]
+    op$cv_target <- dd$cv_w
+    op$binding <- results[[d]]$detail$name[which.max(cvs / dd$cv_w)]
     op$search <- list(
       status = mm$status,
       nodes = used[d],
@@ -1573,7 +1755,8 @@ n_cluster.data.frame <- function(
   fixed_cost,
   mode = "cv",
   domain_sampling = "separate",
-  joint = FALSE
+  joint = FALSE,
+  floor_total = FALSE
 ) {
   stages <- length(stage_cost)
   stage_nms <- .stage_names(stages, names(stage_cost))
@@ -1618,15 +1801,17 @@ n_cluster.data.frame <- function(
     search_labels[d] <- paste(unlist(dom_vals), collapse = "/")
 
     det <- fit$detail
+    cv_w <- fit$operational$cv_target
     cont_ratio[d] <- max(det$.cv_achieved / det$.cv_target)
-    op_ratio[d] <- max(fit$operational$cv_by_target / det$.cv_target)
+    op_ratio[d] <- max(fit$operational$cv_by_target / cv_w)
     op_cv_rows[rows] <- fit$operational$cv_by_target
     det <- cbind(indicators[rows, domain_cols, drop = FALSE], det)
     detail_list[[d]] <- det
     op_det <- det
+    op_det$.cv_target <- cv_w
     op_det$.cv_achieved <- fit$operational$cv_by_target
     op_det$.binding <- seq_len(nrow(det)) ==
-      which.max(op_det$.cv_achieved / det$.cv_target)
+      which.max(op_det$.cv_achieved / cv_w)
     op_detail_list[[d]] <- op_det
   }
 
@@ -1648,9 +1833,18 @@ n_cluster.data.frame <- function(
   op_detail_df <- do.call(rbind, op_detail_list)
   rownames(op_detail_df) <- NULL
 
+  if (floor_total && !is.null(min_n_domain)) {
+    floored <- .cluster_domain_floored(dom_df$.total_n, min_n_domain)
+    dom_df$.binding[floored] <- "(min_n_domain)"
+    op_dom_df$.binding[floored] <- "(min_n_domain)"
+    held <- unlist(split_idx[domain_levels[floored]], use.names = FALSE)
+    at <- match(held, unlist(split_idx[domain_levels], use.names = FALSE))
+    detail_df$.binding[at] <- FALSE
+    op_detail_df$.binding[at] <- FALSE
+  }
   binding_cause <- "precision"
   if (!is.null(min_n_domain)) {
-    if (joint) {
+    if (joint || floor_total) {
       if (any(dom_df$.total_n <= min_n_domain * (1 + 1e-6))) {
         binding_cause <- "min_n_domain"
       }
@@ -1862,6 +2056,11 @@ prec_cluster.data.frame <- function(
   eligible_per_unit = 1
 ) {
   indicators <- .indicators_var_from_sd(indicators, domain_cols)
+  resp_vec <- .expand_stage_resp_rate(resp_rate, stages)
+  deff_split <- .cluster_deff_split(indicators, stages, resp_vec, N_arg, fpc)
+  if (!is.null(deff_split)) {
+    indicators <- deff_split$indicators
+  }
   .check_indicator_columns(
     indicators,
     domain_cols,
@@ -1955,7 +2154,6 @@ prec_cluster.data.frame <- function(
   }
 
   .validate_common_columns(indicators)
-  resp_vec <- .expand_stage_resp_rate(resp_rate, stages)
   indicators <- .fill_defaults(
     indicators,
     TRUE,
@@ -1963,6 +2161,7 @@ prec_cluster.data.frame <- function(
     resp_rate = resp_vec
   )
   indicators <- .fill_eligible_per_unit(indicators, eligible_per_unit)
+  indicators <- .cluster_deff_scale(indicators, deff_split)
 
   ## A constant ratio has zero relvariance, and prec_ratio() reports its
   ## precision as se = 0. On any other row a zero contradicts the inputs.
@@ -2099,6 +2298,7 @@ prec_cluster.data.frame <- function(
   }
 
   indicators$resp_rate <- given_resp
+  indicators <- .cluster_deff_restore(indicators, deff_split)
   detail <- indicators
   if (length(domain_cols) > 0L) {
     other_cols <- setdiff(names(detail), domain_cols)

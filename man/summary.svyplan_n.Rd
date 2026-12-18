@@ -56,7 +56,7 @@ Results of \code{\link[=n_alloc]{n_alloc()}} have their own summary, described i
 \link{summary.svyplan_alloc}.
 \subsection{Integer solution}{
 
-A one-stage size is fielded as \code{ceiling(n)}. Separate domain quotas are
+A one-stage size is fielded as \verb{$integer$n}. Separate domain quotas are
 fielded one by one, so their total is the sum of the whole quotas. Under
 natural incidence the whole total is fielded and each domain is expected
 at that total times its share, which need not be whole. A cluster design

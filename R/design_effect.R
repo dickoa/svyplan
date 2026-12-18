@@ -308,6 +308,12 @@ design_effect.svyplan_cluster <- function(
 ) {
   .check_unused_dots(...)
   solution <- .match_solution(solution, several = FALSE)
+  if ("deff" %in% names(x$indicators)) {
+    stop(
+      "this plan was sized from the 'deff' column of an 'indicators' table, and each row's design effect is in $indicators$deff",
+      call. = FALSE
+    )
+  }
   if (!is.null(x$indicators)) {
     stop(
       paste(
@@ -357,6 +363,12 @@ design_effect.svyplan_prec <- function(
         "design_effect() accepts a cluster design or an allocation; this is a '%s' result, whose design effect is its input 'deff'",
         x$type
       ),
+      call. = FALSE
+    )
+  }
+  if ("deff" %in% names(x$params$indicators)) {
+    stop(
+      "this precision result was computed from the 'deff' column of an 'indicators' table, and each row's design effect is in $params$indicators$deff",
       call. = FALSE
     )
   }

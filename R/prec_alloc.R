@@ -193,7 +193,7 @@ prec_alloc.default <- function(
     stop(
       sprintf(
         "'n' exceeds the population bound for stratum: %s",
-        paste(prep$stratum[over], collapse = ", ")
+        paste(prep$label[over], collapse = ", ")
       ),
       call. = FALSE
     )
@@ -206,7 +206,7 @@ prec_alloc.default <- function(
       stop(
         sprintf(
           "'n' requires more PSUs than 'N_1' at its takes for stratum: %s",
-          paste(prep$stratum[over], collapse = ", ")
+          paste(prep$label[over], collapse = ", ")
         ),
         call. = FALSE
       )
@@ -226,7 +226,7 @@ prec_alloc.default <- function(
       max_n_stratum = max_n_stratum,
       psu_cap = psu_cap,
       step = prep$step_h,
-      stratum = prep$stratum,
+      stratum = prep$label,
       min_weight = prep$min_weight
     )
     lower <- bounds$m_h
@@ -377,6 +377,9 @@ prec_alloc.svyplan_alloc <- function(frame, ..., solution = "integer") {
   out$params$alloc <- p$alloc
   out$params$alloc_q <- p$alloc_q
   out$params$min_n_domain <- p[["min_n_domain"]]
+  if (length(p[["n"]]) > 1L) {
+    out$params$domain_totals <- TRUE
+  }
   out$params$control <- p[["control"]]
   if (!is.null(searched) && ncol(searched) > 0L) {
     out$params$frame <- sizing

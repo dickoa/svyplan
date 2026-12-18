@@ -112,11 +112,14 @@ planned under that target.}
 
 \item{domains}{Character vector of columns of \code{frame} that partition the
 strata into domains, or \code{NULL} (default). A \code{cv}, \code{moe} or \code{rmoe}
-target applies in every domain. With \code{n} or \code{budget}, the domains are
-reported in \verb{$domains} and constrained only by \code{min_n_domain}.}
+target applies in every domain. With a single \code{n} or a \code{budget}, the
+domains are reported in \verb{$domains} and constrained only by
+\code{min_n_domain}.}
 
-\item{n}{Total sample size. Exactly one of \code{n}, \code{cv}, \code{moe}, \code{rmoe} and
-\code{budget} is given.}
+\item{n}{Total sample size, or with a single \code{domains} column, one total
+per domain as a vector named by level (\code{c(North = 60, South = 40)}).
+Each total is then allocated within its domain. Exactly one of \code{n},
+\code{cv}, \code{moe}, \code{rmoe} and \code{budget} is given.}
 
 \item{cv}{Target coefficient of variation of the estimated mean.
 Requires \code{mean} or \code{p} in \code{frame}.}

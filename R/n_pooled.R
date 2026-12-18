@@ -108,6 +108,9 @@
 #'   \item{`se`, `moe`, `cv`, `rmoe`}{Precision at that size, as
 #'     [prec_pooled()] reports it. `cv` and `rmoe` are `NA` unless the level
 #'     is known and non-zero.}
+#'   \item{`integer`}{The integer solution, `n` in whole units and its
+#'     `se`, `moe`, `cv` and `rmoe`. `as.integer()` returns its `n`, the
+#'     size that `print()` shows.}
 #'   \item{`params`}{The validated inputs, including the target among `moe`,
 #'     `cv` and `rmoe`. `overlap` and `overlap_cor` have one entry per lag,
 #'     with the `overlap_basis` they were resolved under. A
@@ -146,9 +149,9 @@
 #' `N` is an error.
 #'
 #' The size must also satisfy the frame and covariance conditions given in
-#' [prec_pooled()]. The whole size `ceiling(n)` that `print()` reports must
-#' satisfy them too. A target met by the continuous size but not by the
-#' whole size is an error, since no whole size reaches it.
+#' [prec_pooled()]. The whole size that `print()` reports must satisfy
+#' them too. A target met by the continuous size but not by the whole size
+#' is an error, since no whole size reaches it.
 #'
 #' ## Sizing for a pooled estimate and for a change
 #'
@@ -280,6 +283,7 @@ n_pooled.default <- function(
   rho <- .resolve_lag_cor(overlap_cor, cor_decay, occasions - 1L)
   overlap_draw <- match.arg(overlap_draw)
   .check_pooled_draw(overlap_draw, ov$overlap, occasions)
+  .check_binary_panel_cor(inputs$p, ov$overlap, rho, occasions)
 
   q <- .q_alpha(alpha, df)
   if (!is.null(cv)) {

@@ -147,10 +147,161 @@ test_that("a beta row in a budget cluster solve reads its target at the design",
   m_star <- sqrt(1000 * 0.92 / (50 * 0.08))
   expect_equal(unname(cl$n[2]), m_star, tolerance = 1e-6)
   expect_equal(unname(cl$n[1]), 35000 / (1000 + 50 * m_star), tolerance = 1e-6)
-  at_field <- svyplan:::.convert_moe_to_cv(
-    transform(ind, alpha = 0.05),
-    rep(cl$integer$total_n, 2)
-  )$cv
-  expect_equal(cl$detail$.cv_target, at_field)
+  target_at <- function(total) {
+    svyplan:::.convert_moe_to_cv(transform(ind, alpha = 0.05), rep(total, 2))$cv
+  }
+  expect_equal(cl$detail$.cv_target, target_at(cl$total_n))
+  expect_equal(cl$integer$detail$.cv_target, target_at(cl$integer$total_n))
   expect_true(cl$detail$.binding[1])
+})
+
+## Each design at its own net size, and the df + 1 floor
+
+## The oracle is the Korn-Graubard half-width written out from its
+## definition: Clopper-Pearson at the effective size n / deff, scaled by the
+## squared ratio of t quantiles at max(n - 1, df) and df. The net total
+## solves the margin, then rises to df + 1 when that is larger.
+kg_net_total <- function(p, moe, deff, df, alpha = 0.05) {
+  half <- function(n) {
+    n_eff <- n /
+      deff *
+      (qt(1 - alpha / 2, max(n - 1, df)) / qt(1 - alpha / 2, df))^2
+    x <- p * n_eff
+    (qbeta(1 - alpha / 2, x + 1, n_eff - x) -
+      qbeta(alpha / 2, x, n_eff - x + 1)) /
+      2
+  }
+  if (half(df + 1) <= moe) {
+    return(df + 1)
+  }
+  uniroot(function(n) half(n) - moe, c(df + 1, 1e6), tol = 1e-12)$root
+}
+
+test_that("a beta row sizes the continuous design at its own net size", {
+  seen <- character()
+  for (df in c(10, 30, 100)) {
+    for (take in c(5, 20, 60)) {
+      for (moe in c(0.02, 0.05, 0.1)) {
+        ind <- kg_indicator(moe, 0.02, df)
+        fit <- n_cluster(ind, stage_n = c(NA, take))
+        net <- kg_net_total(0.3, moe, 1 + 0.02 * (take - 1), df)
+        expect_equal(fit$total_n, net, tolerance = 1e-8)
+        expect_equal(
+          unname(fit$integer$n[1]),
+          ceiling(net / take - 1e-9),
+          info = paste(df, take, moe)
+        )
+        seen <- c(seen, paste(df, take, moe))
+      }
+    }
+  }
+  expect_length(unique(seen), 27L)
+})
+
+test_that("each solution reports the target at its own net size", {
+  ind <- kg_indicator(0.08, 0.05, 25)
+  fit <- n_cluster(ind, stage_cost = c(50, 5))
+  target_at <- function(total) {
+    svyplan:::.convert_moe_to_cv(transform(ind, alpha = 0.05), total)$cv
+  }
+  expect_false(isTRUE(all.equal(fit$total_n, fit$integer$total_n)))
+  expect_equal(fit$detail$.cv_target, target_at(fit$total_n))
+  expect_equal(fit$detail$.cv, fit$detail$.cv_target)
+  expect_equal(fit$integer$detail$.cv_target, target_at(fit$integer$total_n))
+  expect_false(any(c(".cv_whole", ".min_total") %in% names(fit$indicators)))
+})
+
+test_that("a beta row with a large df takes df + 1 respondents", {
+  ind <- kg_indicator(0.1, 0.02, 100)
+  ind$resp_rate <- 0.8
+  ind$eligible_per_unit <- 1.25
+  fit <- n_cluster(ind, stage_n = c(NA, 5))
+  expect_equal(fit$total_n, 101, tolerance = 1e-10)
+  expect_equal(unname(fit$integer$n[1]), 21)
+  free <- n_cluster(ind, stage_cost = c(50, 5))
+  expect_gte(free$total_n, 101 * (1 - 1e-10))
+  expect_gte(free$integer$total_n, 101)
+  deff <- transform(ind, deff = 1.08, icc_1 = NULL)
+  expect_equal(
+    n_cluster(deff, stage_n = c(NA, 5))$integer$n[[1]],
+    ceiling(n_multi(deff)$integer$n / 5)
+  )
+})
+
+test_that("each domain takes its own df + 1 floor", {
+  ind <- data.frame(
+    region = c("N", "S"),
+    name = "y",
+    p = 0.3,
+    moe = c(0.1, 0.03),
+    icc_1 = 0.02,
+    prop_method = "beta",
+    df = 100
+  )
+  fit <- n_cluster(ind, stage_n = c(NA, 5), domains = "region")
+  dom <- fit$domains
+  expect_equal(dom$.total_n[dom$region == "N"], 101, tolerance = 1e-10)
+  expect_equal(
+    dom$.total_n[dom$region == "S"],
+    kg_net_total(0.3, 0.03, 1.08, 100),
+    tolerance = 1e-8
+  )
+  expect_gt(dom$.total_n[dom$region == "S"], 101)
+})
+
+test_that("a budget sets the size of a beta row without the floor", {
+  ind <- kg_indicator(0.1, 0.02, 100)
+  fit <- n_cluster(
+    ind,
+    stage_cost = c(50, 5),
+    stage_n = c(NA, 5),
+    budget = 1000
+  )
+  expect_equal(unname(fit$integer$n), c(13, 5))
+  expect_lt(fit$total_n, 101)
+})
+
+test_that("a df + 1 floor above the population is an error", {
+  ind <- kg_indicator(0.2, 0.02, 100)
+  expect_error(
+    n_cluster(ind, stage_n = c(NA, 10), N = c(4, 400), fpc = "stage"),
+    "requires at least 101 issued units, above the maximum population total 40"
+  )
+  expect_no_error(
+    n_cluster(
+      transform(ind, df = 30),
+      stage_n = c(NA, 10),
+      N = c(4, 400),
+      fpc = "stage"
+    )
+  )
+})
+
+test_that("a joint budget reads each domain's targets at its own net sizes", {
+  ind <- data.frame(
+    region = c("N", "S"),
+    name = "y",
+    p = c(0.3, 0.2),
+    moe = 0.08,
+    icc_1 = 0.05,
+    prop_method = "beta",
+    df = 25
+  )
+  fit <- n_cluster(
+    ind,
+    stage_cost = c(50, 5),
+    budget = 6000,
+    domains = "region",
+    allocation = "joint"
+  )
+  target_at <- function(dom) {
+    total <- dom$.total_n[match(ind$region, dom$region)]
+    svyplan:::.convert_moe_to_cv(transform(ind, alpha = 0.05), total)$cv
+  }
+  expect_false(isTRUE(all.equal(
+    fit$domains$.total_n,
+    fit$integer$domains$.total_n
+  )))
+  expect_equal(fit$detail$.cv_target, target_at(fit$domains))
+  expect_equal(fit$integer$detail$.cv_target, target_at(fit$integer$domains))
 })

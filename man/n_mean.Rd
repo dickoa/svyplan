@@ -104,6 +104,9 @@ not exceed \code{N}.}
 \item{\code{se}, \code{moe}, \code{cv}, \code{rmoe}}{Precision at that size, as
 \code{\link[=prec_mean]{prec_mean()}} reports it. The interval is symmetric about the mean.
 \code{cv} and \code{rmoe} are \code{NA} unless a non-zero \code{mu} was given.}
+\item{\code{integer}}{The integer solution, \code{n} in whole units and its
+\code{se}, \code{moe}, \code{cv} and \code{rmoe}. \code{as.integer()} returns its \code{n}, the
+size that \code{print()} shows.}
 \item{\code{params}}{The validated inputs, including the target among
 \code{moe}, \code{cv} and \code{rmoe}, \code{mu} when given, and \code{eligibility_rate} and
 \code{eligible_per_unit} when they differ from 1. The dispersion is stored

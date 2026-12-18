@@ -19,16 +19,17 @@
 #'   R 4.7.0 and later. Svyplan results already have valid row names.
 #' @param e1,e2 Operands of an arithmetic or comparison operator.
 #' @param name,i A field name, one of those listed under Details. `[[` also
-#'   accepts a numeric index, which reads the underlying numeric vector.
-#' @param ... For mathematical transformations, additional arguments passed
-#'   to the underlying operation. For the other methods, an unused argument
-#'   is an error.
+#'   accepts a numeric index, which reads the underlying numeric vector, and
+#'   `[` returns that vector as plain numbers.
+#' @param ... For `format()` and mathematical transformations, additional
+#'   arguments passed to [format()] or to the underlying operation. For the
+#'   other methods, an unused argument is an error.
 #'
 #' @return `print()` returns `x` invisibly. `summary()` returns a
 #'   `summary.svyplan_deff` object containing the overall value, named
 #'   components, component notes, and the basis of the decomposition.
-#'   `format()` returns a character scalar, and `as.double()` returns the
-#'   overall design effect.
+#'   `format()` returns the value formatted as a number, and `as.double()`
+#'   returns the overall design effect.
 #'   `as.data.frame()` returns a one-row table with the overall value and one
 #'   column per component. `as.list()` returns the same fields as a named
 #'   list, and `$` and `[[` return one of them. Arithmetic and mathematical
@@ -72,6 +73,34 @@
 #'
 #' @name print.svyplan_deff
 NULL
+
+#' Subsetting of the classed numbers, which returns bare doubles
+#'
+#' A subset no longer describes the design the attributes record. vctrs
+#' slices through this method when a class defines one, so a result
+#' recycled into a data frame column becomes a plain double.
+#' @keywords internal
+#' @noRd
+.subset_svyplan_number <- function(x, i) {
+  v <- unclass(x)
+  attributes(v) <- list(names = names(x))
+  if (missing(i)) {
+    return(unname(v))
+  }
+  unname(v[i])
+}
+
+#' Formatting of the classed numbers, one string per value
+#'
+#' Accepts the arguments of [format()], which `format.data.frame()` passes
+#' for a column. The one-line description stays in `print()`.
+#' @keywords internal
+#' @noRd
+.format_svyplan_number <- function(x, ...) {
+  v <- unclass(x)
+  attributes(v) <- list(names = names(x))
+  format(v, ...)
+}
 
 #' @rdname print.svyplan_deff
 #' @export
@@ -163,15 +192,11 @@ print.summary.svyplan_deff <- function(x, ...) {
 
 #' @rdname print.svyplan_deff
 #' @export
-format.svyplan_deff <- function(x, ...) {
-  .check_unused_dots(...)
-  components <- attr(x, "components", exact = TRUE)
-  sprintf(
-    "svyplan_deff [%s, %.4f]",
-    paste(names(components), collapse = " x "),
-    as.double(x)
-  )
-}
+format.svyplan_deff <- .format_svyplan_number
+
+#' @rdname print.svyplan_deff
+#' @export
+`[.svyplan_deff` <- .subset_svyplan_number
 
 #' @rdname print.svyplan_deff
 #' @export
@@ -681,16 +706,17 @@ print.summary.svyplan_twophase <- function(x, ...) {
 #'   R 4.7.0 and later. Svyplan results already have valid row names.
 #' @param e1,e2 Operands of an arithmetic or comparison operator.
 #' @param name,i A field name, one of those listed under Details. `[[` also
-#'   accepts a numeric index, which reads the underlying numeric vector.
-#' @param ... For mathematical transformations, additional arguments passed
-#'   to the underlying operation. For the other methods, an unused argument
-#'   is an error.
+#'   accepts a numeric index, which reads the underlying numeric vector, and
+#'   `[` returns that vector as plain numbers.
+#' @param ... For `format()` and mathematical transformations, additional
+#'   arguments passed to [format()] or to the underlying operation. For the
+#'   other methods, an unused argument is an error.
 #'
 #' @return `print()` returns `x` invisibly. `summary()` returns a
 #'   `summary.svyplan_df` object containing the overall count, its inputs,
 #'   the per-stratum decomposition when available, the per-domain counts,
-#'   and the counting basis. `format()` returns a character scalar, and
-#'   `as.double()` returns the degrees of freedom.
+#'   and the counting basis. `format()` returns the count formatted as a
+#'   number, and `as.double()` returns the degrees of freedom.
 #'   `as.data.frame()` returns a one-row table of the scalar fields.
 #'   `as.list()` returns every field, including the per-stratum and
 #'   per-domain tables, and `$` and `[[` return one of them. Arithmetic and
@@ -786,10 +812,11 @@ print.summary.svyplan_df <- function(x, ...) {
 
 #' @rdname print.svyplan_df
 #' @export
-format.svyplan_df <- function(x, ...) {
-  .check_unused_dots(...)
-  sprintf("svyplan_df [%s, %g]", attr(x, "stage", exact = TRUE), as.double(x))
-}
+format.svyplan_df <- .format_svyplan_number
+
+#' @rdname print.svyplan_df
+#' @export
+`[.svyplan_df` <- .subset_svyplan_number
 
 #' @rdname print.svyplan_df
 #' @export

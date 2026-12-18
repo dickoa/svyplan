@@ -3,7 +3,7 @@
 On Arch Linux (x86_64) with R 4.6.2 Patched, `R CMD check --as-cran` on
 the source tarball, with the tests and the PDF manual, reported 0 errors,
 0 warnings and 2 notes with remote incoming checks enabled. The test
-suite ran 45,345 passing expectations with zero failures, warnings or
+suite ran 51,647 passing expectations with zero failures, warnings or
 skips. The network-enabled URL check passed for the package sources.
 
 - The CRAN incoming check identifies a new submission and suggests

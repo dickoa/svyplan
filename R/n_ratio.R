@@ -95,6 +95,9 @@
 #'     whose rounded-up size exceeds a finite `N` is an error.}
 #'   \item{`se`, `moe`, `cv`, `rmoe`}{Precision achieved at that `n`, on the
 #'     ratio scale.}
+#'   \item{`integer`}{The integer solution, `n` in whole units and its
+#'     `se`, `moe`, `cv` and `rmoe`. `as.integer()` returns its `n`, the
+#'     size that `print()` shows.}
 #'   \item{`params`}{The inputs, plus `unit_relvar`, the coefficient
 #'     \eqn{L_R} defined below.}
 #' }

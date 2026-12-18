@@ -108,12 +108,13 @@ test_that("as.data.frame lays one panel's life out at its stages", {
   expect_equal(half$size[half$panel == 1L], c(1, 1, 0.5, 0.5))
 })
 
-test_that("print and format name the spells", {
+test_that("print names the spells and format gives the sizes", {
   out <- capture.output(print(design_rotation("4-8-4")))
   expect_true(any(grepl("^  life +16 periods$", out)))
   expect_true(any(grepl("^  in sample +8 each period$", out)))
   expect_true(any(grepl("4 in, 8 out, 4 in", out)))
-  expect_match(format(design_rotation("4-8-4")), "^svyplan_rotation \\[")
+  cps <- design_rotation("4-8-4")
+  expect_identical(format(cps), format(as.double(cps)))
 })
 
 test_that("an unused argument to the methods is an error", {

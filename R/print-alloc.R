@@ -810,6 +810,7 @@ summary.svyplan_prec <- function(object, ...) {
 
   mode <- if (design) object$params$mode else "assessment"
   method <- if (design) object$method else NULL
+  keyed <- function(tab) if (!is.null(tab)) .add_domain_keys(tab, object)
   out <- structure(
     list(
       kind = kind,
@@ -824,20 +825,22 @@ summary.svyplan_prec <- function(object, ...) {
       mode = mode,
       overall = overall,
       continuous = continuous,
-      allocation = .alloc_summary_allocation(
+      allocation = keyed(.alloc_summary_allocation(
         object,
         state,
         n_used,
         kind = kind
-      ),
+      )),
       precision = if (!.alloc_size_only(object)) {
-        .alloc_summary_precision(state, n_used)
+        keyed(.alloc_summary_precision(state, n_used))
       },
-      bounds = if (design) {
-        .alloc_summary_bounds(object$integer$detail, n_used)
-      } else if (!is.null(detail$.within_bounds)) {
-        .alloc_assessed_bounds(detail, n_used)
-      },
+      bounds = keyed(
+        if (design) {
+          .alloc_summary_bounds(object$integer$detail, n_used)
+        } else if (!is.null(detail$.within_bounds)) {
+          .alloc_assessed_bounds(detail, n_used)
+        }
+      ),
       domains = domains,
       assumptions = list(
         alpha = object$params$alpha,
@@ -1099,11 +1102,19 @@ summary.svyplan_prec <- function(object, ...) {
   method <- if (identical(object$method, "neyman")) "Neyman" else object$method
   switch(
     p$mode,
-    n = sprintf(
-      "distribute a fixed sample of %g using %s allocation",
-      p$n,
-      method
-    ),
+    n = if (length(p$n) > 1L) {
+      sprintf(
+        "distribute fixed domain samples (%g in total) using %s allocation",
+        sum(p$n),
+        method
+      )
+    } else {
+      sprintf(
+        "distribute a fixed sample of %g using %s allocation",
+        p$n,
+        method
+      )
+    },
     cv = sprintf(
       "find the smallest %s allocation attaining cv = %.4g",
       method,
@@ -1262,7 +1273,6 @@ summary.svyplan_prec <- function(object, ...) {
     } else {
       data.frame()
     }
-    id$.domain <- names(idx_list)[i]
     id$population <- sum(state$population[idx])
     id$n <- sum(n_h[idx])
     id$expected_respondents <- sum(n_h[idx] * state$response_rate[idx])

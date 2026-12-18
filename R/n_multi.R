@@ -680,7 +680,8 @@ n_multi.default <- function(
   multistage,
   domains = NULL,
   stages = NULL,
-  context = "n_cluster(<table>, ...)"
+  context = "n_cluster(<table>, ...)",
+  icc_open = TRUE
 ) {
   if (!is.null(domains)) {
     if (!is.character(domains) || anyNA(domains)) {
@@ -825,7 +826,7 @@ n_multi.default <- function(
       if (any(vals < 0 | vals > 1)) {
         stop(sprintf("'%s' values must be in [0, 1]", col), call. = FALSE)
       }
-      .check_cluster_icc_open(vals, context = context)
+      if (icc_open) .check_cluster_icc_open(vals, context = context)
     }
   }
 
@@ -920,6 +921,7 @@ n_multi.default <- function(
     if (!"deff" %in% names(indicators)) {
       indicators$deff <- 1
     } else {
+      indicators$deff <- as.double(indicators$deff)
       indicators$deff[is.na(indicators$deff)] <- 1
     }
 

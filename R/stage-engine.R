@@ -733,6 +733,14 @@
     ))
   }
 
+  if (
+    is.null(vb) &&
+      min_total > 0 &&
+      all(is.finite(upper)) &&
+      prod(upper) < min_total * (1 - 1e-12)
+  ) {
+    return(list(ok = FALSE, reason = "min_total"))
+  }
   pivot <- free_idx[1L]
   other_free <- free_idx[-1L]
 

@@ -120,8 +120,8 @@ not 1, and \code{rmoe} when the proportion was solved from it.
 
 \code{prec_prop()} does not round \code{n}, so the continuous \code{n} of an
 \code{\link[=n_prop]{n_prop()}} result reproduces its \code{se}, \code{moe}, \code{cv} and \code{rmoe} exactly.
-For a result \code{res}, the whole sample to field is \code{ceiling(res$n)}, and
-\code{prec_prop(res, n = ceiling(res$n))} gives its precision.
+For a result \code{res}, \code{prec_prop(res)} gives the precision of the whole
+sample to field, \code{res$integer$n}.
 }
 \description{
 Computes the standard error, margin of error and coefficient of

@@ -188,7 +188,7 @@
 #' # Round-trip from n_change
 #' res <- n_change(var = 100, moe = 2, overlap = 0.5, overlap_cor = 0.6)
 #' prec_change(res)
-#' prec_change(res, n = ceiling(res$n))
+#' prec_change(res, solution = "continuous")
 #'
 #' # A small frame, with a retained panel completed by independent new draws
 #' prec_change(var = c(100, 164), n = 40, N = 400, overlap = 0.5,
@@ -243,7 +243,7 @@ prec_change.default <- function(
   N_frame <- unname(.check_power_N(N))
   check_eligible_per_unit(eligible_per_unit)
   check_eligible_population(N_frame, eligible_per_unit, eligibility_rate)
-  N_pair <- N_frame * eligibility_rate * eligible_per_unit
+  N_pair <- N_frame * (eligibility_rate * eligible_per_unit)
   inputs <- .change_inputs(
     var,
     sd,

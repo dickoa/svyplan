@@ -1,4 +1,4 @@
-# svyplan 0.36.0
+# svyplan 0.37.0
 
 First CRAN release.
 
@@ -11,6 +11,8 @@ First CRAN release.
 - Allocate a sample jointly for several estimates, including overlapping
   domains and PSU registers with certainty units. Use `tradeoff_alloc()`
   to compare precision targets at a fixed budget.
+- Size the PSUs of a design with fixed takes from an ICC or from a design
+  effect measured at those takes, with no stage costs needed.
 - Plan two-phase sampling and nonresponse follow-up. Update the second
   phase using the counts observed in the first.
 - Estimate precision for changes and averages over time, plan panel

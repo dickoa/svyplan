@@ -105,6 +105,9 @@ interviews. \code{print()} and \code{as.integer()} round it up, and a target
 whose rounded-up size exceeds a finite \code{N} is an error.}
 \item{\code{se}, \code{moe}, \code{cv}, \code{rmoe}}{Precision achieved at that \code{n}, on the
 ratio scale.}
+\item{\code{integer}}{The integer solution, \code{n} in whole units and its
+\code{se}, \code{moe}, \code{cv} and \code{rmoe}. \code{as.integer()} returns its \code{n}, the
+size that \code{print()} shows.}
 \item{\code{params}}{The inputs, plus \code{unit_relvar}, the coefficient
 \eqn{L_R} defined below.}
 }

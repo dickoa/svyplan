@@ -238,7 +238,7 @@ prec_change(var = 100, n = c(800, 400), overlap = 0.5, overlap_cor = 0.6)
 # Round-trip from n_change
 res <- n_change(var = 100, moe = 2, overlap = 0.5, overlap_cor = 0.6)
 prec_change(res)
-prec_change(res, n = ceiling(res$n))
+prec_change(res, solution = "continuous")
 
 # A small frame, with a retained panel completed by independent new draws
 prec_change(var = c(100, 164), n = 40, N = 400, overlap = 0.5,

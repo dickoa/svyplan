@@ -1068,7 +1068,7 @@ check_eligible_population <- function(
   eligibility_rate = 1,
   label = NULL
 ) {
-  N_elig <- N * eligibility_rate * eligible_per_unit
+  N_elig <- N * (eligibility_rate * eligible_per_unit)
   if (any(is.finite(N_elig) & N_elig <= 1)) {
     stop(
       sprintf(
@@ -1251,7 +1251,11 @@ check_eligible_population <- function(
 #' absent, and refuses a stratum whose minimum weight exceeds its maximum.
 #' @keywords internal
 #' @noRd
-.check_weight_bounds <- function(frame, H = nrow(frame)) {
+.check_weight_bounds <- function(
+  frame,
+  H = nrow(frame),
+  label = .frame_stratum_ids(frame)
+) {
   read <- function(name) {
     if (!name %in% names(frame)) {
       return(rep(NA_real_, H))
@@ -1275,15 +1279,10 @@ check_eligible_population <- function(
   min_weight <- read("min_weight")
   cross <- !is.na(min_weight) & !is.na(max_weight) & min_weight > max_weight
   if (any(cross)) {
-    stratum <- if ("stratum" %in% names(frame)) {
-      as.character(frame$stratum)
-    } else {
-      as.character(seq_len(H))
-    }
     stop(
       sprintf(
         "constraints are infeasible: 'min_weight' exceeds 'max_weight' in stratum %s, so no sample size meets both. Lower 'min_weight' or raise 'max_weight'",
-        paste(sQuote(stratum[cross]), collapse = ", ")
+        paste(sQuote(label[cross]), collapse = ", ")
       ),
       call. = FALSE
     )
@@ -1474,6 +1473,19 @@ check_resp_rate <- function(resp_rate, name = "resp_rate") {
   } else {
     as.character(seq_len(nrow(frame)))
   }
+}
+
+#' Stratum names for messages, with the domain when a name repeats
+#' @keywords internal
+#' @noRd
+.frame_stratum_labels <- function(frame, domains = NULL) {
+  stratum <- .frame_stratum_ids(frame)
+  cols <- setdiff(intersect(domains, names(frame)), "stratum")
+  if (length(cols) == 0L || anyDuplicated(stratum) == 0L) {
+    return(stratum)
+  }
+  keys <- lapply(cols, function(col) as.character(frame[[col]]))
+  do.call(paste, c(keys, list(stratum), sep = "/"))
 }
 
 #' Refuse names on a domain floor that applies to every domain

@@ -289,7 +289,7 @@ test_that("per-domain df is exact and sums to the scalar when domains partition"
 
   expect_identical(
     names(d$domains),
-    c("province", ".domain", ".n_units", ".df", ".status")
+    c("province", ".n_units", ".df", ".status")
   )
   expect_equal(sum(d$domains$.df), as.double(d))
 
@@ -459,7 +459,7 @@ test_that("svyplan_df fields are reached by name and unknown ones error", {
     names(df_row),
     c("df", "n_units", "n_strata", "stage", "method", "nominal")
   )
-  expect_match(format(d), "svyplan_df \\[psu, 280\\]")
+  expect_identical(format(d), "280")
 })
 
 test_that("summary replaces the meaningless scalar numeric summary", {
@@ -1284,4 +1284,38 @@ test_that("a given design on a single PSU warns, and its summary stays quiet", {
   expect_equal(fit$integer$n[[1L]], 1)
   expect_no_warning(summary(fit))
   expect_warning(prec_cluster(fit, n = as.integer(fit)), "single PSU")
+})
+
+## Stratum names that repeat across domains left rows and messages that
+## could not be told apart. Oracle: the columns of the input frame (rung 1).
+
+test_that("the strata of design_df() name the domains of repeated names", {
+  fr <- data.frame(
+    province = rep(c("North", "South"), each = 2),
+    stratum = rep(c("Urban", "Rural"), 2),
+    N = c(2000, 3000, 1800, 3200),
+    sd = 10
+  )
+  a <- prec_alloc(fr, n = c(1, 30, 20, 1), domains = "province")
+  expect_warning(
+    d <- design_df(a),
+    "strata 'North/Urban', 'South/Rural' each",
+    class = "svyplan_warning_lonely_psu"
+  )
+  expect_identical(as.list(d$strata[1:2]), as.list(fr[1:2]))
+  expect_match(
+    paste(trimws(capture.output(print(d))), collapse = " "),
+    "no df from  North/Urban (singleton), South/Rural (singleton)",
+    fixed = TRUE
+  )
+  lines <- capture.output(print(summary(d)))
+  tab <- lines[which(lines == "Strata") + 1:6]
+  keys <- vapply(strsplit(tab, " {2,}"), `[`, "", 1L)
+  expect_identical(keys, c("province", fr$province, "overall"))
+  named <- vapply(strsplit(tab[2:5], " {2,}"), `[`, "", 2L)
+  expect_identical(named, fr$stratum)
+
+  fr$stratum <- letters[1:4]
+  a <- prec_alloc(fr, n = rep(20, 4), domains = "province")
+  expect_identical(names(design_df(a)$strata)[1L], "stratum")
 })

@@ -14,7 +14,7 @@ test_that("cluster stage columns are an error in single-stage indicator tables",
   expect_equal(n_multi(ind)$n, n_prop(p = 0.3, cv = 0.1)$n)
 })
 
-test_that("columns past the last stage and deff are an error in cluster tables", {
+test_that("columns past the last stage, and deff with icc, are an error in cluster tables", {
   ind <- data.frame(name = "a", p = 0.3, cv = 0.1, icc_1 = 0.05)
   sc <- c(500, 50)
   expect_error(
@@ -31,7 +31,7 @@ test_that("columns past the last stage and deff are an error in cluster tables",
   )
   expect_error(
     n_cluster(transform(ind, deff = 3), stage_cost = sc),
-    "'deff' column"
+    "either a 'deff' column or the stage columns 'icc_1', not both"
   )
   expect_error(
     prec_cluster(transform(ind, cv = NULL, n_1 = 20, take_2 = 10, icc_2 = 0.1)),

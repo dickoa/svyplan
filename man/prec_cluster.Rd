@@ -46,7 +46,7 @@ prec_cluster(x = NULL, ...)
 \item a numeric vector of stage sizes, the same as \code{n}.
 \item a data frame of indicators, one row per indicator with the stage
 sizes \code{n_1}, \code{take_2}, ..., \code{take_S} and the homogeneities \code{icc_1},
-..., \verb{icc_\{S-1\}}.
+..., \verb{icc_\{S-1\}}, or a \code{deff} column that applies at those sizes.
 \item a \code{svyplan_cluster} result from \code{\link[=n_cluster]{n_cluster()}}.
 \item a \code{\link[=svyplan]{svyplan()}} profile.
 }

@@ -52,7 +52,8 @@
 \arguments{
 \item{x}{A \code{svyplan_overlap} object.}
 
-\item{...}{An unused argument is an error.}
+\item{...}{For \code{format()}, arguments passed to \code{\link[=format]{format()}}. For the other
+methods, an unused argument is an error.}
 
 \item{i}{Lag to extract, by position or by its name, so \code{x[12]} and
 \code{x[["12"]]} are both the twelve-period overlap. The result is a plain
@@ -76,7 +77,7 @@ overlap is computed from a rotation.}
 The method-specific result:
 \describe{
 \item{\code{print()}}{Returns \code{x} invisibly.}
-\item{\code{format()}}{Returns a string.}
+\item{\code{format()}}{Returns one string per lag.}
 \item{\code{as.double()}}{Returns the overlap vector.}
 \item{\code{as.data.frame()}}{Returns one row per lag.}
 \item{\code{Ops()} and \code{Math()}}{Return plain numbers.}

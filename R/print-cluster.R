@@ -8,9 +8,11 @@
   search,
   mode,
   indicators = 0L,
-  domains = 0L
+  domains = 0L,
+  costed = TRUE
 ) {
-  proven <- is.null(search$status) || identical(search$status, "optimal")
+  proven <- costed &&
+    (is.null(search$status) || identical(search$status, "optimal"))
   parts <- c(
     sprintf("%d stages", stages),
     if (domains > 0L) {
@@ -83,9 +85,14 @@
 #' The inputs of a cluster design as `arg = value` pairs
 #' @keywords internal
 #' @noRd
-.cluster_assumptions <- function(p, mode, per_domain = FALSE) {
+.cluster_assumptions <- function(p, mode, per_domain = FALSE, ind = NULL) {
   pair <- function(nm, v) if (!is.null(v)) sprintf("%s = %s", nm, v)
   resp <- p[["resp_rate"]]
+  per_unit <- if ("eligible_per_unit" %in% names(ind)) {
+    .summary_constant_rate(.summary_shared_value(ind, "eligible_per_unit"))
+  } else {
+    p[["eligible_per_unit"]]
+  }
   fpc <- p[["fpc"]]
   c(
     pair(
@@ -116,9 +123,7 @@
     ),
     pair(
       "eligible_per_unit",
-      if (!is.null(p[["eligible_per_unit"]])) {
-        .fmt_input(p[["eligible_per_unit"]])
-      }
+      if (!is.null(per_unit)) .fmt_input(per_unit)
     ),
     pair(
       "fixed_cost",
@@ -216,13 +221,13 @@
       } else {
         .fmt_sig(cv)
       },
-      cost = .fmt_amount(cost)
+      cost = if (!is.na(cost)) .fmt_amount(cost)
     ),
     .cluster_df_row(x),
     list(search = search, assumptions = .cluster_assumptions(p, mode))
   )
   c(
-    .cluster_title(x$stages, op$search, mode),
+    .cluster_title(x$stages, op$search, mode, costed = !is.null(p$stage_cost)),
     .block_lines(rows)
   )
 }
@@ -251,13 +256,13 @@
     list(
       `integer solution` = .cluster_chain(n),
       stages = .cluster_stage_names(x$n),
-      cost = .fmt_amount(op$cost %||% x$cost),
+      cost = if (!is.null(p$stage_cost)) .fmt_amount(op$cost %||% x$cost),
       targets = n_targets
     )
   } else {
     list(
       n = .fmt_count_n(s$total[["total_n"]]),
-      cost = .fmt_amount(s$total[["cost"]]),
+      cost = if (!is.null(p$stage_cost)) .fmt_amount(s$total[["cost"]]),
       targets = n_targets,
       `domain floors` = floors
     )
@@ -269,7 +274,8 @@
       assumptions = .cluster_assumptions(
         p,
         mode,
-        per_domain = !is.null(domains) && !isTRUE(p$joint)
+        per_domain = !is.null(domains) && !isTRUE(p$joint),
+        ind = x$indicators
       )
     )
   )
@@ -286,7 +292,7 @@
     )
     out$n <- vapply(domains$total_n, .fmt_count_n, "")
     out$cv <- .fmt_sig(domains$cv)
-    out$cost <- .fmt_amount(domains$cost)
+    out$cost <- if (!is.null(domains$cost)) .fmt_amount(domains$cost)
     out$binding <- .summary_label(domains$binding)
     out
   }
@@ -296,7 +302,8 @@
       op$search,
       mode,
       indicators = nrow(x$detail %||% ind),
-      domains = if (is.null(domains)) 0L else nrow(domains)
+      domains = if (is.null(domains)) 0L else nrow(domains),
+      costed = !is.null(p$stage_cost)
     ),
     .block_lines(rows),
     .joint_table("Domains", domain_table, 12L, "summary()$domains"),
@@ -397,7 +404,7 @@
         paste0(design[1L], if (!is.null(note)) sprintf(" (%s)", note))
       },
       solution = if (!shared) note,
-      assumptions = .cluster_assumptions(p, "cv")
+      assumptions = .cluster_assumptions(p, "cv", ind = p$indicators)
     )),
     .joint_table("Designs", designs, 12L, "$detail"),
     .joint_table("Precision", tab, 12L, "$detail")
@@ -487,7 +494,9 @@
     }
     list(
       n = if (!is.null(x$domains)) .fmt_count_n(x$total[["total_n"]]),
-      cost = if (!is.null(x$domains)) .fmt_amount(x$total[["cost"]]),
+      cost = if (!is.null(x$domains) && !is.na(x$total[["cost"]])) {
+        .fmt_amount(x$total[["cost"]])
+      },
       targets = sprintf("%d of %d pass", sum(!short), length(short)),
       `worst cv` = sprintf("%s (%s)", .fmt_sig(x$worst$cv), worst),
       binding = sprintf(
@@ -512,7 +521,7 @@
     )
     out$n <- vapply(dd$total_n, .fmt_count_n, "")
     out$cv <- .fmt_sig(dd$cv)
-    out$cost <- .fmt_amount(dd$cost)
+    out$cost <- if (!is.null(dd$cost)) .fmt_amount(dd$cost)
     out$binding <- .summary_label(dd$binding)
     out
   }
@@ -576,7 +585,8 @@
       x$search,
       x$mode,
       indicators = if (multi) nrow(ind) else 0L,
-      domains = if (is.null(x$domains)) 0L else nrow(x$domains)
+      domains = if (is.null(x$domains)) 0L else nrow(x$domains),
+      costed = !is.null(x$cost) || !is.null(x$assumptions$stage_cost)
     ),
     header,
     .joint_table("Integer and continuous solutions", design, 20L, where),

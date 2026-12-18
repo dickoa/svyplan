@@ -170,8 +170,8 @@ input form, with the \code{overlap_basis} they were resolved under. A
 
 No value is rounded, so the continuous \code{n} of an \code{\link[=n_pooled]{n_pooled()}} result
 reproduces its \code{se}, \code{moe}, \code{cv} and \code{rmoe}. For a result \code{res} of
-\code{\link[=n_pooled]{n_pooled()}}, \code{prec_pooled(res, n = ceiling(res$n))} gives the precision
-of the whole size to issue.
+\code{\link[=n_pooled]{n_pooled()}}, \code{prec_pooled(res)} gives the precision of the whole size to
+issue, \code{res$integer$n}.
 }
 \description{
 Computes the standard error, margin of error and coefficient of
@@ -320,10 +320,17 @@ negative. A negative covariance is valid in itself, as in the example
 with \code{overlap = 0.25} above, but negative covariances at several lags
 can make the matrix invalid.
 
+With three occasions, full overlap and a proportion, the correlation at
+lag 2 must be at least twice the correlation at lag 1 minus one. A unit
+whose status differs between the first and the last occasion has changed
+between two consecutive ones. The condition is not applied to longer
+horizons, where correlations averaged by lag can be below it and still be
+valid.
+
 When a rotation also draws more units than the population contains, the
-error message reports it. These pairwise bounds and the matrix check are
-necessary conditions. They do not prove that a complete schedule
-realizes an arbitrary vector of lag overlaps.
+error message reports it. All these checks are necessary conditions. They
+do not prove that a complete schedule realizes an arbitrary vector of lag
+overlaps, or that a binary panel realizes the correlations.
 }
 
 \subsection{Drawing the shared units}{
@@ -372,11 +379,12 @@ prec_pooled(p = 0.3, n = 1600, occasions = 4, resp_rate = 0.8,
             overlap = 0.8 * as.double(design_overlap("2-2-2"))[1:3],
             cor_decay = 0.8)
 
-# Round trip from n_pooled()
+# Round trip from n_pooled(), at the whole size to issue and at the
+# continuous solution
 fit <- n_pooled(var = 100, moe = 1, occasions = 4, overlap = 0.5,
                 cor_decay = 0.7)
 prec_pooled(fit)
-prec_pooled(fit, n = ceiling(fit$n))
+prec_pooled(fit, solution = "continuous")
 
 # Two occasions on a small frame, a retained panel and independent draws
 prec_pooled(var = 100, n = 40, occasions = 2, N = 400, overlap = 0.5,

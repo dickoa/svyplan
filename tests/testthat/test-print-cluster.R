@@ -365,3 +365,87 @@ test_that("a wide table splits into blocks that repeat its keys", {
   shown <- setdiff(unlist(strsplit(headers, " +")), "name")
   expect_identical(shown, names(df)[-1L])
 })
+
+## An eligible_per_unit column printed the argument, 1 by default, in the
+## assumptions line, and summary() listed that argument as the assumption.
+## Oracle: the values of the input column (rung 1, the input itself).
+
+test_that("the assumptions show the eligible_per_unit value every row shares", {
+  ind <- data.frame(
+    name = c("a", "b"),
+    p = c(0.3, 0.2),
+    moe = 0.05,
+    icc_1 = 0.05
+  )
+  shown <- function(x) {
+    flat <- cl_flat(capture.output(print(x)))
+    m <- regmatches(flat, regexpr("eligible_per_unit = [0-9.]+", flat))
+    if (length(m)) sub("eligible_per_unit = ", "", m) else NA_character_
+  }
+  fit <- function(epu, ...) {
+    if (!is.null(epu)) {
+      ind$eligible_per_unit <- epu
+    }
+    n_cluster(ind, stage_n = c(ea = NA, hh = 20), ...)
+  }
+  expect_identical(shown(fit(c(1.25, 0.8))), NA_character_)
+  expect_identical(shown(fit(c(1.25, 1.25))), "1.25")
+  expect_identical(
+    shown(fit(c(1.25, NA), eligible_per_unit = 2)),
+    NA_character_
+  )
+  expect_identical(shown(fit(c(1.25, NA), eligible_per_unit = 1.25)), "1.25")
+  expect_identical(shown(fit(NULL, eligible_per_unit = 1.25)), "1.25")
+  expect_identical(shown(fit(c(1, 1))), NA_character_)
+
+  deff_ind <- data.frame(
+    name = "a",
+    p = 0.3,
+    moe = 0.05,
+    deff = 1.8,
+    eligible_per_unit = 1.25
+  )
+  expect_identical(
+    shown(n_cluster(deff_ind, stage_n = c(ea = NA, hh = 20))),
+    "1.25"
+  )
+
+  at <- data.frame(
+    name = c("a", "b"),
+    p = c(0.3, 0.2),
+    icc_1 = 0.05,
+    n_1 = 30,
+    take_2 = 20
+  )
+  expect_identical(
+    shown(prec_cluster(transform(at, eligible_per_unit = c(1.25, 0.8)))),
+    NA_character_
+  )
+  expect_identical(
+    shown(prec_cluster(transform(at, eligible_per_unit = 1.25))),
+    "1.25"
+  )
+})
+
+test_that("the summary lists an eligible_per_unit column by row", {
+  ind <- data.frame(
+    name = c("a", "b"),
+    p = c(0.3, 0.2),
+    moe = 0.05,
+    icc_1 = 0.05,
+    eligible_per_unit = c(1.25, 0.8)
+  )
+  s <- summary(n_cluster(ind, stage_n = c(ea = NA, hh = 20)))
+  expect_identical(s$indicators$eligible_per_unit, c(1.25, 0.8))
+  expect_null(s$assumptions$eligible_per_unit)
+  lines <- capture.output(print(s))
+  inputs <- cl_table(lines, "Planning inputs")
+  expect_match(inputs[1L], "eligible_per_unit")
+  expect_match(inputs[2L], "^a .* 1\\.25$")
+  expect_match(inputs[3L], "^b .* 0\\.8$")
+  expect_length(grep("eligible_per_unit", cl_table(lines, "Assumptions")), 0L)
+
+  ind$eligible_per_unit <- 1.25
+  s <- summary(n_cluster(ind, stage_n = c(ea = NA, hh = 20)))
+  expect_identical(s$assumptions$eligible_per_unit, 1.25)
+})

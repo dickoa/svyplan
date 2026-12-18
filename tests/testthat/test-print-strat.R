@@ -335,3 +335,190 @@ test_that("a stratified assessment summary names its basis", {
   expect_identical(capture.output(print(s))[3L], "Supplied allocation")
   expect_identical(summary(f)$basis, "integer solution")
 })
+
+## With domains, print() stopped with a 'names' error when no domain cv
+## exists (no sd, var or p, or sd without a mean), and prec_alloc() printed
+## "worst domain cv NA". Oracle: the domain table of the result (rung 5).
+
+test_that("a domain without a precision prints its sizes alone", {
+  fr <- data.frame(
+    province = c("North", "North", "South", "South"),
+    stratum = c("Urban", "Rural", "Urban", "Rural"),
+    N = c(2000, 3000, 1800, 3200)
+  )
+  sd_only <- transform(fr, sd = c(12, 18, 10, 16), unit_cost = 10)
+  fits <- list(
+    size = n_alloc(fr, domains = "province", n = 100, alloc = "proportional"),
+    power = n_alloc(
+      fr,
+      domains = "province",
+      n = 100,
+      alloc = "power",
+      alloc_q = 0.8
+    ),
+    sd_n = n_alloc(sd_only, domains = "province", n = 100),
+    sd_budget = n_alloc(sd_only, domains = "province", budget = 1000)
+  )
+  for (nm in names(fits)) {
+    f <- fits[[nm]]
+    expect_true(all(is.na(f$integer$domains$.cv)), info = nm)
+    lines <- capture.output(print(f))
+    expect_length(grep("worst domain|NA", lines), 0L)
+    dom <- strat_table(lines, "Domains")
+    expect_identical(trimws(dom[1L]), "province   n", info = nm)
+    expect_identical(
+      as.numeric(sub("^\\S+\\s+", "", dom[-1L])),
+      as.numeric(f$integer$domains$.n),
+      info = nm
+    )
+    expect_length(
+      grep("NA", capture.output(print(summary(f)))),
+      0L
+    )
+  }
+  expect_length(
+    strat_table(capture.output(print(summary(fits$size))), "Domain precision"),
+    0L
+  )
+  prec <- strat_table(
+    capture.output(print(summary(fits$sd_n))),
+    "Domain precision"
+  )
+  expect_match(prec[1L], "^province +se +moe$")
+
+  a <- prec_alloc(sd_only, n = c(20, 30, 20, 30), domains = "province")
+  lines <- capture.output(print(a))
+  expect_length(grep("worst domain|NA", lines), 0L)
+
+  with_mean <- transform(sd_only, mean = 50)
+  f <- n_alloc(with_mean, domains = "province", n = 100)
+  expect_identical(
+    strat_number(capture.output(print(f)), "worst domain cv"),
+    as.numeric(.fmt_sig(max(f$integer$domains$.cv)))
+  )
+})
+
+test_that("the domain tables carry the domain columns and no internal key", {
+  fr <- data.frame(
+    province = c("North", "North", "South", "South"),
+    zone = c("A", "B", "A", "B"),
+    stratum = c("Urban", "Rural", "Urban", "Rural"),
+    N = c(2000, 3000, 1800, 3200),
+    sd = c(12, 18, 10, 16),
+    mean = 50
+  )
+  f <- n_alloc(fr, domains = "province", n = 100)
+  a <- prec_alloc(fr, n = c(20, 30, 20, 30), domains = c("province", "zone"))
+  tables <- list(
+    f$domains,
+    f$integer$domains,
+    summary(f)$domains,
+    design_df(f)$domains,
+    a$domains,
+    summary(a)$domains,
+    design_df(a)$domains
+  )
+  for (tab in tables) {
+    expect_false(".domain" %in% names(tab))
+  }
+  expect_identical(f$domains$province, c("North", "South"))
+  expect_identical(summary(a)$domains$zone, c("A", "B", "A", "B"))
+})
+
+## Stratum names that repeat across domains left rows of the per-stratum
+## tables that could not be told apart. Oracle: the identifying columns of
+## the input frame (rung 1, the input itself).
+
+repeated_strata <- function() {
+  data.frame(
+    province = rep(c("North", "South"), each = 2),
+    zone = rep(1:2, each = 2),
+    stratum = rep(c("Urban", "Rural"), 2),
+    N = c(2000, 3000, 1800, 3200),
+    sd = c(12, 18, 10, 16),
+    mean = 50,
+    unit_cost = 1:4
+  )
+}
+
+test_that("per-stratum tables name the domains of repeated stratum names", {
+  fr <- repeated_strata()
+  key_rows <- function(lines, title) {
+    tab <- strat_table(lines, title)
+    cells <- strsplit(trimws(tab), " {2,}")
+    keys <- vapply(cells, function(v) paste(v[1:3], collapse = " "), "")
+    expect_identical(keys[1L], "province zone stratum", info = title)
+    keys[-1L]
+  }
+  ids <- paste(fr$province, fr$zone, fr$stratum)
+  cols <- c("province", "zone")
+  f <- n_alloc(fr, domains = cols, n = 120, min_n_stratum = 30)
+  s <- summary(f)
+  for (part in c("allocation", "precision", "bounds")) {
+    expect_identical(
+      as.list(s[[part]][1:3]),
+      as.list(fr[1:3]),
+      info = part
+    )
+  }
+  lines <- capture.output(print(s))
+  for (title in c(
+    "Allocation",
+    "Precision by stratum",
+    "Bounds (4 of 4 strata at a bound)",
+    "Planning inputs"
+  )) {
+    expect_identical(key_rows(lines, title), ids, info = title)
+  }
+
+  a <- prec_alloc(fr, n = c(20, 40, 20, 40), domains = cols, min_n_stratum = 30)
+  s <- summary(a)
+  expect_identical(as.list(s$bounds[1:3]), as.list(fr[1:3]))
+  expect_identical(s$bounds$.within_bounds, c(FALSE, TRUE, FALSE, TRUE))
+  expect_identical(key_rows(capture.output(print(s)), "Allocation"), ids)
+})
+
+test_that("the stage tables name the domains of repeated stratum names", {
+  fr <- repeated_strata()[c("province", "stratum", "N")]
+  fr$N_1 <- c(40, 60, 36, 64)
+  fr$take_2 <- 10
+  fr$icc_1 <- 0.05
+  ids <- paste(fr$province, fr$stratum)
+  check <- function(f, titles) {
+    lines <- capture.output(print(summary(f)))
+    for (title in titles) {
+      cells <- strsplit(trimws(strat_table(lines, title)), " {2,}")
+      keys <- vapply(cells, function(v) paste(v[1:2], collapse = " "), "")
+      expect_identical(keys, c("province stratum", ids), info = title)
+    }
+  }
+  two <- n_alloc(fr, domains = "province", n = 500, alloc = "proportional")
+  check(two, "Stage decisions")
+  expect_match(
+    paste(trimws(capture.output(print(two))), collapse = " "),
+    "25% in North/Urban, 25% in North/Rural, 25% in South/Urban, 25% in South/Rural",
+    fixed = TRUE
+  )
+  three <- transform(fr, take_3 = 2, icc_2 = 0.1)
+  three <- n_alloc(
+    three,
+    domains = "province",
+    n = 1000,
+    alloc = "proportional"
+  )
+  check(three, c("Stage decisions", "Stage decisions, continuous"))
+})
+
+test_that("unique stratum names keep a table without domain columns", {
+  fr <- repeated_strata()
+  fr$stratum <- paste0("s", 1:4)
+  s <- summary(n_alloc(fr, domains = "province", n = 100))
+  for (part in c("allocation", "precision", "bounds")) {
+    expect_identical(names(s[[part]])[1L], "stratum", info = part)
+    expect_false("province" %in% names(s[[part]]), info = part)
+  }
+  fr <- repeated_strata()
+  fr$stratum <- NULL
+  s <- summary(n_alloc(fr, domains = "province", n = 100))
+  expect_identical(names(s$allocation)[1:2], c("stratum", "population"))
+})

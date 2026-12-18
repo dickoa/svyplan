@@ -90,11 +90,12 @@
 #' prec_ratio(r = 420, n = 1200, cv_num = 1.20, cv_den = 0.45,
 #'            component_cor = 0.65, deff = 1.3, resp_rate = 0.85)
 #'
-#' # Round trip: a size and its precision agree exactly
+#' # Round trip: the continuous size attains the target CV exactly, the whole
+#' # sample to field is slightly more precise
 #' size <- n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7,
 #'                 cv = 0.05)
+#' prec_ratio(size, solution = "continuous")$cv
 #' prec_ratio(size)$cv
-#' prec_ratio(size, n = ceiling(size$n))$cv
 #'
 #' @export
 prec_ratio <- function(r = NULL, ...) {

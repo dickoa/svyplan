@@ -87,6 +87,9 @@
 #'     truncates a Wald interval at 0 or 1, `moe` exceeds half the reported
 #'     width. The three other intervals can be asymmetric about `p`, and
 #'     [confint()] returns their limits. `rmoe` is `moe / p`.}
+#'   \item{`integer`}{The integer solution, `n` in whole units and its
+#'     `se`, `moe`, `cv` and `rmoe`. `as.integer()` returns its `n`, the
+#'     size that `print()` shows.}
 #'   \item{`method`}{The interval method used.}
 #'   \item{`expected_cases`}{Expected number of positive respondents,
 #'     `n * resp_rate * eligibility_rate * eligible_per_unit * p`.}

@@ -956,7 +956,9 @@ test_that("'weights' argument is validated", {
 })
 
 test_that("formula interface warns on a samplyr sample without weights", {
-  s <- data.frame(y = rnorm(20), psu = rep(1:4, each = 5), w = 2)
+  ## PSU means far apart, so the between component is always identified.
+  y <- rep(c(1, 3, 6, 10), each = 5) + rep(-2:2, 4) / 4
+  s <- data.frame(y = y, psu = rep(1:4, each = 5), w = 2)
   class(s) <- c("tbl_sample", "data.frame")
   expect_warning(varcomp(y ~ psu, data = s), "population frame")
   expect_no_warning(varcomp(y ~ psu, data = s, weights = ~w))

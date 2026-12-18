@@ -39,7 +39,7 @@
 #'
 #' ## Integer solution
 #'
-#' A one-stage size is fielded as `ceiling(n)`. Separate domain quotas are
+#' A one-stage size is fielded as `$integer$n`. Separate domain quotas are
 #' fielded one by one, so their total is the sum of the whole quotas. Under
 #' natural incidence the whole total is fielded and each domain is expected
 #' at that total times its share, which need not be whole. A cluster design
@@ -626,6 +626,9 @@ summary.svyplan_cluster <- function(object, ...) {
 #' @keywords internal
 #' @noRd
 .summary_stage_cost <- function(n, stage_cost, fixed_cost = 0) {
+  if (is.null(stage_cost)) {
+    return(NULL)
+  }
   units <- cumprod(n)
   out <- c(units * stage_cost)
   names(out) <- names(n) %||% paste0("stage_", seq_along(n))
@@ -640,16 +643,26 @@ summary.svyplan_cluster <- function(object, ...) {
 #' @noRd
 .summary_cluster_question <- function(p, several = FALSE) {
   target <- .summary_target(p)
+  costed <- !is.null(p$stage_cost)
   base <- if (!is.null(p$budget)) {
     sprintf(
       "the most precise design for a budget of %s",
       format(p$budget, big.mark = "", scientific = FALSE)
     )
   } else if (several) {
-    "the cheapest design that meets every indicator's target"
+    if (costed) {
+      "the cheapest design that meets every indicator's target"
+    } else {
+      "the fewest PSUs that meet every indicator's target"
+    }
   } else {
     sprintf(
-      "the cheapest design that gives %s = %s",
+      "%s %s = %s",
+      if (costed) {
+        "the cheapest design that gives"
+      } else {
+        "the fewest PSUs that give"
+      },
       target$scale,
       format(target$value)
     )
@@ -674,11 +687,12 @@ summary.svyplan_cluster <- function(object, ...) {
 #' @noRd
 .summary_cluster_design <- function(object) {
   op <- object$integer
-  data.frame(
+  out <- data.frame(
     row = c(names(object$n), "total_n", "cv", "cost"),
     integer = c(unname(op$n), op$total_n, op$cv, op$cost),
     continuous = c(unname(object$n), object$total_n, object$cv, object$cost)
   )
+  if (is.null(object$params$stage_cost)) out[out$row != "cost", ] else out
 }
 
 #' Structured summary of a single-indicator cluster size
@@ -798,10 +812,13 @@ summary.svyplan_cluster <- function(object, ...) {
       od[stage_cols],
       total_n = od$.total_n,
       cv = od$.cv,
-      cost = od$.cost,
+      cost = od$.cost %||% NA_real_,
       binding = od$.binding,
       check.names = FALSE
     )
+    if (is.null(p$stage_cost)) {
+      domains$cost <- NULL
+    }
   } else {
     design <- .summary_cluster_design(object)
     cost <- .summary_stage_cost(op$n, p$stage_cost, p$fixed_cost)
@@ -842,7 +859,9 @@ summary.svyplan_cluster <- function(object, ...) {
         .summary_constant_assumptions(indicators),
         list(
           eligibility_rate = p[["eligibility_rate"]],
-          eligible_per_unit = p[["eligible_per_unit"]],
+          eligible_per_unit = if (!"eligible_per_unit" %in% names(indicators)) {
+            p[["eligible_per_unit"]]
+          },
           prop_method = if (
             "p" %in%
               names(object$indicators) &&
@@ -889,6 +908,12 @@ summary.svyplan_cluster <- function(object, ...) {
   vr_cols <- paste0("var_ratio_", seq_len(n_b))
   rr_cols <- c(paste0("resp_rate_", seq_len(n_b)), "resp_rate")
   cols <- c(icc_cols, "unit_relvar", vr_cols, rr_cols)
+  if ("deff" %in% names(ind)) {
+    cols <- c("deff", "unit_relvar", "resp_rate")
+  }
+  if ("eligible_per_unit" %in% names(ind)) {
+    cols <- c(cols, "eligible_per_unit")
+  }
   if (any(detail$.target_scale %in% c("moe", "rmoe"))) {
     cols <- c(cols, "alpha")
   }
@@ -915,10 +940,10 @@ summary.svyplan_cluster <- function(object, ...) {
 .summary_row_assumption_cols <- function(ind) {
   c(
     grep("^icc_[0-9]+$", names(ind), value = TRUE),
-    intersect("unit_relvar", names(ind)),
+    intersect(c("deff", "unit_relvar"), names(ind)),
     grep("^var_ratio_[0-9]+$", names(ind), value = TRUE),
     grep("^resp_rate_[0-9]+$", names(ind), value = TRUE),
-    intersect(c("resp_rate", "alpha", "df"), names(ind))
+    intersect(c("resp_rate", "eligible_per_unit", "alpha", "df"), names(ind))
   )
 }
 

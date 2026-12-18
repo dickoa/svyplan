@@ -976,6 +976,34 @@
   invisible(TRUE)
 }
 
+#' Lag correlations of a binary variable on one panel of three occasions
+#'
+#' A unit whose status differs between occasions 1 and 3 changes status
+#' between 1 and 2 or between 2 and 3. At a common proportion this gives
+#' `rho[2] >= 2 * rho[1] - 1`. The bound does not extend to a longer
+#' horizon, where `rho` can hold averages over the pairs of occasions at
+#' each lag, and averages of a realizable panel can be below it.
+#' @keywords internal
+#' @noRd
+.check_binary_panel_cor <- function(p, ov, rho, occasions) {
+  if (is.null(p) || occasions != 3 || any(ov < 1)) {
+    return(invisible(TRUE))
+  }
+  bound <- 2 * rho[1L] - 1
+  if (rho[2L] < bound - sqrt(.Machine$double.eps)) {
+    stop(
+      sprintf(
+        "with three occasions, full overlap and a proportion, 'overlap_cor' at lag 2 must be at least %s when it is %s at lag 1. The supplied value is %s",
+        format(bound, digits = 10),
+        format(rho[1L], digits = 10),
+        format(rho[2L], digits = 10)
+      ),
+      call. = FALSE
+    )
+  }
+  invisible(TRUE)
+}
+
 #' The overlap a stored pooled result passes back
 #' @keywords internal
 #' @noRd

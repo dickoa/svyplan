@@ -502,7 +502,7 @@ test_that("display and export methods are explicit", {
   expect_output(print(s), "overall")
   expect_output(print(s), "the components multiply")
   expect_output(print(s), "approximate multiplicative decomposition")
-  expect_match(format(deff), "^svyplan_deff \\[")
+  expect_identical(format(deff), format(as.double(deff)))
 
   df <- as.data.frame(deff)
   expect_equal(nrow(df), 1L)
@@ -964,4 +964,73 @@ test_that("a size-only allocation reads its continuous takes when asked", {
   n_int <- a$integer$detail$.n
   expect_equal(as.numeric(design_effect(a)), sum(n_int) * sum(W^2 / n_int))
   expect_gt(as.numeric(design_effect(a)), 1 + 1e-5)
+})
+
+## Classed numbers in data frame columns
+
+## A design effect put in a column with dplyr::mutate() kept its class,
+## because vctrs restores the attributes after slicing unless the class
+## defines `[`. Printing the frame then stopped, since format() refused the
+## arguments of format.data.frame(), and n_multi() stopped at the refusal
+## of `[<-` when it filled the column. The `[` methods return bare doubles,
+## and the tests below reproduce the rest in base R.
+test_that("subsetting a classed number returns a bare double", {
+  objs <- list(
+    deff = design_effect(icc = 0.04, take = 16),
+    df = design_df(n_psu = 40, n_strata = 10),
+    overlap = design_overlap("2-2-2"),
+    rotation = design_rotation("2-2-2")
+  )
+  for (nm in names(objs)) {
+    x <- objs[[nm]]
+    method <- getS3method("[", class(x)[1L], optional = TRUE)
+    expect_true(is.function(method), label = nm)
+    i <- rep(1L, 3L)
+    expect_identical(method(x, i), rep(as.double(x)[1L], 3L), label = nm)
+    expect_identical(method(x), as.double(x), label = nm)
+  }
+})
+
+test_that("format gives the value and accepts the arguments of format()", {
+  d <- design_effect(icc = 0.03, take = 20, weights = rep(c(1, 3), c(400, 100)))
+  expect_identical(format(d, digits = 3), format(as.double(d), digits = 3))
+  expect_identical(format(d, nsmall = 2), format(as.double(d), nsmall = 2))
+})
+
+test_that("a data frame holding a classed number prints its values", {
+  d <- design_effect(icc = 0.04, take = 16)
+  one <- list2DF(list(stratum = "a", deff = d))
+  expect_s3_class(one$deff, "svyplan_deff")
+  expect_identical(
+    capture.output(print(one)),
+    capture.output(print(data.frame(stratum = "a", deff = 1.6)))
+  )
+  ov <- design_overlap("2-2-2", max_lag = 3)
+  lags <- list2DF(list(lag = 1:3, overlap = ov))
+  expect_s3_class(lags$overlap, "svyplan_overlap")
+  expect_identical(
+    capture.output(print(lags)),
+    capture.output(print(data.frame(lag = 1:3, overlap = c(0.5, 0, 0.25))))
+  )
+})
+
+test_that("a classed design effect column gives the plain-number results", {
+  d <- design_effect(icc = 0.04, take = 16)
+  ind <- data.frame(dom = "a", name = "y", p = 0.3, moe = 0.05)
+  classed <- n_multi(list2DF(c(ind, list(deff = d))), domains = "dom")
+  plain <- n_multi(transform(ind, deff = as.double(d)), domains = "dom")
+  expect_identical(classed$integer$domains, plain$integer$domains)
+  expect_equal(classed$n, plain$n, tolerance = 0)
+
+  targets <- data.frame(name = "y", cv = 0.1)
+  measures <- data.frame(stratum = "a", name = "y", p = 0.3)
+  fit <- function(frame) {
+    p <- prec_alloc_joint(frame, n = 30, measures = measures, targets = targets)
+    predict(p, data.frame(var_mult = c(1, 2)))
+  }
+  strata <- data.frame(stratum = "a", N = 1000)
+  expect_identical(
+    fit(list2DF(c(strata, list(deff = d)))),
+    fit(transform(strata, deff = as.double(d)))
+  )
 })

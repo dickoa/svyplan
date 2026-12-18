@@ -978,7 +978,7 @@ predict.svyplan_cluster <- function(
     return(.predict_cluster_multi(object, newdata, control, solution))
   }
 
-  stages <- length(object$params$stage_cost)
+  stages <- object$stages
   if (stages > 2L && "icc" %in% names(newdata)) {
     stop(
       sprintf(
@@ -1004,6 +1004,10 @@ predict.svyplan_cluster <- function(
   }
 
   cost_meta <- .cluster_cost_col_map(names(newdata), stages)
+  .refuse_cost_cols_uncosted(
+    object,
+    intersect(names(newdata), c("budget", "fixed_cost", cost_meta$allowed))
+  )
   icc_meta <- .cluster_stage_col_map(
     names(newdata),
     "icc",
@@ -1070,8 +1074,10 @@ predict.svyplan_cluster <- function(
     base$cv <- object$cv
   }
 
-  .predict_grid(newdata, base, na_ok = sn_cols, function(params) {
-    row_cost <- .apply_cluster_cost_cols(base$stage_cost, params, cost_meta$map)
+  out <- .predict_grid(newdata, base, na_ok = sn_cols, function(params) {
+    row_cost <- if (!is.null(base$stage_cost)) {
+      .apply_cluster_cost_cols(base$stage_cost, params, cost_meta$map)
+    }
     row_icc <- .apply_cluster_stage_cols(
       base$icc,
       params,
@@ -1134,6 +1140,27 @@ predict.svyplan_cluster <- function(
     }
     .solution_rows(res, solution, function(v) .predict_cluster_row(v, "cv"))
   })
+  if (is.null(p$stage_cost)) {
+    out$.cost <- NULL
+  }
+  out
+}
+
+#' Refuse cost inputs in newdata for a cluster fit without stage costs
+#' @keywords internal
+#' @noRd
+.refuse_cost_cols_uncosted <- function(object, cols) {
+  if (length(cols) == 0L || !is.null(object$params$stage_cost)) {
+    return(invisible(NULL))
+  }
+  stop(
+    sprintf(
+      "%s %s 'stage_cost', and this design was sized without costs. Refit n_cluster() with 'stage_cost'",
+      .quote_names(cols),
+      if (length(cols) == 1L) "requires" else "require"
+    ),
+    call. = FALSE
+  )
 }
 
 #' One scenario row of a cluster design at one of its solutions
@@ -2461,6 +2488,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
   }
   deff <- deff * mult
   if ("deff" %in% names(frame)) {
+    frame$deff <- as.double(frame$deff)
     idx <- !is.na(frame$deff)
     frame$deff[idx] <- frame$deff[idx] * mult
   }
@@ -2509,7 +2537,17 @@ predict.svyplan_prec <- function(object, newdata, ...) {
   )
   newdata <- .validate_newdata(newdata, allowed)
   varied <- names(newdata)
+  .refuse_cost_cols_uncosted(
+    object,
+    intersect(varied, c("cost_mult", "budget", "fixed_cost"))
+  )
   dom_cols <- .predict_domain_cols(object)
+  if ("icc_mult" %in% varied && "deff" %in% names(object$indicators)) {
+    stop(
+      "'icc_mult' scales icc columns, and this design was sized from a 'deff' column. Change 'deff' in the table and refit n_cluster()",
+      call. = FALSE
+    )
+  }
   if ("icc_mult" %in% varied) {
     for (m in newdata$icc_mult) {
       .predict_scale_icc(ind_base, m)
@@ -2525,7 +2563,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
     eligible_per_unit = p[["eligible_per_unit"]] %||% 1,
     fixed_cost = p$fixed_cost %||% 0
   )
-  .predict_grid(newdata, base, function(r) {
+  out <- .predict_grid(newdata, base, function(r) {
     ind <- .predict_scale_targets(ind_base, r$target_mult)
     ind <- .predict_scale_icc(ind, r$icc_mult)
     if (
@@ -2536,7 +2574,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
     ) {
       stop("'cost_mult' must be positive and finite", call. = FALSE)
     }
-    sc <- p$stage_cost * r$cost_mult
+    sc <- if (!is.null(p$stage_cost)) p$stage_cost * r$cost_mult
     if ("resp_rate" %in% varied && "resp_rate" %in% names(ind)) {
       ind$resp_rate <- NULL
     }
@@ -2579,6 +2617,10 @@ predict.svyplan_prec <- function(object, newdata, ...) {
       .predict_cluster_row(v, "binding")
     })
   })
+  if (is.null(p$stage_cost)) {
+    out$.cost <- NULL
+  }
+  out
 }
 
 #' Grid exploration for joint constrained allocations

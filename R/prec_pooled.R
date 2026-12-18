@@ -111,8 +111,8 @@
 #'
 #' No value is rounded, so the continuous `n` of an [n_pooled()] result
 #' reproduces its `se`, `moe`, `cv` and `rmoe`. For a result `res` of
-#' [n_pooled()], `prec_pooled(res, n = ceiling(res$n))` gives the precision
-#' of the whole size to issue.
+#' [n_pooled()], `prec_pooled(res)` gives the precision of the whole size to
+#' issue, `res$integer$n`.
 #'
 #' @details
 #' The estimand is the equal-weight mean of the occasion estimates,
@@ -250,10 +250,17 @@
 #' with `overlap = 0.25` above, but negative covariances at several lags
 #' can make the matrix invalid.
 #'
+#' With three occasions, full overlap and a proportion, the correlation at
+#' lag 2 must be at least twice the correlation at lag 1 minus one. A unit
+#' whose status differs between the first and the last occasion has changed
+#' between two consecutive ones. The condition is not applied to longer
+#' horizons, where correlations averaged by lag can be below it and still be
+#' valid.
+#'
 #' When a rotation also draws more units than the population contains, the
-#' error message reports it. These pairwise bounds and the matrix check are
-#' necessary conditions. They do not prove that a complete schedule
-#' realizes an arbitrary vector of lag overlaps.
+#' error message reports it. All these checks are necessary conditions. They
+#' do not prove that a complete schedule realizes an arbitrary vector of lag
+#' overlaps, or that a binary panel realizes the correlations.
 #'
 #' ## Drawing the shared units
 #'
@@ -309,11 +316,12 @@
 #'             overlap = 0.8 * as.double(design_overlap("2-2-2"))[1:3],
 #'             cor_decay = 0.8)
 #'
-#' # Round trip from n_pooled()
+#' # Round trip from n_pooled(), at the whole size to issue and at the
+#' # continuous solution
 #' fit <- n_pooled(var = 100, moe = 1, occasions = 4, overlap = 0.5,
 #'                 cor_decay = 0.7)
 #' prec_pooled(fit)
-#' prec_pooled(fit, n = ceiling(fit$n))
+#' prec_pooled(fit, solution = "continuous")
 #'
 #' # Two occasions on a small frame, a retained panel and independent draws
 #' prec_pooled(var = 100, n = 40, occasions = 2, N = 400, overlap = 0.5,
@@ -398,6 +406,7 @@ prec_pooled.default <- function(
   rho <- .resolve_lag_cor(overlap_cor, cor_decay, occasions - 1L)
   overlap_draw <- match.arg(overlap_draw)
   .check_pooled_draw(overlap_draw, ov$overlap, occasions)
+  .check_binary_panel_cor(inputs$p, ov$overlap, rho, occasions)
   .check_gross_n(n, N, label = "each occasion")
 
   prec <- .prec_engine_pooled(

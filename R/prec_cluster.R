@@ -8,7 +8,7 @@
 #'   - a numeric vector of stage sizes, the same as `n`.
 #'   - a data frame of indicators, one row per indicator with the stage
 #'     sizes `n_1`, `take_2`, ..., `take_S` and the homogeneities `icc_1`,
-#'     ..., `icc_{S-1}`.
+#'     ..., `icc_{S-1}`, or a `deff` column that applies at those sizes.
 #'   - a `svyplan_cluster` result from [n_cluster()].
 #'   - a [svyplan()] profile.
 #'

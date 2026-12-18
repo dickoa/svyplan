@@ -211,7 +211,7 @@ power_mean.default <- function(
   }
   # Eligible respondents per issued unit against the eligible population.
   # Issued units stay bounded by the frame, N_frame.
-  N_pair <- N_pair * eligibility_rate * eligible_per_unit
+  N_pair <- N_pair * (eligibility_rate * eligible_per_unit)
   rate <- resp_rate * eligibility_rate * eligible_per_unit
   ratio <- .resolve_ratio(n, ratio)
 

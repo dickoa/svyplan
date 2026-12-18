@@ -69,8 +69,8 @@
 #'
 #' No value is rounded, so the continuous `n` of an [n_mean()] result
 #' reproduces its `se`, `moe`, `cv` and `rmoe`. For a result `res` of
-#' [n_mean()], `prec_mean(res, n = ceiling(res$n))` gives the precision of
-#' the whole sample to field.
+#' [n_mean()], `prec_mean(res)` gives the precision of the whole sample to
+#' field, `res$integer$n`.
 #'
 #' @details
 #' Let \eqn{n_\mathrm{net}}{n_net} be the net size
@@ -122,10 +122,11 @@
 #' # Smallest mean that 400 units estimate within 10 percent of itself
 #' prec_mean(var = 100, n = 400, rmoe = 0.10)$params$mu
 #'
-#' # Round trip from n_mean(), then the whole sample to field
+#' # Round trip from n_mean(), at the whole sample to field and at the
+#' # continuous solution
 #' fit <- n_mean(var = 100, moe = 2)
 #' prec_mean(fit)
-#' prec_mean(fit, n = ceiling(fit$n))
+#' prec_mean(fit, solution = "continuous")
 #'
 #' # Precision of a total over N = 10000 units
 #' N <- 10000

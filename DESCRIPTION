@@ -1,19 +1,17 @@
 Package: svyplan
 Type: Package
 Title: Survey Sample Size Determination and Precision Analysis
-Version: 0.36.0
+Version: 0.37.0
 Authors@R: person(given = "Ahmadou",
                   family = "Dicko",
                   email = "mail@ahmadoudicko.com",
                   comment = c(ORCID = "0000-0002-9654-7582"),
                   role = c("aut", "cre"))
-Description: Tools for survey sample size determination, precision
-    analysis, optimal allocation, stratification, power analysis, and
-    planning for surveys repeated over time. Covers proportions, means and
-    ratios, from simple random samples to multistage cluster, multidomain
-    and two-phase designs. Sample size and precision functions are inverse
-    of each other through S3 dispatch, and predict methods give
-    sensitivity analysis. Based on methods from Cochran (1977)
+Description: Calculates sample sizes and precision for surveys that estimate
+    proportions, means and ratios. Supports simple random, multistage
+    cluster, multidomain and two-phase designs, with functions for
+    stratification, optimal allocation, power analysis and surveys repeated
+    over time. Based on methods from Cochran (1977)
     <ISBN:978-0-471-16240-7>, Kish (1965) <ISBN:978-0-471-48900-9>,
     Saerndal, Swensson, and Wretman (1992) <ISBN:978-0-387-40620-6>,
     Fuller (2009) <ISBN:978-0-470-45460-2>, and Valliant, Dever, and

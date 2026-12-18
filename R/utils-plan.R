@@ -672,12 +672,6 @@
       call. = FALSE
     )
   }
-  if ("deff" %in% nms) {
-    stop(
-      "a 'deff' column is not read by a cluster design, which builds its design effect from icc. Drop it",
-      call. = FALSE
-    )
-  }
   invisible(TRUE)
 }
 

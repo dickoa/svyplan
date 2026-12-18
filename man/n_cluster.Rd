@@ -68,7 +68,10 @@ length \eqn{S \ge 2}, from the outermost stage 1 to the innermost
 stage \eqn{S}. Unique names, such as
 \code{c(district = 500, ea = 100, hh = 50)}, become the stage names of the
 result, and unnamed stages are named \code{stage_1}, ..., \code{stage_S}.
-Required, directly or through \code{plan}, with an indicator table.}
+Required, directly or through \code{plan}, unless \code{stage_n} fixes every
+stage after the first under a precision target. The design then has
+the fewest PSUs, which does not depend on the costs, and the result
+reports no cost.}
 
 \item{...}{Arguments passed to methods. An unused argument is an
 error.}
@@ -109,10 +112,10 @@ only its floors exceed the budget.}
 multistage cluster design accepts \code{"separate"} (default) only.}
 
 \item{min_n_domain}{Optional minimum total sample size of each domain,
-with \code{domains}. Under \code{allocation = "joint"} with a budget, the
-division must meet it. Otherwise it is compared with the continuous
-total of each domain, and a warning gives the number of domains below
-it.}
+with \code{domains}. Under \code{allocation = "joint"} with a budget, and with a
+\code{deff} column, the design must meet it. Otherwise it is compared with
+the continuous total of each domain, and a warning gives the number of
+domains below it.}
 
 \item{fixed_cost}{Fixed cost \eqn{C_0}, default 0. The total cost is
 \verb{C0 + sum_\{s=1\}^S c_s * prod_\{j=1\}^s n_j}. With \code{domains}, the
@@ -204,7 +207,8 @@ found.}
 \code{cv}.}
 \item{\code{cv}}{Coefficient of variation of the continuous solution, \code{NA}
 with a budget and without \code{unit_relvar}.}
-\item{\code{cost}}{Cost of the continuous solution.}
+\item{\code{cost}}{Cost of the continuous solution, \code{NA} without
+\code{stage_cost}.}
 \item{\code{integer}}{The integer solution: \code{n} (named integer
 stage sizes), \code{total_n}, \code{cost} and \code{cv}, all computed from the
 whole sizes, \code{status} and \code{search}. \code{status} is \code{"optimal"} when the
@@ -276,6 +280,19 @@ precision targets. The table requires the stage homogeneity columns
 \verb{resp_rate_\{S-1\}} and \code{resp_rate}, and the population counts \code{N_1},
 ..., \verb{N_\{S-1\}} and \code{N}.
 
+When \code{stage_n} fixes every take after the first and the target is a
+precision target, a \code{deff} column can replace the icc and var_ratio
+columns. Each row's design effect then applies at the fixed stage
+sizes, and the issued units of each domain are the size that
+\code{\link[=n_multi]{n_multi()}} gives for the same table. The PSU count is the smallest whole
+count that covers them. Population counts and response rates of the
+stages before the last are not supported with a \code{deff} column.
+To compare other takes, \code{\link[=varcomp]{varcomp()}} with \code{deff} and \code{take} returns the
+icc that the design effect implies, with \code{take} counted in the units of
+the estimate, such as the measured children per EA. That icc is a
+planning assumption, because a design effect can include sources of
+variation other than clustering.
+
 The exact solution above holds for one indicator. With several, the
 continuous solution comes from a local search in the logarithms of the
 sizes, started from several points, and it is not proven optimal. The
@@ -293,6 +310,10 @@ res$integer$n
 # The same design with 20 households per EA
 n_cluster(c(ea = 500, hh = 50), icc = 0.05, cv = 0.05,
           unit_relvar = (1 - 0.3) / 0.3, stage_n = c(NA, 20))
+
+# With the take fixed, the number of EAs does not depend on the costs
+n_cluster(stage_n = c(ea = NA, hh = 20), icc = 0.05, cv = 0.05,
+          unit_relvar = (1 - 0.3) / 0.3)
 
 # Two stages, budget
 n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000,
@@ -323,6 +344,19 @@ n_cluster(indicators, stage_cost = c(500, 50))
 by_region <- data.frame(region = c("North", "South"), name = "coverage",
                         p = c(0.5, 0.4), cv = 0.08, icc_1 = 0.05)
 n_cluster(by_region, stage_cost = c(50, 10), domains = "region")$integer$domains
+
+# EAs per region from a design effect measured at 26 households per EA
+surveyed <- data.frame(region = c("North", "South"), name = "stunting",
+                       p = c(0.30, 0.25), rmoe = 0.15, deff = c(1.8, 2.1))
+fit <- n_cluster(surveyed, domains = "region",
+                 stage_n = c(ea = NA, hh = 26), min_n_domain = 1000)
+fit
+
+# The EA counts as floors of an allocation of 100 EAs, in proportion to
+# the EAs of each region (N) and with each count a multiple of 4
+ea <- fit$integer$domains
+regions <- data.frame(stratum = ea$region, N = c(1500, 1100), n_step = 4)
+n_alloc(regions, n = 100, alloc = "proportional", min_n_stratum = ea$ea)
 
 }
 \references{

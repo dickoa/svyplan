@@ -249,6 +249,37 @@
   sprintf("at %s%%", format(100 * (1 - alpha)))
 }
 
+#' Add the domain columns to a per-stratum table whose stratum names repeat
+#'
+#' A name is unique within its domain only, so the domain columns come first.
+#' @keywords internal
+#' @noRd
+.add_domain_keys <- function(tab, x) {
+  cols <- setdiff(x$params$domain_cols, names(tab))
+  if (length(cols) == 0L || anyDuplicated(tab$stratum) == 0L) {
+    return(tab)
+  }
+  keys <- as.data.frame(x$params$frame)[cols]
+  rownames(keys) <- NULL
+  cbind(keys, tab)
+}
+
+#' The columns that identify a stratum, up to `stratum`, as text
+#' @keywords internal
+#' @noRd
+.stratum_keys <- function(tab) {
+  keys <- tab[seq_len(match("stratum", names(tab)))]
+  keys[] <- lapply(keys, as.character)
+  keys
+}
+
+#' One label per stratum, the identifying columns joined with a slash
+#' @keywords internal
+#' @noRd
+.stratum_labels <- function(tab) {
+  do.call(paste, c(unname(as.list(.stratum_keys(tab))), sep = "/"))
+}
+
 #' Rows of the stage decisions of a multi-stage allocation summary
 #' @keywords internal
 #' @noRd
@@ -261,7 +292,7 @@
   if (length(cols) == 0L) {
     return(NULL)
   }
-  out <- data.frame(stratum = a$stratum, stringsAsFactors = FALSE)
+  out <- .stratum_keys(a)
   for (nm in cols) {
     label <- sub(
       "_(integer|supplied)$",
@@ -286,7 +317,8 @@
   if (is.null(rows) || sum(grepl("^take_", names(rows))) <= 2L) {
     return(.joint_table("Stage decisions", rows, max_rows, where))
   }
-  relaxed <- rows[c(TRUE, continuous[-1L])]
+  key <- seq_along(rows) <= match("stratum", names(rows))
+  relaxed <- rows[key | continuous]
   names(relaxed) <- sub(" continuous$", "", names(relaxed))
   c(
     .joint_table("Stage decisions", rows[!continuous], max_rows, where),

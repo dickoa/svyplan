@@ -1583,7 +1583,7 @@ test_that("the joint minimax improves a poor first design and reports when it st
       R = matrix(c(V * icc, V * (1 - icc)), 1),
       rates = matrix(1, 1, 2),
       M = matrix(Inf, 1, 2),
-      cv_t = cv,
+      cv_w = cv,
       lower_int = c(1, 1),
       upper_int = c(Inf, Inf)
     )
@@ -1693,7 +1693,7 @@ test_that("the minimax reports the ratio its design reaches", {
       R = matrix(c(V * icc, V * (1 - icc)), 1),
       rates = matrix(1, 1, 2),
       M = matrix(Inf, 1, 2),
-      cv_t = cv,
+      cv_w = cv,
       lower_int = c(1, 1),
       upper_int = c(Inf, Inf)
     )
@@ -1705,7 +1705,7 @@ test_that("the minimax reports the ratio its design reaches", {
     function(d) {
       max(
         sqrt(.stage_cv2(mm$n[[d]], dd[[d]]$R, dd[[d]]$rates, dd[[d]]$M)) /
-          dd[[d]]$cv_t
+          dd[[d]]$cv_w
       )
     },
     1

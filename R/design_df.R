@@ -653,14 +653,19 @@ design_df.svyplan_twophase <- function(x, ...) {
   )
   per_stratum <- ifelse(contrib, pmax(units - 1, 0), 0)
 
-  .warn_singleton_strata(parts$stratum[status == "singleton"], parts$stage)
-
   strata_tab <- data.frame(
     stratum = parts$stratum,
     n_units = units,
     df = per_stratum,
     .status = status,
     stringsAsFactors = FALSE
+  )
+  if (!is.null(domain_idx)) {
+    strata_tab <- .add_domain_keys(strata_tab, x)
+  }
+  .warn_singleton_strata(
+    .stratum_labels(strata_tab)[status == "singleton"],
+    parts$stage
   )
 
   domains_tab <- NULL
@@ -669,7 +674,6 @@ design_df.svyplan_twophase <- function(x, ...) {
       idx <- domain_idx[[i]]
       keep <- idx[contrib[idx]]
       row <- .df_domain_values(x, i)
-      row$.domain <- names(domain_idx)[i]
       row$.n_units <- sum(units[keep])
       row$.df <- max(sum(units[keep]) - length(keep), 0)
       row$.status <- if (length(keep) == 0L) {

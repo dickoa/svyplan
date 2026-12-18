@@ -170,6 +170,9 @@ does not give.}
 \item{\code{se}, \code{moe}, \code{cv}, \code{rmoe}}{Precision at that size, as
 \code{\link[=prec_pooled]{prec_pooled()}} reports it. \code{cv} and \code{rmoe} are \code{NA} unless the level
 is known and non-zero.}
+\item{\code{integer}}{The integer solution, \code{n} in whole units and its
+\code{se}, \code{moe}, \code{cv} and \code{rmoe}. \code{as.integer()} returns its \code{n}, the
+size that \code{print()} shows.}
 \item{\code{params}}{The validated inputs, including the target among \code{moe},
 \code{cv} and \code{rmoe}. \code{overlap} and \code{overlap_cor} have one entry per lag,
 with the \code{overlap_basis} they were resolved under. A
@@ -215,9 +218,9 @@ fraction, it decreases the size. A target that requires more units than
 \code{N} is an error.
 
 The size must also satisfy the frame and covariance conditions given in
-\code{\link[=prec_pooled]{prec_pooled()}}. The whole size \code{ceiling(n)} that \code{print()} reports must
-satisfy them too. A target met by the continuous size but not by the
-whole size is an error, since no whole size reaches it.
+\code{\link[=prec_pooled]{prec_pooled()}}. The whole size that \code{print()} reports must satisfy
+them too. A target met by the continuous size but not by the whole size
+is an error, since no whole size reaches it.
 \subsection{Sizing for a pooled estimate and for a change}{
 
 The mean number of visits per distinct unit, which \code{\link[=design_overlap]{design_overlap()}}

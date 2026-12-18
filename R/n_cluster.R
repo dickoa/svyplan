@@ -18,7 +18,10 @@
 #'   stage \eqn{S}. Unique names, such as
 #'   `c(district = 500, ea = 100, hh = 50)`, become the stage names of the
 #'   result, and unnamed stages are named `stage_1`, ..., `stage_S`.
-#'   Required, directly or through `plan`, with an indicator table.
+#'   Required, directly or through `plan`, unless `stage_n` fixes every
+#'   stage after the first under a precision target. The design then has
+#'   the fewest PSUs, which does not depend on the costs, and the result
+#'   reports no cost.
 #' @param ... Arguments passed to methods. An unused argument is an
 #'   error.
 #' @param icc Numeric vector of length `stages - 1` of stage homogeneity
@@ -102,10 +105,10 @@
 #' @param domain_sampling How the requirements of the domains combine. A
 #'   multistage cluster design accepts `"separate"` (default) only.
 #' @param min_n_domain Optional minimum total sample size of each domain,
-#'   with `domains`. Under `allocation = "joint"` with a budget, the
-#'   division must meet it. Otherwise it is compared with the continuous
-#'   total of each domain, and a warning gives the number of domains below
-#'   it.
+#'   with `domains`. Under `allocation = "joint"` with a budget, and with a
+#'   `deff` column, the design must meet it. Otherwise it is compared with
+#'   the continuous total of each domain, and a warning gives the number of
+#'   domains below it.
 #' @param control `NULL` (default) or a list with `max_nodes`, the node
 #'   limit of the search for whole sizes, default `2e7`. Under
 #'   `allocation = "joint"`, the limit applies to the joint search as a
@@ -126,7 +129,8 @@
 #'     `cv`.}
 #'   \item{`cv`}{Coefficient of variation of the continuous solution, `NA`
 #'     with a budget and without `unit_relvar`.}
-#'   \item{`cost`}{Cost of the continuous solution.}
+#'   \item{`cost`}{Cost of the continuous solution, `NA` without
+#'     `stage_cost`.}
 #'   \item{`integer`}{The integer solution: `n` (named integer
 #'     stage sizes), `total_n`, `cost` and `cv`, all computed from the
 #'     whole sizes, `status` and `search`. `status` is `"optimal"` when the
@@ -193,6 +197,19 @@
 #' `resp_rate_{S-1}` and `resp_rate`, and the population counts `N_1`,
 #' ..., `N_{S-1}` and `N`.
 #'
+#' When `stage_n` fixes every take after the first and the target is a
+#' precision target, a `deff` column can replace the icc and var_ratio
+#' columns. Each row's design effect then applies at the fixed stage
+#' sizes, and the issued units of each domain are the size that
+#' [n_multi()] gives for the same table. The PSU count is the smallest whole
+#' count that covers them. Population counts and response rates of the
+#' stages before the last are not supported with a `deff` column.
+#' To compare other takes, [varcomp()] with `deff` and `take` returns the
+#' icc that the design effect implies, with `take` counted in the units of
+#' the estimate, such as the measured children per EA. That icc is a
+#' planning assumption, because a design effect can include sources of
+#' variation other than clustering.
+#'
 #' The exact solution above holds for one indicator. With several, the
 #' continuous solution comes from a local search in the logarithms of the
 #' sizes, started from several points, and it is not proven optimal. The
@@ -220,6 +237,10 @@
 #' # The same design with 20 households per EA
 #' n_cluster(c(ea = 500, hh = 50), icc = 0.05, cv = 0.05,
 #'           unit_relvar = (1 - 0.3) / 0.3, stage_n = c(NA, 20))
+#'
+#' # With the take fixed, the number of EAs does not depend on the costs
+#' n_cluster(stage_n = c(ea = NA, hh = 20), icc = 0.05, cv = 0.05,
+#'           unit_relvar = (1 - 0.3) / 0.3)
 #'
 #' # Two stages, budget
 #' n_cluster(stage_cost = c(500, 50), icc = 0.05, budget = 100000,
@@ -250,6 +271,19 @@
 #' by_region <- data.frame(region = c("North", "South"), name = "coverage",
 #'                         p = c(0.5, 0.4), cv = 0.08, icc_1 = 0.05)
 #' n_cluster(by_region, stage_cost = c(50, 10), domains = "region")$integer$domains
+#'
+#' # EAs per region from a design effect measured at 26 households per EA
+#' surveyed <- data.frame(region = c("North", "South"), name = "stunting",
+#'                        p = c(0.30, 0.25), rmoe = 0.15, deff = c(1.8, 2.1))
+#' fit <- n_cluster(surveyed, domains = "region",
+#'                  stage_n = c(ea = NA, hh = 26), min_n_domain = 1000)
+#' fit
+#'
+#' # The EA counts as floors of an allocation of 100 EAs, in proportion to
+#' # the EAs of each region (N) and with each count a multiple of 4
+#' ea <- fit$integer$domains
+#' regions <- data.frame(stratum = ea$region, N = c(1500, 1100), n_step = 4)
+#' n_alloc(regions, n = 100, alloc = "proportional", min_n_stratum = ea$ea)
 #'
 #' @export
 n_cluster <- function(x = NULL, ...) {
@@ -361,9 +395,8 @@ n_cluster.default <- function(
   relvar_given <- .relvar_given(unit_relvar, icc)
   unit_relvar <- unit_relvar %||% 1
   var_ratio <- var_ratio %||% 1
-  if (is.null(stage_cost)) {
-    stop("'stage_cost' is required (directly or via plan)", call. = FALSE)
-  }
+  costs <- .cluster_cost_or_standin(stage_cost, stage_n, budget, fixed_cost)
+  stage_cost <- costs$stage_cost
   if (is.null(icc)) {
     stop("'icc' is required (directly or via plan)", call. = FALSE)
   }
@@ -633,6 +666,11 @@ n_cluster.default <- function(
     operational$cv <- NA_real_
     sol$cv <- NA_real_
   }
+  if (!costs$given) {
+    params$stage_cost <- NULL
+    operational$cost <- NA_real_
+    sol$cost <- NA_real_
+  }
   if (!is.null(cv)) {
     params$cv <- cv
   }
@@ -790,6 +828,58 @@ n_cluster.svyplan_prec <- function(x, ..., cv = NULL, budget = NULL) {
     n_cluster.data.frame,
     .roundtrip_args(args, dots, n_cluster.data.frame)
   )
+}
+
+#' Stage costs, or a stand-in when no cost changes the design
+#'
+#' Under a precision target with every stage after the first fixed in
+#' `stage_n`, the cheapest design is the one with the fewest PSUs, whatever
+#' the costs. Without `stage_cost`, unit costs then order the designs, the
+#' stage count and names come from `stage_n`, and `given` is `FALSE` so that
+#' the result reports no cost.
+#' @keywords internal
+#' @noRd
+.cluster_cost_or_standin <- function(stage_cost, stage_n, budget, fixed_cost) {
+  if (!is.null(stage_cost)) {
+    return(list(stage_cost = stage_cost, given = TRUE))
+  }
+  required <- "'stage_cost' is required (directly or via plan), unless 'stage_n' fixes every stage after the first under a precision target"
+  if (!is.null(budget) || !is.numeric(stage_n) || length(stage_n) < 2L) {
+    stop(required, call. = FALSE)
+  }
+  check_fixed_cost(fixed_cost)
+  if (fixed_cost > 0) {
+    stop("'fixed_cost' requires 'stage_cost'", call. = FALSE)
+  }
+  stages <- length(stage_n)
+  keys <- c(
+    paste0("stage_", seq_len(stages)),
+    "n_1",
+    paste0("take_", 2L:stages)
+  )
+  nms <- names(stage_n)
+  stage_nms <- .stage_names(stages, if (!any(nms %in% keys)) nms)
+  sn <- .validate_stage_n(stage_n, stages, stage_nms)
+  if (is.null(sn) || !is.na(sn[1L]) || anyNA(sn[-1L])) {
+    stop(required, call. = FALSE)
+  }
+  list(stage_cost = stats::setNames(rep(1, stages), stage_nms), given = FALSE)
+}
+
+#' Remove the cost of a design sized with stand-in costs
+#' @keywords internal
+#' @noRd
+.cluster_drop_costs <- function(res) {
+  res$params$stage_cost <- NULL
+  res$cost <- NA_real_
+  res$operational$cost <- NA_real_
+  if (!is.null(res$domains)) {
+    res$domains$.cost <- NULL
+  }
+  if (!is.null(res$operational$domains)) {
+    res$operational$domains$.cost <- NULL
+  }
+  res
 }
 
 #' Validate stage_n vector for n_cluster()
@@ -1044,6 +1134,7 @@ n_cluster.svyplan_prec <- function(x, ..., cv = NULL, budget = NULL) {
     int$detail <- .cluster_cv_column(int$detail)
   }
   int$cv_by_target <- NULL
+  int$cv_target <- NULL
   res$integer <- int
   res
 }

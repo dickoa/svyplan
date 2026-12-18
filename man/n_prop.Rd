@@ -129,6 +129,9 @@ only, with \code{q} defined in "Degrees of freedom". Where \code{\link[=confint]
 truncates a Wald interval at 0 or 1, \code{moe} exceeds half the reported
 width. The three other intervals can be asymmetric about \code{p}, and
 \code{\link[=confint]{confint()}} returns their limits. \code{rmoe} is \code{moe / p}.}
+\item{\code{integer}}{The integer solution, \code{n} in whole units and its
+\code{se}, \code{moe}, \code{cv} and \code{rmoe}. \code{as.integer()} returns its \code{n}, the
+size that \code{print()} shows.}
 \item{\code{method}}{The interval method used.}
 \item{\code{expected_cases}}{Expected number of positive respondents,
 \code{n * resp_rate * eligibility_rate * eligible_per_unit * p}.}

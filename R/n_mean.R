@@ -64,6 +64,9 @@
 #'   \item{`se`, `moe`, `cv`, `rmoe`}{Precision at that size, as
 #'     [prec_mean()] reports it. The interval is symmetric about the mean.
 #'     `cv` and `rmoe` are `NA` unless a non-zero `mu` was given.}
+#'   \item{`integer`}{The integer solution, `n` in whole units and its
+#'     `se`, `moe`, `cv` and `rmoe`. `as.integer()` returns its `n`, the
+#'     size that `print()` shows.}
 #'   \item{`params`}{The validated inputs, including the target among
 #'     `moe`, `cv` and `rmoe`, `mu` when given, and `eligibility_rate` and
 #'     `eligible_per_unit` when they differ from 1. The dispersion is stored

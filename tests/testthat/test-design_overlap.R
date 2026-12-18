@@ -204,8 +204,9 @@ test_that("print truncates a long lag profile and reports it", {
   )))
 })
 
-test_that("format is a one-line summary", {
-  expect_match(format(design_overlap("4-8-4")), "^svyplan_overlap \\[life 16")
+test_that("format gives one string per lag", {
+  cps <- design_overlap("4-8-4")
+  expect_identical(unname(format(cps)), format(as.double(cps)))
 })
 
 test_that("an unused argument to the methods is an error", {

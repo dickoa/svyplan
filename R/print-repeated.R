@@ -11,8 +11,9 @@
 #'   since changed sizes no longer match the life, the units in sample and
 #'   the spec of the rotation.
 #' @param i,value Index and replacement value. A name returns a field, as
-#'   `$` does, and a number returns a size. Replacement is an error, and a
-#'   new pattern is built with [design_rotation()].
+#'   `$` does, and a number returns a size. `[` returns plain sizes.
+#'   Replacement is an error, and a new pattern is built with
+#'   [design_rotation()].
 #' @param name Field to extract: `size` (the sizes, as `as.double()` gives
 #'   them), `spec`, `life`, `in_sample`, `unbroken` or `equal_size`.
 #' @param row.names,optional,stringsAsFactors,validRN Standard
@@ -20,11 +21,12 @@
 #' @param start,horizon,panel_plan How the first panels enter, the
 #'   periods covered and an optional [n_panel()] result, as for
 #'   [plot.svyplan_rotation()].
-#' @param ... An unused argument is an error.
+#' @param ... For `format()`, arguments passed to [format()]. For the other
+#'   methods, an unused argument is an error.
 #' @return The method-specific result:
 #' \describe{
 #'   \item{`print()`}{Returns `x` invisibly.}
-#'   \item{`format()`}{Returns a string.}
+#'   \item{`format()`}{Returns one string per period.}
 #'   \item{`as.double()`}{Returns the size vector.}
 #'   \item{`as.list()`}{Returns the fields as a named list.}
 #'   \item{`$` and `[[`}{Return one field of the pattern, or one size for a
@@ -99,13 +101,11 @@ print.svyplan_rotation <- function(x, ...) {
 
 #' @rdname print.svyplan_rotation
 #' @export
-format.svyplan_rotation <- function(x, ...) {
-  .check_unused_dots(...)
-  sprintf(
-    "svyplan_rotation [%s]",
-    .fmt_rotation(as.double(x))
-  )
-}
+format.svyplan_rotation <- .format_svyplan_number
+
+#' @rdname print.svyplan_rotation
+#' @export
+`[.svyplan_rotation` <- .subset_svyplan_number
 
 #' @rdname print.svyplan_rotation
 #' @export
@@ -245,11 +245,12 @@ Math.svyplan_rotation <- function(x, ...) {
 #'   `basis`, `rotation`, `lag`, `life`, `window` or `visits`.
 #' @param row.names,optional,stringsAsFactors,validRN Standard
 #'   `as.data.frame()` arguments.
-#' @param ... An unused argument is an error.
+#' @param ... For `format()`, arguments passed to [format()]. For the other
+#'   methods, an unused argument is an error.
 #' @return The method-specific result:
 #' \describe{
 #'   \item{`print()`}{Returns `x` invisibly.}
-#'   \item{`format()`}{Returns a string.}
+#'   \item{`format()`}{Returns one string per lag.}
 #'   \item{`as.double()`}{Returns the overlap vector.}
 #'   \item{`as.data.frame()`}{Returns one row per lag.}
 #'   \item{`Ops()` and `Math()`}{Return plain numbers.}
@@ -347,14 +348,7 @@ print.svyplan_overlap <- function(x, ...) {
 
 #' @rdname print.svyplan_overlap
 #' @export
-format.svyplan_overlap <- function(x, ...) {
-  .check_unused_dots(...)
-  sprintf(
-    "svyplan_overlap [life %g, lag 1 = %.4g]",
-    attr(.overlap_rotation(x), "life", exact = TRUE),
-    unclass(x)[[1L]]
-  )
-}
+format.svyplan_overlap <- .format_svyplan_number
 
 #' @rdname print.svyplan_overlap
 #' @export
@@ -387,16 +381,7 @@ as.list.svyplan_overlap <- function(x, ...) {
 
 #' @rdname print.svyplan_overlap
 #' @export
-`[.svyplan_overlap` <- function(x, i) {
-  # Names survive arithmetic, and a subset is no longer the profile the
-  # counts and schedule describe, so both are dropped.
-  v <- unclass(x)
-  attributes(v) <- list(names = names(x))
-  if (missing(i)) {
-    return(unname(v))
-  }
-  unname(v[i])
-}
+`[.svyplan_overlap` <- .subset_svyplan_number
 
 #' @rdname print.svyplan_overlap
 #' @export

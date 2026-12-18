@@ -3,6 +3,7 @@
 \name{print.svyplan_rotation}
 \alias{print.svyplan_rotation}
 \alias{format.svyplan_rotation}
+\alias{[.svyplan_rotation}
 \alias{as.double.svyplan_rotation}
 \alias{as.data.frame.svyplan_rotation}
 \alias{$.svyplan_rotation}
@@ -18,6 +19,8 @@
 \method{print}{svyplan_rotation}(x, ...)
 
 \method{format}{svyplan_rotation}(x, ...)
+
+\method{[}{svyplan_rotation}(x, i)
 
 \method{as.double}{svyplan_rotation}(x, ...)
 
@@ -52,7 +55,13 @@
 \arguments{
 \item{x}{A \code{svyplan_rotation} object.}
 
-\item{...}{An unused argument is an error.}
+\item{...}{For \code{format()}, arguments passed to \code{\link[=format]{format()}}. For the other
+methods, an unused argument is an error.}
+
+\item{i, value}{Index and replacement value. A name returns a field, as
+\code{$} does, and a number returns a size. \code{[} returns plain sizes.
+Replacement is an error, and a new pattern is built with
+\code{\link[=design_rotation]{design_rotation()}}.}
 
 \item{row.names, optional, stringsAsFactors, validRN}{Standard
 \code{as.data.frame()} arguments.}
@@ -64,10 +73,6 @@ periods covered and an optional \code{\link[=n_panel]{n_panel()}} result, as for
 \item{name}{Field to extract: \code{size} (the sizes, as \code{as.double()} gives
 them), \code{spec}, \code{life}, \code{in_sample}, \code{unbroken} or \code{equal_size}.}
 
-\item{i, value}{Index and replacement value. A name returns a field, as
-\code{$} does, and a number returns a size. Replacement is an error, and a
-new pattern is built with \code{\link[=design_rotation]{design_rotation()}}.}
-
 \item{e1, e2}{Operands. Arithmetic and comparison return plain numbers,
 since changed sizes no longer match the life, the units in sample and
 the spec of the rotation.}
@@ -76,7 +81,7 @@ the spec of the rotation.}
 The method-specific result:
 \describe{
 \item{\code{print()}}{Returns \code{x} invisibly.}
-\item{\code{format()}}{Returns a string.}
+\item{\code{format()}}{Returns one string per period.}
 \item{\code{as.double()}}{Returns the size vector.}
 \item{\code{as.list()}}{Returns the fields as a named list.}
 \item{\code{$} and \code{[[}}{Return one field of the pattern, or one size for a

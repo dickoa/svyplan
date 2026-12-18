@@ -264,7 +264,7 @@ power_did.default <- function(
   }
   # Eligible respondents per issued unit against the eligible population.
   # Issued units stay bounded by the frame, N_frame.
-  N_pair <- N_pair * eligibility_rate * eligible_per_unit
+  N_pair <- N_pair * (eligibility_rate * eligible_per_unit)
   rate <- resp_rate * eligibility_rate * eligible_per_unit
   check_overlap(overlap)
   check_overlap_cor(overlap_cor)

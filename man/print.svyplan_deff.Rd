@@ -5,6 +5,7 @@
 \alias{summary.svyplan_deff}
 \alias{print.summary.svyplan_deff}
 \alias{format.svyplan_deff}
+\alias{[.svyplan_deff}
 \alias{as.double.svyplan_deff}
 \alias{as.list.svyplan_deff}
 \alias{$.svyplan_deff}
@@ -24,6 +25,8 @@
 \method{print}{summary.svyplan_deff}(x, ...)
 
 \method{format}{svyplan_deff}(x, ...)
+
+\method{[}{svyplan_deff}(x, i)
 
 \method{as.double}{svyplan_deff}(x, ...)
 
@@ -56,14 +59,15 @@
 \item{x}{A \code{svyplan_deff} object from \code{\link[=design_effect]{design_effect()}}, or its summary for
 the summary print method.}
 
-\item{...}{For mathematical transformations, additional arguments passed
-to the underlying operation. For the other methods, an unused argument
-is an error.}
+\item{...}{For \code{format()} and mathematical transformations, additional
+arguments passed to \code{\link[=format]{format()}} or to the underlying operation. For the
+other methods, an unused argument is an error.}
 
 \item{object}{A \code{svyplan_deff} object to summarize.}
 
 \item{name, i}{A field name, one of those listed under Details. \code{[[} also
-accepts a numeric index, which reads the underlying numeric vector.}
+accepts a numeric index, which reads the underlying numeric vector, and
+\code{[} returns that vector as plain numbers.}
 
 \item{row.names, optional}{Standard \code{\link[=as.data.frame]{as.data.frame()}} arguments.}
 
@@ -82,8 +86,8 @@ effect is the product of its components.}
 \code{print()} returns \code{x} invisibly. \code{summary()} returns a
 \code{summary.svyplan_deff} object containing the overall value, named
 components, component notes, and the basis of the decomposition.
-\code{format()} returns a character scalar, and \code{as.double()} returns the
-overall design effect.
+\code{format()} returns the value formatted as a number, and \code{as.double()}
+returns the overall design effect.
 \code{as.data.frame()} returns a one-row table with the overall value and one
 column per component. \code{as.list()} returns the same fields as a named
 list, and \code{$} and \code{[[} return one of them. Arithmetic and mathematical

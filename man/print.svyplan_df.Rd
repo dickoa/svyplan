@@ -5,6 +5,7 @@
 \alias{summary.svyplan_df}
 \alias{print.summary.svyplan_df}
 \alias{format.svyplan_df}
+\alias{[.svyplan_df}
 \alias{as.double.svyplan_df}
 \alias{as.list.svyplan_df}
 \alias{$.svyplan_df}
@@ -24,6 +25,8 @@
 \method{print}{summary.svyplan_df}(x, ...)
 
 \method{format}{svyplan_df}(x, ...)
+
+\method{[}{svyplan_df}(x, i)
 
 \method{as.double}{svyplan_df}(x, ...)
 
@@ -56,14 +59,15 @@
 \item{x}{A \code{svyplan_df} object from \code{\link[=design_df]{design_df()}}, or its summary for the
 summary print method.}
 
-\item{...}{For mathematical transformations, additional arguments passed
-to the underlying operation. For the other methods, an unused argument
-is an error.}
+\item{...}{For \code{format()} and mathematical transformations, additional
+arguments passed to \code{\link[=format]{format()}} or to the underlying operation. For the
+other methods, an unused argument is an error.}
 
 \item{object}{A \code{svyplan_df} object to summarize.}
 
 \item{name, i}{A field name, one of those listed under Details. \code{[[} also
-accepts a numeric index, which reads the underlying numeric vector.}
+accepts a numeric index, which reads the underlying numeric vector, and
+\code{[} returns that vector as plain numbers.}
 
 \item{row.names, optional}{Standard \code{\link[=as.data.frame]{as.data.frame()}} arguments.}
 
@@ -82,8 +86,8 @@ is derived from its strata and domains.}
 \code{print()} returns \code{x} invisibly. \code{summary()} returns a
 \code{summary.svyplan_df} object containing the overall count, its inputs,
 the per-stratum decomposition when available, the per-domain counts,
-and the counting basis. \code{format()} returns a character scalar, and
-\code{as.double()} returns the degrees of freedom.
+and the counting basis. \code{format()} returns the count formatted as a
+number, and \code{as.double()} returns the degrees of freedom.
 \code{as.data.frame()} returns a one-row table of the scalar fields.
 \code{as.list()} returns every field, including the per-stratum and
 per-domain tables, and \code{$} and \code{[[} return one of them. Arithmetic and

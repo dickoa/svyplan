@@ -251,7 +251,7 @@ n_change.default <- function(
   N_frame <- unname(.check_power_N(N))
   check_eligible_per_unit(eligible_per_unit)
   check_eligible_population(N_frame, eligible_per_unit, eligibility_rate)
-  N_pair <- N_frame * eligibility_rate * eligible_per_unit
+  N_pair <- N_frame * (eligibility_rate * eligible_per_unit)
   inputs <- .change_inputs(
     var,
     sd,

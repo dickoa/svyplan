@@ -209,7 +209,11 @@
       )
     },
     `no df from` = if (any(flagged)) {
-      sprintf("%s (%s)", strata$stratum[flagged], strata$.status[flagged])
+      sprintf(
+        "%s (%s)",
+        .stratum_labels(strata)[flagged],
+        strata$.status[flagged]
+      )
     },
     domains = if (!is.null(domains)) {
       sprintf(
@@ -250,10 +254,10 @@
   status <- s$.status
   census <- status == "census"
   counted <- ifelse(census, 0, s$n_units)
-  tab <- data.frame(
-    stratum = c(.summary_label(as.character(s$stratum)), "overall"),
-    stringsAsFactors = FALSE
-  )
+  tab <- .stratum_keys(s)
+  keys <- names(tab)
+  tab[] <- lapply(tab, .summary_label)
+  tab[nrow(tab) + 1L, ] <- c("overall", rep("", length(keys) - 1L))
   if (any(census)) {
     tab$sampled <- format(c(s$n_units, sum(s$n_units)), trim = TRUE)
     tab$counted <- format(c(counted, x$n_units), trim = TRUE)
@@ -272,18 +276,13 @@
     tab$status <- c(status, "")
   }
   domains <- x$domains
+  domain_key <- NULL
   if (!is.null(domains)) {
-    id_cols <- setdiff(
-      names(domains),
-      c(".domain", ".n_units", ".df", ".status")
-    )
-    if (length(id_cols) > 0L) {
-      domains$.domain <- NULL
-    }
+    domain_key <- setdiff(names(domains), c(".n_units", ".df", ".status"))[1L]
     domains$.df <- .fmt_df(domains$.df)
     names(domains) <- sub("^\\.n_units$", "units", names(domains))
     names(domains) <- sub("^\\.df$", "design df", names(domains))
-    names(domains) <- sub("^\\.(domain|status)$", "\\1", names(domains))
+    names(domains) <- sub("^\\.status$", "status", names(domains))
     domains[] <- lapply(domains, function(v) {
       if (is.numeric(v)) format(v, trim = TRUE) else as.character(v)
     })
@@ -291,11 +290,11 @@
   c(
     "Design degrees of freedom summary",
     block,
-    .split_table("Strata", tab, "stratum", 30L, "summary()$strata"),
+    .split_table("Strata", tab, keys, 30L, "summary()$strata"),
     .split_table(
       "Domains (not additive to the overall row)",
       domains,
-      intersect(c("domain", id_cols), names(domains))[1L],
+      domain_key,
       30L,
       "summary()$domains"
     )

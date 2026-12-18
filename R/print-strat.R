@@ -94,7 +94,12 @@
 #' The note on a large share of the available PSUs drawn
 #' @keywords internal
 #' @noRd
-.alloc_psu_fraction_entry <- function(detail, fpc = "unit", threshold = 0.1) {
+.alloc_psu_fraction_entry <- function(
+  detail,
+  fpc = "unit",
+  labels = detail$stratum,
+  threshold = 0.1
+) {
   if (
     identical(fpc, "stage") || is.null(detail) || !".frac_1" %in% names(detail)
   ) {
@@ -109,12 +114,12 @@
     paste0(
       format(round(100 * detail$.frac_1[hit]), trim = TRUE),
       "% in ",
-      detail$stratum[hit]
+      labels[hit]
     ),
     if (any(bound)) {
       sprintf(
         "bound active in %s",
-        paste(detail$stratum[bound], collapse = " and ")
+        paste(labels[bound], collapse = " and ")
       )
     },
     "precision uses a with-replacement first stage and may be conservative"
@@ -162,17 +167,26 @@
 #' @keywords internal
 #' @noRd
 .alloc_domain_rows <- function(dom, cols) {
-  key <- setdiff(names(dom), c(".domain", cols, "population"))
-  key <- intersect(key, names(dom))
   key <- setdiff(
-    key,
-    c("n", "expected_respondents", "se", "moe", "rmoe", "cv", "cost")
+    names(dom),
+    c(
+      cols,
+      "population",
+      "n",
+      "expected_respondents",
+      "se",
+      "moe",
+      "rmoe",
+      "cv",
+      "cost"
+    )
   )
-  if (length(key) == 0L) {
-    key <- ".domain"
-  }
   out <- dom[key]
-  names(out)[names(out) == ".domain"] <- "domain"
+  undefined <- vapply(cols, function(nm) all(is.na(dom[[nm]])), NA)
+  cols <- cols[!(cols %in% c("se", "moe", "rmoe", "cv") & undefined)]
+  if (length(cols) == 0L) {
+    return(NULL)
+  }
   for (nm in cols) {
     v <- dom[[nm]]
     out[[if (nm == "population") "N" else nm]] <- switch(
@@ -255,7 +269,9 @@
         if (per_domain) target,
         p$alpha
       )
-      stats::setNames(worst, paste("worst domain", names(worst)))
+      if (length(worst) > 0L) {
+        stats::setNames(worst, paste("worst domain", names(worst)))
+      }
     },
     list(
       bounds = .alloc_bounds_entry(s$bounds),
@@ -263,7 +279,8 @@
       `size steps` = if (length(steps) > 0L) .fmt_input(steps),
       `PSU fractions` = .alloc_psu_fraction_entry(
         x$integer$detail,
-        p$fpc %||% "unit"
+        p$fpc %||% "unit",
+        .stratum_labels(s$allocation)
       ),
       search = .joint_search_entry(x$optimization$search)
     ),
@@ -317,7 +334,7 @@
     precision = if (is.null(s$precision)) {
       "not assessed (no sd, var or p in the frame)"
     },
-    `worst domain cv` = if (!is.null(o$worst_domain_cv)) {
+    `worst domain cv` = if (isTRUE(!is.na(o$worst_domain_cv))) {
       .fmt_sig(o$worst_domain_cv)
     }
   )
@@ -424,11 +441,9 @@
     )
   }
 
-  allocation <- data.frame(
-    stratum = al$stratum,
-    N = vapply(al$population, .fmt_count_n, ""),
-    stringsAsFactors = FALSE
-  )
+  allocation <- .stratum_keys(al)
+  keys <- names(allocation)
+  allocation$N <- vapply(al$population, .fmt_count_n, "")
   if (design) {
     allocation$continuous <- .fmt_sig(al$n_continuous)
     allocation$n <- vapply(al$n_integer, .fmt_count_n, "")
@@ -445,7 +460,7 @@
 
   pr <- x$precision
   precision <- if (!is.null(pr)) {
-    out <- data.frame(stratum = pr$stratum, stringsAsFactors = FALSE)
+    out <- .stratum_keys(pr)
     n_shown <- if (design) al$n_integer else al$n_supplied
     if (any(abs(pr$effective_n - n_shown) > 1e-8 * pmax(1, n_shown))) {
       out$`eff. n` <- .fmt_sig(pr$effective_n)
@@ -464,11 +479,12 @@
   active <- if (!is.null(b)) !is.na(b$binding) & b$binding else logical(0)
   bounds <- if (any(active)) {
     data.frame(
-      stratum = b$stratum[active],
+      .stratum_keys(b)[active, , drop = FALSE],
       lower = .fmt_input(b$lower[active]),
       n = .fmt_input(b$integer[active]),
       upper = .fmt_input(b$upper[active]),
       source = ifelse(is.na(b$source[active]), "", b$source[active]),
+      check.names = FALSE,
       stringsAsFactors = FALSE
     )
   }
@@ -496,7 +512,7 @@
     logical(1L)
   )
   inputs <- if (any(varying)) {
-    out <- data.frame(stratum = al$stratum, stringsAsFactors = FALSE)
+    out <- .stratum_keys(al)
     for (nm in names(input_cols)[varying]) {
       out[[nm]] <- .fmt_input(al[[input_cols[[nm]]]])
     }
@@ -539,12 +555,12 @@
     .basis_heading(x$basis),
     .block_lines(field),
     if (design) c("", "Continuous solution", .block_lines(continuous)),
-    .split_table("Allocation", allocation, "stratum", 20L, where),
+    .split_table("Allocation", allocation, keys, 20L, where),
     .stage_lines(al, 20L, where),
     if (is.null(pr)) {
       c("", "Precision not assessed (no sd, var or p in the frame)")
     } else {
-      .split_table("Precision by stratum", precision, "stratum", 20L, where)
+      .split_table("Precision by stratum", precision, keys, 20L, where)
     },
     .joint_table(
       sprintf(
