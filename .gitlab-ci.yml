@@ -97,6 +97,7 @@ pages:
     - mkdir -p $R_LIBS_USER
     - Rscript -e "install.packages(c('remotes', 'pkgdown', 'bslib', 'fs', 'rmarkdown'), repos='https://cloud.r-project.org')"
     - Rscript -e "remotes::install_deps(dependencies = TRUE)"
+    - Rscript -e "remotes::install_gitlab('stats4d/stats4dtemplate')"
   script:
     - Rscript -e "pkgdown::build_site()"
     - Rscript .gitlab/build-llm-docs.R

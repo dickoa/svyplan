@@ -245,7 +245,7 @@ inflation from a complex design, is the `deff` argument.
 For targets that share one allocation, work through
 [Joint allocation](joint-allocation.html), also available as
 `vignette("joint-allocation")`. For design context and worked surveys, see
-[Survey Sampling Design with R](https://www.ahmadoudicko.com/sampling-design-r-book/).
+[Survey Sampling Design with R](https://www.stats4d.com/sampling-design-r-book/).
 
 Sample-size planning depends on anticipated variances and on the sample design
 [@cochran1977; @valliant2018]. Treat those inputs as documented assumptions and

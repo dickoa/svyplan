@@ -101,19 +101,19 @@ predict(
 | Planning task | Functions | Guide |
 |:---|:---|:---|
 | Start with sample size and precision | `n_prop()`, `n_mean()`, `prec_prop()`, `prec_mean()` | `vignette("svyplan")` |
-| Choose a precision target or ratio estimand | `n_prop()`, `n_mean()`, `n_ratio()` | [Precision targets and sample size](https://www.ahmadoudicko.com/sampling-design-r-book/chapters/08-sample-size.html) |
-| Combine indicators or domain requirements | `n_multi()`, `prec_multi()` | [Several indicators and a floor](https://www.ahmadoudicko.com/sampling-design-r-book/chapters/08-sample-size.html#several-indicators-and-a-floor) |
-| Construct strata and allocate a sample | `strata_bound()`, `n_alloc()`, `prec_alloc()` | [Allocation across domains and strata](https://www.ahmadoudicko.com/sampling-design-r-book/chapters/10-stratum-allocation.html) |
+| Choose a precision target or ratio estimand | `n_prop()`, `n_mean()`, `n_ratio()` | [Precision targets and sample size](https://www.stats4d.com/sampling-design-r-book/chapters/08-sample-size.html) |
+| Combine indicators or domain requirements | `n_multi()`, `prec_multi()` | [Several indicators and a floor](https://www.stats4d.com/sampling-design-r-book/chapters/08-sample-size.html#several-indicators-and-a-floor) |
+| Construct strata and allocate a sample | `strata_bound()`, `n_alloc()`, `prec_alloc()` | [Allocation across domains and strata](https://www.stats4d.com/sampling-design-r-book/chapters/10-stratum-allocation.html) |
 | Meet joint indicator or domain targets, or plan from a PSU register | `n_alloc_joint()`, `prec_alloc_joint()`, `tradeoff_alloc()`, `merge_psus()` | `vignette("joint-allocation")` |
-| Plan a clustered survey | `varcomp()`, `n_cluster()`, `prec_cluster()`, `design_effect()`, `effective_n()`, `design_df()` | [Clusters, take size and cost](https://www.ahmadoudicko.com/sampling-design-r-book/chapters/09-clusters-take.html) |
-| Plan screening or nonresponse follow-up | `n_twophase()`, `prec_twophase()` | [Two-phase designs and subsamples](https://www.ahmadoudicko.com/sampling-design-r-book/chapters/22-two-phase.html) |
-| Plan changes, averages, panels, and rotations | `n_change()`, `n_pooled()`, `n_panel()`, `design_rotation()`, `design_schedule()` | [Rotating panels and master samples](https://www.ahmadoudicko.com/sampling-design-r-book/chapters/20-panels-master-samples.html) |
-| Plan a detectable comparison | `power_prop()`, `power_mean()`, `power_did()` | [Power for evaluation surveys](https://www.ahmadoudicko.com/sampling-design-r-book/chapters/24-evaluation-power.html) |
+| Plan a clustered survey | `varcomp()`, `n_cluster()`, `prec_cluster()`, `design_effect()`, `effective_n()`, `design_df()` | [Clusters, take size and cost](https://www.stats4d.com/sampling-design-r-book/chapters/09-clusters-take.html) |
+| Plan screening or nonresponse follow-up | `n_twophase()`, `prec_twophase()` | [Two-phase designs and subsamples](https://www.stats4d.com/sampling-design-r-book/chapters/22-two-phase.html) |
+| Plan changes, averages, panels, and rotations | `n_change()`, `n_pooled()`, `n_panel()`, `design_rotation()`, `design_schedule()` | [Rotating panels and master samples](https://www.stats4d.com/sampling-design-r-book/chapters/20-panels-master-samples.html) |
+| Plan a detectable comparison | `power_prop()`, `power_mean()`, `power_did()` | [Power for evaluation surveys](https://www.stats4d.com/sampling-design-r-book/chapters/24-evaluation-power.html) |
 
 `vignette("svyplan")` walks through a first plan and
 `vignette("joint-allocation")` works through the three input tables, a
 budget, and a zoned PSU register. The book
-[Survey Sampling Design with R](https://www.ahmadoudicko.com/sampling-design-r-book/) covers each
+[Survey Sampling Design with R](https://www.stats4d.com/sampling-design-r-book/) covers each
 task in a chapter, from planning to sample selection.
 
 Function reference pages document every argument and returned component. The

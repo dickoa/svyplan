@@ -1,5 +1,6 @@
 url: https://dickoa.gitlab.io/svyplan
 template:
+  package: stats4dtemplate
   bootstrap: 5
   math-rendering: katex
 
@@ -9,7 +10,7 @@ navbar:
   components:
     book:
       text: Book
-      href: https://www.ahmadoudicko.com/sampling-design-r-book/
+      href: https://www.stats4d.com/sampling-design-r-book/
 
 articles:
   - title: "Getting started"
