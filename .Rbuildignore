@@ -1,7 +1,5 @@
 ^.*\.Rproj$
 ^\.Rproj\.user$
-^NEWS\.md$
-^NEWS$
 ^cran-comments\.md$
 ^README\.qmd$
 ^README\.html$
@@ -30,3 +28,4 @@
 \.Rhistory$
 ^pkgdown$
 ^Rplots.pdf$
+^tests/testthat/testthat-problems\.rds$
