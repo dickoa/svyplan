@@ -193,7 +193,7 @@ test_that("the search is reported with its bound and never silent", {
 })
 
 test_that("'control' is checked and kept by every rebuild of a register plan", {
-  z <- .psu_fixture(3)
+  z <- .psu_fixture(12)
   z$frame$cost_1 <- 400
   z$frame$cost_2 <- 20
   fit_with <- function(control) {
@@ -240,7 +240,7 @@ test_that("'control' is checked and kept by every rebuild of a register plan", {
 })
 
 test_that("a search stopped at its node limit reports the gap", {
-  z <- .psu_fixture()
+  z <- .psu_fixture(1)
   z$frame$cost_1 <- 100
   z$frame$cost_2 <- 10
   fit <- n_alloc_joint(
@@ -1233,9 +1233,14 @@ test_that("a PPS varcomp() returns the size-weighted between-PSU share", {
   )
 })
 
-test_that("an SRS varcomp() overstates it when PSU sizes are unequal", {
+test_that("an SRS expansion varcomp() overstates it when PSU sizes are unequal", {
   pop <- .psu_population()
-  srs <- varcomp(y ~ psu, strata = ~stratum, data = pop)$strata$icc_1
+  srs <- varcomp(
+    y ~ psu,
+    strata = ~stratum,
+    data = pop,
+    estimator = "expansion"
+  )$strata$icc_1
   pps <- varcomp(
     y ~ psu,
     strata = ~stratum,
@@ -2174,8 +2179,8 @@ test_that("PSU-level response with a register is an error that names it", {
 ## Costs, response and the field design
 
 test_that("the continuous solution prices certainty visits as fixed", {
-  # Stratum A is all certainty, so its interviews cost cost_2 alone, and
-  # B's bring a tenth of a visit each. The optimum of sum(a_h / n_h) under
+  # Stratum A is all certainty, so its interviews cost cost_2 alone and its
+  # variance is (1 - icc_1) S^2. B's bring a tenth of a visit each. The optimum of sum(a_h / n_h) under
   # those costs is derived here independently of the solver.
   frame <- data.frame(
     stratum = c("A", "B"),
@@ -2198,7 +2203,7 @@ test_that("the continuous solution prices certainty visits as fixed", {
   targets <- data.frame(name = "y", cv = 0.1)
   fit <- n_alloc_joint(frame, measures = measures, targets = targets, psu = psu)
 
-  a <- c(0.0625, 0.090625)
+  a <- 0.0625 * c(1 - 0.05, 1 + 0.05 * 9)
   cost <- c(1, 11)
   limit <- (0.5 * 0.1)^2 + sum(a / 10000)
   optimum <- sqrt(a / cost) * sum(sqrt(a * cost)) / limit
@@ -2286,7 +2291,7 @@ test_that("the field design effect is the stratum one at the stratum rate", {
   # from that part.
   census <- .psu_field_deff(sizes, certain, sizes[certain], 6, 5, 0.1, 1)
   rest <- 300^2 * (1 + 0.1 * 4) * (1 / 30 - 1 / 300)
-  expect_equal(census, max(rest / (1000^2 * (1 / 730 - 1 / 1000)), 1))
+  expect_equal(census, rest / (1000^2 * (1 / 730 - 1 / 1000)))
 })
 
 test_that(
@@ -2316,7 +2321,8 @@ test_that(
     size_c <- fit$psu$N[held]
     size_r <- sum(fit$psu$N[!held])
     draws <- fit$detail$.n_psu_draw
-    v <- sum(size_c^2 * (1 / fit$psu$.take_2[held] - 1 / size_c)) +
+    v <- (1 - 0.1) *
+      sum(size_c^2 * (1 / fit$psu$.take_2[held] - 1 / size_c)) +
       size_r^2 * (1 + 0.1 * 9) * (1 / (10 * draws) - 1 / size_r)
     cv <- sqrt(0.3 * 0.7 * v) / (0.3 * sum(size))
     expect_equal(fit$constraints$.cv, cv, tolerance = 1e-10)
@@ -2441,7 +2447,7 @@ test_that("a stratum drawing one PSU from its remainder warns by name", {
     p = c(0.3, 0.32),
     icc_1 = 0.05
   )
-  targets <- data.frame(name = "y", cv = 0.12)
+  targets <- data.frame(name = "y", cv = 0.13)
   plan <- function(...) {
     n_alloc_joint(
       frame,
@@ -2600,4 +2606,124 @@ test_that("a reading of a fit keeps the sources of automatic certainties", {
   read <- prec_alloc_joint(fit, solution = "continuous")
   expect_identical(read$psu$.certainty_source[1], "prespecified")
   expect_identical(read$psu$certainty, flagged$certainty)
+})
+
+## The variance of a certainty PSU
+
+# Rung 2. The population has an exact within-PSU variance of
+# (1 - icc_1) S^2, so a design of certainty PSUs alone has a known cv.
+test_that("a design of certainty PSUs alone has the within-PSU variance", {
+  M <- 100
+  A <- 12
+  for (icc in c(0.02, 0.2, 0.6)) {
+    within <- as.vector(scale(seq_len(M))) * sqrt(1 - icc)
+    between <- as.vector(scale(seq_len(A)))
+    between <- between * sqrt(icc * (A - 1) / A)
+    y <- 10 + rep(between, each = M) + rep(within, A)
+    psu <- rep(seq_len(A), each = M)
+    take <- 8
+    exact <- sum(M^2 * (1 / take - 1 / M) * tapply(y, psu, var))
+    fit <- prec_alloc_joint(
+      data.frame(stratum = "a", N = A * M, take_2 = take),
+      n = A * take,
+      measures = data.frame(
+        stratum = "a",
+        name = "y",
+        mean = 10,
+        sd = 1,
+        icc_1 = icc
+      ),
+      targets = data.frame(name = "y", cv = 0.1),
+      psu = data.frame(stratum = "a", N = rep(M, A), certainty = TRUE)
+    )
+    expect_equal(fit$detail$.cv, sqrt(exact) / sum(y), tolerance = 1e-10)
+  }
+})
+
+test_that("an icc of 1 leaves a census of PSUs a positive variance", {
+  fit <- prec_alloc_joint(
+    data.frame(stratum = "a", N = 1000, take_2 = 5),
+    n = 50,
+    measures = data.frame(
+      stratum = "a",
+      name = "y",
+      mean = 10,
+      sd = 1,
+      icc_1 = 1
+    ),
+    targets = data.frame(name = "y", cv = 0.1),
+    psu = data.frame(stratum = "a", N = rep(100, 10), certainty = TRUE)
+  )
+  expect_true(is.finite(fit$detail$.cv))
+  expect_lt(fit$detail$.cv, 1e-6)
+})
+
+# Rung 2. Every design of a small register is listed: the certainty set in
+# size order, proportional certainty takes and the remainder draw. The
+# search returns the cheapest one that meets the target.
+test_that("the search returns the cheapest design of an enumerated register", {
+  b <- 5
+  visit <- 100
+  interview <- 10
+  cheapest <- function(N, icc, cv) {
+    total <- sum(N)
+    best <- Inf
+    for (j in 0:length(N)) {
+      held <- seq_along(N) <= j
+      rest <- sum(N[!held])
+      rates <- if (j == 0) {
+        0
+      } else {
+        sort(unique(unlist(lapply(N[held], function(z) seq_len(z) / z))))
+      }
+      for (rate in rates) {
+        q <- ceiling(rate * N[held] - 1e-9)
+        for (k in if (j == length(N)) 0 else seq_len(length(N) - j)) {
+          n <- sum(q) + k * b
+          low <- max((q - 1) / N[held], if (k > 1) (n - b) / total, 0)
+          high <- min(q / N[held], if (k > 0) n / total)
+          if (
+            low >= high * (1 - 1e-12) ||
+              k * b > rest ||
+              any(k * N[!held] >= rest * (1 - 1e-9)) ||
+              any(N[!held] * low >= b * (1 - 1e-12))
+          ) {
+            next
+          }
+          v <- (1 - icc) * sum(N[held]^2 * (1 / q - 1 / N[held]))
+          if (k > 0) {
+            v <- v + rest^2 * (1 + icc * (b - 1)) * (1 / (k * b) - 1 / rest)
+          }
+          if (sqrt(25 * v) / (10 * total) <= cv * (1 + 1e-9)) {
+            best <- min(best, visit * (j + k) + interview * n)
+          }
+        }
+      }
+    }
+    best
+  }
+  N <- c(310, 180, 120, 90, 60, 50, 40, 35)
+  for (icc in c(0.05, 0.3)) {
+    for (cv in c(0.05, 0.08)) {
+      fit <- suppressWarnings(n_alloc_joint(
+        data.frame(
+          stratum = "a",
+          N = sum(N),
+          take_2 = b,
+          cost_1 = visit,
+          cost_2 = interview
+        ),
+        measures = data.frame(
+          stratum = "a",
+          name = "y",
+          mean = 10,
+          sd = 5,
+          icc_1 = icc
+        ),
+        targets = data.frame(name = "y", cv = cv),
+        psu = data.frame(stratum = "a", N = N)
+      ))
+      expect_equal(fit$cost, cheapest(N, icc, cv))
+    }
+  }
 })

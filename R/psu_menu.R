@@ -252,12 +252,12 @@
       # times its value at response r, and the bracket reads b * r * e.
       e <- x$scope[h, k]
       s <- N^2 * (1 / (r * n) - 1 / N)
-      v <- states$A / r - states$held
+      v <- (1 - x$icc[h, k]) * (states$A / r - states$held)
       v[drawn] <- v[drawn] +
         rest[drawn]^2 *
           (1 + x$icc[h, k] * (b_drawn * r * e - 1)) *
           (1 / (r * states$a[drawn] * b_drawn) - 1 / rest[drawn])
-      out[, k] <- x$w[h, k] * x$weight[k] * e * ifelse(s <= 0, s, pmax(v, s))
+      out[, k] <- x$w[h, k] * x$weight[k] * e * ifelse(s <= 0, s, v)
     }
     out
   }
@@ -325,6 +325,10 @@
 }
 
 #' The stop rule's bound for a stratum under given weights
+#'
+#' No design has a variance below `1 - icc` times that of a simple random
+#' sample of its size, the value of a proportional allocation to certainty
+#' PSUs.
 #' @keywords internal
 #' @noRd
 .psu_menu_bound <- function(ev, h, weights) {
@@ -333,7 +337,7 @@
     if (is.null(x) || !length(mu)) {
       return(c(0, 0))
     }
-    a <- mu * x$w[h, ] * x$weight
+    a <- mu * x$w[h, ] * x$weight * (1 - x$icc[h, ])
     k <- which(a > 0)
     e <- x$scope[h, k]
     c(sum(a[k] * e * N^2 / x$resp[h, k]), sum(a[k] * e * N))

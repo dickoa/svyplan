@@ -17,7 +17,7 @@
   c(
     paste(toupper(sel), stage),
     if (identical(x$input, "weighted")) "weighted sample" else "frame",
-    if (identical(x$estimator, "ratio")) "ratio estimator"
+    if (!anyNA(x$estimator)) paste(x$estimator, "estimator")
   )
 }
 

@@ -739,11 +739,12 @@ test_that("the register design effect reads the responding take in scope", {
     held <- sizes[certain] * e
     rest <- Ne - sum(held)
     n <- sum(per) + k * take
-    v <- sum(held^2 * (1 / (r * e * per) - 1 / held)) +
+    v <- (1 - icc) *
+      sum(held^2 * (1 / (r * e * per) - 1 / held)) +
       rest^2 *
         (1 + icc * (take * r * e - 1)) *
         (1 / (r * e * k * take) - 1 / rest)
-    max(v / (Ne^2 * (1 / (r * e * n) - 1 / Ne)), 1)
+    v / (Ne^2 * (1 / (r * e * n) - 1 / Ne))
   }
   for (e in c(1, 0.9, 0.6, 0.3)) {
     expect_equal(
@@ -868,7 +869,8 @@ test_that("a register state's score is its variance over the population in scope
       )
     )
     rest <- (N - sum(held)) * e
-    direct <- sum((held * e)^2 * (1 / (r * e * per) - 1 / (held * e))) +
+    direct <- (1 - icc) *
+      sum((held * e)^2 * (1 / (r * e * per) - 1 / (held * e))) +
       rest^2 * (1 + icc * (b * r * e - 1)) * (1 / (r * e * a * b) - 1 / rest)
     expect_equal(svyplan:::.psu_eval_states(ev, 1L, states)$C[1, 1], direct)
   }
@@ -895,7 +897,8 @@ test_that("the register search bound is the scorer's stratum-rate floor", {
       )
     )
     bd <- svyplan:::.psu_menu_bound(ev, 1L, list(mu = 1, price = 0, obj = 0))
-    expect_equal(bd$W / n - bd$W0, 2 * 0.5 * e * N^2 * (1 / (r * n) - 1 / N))
+    floor <- (1 - 0.05) * e * N^2 * (1 / (r * n) - 1 / N)
+    expect_equal(bd$W / n - bd$W0, 2 * 0.5 * floor)
   }
 })
 

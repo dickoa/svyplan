@@ -37,8 +37,8 @@
 #'   \item{`input`}{Source of the components: `"frame"`, `"weighted"` (a
 #'     sample with within-cluster weights), `"deff"` or `"se"` (a published
 #'     design effect or standard error).}
-#'   \item{`estimator`}{Estimator of the components, `"expansion"` or
-#'     `"ratio"`. `NA` for a derived `icc`.}
+#'   \item{`estimator`}{Estimator of the components, `"ratio"` or
+#'     `"expansion"`. `NA` for a derived `icc`.}
 #'   \item{`diagnostics`}{For a weighted sample of two or three stages, a
 #'     data frame with one row per between stage (`stage`, `"psu"` or
 #'     `"ssu"`, after a `stratum` column when `strata` is given). It contains
@@ -112,9 +112,9 @@
 #' allocation, so every PSU of the stratum is used, with `prob` equal to
 #' the share of the units of the stratum in each PSU. The `icc` is then the
 #' size-weighted homogeneity of the remainder model of the allocation. The
-#' SRS value measures the spread of the PSU totals, which includes the
-#' spread of the PSU sizes, so with unequal sizes it is not the homogeneity
-#' of that model.
+#' SRS value gives every PSU the same probability, and with `"expansion"`
+#' it includes the spread of the PSU sizes, so with unequal sizes it is not
+#' the homogeneity of that model.
 #'
 #' From a sample of PSUs, `unit_relvar` is a ratio of two estimates, and
 #' both bias it by terms of the order of the relvariance \eqn{v} of the
@@ -134,15 +134,15 @@
 #' \eqn{v} and \eqn{c} by one minus the sampling fraction, and a census of
 #' PSUs then gives the frame formula.
 #'
-#' These are the components of the expansion estimator, which divides an
+#' These are the components of `estimator = "expansion"`, which divides an
 #' estimated total by a known population size. A mean or a proportion is
 #' usually estimated as a ratio instead, the estimated total over the
 #' estimated number of units, and with PSUs of unequal size drawn by SRS
 #' its variance can be much smaller. The PSU totals of the expansion
 #' estimator vary with the PSU sizes as well as with their content, and the
-#' ratio estimator removes the part due to size. `estimator = "ratio"`
-#' returns its components, the same expressions with each total \eqn{t_i}
-#' replaced by \eqn{t_i - N_i\bar y}{t_i - N_i ybar} for the overall mean
+#' ratio estimator removes the part due to size. `estimator = "ratio"`,
+#' the default, returns its components, the same expressions with each
+#' total \eqn{t_i} replaced by \eqn{t_i - N_i\bar y}{t_i - N_i ybar} for the overall mean
 #' \eqn{\bar y}{ybar}, at every stage. The within-PSU variances and
 #' `unit_relvar` do not change. A stage gives the same components under
 #' both estimators when its units are of equal size, or when they are drawn
@@ -153,8 +153,7 @@
 #' within components assume that units are subsampled. A stage that selects
 #' every unit adds no variance under `fpc = "stage"` in [n_cluster()] and
 #' [prec_cluster()]. `"ratio"` applies to the planning of a mean or a
-#' proportion from PSUs of unequal size drawn with equal probability, and
-#' the default to the planning of a total.
+#' proportion, and `"expansion"` to the planning of a total.
 #'
 #' For three stages, `between_relvar` uses the between-PSU expression of
 #' the first stage, the SRS one without `prob` and the PPS one with it.
@@ -170,10 +169,10 @@
 #' The two `var_ratio` values are estimated from separate stage
 #' decompositions, and `var_ratio_2` depends on the selection of SSUs. By
 #' default, SSUs are selected by simple random sampling within each PSU and
-#' their totals are expanded by the number of SSUs. When SSU sizes vary,
-#' those totals vary with size as well as with content, so `var_ratio_2`
-#' exceeds the `var_ratio_1 * (1 - icc_1)` that the planning functions
-#' derive when it is not given, and more so at a smaller unit relvariance.
+#' their totals are expanded by the number of SSUs. With `"expansion"`,
+#' when SSU sizes vary, those totals vary with size as well as with
+#' content, so `var_ratio_2` exceeds the `var_ratio_1 * (1 - icc_1)` that
+#' the planning functions derive when it is not given, and more so at a smaller unit relvariance.
 #' A second-stage `prob` (one-draw probabilities of the SSUs within their
 #' PSU, usually their size share) describes selection proportional to size
 #' instead. The size effect then cancels, and `var_ratio_2` is close to the
@@ -253,9 +252,9 @@
 #' Neither computation estimates the sampling variance of the estimate of
 #' the sample, whose estimator combines the two components differently.
 #'
-#' From a sample, the moment estimate of each component is unbiased, but
-#' `icc` and the relvariances are ratios of such estimates, with a bias
-#' that decreases quickly with the number of PSUs.
+#' From a sample, the moment estimate of each `"expansion"` component is
+#' unbiased, but the `"ratio"` components, `icc` and the relvariances
+#' depend on ratios of estimates, with a bias that decreases quickly with the number of PSUs.
 #'
 #' ## When a sample does not identify a between component
 #'
@@ -524,9 +523,10 @@
 #' frame3$pp <- rep(1 / 20, 400)
 #' vc3_pps <- varcomp(income ~ district/village, data = frame3, prob = ~pp)
 #'
-#' # Villages of unequal size. Drawn by SRS, their totals vary with size
-#' # and var_ratio_2 is large. Drawn proportional to size (the share of
-#' # each village in its district), it is close to the derived value.
+#' # Planning a total from villages of unequal size. Drawn by SRS, their
+#' # totals vary with size and var_ratio_2 is large. Drawn proportional to
+#' # size (the share of each village in its district), it is close to the
+#' # derived value.
 #' set.seed(42)
 #' sizes <- rpois(100, 8) + 2
 #' frame4 <- data.frame(
@@ -539,9 +539,10 @@
 #' frame4$village_share <- ave(frame4$income, frame4$village, FUN = length) /
 #'   n_district
 #' varcomp(income ~ district/village, data = frame4,
-#'         prob = ~district_share)$var_ratio
+#'         prob = ~district_share, estimator = "expansion")$var_ratio
 #' vc4 <- varcomp(income ~ district/village, data = frame4,
-#'                prob = list(~district_share, ~village_share))
+#'                prob = list(~district_share, ~village_share),
+#'                estimator = "expansion")
 #' vc4$var_ratio
 #' vc4$var_ratio[[1]] * (1 - vc4$icc[[1]])
 #'
@@ -616,10 +617,10 @@ varcomp <- function(x, ...) {
 #'   vectors) give the stage-2 and stage-3 conditional weights, which the element-stage correction requires when many of the
 #'   elements of each SSU are sampled.
 #'   `NULL` (default) computes frame components.
-#' @param estimator Estimator of the components, `"expansion"`
-#'   (default) for an estimated total over a known population size, or
-#'   `"ratio"` for an estimated total over an estimated number of units,
-#'   the usual estimator of a mean or a proportion. The two differ only when
+#' @param estimator Estimator of the components, `"ratio"` (default) for
+#'   an estimated total over an estimated number of units, the usual
+#'   estimator of a mean or a proportion, or `"expansion"` for an estimated
+#'   total over a known population size. The two differ only when
 #'   PSU sizes vary and PSUs are not drawn proportional to size. See
 #'   Details. Not used for a derived `icc`.
 #'
@@ -631,7 +632,7 @@ varcomp.formula <- function(
   prob = NULL,
   strata = NULL,
   weights = NULL,
-  estimator = c("expansion", "ratio")
+  estimator = c("ratio", "expansion")
 ) {
   .check_unused_dots(...)
   estimator <- match.arg(estimator)
@@ -719,7 +720,7 @@ varcomp.default <- function(
   prob = NULL,
   strata = NULL,
   weights = NULL,
-  estimator = c("expansion", "ratio"),
+  estimator = c("ratio", "expansion"),
   deff = NULL,
   se = NULL,
   p = NULL,
@@ -736,6 +737,7 @@ varcomp.default <- function(
     )
   }
   .check_unused_dots(...)
+  estimator_given <- !missing(estimator) && !is.null(estimator)
   estimator <- match.arg(estimator)
   back_out <- !is.null(deff) || !is.null(se)
   if (back_out) {
@@ -747,7 +749,7 @@ varcomp.default <- function(
         prob = prob,
         strata = strata,
         weights = weights,
-        estimator = if (identical(estimator, "ratio")) estimator
+        estimator = if (estimator_given) estimator
       )
     ))
     if (length(data_args) > 0L) {
@@ -829,7 +831,7 @@ varcomp.survey.design <- function(
   prob = NULL,
   strata = NULL,
   weights = NULL,
-  estimator = c("expansion", "ratio")
+  estimator = c("ratio", "expansion")
 ) {
   estimator <- match.arg(estimator)
   dots <- list(...)
@@ -1297,7 +1299,7 @@ varcomp.survey.design <- function(
   prob,
   strata = NULL,
   w = NULL,
-  estimator = "expansion"
+  estimator
 ) {
   if (is.null(data)) {
     stop("'data' is required for the formula interface", call. = FALSE)
@@ -1441,7 +1443,7 @@ varcomp.survey.design <- function(
   prob,
   strata = NULL,
   w = NULL,
-  estimator = "expansion"
+  estimator
 ) {
   if (is.null(stage_id) || !is.list(stage_id)) {
     stop("'stage_id' must be a list of ID vectors", call. = FALSE)
@@ -1469,7 +1471,7 @@ varcomp.survey.design <- function(
   prob,
   w = NULL,
   strata = NULL,
-  estimator = "expansion",
+  estimator,
   w3 = NULL,
   sample = !is.null(w),
   moments = FALSE,
@@ -1696,7 +1698,7 @@ varcomp.survey.design <- function(
   prob,
   w,
   strata,
-  estimator = "expansion",
+  estimator,
   w3 = NULL,
   sample = !is.null(w),
   psu_fraction = 0

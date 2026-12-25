@@ -181,12 +181,17 @@
 
 #' Anticipated design effect of a stratum split into certainty and remainder
 #'
-#' The form is with-replacement because the solver's `B` term applies the FPC.
+#' A certainty PSU has only its within-PSU variance, `(1 - icc) S^2`. The form
+#' is with-replacement because the solver's `B` term applies the FPC.
 #' The closed form never reads the allocation, so it does not move with it.
 #' @keywords internal
 #' @noRd
 .psu_deff <- function(N_h, size_certain, size_rest, icc, take) {
-  max((size_certain + size_rest * (1 + icc * (take - 1))) / N_h, 1)
+  # The solver requires a positive value, and icc = 1 gives 0 without remainder.
+  max(
+    (size_certain * (1 - icc) + size_rest * (1 + icc * (take - 1))) / N_h,
+    .Machine$double.eps
+  )
 }
 
 #' Whole-unit counts of one stratum's integer solution
@@ -234,7 +239,7 @@
   if (scale <= 0) {
     return(1)
   }
-  v_certain <- sum(held^2 * (1 / (resp * per_psu) - 1 / held))
+  v_certain <- (1 - icc) * sum(held^2 * (1 / (resp * per_psu) - 1 / held))
   size_rest <- N_h - sum(held)
   v_rest <- if (n_psu_draw > 0) {
     size_rest^2 *
@@ -243,7 +248,7 @@
   } else {
     0
   }
-  max((v_certain + v_rest) / scale, 1)
+  max((v_certain + v_rest) / scale, .Machine$double.eps)
 }
 
 #' Refuse what the register model does not carry

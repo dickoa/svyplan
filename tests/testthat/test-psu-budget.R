@@ -400,9 +400,9 @@ test_that("a register budget grid reports the field design", {
 })
 
 test_that("a node limit without a plan is unknown, not infeasible", {
-  # At one node the target search ends at 35,100 with a bound of 34,326,
-  # so a budget of 34,800 is neither met nor ruled out.
-  z <- .psu_fixture(3)
+  # At one node the target search ends at 34,660 with a bound of 34,467,
+  # so a budget of 34,560 is neither met nor ruled out.
+  z <- .psu_fixture(12)
   fr <- z$frame
   fr$cost_1 <- 400
   fr$cost_2 <- 20
@@ -420,7 +420,7 @@ test_that("a node limit without a plan is unknown, not infeasible", {
     psu = z$psu
   )
   e <- tryCatch(
-    .psu_plan(ev, fit$continuous$detail$.n / fr$N, 1, budget = 34800),
+    .psu_plan(ev, fit$continuous$detail$.n / fr$N, 1, budget = 34560),
     error = function(e) e
   )
   expect_s3_class(e, "svyplan_error_search_limit")

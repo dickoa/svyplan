@@ -555,7 +555,7 @@
   params = list(),
   selection = NA_character_,
   input = "frame",
-  estimator = "expansion"
+  estimator = "ratio"
 ) {
   stopifnot(
     is.numeric(stages),

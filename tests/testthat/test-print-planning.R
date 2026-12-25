@@ -69,7 +69,10 @@ test_that("variance components print one figure per row", {
     .fmt_sig(vc$within_relvar[[2]])
   )
   expect_identical(pl_row(out, "unit_relvar"), .fmt_sig(vc$unit_relvar))
-  expect_identical(pl_row(out, "design"), "SRS stage 1, SRS stage 2, frame")
+  expect_identical(
+    pl_row(out, "design"),
+    "SRS stage 1, SRS stage 2, frame, ratio estimator"
+  )
   expect_identical(pl_print(summary(vc)), out)
 })
 

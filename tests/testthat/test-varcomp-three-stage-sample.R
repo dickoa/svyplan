@@ -75,8 +75,18 @@ test_that("a PSU observed in full at one element has no within spread", {
   s$w <- s$w2 * s$w3
   d <- rbind(transform(s[1, ], y = 5.5), transform(s[1, ], y = 5.5), s[-1, ])
   for (wf in list(~ w2 + w3, ~w)) {
-    single <- suppressWarnings(varcomp(y ~ psu / ssu, data = s, weights = wf))
-    pair <- suppressWarnings(varcomp(y ~ psu / ssu, data = d, weights = wf))
+    single <- suppressWarnings(varcomp(
+      y ~ psu / ssu,
+      data = s,
+      weights = wf,
+      estimator = "expansion"
+    ))
+    pair <- suppressWarnings(varcomp(
+      y ~ psu / ssu,
+      data = d,
+      weights = wf,
+      estimator = "expansion"
+    ))
     expect_true(all(is.finite(c(
       single$between_relvar,
       single$within_relvar,
@@ -88,7 +98,12 @@ test_that("a PSU observed in full at one element has no within spread", {
     expect_equal(single$icc, pair$icc, tolerance = 1e-12)
   }
   two <- lapply(list(s, d), function(x) {
-    suppressWarnings(varcomp(y ~ psu, data = x, weights = ~w))
+    suppressWarnings(varcomp(
+      y ~ psu,
+      data = x,
+      weights = ~w,
+      estimator = "expansion"
+    ))
   })
   expect_equal(
     two[[1]]$within_relvar,
@@ -284,13 +299,23 @@ test_that("PSUs of one element have no within variance in any position", {
     half <- transform(one[at, ], y = y / 2)
     two <- rbind(half, half, one[!at, ])
     for (wf in list(~ w2 + w3, ~w)) {
-      got <- vc3_numbers(y ~ psu / ssu, data = one, weights = wf)
+      got <- vc3_numbers(
+        y ~ psu / ssu,
+        data = one,
+        weights = wf,
+        estimator = "expansion"
+      )
       expect_true(all(is.finite(got)))
       # var_ratio also contains the unit variance, which counts elements.
       keep <- !startsWith(names(got), "var_ratio")
       expect_equal(
         got[keep],
-        vc3_numbers(y ~ psu / ssu, data = two, weights = wf)[keep],
+        vc3_numbers(
+          y ~ psu / ssu,
+          data = two,
+          weights = wf,
+          estimator = "expansion"
+        )[keep],
         tolerance = 1e-10,
         info = paste("PSU", toString(lone))
       )

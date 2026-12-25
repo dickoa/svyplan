@@ -534,7 +534,7 @@ test_that("survey.design method applies within-cluster weights", {
   M <- 50
   pop <- data.frame(psu = rep(seq_len(M), each = 80))
   pop$y <- rnorm(nrow(pop), rnorm(M, 100, 15)[pop$psu], 20)
-  truth <- varcomp(y ~ psu, data = pop)
+  truth <- varcomp(y ~ psu, data = pop, estimator = "expansion")
 
   s <- do.call(
     rbind,
@@ -546,8 +546,8 @@ test_that("survey.design method applies within-cluster weights", {
     })
   )
   dsgn <- survey::svydesign(ids = ~psu, weights = ~w, data = s)
-  wtd <- varcomp(dsgn, ~y, weights = ~w)
-  unw <- varcomp(s$y, stage_id = list(s$psu))
+  wtd <- varcomp(dsgn, ~y, weights = ~w, estimator = "expansion")
+  unw <- varcomp(s$y, stage_id = list(s$psu), estimator = "expansion")
 
   expect_lt(abs(wtd$icc - truth$icc), 0.1)
   expect_lt(abs(wtd$icc - truth$icc), abs(unw$icc - truth$icc))
@@ -1666,7 +1666,11 @@ test_that("print names the selection of each stage", {
     print(varcomp(y ~ psu / ssu, data = fr, prob = list(NULL, ~ssu_share)))
   )
   expect_match(out[1], "(3 stages)", fixed = TRUE)
-  expect_match(out, "^  design +SRS stage 1, PPS stage 2, frame$", all = FALSE)
+  expect_match(
+    out,
+    "^  design +SRS stage 1, PPS stage 2, frame, ratio estimator$",
+    all = FALSE
+  )
 })
 
 ## A second-stage prob describes SSUs drawn proportional to size
@@ -1701,8 +1705,18 @@ test_that("the PPS second stage follows the one-draw formulas", {
 
 test_that("drawing SSUs by size removes the size effect from var_ratio_2", {
   fr <- .vc_unequal_frame()
-  srs <- varcomp(y ~ psu / ssu, data = fr, prob = ~psu_share)
-  pps <- varcomp(y ~ psu / ssu, data = fr, prob = list(~psu_share, ~ssu_share))
+  srs <- varcomp(
+    y ~ psu / ssu,
+    data = fr,
+    prob = ~psu_share,
+    estimator = "expansion"
+  )
+  pps <- varcomp(
+    y ~ psu / ssu,
+    data = fr,
+    prob = list(~psu_share, ~ssu_share),
+    estimator = "expansion"
+  )
   derived <- pps$var_ratio[[1]] * (1 - pps$icc[[1]])
   expect_equal(pps$var_ratio[["var_ratio_2"]], derived, tolerance = 0.1)
   expect_gt(srs$var_ratio[["var_ratio_2"]], 2 * derived)
@@ -1823,7 +1837,11 @@ test_that(
     fr$y <- c(0, 30, 70)[fr$psu] +
       c(0, 6, 13, 21)[fr$ssu] +
       c(-0.5, 0.2, 0.4)[fr$el] * fr$ssu
-    frame <- varcomp(fr$y, stage_id = list(fr$psu, fr$ssu))
+    frame <- varcomp(
+      fr$y,
+      stage_id = list(fr$psu, fr$ssu),
+      estimator = "expansion"
+    )
     target <- frame$between_relvar * sum(fr$y)^2 / 3^2
     pick <- function(i, n) {
       units <- fr[fr$psu == i, ]
@@ -1859,7 +1877,8 @@ test_that(
             v <- varcomp(
               s$y,
               stage_id = list(s$psu, s$ssu),
-              weights = list(s$w2, s$w3)
+              weights = list(s$w2, s$w3),
+              estimator = "expansion"
             )
             c(
               v$between_relvar,
@@ -2072,7 +2091,12 @@ test_that("PPS sample components have the frame components as expectation", {
   y_frame <- list(c(1, 4, 9), c(2, 2, 5), c(10, 12, 20), c(3, 7, 8))
   p <- c(0.1, 0.2, 0.3, 0.4)
   fr <- data.frame(psu = rep(1:4, each = 3), y = unlist(y_frame))
-  vf <- varcomp(fr$y, stage_id = list(fr$psu), prob = p)
+  vf <- varcomp(
+    fr$y,
+    stage_id = list(fr$psu),
+    prob = p,
+    estimator = "expansion"
+  )
   big_t <- sum(fr$y)
   draw <- function(i, j, a, b, w) {
     ys <- list(y_frame[[i]][a], y_frame[[j]][b])
@@ -2088,7 +2112,8 @@ test_that("PPS sample components have the frame components as expectation", {
       d$y,
       stage_id = list(d$draw),
       prob = d$q,
-      weights = if (w) d$w
+      weights = if (w) d$w,
+      estimator = "expansion"
     ))
     t_hat <- vapply(ys, function(x) 3 * mean(x), 1)
     list(v = v, z = t_hat / pp, ys = ys, pp = pp)
@@ -2139,7 +2164,12 @@ test_that("a three-stage PPS sample keeps the frame components as expectation", 
     y = c(1, 3, 2, 8, 5, 5, 9, 14, 4, 6, 11, 2)
   )
   p <- c(0.2, 0.3, 0.5)
-  vf <- varcomp(frame$y, stage_id = list(frame$psu, frame$ssu), prob = p)
+  vf <- varcomp(
+    frame$y,
+    stage_id = list(frame$psu, frame$ssu),
+    prob = p,
+    estimator = "expansion"
+  )
   big_t <- sum(frame$y)
   e <- c(0, 0, 0)
   for (i in 1:3) {
@@ -2154,7 +2184,8 @@ test_that("a three-stage PPS sample keeps the frame components as expectation", 
         d$y,
         stage_id = list(d$draw, d$ssu),
         prob = d$q,
-        weights = rep(1, nrow(d))
+        weights = rep(1, nrow(d)),
+        estimator = "expansion"
       ))
       z <- c(
         sum(frame$y[frame$psu == i]) / p[i],
@@ -2179,7 +2210,13 @@ test_that("a PPS sample reading follows its formula and keeps SRS and frames", {
     w = 5 / 4
   )
   q <- rep(c(0.05, 0.1, 0.15, 0.2, 0.2, 0.3), each = 4)
-  a <- varcomp(d$y, stage_id = list(d$draw), prob = q, weights = d$w)
+  a <- varcomp(
+    d$y,
+    stage_id = list(d$draw),
+    prob = q,
+    weights = d$w,
+    estimator = "expansion"
+  )
   t_hat <- tapply(d$w * d$y, d$draw, sum)
   q_psu <- tapply(q, d$draw, `[`, 1)
   s2 <- tapply(d$y, d$draw, var)
@@ -2300,13 +2337,21 @@ test_that("a frame's singleton PSU adds no within variance", {
   s2_i <- tapply(fr$y, fr$psu, function(v) if (length(v) < 2) 0 else var(v))
   b <- 36 * var(t_i)
   w <- 6 * sum(n_i^2 * s2_i)
-  expect_equal(varcomp(y ~ psu, data = fr)$icc, b / (b + w), tolerance = 1e-12)
+  expect_equal(
+    varcomp(y ~ psu, data = fr, estimator = "expansion")$icc,
+    b / (b + w),
+    tolerance = 1e-12
+  )
   # Three stages, one PSU holding a single SSU and that SSU a single unit.
   fr3 <- rbind(
     transform(fr[1:30, ], ssu = rep(1:3, 10)),
     data.frame(psu = 6, y = 11, ssu = 1)
   )
-  vc3 <- suppressWarnings(varcomp(y ~ psu / ssu, data = fr3))
+  vc3 <- suppressWarnings(varcomp(
+    y ~ psu / ssu,
+    data = fr3,
+    estimator = "expansion"
+  ))
   e_psu <- 6 * sum(n_i^2 * s2_i)
   expect_equal(unname(vc3$icc[1]), b / (b + e_psu), tolerance = 1e-12)
 })
@@ -2460,13 +2505,19 @@ test_that("the unit relvariance of a sample follows the stated estimator", {
   s$q <- rep(seq(1, 3, length.out = 12), each = 8)
   s$q <- s$q / sum(unique(s$q))
   s$st <- rep(c("a", "b"), each = 48)
-  srs <- varcomp(y ~ psu, data = s, weights = ~w)
+  srs <- varcomp(y ~ psu, data = s, weights = ~w, estimator = "expansion")
   expect_equal(
     srs$unit_relvar,
     relvar_delta(s$y, s$w, s$psu),
     tolerance = 1e-12
   )
-  pps <- varcomp(y ~ psu, data = s, weights = ~w, prob = ~q)
+  pps <- varcomp(
+    y ~ psu,
+    data = s,
+    weights = ~w,
+    prob = ~q,
+    estimator = "expansion"
+  )
   expect_equal(
     pps$unit_relvar,
     relvar_delta(s$y, s$w / s$q, s$psu),
@@ -2474,7 +2525,13 @@ test_that("the unit relvariance of a sample follows the stated estimator", {
   )
   unit <- varcomp(y ~ psu, data = s, weights = rep(1, 96))
   expect_equal(unit$unit_relvar, relvar_delta(s$y, 1, s$psu), tolerance = 1e-12)
-  by_st <- varcomp(y ~ psu, data = s, weights = ~w, strata = ~st)$strata
+  by_st <- varcomp(
+    y ~ psu,
+    data = s,
+    weights = ~w,
+    strata = ~st,
+    estimator = "expansion"
+  )$strata
   for (h in c("a", "b")) {
     r <- s[s$st == h, ]
     i <- by_st$stratum == h
