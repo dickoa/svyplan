@@ -29,17 +29,17 @@ test_that("minimum-cost Bethel summary separates field and continuous designs", 
   expect_identical(s$status, "optimal")
   expect_match(s$question, "cheapest joint allocation")
 
-  expect_equal(s$overall$n, x$integer$n)
-  expect_equal(s$overall$cost, x$integer$cost)
+  expect_equal(s$overall$n, x$n)
+  expect_equal(s$overall$cost, x$cost)
   expect_true(s$overall$all_pass)
-  expect_equal(s$continuous$n, x$n)
+  expect_equal(s$continuous$n, x$continuous$n)
   expect_equal(s$continuous$cost, x$params$achieved$cost)
-  expect_equal(s$allocation$n_integer, x$integer$detail$.n)
-  expect_equal(s$allocation$n_continuous, x$detail$.n)
-  expect_equal(sum(s$allocation$cost), x$integer$cost)
+  expect_equal(s$allocation$n_integer, x$detail$.n)
+  expect_equal(s$allocation$n_continuous, x$continuous$detail$.n)
+  expect_equal(sum(s$allocation$cost), x$cost)
   expect_identical(s$solution, "integer")
-  expect_equal(s$constraints, x$integer$constraints)
-  expect_equal(s$continuous$constraints, x$constraints)
+  expect_equal(s$constraints, x$constraints)
+  expect_equal(s$continuous$constraints, x$continuous$constraints)
   expect_true(any(is.finite(s$continuous$constraints$.sensitivity)))
   expect_true(all(s$optimization$diagnostics$pass))
   expect_identical(s$optimization$active_precision, x$binding)
@@ -60,17 +60,20 @@ test_that("budget-objective summary retains both additive decompositions", {
   s <- summary(x)
 
   expect_identical(s$mode, "budget_objective")
-  expect_equal(s$overall$objective_value, x$integer$objective_value)
-  expect_equal(s$continuous$objective_value, x$objective_value)
-  expect_equal(s$objective, x$integer$objective)
-  expect_equal(s$continuous$objective, x$objective)
-  expect_equal(sum(s$continuous$objective$.contribution), x$objective_value)
+  expect_equal(s$overall$objective_value, x$objective_value)
+  expect_equal(s$continuous$objective_value, x$continuous$objective_value)
+  expect_equal(s$objective, x$objective)
+  expect_equal(s$continuous$objective, x$continuous$objective)
+  expect_equal(
+    sum(s$continuous$objective$.contribution),
+    x$continuous$objective_value
+  )
   expect_equal(sum(s$continuous$objective$.share), 1)
   expect_equal(
     sum(s$objective$.contribution),
-    x$integer$objective_value
+    x$objective_value
   )
-  expect_equal(s$overall$budget_residual, x$integer$budget_residual)
+  expect_equal(s$overall$budget_residual, x$budget_residual)
   expect_true(s$optimization$budget_binding)
   expect_equal(
     s$optimization$budget_sensitivity,
@@ -82,7 +85,7 @@ test_that("budget-objective summary retains both additive decompositions", {
 test_that("Bethel precision summary assesses the supplied allocation exactly", {
   z <- .bethel_fixture()
   fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
-  supplied <- fit$integer$detail$.n
+  supplied <- fit$detail$.n
   supplied[1L] <- 0.5
   x <- prec_alloc_joint(fit, n = supplied)
   s <- summary(x)
@@ -102,7 +105,7 @@ test_that("Bethel precision summary assesses the supplied allocation exactly", {
 
   objective_only <- prec_alloc_joint(
     z$frame,
-    n = fit$integer$detail$.n,
+    n = fit$detail$.n,
     measures = z$measures,
     targets = z$targets,
     objective = "income"
@@ -124,11 +127,11 @@ test_that("multistage Bethel summary exposes PSU decisions and fixed takes", {
   s <- summary(x)
 
   expect_identical(s$stages, 3L)
-  expect_equal(s$allocation$n_1_continuous, x$detail$.n_1)
-  expect_equal(s$allocation$n_1_integer, x$integer$detail$.n_1)
+  expect_equal(s$allocation$n_1_continuous, x$continuous$detail$.n_1)
+  expect_equal(s$allocation$n_1_integer, x$detail$.n_1)
   expect_equal(s$allocation$take_2, z$frame$take_2)
   expect_equal(s$allocation$take_3, z$frame$take_3)
-  expect_equal(sum(s$allocation$cost), x$integer$cost)
+  expect_equal(sum(s$allocation$cost), x$cost)
   expect_equal(s$assumptions$fixed_takes$take_2, z$frame$take_2)
   expect_equal(s$assumptions$fixed_takes$take_3, z$frame$take_3)
 })

@@ -159,7 +159,7 @@ test_that("a free take starts at one expected respondent", {
     f$cost_2 <- 100
     fit <- n_alloc_joint(f, take_measures(), targets = take_target)
     # The cheapest take is the smallest allowed, and 1 / 0.4 rounds up to 3.
-    expect_identical(fit$integer$detail$.take_2, c(3, 3), info = nm)
+    expect_identical(fit$detail$.take_2, c(3, 3), info = nm)
     expect_error(
       n_alloc_joint(f, take_measures(), targets = take_target, take_2_min = 2),
       paste0("'take_2_min' = 2 at ", rate_label[[nm]])
@@ -179,11 +179,19 @@ test_that("a positive icc never lowers the size on an allowed take", {
   seen <- character()
   for (take in c(5, 6)) {
     f <- take_frame(list(resp_rate = 0.2), take = take)
-    near0 <- n_alloc(element_view(f, 1e-6), cv = 0.05)$n
-    pos <- n_alloc(element_view(f, 0.3), cv = 0.05)$n
+    near0 <- n_alloc(element_view(f, 1e-6), cv = 0.05)$continuous$n
+    pos <- n_alloc(element_view(f, 0.3), cv = 0.05)$continuous$n
     expect_true(all(pos >= near0 - 1e-8))
-    j0 <- n_alloc_joint(f, take_measures(1e-6), targets = take_target)$n
-    j1 <- n_alloc_joint(f, take_measures(0.3), targets = take_target)$n
+    j0 <- n_alloc_joint(
+      f,
+      take_measures(1e-6),
+      targets = take_target
+    )$continuous$n
+    j1 <- n_alloc_joint(
+      f,
+      take_measures(0.3),
+      targets = take_target
+    )$continuous$n
     expect_true(all(j1 >= j0 - 1e-8))
     seen <- c(seen, paste("fixed", take))
   }
@@ -200,7 +208,7 @@ test_that("a positive icc never lowers the size on an allowed take", {
     take_measures(0.3),
     targets = take_target
   ))
-  expect_gte(sum(j1$n), sum(j0$n) - 1e-8)
+  expect_gte(sum(j1$continuous$n), sum(j0$continuous$n) - 1e-8)
   seen <- c(seen, "free")
   expect_setequal(seen, c("fixed 5", "fixed 6", "free"))
 })

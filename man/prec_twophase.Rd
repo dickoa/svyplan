@@ -77,7 +77,7 @@ as a fraction of the population mean the design estimates. With
 The print shows both phase sizes as evaluated, and for a fit the
 solution assessed. The integer solution is assessed with \code{nu} set to
 its whole issue over the expected issued units \code{n_phase1 * share}, so
-\verb{$cv} is the fit's \verb{$integer$cv}. A whole \code{n_phase1} given alone keeps
+\verb{$cv} equals the \code{cv} of the fit. A whole \code{n_phase1} given alone keeps
 the continuous rates \code{nu}, so the phase-2 sizes need not be whole.
 }
 \description{

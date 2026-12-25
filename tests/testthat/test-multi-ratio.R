@@ -26,8 +26,8 @@ test_that("a one-row ratio table matches n_ratio()", {
       )
     )
     expect_equal(
-      n_multi(tbl)$n,
-      solo$n,
+      n_multi(tbl)$continuous$n,
+      solo$continuous$n,
       tolerance = 1e-10,
       info = names(target)
     )
@@ -71,7 +71,7 @@ test_that("design columns reach a ratio row", {
     alpha = 0.10
   )
 
-  expect_equal(n_multi(tbl)$n, solo$n, tolerance = 1e-10)
+  expect_equal(n_multi(tbl)$continuous$n, solo$continuous$n, tolerance = 1e-10)
 })
 
 test_that("a per-row df reaches a ratio row", {
@@ -85,8 +85,11 @@ test_that("a per-row df reaches a ratio row", {
     df = 8
   )
 
-  expect_equal(n_multi(tbl)$n, solo$n, tolerance = 1e-10)
-  expect_gt(n_multi(tbl)$n, n_multi(ratio_row(moe = 20))$n)
+  expect_equal(n_multi(tbl)$continuous$n, solo$continuous$n, tolerance = 1e-10)
+  expect_gt(
+    n_multi(tbl)$continuous$n,
+    n_multi(ratio_row(moe = 20))$continuous$n
+  )
 })
 
 test_that("a mixed table sizes proportions, means, and ratios together", {
@@ -103,22 +106,22 @@ test_that("a mixed table sizes proportions, means, and ratios together", {
   )
   res <- n_multi(tbl)
 
-  expect_equal(nrow(res$detail), 3L)
+  expect_equal(nrow(res$continuous$detail), 3L)
   expect_equal(res$binding, "literacy")
   expect_equal(
-    res$detail$.n[3L],
+    res$continuous$detail$.n[3L],
     n_ratio(
       r = 420,
       cv_num = 1.20,
       cv_den = 0.45,
       component_cor = 0.65,
       cv = 0.05
-    )$n,
+    )$continuous$n,
     tolerance = 1e-10
   )
   # Every row reports the CV it achieves at the winning size.
-  expect_equal(res$detail$.cv[1L], 0.05, tolerance = 1e-10)
-  expect_true(all(res$detail$.cv[2:3] < 0.05))
+  expect_equal(res$continuous$detail$.cv[1L], 0.05, tolerance = 1e-10)
+  expect_true(all(res$continuous$detail$.cv[2:3] < 0.05))
 })
 
 test_that("a ratio row can be the binding indicator", {
@@ -134,14 +137,14 @@ test_that("a ratio row can be the binding indicator", {
   res <- n_multi(tbl)
 
   expect_equal(res$binding, "consumption")
-  expect_true(res$detail$.binding[2L])
+  expect_true(res$continuous$detail$.binding[2L])
 })
 
 test_that("rmoe on a ratio row is relative to r", {
   by_rmoe <- n_multi(ratio_row(rmoe = 0.05))
   by_moe <- n_multi(ratio_row(moe = 0.05 * 420))
 
-  expect_equal(by_rmoe$n, by_moe$n, tolerance = 1e-10)
+  expect_equal(by_rmoe$continuous$n, by_moe$continuous$n, tolerance = 1e-10)
 })
 
 test_that("the reported rmoe of a ratio row uses r, not a mean", {
@@ -151,10 +154,10 @@ test_that("the reported rmoe of a ratio row uses r, not a mean", {
 
 test_that("the ratio inputs survive a prec_multi round trip", {
   sized <- n_multi(ratio_row(cv = 0.05))
-  prec <- prec_multi(ratio_row(n = sized$n))
+  prec <- prec_multi(ratio_row(n = sized$continuous$n))
   back <- n_multi(prec)
 
-  expect_equal(back$n, sized$n, tolerance = 1e-10)
+  expect_equal(back$continuous$n, sized$continuous$n, tolerance = 1e-10)
   for (nm in c("r", "cv_num", "cv_den", "component_cor")) {
     expect_equal(back$indicators[[nm]], sized$indicators[[nm]], info = nm)
   }
@@ -171,27 +174,27 @@ test_that("domain ratios are sized from their own moments", {
   )
   res <- n_multi(tbl, domains = "region")
 
-  expect_equal(nrow(res$domains), 2L)
+  expect_equal(nrow(res$continuous$domains), 2L)
   expect_equal(
-    res$domains$.n[1L],
+    res$continuous$domains$.n[1L],
     n_ratio(
       r = 420,
       cv_num = 1.20,
       cv_den = 0.45,
       component_cor = 0.65,
       cv = 0.05
-    )$n,
+    )$continuous$n,
     tolerance = 1e-10
   )
   expect_equal(
-    res$domains$.n[2L],
+    res$continuous$domains$.n[2L],
     n_ratio(
       r = 380,
       cv_num = 0.80,
       cv_den = 0.45,
       component_cor = 0.65,
       cv = 0.05
-    )$n,
+    )$continuous$n,
     tolerance = 1e-10
   )
 })
@@ -208,7 +211,11 @@ test_that("a CV target does not depend on the ratio's magnitude", {
     cv = 0.05
   )
   res <- n_multi(tbl, domains = "region")
-  expect_equal(res$domains$.n[1L], res$domains$.n[2L], tolerance = 1e-10)
+  expect_equal(
+    res$continuous$domains$.n[1L],
+    res$continuous$domains$.n[2L],
+    tolerance = 1e-10
+  )
 })
 
 test_that("a row may declare only one estimand", {
@@ -294,10 +301,14 @@ test_that("the multistage paths take ratio rows", {
     stage_cost = c(500, 50)
   )
   expect_s3_class(sized, "svyplan_cluster")
-  expect_length(sized$n, 2L)
+  expect_length(sized$continuous$n, 2L)
 
   prec <- prec_cluster(
-    ratio_row(n_1 = sized$n[1L], take_2 = sized$n[2L], icc_1 = 0.05),
+    ratio_row(
+      n_1 = sized$continuous$n[1L],
+      take_2 = sized$continuous$n[2L],
+      icc_1 = 0.05
+    ),
     stage_cost = c(500, 50)
   )
   expect_equal(prec$detail$.cv, 0.05, tolerance = 1e-6)

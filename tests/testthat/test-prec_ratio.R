@@ -158,9 +158,24 @@ test_that("the round trip is exact in every target mode", {
     prec <- prec_ratio(size, solution = "continuous")
     back <- n_ratio(prec)
 
-    expect_equal(prec$cv, size$cv, tolerance = 1e-10, info = names(target))
-    expect_equal(prec$moe, size$moe, tolerance = 1e-10, info = names(target))
-    expect_equal(back$n, size$n, tolerance = 1e-10, info = names(target))
+    expect_equal(
+      prec$cv,
+      size$continuous$cv,
+      tolerance = 1e-10,
+      info = names(target)
+    )
+    expect_equal(
+      prec$moe,
+      size$continuous$moe,
+      tolerance = 1e-10,
+      info = names(target)
+    )
+    expect_equal(
+      back$continuous$n,
+      size$continuous$n,
+      tolerance = 1e-10,
+      info = names(target)
+    )
   }
 })
 
@@ -194,7 +209,7 @@ test_that("the round trip preserves every design parameter", {
   )) {
     expect_equal(back$params[[nm]], size$params[[nm]], info = nm)
   }
-  expect_equal(back$n, size$n, tolerance = 1e-10)
+  expect_equal(back$continuous$n, size$continuous$n, tolerance = 1e-10)
 })
 
 test_that("a round trip can switch the target through dots", {
@@ -210,7 +225,7 @@ test_that("a round trip can switch the target through dots", {
 
   expect_equal(switched$params$rmoe, 0.2)
   expect_null(switched$params$cv)
-  expect_equal(switched$rmoe, 0.2, tolerance = 1e-8)
+  expect_equal(switched$continuous$rmoe, 0.2, tolerance = 1e-8)
 })
 
 test_that("a round trip can override a design parameter", {
@@ -224,7 +239,11 @@ test_that("a round trip can override a design parameter", {
   prec <- prec_ratio(size, deff = 2, solution = "continuous")
 
   expect_equal(prec$params$deff, 2)
-  expect_equal(prec$se, 2 * sqrt(RELVAR * 2 / size$n), tolerance = 1e-10)
+  expect_equal(
+    prec$se,
+    2 * sqrt(RELVAR * 2 / size$continuous$n),
+    tolerance = 1e-10
+  )
 })
 
 test_that("the wrong estimand is an error in the round-trip methods", {

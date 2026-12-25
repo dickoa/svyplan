@@ -29,7 +29,7 @@ the two phase sizes in whole units, their precision and
 cost, the per-stratum subsampling fractions, and the recommended design
 of the two. Its \code{nu} is the fraction of the integer solution, the whole
 issue of each stratum over its expected issued phase-1 units, as in
-\code{integer$detail$.nu}. A stratum whose whole pool is taken has a
+\code{detail$.nu}. A stratum whose whole pool is taken has a
 fraction just below \code{resp_rate * eligibility_rate}, because its pool is
 a whole number of units. \code{summary()} gives the alternatives the result is
 compared with, the continuous solution with the integer one, the full

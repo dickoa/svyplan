@@ -237,10 +237,10 @@ design_df.default <- function(
 #' @export
 design_df.svyplan_cluster <- function(x, ...) {
   .check_unused_dots(...)
-  if (is.data.frame(x$integer$domains)) {
+  if (is.data.frame(x$domains)) {
     return(.df_cluster_domains(x))
   }
-  n_psu <- (x$integer$n %||% x$n)[[1L]]
+  n_psu <- x$n[[1L]]
   .df_result(n_psu - 1, n_psu, 1L, "psu")
 }
 
@@ -333,7 +333,7 @@ design_df.svyplan_prec <- function(x, ...) {
 #' @keywords internal
 #' @noRd
 .df_cluster_domains <- function(x) {
-  dom <- x$integer$domains
+  dom <- x$domains
   cols <- x$params$domain_cols
   stage1_col <- names(x$n)[1L]
   units <- as.numeric(dom[[stage1_col]])
@@ -401,7 +401,7 @@ design_df.svyplan_alloc <- function(
     }
     return(.df_zoned(x))
   }
-  detail <- x$integer$detail %||% x$detail
+  detail <- x$detail
   parts <- .df_alloc_parts(detail)
   out <- .df_stratified(parts, x, .df_domain_idx(x))
   if (identical(method, "satterthwaite")) {
@@ -446,7 +446,7 @@ design_df.svyplan_n <- function(
       call. = FALSE
     )
   }
-  units <- .whole_count(x$n)
+  units <- x$n
   .df_result(units - 1, units, 1L, "element")
 }
 
@@ -518,7 +518,7 @@ design_df.svyplan_twophase <- function(x, ...) {
   detail <- x$detail
   parts <- list(
     stratum = as.character(detail$stratum),
-    units = as.numeric(.twophase_shown(x)$n_int),
+    units = as.numeric(detail$.n_issued),
     census = rep(FALSE, nrow(detail)),
     stage = "element"
   )
@@ -564,7 +564,7 @@ design_df.svyplan_twophase <- function(x, ...) {
 #' @noRd
 .df_zoned <- function(x) {
   stratum <- as.character(x$detail$stratum)
-  units <- as.numeric(x$integer$detail$.n_psu_draw)
+  units <- as.numeric(x$detail$.n_psu_draw)
   tab <- x$psu[!is.na(x$psu$.zone), , drop = FALSE]
   if (
     is.null(tab[[".variance_stratum"]]) && isTRUE(x$params$n_psu_per_zone == 1)

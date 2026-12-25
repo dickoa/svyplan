@@ -6,8 +6,8 @@ test_that("two-stage generalized allocation exposes both public units", {
     targets = z$targets,
     min_n_stratum = 20
   )
-  d <- fit$detail
-  di <- fit$integer$detail
+  d <- fit$continuous$detail
+  di <- fit$detail
 
   expect_s3_class(fit, "svyplan_alloc_joint")
   expect_s3_class(fit, "svyplan_alloc")
@@ -20,8 +20,8 @@ test_that("two-stage generalized allocation exposes both public units", {
   expect_type(di$.n, "double")
   expect_type(di$.n_1, "double")
   expect_true(all(di$.n_1 == floor(di$.n_1)))
+  expect_true(all(fit$continuous$constraints$.pass))
   expect_true(all(fit$constraints$.pass))
-  expect_true(all(fit$integer$constraints$.pass))
   expect_equal(
     fit$params$achieved$cost,
     sum(d$.n_1 * (d$cost_1 + d$cost_2 * d$take_2))
@@ -36,8 +36,8 @@ test_that("three-stage generalized allocation preserves fixed-take identities", 
     targets = z$targets,
     min_n_stratum = 20
   )
-  d <- fit$detail
-  di <- fit$integer$detail
+  d <- fit$continuous$detail
+  di <- fit$detail
 
   expect_identical(fit$params$stages, 3L)
   expect_true(all(c("N_2", "take_3", "cost_3") %in% names(d)))
@@ -45,10 +45,10 @@ test_that("three-stage generalized allocation preserves fixed-take identities", 
   expect_equal(di$.n, di$.n_1 * di$take_2 * di$take_3)
   expect_type(di$.n, "double")
   expect_type(di$.n_1, "double")
-  expect_equal(fit$n, sum(d$.n))
-  expect_equal(fit$integer$n, sum(di$.n))
+  expect_equal(fit$continuous$n, sum(d$.n))
+  expect_equal(fit$n, sum(di$.n))
+  expect_true(all(fit$continuous$constraints$.pass))
   expect_true(all(fit$constraints$.pass))
-  expect_true(all(fit$integer$constraints$.pass))
 })
 
 test_that("the take sweep reproduces a refit at every grid point", {
@@ -73,8 +73,8 @@ test_that("the take sweep reproduces a refit at every grid point", {
     rbind,
     lapply(refits, function(refit) {
       data.frame(
-        .n_1 = sum(refit$detail$.n_1),
-        .n = refit$n,
+        .n_1 = sum(refit$continuous$detail$.n_1),
+        .n = refit$continuous$n,
         .cost = refit$params$achieved$cost
       )
     })
@@ -83,9 +83,9 @@ test_that("the take sweep reproduces a refit at every grid point", {
     rbind,
     lapply(refits, function(refit) {
       data.frame(
-        .n_1 = sum(refit$integer$detail$.n_1),
-        .n = as.numeric(refit$integer$n),
-        .cost = refit$integer$cost
+        .n_1 = sum(refit$detail$.n_1),
+        .n = as.numeric(refit$n),
+        .cost = refit$cost
       )
     })
   )
@@ -117,11 +117,11 @@ test_that("the take sweep varies every stratum and keeps the rest of the plan", 
     min_n_stratum = 20
   )
 
-  expect_equal(sweep$.n, refit$n)
-  expect_equal(sweep$.n_1, sum(refit$detail$.n_1))
+  expect_equal(sweep$.n, refit$continuous$n)
+  expect_equal(sweep$.n_1, sum(refit$continuous$detail$.n_1))
   # A scalar take applies to every stratum, so the per-stratum takes the fit
   # was built from (8, 10, 12, 7) are replaced rather than scaled.
-  expect_true(all(refit$detail$.take_2 == 9))
+  expect_true(all(refit$continuous$detail$.take_2 == 9))
 })
 
 test_that("a three-stage fit sweeps either take", {

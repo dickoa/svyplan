@@ -98,16 +98,15 @@ quantile from normal to t. \code{NULL} (default) applies no adjustment.}
 A \code{svyplan_n} object with \code{type = "ratio"} and
 \code{method = "linearization"}:
 \describe{
-\item{\code{n}}{Required sample size, continuous and gross. It includes
+\item{\code{n}}{Required sample size, whole and gross. It includes
 \code{deff} and the \code{1 / (resp_rate * eligibility_rate * eligible_per_unit)}
 inflation, so it counts units to release rather than completed
-interviews. \code{print()} and \code{as.integer()} round it up, and a target
-whose rounded-up size exceeds a finite \code{N} is an error.}
+interviews. It is \verb{$continuous$n} rounded up, and a target whose
+rounded-up size exceeds a finite \code{N} is an error.}
 \item{\code{se}, \code{moe}, \code{cv}, \code{rmoe}}{Precision achieved at that \code{n}, on the
 ratio scale.}
-\item{\code{integer}}{The integer solution, \code{n} in whole units and its
-\code{se}, \code{moe}, \code{cv} and \code{rmoe}. \code{as.integer()} returns its \code{n}, the
-size that \code{print()} shows.}
+\item{\code{continuous}}{The continuous solution, \code{n} before rounding and
+its \code{se}, \code{moe}, \code{cv} and \code{rmoe}.}
 \item{\code{params}}{The inputs, plus \code{unit_relvar}, the coefficient
 \eqn{L_R} defined below.}
 }

@@ -40,20 +40,20 @@ test_that("svyplan_n constructors return canonical fields", {
     "rates",
     "cost",
     "status",
-    "integer"
+    "continuous"
   )
   # a proportion carries the one conditional field the schema adds, its
   # expected count of positive cases; an allocation has its own svyplan_alloc
   # schema with stages and no multi-indicator fields
-  expect_identical(names(single), c(expected, "expected_cases", "integer"))
+  expect_identical(names(single), c(expected, "expected_cases", "continuous"))
   expect_s3_class(alloc, "svyplan_alloc")
   expect_identical(names(alloc), expected_alloc)
-  expect_equal(single$expected_cases, single$n * 0.3)
+  expect_equal(single$continuous$expected_cases, single$continuous$n * 0.3)
   expect_null(alloc$expected_cases)
   expect_null(single$operational)
-  expect_type(alloc$integer, "list")
+  expect_type(alloc$continuous, "list")
+  expect_true(is.numeric(alloc$continuous$se))
   expect_true(is.numeric(alloc$se))
-  expect_true(is.numeric(alloc$integer$se))
 })
 
 test_that("design-df constructor produces a numeric result class", {

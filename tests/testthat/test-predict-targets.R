@@ -62,7 +62,7 @@ test_that("a stage name that predict() reads or writes is an error", {
     cv = 0.05,
     unit_relvar = 1
   )
-  expect_named(fit$n, c("stage_1", "stage_2"))
+  expect_named(fit$continuous$n, c("stage_1", "stage_2"))
 })
 
 test_that("predict() keeps the fitted spelling of stage names", {
@@ -77,7 +77,7 @@ test_that("predict() keeps the fitted spelling of stage names", {
   ## Oracle: the fit at the same target (another route through the solver)
   expect_equal(
     unlist(res[1, c(".my psu", ".hh")]),
-    cl$n,
+    cl$continuous$n,
     tolerance = 1e-10,
     ignore_attr = TRUE
   )
@@ -219,7 +219,12 @@ test_that("change and pooled grids give the size of the direct call", {
     size <- if (".n1" %in% names(res)) res$.n1 else res$.n
     for (i in 1:3) {
       direct <- do.call(cs$fun, c(cs$args, cs$targets[i]))
-      expect_equal(size[i], direct$n[1], tolerance = 1e-10, label = label)
+      expect_equal(
+        size[i],
+        direct$continuous$n[1],
+        tolerance = 1e-10,
+        label = label
+      )
     }
     checked <- c(checked, label)
   }
@@ -342,14 +347,14 @@ test_that("a row whose refit fails leaves the other targets computed", {
     ),
     "predict row 2 failed: 'mu' is required"
   )
-  expect_equal(res$.n[1], fit$n)
+  expect_equal(res$.n[1], fit$continuous$n)
   expect_true(is.na(res$.n[2]))
   both <- predict(
     fit,
     data.frame(moe = c(2, NA), cv = c(NA, 0.05), mu = 50),
     solution = "continuous"
   )
-  expect_equal(both$.n[2], n_mean(var = 100, mu = 50, cv = 0.05)$n)
+  expect_equal(both$.n[2], n_mean(var = 100, mu = 50, cv = 0.05)$continuous$n)
 })
 
 test_that("the fitted target leaves the base as named NULL elements", {
@@ -368,7 +373,7 @@ test_that("a grid without target columns keeps the fitted target", {
     fit <- do.call(n_prop, c(list(p = 0.078), target))
     expect_equal(
       predict(fit, data.frame(deff = 1), solution = "continuous")$.n,
-      fit$n,
+      fit$continuous$n,
       tolerance = 1e-10,
       label = names(target)
     )

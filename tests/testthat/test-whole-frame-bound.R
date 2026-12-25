@@ -176,7 +176,7 @@ test_that("a solved size is an error exactly when its whole size cannot fit", {
       label <- sprintf("%s at %.2f", route, n0)
       if (fits_whole(n0, r$overlap, 1001)) {
         fit <- r$solve(n0)
-        expect_equal(as.double(fit)[1L], n0, tolerance = 1e-6, label = label)
+        expect_equal(fit$continuous$n[1L], n0, tolerance = 1e-6, label = label)
         expect_no_error(r$eval(as.integer(fit)))
         seen <- c(seen, paste(route, "fits"))
       } else {

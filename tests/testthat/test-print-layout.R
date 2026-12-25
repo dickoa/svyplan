@@ -228,7 +228,7 @@ test_that("a fit read back under changed inputs is not labeled its optimum", {
   )
   expect_identical(summary(prec_alloc(f))$basis, "integer solution")
   expect_identical(
-    summary(prec_alloc(f, n = f$integer$detail$.n, deff = 2))$basis,
+    summary(prec_alloc(f, n = f$detail$.n, deff = 2))$basis,
     "supplied allocation"
   )
 })

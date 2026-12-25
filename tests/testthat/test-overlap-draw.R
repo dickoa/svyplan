@@ -191,7 +191,7 @@ test_that("a power solve under independent draws reaches past the fixed cap", {
     power_mean,
     c(args, power = target, overlap_draw = "independent")
   )
-  expect_equal(solved$n, 70, tolerance = 1e-6)
+  expect_equal(solved$continuous$n, 70, tolerance = 1e-6)
   expect_error(do.call(power_mean, c(args, power = target)), "unattainable")
 })
 
@@ -305,13 +305,13 @@ test_that("unequal occasions use each occasion's retained share", {
     overlap_cor = 0.6,
     overlap_draw = "independent"
   )
-  n <- res$n * c(1, 1)
+  n <- res$continuous$n * c(1, 1)
   w <- c(0.4, 0.4 * n[1] / n[2])
   cross <- 0.6 * 100
   hand <- sum(100 * (1 / n - (w^2 + (1 - w)^2) / 400)) -
     2 * cross * (0.4 / n[2] - w[1] * w[2] / 400)
-  expect_equal(res$se^2, hand, tolerance = 1e-12)
-  expect_equal(res$moe, 4, tolerance = 1e-9)
+  expect_equal(res$continuous$se^2, hand, tolerance = 1e-12)
+  expect_equal(res$continuous$moe, 4, tolerance = 1e-9)
 })
 
 ## T5. Pooled estimates beyond two occasions
@@ -363,7 +363,7 @@ test_that("round trips keep the independent draw", {
   back <- prec_change(res, solution = "continuous")
   expect_identical(back$params$overlap_draw, "independent")
   expect_equal(back$moe, 4, tolerance = 1e-9)
-  expect_equal(n_change(back)$n, res$n, tolerance = 1e-9)
+  expect_equal(n_change(back)$continuous$n, res$continuous$n, tolerance = 1e-9)
 
   pool <- n_pooled(
     var = 100,
@@ -377,7 +377,11 @@ test_that("round trips keep the independent draw", {
   pback <- prec_pooled(pool, solution = "continuous")
   expect_identical(pback$params$overlap_draw, "independent")
   expect_equal(pback$moe, 2.5, tolerance = 1e-9)
-  expect_equal(n_pooled(pback)$n, pool$n, tolerance = 1e-9)
+  expect_equal(
+    n_pooled(pback)$continuous$n,
+    pool$continuous$n,
+    tolerance = 1e-9
+  )
 })
 
 test_that("predict reproduces direct calls under the independent draw", {
@@ -399,7 +403,7 @@ test_that("predict reproduces direct calls under the independent draw", {
       overlap_cor = 0.8,
       overlap_draw = "independent"
     )
-    expect_equal(got$.n1[i], direct$n, tolerance = 1e-12)
+    expect_equal(got$.n1[i], direct$continuous$n, tolerance = 1e-12)
   }
 
   pool <- n_pooled(
@@ -422,7 +426,7 @@ test_that("predict reproduces direct calls under the independent draw", {
       overlap = 0.5,
       overlap_cor = 0.8,
       overlap_draw = "independent"
-    )$n,
+    )$continuous$n,
     tolerance = 1e-12
   )
 
@@ -443,7 +447,7 @@ test_that("predict reproduces direct calls under the independent draw", {
       overlap = 0.5,
       overlap_cor = 0.8,
       overlap_draw = "independent"
-    )$n,
+    )$continuous$n,
     tolerance = 1e-12
   )
   pp <- power_prop(
@@ -463,7 +467,7 @@ test_that("predict reproduces direct calls under the independent draw", {
       overlap = 0.5,
       overlap_cor = 0.4,
       overlap_draw = "independent"
-    )$n,
+    )$continuous$n,
     tolerance = 1e-12
   )
   pd <- power_did(
@@ -575,7 +579,7 @@ test_that("a full panel with a small change in scale has the closed-form size", 
       overlap = 1,
       overlap_cor = 1
     )
-    expect_equal(fit$n, 1 / ((0.2 / qnorm(0.975))^2 + 1 / N))
+    expect_equal(fit$continuous$n, 1 / ((0.2 / qnorm(0.975))^2 + 1 / N))
     expect_equal(prec_change(fit, solution = "continuous")$moe / 2e-5, 1)
   }
 })

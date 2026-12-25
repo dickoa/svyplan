@@ -118,14 +118,14 @@
 #'     counts are equal from the first period, but the composition is not.
 #'     `period_visits` has one row per period and `visit`, the interview
 #'     count of a cohort, on which its retention depends. It shows the
-#'     composition behind the precision of each period. Both are continuous,
-#'     as `waves` is.}
+#'     composition behind the precision of each period.}
 #'   \item{`target`}{The embedded object, unchanged.}
-#'   \item{`integer`}{The plan at the whole recruitment, without
-#'     assurance, under the names above (`n_issued` or `n_entrants`,
+#'   \item{`continuous`}{The plan at the recruitment before rounding,
+#'     without assurance, under the names above (`n_issued` or `n_entrants`,
 #'     `n_in_sample`, `n_held`, `n_resp`, `se`, `moe`, `cv`, `rmoe`,
-#'     `waves`, `periods`, `period_visits`). Absent when the whole
-#'     recruitment exceeds a finite population.}
+#'     `waves`, `periods`, `period_visits`). When the whole recruitment
+#'     exceeds a finite population, only this solution exists and the
+#'     fields above are `NA`.}
 #' }
 #'
 #' @details
@@ -192,8 +192,8 @@
 #' strictly more as soon as a wave retains less than all of the one before.
 #' The two are equal when every `retention` is 1, for any `resp_rate`,
 #' since it cancels from both sides. Otherwise the early precision is
-#' temporarily better. In the example below, the first period has 1,170
-#' respondents against 999 at equilibrium, `moe` 0.0287 against 0.0310,
+#' temporarily better. In the example below, the first period has 1,172
+#' respondents against 1,001 at equilibrium, `moe` 0.0286 against 0.0310,
 #' and the count decreases as the interview mix matures. A gradual start
 #' approaches the same figure from below. With either start, the early
 #' periods have a different response composition from the rest of the
@@ -418,8 +418,8 @@ n_panel <- function(
 
 #' The integer solution of a panel plan
 #'
-#' The plan at the whole recruitment, without assurance. Absent when the
-#' whole recruitment exceeds a finite population.
+#' The plan at the whole recruitment, without assurance. Its results are
+#' missing when the whole recruitment exceeds a finite population.
 #' @keywords internal
 #' @noRd
 .panel_store_integer <- function(x) {
@@ -429,9 +429,6 @@ n_panel <- function(
     x
   } else {
     tryCatch(.panel_at(x, whole, assurance = NULL), error = function(e) NULL)
-  }
-  if (is.null(at)) {
-    return(x)
   }
   fields <- c(
     "n_issued",
@@ -447,8 +444,31 @@ n_panel <- function(
     "periods",
     "period_visits"
   )
-  x$integer <- unclass(at)[intersect(fields, names(at))]
-  x
+  integer <- unclass(at %||% x)[intersect(fields, names(x))]
+  if (is.null(at)) {
+    integer <- lapply(integer, .panel_without_results)
+  }
+  .store_solutions(x, integer)
+}
+
+#' A panel field with its computed values missing, its design kept
+#' @keywords internal
+#' @noRd
+.panel_without_results <- function(v) {
+  if (!is.data.frame(v)) {
+    return(NA_real_)
+  }
+  computed <- c(
+    "n_entrants",
+    "n_in_sample",
+    "n_resp",
+    "se",
+    "moe",
+    "cv",
+    "expected_cases"
+  )
+  v[intersect(computed, names(v))] <- NA_real_
+  v
 }
 
 #' The responding requirement and the estimand a panel target carries
@@ -489,7 +509,11 @@ n_panel <- function(
       call. = FALSE
     )
   }
-  n <- if (inherits(target, "svyplan_n")) target$n else target$params$n
+  n <- if (inherits(target, "svyplan_n")) {
+    .continuous(target)$n
+  } else {
+    target$params$n
+  }
   if (!is.numeric(n) || length(n) != 1L || !is.finite(n) || n <= 0) {
     stop("'target' must have a single positive sample size", call. = FALSE)
   }

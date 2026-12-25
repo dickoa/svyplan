@@ -181,7 +181,7 @@ test_that("n_prop uses plan defaults", {
   plan <- svyplan(deff = 1.5, resp_rate = 0.9, N = 10000)
   res <- n_prop(p = 0.3, moe = 0.05, plan = plan)
   ref <- n_prop(p = 0.3, moe = 0.05, deff = 1.5, resp_rate = 0.9, N = 10000)
-  expect_equal(res$n, ref$n)
+  expect_equal(res$continuous$n, ref$continuous$n)
   expect_equal(res$params$deff, 1.5)
   expect_equal(res$params$resp_rate, 0.9)
   expect_equal(res$params$N, 10000)
@@ -191,7 +191,7 @@ test_that("n_prop explicit override takes precedence over plan", {
   plan <- svyplan(deff = 1.5, resp_rate = 0.9)
   res <- n_prop(p = 0.3, moe = 0.05, plan = plan, deff = 2.0)
   ref <- n_prop(p = 0.3, moe = 0.05, deff = 2.0, resp_rate = 0.9)
-  expect_equal(res$n, ref$n)
+  expect_equal(res$continuous$n, ref$continuous$n)
   expect_equal(res$params$deff, 2.0)
 })
 
@@ -211,21 +211,21 @@ test_that("n_prop ignores irrelevant plan defaults", {
   )
   res <- n_prop(p = 0.3, moe = 0.05, plan = plan)
   ref <- n_prop(p = 0.3, moe = 0.05, deff = 1.5)
-  expect_equal(res$n, ref$n)
+  expect_equal(res$continuous$n, ref$continuous$n)
 })
 
 test_that("n_mean uses plan defaults", {
   plan <- svyplan(deff = 1.8, N = 50000)
   res <- n_mean(var = 100, moe = 2, plan = plan)
   ref <- n_mean(var = 100, moe = 2, deff = 1.8, N = 50000)
-  expect_equal(res$n, ref$n)
+  expect_equal(res$continuous$n, ref$continuous$n)
 })
 
 test_that("n_mean explicit override takes precedence over plan", {
   plan <- svyplan(deff = 1.8)
   res <- n_mean(var = 100, moe = 2, plan = plan, deff = 1.0)
   ref <- n_mean(var = 100, moe = 2, deff = 1.0)
-  expect_equal(res$n, ref$n)
+  expect_equal(res$continuous$n, ref$continuous$n)
 })
 
 test_that("prec_prop uses plan defaults", {
@@ -248,21 +248,21 @@ test_that("power_prop uses plan defaults", {
   plan <- svyplan(deff = 1.5, resp_rate = 0.9)
   res <- power_prop(p1 = 0.30, p2 = 0.35, plan = plan)
   ref <- power_prop(p1 = 0.30, p2 = 0.35, deff = 1.5, resp_rate = 0.9)
-  expect_equal(res$n, ref$n)
+  expect_equal(res$continuous$n, ref$continuous$n)
 })
 
 test_that("power_prop explicit alpha takes precedence over plan", {
   plan <- svyplan(alpha = 0.10)
   res <- power_prop(p1 = 0.30, p2 = 0.35, plan = plan, alpha = 0.05)
   ref <- power_prop(p1 = 0.30, p2 = 0.35, alpha = 0.05)
-  expect_equal(res$n, ref$n)
+  expect_equal(res$continuous$n, ref$continuous$n)
 })
 
 test_that("power_mean uses plan defaults", {
   plan <- svyplan(deff = 1.5, alpha = 0.10)
   res <- power_mean(effect = 5, var = 100, plan = plan)
   ref <- power_mean(effect = 5, var = 100, deff = 1.5, alpha = 0.10)
-  expect_equal(res$n, ref$n)
+  expect_equal(res$continuous$n, ref$continuous$n)
 })
 
 test_that("power_did uses plan defaults", {
@@ -284,7 +284,7 @@ test_that("power_did uses plan defaults", {
     deff = 1.5,
     resp_rate = 0.9
   )
-  expect_equal(res$n, ref$n)
+  expect_equal(res$continuous$n, ref$continuous$n)
 })
 
 test_that("n_cluster uses plan for stage_cost/icc", {
@@ -302,8 +302,8 @@ test_that("n_cluster uses plan for stage_cost/icc", {
     resp_rate = c(0.85, 1),
     unit_relvar = 1
   )
-  expect_equal(res$n, ref$n)
-  expect_equal(res$cv, ref$cv)
+  expect_equal(res$continuous$n, ref$continuous$n)
+  expect_equal(res$continuous$cv, ref$continuous$cv)
 })
 
 test_that("n_cluster with budget from plan", {
@@ -315,7 +315,7 @@ test_that("n_cluster with budget from plan", {
     budget = 100000,
     unit_relvar = 1
   )
-  expect_equal(res$n, ref$n)
+  expect_equal(res$continuous$n, ref$continuous$n)
 })
 
 test_that("n_cluster explicit stage_cost overrides plan", {
@@ -327,7 +327,7 @@ test_that("n_cluster explicit stage_cost overrides plan", {
     cv = 0.05,
     unit_relvar = 1
   )
-  expect_equal(res$n, ref$n)
+  expect_equal(res$continuous$n, ref$continuous$n)
 })
 
 test_that("n_cluster requires stage_cost and icc", {
@@ -369,14 +369,14 @@ test_that("n_cluster( ) uses plan for stage_cost", {
   plan <- svyplan(stage_cost = c(500, 50))
   res <- suppressMessages(n_cluster(targets, plan = plan))
   ref <- suppressMessages(n_cluster(targets, stage_cost = c(500, 50)))
-  expect_equal(res$n, ref$n)
+  expect_equal(res$continuous$n, ref$continuous$n)
 })
 
 test_that("n_multi uses plan prop_method in simple mode", {
   plan <- svyplan(prop_method = "wilson")
   res <- n_multi(data.frame(p = 0.05, moe = 0.02), plan = plan)
   ref <- n_multi(data.frame(p = 0.05, moe = 0.02), prop_method = "wilson")
-  expect_equal(res$n, ref$n)
+  expect_equal(res$continuous$n, ref$continuous$n)
 })
 
 test_that("prec_multi uses plan prop_method in simple mode", {
@@ -395,7 +395,7 @@ test_that("n_alloc uses plan defaults", {
   plan <- svyplan(deff = 1.5, resp_rate = 0.9)
   res <- n_alloc(frame, n = 600, plan = plan)
   ref <- n_alloc(frame, n = 600, deff = 1.5, resp_rate = 0.9)
-  expect_equal(res$n, ref$n)
+  expect_equal(res$continuous$n, ref$continuous$n)
 })
 
 test_that("prec_alloc uses plan defaults", {
@@ -414,14 +414,14 @@ test_that("prec_alloc uses plan defaults", {
 test_that("plan = NULL gives identical results to no plan", {
   res1 <- n_prop(p = 0.3, moe = 0.05, plan = NULL)
   res2 <- n_prop(p = 0.3, moe = 0.05)
-  expect_equal(res1$n, res2$n)
+  expect_equal(res1$continuous$n, res2$continuous$n)
 })
 
 test_that("empty plan is no-op", {
   plan <- svyplan()
   res <- n_prop(p = 0.3, moe = 0.05, plan = plan)
   ref <- n_prop(p = 0.3, moe = 0.05)
-  expect_equal(res$n, ref$n)
+  expect_equal(res$continuous$n, ref$continuous$n)
 })
 
 test_that("invalid plan argument errors", {
@@ -435,7 +435,7 @@ test_that("plan with explicit default value (deff=1) -- explicit takes precedenc
   plan <- svyplan(deff = 1.8)
   res <- n_prop(p = 0.3, moe = 0.05, plan = plan, deff = 1)
   ref <- n_prop(p = 0.3, moe = 0.05, deff = 1)
-  expect_equal(res$n, ref$n)
+  expect_equal(res$continuous$n, ref$continuous$n)
   expect_equal(res$params$deff, 1)
 })
 
@@ -443,14 +443,14 @@ test_that("pipe: plan |> n_prop", {
   plan <- svyplan(deff = 1.5, resp_rate = 0.9)
   res <- plan |> n_prop(0.3, moe = 0.05)
   ref <- n_prop(p = 0.3, moe = 0.05, deff = 1.5, resp_rate = 0.9)
-  expect_equal(res$n, ref$n)
+  expect_equal(res$continuous$n, ref$continuous$n)
 })
 
 test_that("pipe: plan |> n_mean", {
   plan <- svyplan(deff = 1.8, N = 50000)
   res <- plan |> n_mean(100, moe = 2)
   ref <- n_mean(var = 100, moe = 2, deff = 1.8, N = 50000)
-  expect_equal(res$n, ref$n)
+  expect_equal(res$continuous$n, ref$continuous$n)
 })
 
 test_that("pipe: plan |> prec_prop", {
@@ -471,14 +471,14 @@ test_that("pipe: plan |> power_prop", {
   plan <- svyplan(deff = 1.5, resp_rate = 0.9)
   res <- plan |> power_prop(0.30, p2 = 0.35)
   ref <- power_prop(p1 = 0.30, p2 = 0.35, deff = 1.5, resp_rate = 0.9)
-  expect_equal(res$n, ref$n)
+  expect_equal(res$continuous$n, ref$continuous$n)
 })
 
 test_that("pipe: plan |> power_mean", {
   plan <- svyplan(deff = 1.5)
   res <- plan |> power_mean(100, effect = 5)
   ref <- power_mean(effect = 5, var = 100, deff = 1.5)
-  expect_equal(res$n, ref$n)
+  expect_equal(res$continuous$n, ref$continuous$n)
 })
 
 test_that("pipe: plan |> power_did", {
@@ -499,7 +499,7 @@ test_that("pipe: plan |> power_did", {
     effect = 3,
     deff = 1.5
   )
-  expect_equal(res$n, ref$n)
+  expect_equal(res$continuous$n, ref$continuous$n)
 })
 
 test_that("pipe: plan |> n_cluster (stage_cost/icc from plan)", {
@@ -517,7 +517,7 @@ test_that("pipe: plan |> n_cluster (stage_cost/icc from plan)", {
     resp_rate = c(0.85, 1),
     unit_relvar = 1
   )
-  expect_equal(res$n, ref$n)
+  expect_equal(res$continuous$n, ref$continuous$n)
 })
 
 test_that("pipe: plan |> prec_cluster", {
@@ -537,7 +537,7 @@ test_that("pipe: plan |> n_cluster( )", {
   plan <- svyplan(stage_cost = c(500, 50))
   res <- suppressMessages(plan |> n_cluster(targets))
   ref <- suppressMessages(n_cluster(targets, stage_cost = c(500, 50)))
-  expect_equal(res$n, ref$n)
+  expect_equal(res$continuous$n, ref$continuous$n)
 })
 
 test_that("pipe: plan |> n_alloc", {
@@ -549,7 +549,7 @@ test_that("pipe: plan |> n_alloc", {
   plan <- svyplan(deff = 1.5, resp_rate = 0.9)
   res <- plan |> n_alloc(frame, n = 600)
   ref <- n_alloc(frame, n = 600, deff = 1.5, resp_rate = 0.9)
-  expect_equal(res$n, ref$n)
+  expect_equal(res$continuous$n, ref$continuous$n)
 })
 
 test_that("pipe: plan |> prec_alloc", {
@@ -568,7 +568,7 @@ test_that("pipe result equals plan= result for n_prop", {
   plan <- svyplan(deff = 1.5, resp_rate = 0.9, N = 10000)
   res_pipe <- plan |> n_prop(0.3, moe = 0.05)
   res_plan <- n_prop(p = 0.3, moe = 0.05, plan = plan)
-  expect_equal(res_pipe$n, res_plan$n)
+  expect_equal(res_pipe$continuous$n, res_plan$continuous$n)
 })
 
 test_that("pipe result equals plan= result for n_cluster", {
@@ -580,7 +580,7 @@ test_that("pipe result equals plan= result for n_cluster", {
   )
   res_pipe <- plan |> n_cluster(cv = 0.05)
   res_plan <- n_cluster(cv = 0.05, plan = plan)
-  expect_equal(res_pipe$n, res_plan$n)
+  expect_equal(res_pipe$continuous$n, res_plan$continuous$n)
 })
 
 test_that("named pipe: plan |> n_prop(p = ...) matches all styles", {
@@ -588,8 +588,8 @@ test_that("named pipe: plan |> n_prop(p = ...) matches all styles", {
   res_named_plan <- n_prop(p = 0.3, moe = 0.05, plan = plan)
   res_pos_pipe <- plan |> n_prop(0.3, moe = 0.05)
   res_named_pipe <- plan |> n_prop(p = 0.3, moe = 0.05)
-  expect_equal(res_named_pipe$n, res_named_plan$n)
-  expect_equal(res_named_pipe$n, res_pos_pipe$n)
+  expect_equal(res_named_pipe$continuous$n, res_named_plan$continuous$n)
+  expect_equal(res_named_pipe$continuous$n, res_pos_pipe$continuous$n)
 })
 
 test_that("named pipe: plan |> n_mean(var = ...) matches all styles", {
@@ -597,8 +597,8 @@ test_that("named pipe: plan |> n_mean(var = ...) matches all styles", {
   res_named_plan <- n_mean(var = 100, moe = 2, plan = plan)
   res_pos_pipe <- plan |> n_mean(100, moe = 2)
   res_named_pipe <- plan |> n_mean(var = 100, moe = 2)
-  expect_equal(res_named_pipe$n, res_named_plan$n)
-  expect_equal(res_named_pipe$n, res_pos_pipe$n)
+  expect_equal(res_named_pipe$continuous$n, res_named_plan$continuous$n)
+  expect_equal(res_named_pipe$continuous$n, res_pos_pipe$continuous$n)
 })
 
 test_that("named pipe: plan |> prec_prop(p = ...) matches all styles", {
@@ -624,8 +624,8 @@ test_that("named pipe: plan |> power_prop(p1 = ...) matches all styles", {
   res_named_plan <- power_prop(p1 = 0.30, p2 = 0.35, plan = plan)
   res_pos_pipe <- plan |> power_prop(0.30, p2 = 0.35)
   res_named_pipe <- plan |> power_prop(p1 = 0.30, p2 = 0.35)
-  expect_equal(res_named_pipe$n, res_named_plan$n)
-  expect_equal(res_named_pipe$n, res_pos_pipe$n)
+  expect_equal(res_named_pipe$continuous$n, res_named_plan$continuous$n)
+  expect_equal(res_named_pipe$continuous$n, res_pos_pipe$continuous$n)
 })
 
 test_that("named pipe: plan |> power_mean(var = ...) matches all styles", {
@@ -633,8 +633,8 @@ test_that("named pipe: plan |> power_mean(var = ...) matches all styles", {
   res_named_plan <- power_mean(effect = 5, var = 100, plan = plan)
   res_pos_pipe <- plan |> power_mean(100, effect = 5)
   res_named_pipe <- plan |> power_mean(effect = 5, var = 100)
-  expect_equal(res_named_pipe$n, res_named_plan$n)
-  expect_equal(res_named_pipe$n, res_pos_pipe$n)
+  expect_equal(res_named_pipe$continuous$n, res_named_plan$continuous$n)
+  expect_equal(res_named_pipe$continuous$n, res_pos_pipe$continuous$n)
 })
 
 test_that("named pipe: plan |> power_did(treat = ...) matches all styles", {
@@ -653,8 +653,8 @@ test_that("named pipe: plan |> power_did(treat = ...) matches all styles", {
       var = 100,
       effect = 3
     )
-  expect_equal(res_named_pipe$n, res_named_plan$n)
-  expect_equal(res_named_pipe$n, res_pos_pipe$n)
+  expect_equal(res_named_pipe$continuous$n, res_named_plan$continuous$n)
+  expect_equal(res_named_pipe$continuous$n, res_pos_pipe$continuous$n)
 })
 
 test_that("named pipe: plan |> n_cluster(cv = ...) matches all styles", {
@@ -666,7 +666,7 @@ test_that("named pipe: plan |> n_cluster(cv = ...) matches all styles", {
   )
   res_named_plan <- n_cluster(cv = 0.05, plan = plan)
   res_pos_pipe <- plan |> n_cluster(cv = 0.05)
-  expect_equal(res_pos_pipe$n, res_named_plan$n)
+  expect_equal(res_pos_pipe$continuous$n, res_named_plan$continuous$n)
 })
 
 test_that("named pipe: plan |> prec_cluster(n = ...) matches all styles", {
@@ -688,7 +688,7 @@ test_that("named pipe: plan |> n_cluster() matches all styles", {
   plan <- svyplan(stage_cost = c(500, 50))
   res_named_plan <- suppressMessages(n_cluster(targets, plan = plan))
   res_named_pipe <- suppressMessages(plan |> n_cluster(targets))
-  expect_equal(res_named_pipe$n, res_named_plan$n)
+  expect_equal(res_named_pipe$continuous$n, res_named_plan$continuous$n)
   expect_error(
     suppressMessages(plan |> n_cluster(indicators = targets)),
     "pass the indicator table as the first argument"
@@ -705,8 +705,8 @@ test_that("named pipe: plan |> n_alloc(frame = ...) matches all styles", {
   res_named_plan <- n_alloc(frame, n = 600, plan = plan)
   res_pos_pipe <- plan |> n_alloc(frame, n = 600)
   res_named_pipe <- plan |> n_alloc(frame = frame, n = 600)
-  expect_equal(res_named_pipe$n, res_named_plan$n)
-  expect_equal(res_named_pipe$n, res_pos_pipe$n)
+  expect_equal(res_named_pipe$continuous$n, res_named_plan$continuous$n)
+  expect_equal(res_named_pipe$continuous$n, res_pos_pipe$continuous$n)
 })
 
 test_that("named pipe: plan |> prec_alloc(frame = ...) matches all styles", {
@@ -781,27 +781,27 @@ test_that("first-arg plan + named plan= errors", {
 test_that("plan prop_method applies to method in the prop family", {
   pl <- svyplan(prop_method = "wilson")
   expect_equal(
-    n_prop(p = 0.3, moe = 0.05, plan = pl)$n,
-    n_prop(p = 0.3, moe = 0.05, method = "wilson")$n
+    n_prop(p = 0.3, moe = 0.05, plan = pl)$continuous$n,
+    n_prop(p = 0.3, moe = 0.05, method = "wilson")$continuous$n
   )
   expect_equal(
     prec_prop(p = 0.3, n = 400, plan = pl)$moe,
     prec_prop(p = 0.3, n = 400, method = "wilson")$moe
   )
   expect_equal(
-    n_prop(p = 0.3, moe = 0.05, plan = pl, method = "logodds")$n,
-    n_prop(p = 0.3, moe = 0.05, method = "logodds")$n
+    n_prop(p = 0.3, moe = 0.05, plan = pl, method = "logodds")$continuous$n,
+    n_prop(p = 0.3, moe = 0.05, method = "logodds")$continuous$n
   )
 })
 
 test_that("plan prop_method outside a function's choices is ignored", {
   pl <- svyplan(prop_method = "wilson")
   res <- power_prop(p1 = 0.15, p2 = 0.18, plan = pl)
-  expect_equal(res$n, power_prop(p1 = 0.15, p2 = 0.18)$n)
+  expect_equal(res$continuous$n, power_prop(p1 = 0.15, p2 = 0.18)$continuous$n)
   pl2 <- svyplan(prop_method = "logodds")
   expect_equal(
-    power_prop(p1 = 0.15, p2 = 0.18, plan = pl2)$n,
-    power_prop(p1 = 0.15, p2 = 0.18, method = "logodds")$n
+    power_prop(p1 = 0.15, p2 = 0.18, plan = pl2)$continuous$n,
+    power_prop(p1 = 0.15, p2 = 0.18, method = "logodds")$continuous$n
   )
 })
 
@@ -820,7 +820,7 @@ test_that("svyplan stores min_n_domain separately from min_n_stratum", {
   # min_n_domain reaches n_multi(); min_n_stratum is not one of its arguments
   from_plan <- n_multi(targets, domains = "region", plan = plan)
   direct <- n_multi(targets, domains = "region", min_n_domain = 300)
-  expect_equal(from_plan$n, direct$n)
+  expect_equal(from_plan$continuous$n, direct$continuous$n)
   expect_equal(from_plan$params$min_n_domain, 300)
 })
 
@@ -836,16 +836,20 @@ test_that("a plan default reaches n_multi without disturbing prop_method", {
   # min_n_domain is applicable to n_multi() but prop_method is not set,
   # so the merge must leave prop_method at its own default.
   expect_equal(
-    n_multi(targets, domains = "region", plan = svyplan(min_n_domain = 300))$n,
-    n_multi(targets, domains = "region", min_n_domain = 300)$n
+    n_multi(
+      targets,
+      domains = "region",
+      plan = svyplan(min_n_domain = 300)
+    )$continuous$n,
+    n_multi(targets, domains = "region", min_n_domain = 300)$continuous$n
   )
   expect_equal(
     n_multi(
       targets,
       domains = "region",
       plan = svyplan(prop_method = "wilson")
-    )$n,
-    n_multi(targets, domains = "region", prop_method = "wilson")$n
+    )$continuous$n,
+    n_multi(targets, domains = "region", prop_method = "wilson")$continuous$n
   )
   n_targets <- transform(targets, n = 500, moe = NULL)
   expect_equal(
@@ -1005,8 +1009,8 @@ test_that("empty and non-numeric values and unnamed updates are an error in a pr
   out <- capture.output(print(svyplan(icc = v)))
   expect_identical(out[2], "  icc  0.9375 (from varcomp(), 2 stages)")
   expect_equal(
-    n_prop(p = 0.3, moe = 0.05, plan = svyplan(N = NULL))$n,
-    n_prop(p = 0.3, moe = 0.05)$n
+    n_prop(p = 0.3, moe = 0.05, plan = svyplan(N = NULL))$continuous$n,
+    n_prop(p = 0.3, moe = 0.05)$continuous$n
   )
 })
 

@@ -146,7 +146,7 @@
 #' @return A `svyplan_alloc` object with `type = "alloc"` and `stages`, 1
 #'   for an element frame and \eqn{S \ge 2} for a cluster frame. The total
 #'   `n`, `cost`, `status` and the precision `se`, `moe`, `cv` and `rmoe`
-#'   are those of the continuous solution. `binding` is `"lower_bound"` when a stratum is
+#'   are those of the integer solution. `binding` is `"lower_bound"` when a stratum is
 #'   at its lower bound, `"upper_bound"` when a stratum is at its upper
 #'   bound and none at its lower bound, and `"none"` otherwise.
 #'
@@ -159,10 +159,10 @@
 #'   separate column), the PSU count `.n_1`, and, with stage populations, `N_1`, ...,
 #'   `N_{S-1}` and the first-stage sampling fraction `.frac_1 = .n_1 / N_1`.
 #'
-#'   `$integer` is the integer solution, with the same fields and its own `detail` and `domains` at the whole sizes and
-#'   takes. Its `status` is the search status in the searched modes,
-#'   `"optimal"` for the exact whole allocation at a fixed `n`, and `NA` for
-#'   a rounded design. `as.integer()` returns its total, and
+#'   `$continuous` is the continuous solution, with the same fields and its
+#'   own `detail` and `domains`. `status` is the search status in the
+#'   searched modes, `"optimal"` for the exact whole allocation at a fixed `n`, and `NA` for
+#'   a rounded design. `as.integer()` returns the total, and
 #'   `as.data.frame()` returns either table. `$optimization` records the search
 #'   in the searched modes. `$domains` has one row per domain when
 #'   `domains` is set. `$rates` has the rates of each stratum after the
@@ -264,7 +264,7 @@
 #'
 #' In the searched modes, the integer solution is found by branch-and-bound
 #' over the whole PSU counts and the whole takes at every stage, within the
-#' limits of `control`. `$integer$status` is `"optimal"`, or `"limit"`
+#' limits of `control`. `$status` is `"optimal"`, or `"limit"`
 #' when the node limit stopped the search, and `$optimization$search`
 #' records the search. With three or more stages, a stratum whose take
 #' combinations are too many to list keeps a greedy rounding of the
@@ -283,7 +283,7 @@
 #' `svyplan_error_search_limit`. With `domains`, a domain whose design is
 #' set by its `min_n_domain` floor, or changed by the repair of that floor,
 #' is not proven either. Its record in `$optimization$domains` is
-#' `"heuristic"` with a `reason`, and so is `$integer$status`.
+#' `"heuristic"` with a `reason`, and so is `$status`.
 #'
 #' ## Domains and steps
 #'
@@ -352,7 +352,7 @@
 #' pilot <- data.frame(stratum = c("A", "B"), N = 500, sd = 10)
 #' issued <- c(A = 80, B = 20)
 #' wave2 <- n_alloc(pilot, n = sum(issued) + 40, min_n_stratum = issued)
-#' wave2$integer$detail$.n - issued
+#' wave2$detail$.n - issued
 #'
 #' frame_domains <- data.frame(
 #'   province = c("North", "North", "South", "South"),
@@ -4045,13 +4045,13 @@ n_alloc.svyplan_prec <- function(
 #' Store the two solutions of an allocation
 #'
 #' The solvers build one table with `_int` columns and an `$operational`
-#' list. The result keeps the continuous table in `$detail` and moves the
-#' integer one to `$integer$detail`, both with the same columns, the
-#' computed ones dotted. A fit already stored is returned unchanged.
+#' list. The result keeps the integer table in `$detail` and the continuous
+#' one in `$continuous$detail`, both with the same columns, the computed
+#' ones dotted. A fit already stored is returned unchanged.
 #' @keywords internal
 #' @noRd
 .alloc_store_solutions <- function(fit, status = NULL) {
-  if (!is.null(fit[["integer"]])) {
+  if (!is.null(fit[["continuous"]])) {
     return(fit)
   }
   d <- fit$detail
@@ -4135,8 +4135,7 @@ n_alloc.svyplan_prec <- function(
   fit$status <- status %||%
     fit$optimization$classification %||%
     NA_character_
-  fit$integer <- integer
-  fit
+  .store_solutions(fit, integer)
 }
 
 #' Whether each stratum of a whole joint design sits on a bound

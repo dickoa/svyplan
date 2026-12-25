@@ -7,9 +7,9 @@ test_that("predict on a sized mean keeps the object's own df", {
   grid <- predict(obj, data.frame(deff = c(1, 1.5)), solution = "continuous")
 
   # At deff = 1 the row is the object.
-  expect_equal(grid$.n[1L], obj$n, tolerance = 1e-10)
-  expect_equal(grid$.moe[1L], obj$moe, tolerance = 1e-10)
-  expect_equal(grid$.rmoe[1L], obj$rmoe, tolerance = 1e-10)
+  expect_equal(grid$.n[1L], obj$continuous$n, tolerance = 1e-10)
+  expect_equal(grid$.moe[1L], obj$continuous$moe, tolerance = 1e-10)
+  expect_equal(grid$.rmoe[1L], obj$continuous$rmoe, tolerance = 1e-10)
   expect_gt(grid$.moe[1L], qnorm(0.975) * grid$.se[1L])
   expect_equal(grid$.moe[1L], qt(0.975, 12) * grid$.se[1L], tolerance = 1e-10)
 })
@@ -44,7 +44,7 @@ test_that("a mean without df is unaffected", {
   obj <- n_mean(var = 4, mu = 10, cv = 0.05)
   grid <- predict(obj, data.frame(deff = c(1, 1.5)), solution = "continuous")
 
-  expect_equal(grid$.moe[1L], obj$moe, tolerance = 1e-10)
+  expect_equal(grid$.moe[1L], obj$continuous$moe, tolerance = 1e-10)
   expect_equal(grid$.moe[1L], qnorm(0.975) * grid$.se[1L], tolerance = 1e-10)
 })
 
@@ -58,7 +58,7 @@ test_that("predict on a ratio keeps the object's own df, both directions", {
     df = 12
   )
   grid <- predict(sized, data.frame(deff = c(1, 1.5)), solution = "continuous")
-  expect_equal(grid$.n[1L], sized$n, tolerance = 1e-10)
+  expect_equal(grid$.n[1L], sized$continuous$n, tolerance = 1e-10)
   expect_equal(grid$.moe[1L], qt(0.975, 12) * grid$.se[1L], tolerance = 1e-10)
 
   prec <- prec_ratio(
@@ -83,7 +83,7 @@ test_that("predict on an allocation keeps the fit's df", {
   x <- n_alloc(fr, n = 200, df = 5)
   expect_equal(
     predict(x, data.frame(n = 200))$.moe,
-    x$integer$moe,
+    x$moe,
     tolerance = 1e-10
   )
 
@@ -95,7 +95,7 @@ test_that("predict on an allocation keeps the fit's df", {
     measures = ms,
     targets = tg,
     df = 5
-  )$integer$cost
+  )$cost
   fit <- n_alloc_joint(
     jf,
     measures = ms,
@@ -115,8 +115,8 @@ test_that("df can be varied for change, pooled and allocation results", {
   expect_equal(
     res$.n1,
     c(
-      n_change(p = c(0.3, 0.35), moe = 0.03, df = 20)$n[1],
-      n_change(p = c(0.3, 0.35), moe = 0.03, df = 40)$n[1]
+      n_change(p = c(0.3, 0.35), moe = 0.03, df = 20)$continuous$n[1],
+      n_change(p = c(0.3, 0.35), moe = 0.03, df = 40)$continuous$n[1]
     )
   )
   pooled <- n_pooled(p = 0.3, moe = 0.02, occasions = 3, df = 30)
@@ -124,8 +124,8 @@ test_that("df can be varied for change, pooled and allocation results", {
   expect_equal(
     res$.n,
     c(
-      n_pooled(p = 0.3, moe = 0.02, occasions = 3, df = 20)$n,
-      n_pooled(p = 0.3, moe = 0.02, occasions = 3, df = 40)$n
+      n_pooled(p = 0.3, moe = 0.02, occasions = 3, df = 20)$continuous$n,
+      n_pooled(p = 0.3, moe = 0.02, occasions = 3, df = 40)$continuous$n
     )
   )
   f <- data.frame(stratum = c("a", "b"), N = c(1000, 2000), p = c(0.2, 0.4))
@@ -134,13 +134,13 @@ test_that("df can be varied for change, pooled and allocation results", {
   expect_equal(
     res$.moe,
     c(
-      n_alloc(f, n = 500, df = 5)$integer$moe,
-      n_alloc(f, n = 500, df = 40)$integer$moe
+      n_alloc(f, n = 500, df = 5)$moe,
+      n_alloc(f, n = 500, df = 40)$moe
     )
   )
   expect_equal(
     predict(alloc, data.frame(alpha = 0.05))$.moe,
-    alloc$integer$moe
+    alloc$moe
   )
 })
 
@@ -167,6 +167,6 @@ test_that("a joint grid reads df = NA as no df", {
     targets = data.frame(name = "a", moe = 0.7)
   )
   out <- predict(fit, data.frame(df = c(3, NA)))
-  expect_equal(out$.n[2], plain$integer$n, tolerance = 1e-10)
+  expect_equal(out$.n[2], plain$n, tolerance = 1e-10)
   expect_true(out$.feasible[2])
 })

@@ -216,10 +216,10 @@
 #' argument cannot express it.
 #'
 #' The reported `$cv` is the coefficient of variation of the whole
-#' allocation in `$strata$n`. The top-level `n` of [n_alloc()] is the
-#' continuous solution, so it differs from the total here by the rounding to
+#' allocation in `$strata$n`. The continuous size
+#' `$continuous$n` of [n_alloc()] differs from the total here by the rounding to
 #' whole units, not by the model. Without a take-all stratum and with
-#' `min_n_stratum = 2`, the integer allocation `$integer$detail$.n` of
+#' `min_n_stratum = 2`, the integer allocation `$detail$.n` of
 #' [n_alloc()] equals the allocation here for `"neyman"`, `"optimal"` and
 #' `"power"` with a fixed `n`.
 #'

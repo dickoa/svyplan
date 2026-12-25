@@ -1,21 +1,11 @@
 ## Console display of two-phase designs and their assessments
 
-#' Each stratum's subsampling fraction in the integer solution
-#'
-#' The fraction the integer precision uses, whole take over the expected
-#' issued phase-1 units of the stratum.
-#' @keywords internal
-#' @noRd
-.twophase_integer_nu <- function(x) {
-  (x$integer %||% x)$detail$.nu
-}
-
 #' Which strata are at a bound in the integer solution
 #' @keywords internal
 #' @noRd
 .twophase_at_bound <- function(x) {
   d <- x$detail
-  n <- .twophase_shown(x)$n_int
+  n <- d$.n_issued
   lower <- !is.na(d[[".lower"]] %||% NA) & n == (d[[".lower"]] %||% NA)
   upper <- !is.na(d[[".upper"]] %||% NA) & n == (d[[".upper"]] %||% NA)
   ifelse(lower, "lower", ifelse(upper, "upper", ""))
@@ -45,13 +35,10 @@
   if (isTRUE(all.equal(unname(x$responding), unname(x$n)))) {
     return(NULL)
   }
-  shown <- .twophase_shown(x)
   sprintf(
     "%s in phase 1, %s in phase 2",
-    .fmt_expected(
-      shown$n[["n_phase1"]] * x$responding[["n_phase1"]] / x$n[["n_phase1"]]
-    ),
-    .fmt_expected(sum(shown$n_int * x$detail$resp_rate))
+    .fmt_expected(x$responding[["n_phase1"]]),
+    .fmt_expected(x$responding[["n_phase2"]])
   )
 }
 
@@ -96,8 +83,8 @@
 #' @keywords internal
 #' @noRd
 .twophase_assured_entry <- function(x) {
-  o <- x$integer
-  if (is.null(o) || is.null(o$assured)) {
+  o <- x
+  if (is.null(o$assured)) {
     return(NULL)
   }
   c(
@@ -122,7 +109,7 @@
 #' @keywords internal
 #' @noRd
 .twophase_screening_entry <- function(x) {
-  s <- x$integer$screening
+  s <- x$screening
   if (is.null(s)) {
     return(NULL)
   }
@@ -136,8 +123,8 @@
 #' @keywords internal
 #' @noRd
 .twophase_search_entry <- function(x) {
-  search <- x$integer$search
-  if (identical(x$integer$status, "infeasible")) {
+  search <- x$search
+  if (identical(x$status, "infeasible")) {
     return("no feasible whole design")
   }
   if (!identical(search$status, "limit")) {
@@ -162,12 +149,11 @@
   if (is.null(s) || !is.finite(s$n)) {
     return(NULL)
   }
-  cv <- s$integer$cv %||% s$cv
   c(
     sprintf(
       "n = %s at cv %s",
-      format(s$integer$n %||% round(s$n)),
-      .twophase_cv_value(cv, x$params)
+      format(s$n),
+      .twophase_cv_value(s$cv, x$params)
     ),
     if (isTRUE(s$better)) "better here, skip phase 1" else "two-phase wins"
   )
@@ -202,18 +188,17 @@
 #' @noRd
 .twophase_strata_rows <- function(x) {
   d <- x$detail
-  shown <- .twophase_shown(x)
   out <- data.frame(
     stratum = .summary_label(as.character(d$stratum)),
-    nu = .fmt_sig(.twophase_integer_nu(x)),
-    n = format(shown$n_int),
+    nu = .fmt_sig(d$.nu),
+    n = format(d$.n_issued),
     stringsAsFactors = FALSE
   )
   if (!is.null(d[["n_classified"]])) {
     out$classified <- format(d[["n_classified"]])
   }
   if (!isTRUE(all.equal(d$resp_rate, rep(1, nrow(d))))) {
-    out$`expected resp.` <- .fmt_expected(shown$n_int * d$resp_rate)
+    out$`expected resp.` <- .fmt_expected(d$.n_issued * d$resp_rate)
   }
   at <- .twophase_at_bound(x)
   if (any(nzchar(at))) {
@@ -229,17 +214,16 @@
 #' @keywords internal
 #' @noRd
 .lines_twophase <- function(x) {
-  shown <- .twophase_shown(x)
   p <- x$params
   rows <- list(
-    continuous = if (identical(x$continuous_status, "infeasible")) {
+    continuous = if (identical(x$continuous$status, "infeasible")) {
       "exceeds the budget at expected pool sizes"
     },
-    n_phase1 = format(shown$n[["n_phase1"]]),
-    n_phase2 = format(shown$n[["n_phase2"]]),
+    n_phase1 = format(x$n[["n_phase1"]]),
+    n_phase2 = format(x$n[["n_phase2"]]),
     `expected respondents` = .twophase_yield_entry(x),
-    cv = .twophase_cv_entry(shown$cv, p),
-    cost = format(round(shown$cost)),
+    cv = .twophase_cv_entry(x$cv, p),
+    cost = format(round(x$cost)),
     bounds = .twophase_bounds_entry(x),
     `single phase` = .twophase_single_entry(x),
     assurance = .twophase_assured_entry(x),
@@ -270,24 +254,24 @@
   plan <- x$plan
   p <- plan$params
   d <- plan$detail
-  shown <- .twophase_shown(plan)
-  infeasible <- identical(plan$continuous_status, "infeasible")
+  cont <- plan$continuous
+  infeasible <- identical(cont$status, "infeasible")
   designs <- data.frame(
     design = c("n_phase1", "n_phase2", "cv", "cost"),
     integer = c(
-      format(shown$n[["n_phase1"]]),
-      format(shown$n[["n_phase2"]]),
-      .twophase_cv_value(shown$cv, p),
-      format(round(shown$cost))
+      format(plan$n[["n_phase1"]]),
+      format(plan$n[["n_phase2"]]),
+      .twophase_cv_value(plan$cv, p),
+      format(round(plan$cost))
     ),
     stringsAsFactors = FALSE
   )
   if (!infeasible) {
     designs$continuous <- c(
-      .fmt_sig(x$n[["n_phase1"]], 7L),
-      .fmt_sig(x$n[["n_phase2"]], 7L),
-      .twophase_cv_value(plan$cv, p),
-      .fmt_sig(plan$cost, 7L)
+      .fmt_sig(cont$n[["n_phase1"]], 7L),
+      .fmt_sig(cont$n[["n_phase2"]], 7L),
+      .twophase_cv_value(cont$cv, p),
+      .fmt_sig(cont$cost, 7L)
     )
   }
   field <- list(
@@ -313,15 +297,15 @@
     strata$resp_rate <- .fmt_input(d$resp_rate)
   }
   if (!infeasible) {
-    strata$nu <- .fmt_sig(d$.nu)
-    strata$continuous <- .fmt_sig(d$.n_issued, 6L)
+    strata$nu <- .fmt_sig(cont$detail$.nu)
+    strata$continuous <- .fmt_sig(cont$detail$.n_issued, 6L)
   }
-  strata$n <- format(shown$n_int)
+  strata$n <- format(d$.n_issued)
   if (!is.null(d[["n_classified"]])) {
     strata$classified <- format(d[["n_classified"]])
   }
   if (!is.null(strata$resp_rate)) {
-    strata$`expected resp.` <- .fmt_expected(shown$n_int * d$resp_rate)
+    strata$`expected resp.` <- .fmt_expected(d$.n_issued * d$resp_rate)
   }
   if (any(d$take_all)) {
     strata$`take all` <- ifelse(d$take_all, "yes", "")
@@ -341,11 +325,11 @@
     list(
       n = sprintf(
         "%s (continuous %s)",
-        format(s$integer$n %||% round(s$n)),
-        .fmt_sig(s$n, 7L)
+        format(s$n),
+        .fmt_sig(s$continuous$n, 7L)
       ),
-      cv = .twophase_cv_value(s$integer$cv %||% s$cv, p),
-      cost = format(round(s$integer$cost %||% s$cost)),
+      cv = .twophase_cv_value(s$cv, p),
+      cost = format(round(s$cost)),
       verdict = paste0(
         if (isTRUE(s$better)) {
           "single-phase is better"

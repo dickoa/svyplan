@@ -124,13 +124,13 @@ test_that("the print reports the field design the object stores", {
   for (nm in names(fits)) {
     x <- fits[[nm]]
     out <- capture.output(print(x))
-    op <- x$integer
+    op <- x
     expect_identical(strat_number(out, "n"), as.numeric(op$n), label = nm)
     expect_identical(strat_rows(out, "cost"), .fmt_amount(op$cost), label = nm)
-    if (".n_1" %in% names(x$integer$detail)) {
+    if (".n_1" %in% names(x$detail)) {
       expect_identical(
         strat_number(out, "n_1"),
-        as.numeric(sum(x$integer$detail$.n_1)),
+        as.numeric(sum(x$detail$.n_1)),
         label = nm
       )
     } else {
@@ -149,14 +149,14 @@ test_that("expected respondents use the field design and every rate", {
   fits <- strat_fits()
   x <- fits$eligible
   out <- capture.output(print(x))
-  want <- sum(x$integer$detail$.n * 0.9 * 0.6 * 1.5)
+  want <- sum(x$detail$.n * 0.9 * 0.6 * 1.5)
   expect_equal(
     strat_number(out, "expected respondents"),
     want,
     tolerance = 0.05
   )
   x <- fits$rates
-  want <- sum(x$integer$detail$.n * c(0.9, 0.8, 0.7))
+  want <- sum(x$detail$.n * c(0.9, 0.8, 0.7))
   expect_equal(
     strat_number(capture.output(print(x)), "expected respondents"),
     want,
@@ -210,7 +210,7 @@ test_that("an unspent budget prints its remainder", {
     printed,
     sprintf(
       "2000 (not binding at the upper bounds, %s unspent)",
-      .fmt_amount(2000 - x$integer$cost)
+      .fmt_amount(2000 - x$cost)
     )
   )
   printed <- strat_rows(capture.output(print(strat_fits()$budget)), "budget")
@@ -278,9 +278,13 @@ test_that("an assessment prints a continuous size with seven digits", {
   out <- capture.output(print(prec_alloc(x, solution = "continuous")))
   shown <- strat_rows(out, "n")
   expect_match(shown, "\\(continuous solution\\)$")
-  expect_equal(strat_number(out, "n"), sum(x$detail$.n), tolerance = 1e-7)
-  out <- capture.output(print(prec_alloc(x, n = x$integer$detail$.n)))
-  expect_identical(strat_rows(out, "n"), format(sum(x$integer$detail$.n)))
+  expect_equal(
+    strat_number(out, "n"),
+    sum(x$continuous$detail$.n),
+    tolerance = 1e-7
+  )
+  out <- capture.output(print(prec_alloc(x, n = x$detail$.n)))
+  expect_identical(strat_rows(out, "n"), format(sum(x$detail$.n)))
 })
 
 test_that("the title names the stages read from the take columns", {
@@ -328,9 +332,9 @@ test_that("a stratified assessment summary names its basis", {
   expect_identical(out[3L], "Continuous solution")
   expect_identical(
     trimws(sub("^  n", "", out[4L])),
-    .fmt_sig(sum(f$detail$.n), 7L)
+    .fmt_sig(sum(f$continuous$detail$.n), 7L)
   )
-  s <- summary(prec_alloc(f, n = f$integer$detail$.n))
+  s <- summary(prec_alloc(f, n = f$detail$.n))
   expect_identical(s$basis, "supplied allocation")
   expect_identical(capture.output(print(s))[3L], "Supplied allocation")
   expect_identical(summary(f)$basis, "integer solution")
@@ -361,14 +365,14 @@ test_that("a domain without a precision prints its sizes alone", {
   )
   for (nm in names(fits)) {
     f <- fits[[nm]]
-    expect_true(all(is.na(f$integer$domains$.cv)), info = nm)
+    expect_true(all(is.na(f$domains$.cv)), info = nm)
     lines <- capture.output(print(f))
     expect_length(grep("worst domain|NA", lines), 0L)
     dom <- strat_table(lines, "Domains")
     expect_identical(trimws(dom[1L]), "province   n", info = nm)
     expect_identical(
       as.numeric(sub("^\\S+\\s+", "", dom[-1L])),
-      as.numeric(f$integer$domains$.n),
+      as.numeric(f$domains$.n),
       info = nm
     )
     expect_length(
@@ -394,7 +398,7 @@ test_that("a domain without a precision prints its sizes alone", {
   f <- n_alloc(with_mean, domains = "province", n = 100)
   expect_identical(
     strat_number(capture.output(print(f)), "worst domain cv"),
-    as.numeric(.fmt_sig(max(f$integer$domains$.cv)))
+    as.numeric(.fmt_sig(max(f$domains$.cv)))
   )
 })
 
@@ -410,8 +414,8 @@ test_that("the domain tables carry the domain columns and no internal key", {
   f <- n_alloc(fr, domains = "province", n = 100)
   a <- prec_alloc(fr, n = c(20, 30, 20, 30), domains = c("province", "zone"))
   tables <- list(
+    f$continuous$domains,
     f$domains,
-    f$integer$domains,
     summary(f)$domains,
     design_df(f)$domains,
     a$domains,
@@ -421,7 +425,7 @@ test_that("the domain tables carry the domain columns and no internal key", {
   for (tab in tables) {
     expect_false(".domain" %in% names(tab))
   }
-  expect_identical(f$domains$province, c("North", "South"))
+  expect_identical(f$continuous$domains$province, c("North", "South"))
   expect_identical(summary(a)$domains$zone, c("A", "B", "A", "B"))
 })
 

@@ -86,9 +86,9 @@ test_that("a one-domain joint budget fit meets min_n_domain", {
     "min_n_domain = 500 not achievable"
   )
   held <- expect_no_warning(fit(8000, stage_n = c(2, NA), min_n_domain = 500))
-  expect_gte(held$domains$.total_n, 500 * (1 - 1e-8))
+  expect_gte(held$continuous$domains$.total_n, 500 * (1 - 1e-8))
   free <- fit(2450)
-  expect_equal(free$domains$.cost, 2450, tolerance = 1e-6)
+  expect_equal(free$continuous$domains$.cost, 2450, tolerance = 1e-6)
 })
 
 test_that("a non-Wald precision result sizes again in moe mode", {
@@ -96,7 +96,7 @@ test_that("a non-Wald precision result sizes again in moe mode", {
   for (m in c("wilson", "logodds", "beta")) {
     pr <- prec_multi(fit, prop_method = m, solution = "continuous")
     again <- n_multi(pr)
-    expect_equal(again$n, fit$n, tolerance = 1e-8)
+    expect_equal(again$continuous$n, fit$continuous$n, tolerance = 1e-8)
     expect_equal(
       prec_multi(again, solution = "continuous")$detail$.moe,
       pr$detail$.moe,
@@ -109,8 +109,8 @@ test_that("a field size rounded up to the census does not warn", {
   expect_no_warning(
     x <- n_multi(data.frame(name = "a", p = 0.5, moe = 0.005, N = 100))
   )
-  expect_lt(x$n, 100)
-  expect_equal(x$integer$detail$.cv, 0)
+  expect_lt(x$continuous$n, 100)
+  expect_equal(x$detail$.cv, 0)
 })
 
 test_that("indicator table messages name the mean column", {

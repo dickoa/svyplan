@@ -273,7 +273,7 @@ test_that("a negligible total is judged against the terms that formed it", {
       measures = small$measures,
       targets = small$targets
     )
-    expect_equal(fit$n, ref$n)
+    expect_equal(fit$continuous$n, ref$continuous$n)
   }
 
   # a total that is zero because its terms cancel is still rejected

@@ -245,10 +245,10 @@ design effect that differs between strata would move them, and a scalar
 argument cannot express it.
 
 The reported \verb{$cv} is the coefficient of variation of the whole
-allocation in \verb{$strata$n}. The top-level \code{n} of \code{\link[=n_alloc]{n_alloc()}} is the
-continuous solution, so it differs from the total here by the rounding to
+allocation in \verb{$strata$n}. The continuous size
+\verb{$continuous$n} of \code{\link[=n_alloc]{n_alloc()}} differs from the total here by the rounding to
 whole units, not by the model. Without a take-all stratum and with
-\code{min_n_stratum = 2}, the integer allocation \verb{$integer$detail$.n} of
+\code{min_n_stratum = 2}, the integer allocation \verb{$detail$.n} of
 \code{\link[=n_alloc]{n_alloc()}} equals the allocation here for \code{"neyman"}, \code{"optimal"} and
 \code{"power"} with a fixed \code{n}.
 }

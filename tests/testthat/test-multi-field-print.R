@@ -30,29 +30,29 @@ table_rows <- function(out, title, names) {
 
 test_that("the summary reads every cv at the field design", {
   fit <- n_cluster(coincide, stage_cost = c(500, 50), budget = 1e5)
-  n <- fit$integer$n
+  n <- fit$n
   expected <- cv_two_stage(
     coincide$p,
     coincide$icc_1,
     n[["stage_1"]],
     n[["stage_2"]]
   )
-  expect_equal(fit$integer$detail$.cv, expected, tolerance = 1e-10)
+  expect_equal(fit$detail$.cv, expected, tolerance = 1e-10)
   out <- capture.output(print(summary(fit)))
   rows <- table_rows(out, "Precision", coincide$name)
   # name, target scale, target, field, cv, needs
   shown <- as.numeric(vapply(rows, `[`, "", 5L))
   expect_equal(shown, expected, tolerance = 1e-3)
-  expect_false(isTRUE(all.equal(fit$detail$.cv, expected)))
+  expect_false(isTRUE(all.equal(fit$continuous$detail$.cv, expected)))
 })
 
 test_that("worst cv and binding indicator are reported apart", {
   fit <- n_cluster(diverge, stage_cost = c(500, 50), budget = 1e5)
-  n <- fit$integer$n
+  n <- fit$n
   cv <- cv_two_stage(diverge$p, diverge$icc_1, n[["stage_1"]], n[["stage_2"]])
   expect_identical(which.max(cv), 1L)
   expect_identical(which.max(cv / diverge$cv), 2L)
-  expect_identical(fit$integer$binding, "b")
+  expect_identical(fit$binding, "b")
 
   out <- capture.output(print(fit))
   expect_true("  targets           1 of 2 pass" %in% out)
@@ -95,7 +95,7 @@ test_that("a design that meets every target names no shortfall", {
     transform(coincide, moe = NULL, cv = c(0.08, 0.15)),
     stage_cost = c(500, 50)
   )
-  expect_true(all(cv_mode$integer$detail$.cv <= c(0.08, 0.15)))
+  expect_true(all(cv_mode$detail$.cv <= c(0.08, 0.15)))
   expect_false("Violated" %in% capture.output(print(cv_mode)))
 })
 
@@ -117,8 +117,8 @@ test_that("every no-domain cluster route stores the field binding", {
   )
   seen <- character(0)
   for (route in names(fits)) {
-    op <- fits[[route]]$integer
-    target <- fits[[route]]$detail$.cv_target
+    op <- fits[[route]]
+    target <- fits[[route]]$continuous$detail$.cv_target
     expect_identical(
       op$binding,
       fits[[route]]$detail$name[which.max(op$detail$.cv / target)],
@@ -144,7 +144,7 @@ test_that("the separate-quota total is the sum of the ceiled quotas", {
   expect_gt(field, ceiling(sum(quota)))
 
   fit <- n_multi(dom, domains = "region")
-  expect_equal(fit$n, sum(quota), tolerance = 1e-10)
+  expect_equal(fit$continuous$n, sum(quota), tolerance = 1e-10)
   expect_identical(as.integer(fit), as.integer(field))
   expect_identical(format(fit), sprintf("svyplan_n [n=%d, multi]", field))
   out <- capture.output(print(fit))
@@ -158,7 +158,10 @@ test_that("the separate-quota total is the sum of the ceiled quotas", {
     domains = "region",
     domain_sampling = "natural"
   )
-  expect_identical(as.integer(natural), as.integer(ceiling(natural$n)))
+  expect_identical(
+    as.integer(natural),
+    as.integer(ceiling(natural$continuous$n))
+  )
 })
 
 ## Indicator names identify one row per domain
@@ -213,15 +216,18 @@ test_that("a repeated indicator name is an error at every entry point", {
 
 test_that("cv is the worst continuous cv, not the binding row's", {
   fit <- n_cluster(diverge, stage_cost = c(500, 50), budget = 1e5)
-  n <- fit$n
+  n <- fit$continuous$n
   cv <- cv_two_stage(diverge$p, diverge$icc_1, n[["stage_1"]], n[["stage_2"]])
-  expect_equal(fit$detail$.cv, cv, tolerance = 1e-10)
-  expect_identical(fit$binding, "b")
-  expect_equal(fit$cv, max(fit$detail$.cv))
-  expect_equal(fit$cv, fit$detail$.cv[fit$detail$name == "a"])
-  expect_equal(survey::cv(fit), fit$integer$cv)
+  expect_equal(fit$continuous$detail$.cv, cv, tolerance = 1e-10)
+  expect_identical(fit$continuous$binding, "b")
+  expect_equal(fit$continuous$cv, max(fit$continuous$detail$.cv))
   expect_equal(
-    with(fit$detail, .cv[.binding]),
+    fit$continuous$cv,
+    fit$continuous$detail$.cv[fit$detail$name == "a"]
+  )
+  expect_equal(survey::cv(fit), fit$cv)
+  expect_equal(
+    with(fit$continuous$detail, .cv[.binding]),
     cv[2L],
     tolerance = 1e-10
   )
@@ -276,24 +282,37 @@ test_that("cv is the largest precision of the design on every route", {
   for (route in names(fits)) {
     fit <- fits[[route]]
     prec <- prec_cluster(fit, solution = "continuous")
-    expect_equal(fit$cv, max(prec$cv), tolerance = 1e-10, label = route)
-    if (is.null(fit$domains)) {
-      expect_equal(fit$cv, max(fit$detail$.cv), label = route)
+    expect_equal(
+      fit$continuous$cv,
+      max(prec$cv),
+      tolerance = 1e-10,
+      label = route
+    )
+    if (is.null(fit$continuous$domains)) {
+      expect_equal(
+        fit$continuous$cv,
+        max(fit$continuous$detail$.cv),
+        label = route
+      )
     } else {
-      expect_equal(fit$cv, max(fit$domains$.cv), label = route)
+      expect_equal(
+        fit$continuous$cv,
+        max(fit$continuous$domains$.cv),
+        label = route
+      )
       by_domain <- tapply(prec$cv, prec$detail$region, max)
       expect_equal(
-        fit$domains$.cv,
-        as.vector(by_domain[fit$domains$region]),
+        fit$continuous$domains$.cv,
+        as.vector(by_domain[fit$continuous$domains$region]),
         tolerance = 1e-10,
         label = route
       )
     }
     expect_equal(
-      fit$integer$cv,
+      fit$cv,
       max(
-        fit$integer$detail$.cv %||%
-          fit$integer$domains$.cv
+        fit$detail$.cv %||%
+          fit$domains$.cv
       ),
       label = route
     )
@@ -305,7 +324,7 @@ test_that("cv is the largest precision of the design on every route", {
     "stage_fpc_diverge",
     "three_stage_diverge"
   )) {
-    d <- fits[[route]]$detail
+    d <- fits[[route]]$continuous$detail
     expect_false(d$.binding[which.max(d$.cv)], label = route)
   }
 })
@@ -322,6 +341,6 @@ test_that("one indicator row keeps the scalar cv", {
       cv = cv_target,
       budget = budget
     )
-    expect_equal(ind$cv, scalar$cv, tolerance = 1e-6)
+    expect_equal(ind$continuous$cv, scalar$continuous$cv, tolerance = 1e-6)
   }
 })

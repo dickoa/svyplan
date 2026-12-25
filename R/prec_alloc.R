@@ -326,7 +326,7 @@ prec_alloc.svyplan_alloc <- function(frame, ..., solution = "integer") {
   solution <- .match_solution(solution, several = FALSE)
   whole <- identical(solution, "integer") && !"n" %in% names(dots_in)
   p <- obj$params
-  n_h <- if (whole) obj$integer$detail$.n else p$n_h %||% obj$detail$.n
+  n_h <- if (whole) obj$detail$.n else p$n_h %||% .continuous(obj)$detail$.n
   if (is.null(n_h)) {
     stop(
       "allocation detail does not contain stratum sample sizes",
@@ -339,7 +339,7 @@ prec_alloc.svyplan_alloc <- function(frame, ..., solution = "integer") {
   sizing <- take$frame
   searched <- p$searched_takes
   if (whole && .alloc_is_cluster(p$frame)) {
-    di <- obj$integer$detail
+    di <- obj$detail
     cols <- grep("^\\.take_[0-9]+$", names(di), value = TRUE)
     searched <- as.matrix(di[cols])
     colnames(searched) <- substring(cols, 2L)

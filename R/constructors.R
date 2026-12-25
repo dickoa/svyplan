@@ -81,7 +81,7 @@
 
   out <- structure(out, class = c("svyplan_n", "list"))
   if (type != "multi") {
-    out$integer <- .integer_size(out, whole %||% .whole_count(n))
+    out <- .store_solutions(out, .integer_size(out, whole %||% .whole_count(n)))
   }
   out
 }
@@ -889,7 +889,6 @@
   cost,
   detail,
   single_phase,
-  integer = NULL,
   params = list()
 ) {
   stopifnot(
@@ -911,7 +910,6 @@
       cost = cost,
       detail = detail,
       single_phase = single_phase,
-      integer = integer,
       params = params
     ),
     class = c("svyplan_twophase", "list")

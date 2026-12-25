@@ -71,7 +71,7 @@ test_that("a trade-off's integer solution is the best whole design under the cap
     },
     numeric(nrow(states))
   )
-  base <- fit$integer$objective$.cv
+  base <- fit$objective$.cv
   within <- drop(states %*% frame$unit_cost) <= 24
   for (r in seq_len(nrow(res))) {
     ok <- within &
@@ -230,7 +230,7 @@ test_that("a trade-off keeps a census that the budget paid for", {
     component = c("Improve", "Allow", "Protect")
   )
   fit <- n_alloc_joint(frame, measures, objective = objective, budget = 15)
-  expect_identical(as.numeric(fit$integer$detail$.n[3]), 3)
+  expect_identical(as.numeric(fit$detail$.n[3]), 3)
   res <- tradeoff_alloc(fit, "Improve", "Allow", 0.95)
   expect_identical(res$integer_status, "optimal")
   expect_identical(res$components[[1]]$integer_cv[3], 0)
@@ -297,7 +297,7 @@ test_that("the trade-off estimate counts a binding target on improve", {
         objective_rule = rule,
         targets = data.frame(name = "a", cv = target)
       )
-      if (!fit$constraints$.binding) {
+      if (!fit$continuous$constraints$.binding) {
         next
       }
       expect_equal(fold(fit), 1, tolerance = 0.01, label = paste(rule, target))
@@ -313,7 +313,7 @@ test_that("the trade-off estimate counts a binding target on improve", {
     objective = data.frame(name = c("a", "b"), priority = c(1, 2)),
     targets = data.frame(name = "a", cv = 0.26)
   )
-  expect_true(heavy$constraints$.binding)
+  expect_true(heavy$continuous$constraints$.binding)
   expect_equal(fold(heavy), 1, tolerance = 0.01)
   free <- n_alloc_joint(frame, measures, objective = c("a", "b"), budget = 80)
   y <- tradeoff_alloc(
@@ -323,7 +323,7 @@ test_that("the trade-off estimate counts a binding target on improve", {
     cv_mult = 0.98,
     baseline = "continuous"
   )
-  cv <- free$objective$.cv
+  cv <- free$continuous$objective$.cv
   expect_equal(
     y$estimated_allow_cv,
     sqrt(cv[2]^2 + cv[1]^2 - (0.98 * cv[1])^2),
@@ -336,7 +336,7 @@ test_that("the trade-off estimate counts a binding target on improve", {
     objective = data.frame(name = c("a", "b"), priority = c(1, 0.01)),
     targets = data.frame(name = "b", cv = 0.25)
   )
-  expect_true(allow$constraints$.binding)
+  expect_true(allow$continuous$constraints$.binding)
   expect_true(is.na(
     tradeoff_alloc(
       allow,
@@ -405,7 +405,7 @@ test_that("a binding target on a proportional estimate counts regardless of its 
       budget = 80,
       targets = data.frame(name = "third", cv = copy$cv)
     )
-    expect_true(fit$constraints$.binding)
+    expect_true(fit$continuous$constraints$.binding)
     y <- tradeoff_alloc(
       fit,
       "a@.overall",
@@ -452,7 +452,7 @@ test_that("a binding target on a combination of components counts each part", {
       budget = 80,
       targets = data.frame(name = "comp", cv = cv)
     )
-    expect_true(fit$constraints$.binding)
+    expect_true(fit$continuous$constraints$.binding)
     fit
   }
   run <- function(fit, improve, allow) {
@@ -506,7 +506,7 @@ test_that("a moe target on a zero-mean estimate gives its cv twin's slope", {
       budget = 80,
       targets = targets
     )
-    expect_true(fit$constraints$.binding)
+    expect_true(fit$continuous$constraints$.binding)
     tradeoff_alloc(
       fit,
       "a@.overall",
@@ -605,8 +605,8 @@ test_that("with a stratum at its bound, a combined target stays in the span", {
     budget = 85,
     targets = data.frame(name = "composite", cv = cap)
   )
-  expect_true(fit$constraints$.binding)
-  expect_identical(fit$detail$.binding, c(FALSE, FALSE, FALSE, TRUE))
+  expect_true(fit$continuous$constraints$.binding)
+  expect_identical(fit$continuous$detail$.binding, c(FALSE, FALSE, FALSE, TRUE))
   y <- tradeoff_alloc(
     fit,
     "a@.overall",
@@ -660,9 +660,9 @@ test_that("with a floor kept at its level, a combined target stays in the span",
     targets = data.frame(name = "composite", cv = cap),
     min_n_domain = data.frame(domain = "region", level = "out", min_n = 4)
   )
-  expect_true(fit$constraints$.binding)
-  expect_false(any(fit$detail$.binding))
-  expect_equal(fit$domain_floors$.achieved, 4)
+  expect_true(fit$continuous$constraints$.binding)
+  expect_false(any(fit$continuous$detail$.binding))
+  expect_equal(fit$continuous$domain_floors$.achieved, 4)
   y <- tradeoff_alloc(
     fit,
     "a@.overall",
@@ -710,8 +710,8 @@ test_that("a component that a binding floor keeps constant still gives no estima
     min_n_domain = data.frame(domain = "region", level = "out", min_n = 5)
   )
   expect_identical(fit$optimization$slopes, "available")
-  expect_false(any(fit$detail$.binding))
-  expect_equal(fit$detail$.n, c(25, 25, 2, 3), tolerance = 1e-8)
+  expect_false(any(fit$continuous$detail$.binding))
+  expect_equal(fit$continuous$detail$.n, c(25, 25, 2, 3), tolerance = 1e-8)
   y <- tradeoff_alloc(
     fit,
     "y@region=out",
@@ -769,8 +769,8 @@ test_that("with a constant component, the estimate between two others remains", 
       objective_rule = rule
     )
     expect_identical(fit$optimization$slopes, "available")
-    expect_equal(fit$detail$.n[5:6], c(2, 3), tolerance = 1e-8)
-    ids <- fit$objective$component
+    expect_equal(fit$continuous$detail$.n[5:6], c(2, 3), tolerance = 1e-8)
+    ids <- fit$continuous$objective$component
     for (pair in list(c(2, 3), c(3, 2), c(1, 2), c(1, 3), c(2, 1), c(3, 1))) {
       y <- tradeoff_alloc(
         fit,
@@ -835,7 +835,7 @@ test_that("a binding target on a third component keeps the estimate", {
   free <- n_alloc_joint(frame, measures, objective = c("y", "z"), budget = 150)
   w_cv <- sqrt(sum(
     (frame$N * measures$sd[11:15])^2 *
-      (1 / free$detail$.n - 1 / frame$N)
+      (1 / free$continuous$detail$.n - 1 / frame$N)
   )) /
     sum(frame$N)
   fit <- n_alloc_joint(
@@ -845,8 +845,8 @@ test_that("a binding target on a third component keeps the estimate", {
     budget = 150,
     targets = data.frame(name = "w", cv = 0.9 * w_cv)
   )
-  expect_true(fit$constraints$.binding)
-  expect_false(any(fit$detail$.binding))
+  expect_true(fit$continuous$constraints$.binding)
+  expect_false(any(fit$continuous$detail$.binding))
   expect_identical(fit$optimization$slopes, "available")
   weight <- svyplan:::.tradeoff_target_terms(fit, 1:2)[[1L]]$weight
   expect_lt(max(abs(weight[1:2])), 1e-10 * weight[3])
@@ -875,7 +875,7 @@ test_that("a binding target on a third component keeps the estimate", {
     budget = 150,
     targets = data.frame(name = "w", cv = 0.9 * w_cv)
   )
-  expect_true(tiny$constraints$.binding)
+  expect_true(tiny$continuous$constraints$.binding)
   refit <- tradeoff_alloc(
     tiny,
     "y@.overall",
@@ -921,9 +921,9 @@ test_that("a component with every stratum at a bound keeps the estimate of the o
     fpc = "none"
   )
   expect_identical(fit$optimization$slopes, "available")
-  expect_identical(fit$detail$.binding, rep(c(FALSE, TRUE), c(4, 2)))
+  expect_identical(fit$continuous$detail$.binding, rep(c(FALSE, TRUE), c(4, 2)))
   expect_identical(max(.joint_problem(fit)$objective$A[1:4, 1]), 0)
-  ids <- fit$objective$component
+  ids <- fit$continuous$objective$component
   seen <- character(0)
   for (pair in list(c(2, 3), c(3, 2), c(1, 2), c(2, 1))) {
     y <- tradeoff_alloc(
@@ -984,7 +984,7 @@ test_that("a component whose strata are all take-all takes no cap in the refit",
       budget = 160 * draws[[r]]$budget,
       fpc = "none"
     )
-    ids <- fit$objective$component
+    ids <- fit$continuous$objective$component
     y <- tradeoff_alloc(
       fit,
       ids[2],
@@ -1028,7 +1028,7 @@ test_that("a take-all component cannot be the one improved", {
     budget = 120,
     fpc = "none"
   )
-  ids <- fit$objective$component
+  ids <- fit$continuous$objective$component
   y <- tradeoff_alloc(
     fit,
     ids[1],

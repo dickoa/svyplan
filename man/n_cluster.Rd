@@ -100,8 +100,8 @@ worst precision ratio. Every domain keeps at least one PSU, so the
 smallest share is the cost of its one-PSU design.
 }
 
-Under \code{"joint"}, \verb{$n} and \verb{$cost} give the continuous division. The
-integer solution in \verb{$integer} is searched over the whole budget by
+Under \code{"joint"}, \verb{$continuous} gives the continuous division. The
+integer solution is searched over the whole budget by
 bisection on the worst ratio, and it has the smallest worst ratio among
 the whole designs that fit the budget. The floors of each design (one
 PSU, or \code{min_n_domain}, in every domain) are checked against the
@@ -163,7 +163,7 @@ limit of the search for whole sizes, default \code{2e7}. Under
 whole, and separately to the fit of each domain at its continuous
 share. \code{gap} is not accepted, because a single search keeps no lower
 bound. The joint search stops when its bracket closes, and its gap is
-in \verb{$integer$search$gap}.}
+in \verb{$search$gap}.}
 
 \item{plan}{Optional \code{\link[=svyplan]{svyplan()}} object providing design defaults.}
 
@@ -198,20 +198,18 @@ It must not be given with a \code{\link[=varcomp]{varcomp()}} result, which sets
 \value{
 A \code{svyplan_cluster} object with components:
 \describe{
-\item{\code{n}}{Named numeric vector of the continuous sizes of the stages.
-With several indicators, the best design the continuous search
-found.}
+\item{\code{n}}{Named integer vector of the sizes of the stages.}
 \item{\code{stages}}{Number of stages \eqn{S}.}
-\item{\code{total_n}}{Continuous total sample size, \code{prod(n)}.}
+\item{\code{total_n}}{Total sample size, \code{prod(n)}.}
 \item{\code{se}, \code{moe}}{\code{NA}. The precision of the design is stated by
 \code{cv}.}
-\item{\code{cv}}{Coefficient of variation of the continuous solution, \code{NA}
+\item{\code{cv}}{Coefficient of variation at the whole sizes, \code{NA}
 with a budget and without \code{unit_relvar}.}
-\item{\code{cost}}{Cost of the continuous solution, \code{NA} without
-\code{stage_cost}.}
-\item{\code{integer}}{The integer solution: \code{n} (named integer
-stage sizes), \code{total_n}, \code{cost} and \code{cv}, all computed from the
-whole sizes, \code{status} and \code{search}. \code{status} is \code{"optimal"} when the
+\item{\code{cost}}{Cost of the whole sizes, \code{NA} without \code{stage_cost}.}
+\item{\code{continuous}}{The continuous solution, with its own \code{n},
+\code{total_n}, \code{cost} and \code{cv}. With several indicators, the best design
+the continuous search found.}
+\item{\code{status}, \code{search}}{\code{status} is \code{"optimal"} when the
 search proved the design cheapest for a precision target, or most
 precise for a budget, and \code{"limit"} when it stopped at its node limit
 with the best design found. \code{search} also gives \code{nodes} and
@@ -231,9 +229,8 @@ are the defaults, and the rates of each row are in \verb{$indicators}.}
 With an indicator table, the result also has \verb{$indicators},
 \verb{$detail} (the target and achieved coefficient of variation of each
 indicator) and \verb{$binding} (the indicator that sets the size). With
-\code{domains}, the stage sizes of each domain are in \verb{$domains} and
-\verb{$integer$domains}, \code{n} and \code{integer$n} are \code{NA}, and
-\code{total_n} is the sum of the domain totals. \verb{$integer$detail} gives the
+\code{domains}, the stage sizes of each domain are in \verb{$domains}, \code{n} is
+\code{NA}, and \code{total_n} is the sum of the domain totals. \verb{$detail} gives the
 achieved coefficient of variation \code{.cv} of each indicator at the whole
 sizes.
 }
@@ -264,8 +261,8 @@ the Cauchy-Schwarz inequality gives the cost-optimal sizes
 Bounds on the sizes, fixed stages (\code{stage_n}) and an \eqn{\alpha_s} that
 is not positive (a small parent cluster, where full enumeration is
 optimal) are solved exactly, by elimination of the active bounds and an
-optimization in the logarithms of the sizes. The integer solution in
-\verb{$integer} comes from a branch-and-bound search. The search proves
+optimization in the logarithms of the sizes. The integer solution
+comes from a branch-and-bound search. The search proves
 the design cheapest for a precision target, or most precise for a
 budget, or reports \code{status = "limit"} at its node limit. A search that
 stops before it finds any design is an error of class
@@ -296,7 +293,7 @@ variation other than clustering.
 The exact solution above holds for one indicator. With several, the
 continuous solution comes from a local search in the logarithms of the
 sizes, started from several points, and it is not proven optimal. The
-search for the integer solution in \verb{$integer} does not depend on that
+search for the integer solution does not depend on that
 starting point, and its proof holds.
 }
 }
@@ -305,7 +302,7 @@ starting point, and its proof holds.
 res <- n_cluster(c(ea = 500, hh = 50), icc = 0.05, cv = 0.05,
                  unit_relvar = (1 - 0.3) / 0.3)
 res
-res$integer$n
+res$n
 
 # The same design with 20 households per EA
 n_cluster(c(ea = 500, hh = 50), icc = 0.05, cv = 0.05,
@@ -343,7 +340,7 @@ n_cluster(indicators, stage_cost = c(500, 50))
 # One design for each of two regions
 by_region <- data.frame(region = c("North", "South"), name = "coverage",
                         p = c(0.5, 0.4), cv = 0.08, icc_1 = 0.05)
-n_cluster(by_region, stage_cost = c(50, 10), domains = "region")$integer$domains
+n_cluster(by_region, stage_cost = c(50, 10), domains = "region")$domains
 
 # EAs per region from a design effect measured at 26 households per EA
 surveyed <- data.frame(region = c("North", "South"), name = "stunting",
@@ -354,7 +351,7 @@ fit
 
 # The EA counts as floors of an allocation of 100 EAs, in proportion to
 # the EAs of each region (N) and with each count a multiple of 4
-ea <- fit$integer$domains
+ea <- fit$domains
 regions <- data.frame(stratum = ea$region, N = c(1500, 1100), n_step = 4)
 n_alloc(regions, n = 100, alloc = "proportional", min_n_stratum = ea$ea)
 

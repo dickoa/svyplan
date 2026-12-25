@@ -557,31 +557,12 @@ print.svyplan_twophase <- function(x, ...) {
   invisible(x)
 }
 
-#' The design as it would be fielded
-#'
-#' Every count printed here is a whole unit of `$integer`, so one block
-#' never mixes the two solutions.
-#' @keywords internal
-#' @noRd
-.twophase_shown <- function(x) {
-  o <- x$integer
-  if (is.null(o)) {
-    return(list(
-      n = round(x$n),
-      n_int = round(x$detail$.n_issued),
-      cost = x$cost,
-      cv = x$cv
-    ))
-  }
-  list(n = o$n, n_int = o$detail$.n_issued, cost = o$cost, cv = o$cv)
-}
-
 #' The stratum table of `summary()`, both solutions side by side
 #' @keywords internal
 #' @noRd
 .twophase_summary_detail <- function(x) {
   d <- x$detail
-  shown <- .twophase_shown(x)
+  continuous <- x$continuous$detail
   out <- data.frame(
     stratum = d$stratum,
     share = d$share,
@@ -596,11 +577,10 @@ print.svyplan_twophase <- function(x, ...) {
   if (show_resp) {
     out$resp_rate <- d$resp_rate
   }
-  infeasible <- identical(x$continuous_status, "infeasible")
-  out$nu_continuous <- if (infeasible) NA_real_ else d$.nu
-  out$nu_integer <- .twophase_integer_nu(x)
-  out$n_continuous <- if (infeasible) NA_real_ else d$.n_issued
-  out$n_integer <- shown$n_int
+  out$nu_continuous <- continuous$.nu
+  out$nu_integer <- d$.nu
+  out$n_continuous <- continuous$.n_issued
+  out$n_integer <- d$.n_issued
   if (!is.null(d[["n_classified"]])) {
     out$n_classified <- d[["n_classified"]]
   }
@@ -610,7 +590,7 @@ print.svyplan_twophase <- function(x, ...) {
     }
   }
   if (show_resp) {
-    out$n_resp_integer <- shown$n_int * d$resp_rate
+    out$n_resp_integer <- d$.n_issued * d$resp_rate
   }
   if (any(d$take_all)) {
     out$take_all <- d$take_all
@@ -625,7 +605,7 @@ print.svyplan_twophase <- function(x, ...) {
 #' cost, the per-stratum subsampling fractions, and the recommended design
 #' of the two. Its `nu` is the fraction of the integer solution, the whole
 #' issue of each stratum over its expected issued phase-1 units, as in
-#' `integer$detail$.nu`. A stratum whose whole pool is taken has a
+#' `detail$.nu`. A stratum whose whole pool is taken has a
 #' fraction just below `resp_rate * eligibility_rate`, because its pool is
 #' a whole number of units. `summary()` gives the alternatives the result is
 #' compared with, the continuous solution with the integer one, the full
@@ -668,7 +648,7 @@ summary.svyplan_twophase <- function(object, ...) {
     list(
       plan = object,
       n = object$n,
-      integer = object$integer %||% .twophase_shown(object),
+      continuous = object$continuous,
       detail = .twophase_summary_detail(object),
       single_phase = object$single_phase,
       params = object$params

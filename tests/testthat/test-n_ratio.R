@@ -12,7 +12,7 @@ test_that("n_ratio CV mode matches the sizing equation", {
     cv = 0.05
   )
 
-  expect_equal(res$n, RELVAR / 0.05^2, tolerance = 1e-10)
+  expect_equal(res$continuous$n, RELVAR / 0.05^2, tolerance = 1e-10)
   expect_equal(res$params$unit_relvar, RELVAR)
   expect_s3_class(res, "svyplan_n")
   expect_equal(res$type, "ratio")
@@ -29,8 +29,8 @@ test_that("n_ratio MOE mode converts on the ratio scale", {
     moe = 0.2
   )
 
-  expect_equal(res$n, RELVAR / (0.2 / (q * 2))^2, tolerance = 1e-10)
-  expect_equal(res$moe, 0.2, tolerance = 1e-8)
+  expect_equal(res$continuous$n, RELVAR / (0.2 / (q * 2))^2, tolerance = 1e-10)
+  expect_equal(res$continuous$moe, 0.2, tolerance = 1e-8)
 })
 
 test_that("n_ratio relative MOE mode is moe / abs(r)", {
@@ -49,8 +49,8 @@ test_that("n_ratio relative MOE mode is moe / abs(r)", {
     moe = 0.2
   )
 
-  expect_equal(by_rmoe$n, by_moe$n, tolerance = 1e-10)
-  expect_equal(by_rmoe$rmoe, 0.1, tolerance = 1e-8)
+  expect_equal(by_rmoe$continuous$n, by_moe$continuous$n, tolerance = 1e-10)
+  expect_equal(by_rmoe$continuous$rmoe, 0.1, tolerance = 1e-8)
 })
 
 test_that("n_ratio applies the FPC with deff inside it", {
@@ -65,7 +65,7 @@ test_that("n_ratio applies the FPC with deff inside it", {
   )
 
   expect_equal(
-    res$n,
+    res$continuous$n,
     1.5 * RELVAR / (0.05^2 + 1.5 * RELVAR / 3000),
     tolerance = 1e-10
   )
@@ -88,8 +88,8 @@ test_that("n_ratio returns a gross size and reports the net one", {
     resp_rate = 0.75
   )
 
-  expect_equal(gross$n, net$n / 0.75, tolerance = 1e-10)
-  expect_equal(gross$cv, 0.05, tolerance = 1e-10)
+  expect_equal(gross$continuous$n, net$continuous$n / 0.75, tolerance = 1e-10)
+  expect_equal(gross$continuous$cv, 0.05, tolerance = 1e-10)
 })
 
 test_that("n_ratio switches to a t quantile with df", {
@@ -103,7 +103,7 @@ test_that("n_ratio switches to a t quantile with df", {
     df = 10
   )
 
-  expect_equal(res$n, RELVAR / (0.2 / (q * 2))^2, tolerance = 1e-10)
+  expect_equal(res$continuous$n, RELVAR / (0.2 / (q * 2))^2, tolerance = 1e-10)
 })
 
 test_that("a negative ratio sizes like its mirror image", {
@@ -122,7 +122,7 @@ test_that("a negative ratio sizes like its mirror image", {
     cv = 0.05
   )
 
-  expect_equal(negative$n, positive$n, tolerance = 1e-10)
+  expect_equal(negative$continuous$n, positive$continuous$n, tolerance = 1e-10)
   expect_equal(negative$params$unit_relvar, RELVAR)
 })
 
@@ -146,8 +146,8 @@ test_that("n_ratio equals n_mean on the equivalent variance", {
     resp_rate = 0.8
   )
 
-  expect_equal(ratio$n, mean_route$n, tolerance = 1e-10)
-  expect_equal(ratio$se, mean_route$se, tolerance = 1e-10)
+  expect_equal(ratio$continuous$n, mean_route$continuous$n, tolerance = 1e-10)
+  expect_equal(ratio$continuous$se, mean_route$continuous$se, tolerance = 1e-10)
 })
 
 test_that("an incomplete or invalid moment set is an error in n_ratio", {
@@ -238,8 +238,8 @@ test_that("under full response the FPC keeps any CV target attainable", {
     ),
     "census"
   )
-  expect_equal(res$n, 400)
-  expect_lte(res$cv, 1e-8)
+  expect_equal(res$continuous$n, 400)
+  expect_lte(res$continuous$cv, 1e-8)
 })
 
 test_that("n_ratio takes design defaults from a plan, named and piped", {
@@ -266,8 +266,8 @@ test_that("n_ratio takes design defaults from a plan, named and piped", {
   piped <- plan |>
     n_ratio(r = 2, cv_num = 1.1, cv_den = 0.6, component_cor = 0.7, cv = 0.05)
 
-  expect_equal(named$n, direct$n)
-  expect_equal(piped$n, direct$n)
+  expect_equal(named$continuous$n, direct$continuous$n)
+  expect_equal(piped$continuous$n, direct$continuous$n)
 })
 
 test_that("every formal is reachable through a plan without an R-level error", {
@@ -356,7 +356,7 @@ test_that("a ratio print stays close to the mean's at the same size", {
     deff = 1.4,
     resp_rate = 0.9
   )
-  reference$n <- res$n
+  reference$n <- res$continuous$n
 
   ratio_line <- nchar(capture.output(print(res))[2L])
   mean_line <- nchar(capture.output(print(reference))[2L])
@@ -406,8 +406,8 @@ test_that("confint is symmetric and centered on r", {
   ci <- confint(res)
 
   expect_equal(mean(as.numeric(ci)), 2, tolerance = 1e-10)
-  expect_equal(as.numeric(ci)[2L] - 2, res$integer$moe, tolerance = 1e-10)
-  expect_equal(2 - as.numeric(ci)[1L], res$integer$moe, tolerance = 1e-10)
+  expect_equal(as.numeric(ci)[2L] - 2, res$moe, tolerance = 1e-10)
+  expect_equal(2 - as.numeric(ci)[1L], res$moe, tolerance = 1e-10)
 })
 
 test_that("confint at another level widens the interval", {
@@ -434,7 +434,7 @@ test_that("coercion works without a ratio-specific branch", {
   )
 
   expect_equal(as.double(res), res$n)
-  expect_equal(as.integer(res), as.integer(ceiling(res$n)))
+  expect_equal(as.integer(res), as.integer(ceiling(res$continuous$n)))
   expect_s3_class(as.data.frame(res), "data.frame")
 })
 
@@ -453,7 +453,7 @@ test_that("predict varies the moments and recomputes the coefficient", {
   )
 
   expect_equal(nrow(grid), 3L)
-  expect_equal(grid$.n[2L], res$n, tolerance = 1e-10)
+  expect_equal(grid$.n[2L], res$continuous$n, tolerance = 1e-10)
   # A stale unit_relvar would leave the column flat.
   expect_true(all(diff(grid$.n) < 0))
 })
@@ -524,14 +524,14 @@ test_that("a tiny target gives the census rather than a size that misses it", {
     N = 1000
   )
   for (t in 10^seq(-6, -10, by = -0.25)) {
-    n <- suppressWarnings(do.call(n_ratio, c(args, cv = t)))$n
+    n <- suppressWarnings(do.call(n_ratio, c(args, cv = t)))$continuous$n
     got <- suppressWarnings(do.call(prec_ratio, c(args, n = n)))$cv
     expect_lte(got, t * (1 + 1e-8), label = t)
   }
   fit <- do.call(n_ratio, c(args, cv = 1e-3))
-  expect_lt(fit$n, 1000)
+  expect_lt(fit$continuous$n, 1000)
   expect_equal(
-    do.call(prec_ratio, c(args, n = fit$n))$cv,
+    do.call(prec_ratio, c(args, n = fit$continuous$n))$cv,
     1e-3,
     tolerance = 1e-8
   )

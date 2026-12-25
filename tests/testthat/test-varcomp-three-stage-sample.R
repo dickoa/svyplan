@@ -240,3 +240,175 @@ test_that("values inside a lone SSU leave the between-SSU component", {
   expect_match(seen, "all clusters are singletons", all = TRUE)
   expect_identical(fit$within_relvar[[1]], 0)
 })
+
+## The element variance within PSUs
+
+# PSUs whose SSUs have unequal sizes. The PSUs in `lone` have one element,
+# observed in full.
+vc3_unequal <- function(lone = integer(0)) {
+  set.seed(4)
+  rows <- lapply(1:10, function(i) {
+    if (i %in% lone) {
+      return(data.frame(psu = i, ssu = 1, y = 20 + i, w2 = 1, w3 = 1))
+    }
+    do.call(
+      rbind,
+      lapply(1:3, function(j) {
+        data.frame(
+          psu = i,
+          ssu = j,
+          y = 20 + i / 4 + rnorm(1) + rnorm(4, 0, 3),
+          w2 = 2,
+          w3 = sample(5:25, 1) / 4
+        )
+      })
+    )
+  })
+  d <- do.call(rbind, rows)
+  d$w <- d$w2 * d$w3
+  d$p <- (1 + d$psu %% 3) / sum(1 + 1:10 %% 3)
+  d$region <- ifelse(d$psu <= 5, "N", "S")
+  d
+}
+vc3_numbers <- function(...) {
+  vc <- suppressWarnings(varcomp(...))
+  unlist(unclass(vc)[c("between_relvar", "within_relvar", "icc", "var_ratio")])
+}
+
+# Rung 1: a PSU of one element and a PSU of two equal elements with the same
+# total have no spread, so they give the same components in every position.
+test_that("PSUs of one element have no within variance in any position", {
+  for (lone in list(1, 5, 10, c(4, 9), c(1, 5, 10))) {
+    one <- vc3_unequal(lone)
+    at <- one$psu %in% lone
+    half <- transform(one[at, ], y = y / 2)
+    two <- rbind(half, half, one[!at, ])
+    for (wf in list(~ w2 + w3, ~w)) {
+      got <- vc3_numbers(y ~ psu / ssu, data = one, weights = wf)
+      expect_true(all(is.finite(got)))
+      # var_ratio also contains the unit variance, which counts elements.
+      keep <- !startsWith(names(got), "var_ratio")
+      expect_equal(
+        got[keep],
+        vc3_numbers(y ~ psu / ssu, data = two, weights = wf)[keep],
+        tolerance = 1e-10,
+        info = paste("PSU", toString(lone))
+      )
+    }
+  }
+})
+
+# Rung 1, invariance: the labels of the PSUs carry no information.
+test_that("the components of a three-stage sample ignore the PSU labels", {
+  d <- vc3_unequal(c(5, 10))
+  flipped <- transform(d, psu = 11 - psu)
+  calls <- list(
+    srs = function(x, ...) {
+      vc3_numbers(y ~ psu / ssu, data = x, weights = ~ w2 + w3, ...)
+    },
+    pps = function(x, ...) {
+      vc3_numbers(y ~ psu / ssu, data = x, prob = ~p, weights = ~ w2 + w3, ...)
+    },
+    vector = function(x, ...) {
+      vc3_numbers(
+        x$y,
+        stage_id = list(x$psu, x$ssu),
+        weights = list(x$w2, x$w3),
+        ...
+      )
+    }
+  )
+  for (name in names(calls)) {
+    for (estimator in c("expansion", "ratio")) {
+      got <- calls[[name]](d, estimator = estimator)
+      expect_true(all(is.finite(got)), info = name)
+      expect_equal(
+        got,
+        calls[[name]](flipped, estimator = estimator),
+        tolerance = 1e-10,
+        info = paste(name, estimator)
+      )
+    }
+  }
+  by_region <- function(x) {
+    suppressWarnings(as.data.frame(varcomp(
+      y ~ psu / ssu,
+      data = x,
+      strata = ~region,
+      weights = ~ w2 + w3
+    )))
+  }
+  expect_equal(by_region(d), by_region(flipped), tolerance = 1e-10)
+})
+
+# The ratio of the two element terms has no unit variance in it, and
+# within_relvar_2 over the squared mean gives its scale.
+vc3_element_var <- function(d, ...) {
+  vc <- suppressWarnings(varcomp(
+    y ~ psu / ssu,
+    data = d,
+    weights = ~ w2 + w3,
+    ...
+  ))
+  element <- unname(vc$var_ratio * (1 - vc$icc))
+  scale <- unname(vc$within_relvar[2]) * (sum(d$w * d$y) / sum(d$w))^2
+  scale * element[1] / element[2]
+}
+
+# Rung 1, invariance: a constant added to the outcome changes no variance.
+test_that("the element variance within PSUs ignores the location of y", {
+  d <- vc3_unequal()
+  for (estimator in c("expansion", "ratio")) {
+    want <- vc3_element_var(d, estimator = estimator)
+    for (shift in c(-15, 10, 1000)) {
+      expect_equal(
+        vc3_element_var(transform(d, y = y + shift), estimator = estimator),
+        want,
+        tolerance = 1e-8,
+        info = paste(estimator, shift)
+      )
+    }
+  }
+})
+
+# Rung 3, 4 Monte Carlo standard errors plus 3% for the bias of a ratio of
+# estimates. The target is sum(N_i^2 S_i^2) over the PSUs of the frame.
+test_that("unequal SSU sizes leave the element variance unbiased", {
+  skip_on_cran()
+  set.seed(12)
+  fr <- do.call(
+    rbind,
+    lapply(1:8, function(i) {
+      do.call(
+        rbind,
+        lapply(1:12, function(j) {
+          n <- sample(4:24, 1)
+          data.frame(psu = i, ssu = j, n = n, y = 30 + i + rnorm(1) + rnorm(n))
+        })
+      )
+    })
+  )
+  size <- tapply(fr$y, fr$psu, length)
+  want <- sum(size^2 * tapply(fr$y, fr$psu, var))
+  unit <- split(seq_len(nrow(fr)), list(fr$ssu, fr$psu))
+  est <- vapply(
+    1:200,
+    function(r) {
+      set.seed(r)
+      take <- unlist(lapply(1:8, function(i) {
+        unlist(lapply(sample(12, 6) + 12 * (i - 1), function(k) {
+          sample(unit[[k]], 3)
+        }))
+      }))
+      d <- fr[take, ]
+      d$w2 <- 2
+      d$w3 <- d$n / 3
+      d$w <- d$w2 * d$w3
+      vc3_element_var(d) * sum(d$w)^2
+    },
+    numeric(1)
+  )
+  # The frame's 8 PSUs are all in the sample, so the term is 8 times the sum.
+  gap <- mean(est) / 8 / want - 1
+  expect_lt(abs(gap), 0.03 + 4 * sd(est) / 8 / want / sqrt(length(est)))
+})

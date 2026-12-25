@@ -72,14 +72,13 @@
 #'
 #' @return A `svyplan_n` object with `type = "proportion"`:
 #' \describe{
-#'   \item{`n`}{Required sample size, continuous and gross. It includes
+#'   \item{`n`}{Required sample size, whole and gross. It includes
 #'     `deff` and the division by
 #'     `resp_rate * eligibility_rate * eligible_per_unit`, so it counts the
-#'     units to issue, not the completed interviews. `$n` and `as.double()`
-#'     return the unrounded value, and [prec_prop()] at that value reproduces
-#'     `se`, `moe`, `cv` and `rmoe` exactly. `print()` and `as.integer()`
-#'     round it up to the whole number of units to field. With a finite `N`,
-#'     the size rounded up must not exceed `N`.}
+#'     units to issue, not the completed interviews. It is
+#'     `$continuous$n` rounded up to the whole number of units to field,
+#'     and [prec_prop()] at that size reproduces `se`, `moe`, `cv` and
+#'     `rmoe` exactly. With a finite `N`, it must not exceed `N`.}
 #'   \item{`se`, `moe`, `cv`, `rmoe`}{Precision at that `n`, as [prec_prop()]
 #'     reports it. `cv` is `se / p`. `moe` is half the length of the
 #'     interval of the chosen method, and equals `q * se` under `"wald"`
@@ -87,9 +86,8 @@
 #'     truncates a Wald interval at 0 or 1, `moe` exceeds half the reported
 #'     width. The three other intervals can be asymmetric about `p`, and
 #'     [confint()] returns their limits. `rmoe` is `moe / p`.}
-#'   \item{`integer`}{The integer solution, `n` in whole units and its
-#'     `se`, `moe`, `cv` and `rmoe`. `as.integer()` returns its `n`, the
-#'     size that `print()` shows.}
+#'   \item{`continuous`}{The continuous solution, `n` before rounding and
+#'     its `se`, `moe`, `cv` and `rmoe`.}
 #'   \item{`method`}{The interval method used.}
 #'   \item{`expected_cases`}{Expected number of positive respondents,
 #'     `n * resp_rate * eligibility_rate * eligible_per_unit * p`.}

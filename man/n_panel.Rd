@@ -139,14 +139,14 @@ the composition rather than the count. When no wave loses a unit, the
 counts are equal from the first period, but the composition is not.
 \code{period_visits} has one row per period and \code{visit}, the interview
 count of a cohort, on which its retention depends. It shows the
-composition behind the precision of each period. Both are continuous,
-as \code{waves} is.}
+composition behind the precision of each period.}
 \item{\code{target}}{The embedded object, unchanged.}
-\item{\code{integer}}{The plan at the whole recruitment, without
-assurance, under the names above (\code{n_issued} or \code{n_entrants},
+\item{\code{continuous}}{The plan at the recruitment before rounding,
+without assurance, under the names above (\code{n_issued} or \code{n_entrants},
 \code{n_in_sample}, \code{n_held}, \code{n_resp}, \code{se}, \code{moe}, \code{cv}, \code{rmoe},
-\code{waves}, \code{periods}, \code{period_visits}). Absent when the whole
-recruitment exceeds a finite population.}
+\code{waves}, \code{periods}, \code{period_visits}). When the whole recruitment
+exceeds a finite population, only this solution exists and the
+fields above are \code{NA}.}
 }
 }
 \description{
@@ -220,8 +220,8 @@ at least as many respondents as the design has at any later period, and
 strictly more as soon as a wave retains less than all of the one before.
 The two are equal when every \code{retention} is 1, for any \code{resp_rate},
 since it cancels from both sides. Otherwise the early precision is
-temporarily better. In the example below, the first period has 1,170
-respondents against 999 at equilibrium, \code{moe} 0.0287 against 0.0310,
+temporarily better. In the example below, the first period has 1,172
+respondents against 1,001 at equilibrium, \code{moe} 0.0286 against 0.0310,
 and the count decreases as the interview mix matures. A gradual start
 approaches the same figure from below. With either start, the early
 periods have a different response composition from the rest of the

@@ -102,10 +102,11 @@ only the finite population terms, as \link{overlap_model} describes.}
 \value{
 A \code{svyplan_power} object with components:
 \describe{
-\item{\code{n}}{Per-group sample size (scalar or length-2 for unequal groups).}
+\item{\code{n}}{Per-group sample size (scalar or length-2 for unequal groups), in
+whole units when solved for.}
 \item{\code{power}}{Achieved power.}
-\item{\code{integer}}{When solving for \code{n}, the integer solution, \code{n} in
-whole units and \code{power} at those sizes.}
+\item{\code{continuous}}{When solving for \code{n}, the continuous solution, \code{n}
+before rounding and \code{power} at those sizes.}
 \item{\code{effect}}{Effect size (difference in means).}
 \item{\code{type}}{\code{"mean"}.}
 \item{\code{solved}}{Which quantity was solved for

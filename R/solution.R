@@ -39,33 +39,75 @@
   invisible(NULL)
 }
 
+#' Store the two solutions of a fit
+#'
+#' The integer solution takes the plain fields. The continuous values of the
+#' same fields move to `$continuous`, under the same names.
+#' @keywords internal
+#' @noRd
+.store_solutions <- function(x, integer) {
+  continuous <- unclass(x)[intersect(names(integer), names(x))]
+  for (nm in names(integer)) {
+    x[nm] <- list(integer[[nm]])
+  }
+  x$continuous <- continuous
+  x
+}
+
+#' The continuous solution of a fit, or the result itself when it has one
+#' @keywords internal
+#' @noRd
+.continuous <- function(x) {
+  x[["continuous"]] %||% x
+}
+
+## Fields that describe the integer solution alone.
+.integer_only <- c(
+  "status",
+  "search",
+  "all_pass",
+  "budget_residual",
+  "n_certain",
+  "n_psu_draw",
+  "variance",
+  "screening",
+  "assured",
+  "assured_phase1",
+  "assured_capacity",
+  "assured_cost",
+  "assured_in_budget",
+  "assured_feasible"
+)
+
 #' A result read at one of its solutions
 #'
-#' The integer solution replaces the top-level fields of the same names.
+#' The continuous solution replaces the plain fields of the same names.
 #' @keywords internal
 #' @noRd
 .solution_view <- function(x, solution) {
-  int <- x[["integer"]]
-  x[["integer"]] <- NULL
-  if (
-    identical(solution, "continuous") &&
-      identical(x[["continuous_status"]], "infeasible")
-  ) {
-    stop(errorCondition(
-      "the continuous solution of this result is infeasible under its bounds. Use solution = \"integer\"",
-      class = "svyplan_error_no_solution"
-    ))
-  }
+  continuous <- x[["continuous"]]
   if (identical(solution, "integer")) {
-    if (is.null(int)) {
+    if (is.null(continuous) || .panel_fit_without_integer(x)) {
       stop(errorCondition(
         "this result has no integer solution",
         class = "svyplan_error_no_solution"
       ))
     }
-    for (nm in names(int)) {
-      x[nm] <- list(int[[nm]])
-    }
+    x[["continuous"]] <- NULL
+    return(x)
+  }
+  if (is.null(continuous)) {
+    return(x)
+  }
+  if (identical(continuous[["status"]], "infeasible")) {
+    stop(errorCondition(
+      "the continuous solution of this result is infeasible under its bounds. Use solution = \"integer\"",
+      class = "svyplan_error_no_solution"
+    ))
+  }
+  x[c("continuous", .integer_only)] <- NULL
+  for (nm in names(continuous)) {
+    x[nm] <- list(continuous[[nm]])
   }
   x
 }

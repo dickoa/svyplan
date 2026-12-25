@@ -29,12 +29,12 @@ test_that("the overlap share includes the frame", {
   )
   vo <- prec_change(
     var = 100,
-    n = f$n,
+    n = f$continuous$n,
     overlap = 0.2,
     overlap_cor = 0.6,
     N = 1200
   )$se^2
-  vi <- prec_change(var = 100, n = f$n, N = 1200)$se^2
+  vi <- prec_change(var = 100, n = f$continuous$n, N = 1200)$se^2
   expect_equal(f$params$overlap_share, vo / vi, tolerance = 1e-12)
   expect_gt(f$params$overlap_share, 1)
   expect_match(
@@ -53,7 +53,7 @@ test_that("the overlap share includes the frame", {
 
 test_that("a power print shows the power of the size it prints", {
   f <- power_mean(effect = 4, var = 100, deff = 1.37)
-  whole <- ceiling(f$n)
+  whole <- ceiling(f$continuous$n)
   at <- power_mean(
     effect = 4,
     var = 100,
@@ -61,7 +61,7 @@ test_that("a power print shows the power of the size it prints", {
     n = whole,
     power = NULL
   )$power
-  expect_equal(f$integer$power, at, tolerance = 1e-12)
+  expect_equal(f$power, at, tolerance = 1e-12)
   out <- capture.output(print(f))
   expect_identical(out[2], sprintf("  n per group  %d", whole))
   expect_identical(
@@ -71,18 +71,18 @@ test_that("a power print shows the power of the size it prints", {
   expect_match(out[5], "var = 100")
   p <- power_prop(p1 = 0.3, p2 = 0.4, ratio = 1.5)
   expect_equal(
-    p$integer$power,
-    power_prop(p1 = 0.3, p2 = 0.4, n = p$integer$n, power = NULL)$power,
+    p$power,
+    power_prop(p1 = 0.3, p2 = 0.4, n = p$n, power = NULL)$power,
     tolerance = 1e-12
   )
   d <- power_did(treat = c(0.3, 0.4), control = c(0.3, 0.32), outcome = "prop")
   expect_equal(
-    d$integer$power,
+    d$power,
     power_did(
       treat = c(0.3, 0.4),
       control = c(0.3, 0.32),
       outcome = "prop",
-      n = ceiling(d$n),
+      n = ceiling(d$continuous$n),
       power = NULL
     )$power,
     tolerance = 1e-12
@@ -126,9 +126,9 @@ test_that("the two-phase print reads the pool phase 1 classifies", {
   pinned <- x$detail$take_all
   expect_true(any(pinned))
   ## A pinned stratum takes its whole pool, floor(n_1 * 0.63 * share).
-  n1 <- x$integer$n[["n_phase1"]]
+  n1 <- x$n[["n_phase1"]]
   pool <- floor(n1 * 0.63 * fr$share[pinned])
-  expect_identical(x$integer$detail$.n_issued[pinned], pool)
+  expect_identical(x$detail$.n_issued[pinned], pool)
   expect_equal(
     as.numeric(tab$nu[pinned]),
     pool / (fr$share[pinned] * n1),
@@ -162,13 +162,13 @@ test_that("stratum labels follow the assignment rule", {
 
 test_that("the power curve holds the solved point and stops at N", {
   small <- power_mean(effect = 20, var = 100)
-  expect_lt(small$n, 10)
+  expect_lt(small$continuous$n, 10)
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off())
   expect_no_warning(plot(small))
   b <- power_prop(p1 = 0.3, p2 = 0.4, N = 400)
-  reach <- svyplan:::.power_curve_reach(b, b$n, 3 * b$n)
-  expect_lt(reach, 3 * b$n)
+  reach <- svyplan:::.power_curve_reach(b, b$continuous$n, 3 * b$continuous$n)
+  expect_lt(reach, 3 * b$continuous$n)
   expect_false(is.na(svyplan:::.power_curve_grid(b, reach)))
   expect_true(is.na(svyplan:::.power_curve_grid(b, reach + 1)))
   d <- power_did(

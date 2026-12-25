@@ -67,7 +67,7 @@ test_that("the free take under the stage correction counts eligible units", {
         cap = frame$N[h] / frame$N_1[h]
       )
       expect_equal(
-        fit$detail$.take_2[h],
+        fit$continuous$detail$.take_2[h],
         oracle,
         tolerance = 1e-6,
         info = paste(yield, collapse = "/")
@@ -105,7 +105,7 @@ test_that("three-stage free takes under the stage correction count eligible unit
     cap = c(2000 / 100, 40000 / 2000)
   )
   expect_equal(
-    unname(unlist(fit$detail[c(".take_2", ".take_3")])),
+    unname(unlist(fit$continuous$detail[c(".take_2", ".take_3")])),
     oracle,
     tolerance = 1e-4
   )
@@ -125,10 +125,10 @@ test_that("a free two-stage take keeps one expected response", {
     fit <- n_alloc(frame, cv = 0.03, alloc = "optimal", resp_rate = 0.5),
     "below 1 expected response.*'A'"
   )
-  expect_equal(fit$detail$.take_2[1], 2)
-  expect_gte(fit$integer$detail$.take_2[1], 2)
-  expect_gt(fit$detail$.take_2[2], 2)
-  expect_lte(fit$integer$cv, 0.03 + 1e-8)
+  expect_equal(fit$continuous$detail$.take_2[1], 2)
+  expect_gte(fit$detail$.take_2[1], 2)
+  expect_gt(fit$continuous$detail$.take_2[2], 2)
+  expect_lte(fit$cv, 0.03 + 1e-8)
 })
 
 test_that("free takes at three stages keep one expected response, as in n_cluster()", {
@@ -157,12 +157,12 @@ test_that("free takes at three stages keep one expected response, as in n_cluste
     resp_rate = 0.2
   ))
   expect_equal(
-    unname(unlist(fit$detail[c(".take_2", ".take_3")])),
-    unname(ref$n[2:3]),
+    unname(unlist(fit$continuous$detail[c(".take_2", ".take_3")])),
+    unname(ref$continuous$n[2:3]),
     tolerance = 1e-6
   )
-  expect_gte(fit$integer$detail$.take_3, 5)
-  expect_gte(fit$integer$detail$.take_2, 1)
+  expect_gte(fit$detail$.take_3, 5)
+  expect_gte(fit$detail$.take_2, 1)
 })
 
 test_that("a three-stage take rises past the PSU universe as a two-stage one does", {
@@ -179,20 +179,22 @@ test_that("a three-stage take rises past the PSU universe as a two-stage one doe
     N_1 = c(3, 8)
   )
   fit <- n_alloc(frame, cv = 0.025, alloc = "optimal")
-  expect_lte(fit$integer$cv, 0.025 + 1e-8)
-  expect_true(all(fit$detail$.n_1 <= frame$N_1 + 1e-9))
-  expect_true(all(fit$integer$detail$.n_1 <= frame$N_1))
-  risen <- fit$detail$.n_1 >= frame$N_1 - 1e-9
+  expect_lte(fit$cv, 0.025 + 1e-8)
+  expect_true(all(fit$continuous$detail$.n_1 <= frame$N_1 + 1e-9))
+  expect_true(all(fit$detail$.n_1 <= frame$N_1))
+  risen <- fit$continuous$detail$.n_1 >= frame$N_1 - 1e-9
   expect_true(any(risen))
   expect_equal(
-    fit$detail$.n[risen],
-    frame$N_1[risen] * fit$detail$.take_2[risen] * fit$detail$.take_3[risen],
+    fit$continuous$detail$.n[risen],
+    frame$N_1[risen] *
+      fit$continuous$detail$.take_2[risen] *
+      fit$continuous$detail$.take_3[risen],
     tolerance = 1e-9
   )
 
   two <- frame[, setdiff(names(frame), c("icc_2", "cost_3"))]
   fit_2 <- n_alloc(two, cv = 0.025, alloc = "optimal")
-  expect_lte(fit_2$integer$cv, 0.025 + 1e-8)
+  expect_lte(fit_2$cv, 0.025 + 1e-8)
 })
 
 ## A response floor the stage size cannot hold
@@ -226,7 +228,7 @@ test_that("a free take whose floor exceeds its stage size is an error", {
   at_cap <- suppressWarnings(
     n_alloc(f, n = 20, alloc = "optimal", fpc = "none", resp_rate = .5)
   )
-  expect_identical(at_cap$integer$detail$.take_3, 2L)
+  expect_identical(at_cap$detail$.take_3, 2L)
   # A fixed take is never raised to the floor, and one below it is refused.
   expect_error(
     n_alloc(
@@ -252,10 +254,10 @@ test_that("a two-stage whole take stays within the PSU size under the stage corr
   )
   fit <- suppressWarnings(n_alloc(f2, n = 10, alloc = "optimal", fpc = "stage"))
   expect_identical(
-    c(fit$integer$detail$.n_1, fit$integer$detail$.take_2),
+    c(fit$detail$.n_1, fit$detail$.take_2),
     c(5L, 2L)
   )
-  expect_equal(fit$integer$cost, 5010)
+  expect_equal(fit$cost, 5010)
   for (budget in c(3000, 6000)) {
     fb <- suppressWarnings(n_alloc(
       f2,
@@ -263,8 +265,8 @@ test_that("a two-stage whole take stays within the PSU size under the stage corr
       alloc = "optimal",
       fpc = "stage"
     ))
-    expect_lte(fb$integer$detail$.take_2, 2L)
-    expect_lte(fb$integer$cost, budget)
+    expect_lte(fb$detail$.take_2, 2L)
+    expect_lte(fb$cost, budget)
   }
   expect_error(
     n_alloc(f2, n = 10, alloc = "optimal", fpc = "stage", resp_rate = .2),
@@ -323,7 +325,10 @@ test_that("a fixed take above its stage size is an error under the stage correct
     alloc = "optimal",
     fpc = "stage"
   ))
-  expect_equal(c(at_cap$detail$.take_2, at_cap$integer$detail$.take_2), c(4, 4))
+  expect_equal(
+    c(at_cap$continuous$detail$.take_2, at_cap$detail$.take_2),
+    c(4, 4)
+  )
 })
 
 ## Stage sizes cap every take under every correction
@@ -353,20 +358,20 @@ test_that("stage sizes cap continuous and whole takes under every correction", {
           n_alloc,
           c(list(fr, alloc = "optimal", fpc = fpc), target)
         ))
-        cont <- unlist(z$detail[paste0(".take_", 2:S)])
-        whole <- unlist(z$integer$detail[paste0(".take_", 2:S)])
+        cont <- unlist(z$continuous$detail[paste0(".take_", 2:S)])
+        whole <- unlist(z$detail[paste0(".take_", 2:S)])
         expect_true(all(cont <= caps[[nm]] + 1e-9), info = id)
         expect_true(all(whole <= caps[[nm]]), info = id)
-        expect_lte(z$detail$.n_1, 10 + 1e-9)
-        expect_gt(z$integer$cv, 0)
+        expect_lte(z$continuous$detail$.n_1, 10 + 1e-9)
+        expect_gt(z$cv, 0)
         expect_equal(
           suppressWarnings(prec_alloc(z, solution = "continuous"))$cv,
-          z$cv,
+          z$continuous$cv,
           info = id
         )
         expect_equal(
           suppressWarnings(prec_alloc(z))$cv,
-          z$integer$cv,
+          z$cv,
           info = id
         )
         checked <- c(checked, id)
@@ -394,8 +399,12 @@ test_that("a total past what the stages contain is an error before allocation", 
   ## With one SSU per PSU, 10 PSUs of 1 SSU of 2 units hold 20.
   for (fpc in c("none", "unit", "stage")) {
     full <- suppressWarnings(n_alloc(f, n = 20, alloc = "optimal", fpc = fpc))
-    expect_equal(c(full$detail$.n_1, full$detail$.take_3), c(10, 2), info = fpc)
-    expect_equal(full$integer$detail$.n, 20, info = fpc)
+    expect_equal(
+      c(full$continuous$detail$.n_1, full$continuous$detail$.take_3),
+      c(10, 2),
+      info = fpc
+    )
+    expect_equal(full$detail$.n, 20, info = fpc)
     expect_error(
       suppressWarnings(n_alloc(f, n = 30, alloc = "optimal", fpc = fpc)),
       "ceiling comes from the stage sizes",
@@ -407,7 +416,8 @@ test_that("a total past what the stages contain is an error before allocation", 
   f4 <- transform(f, N_3 = 32, N = 64, icc_3 = .1, cost_4 = 1)
   fit <- suppressWarnings(n_alloc(f4, n = 20, alloc = "optimal", fpc = "stage"))
   expect_true(all(
-    c(fit$detail$.take_3, fit$detail$.take_4) <= c(1.6, 2) + 1e-9
+    c(fit$continuous$detail$.take_3, fit$continuous$detail$.take_4) <=
+      c(1.6, 2) + 1e-9
   ))
   expect_error(
     suppressWarnings(n_alloc(f4, n = 32, alloc = "optimal", fpc = "stage")),
@@ -451,7 +461,10 @@ test_that("fixed takes, fractional caps and missing sizes meet the capacity rule
     alloc = "optimal",
     fpc = "none"
   ))
-  expect_equal(c(half$detail$.take_2, half$integer$detail$.take_2), c(1.5, 2))
+  expect_equal(
+    c(half$continuous$detail$.take_2, half$detail$.take_2),
+    c(1.5, 2)
+  )
   ## 2.5 units per SSU: one expected response at rate .4 needs 2.5, which
   ## whole units cannot give, and at rate .5 needs 2.
   wide <- transform(base, N = 50)
@@ -466,7 +479,7 @@ test_that("fixed takes, fractional caps and missing sizes meet the capacity rule
     fpc = "none",
     resp_rate = .5
   ))
-  expect_equal(c(ok$detail$.take_3, ok$integer$detail$.take_3), c(2.5, 2))
+  expect_equal(c(ok$continuous$detail$.take_3, ok$detail$.take_3), c(2.5, 2))
   ## Without N_2 neither ratio is known, so neither take is capped.
   open <- base
   open$N_2 <- NULL
@@ -476,7 +489,7 @@ test_that("fixed takes, fractional caps and missing sizes meet the capacity rule
     alloc = "optimal",
     fpc = "unit"
   ))
-  expect_gt(wide_open$detail$.take_2, 2)
+  expect_gt(wide_open$continuous$detail$.take_2, 2)
 })
 
 test_that("whole capacity clips a fixed fractional take before multiplying", {
@@ -498,9 +511,9 @@ test_that("whole capacity clips a fixed fractional take before multiplying", {
     for (take_3 in c(NA_real_, 2)) {
       frame <- transform(f, take_3 = take_3)
       fit <- n_alloc(frame, n = 40, alloc = "optimal", fpc = fpc)
-      expect_equal(fit$integer$detail$.n, 40)
+      expect_equal(fit$detail$.n, 40)
       expect_equal(
-        c(fit$integer$detail$.take_2, fit$integer$detail$.take_3),
+        c(fit$detail$.take_2, fit$detail$.take_3),
         c(2, 2)
       )
       expect_error(
@@ -525,7 +538,7 @@ test_that("every PSU of the frame keeps a unit when a stage size is missing", {
     cost_2 = 1,
     cost_3 = 1
   )
-  room <- function(fit) 30 + fit$integer$detail$.n_1
+  room <- function(fit) 30 + fit$detail$.n_1
   checked <- character(0)
   for (fpc in c("unit", "none")) {
     for (target in list(list(n = 20), list(cv = .05), list(budget = 1040))) {
@@ -534,10 +547,13 @@ test_that("every PSU of the frame keeps a unit when a stage size is missing", {
         n_alloc,
         c(list(f, alloc = "optimal", fpc = fpc), target)
       ))
-      expect_lte(fit$integer$detail$.n, room(fit))
-      expect_lte(fit$detail$.n, 30 + fit$detail$.n_1 + 1e-9)
-      if (fit$integer$detail$.n_1 < 10) {
-        expect_gt(fit$integer$cv, 0)
+      expect_lte(fit$detail$.n, room(fit))
+      expect_lte(
+        fit$continuous$detail$.n,
+        30 + fit$continuous$detail$.n_1 + 1e-9
+      )
+      if (fit$detail$.n_1 < 10) {
+        expect_gt(fit$cv, 0)
       }
       checked <- c(checked, id)
     }
@@ -553,7 +569,7 @@ test_that("every PSU of the frame keeps a unit when a stage size is missing", {
     )
   }
   expect_equal(
-    suppressWarnings(n_alloc(partial, n = 20, fpc = "unit"))$integer$detail$.n,
+    suppressWarnings(n_alloc(partial, n = 20, fpc = "unit"))$detail$.n,
     20
   )
   expect_error(
@@ -612,14 +628,14 @@ test_that("searched designs at a missing stage size match enumeration under the 
       fpc = fpc
     ))
     expect_equal(
-      fit$integer$cv,
+      fit$cv,
       min(cv[grid$cost <= 1040]),
       tolerance = 1e-9,
       info = fpc
     )
     fit <- suppressWarnings(n_alloc(f, cv = .05, alloc = "optimal", fpc = fpc))
     expect_equal(
-      fit$integer$cost,
+      fit$cost,
       min(grid$cost[cv <= .05 * (1 + 1e-9)]),
       info = fpc
     )
@@ -652,7 +668,7 @@ test_that("a fixed total is fielded exactly whenever some whole design reaches i
   for (fpc in c("unit", "none")) {
     for (n in 2:40) {
       fit <- suppressWarnings(n_alloc(f, n = n, alloc = "optimal", fpc = fpc))
-      d <- fit$integer$detail
+      d <- fit$detail
       expect_lte(d$.n, 30 + d$.n_1)
       if (n %in% reach) {
         expect_equal(d$.n, n, info = paste(fpc, n))
@@ -671,8 +687,11 @@ test_that("a fixed total is fielded exactly whenever some whole design reaches i
     alloc = "optimal",
     fpc = "none"
   ))
-  expect_equal(census$detail$.n_1, 10)
-  expect_equal(census$detail$.take_2 * census$detail$.take_3, 4)
+  expect_equal(census$continuous$detail$.n_1, 10)
+  expect_equal(
+    census$continuous$detail$.take_2 * census$continuous$detail$.take_3,
+    4
+  )
   ## With N_2 = 20 the takes are 2 and 2, so 30 is out of reach and the
   ## rounding keeps its nearest total.
   full <- suppressWarnings(n_alloc(
@@ -682,10 +701,10 @@ test_that("a fixed total is fielded exactly whenever some whole design reaches i
     fpc = "stage"
   ))
   expect_equal(
-    c(full$integer$detail$.take_2, full$integer$detail$.take_3),
+    c(full$detail$.take_2, full$detail$.take_3),
     c(2, 2)
   )
-  expect_equal(full$integer$detail$.n, 32)
+  expect_equal(full$detail$.n, 32)
 })
 
 test_that("an exact fixed total keeps the strata that already met theirs", {
@@ -708,8 +727,8 @@ test_that("an exact fixed total keeps the strata that already met theirs", {
       alloc = "optimal",
       fpc = "none"
     ))
-    expect_equal(sum(fit$integer$detail$.n), n, info = n)
-    d <- fit$integer$detail
+    expect_equal(sum(fit$detail$.n), n, info = n)
+    d <- fit$detail
     expect_true(all(d$.n <= d$N - d$N_1 + d$.n_1), info = n)
   }
 })
@@ -757,8 +776,8 @@ test_that("a response floor above the mean PSU size prices a reachable census", 
       fpc = fpc,
       resp_rate = .2
     ))
-    expect_equal(fit$integer$cv, min(cv), tolerance = 1e-9, info = fpc)
-    expect_lte(fit$integer$cost, 1040)
+    expect_equal(fit$cv, min(cv), tolerance = 1e-9, info = fpc)
+    expect_lte(fit$cost, 1040)
   }
 })
 
@@ -786,9 +805,9 @@ test_that("a smaller take product counts toward whole capacity when it holds mor
   cap <- max(pmin(10, floor(30 / (8 * b - 1))) * 8 * b)
   expect_equal(cap, 32)
   fit <- suppressWarnings(n_alloc(f4, n = 32, alloc = "optimal", fpc = "none"))
-  expect_equal(fit$integer$detail$.n, 32)
+  expect_equal(fit$detail$.n, 32)
   expect_equal(
-    c(fit$integer$detail$.take_3, fit$integer$detail$.take_4),
+    c(fit$detail$.take_3, fit$detail$.take_4),
     c(4, 2)
   )
   expect_error(
@@ -821,12 +840,15 @@ test_that("fixed takes beyond one PSU's room are an error, and the field keeps t
     alloc = "optimal",
     fpc = "none"
   ))
-  expect_equal(c(fit$detail$.take_2, fit$detail$.take_3), c(31, 1))
   expect_equal(
-    c(fit$integer$detail$.take_2, fit$integer$detail$.take_3),
+    c(fit$continuous$detail$.take_2, fit$continuous$detail$.take_3),
     c(31, 1)
   )
-  expect_equal(fit$integer$detail$.n, 31)
+  expect_equal(
+    c(fit$detail$.take_2, fit$detail$.take_3),
+    c(31, 1)
+  )
+  expect_equal(fit$detail$.n, 31)
 })
 
 test_that("the fixed-size repair runs when rounding fails and moves units across strata", {
@@ -849,7 +871,7 @@ test_that("the fixed-size repair runs when rounding fails and moves units across
     fpc = "none",
     min_n_stratum = 25
   ))
-  expect_equal(floored$integer$detail$.n, 25)
+  expect_equal(floored$detail$.n, 25)
   ## Oracle: the whole totals each stratum reaches within the room, and the
   ## pairs of them that make n.
   grid <- expand.grid(a = 1:10, b = 1:31, c = 1:31)
@@ -857,8 +879,8 @@ test_that("the fixed-size repair runs when rounding fails and moves units across
   reach <- sort(unique(with(grid, a * b * c)))
   two <- rbind(transform(f, stratum = "A"), transform(f, stratum = "B"))
   fit <- suppressWarnings(n_alloc(two, n = 68, alloc = "optimal", fpc = "none"))
-  expect_equal(sum(fit$integer$detail$.n), 68)
-  expect_true(all(fit$integer$detail$.n %in% reach))
+  expect_equal(sum(fit$detail$.n), 68)
+  expect_true(all(fit$detail$.n %in% reach))
   expect_false(34 %in% reach)
   ## Far from the continuous design an exact total is not worth taking: a
   ## prime total of 2000003 would need one PSU of two million.
@@ -880,8 +902,8 @@ test_that("the fixed-size repair runs when rounding fails and moves units across
     alloc = "optimal",
     fpc = "none"
   ))
-  expect_equal(prime$integer$detail$.n_1, 1000)
-  expect_lte(abs(prime$integer$detail$.n - 2000003), 50)
+  expect_equal(prime$detail$.n_1, 1000)
+  expect_lte(abs(prime$detail$.n - 2000003), 50)
 })
 
 ## Whole capacity and the fixed-size selection across strata and domains
@@ -947,9 +969,9 @@ test_that("a large fixed take prices its capacity without listing the products",
   fit <- suppressWarnings(n_alloc(f, n = 20e6, alloc = "optimal", fpc = "none"))
   expect_equal(
     c(
-      fit$integer$detail$.n_1,
-      fit$integer$detail$.take_2,
-      fit$integer$detail$.take_3
+      fit$detail$.n_1,
+      fit$detail$.take_2,
+      fit$detail$.take_3
     ),
     c(2, 10e6, 1)
   )
@@ -982,7 +1004,7 @@ test_that("a stratum with every take fixed offers its own totals to the fixed-si
       fpc = fpc,
       min_n_stratum = c(25, 4)
     ))
-    d <- fit$integer$detail
+    d <- fit$detail
     expect_equal(d$.n, c(25, 4), info = fpc)
     expect_equal(
       c(d$.n_1[2], d$.take_2[2], d$.take_3[2]),
@@ -1026,7 +1048,7 @@ test_that("domain floors are met while the strata totals are chosen", {
         fpc = "none",
         min_n_domain = data.frame(domain = "d", level = lv, min_n = 34)
       ))
-      d <- fit$integer$detail
+      d <- fit$detail
       id <- paste(lv, rows[1])
       expect_equal(sum(d$.n), 68, info = id)
       expect_equal(d$.n[d$stratum == lv], 35, info = id)
@@ -1047,7 +1069,7 @@ test_that("domain floors are met while the strata totals are chosen", {
       fpc = "none",
       min_n_domain = floor_a
     ))
-    d <- fit$integer$detail
+    d <- fit$detail
     expect_equal(sum(d$.n), n + 1, info = n)
     expect_gte(d$.n[1], 34)
     expect_true(all(d$.n %in% reach), info = n)
@@ -1071,8 +1093,8 @@ test_that("below one continuous PSU the exact design may take more PSUs", {
   )
   for (fpc in c("none", "unit", "stage")) {
     fit <- suppressWarnings(n_alloc(f, n = 3, alloc = "optimal", fpc = fpc))
-    d <- fit$detail
-    di <- fit$integer$detail
+    d <- fit$continuous$detail
+    di <- fit$detail
     expect_lt(d$.n_1, 1)
     expect_equal(
       c(di$.n, di$.n_1, di$.take_2, di$.take_3),
@@ -1165,7 +1187,7 @@ test_that("fixed-size designs over random small frames stay within every bound",
     if (is.null(fit)) {
       next
     }
-    d <- fit$integer$detail
+    d <- fit$detail
     for (h in seq_len(H)) {
       g <- sets[[h]]
       expect_true(
@@ -1223,7 +1245,7 @@ test_that("strata targets follow what whole takes reach, and their shares stay i
     alloc = "optimal",
     fpc = "none"
   ))
-  expect_equal(abs(sum(fit$integer$detail$.n) - 39), 1)
+  expect_equal(abs(sum(fit$detail$.n) - 39), 1)
   ## C holds 24 whole units, less than its share of 32.7. A then fields 10,
   ## near its own share of 9.6, for an exact 66.
   three <- data.frame(
@@ -1253,8 +1275,8 @@ test_that("strata targets follow what whole takes reach, and their shares stay i
     fpc = "unit",
     min_n_stratum = c(1, 3, 3)
   ))
-  expect_equal(sum(fit$integer$detail$.n), 66)
-  expect_equal(fit$integer$detail$.n[3], 24)
+  expect_equal(sum(fit$detail$.n), 66)
+  expect_equal(fit$detail$.n[3], 24)
 })
 
 test_that("a floor the selected totals meet leaves the fixed-size design as chosen", {
@@ -1289,8 +1311,8 @@ test_that("a floor the selected totals meet leaves the fixed-size design as chos
     domains = "d",
     min_n_domain = data.frame(domain = "d", level = "y", min_n = 2)
   ))
-  expect_equal(free$integer$detail$.n, c(2, 5))
-  expect_equal(held$integer$detail$.n, c(2, 5))
+  expect_equal(free$detail$.n, c(2, 5))
+  expect_equal(held$detail$.n, c(2, 5))
 })
 
 ## The whole PSU room at an exact counting boundary
@@ -1346,11 +1368,11 @@ test_that("a large whole budget fit leaves a unit for each unsampled PSU", {
     alloc = "optimal",
     fpc = "unit"
   ))
-  d <- fit$integer$detail
+  d <- fit$detail
   expect_equal(d$.n_1, 1)
   expect_equal(d$.n, P)
   expect_lte(d$.n, f$N - f$N_1 + d$.n_1)
-  expect_gt(fit$integer$cv, 0)
+  expect_gt(fit$cv, 0)
   ## One PSU of 2e12 leaves the other PSU empty, so two PSUs of 1e12 hold most.
   expect_identical(
     svyplan:::.ms_whole_capacity(3e12, 2, c(1e12, 1), c(1e12, Inf)),
@@ -1390,8 +1412,8 @@ test_that("a whole-size window disjoint from row bounds offers no targets", {
     }
   )
   fit <- suppressWarnings(n_alloc(f, n = 2401, alloc = "optimal", fpc = "none"))
-  expect_gt(fit$detail$.n[1], 2150)
-  expect_equal(fit$integer$detail$.n, c(2000, 400))
+  expect_gt(fit$continuous$detail$.n[1], 2150)
+  expect_equal(fit$detail$.n, c(2000, 400))
   expect_true(2000 %in% targets_a)
   expect_true(all(targets_a <= 2000))
 })
@@ -1441,7 +1463,7 @@ test_that("a domain floor above what its strata contain in whole units is an err
     domains = "d",
     min_n_domain = floor_at(1000)
   ))
-  expect_equal(fit$integer$detail$.n, c(1000, 900))
+  expect_equal(fit$detail$.n, c(1000, 900))
 })
 
 ## Stage caps from adjacent sizes at large counts
@@ -1494,7 +1516,7 @@ test_that("whole stage caps follow the size ratio at a billion units per parent"
         target
       )
     ))
-    expect_equal(fit$integer$detail$.take_3, 1, info = names(target))
+    expect_equal(fit$detail$.take_3, 1, info = names(target))
   }
   two <- data.frame(
     stratum = "A",
@@ -1512,7 +1534,7 @@ test_that("whole stage caps follow the size ratio at a billion units per parent"
     alloc = "optimal",
     fpc = "none"
   ))
-  expect_equal(fit$integer$detail$.take_2, 1)
+  expect_equal(fit$detail$.take_2, 1)
   ## A take at an exact ratio still fits.
   exact <- suppressWarnings(n_alloc(
     transform(f, N = 2 * N2, take_3 = 2),
@@ -1520,7 +1542,7 @@ test_that("whole stage caps follow the size ratio at a billion units per parent"
     alloc = "optimal",
     fpc = "none"
   ))
-  expect_equal(exact$integer$detail$.take_3, 2)
+  expect_equal(exact$detail$.take_3, 2)
   ## A whole take is held to the whole cap, so 1e6 does not fit 999999.9999995
   ## even though the two differ by less than 1e-12 of the cap.
   big <- data.frame(
@@ -1551,7 +1573,10 @@ test_that("whole stage caps follow the size ratio at a billion units per parent"
     alloc = "optimal",
     fpc = "none"
   ))
-  expect_equal(c(fit$detail$.take_3, fit$integer$detail$.take_3), c(1e6, 1e6))
+  expect_equal(
+    c(fit$continuous$detail$.take_3, fit$detail$.take_3),
+    c(1e6, 1e6)
+  )
   ## A fractional take is compared with the ratio itself.
   small <- data.frame(
     stratum = "A",
@@ -1572,7 +1597,7 @@ test_that("whole stage caps follow the size ratio at a billion units per parent"
       n = 40,
       alloc = "optimal",
       fpc = "stage"
-    )$detail$.take_2,
+    )$continuous$detail$.take_2,
     2.6
   )
   expect_error(
@@ -1654,9 +1679,9 @@ test_that("no joint fit is classified optimal with a failing constraint", {
               fpc = fpc
             ))
             if (identical(fit$optimization$classification, "optimal")) {
-              expect_true(all(fit$constraints$.pass))
+              expect_true(all(fit$continuous$constraints$.pass))
             }
-            expect_true(all(fit$integer$constraints$.pass))
+            expect_true(all(fit$constraints$.pass))
             seen <- c(seen, paste(fpc, take_A, take_B, sd_A, icc))
           }
         }

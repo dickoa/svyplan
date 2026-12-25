@@ -197,22 +197,18 @@
 #' @noRd
 .lines_cluster_n <- function(x) {
   p <- x$params
-  op <- x$integer
   mode <- .cluster_mode(p)
-  search <- .cluster_search_entry(op$search, mode)
+  search <- .cluster_search_entry(x$search, mode)
   if (!is.null(x$indicators)) {
     return(.lines_cluster_multi_n(x, mode, search))
   }
-  n <- if (!is.null(op)) op$n else .whole_count(x$n)
-  total <- if (!is.null(op)) op$total_n else prod(n)
-  cv <- if (!is.null(op)) op$cv else x$cv
-  cost <- if (!is.null(op)) op$cost else x$cost
+  cv <- x$cv
   rows <- c(
     list(
-      `integer solution` = .cluster_chain(n),
+      `integer solution` = .cluster_chain(x$n),
       stages = .cluster_stage_names(x$n)
     ),
-    .cluster_yield_row(p, total),
+    .cluster_yield_row(p, x$total_n),
     list(
       cv = if (is.na(cv)) {
         "needs unit_relvar"
@@ -221,13 +217,13 @@
       } else {
         .fmt_sig(cv)
       },
-      cost = if (!is.na(cost)) .fmt_amount(cost)
+      cost = if (!is.na(x$cost)) .fmt_amount(x$cost)
     ),
     .cluster_df_row(x),
     list(search = search, assumptions = .cluster_assumptions(p, mode))
   )
   c(
-    .cluster_title(x$stages, op$search, mode, costed = !is.null(p$stage_cost)),
+    .cluster_title(x$stages, x$search, mode, costed = !is.null(p$stage_cost)),
     .block_lines(rows)
   )
 }
@@ -237,7 +233,6 @@
 #' @noRd
 .lines_cluster_multi_n <- function(x, mode, search) {
   p <- x$params
-  op <- x$integer
   s <- summary(x)
   ind <- s$indicators
   short <- .cluster_short(ind)
@@ -252,11 +247,10 @@
     )
   }
   rows <- if (is.null(domains)) {
-    n <- if (!is.null(op)) op$n else .whole_count(x$n)
     list(
-      `integer solution` = .cluster_chain(n),
+      `integer solution` = .cluster_chain(x$n),
       stages = .cluster_stage_names(x$n),
-      cost = if (!is.null(p$stage_cost)) .fmt_amount(op$cost %||% x$cost),
+      cost = if (!is.null(p$stage_cost)) .fmt_amount(x$cost),
       targets = n_targets
     )
   } else {
@@ -299,7 +293,7 @@
   c(
     .cluster_title(
       x$stages,
-      op$search,
+      x$search,
       mode,
       indicators = nrow(x$detail %||% ind),
       domains = if (is.null(domains)) 0L else nrow(domains),

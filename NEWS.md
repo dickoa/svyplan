@@ -1,4 +1,4 @@
-# svyplan 0.37.0
+# svyplan 0.38.0
 
 First CRAN release.
 

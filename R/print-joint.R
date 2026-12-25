@@ -292,16 +292,15 @@
 #' @noRd
 .lines_bethel_n <- function(x) {
   opt <- x$optimization
-  op <- x$integer
   budget_mode <- identical(x$params$mode, "budget_objective")
   worst <- identical(x$params$objective_rule, "worst")
   register <- !is.null(x$params$psu)
   status <- .joint_bound_status(
     .bethel_summary_bounds(x, .bethel_summary_allocation(x, TRUE), TRUE)
   )
-  oc <- op$constraints
-  floors <- op$domain_floors
-  field_objective <- op$objective
+  oc <- x$constraints
+  floors <- x$domain_floors
+  field_objective <- x$objective
   worst_cv <- if (
     budget_mode &&
       worst &&
@@ -311,7 +310,7 @@
     hit <- field_objective[field_objective$.binding, , drop = FALSE]
     sprintf(
       "%s (%s)",
-      .fmt_sig(sqrt(op$objective_value)),
+      .fmt_sig(sqrt(x$objective_value)),
       paste(
         .joint_constraint_label(hit$name, hit$domain, hit$level),
         collapse = ", "
@@ -320,8 +319,8 @@
   }
   rows <- c(
     list(
-      n = .fmt_count_n(op$n),
-      cost = .fmt_amount(op$cost),
+      n = .fmt_count_n(x$n),
+      cost = .fmt_amount(x$cost),
       budget = if (budget_mode) {
         .joint_budget_entry(
           x$params$budget,
@@ -330,7 +329,7 @@
         )
       }
     ),
-    if (register) .joint_psu_entries(x$psu, op$n_psu_draw),
+    if (register) .joint_psu_entries(x$psu, x$n_psu_draw),
     list(
       targets = if (nrow(oc) > 0L) {
         sprintf("%d of %d pass", sum(oc$.pass), nrow(oc))
@@ -340,7 +339,7 @@
       },
       bounds = .joint_bounds_entry(status),
       objective = if (budget_mode) {
-        .joint_objective_entry(worst, .fmt_sig(op$objective_value))
+        .joint_objective_entry(worst, .fmt_sig(x$objective_value))
       },
       `worst cv` = worst_cv,
       search = .joint_search_entry(opt$search),
@@ -351,12 +350,13 @@
     )
   )
   violated <- oc[!oc$.pass, , drop = FALSE]
+  solved <- x$continuous$constraints
   binding <- oc[
-    oc$constraint %in% x$constraints$constraint[x$constraints$.binding],
+    oc$constraint %in% solved$constraint[solved$.binding],
     ,
     drop = FALSE
   ]
-  where <- "$integer$constraints"
+  where <- "$constraints"
   c(
     .joint_title(x, assessed = FALSE),
     .block_lines(rows),
@@ -374,14 +374,14 @@
       "Missed domain floors",
       .joint_missed_floors(floors),
       6L,
-      "$integer$domain_floors"
+      "$domain_floors"
     ),
     if (budget_mode && !is.null(field_objective)) {
       .joint_table(
         "Objective",
         .joint_objective_rows(field_objective),
         6L,
-        "$integer$objective"
+        "$objective"
       )
     }
   )

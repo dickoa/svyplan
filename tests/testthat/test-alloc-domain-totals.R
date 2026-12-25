@@ -20,14 +20,16 @@ test_that("each domain total is allocated within its domain", {
     n = c(North = 60, South = 40),
     alloc = "proportional"
   )
-  expect_equal(fit$detail$.n, c(24, 36, 14.4, 25.6))
-  expect_equal(fit$integer$detail$.n, c(24, 36, 14, 26))
+  expect_equal(fit$continuous$detail$.n, c(24, 36, 14.4, 25.6))
+  expect_equal(fit$detail$.n, c(24, 36, 14, 26))
+  expect_equal(fit$continuous$domains$.n, c(60, 40))
   expect_equal(fit$domains$.n, c(60, 40))
-  expect_equal(fit$integer$domains$.n, c(60, 40))
-  expect_equal(fit$n, 100)
+  expect_equal(fit$continuous$n, 100)
   expect_identical(fit$params$n, c(North = 60, South = 40))
-  expect_true(all(is.na(fit$detail$.bound_source)))
-  expect_false(any(c(".min_n", ".floor_binding") %in% names(fit$domains)))
+  expect_true(all(is.na(fit$continuous$detail$.bound_source)))
+  expect_false(any(
+    c(".min_n", ".floor_binding") %in% names(fit$continuous$domains)
+  ))
 
   ## Power weights N^0.5, so the split of 60 is sqrt(2000) to sqrt(3000).
   fit <- n_alloc(
@@ -39,7 +41,7 @@ test_that("each domain total is allocated within its domain", {
   )
   w <- sqrt(c(2000, 3000, 1800, 3200))
   expect_equal(
-    fit$detail$.n,
+    fit$continuous$detail$.n,
     c(60 * w[1:2] / sum(w[1:2]), 40 * w[3:4] / sum(w[3:4]))
   )
   expect_identical(names(fit$params$n), c("North", "South"))
@@ -51,24 +53,24 @@ test_that("the precision is that of the assembled design", {
   fit <- n_alloc(fr, domains = "province", n = c(North = 60, South = 40))
   w <- fr$N * sd
   expect_equal(
-    fit$detail$.n,
+    fit$continuous$detail$.n,
     c(60 * w[1:2] / sum(w[1:2]), 40 * w[3:4] / sum(w[3:4]))
   )
-  expect_equal(fit$integer$detail$.n, c(18, 42, 10, 30))
-  for (x in list(fit, fit$integer)) {
+  expect_equal(fit$detail$.n, c(18, 42, 10, 30))
+  for (x in list(fit, fit$continuous)) {
     n_h <- x$detail$.n
     v <- (1 - n_h / fr$N) * sd^2 / n_h
     expect_equal(x$se, sqrt(sum((fr$N / sum(fr$N))^2 * v)))
     expect_equal(x$domains$.se[1L], sqrt(sum((fr$N[1:2] / 5000)^2 * v[1:2])))
   }
   ## The exact whole Neyman allocation of each domain, by enumeration.
-  expect_identical(fit$integer$status, "optimal")
+  expect_identical(fit$status, "optimal")
   v <- function(n, h) sum((fr$N[h] * sd[h])^2 / n)
   for (d in list(list(1:2, 60), list(3:4, 40))) {
     all <- vapply(1:(d[[2L]] - 1), function(k) v(c(k, d[[2L]] - k), d[[1L]]), 1)
     expect_identical(
       which.min(all),
-      as.integer(fit$integer$detail$.n[d[[1L]]][1L])
+      as.integer(fit$detail$.n[d[[1L]]][1L])
     )
   }
 })
@@ -89,8 +91,8 @@ test_that("the integer status is judged within each domain", {
     )
     c(first[which.min(v)], total - first[which.min(v)])
   }
-  expect_equal(fit$integer$detail$.n, c(best(1:2, 60, 4), best(3:4, 40, 5)))
-  expect_identical(fit$integer$status, "optimal")
+  expect_equal(fit$detail$.n, c(best(1:2, 60, 4), best(3:4, 40, 5)))
+  expect_identical(fit$status, "optimal")
 })
 
 ## At take 20 totals of 281 and 222 are 14 and 11 PSUs. As floors they
@@ -104,8 +106,8 @@ test_that("a cluster domain meets its total within half a take", {
     n = c(North = 281, South = 222),
     alloc = "proportional"
   )
-  expect_equal(fit$integer$domains$.n, c(280, 220))
-  expect_equal(fit$integer$detail$.n_1, c(6, 8, 4, 7))
+  expect_equal(fit$domains$.n, c(280, 220))
+  expect_equal(fit$detail$.n_1, c(6, 8, 4, 7))
 })
 
 ## Oracle: a separate call for each domain (rung 5, beside the tests above).
@@ -169,7 +171,7 @@ test_that("each domain equals a separate call, errors included", {
       at <- fr$dom == d
       for (col in grep(
         "^\\.(n|n_1|take_2|take_3|se)$",
-        names(all$detail),
+        names(all$continuous$detail),
         value = TRUE
       )) {
         expect_equal(
@@ -178,15 +180,15 @@ test_that("each domain equals a separate call, errors included", {
           info = paste(k, col)
         )
         expect_equal(
-          all$integer$detail[[col]][at],
-          one[[d]]$integer$detail[[col]],
+          all$detail[[col]][at],
+          one[[d]]$detail[[col]],
           info = paste(k, "integer", col)
         )
       }
     }
     expect_equal(
-      all$integer$cost,
-      one$x$integer$cost + one$y$integer$cost,
+      all$cost,
+      one$x$cost + one$y$cost,
       info = k
     )
     solved <- union(solved, kind)
@@ -231,10 +233,10 @@ test_that("the names of 'n' must be the levels of one domain column", {
     "domain 'South': 'n' exceeds the maximum feasible total"
   )
   ## Another name is no level, so the value stays an overall total.
-  expect_equal(run(c(total = 100))$n, 100)
+  expect_equal(run(c(total = 100))$continuous$n, 100)
   fr$province <- rep(1:2, each = 2)
   expect_equal(
-    run(c("2" = 40, "1" = 60))$integer$domains$.n,
+    run(c("2" = 40, "1" = 60))$domains$.n,
     c(60, 40)
   )
 })
@@ -249,16 +251,16 @@ test_that("a refit keeps the domain totals until a new target replaces them", {
     n = c(North = 80, South = 20),
     resp_rate = 0.5
   )
-  expect_equal(p$.se, c(fit$integer$se, again$integer$se))
+  expect_equal(p$.se, c(fit$se, again$se))
 
   single <- n_alloc(fr, domains = "province", n = 100)
-  expect_equal(predict(fit, data.frame(n = 100))$.se, single$integer$se)
+  expect_equal(predict(fit, data.frame(n = 100))$.se, single$se)
   back <- n_alloc(prec_alloc(fit))
   expect_equal(back$params$n, c(North = 80, South = 20))
-  expect_equal(back$integer$detail$.n, fit$integer$detail$.n)
+  expect_equal(back$detail$.n, fit$detail$.n)
   expect_equal(
-    n_alloc(prec_alloc(fit), n = 100)$integer$detail$.n,
-    single$integer$detail$.n
+    n_alloc(prec_alloc(fit), n = 100)$detail$.n,
+    single$detail$.n
   )
   expect_equal(n_alloc(prec_alloc(single))$params$n, 100)
 })

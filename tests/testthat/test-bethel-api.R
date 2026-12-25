@@ -12,22 +12,26 @@ test_that("joint constrained allocation has stable public result semantics", {
   expect_identical(fit$type, "alloc_joint")
   expect_identical(fit$method, "bethel")
   expect_true(all(is.na(c(fit$se, fit$moe, fit$cv))))
+  expect_true(all(
+    c(".n", ".lower", ".upper") %in% names(fit$continuous$detail)
+  ))
   expect_true(all(c(".n", ".lower", ".upper") %in% names(fit$detail)))
-  expect_true(all(c(".n", ".lower", ".upper") %in% names(fit$integer$detail)))
+  expect_true(all(fit$continuous$constraints$.pass))
   expect_true(all(fit$constraints$.pass))
-  expect_true(all(fit$integer$constraints$.pass))
-  expect_true(all(fit$integer$detail$.n == floor(fit$integer$detail$.n)))
-  expect_true(all(fit$integer$detail$.n >= ceiling(fit$detail$.lower - 1e-9)))
-  expect_true(all(fit$integer$detail$.n <= floor(fit$detail$.upper + 1e-9)))
+  expect_true(all(fit$detail$.n == floor(fit$detail$.n)))
+  expect_true(all(
+    fit$detail$.n >= ceiling(fit$continuous$detail$.lower - 1e-9)
+  ))
+  expect_true(all(fit$detail$.n <= floor(fit$continuous$detail$.upper + 1e-9)))
   expect_identical(fit$optimization$classification, "optimal")
-  expect_equal(as.integer(fit), fit$integer$n)
+  expect_equal(as.integer(fit), fit$n)
   expect_equal(as.double(fit), fit$n)
   tab <- as.data.frame(fit, solution = "continuous")
   expect_identical(unique(tab$.solution), "continuous")
-  expect_equal(tab[names(fit$detail)], fit$detail)
+  expect_equal(tab[names(fit$continuous$detail)], fit$continuous$detail)
   tab <- as.data.frame(fit)
   expect_identical(unique(tab$.solution), "integer")
-  expect_equal(tab[names(fit$integer$detail)], fit$integer$detail)
+  expect_equal(tab[names(fit$detail)], fit$detail)
 })
 
 test_that("joint constrained allocation dispatch is strict", {
@@ -85,7 +89,7 @@ test_that("joint allocation honors plan defaults without exposing a method", {
     targets = z$targets,
     plan = svyplan(deff = 1.5, resp_rate = 0.8, min_n_stratum = 3)
   )
-  expect_equal(planned$detail$.n, direct$detail$.n)
+  expect_equal(planned$continuous$detail$.n, direct$continuous$detail$.n)
 })
 
 test_that("joint allocation print and predict methods are deliberate", {
@@ -166,25 +170,40 @@ test_that("an all-cv Bethel problem is bit-identical with and without df", {
 
   # a cv-metric constraint sets its variance ceiling with no quantile in it,
   # so nothing the solver sees can move
+  expect_identical(with_df$continuous$detail$.n, plain$continuous$detail$.n)
   expect_identical(with_df$detail$.n, plain$detail$.n)
-  expect_identical(with_df$integer$detail$.n, plain$integer$detail$.n)
-  expect_identical(with_df$n, plain$n)
-  expect_identical(with_df$constraints$.se, plain$constraints$.se)
-  expect_identical(with_df$constraints$.cv, plain$constraints$.cv)
-  expect_identical(with_df$constraints$.achieved, plain$constraints$.achieved)
+  expect_identical(with_df$continuous$n, plain$continuous$n)
   expect_identical(
-    with_df$constraints$.multiplier,
-    plain$constraints$.multiplier
+    with_df$continuous$constraints$.se,
+    plain$continuous$constraints$.se
   )
   expect_identical(
-    with_df$constraints$.sensitivity,
-    plain$constraints$.sensitivity
+    with_df$continuous$constraints$.cv,
+    plain$continuous$constraints$.cv
+  )
+  expect_identical(
+    with_df$continuous$constraints$.achieved,
+    plain$continuous$constraints$.achieved
+  )
+  expect_identical(
+    with_df$continuous$constraints$.multiplier,
+    plain$continuous$constraints$.multiplier
+  )
+  expect_identical(
+    with_df$continuous$constraints$.sensitivity,
+    plain$continuous$constraints$.sensitivity
   )
 
   # only the reported margin of error widens, by exactly the quantile ratio
   ratio <- qt(0.975, 30) / qnorm(0.975)
-  expect_equal(with_df$constraints$.moe, plain$constraints$.moe * ratio)
-  expect_false(identical(with_df$constraints$.moe, plain$constraints$.moe))
+  expect_equal(
+    with_df$continuous$constraints$.moe,
+    plain$continuous$constraints$.moe * ratio
+  )
+  expect_false(identical(
+    with_df$continuous$constraints$.moe,
+    plain$continuous$constraints$.moe
+  ))
 })
 
 test_that("a moe-metric constraint reads df in its ceiling and its sensitivity", {
@@ -215,19 +234,23 @@ test_that("a moe-metric constraint reads df in its ceiling and its sensitivity",
   )
 
   # a t quantile widens the interval, so holding the same moe costs sample
-  expect_gt(with_df$n, plain$n)
-  expect_equal(with_df$constraints$.achieved, 0.03, tolerance = 1e-6)
+  expect_gt(with_df$continuous$n, plain$continuous$n)
+  expect_equal(with_df$continuous$constraints$.achieved, 0.03, tolerance = 1e-6)
 
   # the ceiling and the sensitivity reported for it read one quantile: the
   # multiplier must still predict the variance the ceiling admits
   q <- qt(0.975, 12)
   expect_equal(
-    with_df$constraints$.sensitivity,
-    -2 * with_df$constraints$.multiplier * sum(frame$N)^2 * 0.03 / q^2
+    with_df$continuous$constraints$.sensitivity,
+    -2 *
+      with_df$continuous$constraints$.multiplier *
+      sum(frame$N)^2 *
+      0.03 /
+      q^2
   )
   expect_false(isTRUE(all.equal(
-    with_df$constraints$.sensitivity,
-    plain$constraints$.sensitivity
+    with_df$continuous$constraints$.sensitivity,
+    plain$continuous$constraints$.sensitivity
   )))
 })
 
@@ -257,8 +280,11 @@ test_that("a per-target df column takes precedence over the scalar argument", {
     measures = measures,
     targets = transform(targets, df = c(12, 40))
   )
-  expect_equal(res$detail$.n, per_row$detail$.n)
-  expect_equal(res$constraints$.moe, per_row$constraints$.moe)
+  expect_equal(res$continuous$detail$.n, per_row$continuous$detail$.n)
+  expect_equal(
+    res$continuous$constraints$.moe,
+    per_row$continuous$constraints$.moe
+  )
 })
 
 ## Frame columns in joint allocation
@@ -275,7 +301,11 @@ test_that("frame deff and resp_rate are stratum defaults under the measure rows"
     per_row[[col]] <- c(value, NA)
     by_frame <- n_alloc_joint(per_frame, measures = measures, targets = targets)
     by_row <- n_alloc_joint(frame, measures = per_row, targets = targets)
-    expect_equal(by_frame$detail$.n, by_row$detail$.n, label = col)
+    expect_equal(
+      by_frame$continuous$detail$.n,
+      by_row$continuous$detail$.n,
+      label = col
+    )
 
     # The measure row wins where it is set, the frame fills the rest.
     fill <- if (col == "deff") 3 else 0.9
@@ -284,8 +314,16 @@ test_that("frame deff and resp_rate are stratum defaults under the measure rows"
     both <- measures
     both[[col]] <- c(value, fill)
     expect_equal(
-      n_alloc_joint(other, measures = per_row, targets = targets)$detail$.n,
-      n_alloc_joint(frame, measures = both, targets = targets)$detail$.n,
+      n_alloc_joint(
+        other,
+        measures = per_row,
+        targets = targets
+      )$continuous$detail$.n,
+      n_alloc_joint(
+        frame,
+        measures = both,
+        targets = targets
+      )$continuous$detail$.n,
       label = col
     )
 
@@ -330,7 +368,7 @@ test_that("a stage design and a register read the frame response rate", {
     measures = measures,
     targets = targets
   )
-  expect_equal(column$n, scalar$n)
+  expect_equal(column$continuous$n, scalar$continuous$n)
   register <- n_alloc_joint(
     transform(frame, resp_rate = 0.5),
     measures = measures,
@@ -344,7 +382,7 @@ test_that("a stage design and a register read the frame response rate", {
     psu = psu,
     resp_rate = 0.5
   )
-  expect_equal(register$n, argument$n, tolerance = 1e-12)
+  expect_equal(register$continuous$n, argument$continuous$n, tolerance = 1e-12)
   expect_identical(register$psu, argument$psu)
   register_deff <- n_alloc_joint(
     transform(frame, deff = 1.5),
@@ -353,14 +391,14 @@ test_that("a stage design and a register read the frame response rate", {
     psu = psu
   )
   expect_equal(
-    register_deff$n,
+    register_deff$continuous$n,
     n_alloc_joint(
       frame,
       measures = measures,
       targets = targets,
       psu = psu,
       deff = 1.5
-    )$n
+    )$continuous$n
   )
 })
 
@@ -425,8 +463,8 @@ test_that("a lower allocation is optimal only when it passes the public rule", {
     min_n_stratum = 917431
   )
   expect_identical(fit$optimization$classification, "optimal")
-  expect_true(all(fit$constraints$.pass))
-  expect_gt(fit$detail$.n, 917431)
+  expect_true(all(fit$continuous$constraints$.pass))
+  expect_gt(fit$continuous$detail$.n, 917431)
 })
 
 ## A frame that is not a data frame

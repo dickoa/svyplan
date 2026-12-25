@@ -642,19 +642,19 @@ test_that("n_pooled inverts prec_pooled exactly", {
         g$rr
       )
     )
-    expect_equal(back$se, res$se)
+    expect_equal(back$se, res$continuous$se)
   }
 })
 
 test_that("the size is gross, carrying deff and the response inflation", {
   base <- n_pooled(var = 100, moe = 1, occasions = 4)
   expect_equal(
-    n_pooled(var = 100, moe = 1, occasions = 4, resp_rate = 0.5)$n,
-    base$n * 2
+    n_pooled(var = 100, moe = 1, occasions = 4, resp_rate = 0.5)$continuous$n,
+    base$continuous$n * 2
   )
   expect_equal(
-    n_pooled(var = 100, moe = 1, occasions = 4, deff = 2)$n,
-    base$n * 2
+    n_pooled(var = 100, moe = 1, occasions = 4, deff = 2)$continuous$n,
+    base$continuous$n * 2
   )
 })
 
@@ -668,7 +668,7 @@ test_that("overlap raises the size a pooled target needs", {
         occasions = 8,
         overlap = o,
         cor_decay = 0.8
-      )$n
+      )$continuous$n
     },
     numeric(1)
   )
@@ -687,7 +687,7 @@ test_that("no pooled target is unattainable for lack of precision", {
       overlap = o,
       overlap_cor = 1
     )
-    expect_true(is.finite(res$n) && res$n > 0)
+    expect_true(is.finite(res$continuous$n) && res$continuous$n > 0)
   }
 })
 
@@ -696,7 +696,7 @@ test_that("every target is attainable at full response with no overlap", {
   # population pool to zero variance at a census, so the size rises towards
   # N and never past it.
   res <- n_pooled(var = 100, moe = 0.01, occasions = 4, N = 500)
-  expect_true(res$n < 500)
+  expect_true(res$continuous$n < 500)
   expect_equal(prec_pooled(res, solution = "continuous")$moe, 0.01)
 })
 
@@ -805,7 +805,7 @@ test_that("print reports the net size when response is below full", {
   expect_true(
     sprintf(
       "  expected respondents  %.1f per occasion",
-      ceiling(res$n) * 0.5
+      ceiling(res$continuous$n) * 0.5
     ) %in%
       capture.output(print(res))
   )
@@ -816,14 +816,14 @@ test_that("confint centers on the level and requires one", {
   ci <- confint(res)
   ## At the integer solution, 97 units: moe = z sqrt(100 / (4 * 97)).
   moe <- qnorm(0.975) * sqrt(100 / (4 * 97))
-  expect_identical(res$integer$n, 97)
+  expect_identical(res$n, 97)
   expect_equal(unname(ci[1, 1]), 20 - moe)
   expect_equal(unname(ci[1, 2]), 20 + moe)
   bare <- n_pooled(var = 100, moe = 1, occasions = 4)
   expect_error(confint(bare), "'mu'")
   expect_equal(
     unname(confint(prec_pooled(res, solution = "continuous"))[1, 1]),
-    20 - res$moe
+    20 - res$continuous$moe
   )
 })
 
@@ -1109,14 +1109,14 @@ test_that("max_lag cut short of the life does not zero later lags", {
       occasions = 4,
       overlap = short,
       overlap_cor = 0.5
-    )$n,
+    )$continuous$n,
     n_pooled(
       var = 100,
       moe = 0.5,
       occasions = 4,
       overlap = full,
       overlap_cor = 0.5
-    )$n
+    )$continuous$n
   )
   expect_equal(
     prec_pooled(
@@ -1139,14 +1139,14 @@ test_that("max_lag cut short of the life does not zero later lags", {
       occasions = 13,
       overlap = cps3,
       overlap_cor = 0.5
-    )$n,
+    )$continuous$n,
     n_pooled(
       var = 1,
       moe = 0.1,
       occasions = 13,
       overlap = cps,
       overlap_cor = 0.5
-    )$n
+    )$continuous$n
   )
   # Past the life nothing is shared, so a horizon longer than the life
   # still pads with zeros
@@ -1234,7 +1234,7 @@ test_that("a gapped rotation object matches exact enumeration", {
   )
   expect_equal(bare$se^2, 0.25, tolerance = 1e-12)
   expect_null(bare$params$overlap_rotation)
-  expect_equal(n_pooled(x)$n, 4, tolerance = 1e-9)
+  expect_equal(n_pooled(x)$continuous$n, 4, tolerance = 1e-9)
   expect_equal(
     n_pooled(
       var = var(1:8),
@@ -1243,7 +1243,7 @@ test_that("a gapped rotation object matches exact enumeration", {
       occasions = 3,
       overlap = ov,
       overlap_cor = 1
-    )$n,
+    )$continuous$n,
     4,
     tolerance = 1e-9
   )
@@ -1438,7 +1438,7 @@ test_that("the documented inversion formula holds for a rotation and a bare over
       overlap = rot,
       overlap_cor = c(0.7, 0.4),
       moe = stats::qnorm(0.975) * se
-    )$n,
+    )$continuous$n,
     3.5,
     tolerance = 1e-10
   )
@@ -1577,8 +1577,8 @@ test_that("predict() keeps an inherited rotation and drops a replaced one", {
   )
   y <- n_pooled(x)
   expect_equal(
-    predict(y, data.frame(moe = y$moe), solution = "continuous")$.n,
-    y$n,
+    predict(y, data.frame(moe = y$continuous$moe), solution = "continuous")$.n,
+    y$continuous$n,
     tolerance = 1e-9
   )
   # Over a longer horizon the rotation re-derives its lags.
@@ -1586,12 +1586,12 @@ test_that("predict() keeps an inherited rotation and drops a replaced one", {
     predict(y, data.frame(occasions = 3), solution = "continuous")$.n,
     n_pooled(
       var = 3.5,
-      moe = y$moe,
+      moe = y$continuous$moe,
       N = 6,
       occasions = 3,
       overlap = design_overlap(c(1, 0, 1)),
       overlap_cor = 1
-    )$n,
+    )$continuous$n,
     tolerance = 1e-9
   )
 })
@@ -1600,8 +1600,8 @@ test_that("predict() keeps an inherited rotation and drops a replaced one", {
 
 test_that("a pooled target only a census meets returns the census", {
   z <- n_pooled(var = 10000, moe = 0.002, occasions = 4, N = 100)
-  expect_equal(z$n, 100)
-  expect_equal(z$se, 0)
+  expect_equal(z$continuous$n, 100)
+  expect_equal(z$continuous$se, 0)
 })
 
 ## A pooled round trip at another correlation form or horizon
@@ -1617,7 +1617,7 @@ test_that("a pooled round trip rebuilds its lags from the inputs as given", {
   )
   pr <- prec_pooled(fit, solution = "continuous")
   fresh <- function(...) {
-    prec_pooled(var = 100, mu = 10, n = fit$n, overlap = 0.5, ...)$se
+    prec_pooled(var = 100, mu = 10, n = fit$continuous$n, overlap = 0.5, ...)$se
   }
   expect_equal(
     prec_pooled(fit, cor_decay = 0.7, solution = "continuous")$se,
@@ -1632,7 +1632,7 @@ test_that("a pooled round trip rebuilds its lags from the inputs as given", {
     fresh(occasions = 4, overlap_cor = 0.6)
   )
   expect_equal(
-    n_pooled(pr, cor_decay = 0.7)$n,
+    n_pooled(pr, cor_decay = 0.7)$continuous$n,
     n_pooled(
       var = 100,
       mu = 10,
@@ -1640,10 +1640,10 @@ test_that("a pooled round trip rebuilds its lags from the inputs as given", {
       occasions = 4,
       overlap = 0.5,
       cor_decay = 0.7
-    )$n
+    )$continuous$n
   )
   expect_equal(
-    n_pooled(pr, occasions = 6)$n,
+    n_pooled(pr, occasions = 6)$continuous$n,
     n_pooled(
       var = 100,
       mu = 10,
@@ -1651,7 +1651,7 @@ test_that("a pooled round trip rebuilds its lags from the inputs as given", {
       occasions = 6,
       overlap = 0.5,
       cor_decay = 0.8
-    )$n
+    )$continuous$n
   )
   shaped <- n_pooled(
     var = 100,

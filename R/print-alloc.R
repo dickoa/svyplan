@@ -26,7 +26,7 @@
 #'
 #' @details
 #' For `n_alloc()`, `overall`, `allocation`, `precision`, and `domains`
-#' describe the integer solution `$integer`, with its whole cluster takes
+#' describe the integer solution, with its whole cluster takes
 #' when present. The continuous solution remains in `continuous`. For
 #' `prec_alloc()`, the same fields describe `$detail$n`, the allocation
 #' given to the precision calculation. `continuous` is `NULL`, and `bounds`
@@ -81,7 +81,7 @@
 #' )
 #' allocation <- n_alloc(frame, n = 1200)
 #' summary(allocation)
-#' summary(prec_alloc(allocation, n = allocation$integer$detail$.n))
+#' summary(prec_alloc(allocation, n = allocation$detail$.n))
 #'
 #' @seealso [n_alloc()] and [prec_alloc()] for classic allocation,
 #'   [n_alloc_joint()] and [prec_alloc_joint()] for joint allocation,
@@ -134,8 +134,8 @@ summary.svyplan_prec <- function(object, ...) {
     )
   }
   design <- identical(kind, "design")
-  int <- object$integer
-  constraints <- if (design) int$constraints else object$detail
+  cont <- object$continuous
+  constraints <- if (design) object$constraints else object$detail
   mode <- if (design) {
     p$mode
   } else if (!is.null(object$objective) && !is.null(budget)) {
@@ -147,42 +147,38 @@ summary.svyplan_prec <- function(object, ...) {
   }
   allocation <- .bethel_summary_allocation(object, design)
   bounds <- .bethel_summary_bounds(object, allocation, design)
-  objective <- if (design) int$objective else object$objective
-  floors <- if (design) int$domain_floors else object$domain_floors
+  objective <- object$objective
+  floors <- object$domain_floors
   overall <- .bethel_summary_overall(
-    n = if (design) int$n else p$achieved$n,
-    cost = if (design) int$cost else p$achieved$cost,
+    n = if (design) object$n else p$achieved$n,
+    cost = if (design) object$cost else p$achieved$cost,
     constraints = constraints,
     floors = floors,
     bounds = bounds,
     objective = objective,
-    objective_value = if (design) {
-      int$objective_value
-    } else {
-      object$objective_value
-    },
+    objective_value = object$objective_value,
     budget = budget,
-    budget_residual = if (design) int$budget_residual else budget_residual,
+    budget_residual = if (design) object$budget_residual else budget_residual,
     bounds_pass = if (!design) object$bounds$.pass
   )
   continuous <- if (design) {
     c(
       .bethel_summary_overall(
-        n = object$n,
-        cost = object$cost,
-        constraints = object$constraints,
-        floors = object$domain_floors,
+        n = cont$n,
+        cost = cont$cost,
+        constraints = cont$constraints,
+        floors = cont$domain_floors,
         bounds = bounds,
-        objective = object$objective,
-        objective_value = object$objective_value,
+        objective = cont$objective,
+        objective_value = cont$objective_value,
         budget = budget,
         budget_residual = object$optimization$budget_residual
       ),
       list(
-        status = object$status,
-        constraints = object$constraints,
-        objective = object$objective,
-        domain_floors = object$domain_floors
+        status = cont$status,
+        constraints = cont$constraints,
+        objective = cont$objective,
+        domain_floors = cont$domain_floors
       )
     )
   }
@@ -202,7 +198,7 @@ summary.svyplan_prec <- function(object, ...) {
     solution = if (design) "integer" else p$solution,
     mode = mode,
     stages = .bethel_plan_stages(object, problem),
-    status = if (design) int$status else "assessed",
+    status = if (design) object$status else "assessed",
     overall = overall,
     continuous = continuous,
     allocation = allocation,
@@ -256,7 +252,7 @@ summary.svyplan_prec <- function(object, ...) {
   if (is.null(object$params$psu) || is.null(object$psu)) {
     return(NULL)
   }
-  detail <- object$integer$detail
+  detail <- object$detail
   out <- data.frame(
     stratum = detail$stratum,
     certainty = detail$.n_psu_certain,
@@ -470,8 +466,8 @@ summary.svyplan_prec <- function(object, ...) {
   problem <- .joint_problem(object)
   take <- problem$stage$take
   if (design) {
-    d <- object$detail
-    di <- object$integer$detail
+    d <- object$continuous$detail
+    di <- object$detail
     n_continuous <- d$.n
     n_primary <- di$.n
   } else {
@@ -546,8 +542,8 @@ summary.svyplan_prec <- function(object, ...) {
   lower <- problem$lower * problem$stage$take
   upper <- problem$upper * problem$stage$take
   if (design) {
-    continuous <- object$detail$.n
-    integer <- object$integer$detail$.n
+    continuous <- object$continuous$detail$.n
+    integer <- object$detail$.n
     data.frame(
       stratum = problem$stratum_ids,
       lower = lower,
@@ -772,7 +768,7 @@ summary.svyplan_prec <- function(object, ...) {
       call. = FALSE
     )
   }
-  n_used <- if (design) object$integer$detail$.n else detail$n
+  n_used <- if (design) detail$.n else detail$n
   state <- .alloc_summary_state(object, n_used, operational = design)
   overall <- .alloc_summary_overall(state, n_used)
   if (design) {
@@ -786,17 +782,19 @@ summary.svyplan_prec <- function(object, ...) {
   continuous <- NULL
   if (design) {
     continuous <- list(
-      n = object$n,
-      expected_respondents = sum(detail$.n * state$response_rate),
+      n = object$continuous$n,
+      expected_respondents = sum(
+        object$continuous$detail$.n * state$response_rate
+      ),
       cost = if (all(is.na(state$cost_h))) {
         NA_real_
       } else {
         object$params$achieved$cost
       },
-      se = object$se,
-      moe = object$moe,
-      rmoe = object$rmoe,
-      cv = object$cv
+      se = object$continuous$se,
+      moe = object$continuous$moe,
+      rmoe = object$continuous$rmoe,
+      cv = object$continuous$cv
     )
   }
 
@@ -804,7 +802,7 @@ summary.svyplan_prec <- function(object, ...) {
   if (!is.null(domains)) {
     overall$worst_domain_cv <- max(domains$cv)
     if (design && !is.null(object$domains)) {
-      continuous$worst_domain_cv <- max(object$domains$.cv)
+      continuous$worst_domain_cv <- max(object$continuous$domains$.cv)
     }
   }
 
@@ -836,7 +834,7 @@ summary.svyplan_prec <- function(object, ...) {
       },
       bounds = keyed(
         if (design) {
-          .alloc_summary_bounds(object$integer$detail, n_used)
+          .alloc_summary_bounds(detail, n_used)
         } else if (!is.null(detail$.within_bounds)) {
           .alloc_assessed_bounds(detail, n_used)
         }
@@ -890,7 +888,7 @@ summary.svyplan_prec <- function(object, ...) {
     for (s in 2L:S) {
       col <- paste0("take_", s)
       takes_mat[, s - 1L] <- if (operational) {
-        object$integer$detail[[paste0(".", col)]]
+        d[[paste0(".", col)]]
       } else {
         d[[col]]
       }
@@ -1159,21 +1157,21 @@ summary.svyplan_prec <- function(object, ...) {
   if (length(extra) > 0L) {
     out <- cbind(out[1:3], as.data.frame(extra), out[-(1:3)])
   }
+  dc <- object$continuous$detail
   if (identical(kind, "design")) {
-    out$n_continuous <- d$.n
+    out$n_continuous <- dc$.n
     out$n_integer <- n_h
   } else {
     out$n_supplied <- n_h
   }
   if (state$cluster) {
     if (identical(kind, "design")) {
-      di <- object$integer$detail
-      out$n_1_continuous <- d$.n_1
-      out$n_1_integer <- di$.n_1
+      out$n_1_continuous <- dc$.n_1
+      out$n_1_integer <- d$.n_1
       for (tc in grep("^\\.take_[0-9]+$", names(d), value = TRUE)) {
         tc_plain <- substring(tc, 2L)
-        out[[paste0(tc_plain, "_continuous")]] <- d[[tc]]
-        out[[paste0(tc_plain, "_integer")]] <- di[[tc]]
+        out[[paste0(tc_plain, "_continuous")]] <- dc[[tc]]
+        out[[paste0(tc_plain, "_integer")]] <- d[[tc]]
       }
     } else {
       take_cols <- grep("^take_[0-9]+$", names(d), value = TRUE)

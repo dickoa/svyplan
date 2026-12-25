@@ -20,10 +20,11 @@ test_that("a panel sized at a wave reports the target's precision there", {
         target_wave = w
       )
       back <- prec_panel(plan, solution = "continuous")
-      expect_equal(back$moe, target$moe, tolerance = 1e-9)
-      expect_equal(back$se, target$se, tolerance = 1e-9)
-      expect_equal(back$cv, target$cv, tolerance = 1e-9)
-      expect_equal(back$n_resp, plan$n_resp, tolerance = 1e-12)
+      want <- target$continuous %||% target
+      expect_equal(back$moe, want$moe, tolerance = 1e-9)
+      expect_equal(back$se, want$se, tolerance = 1e-9)
+      expect_equal(back$cv, want$cv, tolerance = 1e-9)
+      expect_equal(back$n_resp, plan$continuous$n_resp, tolerance = 1e-12)
       expect_identical(back$target_wave, plan$target_wave)
     }
   }
@@ -38,9 +39,9 @@ test_that("a rotating period round-trips on the pooled sample", {
     design = "rotating"
   )
   back <- prec_panel(plan, solution = "continuous")
-  expect_equal(back$moe, target$moe, tolerance = 1e-9)
-  expect_equal(back$n_entrants, plan$n_entrants, tolerance = 1e-12)
-  expect_equal(back$n_in_sample, plan$n_in_sample, tolerance = 1e-12)
+  expect_equal(back$moe, target$continuous$moe, tolerance = 1e-9)
+  expect_equal(back$n_entrants, plan$continuous$n_entrants, tolerance = 1e-12)
+  expect_equal(back$n_in_sample, plan$continuous$n_in_sample, tolerance = 1e-12)
 })
 
 test_that("only the forward direction claims to have solved for a size", {
@@ -60,13 +61,13 @@ test_that("the recruitment the target requires reproduces the target", {
   target <- n_prop(p = 0.3, moe = 0.03)
   plan <- n_panel(target, retention = lfs_ret, resp_rate = lfs_rr)
   direct <- prec_panel(
-    plan$n_issued,
+    plan$continuous$n_issued,
     target,
     retention = lfs_ret,
     resp_rate = lfs_rr
   )
-  expect_equal(direct$moe, target$moe, tolerance = 1e-9)
-  expect_equal(direct$waves$se, plan$waves$se, tolerance = 1e-12)
+  expect_equal(direct$moe, target$continuous$moe, tolerance = 1e-9)
+  expect_equal(direct$waves$se, plan$continuous$waves$se, tolerance = 1e-12)
 })
 
 test_that("a smaller recruitment is a wider interval and a shortfall", {
@@ -137,11 +138,11 @@ test_that("named overrides replace the stored assumptions", {
   target <- prec_mean(var = 100, n = 1000)
   plan <- n_panel(target, retention = lfs_ret, resp_rate = lfs_rr)
   worse <- prec_panel(plan, retention = c(0.80, 0.90, 0.90, 0.92))
-  expect_lt(worse$n_resp, plan$n_resp)
-  expect_gt(worse$moe, plan$moe)
+  expect_lt(worse$n_resp, plan$continuous$n_resp)
+  expect_gt(worse$moe, plan$continuous$moe)
   # The recruitment is what was stored: it is the plan being re-read, not a
   # new one being solved.
-  expect_equal(worse$n_issued, plan$integer$n_issued, tolerance = 1e-12)
+  expect_equal(worse$n_issued, plan$n_issued, tolerance = 1e-12)
   expect_equal(
     prec_panel(plan, resp_rate = 0.6)$waves$resp_prob[1L],
     0.6,
@@ -175,14 +176,14 @@ test_that("design cannot be overridden on a stored panel", {
   expect_error(prec_panel(fixed, design = "fixed"), "cannot be overridden")
   # The reinterpretation stays available where the count has to be restated.
   direct <- prec_panel(
-    fixed$n_issued,
+    fixed$continuous$n_issued,
     target,
     retention = lfs_ret,
     resp_rate = lfs_rr,
     design = "rotating"
   )
   expect_identical(direct$design, "rotating")
-  expect_equal(direct$n_entrants, fixed$n_issued, tolerance = 1e-12)
+  expect_equal(direct$n_entrants, fixed$continuous$n_issued, tolerance = 1e-12)
 })
 
 test_that("an unknown override is an error, not a silent drop", {
@@ -198,8 +199,13 @@ test_that("a fixed wave row is that wave's estimate", {
   plan <- n_panel(target, retention = lfs_ret, resp_rate = lfs_rr)
   for (w in seq_len(5L)) {
     expect_equal(
-      plan$waves$moe[w],
-      prec_prop(p = 0.3, n = plan$waves$n_resp[w], N = 50000, deff = 1.2)$moe,
+      plan$continuous$waves$moe[w],
+      prec_prop(
+        p = 0.3,
+        n = plan$continuous$waves$n_resp[w],
+        N = 50000,
+        deff = 1.2
+      )$moe,
       tolerance = 1e-12
     )
   }
@@ -214,19 +220,19 @@ test_that("a rotating wave row is one cohort, and the headline is the pool", {
     design = "rotating"
   )
   expect_equal(
-    plan$se,
-    prec_prop(p = 0.3, n = plan$n_resp)$se,
+    plan$continuous$se,
+    prec_prop(p = 0.3, n = plan$continuous$n_resp)$se,
     tolerance = 1e-12
   )
   for (w in seq_len(5L)) {
     expect_equal(
-      plan$waves$se[w],
-      prec_prop(p = 0.3, n = plan$waves$n_resp[w])$se,
+      plan$continuous$waves$se[w],
+      prec_prop(p = 0.3, n = plan$continuous$waves$n_resp[w])$se,
       tolerance = 1e-12
     )
   }
   # A single cohort at a single stage is far wider than the period.
-  expect_gt(min(plan$waves$se), 2 * plan$se)
+  expect_gt(min(plan$continuous$waves$se), 2 * plan$continuous$se)
 })
 
 test_that("the panel applies no further response rate on top of attrition", {
@@ -240,11 +246,15 @@ test_that("the panel applies no further response rate on top of attrition", {
     "response rate 0.5 is not used"
   )
   expect_equal(
-    plan$se,
-    prec_mean(var = 100, n = plan$n_resp)$se,
+    plan$continuous$se,
+    prec_mean(var = 100, n = plan$continuous$n_resp)$se,
     tolerance = 1e-12
   )
-  expect_equal(plan$n_resp, target$n * 0.5, tolerance = 1e-9)
+  expect_equal(
+    plan$continuous$n_resp,
+    target$continuous$n * 0.5,
+    tolerance = 1e-9
+  )
 })
 
 test_that("the round trip keeps a rotation, and can change it", {
@@ -266,11 +276,11 @@ test_that("the round trip keeps a rotation, and can change it", {
     "waves",
     "se"
   )) {
-    expect_identical(back[[f]], x[[f]], label = f)
+    expect_identical(back[[f]], x$continuous[[f]] %||% x[[f]], label = f)
   }
   other <- prec_panel(x, rotation = "4")
-  expect_identical(other$n_entrants, x$integer$n_entrants)
+  expect_identical(other$n_entrants, x$n_entrants)
   expect_identical(other$n_held, other$n_in_sample)
-  expect_false(identical(other$periods, x$periods))
+  expect_false(identical(other$periods, x$continuous$periods))
   expect_identical(as.double(other$rotation), rep(1, 4))
 })

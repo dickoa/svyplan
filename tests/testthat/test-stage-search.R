@@ -218,11 +218,11 @@ test_that("a tie on cost goes to the smaller total size at every scale", {
 test_that("a cluster design does not move when costs or variances are rescaled", {
   for (sc in list(c(500, 50), c(800, 120, 20))) {
     icc <- if (length(sc) == 2L) 0.05 else c(0.05, 0.1)
-    cv <- n_cluster(sc, icc = icc, cv = 0.05, unit_relvar = 1)$integer$n
-    bud <- n_cluster(sc, icc = icc, budget = 1e5, unit_relvar = 1)$integer$n
+    cv <- n_cluster(sc, icc = icc, cv = 0.05, unit_relvar = 1)$n
+    bud <- n_cluster(sc, icc = icc, budget = 1e5, unit_relvar = 1)$n
     for (m in c(1e-10, 10)) {
       expect_identical(
-        n_cluster(sc * m, icc = icc, cv = 0.05, unit_relvar = 1)$integer$n,
+        n_cluster(sc * m, icc = icc, cv = 0.05, unit_relvar = 1)$n,
         cv
       )
       expect_identical(
@@ -231,12 +231,12 @@ test_that("a cluster design does not move when costs or variances are rescaled",
           icc = icc,
           budget = 1e5 * m,
           unit_relvar = 1
-        )$integer$n,
+        )$n,
         bud
       )
     }
     expect_identical(
-      n_cluster(sc, icc = icc, unit_relvar = 1e-10, budget = 1e5)$integer$n,
+      n_cluster(sc, icc = icc, unit_relvar = 1e-10, budget = 1e5)$n,
       bud
     )
   }
@@ -249,15 +249,15 @@ test_that("small cost scales neither overrun a budget nor pick a dearer design",
     budget = 5e-8,
     unit_relvar = 1
   )
-  expect_identical(unname(a$integer$n), c(4L, 2L))
-  expect_lte(a$integer$cost, 5e-8)
+  expect_identical(unname(a$n), c(4L, 2L))
+  expect_lte(a$cost, 5e-8)
   b <- n_cluster(
     stage_cost = c(1e-8, 1e-10),
     icc = 0.5,
     cv = 0.05,
     unit_relvar = 1
   )
-  expect_identical(unname(b$integer$n), c(220L, 10L))
+  expect_identical(unname(b$n), c(220L, 10L))
   expect_identical(
     unname(
       n_cluster(
@@ -265,7 +265,7 @@ test_that("small cost scales neither overrun a budget nor pick a dearer design",
         icc = 0.05,
         unit_relvar = 1e-10,
         budget = 1e5
-      )$integer$n
+      )$n
     ),
     c(80L, 15L)
   )
@@ -275,8 +275,8 @@ test_that("small cost scales neither overrun a budget nor pick a dearer design",
 
 test_that("a fit records whether its whole-unit search finished", {
   f <- n_cluster(c(500, 50), icc = 0.05, cv = 0.05, unit_relvar = 1)
-  expect_identical(f$integer$search$status, "optimal")
-  expect_gt(f$integer$search$nodes, 0)
+  expect_identical(f$search$status, "optimal")
+  expect_gt(f$search$nodes, 0)
   lim <- n_cluster(
     c(800, 120, 20),
     icc = c(0.05, 0.1),
@@ -284,14 +284,14 @@ test_that("a fit records whether its whole-unit search finished", {
     control = list(max_nodes = 5),
     unit_relvar = 1
   )
-  expect_identical(lim$integer$search$status, "limit")
-  expect_lte(lim$integer$search$nodes, 5)
+  expect_identical(lim$search$status, "limit")
+  expect_lte(lim$search$nodes, 5)
   expect_output(print(lim), "stopped at the node limit of 5")
   expect_false(any(grepl("node limit", capture.output(print(f)))))
   again <- n_cluster(prec_cluster(lim))
-  expect_identical(again$integer$search$status, "limit")
+  expect_identical(again$search$status, "limit")
   g <- predict(lim, data.frame(cv = c(0.05, 0.06)), solution = "continuous")
-  expect_equal(g$.total_n[1], lim$total_n)
+  expect_equal(g$.total_n[1], lim$continuous$total_n)
   expect_error(
     n_cluster(
       c(500, 50),
@@ -347,18 +347,18 @@ test_that("a domain fit reports the limit of any of its domains", {
     transform(ind, region = "S", p = c(0.4, 0.2))
   )
   ok <- n_cluster(tbl, stage_cost = c(800, 120, 20), domains = "region")
-  expect_identical(ok$integer$search$status, "optimal")
+  expect_identical(ok$search$status, "optimal")
   lim <- n_cluster(
     tbl,
     stage_cost = c(800, 120, 20),
     domains = "region",
     control = list(max_nodes = 5)
   )
-  expect_identical(lim$integer$search$status, "limit")
-  expect_named(lim$integer$search$by_domain, c("N", "S"))
+  expect_identical(lim$search$status, "limit")
+  expect_named(lim$search$by_domain, c("N", "S"))
   expect_output(print(lim), "node limit of 5 in")
   expect_identical(
-    n_cluster(prec_cluster(lim))$integer$search$status,
+    n_cluster(prec_cluster(lim))$search$status,
     "limit"
   )
   expect_identical(
@@ -366,7 +366,7 @@ test_that("a domain fit reports the limit of any of its domains", {
       ind,
       stage_cost = c(800, 120, 20),
       control = list(max_nodes = 5)
-    )$integer$search$status,
+    )$search$status,
     "limit"
   )
 })
@@ -393,10 +393,10 @@ test_that("a joint allocation past the integer range keeps its counts", {
     targets = data.frame(name = "y", cv = 0.1),
     min_n_stratum = 3e9
   ))
-  expect_identical(j$integer$n, 3e9)
-  expect_false(anyNA(j$integer$detail$.n))
-  expect_true(j$integer$all_pass)
-  pr <- prec_alloc_joint(j, n = j$integer$detail$.n)
+  expect_identical(j$n, 3e9)
+  expect_false(anyNA(j$detail$.n))
+  expect_true(j$all_pass)
+  pr <- prec_alloc_joint(j, n = j$detail$.n)
   expect_equal(pr$params$achieved$n, 3e9)
   expect_output(print(j))
   below <- n_alloc_joint(
@@ -405,7 +405,7 @@ test_that("a joint allocation past the integer range keeps its counts", {
     targets = data.frame(name = "y", cv = 0.1),
     min_n_stratum = .Machine$integer.max - 10
   )
-  expect_identical(below$integer$n, .Machine$integer.max - 10)
+  expect_identical(below$n, .Machine$integer.max - 10)
   expect_error(.whole_storage(2^53 + 2), "exceeds 2\\^53")
 })
 
@@ -489,9 +489,13 @@ test_that("an indicator table holding one indicator twice gives the single desig
     icc_1 = 1e-6
   )
   two <- n_cluster(tab, stage_cost = c(1e8, 1), budget = 1e10)
-  expect_equal(unname(two$n), unname(one$n), tolerance = 1e-6)
-  expect_equal(unname(two$n[2]), 9999995, tolerance = 1e-6)
-  expect_equal(two$cv, one$cv, tolerance = 1e-6)
+  expect_equal(
+    unname(two$continuous$n),
+    unname(one$continuous$n),
+    tolerance = 1e-6
+  )
+  expect_equal(unname(two$continuous$n[2]), 9999995, tolerance = 1e-6)
+  expect_equal(two$continuous$cv, one$continuous$cv, tolerance = 1e-6)
 })
 
 test_that("a supplied take cap above 1e5 binds in the multi-indicator solver", {
@@ -515,15 +519,19 @@ test_that("a supplied take cap above 1e5 binds in the multi-indicator solver", {
     unit_relvar = 1,
     N = c(100, 5e8)
   )
-  expect_equal(unname(capped$n[2]), 5e6, tolerance = 1e-9)
-  expect_equal(unname(capped$n), unname(single$n), tolerance = 1e-6)
+  expect_equal(unname(capped$continuous$n[2]), 5e6, tolerance = 1e-9)
+  expect_equal(
+    unname(capped$continuous$n),
+    unname(single$continuous$n),
+    tolerance = 1e-6
+  )
   loose <- n_cluster(
     tab,
     stage_cost = c(1e8, 1),
     budget = 1e10,
     N = c(100, 2e9)
   )
-  expect_gt(unname(loose$n[2]), 1e7)
+  expect_gt(unname(loose$continuous$n[2]), 1e7)
 })
 
 test_that("the multi-indicator cv mode finds takes past 1e5", {
@@ -541,8 +549,12 @@ test_that("the multi-indicator cv mode finds takes past 1e5", {
     cv = 1e-3,
     unit_relvar = 1
   ))
-  expect_equal(unname(fit$n), unname(single$n), tolerance = 1e-6)
-  expect_gt(unname(fit$n[2]), 1e5)
+  expect_equal(
+    unname(fit$continuous$n),
+    unname(single$continuous$n),
+    tolerance = 1e-6
+  )
+  expect_gt(unname(fit$continuous$n[2]), 1e5)
 })
 
 ## What a stopped search reports
@@ -595,7 +607,7 @@ test_that("a target search stopped at its limit is not proven cheapest", {
     control = list(max_nodes = 1)
   )
   out <- capture.output(print(fit))
-  expect_identical(fit$integer$search$status, "limit")
+  expect_identical(fit$search$status, "limit")
   expect_identical(out[1], "Cluster allocation (3 stages, 2 indicators, cv)")
   expect_match(paste(trimws(out), collapse = " "), "not proven cheapest")
 })
@@ -629,8 +641,8 @@ test_that("a joint search record counts each domain's nodes", {
     allocation = "joint",
     budget = 12
   ))
-  expect_named(fit$integer$search$nodes_by_domain, c("A", "B"))
-  expect_true(all(fit$integer$search$nodes_by_domain >= 0))
+  expect_named(fit$search$nodes_by_domain, c("A", "B"))
+  expect_true(all(fit$search$nodes_by_domain >= 0))
 })
 
 test_that("a several-indicator scenario whose search finds nothing reads unknown", {
@@ -739,7 +751,7 @@ test_that("the stage search keeps a feasible design at the last-stage bound", {
     } else {
       fit <- n_cluster(p, stage_n = a$sn)
     }
-    got <- fit$integer$n
+    got <- fit$n
     expect_lte(cost_of(got, a$sc), cost_of(a$n, a$sc) * (1 + 1e-9))
     back <- prec_cluster(
       as.numeric(got),

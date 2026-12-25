@@ -200,15 +200,15 @@ A \code{svyplan_alloc_joint} object inheriting from \code{svyplan_alloc}.
 cluster frame, and 2 for a PSU register. In a register fit,
 \code{params$stages} is 1 because clustering enters the precision model
 through a design effect.
-\item \code{n}, \code{cost} and \code{status} are those of the continuous solution, and
+\item \code{n}, \code{cost} and \code{status} are those of the integer solution, and
 \code{detail} gives its ultimate units \code{.n} and weights \code{.weight} by
 stratum. Cluster frames also report PSU counts \code{.n_1} and stage takes
 \code{.take_2}, ..., \code{.take_S} (an input \code{take_s} is kept as a separate
 column).
-\code{integer} is the integer solution, with the same fields and its own \code{detail}: \code{.n_1} PSUs with \code{.take_s} units at
-each later stage.
+\code{continuous} is the continuous solution, with the same fields and
+its own \code{detail}.
 \item \code{constraints} reports each target, achieved precision, and pass
-indicator at the continuous solution. \code{.multiplier} prices each target
+indicator. In \code{continuous$constraints}, \code{.multiplier} prices each target
 in cost, and \code{.sensitivity} is the change in minimum cost per unit
 relaxation of the target. In budget mode, \code{.sensitivity} keeps the
 objective fixed, and \code{.objective_sensitivity} gives the change in the
@@ -228,26 +228,25 @@ problem at the design) withhold every slope.
 objective shares its price with the targets) withhold
 \code{.objective_sensitivity} and \verb{$optimization$budget_sensitivity}, and
 \code{"budget_not_binding"} withholds \code{budget_sensitivity}. A refit with
-the changed target or budget then measures its effect. \code{integer}
-gives the whole total, the cost, the constraint results, \code{all_pass}
-and the status of the search.
+the changed target or budget then measures its effect.
+\code{all_pass} is \code{TRUE} when the integer solution meets every target.
 Whole counts are stored as doubles and can represent integers
 exactly up to 2^53.
 \item \code{optimization} describes the continuous solution and contains the
 record of the whole-unit search in \code{search}. Fixed-budget runs also report
 \code{objective} and \code{objective_value}.
 \item With \code{min_n_domain}, \code{domain_floors} gives each floor's \code{.required}
-and \code{.achieved} count and \code{.pass} at the continuous solution, and
-\code{integer$domain_floors} the same at the integer solution.
+and \code{.achieved} count and \code{.pass}, and \code{continuous$domain_floors} the
+same at the continuous solution. There,
 \code{.sensitivity} is the change in minimum cost per unit of floor, and
 in budget mode \code{.objective_sensitivity} the change in the objective
 per unit of floor at the fixed budget. Both are 0 for a floor with
 slack, and follow \verb{$optimization$slopes} as the target slopes do.
 \item For registers, \code{detail$.n_psu_certain} counts the certainty PSUs, and
-\code{integer$detail} adds the remainder draws \code{.n_psu_draw}, their sum
+\code{detail} also gives the remainder draws \code{.n_psu_draw}, their sum
 with the certainty PSUs \code{.n_1}, and the units in certainty PSUs
 \code{.n_certain}. \code{.take_2} gives the remainder take. Zoned fits add
-\code{integer$detail$.n_zone}. The \code{psu} table gives \code{.certainty} and
+\code{detail$.n_zone}. The \code{psu} table gives \code{.certainty} and
 \code{.take_2} per PSU, plus \code{psu_id} and the input \code{certainty} if
 supplied, \code{.zone} for zoned fits, and \code{.variance_stratum} with one
 PSU per zone. On a certainty row, \code{.take_2} is the take of that PSU.
@@ -343,8 +342,8 @@ A cluster frame or register cannot use \code{take_all}.
 
 \subsection{The integer solution and its certificate}{
 
-\verb{$integer} is the design for fieldwork, and its whole counts can
-differ from the continuous solution. \verb{$integer$status} and
+The plain fields are the design for fieldwork, and its whole counts can
+differ from the continuous solution. \verb{$status} and
 \verb{$optimization$search} report whether the search proved optimality,
 reached the requested gap or stopped at its node limit.
 
@@ -424,7 +423,7 @@ floored <- n_alloc_joint(
   objective = c("coverage", "income"), budget = 400,
   min_n_domain = data.frame(domain = "region", level = "South", min_n = 150)
 )
-floored$integer$domain_floors
+floored$domain_floors
 
 # A ceiling of 60 on North urban moves sample to the other strata
 capped <- n_alloc_joint(
@@ -432,7 +431,7 @@ capped <- n_alloc_joint(
   objective = "income", budget = 400,
   max_n_stratum = c("North urban" = 60)
 )
-capped$integer$detail[c("stratum", ".n", ".upper", ".binding")]
+capped$detail[c("stratum", ".n", ".upper", ".binding")]
 
 # Fixed and free takes for a two-stage coverage plan
 cluster <- data.frame(
@@ -446,8 +445,8 @@ goal <- data.frame(name = "coverage", cv = 0.10)
 held <- n_alloc_joint(cluster, coverage, targets = goal)
 open <- n_alloc_joint(transform(cluster, take_2 = NULL), coverage,
                       targets = goal, take_2_min = 2, take_2_max = 20)
-held$integer$detail[c(".n_1", "take_2")]
-open$integer$detail[c(".n_1", ".take_2")]
+held$detail[c(".n_1", "take_2")]
+open$detail[c(".n_1", ".take_2")]
 
 # A register with two remainder PSUs drawn per zone
 register <- data.frame(stratum = "A", psu_id = seq_len(100), N = 1000)
@@ -456,7 +455,7 @@ zoned <- n_alloc_joint(
   coverage[1, ], targets = transform(goal, cv = 0.08),
   psu = register, n_psu_per_zone = 2
 )
-zoned$integer$detail[c(".n_psu_certain", ".n_psu_draw", ".n_zone", ".n")]
+zoned$detail[c(".n_psu_certain", ".n_psu_draw", ".n_zone", ".n")]
 prec_alloc_joint(zoned)
 
 }

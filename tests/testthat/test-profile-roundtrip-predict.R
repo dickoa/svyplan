@@ -45,14 +45,14 @@ test_that("a pooled refit on a proportion drops the stored mean", {
     overlap_cor = 0.6
   )
   expect_equal(
-    n_pooled(fit, p = 0.3, moe = 0.05)$n,
+    n_pooled(fit, p = 0.3, moe = 0.05)$continuous$n,
     n_pooled(
       p = 0.3,
       occasions = 3,
       moe = 0.05,
       overlap = 0.5,
       overlap_cor = 0.6
-    )$n
+    )$continuous$n
   )
 })
 
@@ -77,8 +77,12 @@ test_that("unsetting the screening assurance unsets its model", {
   unset <- n_twophase(pf, screening_assurance = NULL)
   expect_identical(unset$params$screening_model, "binomial")
   expect_equal(
-    unset$n,
-    n_twophase(pf, screening_assurance = NULL, screening_model = "binomial")$n
+    unset$continuous$n,
+    n_twophase(
+      pf,
+      screening_assurance = NULL,
+      screening_model = "binomial"
+    )$continuous$n
   )
 })
 
@@ -106,7 +110,7 @@ test_that("a pooled grid over occasions extends the correlation decay", {
         occasions = k,
         overlap = 0.5,
         cor_decay = 0.8
-      )$n
+      )$continuous$n
     },
     numeric(1)
   )

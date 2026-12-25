@@ -71,7 +71,7 @@
 #'   free-take fit uses its stored whole takes with explicit `n`.
 #' * For a register fit, `prec_alloc_joint(fit)` assesses the stored integer
 #'   solution, including its certainty split, remainder draw, and per-PSU
-#'   takes, and so does `n = fit$integer$detail$.n`. Any other `n`, or a
+#'   takes, and so does `n = fit$detail$.n`. Any other `n`, or a
 #'   supplied `frame`, `psu`, `certainty_cutoff`,
 #'   or `n_psu_per_zone`, computes the assessment again. A data frame with
 #'   `psu` requires the totals `n` and a fixed `take_2` in the frame.
@@ -319,7 +319,7 @@ prec_alloc_joint.svyplan_alloc_joint <- function(
       dot_names &&
       identical(
         as.numeric(.align_stratum_vector(dots$n, obj$detail$stratum, "n")),
-        unname(as.numeric(obj$integer$detail$.n))
+        unname(as.numeric(obj$detail$.n))
       )
     if (
       ((!n_explicit && whole) || stored_n) &&
@@ -333,7 +333,7 @@ prec_alloc_joint.svyplan_alloc_joint <- function(
       return(out)
     }
     if (isTRUE(p$free_take) && !("frame" %in% dot_names)) {
-      p$frame$take_2 <- obj$integer$detail$.take_2
+      p$frame$take_2 <- obj$detail$.take_2
       p$frame <- p$frame[,
         setdiff(names(p$frame), c("take_2_min", "take_2_max", "take_2_step")),
         drop = FALSE
@@ -410,7 +410,7 @@ prec_alloc_joint.svyplan_alloc_joint <- function(
       out$params$inputs_changed <- if (length(dots) > 0L) TRUE
       return(out)
     }
-    p$frame$take_2 <- obj$integer$detail$.take_2
+    p$frame$take_2 <- obj$detail$.take_2
     p$frame <- p$frame[,
       setdiff(names(p$frame), c("take_2_min", "take_2_max", "take_2_step")),
       drop = FALSE

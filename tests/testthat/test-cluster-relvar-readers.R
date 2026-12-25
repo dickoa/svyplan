@@ -26,10 +26,10 @@ test_that("a budget plans without unit_relvar and reports no cv", {
     unit_relvar = 2
   )
   # The most precise design for a budget does not depend on the scale.
-  expect_identical(bare$integer$n, given$integer$n)
-  expect_equal(bare$n, given$n)
+  expect_identical(bare$n, given$n)
+  expect_equal(bare$continuous$n, given$continuous$n)
+  expect_true(is.na(bare$continuous$cv))
   expect_true(is.na(bare$cv))
-  expect_true(is.na(bare$integer$cv))
   expect_null(bare$params$unit_relvar)
   expect_match(
     capture.output(print(bare)),
@@ -39,7 +39,7 @@ test_that("a budget plans without unit_relvar and reports no cv", {
   expect_no_error(capture.output(summary(bare)))
   vc <- varcomp(deff = 1.8, take = 20)
   expect_true(is.na(
-    n_cluster(stage_cost = c(500, 50), icc = vc, budget = 1e5)$cv
+    n_cluster(stage_cost = c(500, 50), icc = vc, budget = 1e5)$continuous$cv
   ))
   pc <- prec_cluster(c(20, 10), icc = 0.05, stage_cost = c(500, 50))
   expect_true(is.na(pc$cv))
@@ -64,7 +64,7 @@ test_that("design_effect() and effective_n() read the field design", {
         unit_relvar = 1.5,
         resp_rate = rr
       )
-      op <- fit$integer$n
+      op <- fit$n
       deff <- 1 + icc * (op[[2]] * rr - 1)
       expect_equal(as.double(design_effect(fit)), deff)
       expect_equal(effective_n(fit), prod(op) * rr / deff)
@@ -73,11 +73,11 @@ test_that("design_effect() and effective_n() read the field design", {
         capture.output(print(fit))[2],
         sprintf("^  integer solution +%d x %d ", op[[1]], op[[2]])
       )
-      cont <- 1 + icc * (fit$n[[2]] * rr - 1)
+      cont <- 1 + icc * (fit$continuous$n[[2]] * rr - 1)
       expect_equal(as.double(design_effect(fit, solution = "continuous")), cont)
       expect_equal(
         effective_n(fit, solution = "continuous"),
-        prod(fit$n) * rr / cont
+        prod(fit$continuous$n) * rr / cont
       )
       seen <- c(seen, paste(rr, icc))
     }
@@ -111,7 +111,7 @@ test_that("an allocation's readers take its whole counts by default", {
     suppressWarnings(n_alloc(fc, cv = 0.05)),
     n_alloc(fr, cv = 0.05)
   )) {
-    whole <- suppressWarnings(prec_alloc(fit, n = fit$integer$detail$.n))
+    whole <- suppressWarnings(prec_alloc(fit, n = fit$detail$.n))
     expect_equal(as.double(design_effect(fit)), as.double(design_effect(whole)))
     expect_equal(effective_n(fit), effective_n(whole))
     expect_false(isTRUE(all.equal(

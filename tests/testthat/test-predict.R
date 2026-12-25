@@ -24,8 +24,8 @@ test_that("single-row identity for n_prop", {
   nd <- data.frame(p = 0.3, moe = 0.05, deff = 1.5, resp_rate = 0.9)
   res <- predict(x, nd, solution = "continuous")
 
-  expect_equal(res$.n, x$n, tolerance = 1e-8)
-  expect_equal(res$.se, x$se, tolerance = 1e-8)
+  expect_equal(res$.n, x$continuous$n, tolerance = 1e-8)
+  expect_equal(res$.se, x$continuous$se, tolerance = 1e-8)
 })
 
 test_that("predict.svyplan_n switches from moe to cv mode", {
@@ -35,8 +35,8 @@ test_that("predict.svyplan_n switches from moe to cv mode", {
 
   ref1 <- n_prop(p = 0.3, cv = 0.05)
   ref2 <- n_prop(p = 0.3, cv = 0.10)
-  expect_equal(res$.n[1], ref1$n, tolerance = 1e-8)
-  expect_equal(res$.n[2], ref2$n, tolerance = 1e-8)
+  expect_equal(res$.n[1], ref1$continuous$n, tolerance = 1e-8)
+  expect_equal(res$.n[2], ref2$continuous$n, tolerance = 1e-8)
 })
 
 test_that("predict.svyplan_n works for means", {
@@ -53,7 +53,7 @@ test_that("single-row identity for n_mean", {
   nd <- data.frame(var = 100, mu = 50, cv = 0.05, N = 5000)
   res <- predict(x, nd, solution = "continuous")
 
-  expect_equal(res$.n, x$n, tolerance = 1e-8)
+  expect_equal(res$.n, x$continuous$n, tolerance = 1e-8)
 })
 
 test_that("no duplicate columns when newdata overlaps result names", {
@@ -102,7 +102,7 @@ test_that("predict.svyplan_multi supports scenario grids", {
     solution = "continuous"
   )
   expect_equal(nrow(res), 2L)
-  expect_equal(res$.n[1], x$n, tolerance = 1e-8)
+  expect_equal(res$.n[1], x$continuous$n, tolerance = 1e-8)
   expect_gt(res$.n[2], res$.n[1])
   expect_error(predict(x, data.frame(cv = 0.05)), "unknown parameter")
 })
@@ -160,7 +160,7 @@ test_that("predict.svyplan_cluster supports varying icc only", {
         unit_relvar = 1,
         var_ratio = 1,
         budget = 1e5
-      )$cv
+      )$continuous$cv
     },
     numeric(1)
   )
@@ -187,7 +187,7 @@ test_that("predict.svyplan_cluster supports varying var_ratio in 2-stage", {
         unit_relvar = 1,
         var_ratio = kval,
         budget = 1e5
-      )$cv
+      )$continuous$cv
     },
     numeric(1)
   )
@@ -243,7 +243,7 @@ test_that("predict.svyplan_cluster supports varying stage costs", {
         icc = 0.05,
         budget = 100000,
         unit_relvar = 1
-      )$cv
+      )$continuous$cv
     },
     numeric(1)
   )
@@ -269,7 +269,7 @@ test_that("predict.svyplan_cluster supports varying stage costs", {
         icc = c(0.01, 0.05),
         budget = 200000,
         unit_relvar = 1
-      )$cv
+      )$continuous$cv
     },
     numeric(1)
   )
@@ -301,7 +301,7 @@ test_that("predict.svyplan_cluster supports stage-wise icc and var_ratio in 3-st
         var_ratio = c(nd$var_ratio_1[i], nd$var_ratio_2[i]),
         budget = 200000,
         unit_relvar = 1
-      )$cv
+      )$continuous$cv
     },
     numeric(1)
   )
@@ -375,11 +375,11 @@ test_that("predict.svyplan_cluster re-solves a several-indicators result", {
   )
   x <- n_cluster(targets, stage_cost = c(500, 50))
   g <- predict(x, data.frame(target_mult = c(1, 1.5)), solution = "continuous")
-  expect_equal(g$.total_n[1], x$total_n, tolerance = 1e-10)
+  expect_equal(g$.total_n[1], x$continuous$total_n, tolerance = 1e-10)
   looser <- transform(targets, cv = cv * 1.5)
   expect_equal(
     g$.total_n[2],
-    n_cluster(looser, stage_cost = c(500, 50))$total_n,
+    n_cluster(looser, stage_cost = c(500, 50))$continuous$total_n,
     tolerance = 1e-10
   )
   expect_error(predict(x, data.frame(cv = 0.05)), "unknown parameter")
@@ -546,7 +546,7 @@ test_that("predict works for cluster-mode n_alloc objects", {
   x <- n_alloc(fr, n = 1000)
   p <- predict(x, data.frame(n = c(1000, 1100)), solution = "continuous")
   expect_equal(nrow(p), 2L)
-  expect_equal(p$.cv[1], x$cv, tolerance = 1e-10)
+  expect_equal(p$.cv[1], x$continuous$cv, tolerance = 1e-10)
 })
 
 test_that("predict on a classic allocation keeps its domains", {
@@ -559,8 +559,8 @@ test_that("predict on a classic allocation keeps its domains", {
   )
   x <- n_alloc(fr, cv = 0.02, domains = "region")
   p <- predict(x, data.frame(cv = c(0.02, 0.03)), solution = "continuous")
-  expect_equal(p$.n[1], x$n, tolerance = 1e-10)
-  expect_gt(p$.n[1], n_alloc(fr, cv = 0.02)$n)
+  expect_equal(p$.n[1], x$continuous$n, tolerance = 1e-10)
+  expect_gt(p$.n[1], n_alloc(fr, cv = 0.02)$continuous$n)
 })
 
 test_that("predict keeps the beta interval's df", {
@@ -568,7 +568,7 @@ test_that("predict keeps the beta interval's df", {
   # deff = 1 is what the object already has, so the size must not move
   expect_equal(
     predict(x, data.frame(deff = 1), solution = "continuous")$.n,
-    x$n
+    x$continuous$n
   )
 
   p <- prec_prop(p = 0.02, n = 900, deff = 2, method = "beta", df = 25)
@@ -579,7 +579,7 @@ test_that("df can be varied on a beta grid", {
   x <- n_prop(0.02, moe = 0.01, method = "beta", df = 25)
   g <- predict(x, data.frame(df = c(10, 25, 100)), solution = "continuous")
 
-  expect_equal(g$.n[2], x$n)
+  expect_equal(g$.n[2], x$continuous$n)
   # fewer degrees of freedom widen the interval, so the size rises
   expect_true(all(diff(g$.n) < 0))
 })
@@ -727,7 +727,7 @@ test_that("a failed last row reads NA and keeps the other rows", {
     "row 2 failed"
   )
   expect_equal(nrow(res), 2L)
-  expect_equal(res$.n[1], x$n, tolerance = 1e-10)
+  expect_equal(res$.n[1], x$continuous$n, tolerance = 1e-10)
   expect_true(all(is.na(res[2, c(".n", ".se", ".moe", ".cv", ".rmoe")])))
   expect_identical(res$.solution, c("continuous", "continuous"))
 })
@@ -939,15 +939,23 @@ test_that("predict() at a fit's own values returns the fit, rates included", {
       expect_equal(res$.se, x$se, info = label)
     } else if (identical(x$type, "change")) {
       res <- predict(x, data.frame(alpha = 0.05), solution = "continuous")
-      expect_equal(c(res$.n1, res$.n2), rep_len(x$n, 2L), info = label)
+      expect_equal(
+        c(res$.n1, res$.n2),
+        rep_len(x$continuous$n, 2L),
+        info = label
+      )
     } else if (inherits(x, c("svyplan_n", "svyplan_power"))) {
       res <- predict(x, data.frame(alpha = 0.05), solution = "continuous")
-      expect_equal(res$.n, x$n, info = label)
-      expect_equal(res$.cv %||% res$.power, x$cv %||% x$power, info = label)
+      expect_equal(res$.n, x$continuous$n, info = label)
+      expect_equal(
+        res$.cv %||% res$.power,
+        x$continuous$cv %||% x$continuous$power,
+        info = label
+      )
     } else if (inherits(x, "svyplan_alloc")) {
       res <- predict(x, data.frame(alpha = 0.05), solution = "continuous")
-      expect_equal(res$.n, x$n, info = label)
-      expect_equal(res$.cv, x$cv, info = label)
+      expect_equal(res$.n, x$continuous$n, info = label)
+      expect_equal(res$.cv, x$continuous$cv, info = label)
     } else {
       res <- predict(x, data.frame(alpha = 0.05))
       expect_equal(res$n, x$n, info = label)
@@ -970,8 +978,8 @@ test_that("predict() at a fit's own values returns the fit, rates included", {
       )
     )
     res <- predict(cl, data.frame(icc = 0.05), solution = "continuous")
-    expect_equal(c(res$.stage_1, res$.stage_2), unname(cl$n))
-    expect_equal(res$.total_n, cl$total_n)
+    expect_equal(c(res$.stage_1, res$.stage_2), unname(cl$continuous$n))
+    expect_equal(res$.total_n, cl$continuous$total_n)
   }
 })
 
@@ -1006,11 +1014,11 @@ test_that("predict() on a budget allocation keeps its eligibility rate", {
   res <- predict(fit, data.frame(budget = 1000))
   expect_equal(
     res$.objective_value,
-    as.numeric(fit$integer$objective_value),
+    as.numeric(fit$objective_value),
     tolerance = 1e-5
   )
   cont <- predict(fit, data.frame(budget = 1000), solution = "continuous")
-  expect_equal(cont$.cv, fit$objective$.cv)
+  expect_equal(cont$.cv, fit$continuous$objective$.cv)
 })
 
 ## Precision of a change, a pooled estimate and an allocation
@@ -1185,10 +1193,10 @@ test_that("predict() on a joint allocation precision reports its constraints", {
     targets = targets,
     eligible_per_unit = 1.5
   )
-  fixed <- prec_alloc_joint(fit, n = fit$integer$detail$.n)
+  fixed <- prec_alloc_joint(fit, n = fit$detail$.n)
   res <- predict(fixed, data.frame(deff = c(1, 1.5)))
   expect_equal(res$.max_ratio[1L], max(fixed$detail$.ratio))
-  again <- prec_alloc_joint(fit, n = fit$integer$detail$.n, deff = 1.5)
+  again <- prec_alloc_joint(fit, n = fit$detail$.n, deff = 1.5)
   expect_equal(res$.max_ratio[2L], max(again$detail$.ratio))
   expect_identical(
     res$.feasible,
@@ -1202,7 +1210,7 @@ test_that("predict() on a joint allocation precision reports its constraints", {
     max(
       prec_alloc_joint(
         frame,
-        n = fit$integer$detail$.n,
+        n = fit$detail$.n,
         measures = measures,
         targets = targets
       )$detail$.ratio
@@ -1234,9 +1242,9 @@ test_that("predict() varies cor_decay on a rotation profile", {
       occasions = 13,
       overlap = ov,
       cor_decay = 0.6
-    )$n
+    )$continuous$n
   )
-  expect_equal(res$.n[2L], x$n)
+  expect_equal(res$.n[2L], x$continuous$n)
   y <- prec_pooled(
     var = 1,
     n = 100,
@@ -1336,7 +1344,7 @@ test_that("predict() varies a flat overlap and correlation of an n_pooled() fit"
       overlap = overlap,
       overlap_cor = overlap_cor,
       moe = 2
-    )$n
+    )$continuous$n
   }
   g <- predict(
     fit,

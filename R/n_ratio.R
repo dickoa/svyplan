@@ -88,16 +88,15 @@
 #' @return A `svyplan_n` object with `type = "ratio"` and
 #'   `method = "linearization"`:
 #' \describe{
-#'   \item{`n`}{Required sample size, continuous and gross. It includes
+#'   \item{`n`}{Required sample size, whole and gross. It includes
 #'     `deff` and the `1 / (resp_rate * eligibility_rate * eligible_per_unit)`
 #'     inflation, so it counts units to release rather than completed
-#'     interviews. `print()` and `as.integer()` round it up, and a target
-#'     whose rounded-up size exceeds a finite `N` is an error.}
+#'     interviews. It is `$continuous$n` rounded up, and a target whose
+#'     rounded-up size exceeds a finite `N` is an error.}
 #'   \item{`se`, `moe`, `cv`, `rmoe`}{Precision achieved at that `n`, on the
 #'     ratio scale.}
-#'   \item{`integer`}{The integer solution, `n` in whole units and its
-#'     `se`, `moe`, `cv` and `rmoe`. `as.integer()` returns its `n`, the
-#'     size that `print()` shows.}
+#'   \item{`continuous`}{The continuous solution, `n` before rounding and
+#'     its `se`, `moe`, `cv` and `rmoe`.}
 #'   \item{`params`}{The inputs, plus `unit_relvar`, the coefficient
 #'     \eqn{L_R} defined below.}
 #' }

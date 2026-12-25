@@ -70,7 +70,7 @@
 #' No value is rounded, so the continuous `n` of an [n_mean()] result
 #' reproduces its `se`, `moe`, `cv` and `rmoe`. For a result `res` of
 #' [n_mean()], `prec_mean(res)` gives the precision of the whole sample to
-#' field, `res$integer$n`.
+#' field, `res$n`.
 #'
 #' @details
 #' Let \eqn{n_\mathrm{net}}{n_net} be the net size

@@ -49,7 +49,7 @@ objective, optimization, and bound tables.
 }
 \details{
 For \code{n_alloc()}, \code{overall}, \code{allocation}, \code{precision}, and \code{domains}
-describe the integer solution \verb{$integer}, with its whole cluster takes
+describe the integer solution, with its whole cluster takes
 when present. The continuous solution remains in \code{continuous}. For
 \code{prec_alloc()}, the same fields describe \verb{$detail$n}, the allocation
 given to the precision calculation. \code{continuous} is \code{NULL}, and \code{bounds}
@@ -102,7 +102,7 @@ frame <- data.frame(
 )
 allocation <- n_alloc(frame, n = 1200)
 summary(allocation)
-summary(prec_alloc(allocation, n = allocation$integer$detail$.n))
+summary(prec_alloc(allocation, n = allocation$detail$.n))
 
 }
 \seealso{

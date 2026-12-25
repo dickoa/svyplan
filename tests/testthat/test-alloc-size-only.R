@@ -21,21 +21,21 @@ test_that("power allocation on a size measure needs no placeholder", {
     alloc_q = 0.25,
     min_n_stratum = 15
   )
-  expect_identical(sized$integer$detail$.n, c(26L, 19L, 15L))
-  expect_identical(sized$integer$detail$.n, placeholder$integer$detail$.n)
-  expect_equal(sized$detail$.n, placeholder$detail$.n)
+  expect_identical(sized$detail$.n, c(26L, 19L, 15L))
+  expect_identical(sized$detail$.n, placeholder$detail$.n)
+  expect_equal(sized$continuous$detail$.n, placeholder$continuous$detail$.n)
 })
 
 test_that("the size measure defaults to N", {
   fr <- .size_frame()
   expect_equal(
-    n_alloc(fr, n = 60, alloc = "power", alloc_q = 0.25)$detail$.n,
+    n_alloc(fr, n = 60, alloc = "power", alloc_q = 0.25)$continuous$detail$.n,
     n_alloc(
       transform(fr, alloc_measure = N),
       n = 60,
       alloc = "power",
       alloc_q = 0.25
-    )$detail$.n
+    )$continuous$detail$.n
   )
 })
 
@@ -59,17 +59,17 @@ test_that("the response and design-effect adjustment stays in the weights", {
     resp_rate = rates,
     deff = deffs
   )
-  expect_equal(sized$detail$.n, placeholder$detail$.n)
+  expect_equal(sized$continuous$detail$.n, placeholder$continuous$detail$.n)
   expect_false(isTRUE(all.equal(
-    sized$detail$.n,
-    n_alloc(fr, n = 300, alloc = "power", alloc_q = 0.5)$detail$.n
+    sized$continuous$detail$.n,
+    n_alloc(fr, n = 300, alloc = "power", alloc_q = 0.5)$continuous$detail$.n
   )))
 })
 
 test_that("proportional allocation needs no variance", {
   fr <- .size_frame()
   prop <- n_alloc(fr, n = 60, alloc = "proportional")
-  expect_equal(prop$detail$.n, 60 * fr$N / sum(fr$N))
+  expect_equal(prop$continuous$detail$.n, 60 * fr$N / sum(fr$N))
 })
 
 test_that("a size-only result reports no precision", {
@@ -80,10 +80,18 @@ test_that("a size-only result reports no precision", {
     alloc_q = 0.25,
     min_n_stratum = 15
   )
-  expect_identical(c(x$se, x$moe, x$cv), rep(NA_real_, 3))
-  expect_true(all(is.na(x$detail[c(".se", ".moe", ".cv", ".share")])))
-  expect_identical(c(x$integer$se, x$integer$cv), rep(NA_real_, 2))
-  expect_equal(x$integer$cost, 60)
+  expect_identical(
+    c(x$continuous$se, x$continuous$moe, x$continuous$cv),
+    rep(NA_real_, 3)
+  )
+  expect_true(all(is.na(x$continuous$detail[c(
+    ".se",
+    ".moe",
+    ".cv",
+    ".share"
+  )])))
+  expect_identical(c(x$se, x$cv), rep(NA_real_, 2))
+  expect_equal(x$cost, 60)
 
   printed <- capture.output(print(x))
   expect_true(any(grepl(
@@ -109,9 +117,9 @@ test_that("a size-only cluster allocation reports no precision either", {
     icc_1 = 0.05
   )
   x <- n_alloc(cl, n = 600, alloc = "proportional")
-  expect_identical(x$integer$detail$.n_1, c(24L, 6L))
+  expect_identical(x$detail$.n_1, c(24L, 6L))
+  expect_true(is.na(x$continuous$cv))
   expect_true(is.na(x$cv))
-  expect_true(is.na(x$integer$cv))
 })
 
 test_that("precision targets and variance rules still need a variance", {
@@ -152,7 +160,7 @@ test_that("assessing a size-only allocation requires the variance", {
 test_that("design_effect() of a size-only allocation is Kish's loss on the integer sizes", {
   sizes <- data.frame(stratum = c("A", "B", "C"), N = c(4e5, 1e5, 2.5e4))
   fit <- n_alloc(sizes, n = 60, alloc = "power", alloc_q = 0.25)
-  w <- rep(sizes$N / fit$integer$detail$.n, fit$integer$detail$.n)
+  w <- rep(sizes$N / fit$detail$.n, fit$detail$.n)
   d <- design_effect(fit)
   expect_equal(as.double(d), as.double(design_effect(weights = w)))
   expect_equal(d$deff_weighting, as.double(d))

@@ -71,19 +71,19 @@ test_that("prec_mean with deff < 1 (efficient design)", {
 
 test_that("prec_mean round-trip with n_mean moe mode", {
   s <- n_mean(var = 100, moe = 2)
-  p <- prec_mean(var = 100, n = s$n)
+  p <- prec_mean(var = 100, n = s$continuous$n)
   expect_equal(p$moe, 2, tolerance = 1e-6)
 })
 
 test_that("prec_mean round-trip with n_mean cv mode", {
   s <- n_mean(var = 100, mu = 50, cv = 0.05)
-  p <- prec_mean(var = 100, n = s$n, mu = 50)
+  p <- prec_mean(var = 100, n = s$continuous$n, mu = 50)
   expect_equal(p$cv, 0.05, tolerance = 1e-6)
 })
 
 test_that("prec_mean round-trip with FPC and deff", {
   s <- n_mean(var = 100, moe = 2, N = 5000, deff = 1.5)
-  p <- prec_mean(var = 100, n = s$n, N = 5000, deff = 1.5)
+  p <- prec_mean(var = 100, n = s$continuous$n, N = 5000, deff = 1.5)
   expect_equal(p$moe, 2, tolerance = 1e-4)
 })
 
@@ -92,7 +92,7 @@ test_that("prec_mean round-trip via S3 dispatch", {
   p <- prec_mean(s, solution = "continuous")
   expect_equal(p$moe, 2, tolerance = 1e-6)
   s2 <- n_mean(p)
-  expect_equal(s2$n, s$n, tolerance = 1e-6)
+  expect_equal(s2$continuous$n, s$continuous$n, tolerance = 1e-6)
 })
 
 test_that("prec_mean large n approaches zero SE", {

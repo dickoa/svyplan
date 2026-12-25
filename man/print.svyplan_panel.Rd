@@ -55,9 +55,8 @@ The method-specific result:
 plan, full wave table, the table by period, and the visits in sample
 at each period.}
 \item{\code{format()}}{Returns a string.}
-\item{\code{as.double()}}{Returns the recruitment count.}
-\item{\code{as.integer()}}{Returns the whole recruitment. If the panel
-has no integer solution, the method stops with an error of class
+\item{\code{as.double()}, \code{as.integer()}}{Return the whole recruitment. If the
+panel has no integer solution, the method stops with an error of class
 \code{svyplan_error_no_solution}.}
 \item{\code{as.data.frame()}}{Returns the wave table. If the requested
 integer solution does not exist, its rows have missing results

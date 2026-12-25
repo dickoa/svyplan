@@ -1302,7 +1302,7 @@ test_that("an estimated varcomp keeps the data provenance", {
 test_that("a design effect without unit_relvar plans a budget but no cv", {
   vc <- varcomp(deff = 1.8, take = 20)
   expect_true(is.na(
-    n_cluster(stage_cost = c(500, 50), icc = vc, budget = 1e5)$cv
+    n_cluster(stage_cost = c(500, 50), icc = vc, budget = 1e5)$continuous$cv
   ))
   expect_true(is.na(prec_cluster(n = c(40, 20), icc = vc)$cv))
   expect_error(
@@ -1324,16 +1324,18 @@ test_that("a design effect without unit_relvar plans a budget but no cv", {
 test_that("a plan supplies the unit relvariance a design effect cannot", {
   vc <- varcomp(deff = 1.8, take = 20)
   bare <- svyplan(stage_cost = c(500, 50))
-  expect_true(is.na(n_cluster(icc = vc, budget = 1e5, plan = bare)$cv))
+  expect_true(is.na(
+    n_cluster(icc = vc, budget = 1e5, plan = bare)$continuous$cv
+  ))
   filled <- svyplan(stage_cost = c(500, 50), unit_relvar = 0.6)
   expect_equal(
-    n_cluster(icc = vc, budget = 1e5, plan = filled)$cv,
+    n_cluster(icc = vc, budget = 1e5, plan = filled)$continuous$cv,
     n_cluster(
       stage_cost = c(500, 50),
       icc = vc,
       budget = 1e5,
       unit_relvar = 0.6
-    )$cv
+    )$continuous$cv
   )
 })
 
@@ -1397,21 +1399,26 @@ test_that("a profile's components yield to a varcomp passed as icc", {
   back <- varcomp(deff = 1.8, take = 20)
   pl <- svyplan(stage_cost = c(500, 50), unit_relvar = 5, var_ratio = 3)
   expect_equal(
-    n_cluster(icc = est, cv = 0.05, plan = pl)$n,
-    n_cluster(stage_cost = c(500, 50), icc = est, cv = 0.05)$n
+    n_cluster(icc = est, cv = 0.05, plan = pl)$continuous$n,
+    n_cluster(stage_cost = c(500, 50), icc = est, cv = 0.05)$continuous$n
   )
   expect_equal(
     prec_cluster(n = c(40, 20), icc = est, plan = pl)$cv,
     prec_cluster(n = c(40, 20), icc = est)$cv
   )
   expect_equal(
-    n_cluster(icc = back, cv = 0.05, plan = pl)$n,
-    n_cluster(stage_cost = c(500, 50), icc = back, cv = 0.05, unit_relvar = 5)$n
+    n_cluster(icc = back, cv = 0.05, plan = pl)$continuous$n,
+    n_cluster(
+      stage_cost = c(500, 50),
+      icc = back,
+      cv = 0.05,
+      unit_relvar = 5
+    )$continuous$n
   )
   in_plan <- svyplan(stage_cost = c(500, 50), icc = est, unit_relvar = 5)
   expect_equal(
-    n_cluster(cv = 0.05, plan = in_plan)$n,
-    n_cluster(stage_cost = c(500, 50), icc = est, cv = 0.05)$n
+    n_cluster(cv = 0.05, plan = in_plan)$continuous$n,
+    n_cluster(stage_cost = c(500, 50), icc = est, cv = 0.05)$continuous$n
   )
   expect_error(
     n_cluster(cv = 0.05, plan = in_plan, var_ratio = 2),
@@ -2322,8 +2329,8 @@ test_that("a unit relvariance given with a derivation from p is an error", {
   expect_error(prec_cluster(c(30, 20), icc = vc, unit_relvar = 10), msg)
   prof <- svyplan(stage_cost = c(500, 50), unit_relvar = 10)
   expect_equal(
-    n_cluster(icc = vc, cv = 0.05, plan = prof)$n,
-    n_cluster(c(500, 50), icc = vc, cv = 0.05)$n
+    n_cluster(icc = vc, cv = 0.05, plan = prof)$continuous$n,
+    n_cluster(c(500, 50), icc = vc, cv = 0.05)$continuous$n
   )
   vd <- varcomp(deff = 2.52, take = 20)
   expect_equal(

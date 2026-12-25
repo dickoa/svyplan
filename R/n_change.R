@@ -100,15 +100,13 @@
 #'
 #' @return A `svyplan_n` object with `type = "change"`:
 #' \describe{
-#'   \item{`n`}{Continuous gross sample size per occasion, one value for
+#'   \item{`n`}{Whole gross sample size per occasion, one value for
 #'     `ratio = 1` or two otherwise. The net size is
 #'     `n * resp_rate * eligibility_rate * eligible_per_unit`.
 #'     A respondent interviewed twice counts once on each occasion.
-#'     `as.double()` and `prec_change(x, solution = "continuous")` use
-#'     the continuous size.}
-#'   \item{`integer`}{The integer solution, `n` in whole units and its
-#'     `se`, `moe`, `cv` and `rmoe`. `as.integer()` returns its `n`, the
-#'     counts that `print()` shows.}
+#'     `prec_change(x, solution = "continuous")` uses the continuous size.}
+#'   \item{`continuous`}{The continuous solution, `n` before rounding and
+#'     its `se`, `moe`, `cv` and `rmoe`.}
 #'   \item{`se`, `moe`, `cv`, `rmoe`}{Precision of the design at that size,
 #'     the values [prec_change()] reports for the same inputs. `cv` and
 #'     `rmoe` are `NA` unless the change is known.}

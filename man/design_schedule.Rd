@@ -71,7 +71,7 @@ and \code{horizon} are stated per reporting period, as the section on
 subrounds describes.}
 
 \item{entrants}{Which entrant count to field when the plan has an
-assurance, \code{"expected"} for \verb{$n_entrants} or \code{"assured"} for
+assurance, \code{"expected"} for \verb{$continuous$n_entrants} or \code{"assured"} for
 \verb{$n_assured}. It must be declared for such a plan, since the expected
 count does not keep the assurance. Without an assurance, it is
 \code{"expected"} and can be left \code{NULL}. Recorded as \verb{$entrant_basis}.}
@@ -79,8 +79,8 @@ count does not keep the assurance. Without an assurance, it is
 \value{
 An \code{svyplan_schedule} list with scalar planning metadata and four
 data frames. The metadata are \code{start}, the start of the panel plan,
-\code{n_entrants}, \code{n_in_sample} and \code{n_held} from the panel plan, at its
-assured count when \code{entrant_basis} is \code{"assured"}, and \code{n_cohorts}, the
+\code{n_entrants}, \code{n_in_sample} and \code{n_held} from the continuous solution of
+the panel plan, at its assured count when \code{entrant_basis} is \code{"assured"}, and \code{n_cohorts}, the
 cohorts in sample at a period, which is the number of visits.
 \code{life_length} is the life in periods, gaps included, and \code{horizon}
 counts periods. \code{equilibrium_from} is the first period at equilibrium,
@@ -117,7 +117,7 @@ which is where their units are drawn, and \code{equilibrium}.
 \code{\link[=as.data.frame]{as.data.frame()}} returns this view.}
 }
 
-The generated activity is checked against \code{panel_plan$period_visits}
+The generated activity is checked against \code{panel_plan$continuous$period_visits}
 over every shared period that the horizon policy has not changed. Its
 realized issued overlap is also checked against the overlap the rotation
 produces, at every period with the full sample in the field for which

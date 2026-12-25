@@ -48,13 +48,13 @@ coverage
 ```
 
 Here `p` is the anticipated proportion and `moe` is the desired interval
-half-width. The result keeps a continuous calculation in `$n`. Printing and
-`as.integer()` give the whole-unit sample to field:
+half-width. The result gives the whole-unit sample to field in `$n` and keeps the
+continuous calculation in `$continuous`:
 
 ```{r exact-and-integer}
 c(
-  continuous = as.double(coverage),
-  fielded = as.integer(coverage)
+  continuous = coverage$continuous$n,
+  fielded = coverage$n
 )
 ```
 

@@ -43,9 +43,21 @@ test_that("a one-row two-stage ratio table matches n_cluster()", {
     cv = 0.05
   )
 
-  expect_equal(unname(via_table$n), unname(direct$n), tolerance = OPT_TOL)
-  expect_equal(via_table$total_n, direct$total_n, tolerance = OPT_TOL)
-  expect_equal(via_table$cost, direct$cost, tolerance = OPT_TOL)
+  expect_equal(
+    unname(via_table$continuous$n),
+    unname(direct$continuous$n),
+    tolerance = OPT_TOL
+  )
+  expect_equal(
+    via_table$continuous$total_n,
+    direct$continuous$total_n,
+    tolerance = OPT_TOL
+  )
+  expect_equal(
+    via_table$continuous$cost,
+    direct$continuous$cost,
+    tolerance = OPT_TOL
+  )
 })
 
 test_that("a one-row three-stage ratio table matches n_cluster()", {
@@ -59,8 +71,16 @@ test_that("a one-row three-stage ratio table matches n_cluster()", {
     cv = 0.05
   )
 
-  expect_equal(unname(via_table$n), unname(direct$n), tolerance = OPT_TOL)
-  expect_equal(via_table$total_n, direct$total_n, tolerance = OPT_TOL)
+  expect_equal(
+    unname(via_table$continuous$n),
+    unname(direct$continuous$n),
+    tolerance = OPT_TOL
+  )
+  expect_equal(
+    via_table$continuous$total_n,
+    direct$continuous$total_n,
+    tolerance = OPT_TOL
+  )
 })
 
 test_that("a moe target converts exactly on the ratio scale", {
@@ -73,7 +93,11 @@ test_that("a moe target converts exactly on the ratio scale", {
     stage_cost = c(500, 50)
   )
 
-  expect_equal(unname(by_moe$n), unname(by_cv$n), tolerance = OPT_TOL)
+  expect_equal(
+    unname(by_moe$continuous$n),
+    unname(by_cv$continuous$n),
+    tolerance = OPT_TOL
+  )
 })
 
 test_that("budget mode routes a ratio row to the same allocation", {
@@ -87,7 +111,11 @@ test_that("budget mode routes a ratio row to the same allocation", {
     budget = 80000
   )
 
-  expect_equal(unname(via_table$n), unname(direct$n), tolerance = BUDGET_TOL)
+  expect_equal(
+    unname(via_table$continuous$n),
+    unname(direct$continuous$n),
+    tolerance = BUDGET_TOL
+  )
 })
 
 test_that("a fixed stage size is kept on a ratio row", {
@@ -102,8 +130,12 @@ test_that("a fixed stage size is kept on a ratio row", {
     stage_n = c(NA, 12)
   )
 
-  expect_equal(unname(via_table$n), unname(direct$n), tolerance = OPT_TOL)
-  expect_equal(unname(via_table$n)[2L], 12)
+  expect_equal(
+    unname(via_table$continuous$n),
+    unname(direct$continuous$n),
+    tolerance = OPT_TOL
+  )
+  expect_equal(unname(via_table$continuous$n)[2L], 12)
 })
 
 test_that("a ratio row of indicators matches the scalar prec_cluster()", {
@@ -145,8 +177,8 @@ test_that("the multistage round trip returns the same allocation", {
   sized <- n_cluster(tbl, stage_cost = c(500, 50))
   prec <- prec_cluster(
     cluster_row(
-      n_1 = sized$n[1L],
-      take_2 = sized$n[2L],
+      n_1 = sized$continuous$n[1L],
+      take_2 = sized$continuous$n[2L],
       icc_1 = 0.05,
       var_ratio_1 = 1
     ),
@@ -171,9 +203,9 @@ test_that("a mixed cluster table sizes all three estimands", {
   )
   res <- n_cluster(tbl, stage_cost = c(500, 50))
 
-  expect_equal(nrow(res$detail), 3L)
-  expect_true(all(is.finite(res$detail$.cv_target)))
-  expect_equal(sum(res$detail$.binding), 1L)
+  expect_equal(nrow(res$continuous$detail), 3L)
+  expect_true(all(is.finite(res$continuous$detail$.cv_target)))
+  expect_equal(sum(res$continuous$detail$.binding), 1L)
 })
 
 test_that("a component's icc cannot stand in for the linearized one", {
@@ -189,8 +221,11 @@ test_that("a component's icc cannot stand in for the linearized one", {
     stage_cost = c(500, 50)
   )
 
-  expect_false(isTRUE(all.equal(unname(ratio_icc$n), unname(component_icc$n))))
-  expect_gt(component_icc$total_n, ratio_icc$total_n)
+  expect_false(isTRUE(all.equal(
+    unname(ratio_icc$continuous$n),
+    unname(component_icc$continuous$n)
+  )))
+  expect_gt(component_icc$continuous$total_n, ratio_icc$continuous$total_n)
 })
 
 test_that("stage response rates reach a ratio row", {
@@ -203,7 +238,7 @@ test_that("stage response rates reach a ratio row", {
     stage_cost = c(500, 50)
   )
 
-  expect_gt(with_rate$n[1L], without$n[1L])
+  expect_gt(with_rate$continuous$n[1L], without$continuous$n[1L])
 })
 
 test_that("the operational design is whole units", {
@@ -211,7 +246,7 @@ test_that("the operational design is whole units", {
     cluster_row(cv = 0.05, icc_1 = 0.05, var_ratio_1 = 1),
     stage_cost = c(500, 50)
   )
-  op <- res$integer$n
+  op <- res$n
 
   expect_true(all(op == floor(op)))
   expect_true(all(op > 0))

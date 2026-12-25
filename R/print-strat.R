@@ -211,6 +211,7 @@
   }
   p <- x$params
   detail <- x$detail
+  continuous <- x$continuous$detail
   s <- summary(x)
   o <- s$overall
   rates <- .alloc_summary_response_rates(x)$combined
@@ -223,11 +224,13 @@
   unspent <- if (
     identical(mode, "budget") &&
       !is.null(p$budget) &&
-      any(detail[[".bound_source"]] %in% c("max_n_stratum", "min_weight")) &&
-      !is.na(x$integer$cost) &&
-      sum(detail$.n * p$cost_h) < p$budget * (1 - 1e-8)
+      any(
+        continuous[[".bound_source"]] %in% c("max_n_stratum", "min_weight")
+      ) &&
+      !is.na(x$cost) &&
+      sum(continuous$.n * p$cost_h) < p$budget * (1 - 1e-8)
   ) {
-    p$budget - x$integer$cost
+    p$budget - x$cost
   }
   steps <- if (!is.null(detail$n_step)) {
     sort(unique(detail$n_step[detail$n_step > 1L]))
@@ -235,7 +238,7 @@
   rows <- c(
     list(
       n = .fmt_count_n(o$n),
-      n_1 = if (cluster) .fmt_count_n(sum(x$integer$detail$.n_1)),
+      n_1 = if (cluster) .fmt_count_n(sum(detail$.n_1)),
       `expected respondents` = if (any(rates != 1)) {
         .fmt_expected(o$expected_respondents)
       },
@@ -278,7 +281,7 @@
       `design df` = if (isTRUE(is.finite(o$design_df))) .fmt_input(o$design_df),
       `size steps` = if (length(steps) > 0L) .fmt_input(steps),
       `PSU fractions` = .alloc_psu_fraction_entry(
-        x$integer$detail,
+        detail,
         p$fpc %||% "unit",
         .stratum_labels(s$allocation)
       ),

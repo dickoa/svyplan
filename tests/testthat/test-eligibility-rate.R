@@ -4,12 +4,22 @@ test_that("eligibility_rate equals folding it into resp_rate when N is infinite"
   for (e in c(0.05, 0.3, 0.7, 1)) {
     r <- 0.9
     expect_equal(
-      n_prop(p = 0.3, moe = 0.03, resp_rate = r, eligibility_rate = e)$n,
-      n_prop(p = 0.3, moe = 0.03, resp_rate = r * e)$n
+      n_prop(
+        p = 0.3,
+        moe = 0.03,
+        resp_rate = r,
+        eligibility_rate = e
+      )$continuous$n,
+      n_prop(p = 0.3, moe = 0.03, resp_rate = r * e)$continuous$n
     )
     expect_equal(
-      n_mean(var = 4, moe = 0.2, resp_rate = r, eligibility_rate = e)$n,
-      n_mean(var = 4, moe = 0.2, resp_rate = r * e)$n
+      n_mean(
+        var = 4,
+        moe = 0.2,
+        resp_rate = r,
+        eligibility_rate = e
+      )$continuous$n,
+      n_mean(var = 4, moe = 0.2, resp_rate = r * e)$continuous$n
     )
     expect_equal(
       n_ratio(
@@ -20,7 +30,7 @@ test_that("eligibility_rate equals folding it into resp_rate when N is infinite"
         cv = 0.05,
         resp_rate = r,
         eligibility_rate = e
-      )$n,
+      )$continuous$n,
       n_ratio(
         r = 0.5,
         cv_num = 0.8,
@@ -28,7 +38,7 @@ test_that("eligibility_rate equals folding it into resp_rate when N is infinite"
         component_cor = 0.3,
         cv = 0.05,
         resp_rate = r * e
-      )$n
+      )$continuous$n
     )
     expect_equal(
       prec_prop(p = 0.3, n = 500, resp_rate = r, eligibility_rate = e)$se,
@@ -39,12 +49,22 @@ test_that("eligibility_rate equals folding it into resp_rate when N is infinite"
       prec_mean(var = 4, n = 500, resp_rate = r * e)$se
     )
     expect_equal(
-      power_prop(p1 = 0.3, p2 = 0.4, resp_rate = r, eligibility_rate = e)$n,
-      power_prop(p1 = 0.3, p2 = 0.4, resp_rate = r * e)$n
+      power_prop(
+        p1 = 0.3,
+        p2 = 0.4,
+        resp_rate = r,
+        eligibility_rate = e
+      )$continuous$n,
+      power_prop(p1 = 0.3, p2 = 0.4, resp_rate = r * e)$continuous$n
     )
     expect_equal(
-      power_mean(effect = 0.5, var = 4, resp_rate = r, eligibility_rate = e)$n,
-      power_mean(effect = 0.5, var = 4, resp_rate = r * e)$n
+      power_mean(
+        effect = 0.5,
+        var = 4,
+        resp_rate = r,
+        eligibility_rate = e
+      )$continuous$n,
+      power_mean(effect = 0.5, var = 4, resp_rate = r * e)$continuous$n
     )
     expect_equal(
       power_did(
@@ -53,13 +73,13 @@ test_that("eligibility_rate equals folding it into resp_rate when N is infinite"
         outcome = "prop",
         resp_rate = r,
         eligibility_rate = e
-      )$n,
+      )$continuous$n,
       power_did(
         treat = c(0.3, 0.4),
         control = c(0.3, 0.32),
         outcome = "prop",
         resp_rate = r * e
-      )$n
+      )$continuous$n
     )
     expect_equal(
       n_change(
@@ -70,7 +90,7 @@ test_that("eligibility_rate equals folding it into resp_rate when N is infinite"
         overlap_cor = 0.4,
         resp_rate = r,
         eligibility_rate = e
-      )$n,
+      )$continuous$n,
       n_change(
         var = 4,
         change = 0.5,
@@ -78,7 +98,7 @@ test_that("eligibility_rate equals folding it into resp_rate when N is infinite"
         overlap = 0.5,
         overlap_cor = 0.4,
         resp_rate = r * e
-      )$n
+      )$continuous$n
     )
     expect_equal(
       n_pooled(
@@ -89,7 +109,7 @@ test_that("eligibility_rate equals folding it into resp_rate when N is infinite"
         overlap_cor = 0.5,
         resp_rate = r,
         eligibility_rate = e
-      )$n,
+      )$continuous$n,
       n_pooled(
         p = 0.3,
         occasions = 4,
@@ -97,7 +117,7 @@ test_that("eligibility_rate equals folding it into resp_rate when N is infinite"
         overlap = 0.5,
         overlap_cor = 0.5,
         resp_rate = r * e
-      )$n
+      )$continuous$n
     )
     expect_equal(
       n_cluster(
@@ -107,14 +127,14 @@ test_that("eligibility_rate equals folding it into resp_rate when N is infinite"
         resp_rate = r,
         eligibility_rate = e,
         unit_relvar = 1
-      )$n,
+      )$continuous$n,
       n_cluster(
         stage_cost = c(500, 50),
         icc = 0.05,
         cv = 0.05,
         resp_rate = r * e,
         unit_relvar = 1
-      )$n
+      )$continuous$n
     )
     expect_equal(
       n_cluster(
@@ -124,14 +144,14 @@ test_that("eligibility_rate equals folding it into resp_rate when N is infinite"
         resp_rate = r,
         eligibility_rate = e,
         unit_relvar = 1
-      )$n,
+      )$continuous$n,
       n_cluster(
         stage_cost = c(500, 100, 20),
         icc = c(0.05, 0.02),
         cv = 0.05,
         resp_rate = r * e,
         unit_relvar = 1
-      )$n
+      )$continuous$n
     )
     expect_equal(
       effective_n(n = 1000, deff = 2, resp_rate = r, eligibility_rate = e),
@@ -152,8 +172,8 @@ test_that("with a finite N the population in scope is N * eligibility_rate", {
           N = N,
           resp_rate = 0.9,
           eligibility_rate = e
-        )$n,
-        n_prop(p = 0.3, moe = 0.05, N = N * e, resp_rate = 0.9)$n / e
+        )$continuous$n,
+        n_prop(p = 0.3, moe = 0.05, N = N * e, resp_rate = 0.9)$continuous$n / e
       )
       expect_equal(
         n_mean(
@@ -162,8 +182,8 @@ test_that("with a finite N the population in scope is N * eligibility_rate", {
           N = N,
           resp_rate = 0.9,
           eligibility_rate = e
-        )$n,
-        n_mean(var = 4, moe = 0.3, N = N * e, resp_rate = 0.9)$n / e
+        )$continuous$n,
+        n_mean(var = 4, moe = 0.3, N = N * e, resp_rate = 0.9)$continuous$n / e
       )
       expect_equal(
         prec_mean(
@@ -183,8 +203,14 @@ test_that("with a finite N the population in scope is N * eligibility_rate", {
             N = N,
             resp_rate = 0.9,
             eligibility_rate = e
-          )$n,
-          power_mean(effect = 0.5, var = 4, N = N * e, resp_rate = 0.9)$n / e
+          )$continuous$n,
+          power_mean(
+            effect = 0.5,
+            var = 4,
+            N = N * e,
+            resp_rate = 0.9
+          )$continuous$n /
+            e
         )
       }
       if (N * e > 1000) {
@@ -197,7 +223,7 @@ test_that("with a finite N the population in scope is N * eligibility_rate", {
             eligibility_rate = e,
             overlap = 0.5,
             overlap_cor = 0.4
-          )$n,
+          )$continuous$n,
           n_change(
             p = c(0.3, 0.35),
             moe = 0.06,
@@ -205,7 +231,7 @@ test_that("with a finite N the population in scope is N * eligibility_rate", {
             resp_rate = 0.9,
             overlap = 0.5,
             overlap_cor = 0.4
-          )$n /
+          )$continuous$n /
             e
         )
       }
@@ -219,7 +245,7 @@ test_that("with a finite N the population in scope is N * eligibility_rate", {
           eligibility_rate = e,
           overlap = 0.5,
           overlap_cor = 0.5
-        )$n,
+        )$continuous$n,
         n_pooled(
           p = 0.3,
           occasions = 3,
@@ -228,7 +254,7 @@ test_that("with a finite N the population in scope is N * eligibility_rate", {
           resp_rate = 0.9,
           overlap = 0.5,
           overlap_cor = 0.5
-        )$n /
+        )$continuous$n /
           e
       )
     }
@@ -258,7 +284,7 @@ test_that("a census of the frame caps the issued size at N", {
     resp_rate = 1,
     eligibility_rate = 1
   )
-  expect_lte(res$n, 900)
+  expect_lte(res$continuous$n, 900)
   expect_error(
     n_prop(
       p = 0.3,
@@ -282,14 +308,14 @@ test_that("eligibility_rate combines with eligible_per_unit as one yield", {
       resp_rate = 0.9,
       eligibility_rate = 0.9,
       eligible_per_unit = 1.7
-    )$n,
+    )$continuous$n,
     n_prop(
       p = 0.3,
       moe = 0.03,
       N = 5000,
       resp_rate = 0.9,
       eligible_per_unit = 0.9 * 1.7
-    )$n
+    )$continuous$n
   )
   for (fpc in c("none", "stage")) {
     pop <- if (fpc == "stage") list(N = c(400, 40000)) else list()
@@ -323,8 +349,8 @@ test_that("eligibility_rate combines with eligible_per_unit as one yield", {
         pop
       )
     )
-    expect_equal(a$n, b$n)
-    expect_equal(a$cost, b$cost)
+    expect_equal(a$continuous$n, b$continuous$n)
+    expect_equal(a$continuous$cost, b$continuous$cost)
   }
 })
 
@@ -339,7 +365,10 @@ test_that("the inverse functions pass eligibility_rate both ways", {
     eligibility_rate = 0.9
   )
   expect_equal(prec_prop(x, solution = "continuous")$moe, 0.03)
-  expect_equal(n_prop(prec_prop(x, solution = "continuous"))$n, x$n)
+  expect_equal(
+    n_prop(prec_prop(x, solution = "continuous"))$continuous$n,
+    x$continuous$n
+  )
   m <- n_mean(
     var = 4,
     moe = 0.2,
@@ -390,7 +419,10 @@ test_that("the inverse functions pass eligibility_rate both ways", {
     N = c(400, 40000),
     unit_relvar = 1
   )
-  expect_equal(n_cluster(prec_cluster(cl, solution = "continuous"))$n, cl$n)
+  expect_equal(
+    n_cluster(prec_cluster(cl, solution = "continuous"))$continuous$n,
+    cl$continuous$n
+  )
   # The panel's eligibility converts respondents to issued units, and the
   # target's population of 20000 stays behind the requirement
   expect_warning(
@@ -406,8 +438,8 @@ test_that("the inverse functions pass eligibility_rate both ways", {
     back <- prec_panel(pa, solution = "continuous"),
     "keeps that population"
   )
-  expect_equal(back$n_resp, pa$n_resp)
-  expect_equal(pa$moe, 0.03)
+  expect_equal(back$n_resp, pa$continuous$n_resp)
+  expect_equal(pa$continuous$moe, 0.03)
 })
 
 test_that("a panel target sized with the panel's rates raises no warning", {
@@ -420,7 +452,7 @@ test_that("a panel target sized with the panel's rates raises no warning", {
       eligibility_rate = 0.95
     )
   )
-  expect_equal(pa$n_target, n_prop(p = 0.3, moe = 0.03)$n)
+  expect_equal(pa$n_target, n_prop(p = 0.3, moe = 0.03)$continuous$n)
   expect_warning(
     n_panel(tgt, retention = c(0.9, 0.9), resp_rate = 0.8),
     "response 0.8 times eligibility 0.95 \\(0.76\\) is not used"
@@ -456,17 +488,17 @@ test_that("n_multi() sizes every row with its own eligibility_rate", {
       N = 5000,
       resp_rate = 0.9,
       eligibility_rate = 0.8
-    )$n,
+    )$continuous$n,
     n_prop(
       p = 0.1,
       moe = 0.02,
       N = 5000,
       resp_rate = 0.9,
       eligibility_rate = 0.9
-    )$n,
-    n_mean(var = 4, mu = 10, moe = 0.3, N = 5000, resp_rate = 0.9)$n
+    )$continuous$n,
+    n_mean(var = 4, mu = 10, moe = 0.3, N = 5000, resp_rate = 0.9)$continuous$n
   )
-  expect_equal(res$detail$.n, rows)
+  expect_equal(res$continuous$detail$.n, rows)
   expect_equal(prec_multi(res, solution = "continuous")$detail$.moe[1L], 0.03)
   floor <- n_multi(
     data.frame(p = 0.3, moe = 0.03, min_cases = 200),
@@ -474,10 +506,15 @@ test_that("n_multi() sizes every row with its own eligibility_rate", {
     eligibility_rate = 0.8
   )
   expect_equal(
-    floor$n,
+    floor$continuous$n,
     max(
       200 / (0.3 * 0.9 * 0.8),
-      n_prop(p = 0.3, moe = 0.03, resp_rate = 0.9, eligibility_rate = 0.8)$n
+      n_prop(
+        p = 0.3,
+        moe = 0.03,
+        resp_rate = 0.9,
+        eligibility_rate = 0.8
+      )$continuous$n
     )
   )
   scarce <- n_multi(
@@ -485,7 +522,7 @@ test_that("n_multi() sizes every row with its own eligibility_rate", {
     resp_rate = 0.9,
     eligibility_rate = 0.8
   )
-  expect_equal(scarce$n, 200 / (0.3 * 0.9 * 0.8))
+  expect_equal(scarce$continuous$n, 200 / (0.3 * 0.9 * 0.8))
 })
 
 test_that("cluster indicators take eligibility_rate as one argument", {
@@ -510,11 +547,11 @@ test_that("cluster indicators take eligibility_rate as one argument", {
     fpc = "stage",
     N = c(400, 36000)
   )
-  expect_equal(a$n, b$n)
+  expect_equal(a$continuous$n, b$continuous$n)
   expect_equal(a$indicators$resp_rate, ind$resp_rate)
   expect_equal(
-    n_cluster(prec_cluster(a, solution = "continuous"))$n,
-    a$n,
+    n_cluster(prec_cluster(a, solution = "continuous"))$continuous$n,
+    a$continuous$n,
     tolerance = 1e-6
   )
   expect_error(
@@ -534,7 +571,7 @@ test_that("n_alloc() weights strata by their population in scope", {
   )
   e <- c(0.95, 0.75)
   ney <- n_alloc(fr, n = 800, resp_rate = 0.9, eligibility_rate = e)
-  expect_equal(ney$detail$.n, 800 * sqrt(e) / sum(sqrt(e)))
+  expect_equal(ney$continuous$detail$.n, 800 * sqrt(e) / sum(sqrt(e)))
   prop <- n_alloc(
     fr,
     n = 800,
@@ -542,10 +579,10 @@ test_that("n_alloc() weights strata by their population in scope", {
     resp_rate = 0.9,
     eligibility_rate = e
   )
-  resp <- prop$detail$.n * 0.9 * e
+  resp <- prop$continuous$detail$.n * 0.9 * e
   expect_equal(resp / sum(resp), e / sum(e))
   W <- e / sum(e)
-  n_h <- ney$detail$.n
+  n_h <- ney$continuous$detail$.n
   se <- sqrt(sum(W^2 * 100 / (n_h * 0.9 * e) * (1 - n_h * 0.9 / 5000)))
   expect_equal(prec_alloc(ney, solution = "continuous")$se, se)
   expect_equal(
@@ -553,8 +590,8 @@ test_that("n_alloc() weights strata by their population in scope", {
       transform(fr, eligibility_rate = e),
       n = 800,
       resp_rate = 0.9
-    )$detail$.n,
-    ney$detail$.n
+    )$continuous$detail$.n,
+    ney$continuous$detail$.n
   )
 })
 
@@ -567,7 +604,7 @@ test_that("a scalar eligibility_rate in n_alloc() matches a frame of N * e", {
   )
   a <- n_alloc(fr, cv = 0.01, resp_rate = 0.9, eligibility_rate = 0.8)
   b <- n_alloc(transform(fr, N = N * 0.8), cv = 0.01, resp_rate = 0.9)
-  expect_equal(a$detail$.n, b$detail$.n / 0.8)
+  expect_equal(a$continuous$detail$.n, b$continuous$detail$.n / 0.8)
   cl <- data.frame(
     stratum = c("u", "r"),
     N = c(50000, 50000),
@@ -591,7 +628,7 @@ test_that("a scalar eligibility_rate in n_alloc() matches a frame of N * e", {
       resp_rate = 0.9,
       fpc = fpc
     )
-    expect_equal(a$detail$.n, b$detail$.n / 0.9)
+    expect_equal(a$continuous$detail$.n, b$continuous$detail$.n / 0.9)
   }
   ms <- data.frame(
     stratum = rep(c("u", "r"), 2),
@@ -613,7 +650,7 @@ test_that("a scalar eligibility_rate in n_alloc() matches a frame of N * e", {
     targets = tg,
     resp_rate = 0.9
   )
-  expect_equal(a$detail$.n, b$detail$.n / 0.9)
+  expect_equal(a$continuous$detail$.n, b$continuous$detail$.n / 0.9)
 })
 
 test_that("allocation output reads the population in scope", {
@@ -625,11 +662,11 @@ test_that("allocation output reads the population in scope", {
     eligibility_rate = c(0.95, 0.75)
   )
   a <- n_alloc(fr, n = 800, resp_rate = 0.9)
-  expect_equal(prec_alloc(a, solution = "continuous")$cv, a$cv)
-  expect_equal(prec_alloc(a)$cv, a$integer$cv)
+  expect_equal(prec_alloc(a, solution = "continuous")$cv, a$continuous$cv)
+  expect_equal(prec_alloc(a)$cv, a$cv)
   expect_equal(
     effective_n(a, solution = "continuous"),
-    sum(a$detail$.n * 0.9 * c(0.95, 0.75)) /
+    sum(a$continuous$detail$.n * 0.9 * c(0.95, 0.75)) /
       as.double(design_effect(a, solution = "continuous"))
   )
   g <- predict(
@@ -650,7 +687,7 @@ test_that("eligibility_rate is printed and stored only when it is set", {
   y <- n_prop(p = 0.3, moe = 0.03, resp_rate = 0.9)
   expect_null(y$params[["eligibility_rate"]])
   expect_false(any(grepl("eligibility_rate", capture.output(y))))
-  expect_equal(x$expected_cases, x$n * 0.9 * 0.95 * 0.3)
+  expect_equal(x$continuous$expected_cases, x$continuous$n * 0.9 * 0.95 * 0.3)
   pw <- power_prop(p1 = 0.3, p2 = 0.4, resp_rate = 0.9, eligibility_rate = 0.9)
   expect_true(any(grepl("\\beligibility_rate = 0.9\\b", capture.output(pw))))
   g <- predict(
@@ -658,7 +695,10 @@ test_that("eligibility_rate is printed and stored only when it is set", {
     data.frame(eligibility_rate = c(0.9, 1)),
     solution = "continuous"
   )
-  expect_equal(g$.n[2L], n_prop(p = 0.3, moe = 0.03, resp_rate = 0.9)$n)
+  expect_equal(
+    g$.n[2L],
+    n_prop(p = 0.3, moe = 0.03, resp_rate = 0.9)$continuous$n
+  )
 })
 
 ## Refusals
@@ -681,8 +721,8 @@ test_that("eligibility_rate outside (0, 1] is an error", {
   )
   plan <- svyplan(eligibility_rate = 0.9)
   expect_equal(
-    n_prop(p = 0.3, moe = 0.03, plan = plan)$n,
-    n_prop(p = 0.3, moe = 0.03, eligibility_rate = 0.9)$n
+    n_prop(p = 0.3, moe = 0.03, plan = plan)$continuous$n,
+    n_prop(p = 0.3, moe = 0.03, eligibility_rate = 0.9)$continuous$n
   )
   expect_error(svyplan(eligibility_rate = 1.5), "eligibility_rate")
 })
@@ -730,7 +770,7 @@ test_that("a register allocation takes eligibility_rate per stratum", {
     resp_rate = 0.9,
     eligibility_rate = 1
   )
-  expect_identical(same$detail$.n, base$detail$.n)
+  expect_identical(same$continuous$detail$.n, base$continuous$detail$.n)
   fr <- transform(z$frame, eligibility_rate = c(0.95, 0.9, 0.8, 0.7))
   fit <- n_alloc_joint(
     fr,
@@ -739,7 +779,10 @@ test_that("a register allocation takes eligibility_rate per stratum", {
     psu = z$psu,
     resp_rate = 0.9
   )
-  expect_false(isTRUE(all.equal(fit$detail$.n, base$detail$.n)))
+  expect_false(isTRUE(all.equal(
+    fit$continuous$detail$.n,
+    base$continuous$detail$.n
+  )))
   assessed <- prec_alloc_joint(fit)$detail
   expect_true(all(assessed$.cv <= z$targets$cv + 1e-9))
   bad <- transform(z$measures, eligibility_rate = 0.9)
@@ -786,7 +829,11 @@ test_that("a register solve is the joint solve at the register design effect", {
     targets = z$targets,
     resp_rate = 0.9
   )
-  expect_equal(fit$detail$.n, joint$detail$.n, tolerance = 1e-3)
+  expect_equal(
+    fit$continuous$detail$.n,
+    joint$continuous$detail$.n,
+    tolerance = 1e-3
+  )
 })
 
 test_that("a register state's score is its variance over the population in scope", {
@@ -943,9 +990,9 @@ test_that("a power solve returns the size whose power it reached", {
     for (e in c(1, 0.5, 0.4)) {
       at <- call(eligibility_rate = e, n = 300, power = NULL)$power
       back <- call(eligibility_rate = e, power = at)
-      expect_equal(back$n, 300, tolerance = 1e-6)
+      expect_equal(back$continuous$n, 300, tolerance = 1e-6)
       expect_equal(
-        call(eligibility_rate = e, n = back$n, power = NULL)$power,
+        call(eligibility_rate = e, n = back$continuous$n, power = NULL)$power,
         at,
         tolerance = 1e-8
       )
@@ -969,7 +1016,7 @@ test_that("a gross sample may exceed the population in scope", {
     eligibility_rate = 0.5,
     power = at
   )
-  expect_equal(fit$n, 800, tolerance = 1e-6)
+  expect_equal(fit$continuous$n, 800, tolerance = 1e-6)
   fit <- power_did(
     treat = c(0.3, 0.4),
     control = c(0.3, 0.32),
@@ -980,13 +1027,13 @@ test_that("a gross sample may exceed the population in scope", {
     overlap = 0.5,
     overlap_cor = 0.4
   )
-  expect_gt(fit$n, 6000 * 0.4 / 2)
+  expect_gt(fit$continuous$n, 6000 * 0.4 / 2)
   expect_equal(
     power_did(
       treat = c(0.3, 0.4),
       control = c(0.3, 0.32),
       outcome = "prop",
-      n = fit$n,
+      n = fit$continuous$n,
       power = NULL,
       N = 6000,
       resp_rate = 0.9,
@@ -1043,7 +1090,7 @@ test_that("an issued overlap profile is accepted at full response in scope", {
     data.frame(eligibility_rate = c(0.7, 0.8)),
     solution = "continuous"
   )
-  expect_equal(res$.n[2L], fit$n)
+  expect_equal(res$.n[2L], fit$continuous$n)
   expect_error(
     expect_warning(
       predict(fit, data.frame(resp_rate = 0.9)),
@@ -1064,8 +1111,11 @@ test_that("expected cases and the case floor read every yield factor", {
     min_cases = 200
   )
   expect_identical(x$binding, "min_cases")
-  expect_equal(x$n, 200 / (0.2 * 0.8 * 0.9 * 1.3))
-  expect_equal(x$expected_cases, x$n * 0.8 * 0.9 * 1.3 * 0.2)
+  expect_equal(x$continuous$n, 200 / (0.2 * 0.8 * 0.9 * 1.3))
+  expect_equal(
+    x$continuous$expected_cases,
+    x$continuous$n * 0.8 * 0.9 * 1.3 * 0.2
+  )
 })
 
 test_that("the proportion variance reads the eligible respondents and population", {

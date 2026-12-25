@@ -19,8 +19,8 @@ ten_regions <- function() {
 per_domain <- function(fr, dom, ...) {
   parts <- lapply(split(fr, fr[[dom]]), function(f) n_alloc(f, ...))
   list(
-    n = sum(vapply(parts, function(x) x$n, numeric(1))),
-    n_int = sum(vapply(parts, function(x) sum(x$integer$detail$.n), numeric(1)))
+    n = sum(vapply(parts, function(x) x$continuous$n, numeric(1))),
+    n_int = sum(vapply(parts, function(x) sum(x$detail$.n), numeric(1)))
   )
 }
 
@@ -31,11 +31,16 @@ test_that("each domain sits at its own smallest total", {
   for (rule in c("neyman", "proportional", "power")) {
     fit <- n_alloc(fr, domains = "region", cv = 0.05, alloc = rule)
     expect_equal(
-      fit$n,
+      fit$continuous$n,
       per_domain(fr, "region", cv = 0.05, alloc = rule)$n,
       info = rule
     )
-    expect_equal(fit$domains$.cv, rep(0.05, 10), tolerance = 1e-6, info = rule)
+    expect_equal(
+      fit$continuous$domains$.cv,
+      rep(0.05, 10),
+      tolerance = 1e-6,
+      info = rule
+    )
   }
 })
 
@@ -47,8 +52,8 @@ test_that("the domain minimum is the joint mode's minimum", {
     measures = data.frame(stratum = fr$stratum, name = "y", p = fr$p),
     targets = data.frame(name = "y", domain = "region", cv = 0.05)
   )
-  expect_equal(fit$n, joint$n, tolerance = 1e-6)
-  expect_equal(sum(fit$integer$detail$.n), sum(joint$integer$detail$.n))
+  expect_equal(fit$continuous$n, joint$continuous$n, tolerance = 1e-6)
+  expect_equal(sum(fit$detail$.n), sum(joint$detail$.n))
 })
 
 test_that("the documented example needs 104 units", {
@@ -66,7 +71,7 @@ test_that("the documented example needs 104 units", {
     alloc = "power",
     alloc_q = 0.3
   )
-  expect_identical(sum(fit$integer$detail$.n), 104L)
+  expect_identical(sum(fit$detail$.n), 104L)
 })
 
 test_that("a floor raises only the domains the target leaves below it", {
@@ -78,10 +83,13 @@ test_that("a floor raises only the domains the target leaves below it", {
   )
   free <- n_alloc(fr, domains = "province", cv = 0.09)
   held <- n_alloc(fr, domains = "province", cv = 0.09, min_n_domain = 250)
-  low <- free$domains$.n < 250
-  expect_equal(held$domains$.n[low], rep(250, sum(low)))
-  expect_equal(held$domains$.n[!low], free$domains$.n[!low])
-  expect_identical(held$domains$.floor_binding, low)
+  low <- free$continuous$domains$.n < 250
+  expect_equal(held$continuous$domains$.n[low], rep(250, sum(low)))
+  expect_equal(
+    held$continuous$domains$.n[!low],
+    free$continuous$domains$.n[!low]
+  )
+  expect_identical(held$continuous$domains$.floor_binding, low)
 })
 
 test_that("a domain that cannot reach the target is named", {
@@ -119,14 +127,13 @@ test_that("a cluster frame takes each domain's minimum", {
   own <- vapply(
     split(fr, fr$province),
     function(f) {
-      suppressWarnings(n_alloc(f, cv = 0.09))$n
+      suppressWarnings(n_alloc(f, cv = 0.09))$continuous$n
     },
     numeric(1)
   )
-  expect_equal(fit$domains$.n, unname(own))
+  expect_equal(fit$continuous$domains$.n, unname(own))
   expect_true(all(
-    as.numeric(tapply(fit$integer$detail$.n, fr$province, sum)) >=
-      unname(own) - 1e-9
+    as.numeric(tapply(fit$detail$.n, fr$province, sum)) >= unname(own) - 1e-9
   ))
 })
 
@@ -158,7 +165,7 @@ test_that("each domain's whole design is its cheapest", {
       }
     }
     expect_equal(
-      sum(fr$unit_cost[idx] * fit$integer$detail$.n[idx]),
+      sum(fr$unit_cost[idx] * fit$detail$.n[idx]),
       best,
       info = r
     )
@@ -174,9 +181,9 @@ test_that("a domain its stratum minimums already satisfy stays at them", {
     min_n_stratum = c(1, 1, 200, 200)
   )
   fit <- n_alloc(fr, domains = "region", cv = 0.08)
-  expect_equal(fit$domains$.n[2L], 400)
-  expect_lt(fit$domains$.cv[2L], 0.08)
-  expect_equal(fit$domains$.cv[1L], 0.08, tolerance = 1e-6)
+  expect_equal(fit$continuous$domains$.n[2L], 400)
+  expect_lt(fit$continuous$domains$.cv[2L], 0.08)
+  expect_equal(fit$continuous$domains$.cv[1L], 0.08, tolerance = 1e-6)
 })
 
 ## C3. The whole-cluster design per domain
@@ -212,13 +219,13 @@ expect_domains_searched <- function(fr, cv, alloc) {
     idx <- which(fr$region == r)
     own <- suppressWarnings(n_alloc(fr[idx, ], cv = cv, alloc = alloc))
     expect_identical(
-      fit$integer$detail$.n_1[idx],
-      own$integer$detail$.n_1,
+      fit$detail$.n_1[idx],
+      own$detail$.n_1,
       info = paste(alloc, r)
     )
     expect_identical(
-      fit$integer$detail$.take_2[idx],
-      own$integer$detail$.take_2,
+      fit$detail$.take_2[idx],
+      own$detail$.take_2,
       info = paste(alloc, r)
     )
   }
@@ -240,7 +247,7 @@ test_that("a free take rises past N_1 * take_2 in a domain search", {
   fr$N_1 <- c(12, 15, 8, 10, 5, 6)
   fit <- expect_domains_searched(fr, 0.05, "optimal")
   # The PSU universe binds, so the take rises above the rule's take.
-  expect_true(any(fit$integer$detail$.n_1 == fr$N_1))
+  expect_true(any(fit$detail$.n_1 == fr$N_1))
 })
 
 test_that("a domain mixing fixed and free takes is searched as one", {
@@ -258,23 +265,24 @@ test_that("a floor still holds the cluster domains it binds", {
     cv = 0.08,
     min_n_domain = 700
   ))
-  totals <- as.numeric(tapply(held$integer$detail$.n, fr$region, sum))
+  totals <- as.numeric(tapply(held$detail$.n, fr$region, sum))
   expect_true(all(totals >= 700))
-  low <- free$domains$.n < 700
-  expect_identical(held$domains$.floor_binding, low)
+  low <- free$continuous$domains$.n < 700
+  expect_identical(held$continuous$domains$.floor_binding, low)
   # A domain the floor leaves alone keeps its searched design.
   keep <- which(fr$region %in% unique(fr$region)[!low])
   expect_identical(
-    held$integer$detail$.n_1[keep],
-    free$integer$detail$.n_1[keep]
+    held$detail$.n_1[keep],
+    free$detail$.n_1[keep]
   )
   # A held domain keeps the rule's shares at the floor, each stratum within
   # one PSU of its continuous size.
   floored <- which(fr$region %in% unique(fr$region)[low])
-  d <- held$integer$detail[floored, ]
+  d <- held$detail[floored, ]
   expect_gt(length(floored), 0L)
   expect_true(all(
-    abs(d$.n_1 * d$.take_2 - held$detail$.n[floored]) <= d$.take_2 + 1e-9
+    abs(d$.n_1 * d$.take_2 - held$continuous$detail$.n[floored]) <=
+      d$.take_2 + 1e-9
   ))
 })
 
@@ -329,15 +337,15 @@ test_that("a domain that passes takes no PSU from a tie elsewhere", {
     own <- vapply(
       seq_len(nrow(fr)),
       function(h) {
-        fit_at(fr[h, ])$integer$detail$.n_1
+        fit_at(fr[h, ])$detail$.n_1
       },
       numeric(1)
     )
     for (ord in list(1:3, c(2, 1, 3), c(3, 2, 1))) {
       fit <- fit_at(fr[ord, ])
-      got <- setNames(fit$integer$detail$.n_1, fr$stratum[ord])[fr$stratum]
+      got <- setNames(fit$detail$.n_1, fr$stratum[ord])[fr$stratum]
       expect_equal(unname(got), own, info = paste(k, collapse = " "))
-      expect_true(all(fit$domains$.cv <= goal + 1e-8))
+      expect_true(all(fit$continuous$domains$.cv <= goal + 1e-8))
       seen <- c(seen, paste(c(k, ord), collapse = "/"))
     }
     expect_identical(own[2], own[3])

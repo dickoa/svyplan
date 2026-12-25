@@ -72,7 +72,7 @@ test_that("prec_prop logodds extreme p round-trip", {
     s1 <- n_prop(p = pp, moe = 0.04, method = "logodds")
     p1 <- prec_prop(s1)
     s2 <- n_prop(p1)
-    expect_equal(s2$n, s1$n, tolerance = 1)
+    expect_equal(s2$continuous$n, s1$continuous$n, tolerance = 1)
   }
 })
 
@@ -151,7 +151,7 @@ test_that("a solved p is a floor: every larger proportion meets the target", {
 
 test_that("solve mode round trips through n_prop", {
   r <- prec_prop(n = 1500, cv = 0.10, N = 2e6, deff = 1.5, resp_rate = 0.8)
-  expect_equal(n_prop(r)$n, 1500)
+  expect_equal(n_prop(r)$continuous$n, 1500)
 })
 
 test_that("p, cv, and rmoe are mutually exclusive and one is required", {

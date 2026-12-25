@@ -122,8 +122,8 @@ test_that("named stage vectors are put in stage order", {
     stage_n = c(NA, 4, NA),
     unit_relvar = 1
   )
-  expect_equal(a$n, b$n)
-  expect_equal(unname(a$n[2]), 4)
+  expect_equal(a$continuous$n, b$continuous$n)
+  expect_equal(unname(a$continuous$n[2]), 4)
   r <- n_cluster(
     stage_cost = sc,
     icc = icc,
@@ -157,7 +157,7 @@ test_that("named stage vectors are put in stage order", {
     N = c(40, 400, 12000),
     unit_relvar = 1
   )
-  expect_equal(r3$n, r4$n)
+  expect_equal(r3$continuous$n, r4$continuous$n)
   p <- prec_cluster(
     n = c(20, 4, 10),
     icc = icc,

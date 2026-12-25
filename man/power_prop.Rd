@@ -106,10 +106,11 @@ boundary (Valliant, 2018, sections 4.3.4 and 4.3.5).}
 \value{
 A \code{svyplan_power} object with components:
 \describe{
-\item{\code{n}}{Per-group sample size (scalar or length-2 for unequal groups).}
+\item{\code{n}}{Per-group sample size (scalar or length-2 for unequal groups), in
+whole units when solved for.}
 \item{\code{power}}{Achieved power.}
-\item{\code{integer}}{When solving for \code{n}, the integer solution, \code{n} in
-whole units and \code{power} at those sizes.}
+\item{\code{continuous}}{When solving for \code{n}, the continuous solution, \code{n}
+before rounding and \code{power} at those sizes.}
 \item{\code{effect}}{Difference in proportions (\code{abs(p2 - p1)}).}
 \item{\code{type}}{\code{"proportion"}.}
 \item{\code{solved}}{Which quantity was solved for
@@ -152,7 +153,7 @@ value under the null, using the pooled variance
 \eqn{\bar{p} = (p_1 + p_2) / 2}{pbar = (p_1 + p_2) / 2}. In this example the sizes differ
 by less than one percent.
 
-\if{html}{\out{<div class="sourceCode r">}}\preformatted{power_prop(p1 = 0.3, p2 = 0.4, power = 0.8)$n   # 353.2
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{power_prop(p1 = 0.3, p2 = 0.4, power = 0.8)$continuous$n   # 353.2
 power.prop.test(p1 = 0.3, p2 = 0.4, power = 0.8)$n   # 355.9
 }\if{html}{\out{</div>}}
 

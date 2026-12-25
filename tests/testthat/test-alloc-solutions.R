@@ -14,22 +14,25 @@ frame_e <- data.frame(
 
 test_that("each solution's precision is the stratified formula at its sizes", {
   fit <- n_alloc(frame_e, n = 601)
-  int <- fit$integer
+  int <- fit
   expect_equal(int$detail$.n, round(int$detail$.n))
   expect_equal(int$n, sum(int$detail$.n))
-  expect_equal(fit$n, sum(fit$detail$.n))
+  expect_equal(fit$continuous$n, sum(fit$continuous$detail$.n))
   expect_equal(
     int$se,
     strat_se(frame_e$N, frame_e$sd, int$detail$.n),
     tolerance = 1e-10
   )
   expect_equal(
-    fit$se,
-    strat_se(frame_e$N, frame_e$sd, fit$detail$.n),
+    fit$continuous$se,
+    strat_se(frame_e$N, frame_e$sd, fit$continuous$detail$.n),
     tolerance = 1e-10
   )
   expect_equal(int$detail$.weight, frame_e$N / int$detail$.n)
-  expect_equal(fit$detail$.weight, frame_e$N / fit$detail$.n)
+  expect_equal(
+    fit$continuous$detail$.weight,
+    frame_e$N / fit$continuous$detail$.n
+  )
   expect_identical(as.integer(fit), as.integer(int$n))
 })
 
@@ -42,9 +45,9 @@ test_that("both tables of a solution have the same columns", {
     )
   )
   for (fit in fits) {
-    expect_identical(names(fit$detail), names(fit$integer$detail))
+    expect_identical(names(fit$continuous$detail), names(fit$detail))
     both <- as.data.frame(fit, solution = c("integer", "continuous"))
-    expect_identical(nrow(both), 2L * nrow(fit$detail))
+    expect_identical(nrow(both), 2L * nrow(fit$continuous$detail))
     expect_identical(
       unique(both$.solution),
       c("integer", "continuous")
@@ -57,8 +60,8 @@ test_that("prec_alloc() of a fit assesses the solution it names", {
   fit <- n_alloc(frame_e, n = 601)
   whole <- prec_alloc(fit)
   cont <- prec_alloc(fit, solution = "continuous")
-  expect_equal(whole$se, fit$integer$se, tolerance = 1e-12)
-  expect_equal(cont$se, fit$se, tolerance = 1e-12)
+  expect_equal(whole$se, fit$se, tolerance = 1e-12)
+  expect_equal(cont$se, fit$continuous$se, tolerance = 1e-12)
   expect_identical(whole$params$solution, "integer")
   expect_identical(cont$params$solution, "continuous")
   expect_error(
@@ -77,20 +80,20 @@ test_that("a cluster fit's integer solution uses whole PSU counts and takes", {
     cost_2 = 1
   )
   fit <- n_alloc(cl, n = 600)
-  d <- fit$integer$detail
+  d <- fit$detail
   expect_equal(d$.n_1, round(d$.n_1))
   expect_equal(d$.n, d$.n_1 * d$.take_2)
-  expect_true(all(is.na(fit$status)))
-  expect_equal(prec_alloc(fit)$se, fit$integer$se, tolerance = 1e-12)
+  expect_true(all(is.na(fit$continuous$status)))
+  expect_equal(prec_alloc(fit)$se, fit$se, tolerance = 1e-12)
 })
 
 test_that("status is optimal only where the rule is proved", {
   neyman <- n_alloc(frame_e, n = 601, alloc = "neyman")
+  expect_identical(neyman$continuous$status, "optimal")
   expect_identical(neyman$status, "optimal")
-  expect_identical(neyman$integer$status, "optimal")
   prop <- n_alloc(frame_e, n = 601, alloc = "proportional")
+  expect_true(is.na(prop$continuous$status))
   expect_true(is.na(prop$status))
-  expect_true(is.na(prop$integer$status))
 })
 
 test_that("predict() rows of each solution match the stored solutions", {
@@ -102,8 +105,8 @@ test_that("predict() rows of each solution match the stored solutions", {
   )
   ref <- n_alloc(frame_e, cv = 0.012)
   expect_identical(p$.solution, c("integer", "continuous"))
-  expect_equal(p$.n, c(ref$integer$n, ref$n))
-  expect_equal(p$.cv, c(ref$integer$cv, ref$cv), tolerance = 1e-10)
+  expect_equal(p$.n, c(ref$n, ref$continuous$n))
+  expect_equal(p$.cv, c(ref$cv, ref$continuous$cv), tolerance = 1e-10)
 })
 
 test_that("prec_alloc_joint() of a fit assesses the solution it names", {
@@ -125,20 +128,20 @@ test_that("prec_alloc_joint() of a fit assesses the solution it names", {
   whole <- prec_alloc_joint(fit)
   given <- prec_alloc_joint(
     frame,
-    n = fit$integer$detail$.n,
+    n = fit$detail$.n,
     measures = measures,
     targets = data.frame(name = "coverage", cv = 0.06)
   )
   expect_equal(whole$detail$.achieved, given$detail$.achieved)
-  expect_equal(whole$detail$.achieved, fit$integer$constraints$.achieved)
+  expect_equal(whole$detail$.achieved, fit$constraints$.achieved)
   cont <- prec_alloc_joint(fit, solution = "continuous")
   expect_equal(
     cont$detail$.achieved,
-    fit$constraints$.achieved,
+    fit$continuous$constraints$.achieved,
     tolerance = 1e-10
   )
   expect_error(
-    prec_alloc_joint(fit, n = fit$integer$detail$.n, solution = "integer"),
+    prec_alloc_joint(fit, n = fit$detail$.n, solution = "integer"),
     "applies only to sizes solved by a fit"
   )
 })

@@ -21,7 +21,7 @@ expect_both_refuse <- function(cor, ..., msg) {
 expect_both_accept <- function(cor, ...) {
   calls <- pooled_calls(cor, ...)
   expect_gt(calls$prec()$se, 0)
-  expect_gt(calls$size()$n, 0)
+  expect_gt(calls$size()$continuous$n, 0)
 }
 
 # Correlation matrix of binary statuses with cell probabilities `w`
@@ -159,7 +159,7 @@ test_that("a fit at the bound round trips", {
     overlap = 1,
     overlap_cor = c(0.7, 0.4)
   )
-  expect_equal(fit$integer$n, 111)
+  expect_equal(fit$n, 111)
   expect_equal(prec_pooled(fit, solution = "continuous")$moe, 0.08)
 })
 

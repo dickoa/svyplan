@@ -14,7 +14,7 @@ classic_frame <- function(seed) {
 # Every whole allocation within the fit's bounds, with its cost, sample
 # and variance, sum W^2 S^2 deff (1 / (r n) - 1 / N).
 classic_plans <- function(fit, deff, resp) {
-  d <- fit$detail
+  d <- fit$continuous$detail
   grid <- as.matrix(expand.grid(lapply(seq_len(nrow(d)), function(h) {
     max(1, ceiling(d$.lower[h] - 1e-9)):floor(d$.upper[h] + 1e-9)
   })))
@@ -47,16 +47,16 @@ test_that("a classic cv allocation is the cheapest whole allocation", {
       label <- paste("seed", seed, alloc)
       if (alloc == "optimal") {
         expect_equal(
-          fit$integer$cost,
+          fit$cost,
           min(plans$cost[ok]),
           tolerance = 1e-9,
           label = label
         )
       } else {
-        expect_equal(fit$integer$n, min(plans$n[ok]), label = label)
+        expect_equal(fit$n, min(plans$n[ok]), label = label)
       }
-      expect_lte(fit$integer$cv, 0.12)
-      expect_identical(fit$integer$status, "optimal", label = label)
+      expect_lte(fit$cv, 0.12)
+      expect_identical(fit$status, "optimal", label = label)
     }
   }
 })
@@ -77,38 +77,38 @@ test_that("a classic budget buys the smallest whole variance", {
     plans <- classic_plans(fit, deff, resp)
     ok <- plans$cost <= budget + 1e-9
     expect_equal(
-      fit$integer$se^2,
+      fit$se^2,
       min(plans$V[ok]),
       tolerance = 1e-9,
       label = paste("seed", seed)
     )
-    expect_lte(fit$integer$cost, budget)
+    expect_lte(fit$cost, budget)
   }
 })
 
 test_that("rules and domains keep their rounding", {
   fr <- data.frame(N = rep(100, 3), sd = 1:3, mean = 10)
   # The search finds 16 units where rounding each stratum up gives 17.
-  expect_identical(n_alloc(fr, cv = 0.05)$integer$detail$.n, c(3L, 5L, 8L))
+  expect_identical(n_alloc(fr, cv = 0.05)$detail$.n, c(3L, 5L, 8L))
   prop <- n_alloc(fr, cv = 0.05, alloc = "proportional")
   expect_identical(
-    prop$integer$detail$.n,
-    as.integer(ceiling(prop$detail$.n - 1e-9))
+    prop$detail$.n,
+    as.integer(ceiling(prop$continuous$detail$.n - 1e-9))
   )
-  expect_true(is.na(prop$integer$status))
+  expect_true(is.na(prop$status))
   fr$region <- c("a", "a", "b")
   # With domains each domain is searched as its own frame.
   dom <- n_alloc(fr, cv = 0.05, domains = "region")
   own <- c(
-    n_alloc(fr[1:2, 1:3], cv = 0.05)$integer$detail$.n,
-    n_alloc(fr[3, 1:3], cv = 0.05)$integer$detail$.n
+    n_alloc(fr[1:2, 1:3], cv = 0.05)$detail$.n,
+    n_alloc(fr[3, 1:3], cv = 0.05)$detail$.n
   )
-  expect_identical(dom$integer$detail$.n, own)
+  expect_identical(dom$detail$.n, own)
   expect_named(dom$optimization$domains, names(dom$params$domain_idx))
   dom_prop <- n_alloc(fr, cv = 0.05, domains = "region", alloc = "proportional")
   expect_identical(
-    dom_prop$integer$detail$.n,
-    as.integer(ceiling(dom_prop$detail$.n - 1e-9))
+    dom_prop$detail$.n,
+    as.integer(ceiling(dom_prop$continuous$detail$.n - 1e-9))
   )
   expect_null(dom_prop$optimization$search)
   expect_error(
@@ -131,8 +131,8 @@ test_that("a classic search at its node limit keeps its limit everywhere", {
     alloc = "optimal",
     control = list(max_nodes = 1)
   )
-  expect_identical(fit$integer$status, "limit")
-  expect_lte(fit$optimization$search$bound, fit$integer$cost)
+  expect_identical(fit$status, "limit")
+  expect_lte(fit$optimization$search$bound, fit$cost)
   expect_true(any(grepl(
     "^  search +stopped at the node limit",
     utils::capture.output(print(fit))
@@ -181,7 +181,7 @@ cluster_states <- function(fr, fit, deff, resp, fpc, takes = NULL) {
       g <- expand.grid(a = seq_len(fr$N_1[h]), b = b_set)
       g <- g[
         g$a * g$b <= fr$N[h] &
-          g$a * g$b >= ceiling(fit$detail$.lower[h] - 1e-9),
+          g$a * g$b >= ceiling(fit$continuous$detail$.lower[h] - 1e-9),
       ]
       f <- if (fpc == "stage") {
         pmin(1, g$b * resp[h] / (fr$N[h] / fr$N_1[h]))
@@ -248,13 +248,13 @@ test_that("a two-stage cv design is the cheapest whole design", {
     target <- (0.12 * 10)^2
     label <- paste("seed", seed, fpc)
     expect_equal(
-      fit$integer$cost,
+      fit$cost,
       best_plan(st, "cost", "V", target),
       tolerance = 1e-9,
       label = label
     )
-    expect_lte(fit$integer$cv, 0.12)
-    expect_identical(fit$integer$status, "optimal", label = label)
+    expect_lte(fit$cv, 0.12)
+    expect_identical(fit$status, "optimal", label = label)
     expect_identical(fit$optimization$search$family, "whole units")
   }
 })
@@ -273,12 +273,12 @@ test_that("a two-stage budget buys the smallest whole variance", {
     ))
     st <- cluster_states(fr, fit, rep(1, H), rep(1, H), fpc)
     expect_equal(
-      fit$integer$se^2,
+      fit$se^2,
       best_plan(st, "V", "cost", budget),
       tolerance = 1e-9,
       label = paste("seed", seed, fpc)
     )
-    expect_lte(fit$integer$cost, budget)
+    expect_lte(fit$cost, budget)
   }
 })
 
@@ -287,7 +287,7 @@ test_that("a fixed take stays fixed and neyman keeps the rule's takes", {
     fr <- cluster_frame(seed, fixed = TRUE)
     H <- nrow(fr)
     fit <- suppressWarnings(n_alloc(fr, cv = 0.12, alloc = "optimal"))
-    expect_identical(fit$integer$detail$.take_2, as.integer(fr$take_2))
+    expect_identical(fit$detail$.take_2, as.integer(fr$take_2))
     st <- cluster_states(
       fr,
       fit,
@@ -297,16 +297,16 @@ test_that("a fixed take stays fixed and neyman keeps the rule's takes", {
       takes = fr$take_2
     )
     expect_equal(
-      fit$integer$cost,
+      fit$cost,
       best_plan(st, "cost", "V", 1.2^2),
       tolerance = 1e-9,
       label = paste("seed", seed)
     )
     fr$take_2 <- NULL
     ney <- suppressWarnings(n_alloc(fr, cv = 0.12, alloc = "neyman"))
-    take <- ney$detail$.take_2
+    take <- ney$continuous$detail$.take_2
     expect_true(all(
-      ney$integer$detail$.take_2 %in% c(floor(take), ceiling(take))
+      ney$detail$.take_2 %in% c(floor(take), ceiling(take))
     ))
     st <- cluster_states(
       fr,
@@ -314,10 +314,10 @@ test_that("a fixed take stays fixed and neyman keeps the rule's takes", {
       rep(1, H),
       rep(1, H),
       "unit",
-      takes = ney$integer$detail$.take_2
+      takes = ney$detail$.take_2
     )
     expect_equal(
-      ney$integer$n,
+      ney$n,
       best_plan(st, "n", "V", 1.2^2),
       label = paste("seed", seed, "neyman")
     )
@@ -336,10 +336,10 @@ test_that("a capped PSU count raises the take where that is cheaper", {
   )
   fit <- n_alloc(fr, budget = 20000, alloc = "optimal")
   # The cost-optimal take is 19, and the capped stratum takes 35 at its 18.
-  expect_identical(fit$integer$detail$.n_1[1], 18L)
-  expect_gt(fit$integer$detail$.take_2[1], round(fit$detail$.take_2[1]))
+  expect_identical(fit$detail$.n_1[1], 18L)
+  expect_gt(fit$detail$.take_2[1], round(fit$continuous$detail$.take_2[1]))
   again <- n_alloc(prec_alloc(fit), budget = 20000)
-  expect_identical(again$integer$detail$.take_2, fit$integer$detail$.take_2)
+  expect_identical(again$detail$.take_2, fit$detail$.take_2)
   limited <- n_alloc(
     fr,
     cv = 0.02,
@@ -371,12 +371,12 @@ test_that("a free take rises past the PSU universe to the cheapest design", {
     ))
     st <- cluster_states(fr, fit, rep(1, H), rep(1, H), fpc)
     expect_equal(
-      fit$integer$cost,
+      fit$cost,
       best_plan(st, "cost", "V", 0.8^2),
       tolerance = 1e-9,
       label = label
     )
-    expect_true(all(fit$detail$.n_1 <= fr$N_1 + 1e-9), label = label)
+    expect_true(all(fit$continuous$detail$.n_1 <= fr$N_1 + 1e-9), label = label)
     budget <- if (seed %% 2 == 0) 1500 else 3000
     fb <- suppressWarnings(n_alloc(
       fr,
@@ -386,18 +386,18 @@ test_that("a free take rises past the PSU universe to the cheapest design", {
     ))
     st <- cluster_states(fr, fb, rep(1, H), rep(1, H), fpc)
     expect_equal(
-      fb$integer$se^2,
+      fb$se^2,
       best_plan(st, "V", "cost", budget),
       tolerance = 1e-9,
       label = label
     )
     expect_equal(
       prec_alloc(fb, solution = "continuous")$cv,
-      fb$cv,
+      fb$continuous$cv,
       tolerance = 1e-10,
       label = label
     )
-    expect_equal(prec_alloc(fb)$cv, fb$integer$cv, tolerance = 1e-10)
+    expect_equal(prec_alloc(fb)$cv, fb$cv, tolerance = 1e-10)
   }
 })
 
@@ -412,25 +412,25 @@ test_that("the rule's continuous design fields every PSU at a risen take", {
     cost_2 = 10
   )
   fit <- n_alloc(fr, cv = 0.05, alloc = "optimal")
-  expect_equal(fit$detail$.n_1, 5)
-  expect_equal(fit$detail$.take_2, fit$detail$.n / 5)
-  expect_equal(fit$cv, 0.05, tolerance = 1e-8)
+  expect_equal(fit$continuous$detail$.n_1, 5)
+  expect_equal(fit$continuous$detail$.take_2, fit$continuous$detail$.n / 5)
+  expect_equal(fit$continuous$cv, 0.05, tolerance = 1e-8)
   expect_equal(
     prec_alloc(fit, solution = "continuous")$cv,
-    fit$cv,
+    fit$continuous$cv,
     tolerance = 1e-10
   )
   expect_lt(
-    fit$integer$cost,
+    fit$cost,
     n_alloc(
       transform(fr, take_2 = 100),
       cv = 0.05,
       alloc = "optimal"
-    )$integer$cost
+    )$cost
   )
   fb <- n_alloc(fr, budget = 2000, alloc = "optimal")
-  expect_equal(fb$integer$cost, 2000)
-  expect_equal(fb$integer$detail$.take_2, 30L)
+  expect_equal(fb$cost, 2000)
+  expect_equal(fb$detail$.take_2, 30L)
   expect_equal(prec_alloc(fr, n = 400)$detail$.n_1, 5)
   expect_error(
     n_alloc(fr, cv = 0.05, alloc = "neyman"),
@@ -448,8 +448,8 @@ test_that("a target near zero variance gives the census, not an error", {
   )
   for (cv in c(1e-7, 1e-12)) {
     fit <- n_alloc(fr, cv = cv)
-    expect_identical(fit$integer$detail$.n, c(40L, 20L, 40L), label = cv)
-    expect_equal(fit$integer$cv, 0)
+    expect_identical(fit$detail$.n, c(40L, 20L, 40L), label = cv)
+    expect_equal(fit$cv, 0)
     sb <- strata_bound(1:100, n_strata = 3, cv = cv, method = "cumrootf")
     expect_equal(sb$n, 100)
     expect_equal(sb$cv, 0)
@@ -465,8 +465,8 @@ test_that("a target near zero variance gives the census, not an error", {
     cost_2 = 10
   )
   fit <- n_alloc(cl, cv = 1e-7, alloc = "optimal")
-  expect_identical(fit$integer$detail$.n_1, c(20L, 30L))
-  expect_identical(fit$integer$detail$.take_2, c(20L, 20L))
+  expect_identical(fit$detail$.n_1, c(20L, 30L))
+  expect_identical(fit$detail$.take_2, c(20L, 20L))
 })
 
 test_that("a target just above the smallest attainable cv is met", {
@@ -489,9 +489,9 @@ test_that("a target just above the smallest attainable cv is met", {
       alloc = "optimal",
       resp_rate = 0.8
     )
-    expect_identical(fit$integer$detail$.n_1, 10L)
-    expect_identical(fit$integer$detail$.take_2, 10L)
-    expect_lte(fit$integer$cv, floor_cv * (1 + 1e-10))
+    expect_identical(fit$detail$.n_1, 10L)
+    expect_identical(fit$detail$.take_2, 10L)
+    expect_lte(fit$cv, floor_cv * (1 + 1e-10))
     expect_error(n_alloc(
       f,
       cv = floor_cv * (1 - 1e-6),
@@ -502,7 +502,7 @@ test_that("a target just above the smallest attainable cv is met", {
   el <- data.frame(N = c(40, 60), sd = c(3, 5), mean = 10)
   floor_cv <- prec_alloc(el, n = c(40, 60), resp_rate = 0.8)$cv
   fit <- n_alloc(el, cv = floor_cv * (1 + 1e-10), resp_rate = 0.8)
-  expect_identical(fit$integer$detail$.n, c(40L, 60L))
+  expect_identical(fit$detail$.n, c(40L, 60L))
 })
 
 test_that("a target a rounding step past the floor is met, a larger one is an error", {
@@ -521,9 +521,9 @@ test_that("a target a rounding step past the floor is met, a larger one is an er
   el_cv <- prec_alloc(el, n = c(40, 60), resp_rate = 0.8)$cv
   below <- 1 - .Machine$double.eps
   fit <- n_alloc(fr, cv = floor_cv * below, alloc = "optimal", resp_rate = 0.8)
-  expect_identical(fit$integer$detail$.n_1, 10L)
+  expect_identical(fit$detail$.n_1, 10L)
   expect_identical(
-    n_alloc(el, cv = el_cv * below, resp_rate = 0.8)$integer$detail$.n,
+    n_alloc(el, cv = el_cv * below, resp_rate = 0.8)$detail$.n,
     c(40L, 60L)
   )
   # Past the rounding tolerance but within the continuous one, the
@@ -544,7 +544,7 @@ test_that("a target a rounding step past the floor is met, a larger one is an er
   el$unit_cost <- c(1, 2)
   census <- sum(el$N * el$unit_cost)
   expect_identical(
-    n_alloc(el, budget = census + 1e-9, alloc = "optimal")$integer$detail$.n,
+    n_alloc(el, budget = census + 1e-9, alloc = "optimal")$detail$.n,
     c(40L, 60L)
   )
 })
@@ -571,12 +571,12 @@ test_that("a target at the floor takes each stratum's cheapest state there", {
       resp_rate = 0.8,
       min_n_stratum = 20
     )
-    expect_identical(fit$integer$detail$.n_1, c(10L, 2L), label = k)
-    expect_equal(fit$integer$cost, 132)
+    expect_identical(fit$detail$.n_1, c(10L, 2L), label = k)
+    expect_equal(fit$cost, 132)
     expect_equal(fit$optimization$search$bound, 132)
     expect_equal(fit$optimization$search$gap, 0)
-    expect_identical(fit$integer$status, "optimal")
-    expect_lte(fit$integer$cv, floor_cv * k)
+    expect_identical(fit$status, "optimal")
+    expect_lte(fit$cv, floor_cv * k)
   }
 })
 
@@ -617,16 +617,16 @@ test_that("a target assessed at the floor is met despite rounding", {
     at <- fit(1)
     label <- paste("seed", seed)
     expect_equal(
-      at$integer$cost,
-      fit(1 + 1e-10)$integer$cost,
+      at$cost,
+      fit(1 + 1e-10)$cost,
       label = label
     )
     expect_equal(
       at$optimization$search$bound,
-      at$integer$cost,
+      at$cost,
       label = label
     )
-    expect_lte(at$integer$cv, cv * (1 + 1e-12))
+    expect_lte(at$cv, cv * (1 + 1e-12))
   }
 })
 
@@ -641,12 +641,12 @@ test_that("a target just above a near-census plan finds that plan", {
     fit <- n_alloc(fr, cv = cv, alloc = "optimal")
     ok <- sqrt(pmax(plans$V, 0)) / plans$ybar <= cv
     expect_equal(
-      fit$integer$cost,
+      fit$cost,
       min(plans$cost[ok]),
       tolerance = 1e-9,
       label = paste("seed", seed)
     )
-    expect_lte(fit$integer$cv, cv)
+    expect_lte(fit$cv, cv)
   }
 })
 
@@ -664,7 +664,7 @@ test_that("a free take stays within the average PSU size", {
   )
   # Under the unit correction one PSU of 400 units was a census.
   fit <- suppressWarnings(n_alloc(cl, cv = 0.01, alloc = "optimal"))
-  expect_true(all(fit$integer$detail$.take_2 <= cl$N / cl$N_1))
+  expect_true(all(fit$detail$.take_2 <= cl$N / cl$N_1))
   for (seed in 1:10) {
     set.seed(seed)
     H <- sample(2:4, 1)
@@ -690,16 +690,16 @@ test_that("a free take stays within the average PSU size", {
       next
     }
     expect_true(
-      all(fit$integer$detail$.take_2 <= pmax(1, floor(fr$N / fr$N_1))),
+      all(fit$detail$.take_2 <= pmax(1, floor(fr$N / fr$N_1))),
       label = paste("seed", seed)
     )
   }
   # Without N_1 no PSU size bounds the take, so it stays at the rule's.
   cl$N_1 <- NULL
   free <- suppressWarnings(n_alloc(cl, cv = 0.01, alloc = "optimal"))
-  take <- free$detail$.take_2
+  take <- free$continuous$detail$.take_2
   expect_true(all(
-    free$integer$detail$.take_2 %in% c(floor(take), ceiling(take))
+    free$detail$.take_2 %in% c(floor(take), ceiling(take))
   ))
 })
 
@@ -718,14 +718,14 @@ test_that("the n mode raises a free take, so the round trip holds", {
     n_alloc(fr, budget = 2000, alloc = "optimal")
   )) {
     again <- n_alloc(prec_alloc(fit))
-    expect_identical(again$integer$detail$.n_1, fit$integer$detail$.n_1)
-    expect_identical(again$integer$detail$.take_2, fit$integer$detail$.take_2)
-    expect_equal(again$integer$cost, fit$integer$cost)
+    expect_identical(again$detail$.n_1, fit$detail$.n_1)
+    expect_identical(again$detail$.take_2, fit$detail$.take_2)
+    expect_equal(again$cost, fit$cost)
   }
   at <- n_alloc(fr, n = 400, alloc = "optimal")
-  expect_equal(at$cv, prec_alloc(fr, n = 400)$cv, tolerance = 1e-10)
-  expect_identical(at$integer$detail$.n_1, 5L)
-  expect_identical(at$integer$detail$.take_2, 80L)
+  expect_equal(at$continuous$cv, prec_alloc(fr, n = 400)$cv, tolerance = 1e-10)
+  expect_identical(at$detail$.n_1, 5L)
+  expect_identical(at$detail$.take_2, 80L)
   expect_true(any(grepl(
     "^  n +400$",
     utils::capture.output(print(at))
@@ -741,8 +741,8 @@ test_that("a frame without variance takes its lower bounds", {
     suppressWarnings(n_alloc(z, cv = 0.05)),
     suppressWarnings(n_alloc(z, budget = 50, alloc = "optimal"))
   )) {
-    expect_identical(fit$integer$detail$.n, c(1L, 1L))
-    expect_identical(fit$integer$cv, 0)
+    expect_identical(fit$detail$.n, c(1L, 1L))
+    expect_identical(fit$cv, 0)
     expect_identical(fit$optimization$search$status, "optimal")
     expect_identical(fit$optimization$search$nodes, 0)
   }
@@ -775,7 +775,7 @@ test_that("a stop within 1e-6 of the bound reads gap, a wider one limit", {
   s <- near$optimization$search
   expect_identical(s$status, "gap")
   expect_lte(s$gap, 1e-6)
-  expect_identical(near$integer$status, "gap")
+  expect_identical(near$status, "gap")
   expect_output(print(near), "search +within")
   far <- n_alloc(
     .gap_frame(),
@@ -798,7 +798,7 @@ test_that("control$gap stops the search within the gap it sets", {
   expect_identical(s$status, "gap")
   expect_lte(s$gap, 1e-5)
   expect_lt(s$nodes, 5000)
-  expect_lte(fit$integer$cv, 0.005)
+  expect_lte(fit$cv, 0.005)
   expect_error(
     n_alloc(
       .gap_frame(),
@@ -839,5 +839,5 @@ test_that("a one-column search proves a 150-stratum cluster design", {
     "have a single PSU"
   )
   expect_identical(fit$optimization$search$status, "optimal")
-  expect_lte(fit$integer$cv, 0.01)
+  expect_lte(fit$cv, 0.01)
 })

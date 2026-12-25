@@ -8,21 +8,21 @@ test_that("n_prop matches Cochran (1977) SRS formula", {
   z <- qnorm(0.975)
   n0 <- z^2 * p * (1 - p) / e^2
   result <- n_prop(p = p, moe = e)
-  expect_equal(result$n, n0, tolerance = 1e-6)
+  expect_equal(result$continuous$n, n0, tolerance = 1e-6)
 
   # with finite population
   N <- 1000
   n_fpc <- n0 / (1 + (n0 - 1) / N)
   result_fpc <- n_prop(p = p, moe = e, N = N)
-  expect_equal(result_fpc$n, n_fpc, tolerance = 1e-2)
+  expect_equal(result_fpc$continuous$n, n_fpc, tolerance = 1e-2)
 })
 
 test_that("n_prop p=0.5 gives largest sample (conservative)", {
   # Cochran (1977): p=0.5 maximizes p*q, so gives largest n
-  n_05 <- n_prop(p = 0.5, moe = 0.05)$n
-  n_03 <- n_prop(p = 0.3, moe = 0.05)$n
-  n_01 <- n_prop(p = 0.1, moe = 0.05)$n
-  n_09 <- n_prop(p = 0.9, moe = 0.05)$n
+  n_05 <- n_prop(p = 0.5, moe = 0.05)$continuous$n
+  n_03 <- n_prop(p = 0.3, moe = 0.05)$continuous$n
+  n_01 <- n_prop(p = 0.1, moe = 0.05)$continuous$n
+  n_09 <- n_prop(p = 0.9, moe = 0.05)$continuous$n
   expect_true(n_05 >= n_03)
   expect_true(n_05 >= n_01)
   expect_true(n_05 >= n_09)
@@ -36,13 +36,13 @@ test_that("n_mean matches Cochran (1977) SRS formula", {
   z <- qnorm(0.975)
   n0 <- z^2 * S2 / e^2
   result <- n_mean(var = S2, moe = e)
-  expect_equal(result$n, n0, tolerance = 1e-6)
+  expect_equal(result$continuous$n, n0, tolerance = 1e-6)
 
   # with finite population
   N <- 5000
   n_fpc <- n0 / (1 + n0 / N)
   result_fpc <- n_mean(var = S2, moe = e, N = N)
-  expect_equal(result_fpc$n, n_fpc, tolerance = 1e-2)
+  expect_equal(result_fpc$continuous$n, n_fpc, tolerance = 1e-2)
 })
 
 test_that("n_mean CV mode matches Cochran formula", {
@@ -53,7 +53,7 @@ test_that("n_mean CV mode matches Cochran formula", {
   CVpop <- sqrt(S2) / mu
   n0 <- CVpop^2 / cv^2
   result <- n_mean(var = S2, mu = mu, cv = cv)
-  expect_equal(result$n, n0, tolerance = 1e-6)
+  expect_equal(result$continuous$n, n0, tolerance = 1e-6)
 })
 
 ## Valliant, Dever and Kreuter (2018, 2nd ed.)
@@ -97,7 +97,7 @@ test_that("power_prop matches VDK Eq 4.18 (Wald, SRS)", {
   V <- p1 * (1 - p1) + p2 * (1 - p2)
   n_exp <- (z_a + z_b)^2 * V / delta^2
   result <- power_prop(p1 = p1, p2 = p2)
-  expect_equal(result$n, n_exp, tolerance = 1e-4)
+  expect_equal(result$continuous$n, n_exp, tolerance = 1e-4)
 })
 
 test_that("power_mean matches VDK Eq 4.15 (SRS)", {
@@ -110,7 +110,7 @@ test_that("power_mean matches VDK Eq 4.15 (SRS)", {
   z_b <- qnorm(0.80)
   n_exp <- (z_a + z_b)^2 * 2 * sigma2 / delta^2
   result <- power_mean(effect = delta, var = sigma2)
-  expect_equal(result$n, n_exp, tolerance = 1e-4)
+  expect_equal(result$continuous$n, n_exp, tolerance = 1e-4)
 })
 
 test_that("n_prop MICS-style with resp_rate and deff", {
@@ -125,7 +125,7 @@ test_that("n_prop MICS-style with resp_rate and deff", {
   n0 <- z^2 * p * (1 - p) / moe^2
   n_exp <- n0 * deff / rr
   result <- n_prop(p = p, moe = moe, deff = deff, resp_rate = rr)
-  expect_equal(result$n, n_exp, tolerance = 1e-4)
+  expect_equal(result$continuous$n, n_exp, tolerance = 1e-4)
 })
 
 test_that("n_cluster optimal allocation matches VDK formula", {
@@ -141,7 +141,11 @@ test_that("n_cluster optimal allocation matches VDK formula", {
     cv = 0.05,
     unit_relvar = 1
   )
-  expect_equal(unname(result$n[2]), max(2, ceiling(m_opt)), tolerance = 1)
+  expect_equal(
+    unname(result$continuous$n[2]),
+    max(2, ceiling(m_opt)),
+    tolerance = 1
+  )
 })
 
 # Precision round-trips preserve VDK relationships
@@ -245,15 +249,22 @@ test_that("n_alloc reproduces VDK Example 5.2 under a fixed budget", {
   )
 
   # Table 5.4: proc nlp and nloptr both land here
-  expect_equal(round(fit$detail$.n), c(413, 318, 124, 1397, 596))
-  expect_equal(sum(fit$detail$.n), 2847.56, tolerance = 1e-4)
+  expect_equal(round(fit$continuous$detail$.n), c(413, 318, 124, 1397, 596))
+  expect_equal(sum(fit$continuous$detail$.n), 2847.56, tolerance = 1e-4)
   expect_equal(fit$params$achieved$cost, 300000, tolerance = 1e-6)
 
   # proc nlp reports 0.0021705237; svyplan agrees to nine significant figures
-  expect_equal(fit$objective_value, 0.002170523648, tolerance = 1e-9)
-  expect_equal(sqrt(fit$objective_value), 0.04658888, tolerance = 1e-7)
+  expect_equal(fit$continuous$objective_value, 0.002170523648, tolerance = 1e-9)
+  expect_equal(
+    sqrt(fit$continuous$objective_value),
+    0.04658888,
+    tolerance = 1e-7
+  )
 
-  achieved <- setNames(fit$constraints$.achieved, fit$constraints$name)
+  achieved <- setNames(
+    fit$continuous$constraints$.achieved,
+    fit$continuous$constraints$name
+  )
   expect_equal(unname(achieved["employees"]), 0.0239, tolerance = 1e-3)
   expect_equal(unname(achieved["research"]), 0.0208, tolerance = 1e-3)
   # the offshore constraint is the binding one, at exactly its 3% limit
@@ -274,11 +285,15 @@ test_that("the VDK Example 5.2 rerun at 350000 improves on the published CV", {
   # VDK report CV(revenue) = 0.0409 at this budget (p. 140). Their Solver run
   # starts from the 300000 solution and stops at a local point; the
   # epsilon-constraint route finds a strictly feasible design at 0.0388.
-  expect_equal(sqrt(fit$objective_value), 0.03875365, tolerance = 1e-6)
-  expect_lt(sqrt(fit$objective_value), 0.0409)
+  expect_equal(
+    sqrt(fit$continuous$objective_value),
+    0.03875365,
+    tolerance = 1e-6
+  )
+  expect_lt(sqrt(fit$continuous$objective_value), 0.0409)
   expect_equal(fit$params$achieved$cost, 350000, tolerance = 1e-6)
-  expect_true(all(fit$constraints$.pass))
-  expect_lte(fit$integer$cost, 350000)
+  expect_true(all(fit$continuous$constraints$.pass))
+  expect_lte(fit$cost, 350000)
 })
 
 test_that("VDK Example 5.2 at 250000 cannot fund its targets", {
@@ -335,7 +350,7 @@ test_that("n_alloc reproduces surveyplanning optsize, including take-all", {
   # optsize(H = "H", n = 600, poph = "poph", s2h = "s2h", dataset = ...)
   f <- data.frame(N = c(800, 1200, 1500, 300), sd = sqrt(c(9, 16, 25, 4)))
   expect_equal(
-    n_alloc(f, n = 600, alloc = "neyman")$detail$.n,
+    n_alloc(f, n = 600, alloc = "neyman")$continuous$detail$.n,
     c(94.11765, 188.23529, 294.11765, 23.52941),
     tolerance = 1e-6
   )
@@ -346,7 +361,7 @@ test_that("n_alloc reproduces surveyplanning optsize, including take-all", {
       transform(f, take_all = c(FALSE, FALSE, FALSE, TRUE)),
       n = 600,
       alloc = "neyman"
-    )$detail$.n,
+    )$continuous$detail$.n,
     c(48.97959, 97.95918, 153.06122, 300),
     tolerance = 1e-6
   )
@@ -377,7 +392,13 @@ test_that("n_alloc reproduces optsize with per-stratum Rh and deffh", {
   r <- c(0.9, 0.8, 0.85, 1)
 
   expect_equal(
-    n_alloc(f, n = 600, alloc = "neyman", deff = d, resp_rate = r)$detail$.n,
+    n_alloc(
+      f,
+      n = 600,
+      alloc = "neyman",
+      deff = d,
+      resp_rate = r
+    )$continuous$detail$.n,
     c(88.18253, 167.31458, 327.42642, 17.07647),
     tolerance = 1e-7
   )
@@ -390,7 +411,7 @@ test_that("n_alloc reproduces optsize with per-stratum Rh and deffh", {
       alloc = "neyman",
       deff = d,
       resp_rate = r
-    )$detail$.n,
+    )$continuous$detail$.n,
     c(45.38290, 86.10799, 168.50911, 300),
     tolerance = 1e-7
   )
@@ -406,17 +427,28 @@ test_that("VDK Example 3.9: stratified allocation of the SMHO frame", {
     sd = c(26787207, 10645109, 6909676, 11085034, 9817762, 44553355),
     unit_cost = c(1400, 200, 300, 600, 450, 1000)
   )
-  share <- function(fit) round(fit$detail$.n / sum(fit$detail$.n), 3)
+  share <- function(fit) {
+    round(fit$continuous$detail$.n / sum(fit$continuous$detail$.n), 3)
+  }
   expect_equal(
     share(n_alloc(smho, n = 100, alloc = "neyman")),
     c(0.346, 0.042, 0.105, 0.033, 0.088, 0.386)
   )
   b100 <- n_alloc(smho, budget = 100000, alloc = "optimal")
   expect_equal(share(b100), c(0.257, 0.082, 0.168, 0.038, 0.115, 0.339))
-  expect_equal(round(b100$n), 119)
-  expect_equal(round(n_alloc(smho, budget = 200000, alloc = "optimal")$n), 238)
-  expect_equal(round(n_alloc(smho, cv = 0.05, alloc = "optimal")$n), 406)
-  expect_equal(round(n_alloc(smho, cv = 0.10, alloc = "optimal")$n), 198)
+  expect_equal(round(b100$continuous$n), 119)
+  expect_equal(
+    round(n_alloc(smho, budget = 200000, alloc = "optimal")$continuous$n),
+    238
+  )
+  expect_equal(
+    round(n_alloc(smho, cv = 0.05, alloc = "optimal")$continuous$n),
+    406
+  )
+  expect_equal(
+    round(n_alloc(smho, cv = 0.10, alloc = "optimal")$continuous$n),
+    198
+  )
 })
 
 test_that("VDK Example 9.7: two-stage optimum under a budget", {
@@ -429,15 +461,15 @@ test_that("VDK Example 9.7: two-stage optimum under a budget", {
     )
   })
   expect_equal(
-    vapply(fits, function(f) round(f$n[[1]], 1), 1),
+    vapply(fits, function(f) round(f$continuous$n[[1]], 1), 1),
     c(28.8, 51.4, 63.6, 77.1)
   )
   expect_equal(
-    vapply(fits, function(f) round(f$n[[2]], 1), 1),
+    vapply(fits, function(f) round(f$continuous$n[[2]], 1), 1),
     c(27.2, 11.9, 8.2, 5.5)
   )
   expect_equal(
-    vapply(fits, function(f) round(f$cv, 4), 1),
+    vapply(fits, function(f) round(f$continuous$cv, 4), 1),
     c(0.0401, 0.0502, 0.0574, 0.0670)
   )
 })
@@ -450,8 +482,8 @@ test_that("VDK Example 9.8: three-stage optimum under a budget", {
     var_ratio = c(1, 1),
     budget = 100000
   )
-  expect_equal(round(unname(one$n), 1), c(28.3, 7.1, 2.7))
-  expect_equal(round(one$cv, 4), 0.0499)
+  expect_equal(round(unname(one$continuous$n), 1), c(28.3, 7.1, 2.7))
+  expect_equal(round(one$continuous$cv, 4), 0.0499)
   fits <- lapply(c(0.01, 0.05, 0.10), function(d1) {
     n_cluster(
       stage_cost = c(500, 100, 120),
@@ -461,12 +493,16 @@ test_that("VDK Example 9.8: three-stage optimum under a budget", {
       budget = 100000
     )
   })
-  sizes <- t(vapply(fits, function(f) round(unname(f$n), 1), numeric(3)))
+  sizes <- t(vapply(
+    fits,
+    function(f) round(unname(f$continuous$n), 1),
+    numeric(3)
+  ))
   expect_equal(sizes[, 1], c(28.3, 53.9, 68.6))
   expect_equal(sizes[, 2], c(7.1, 3.2, 2.2))
   expect_equal(sizes[, 3], c(2.7, 2.7, 2.7))
   expect_equal(
-    vapply(fits, function(f) round(f$cv, 4), 1),
+    vapply(fits, function(f) round(f$continuous$cv, 4), 1),
     c(0.0706, 0.0830, 0.0922)
   )
 })
@@ -479,7 +515,10 @@ test_that("VDK Example 17.13: double sampling for stratification", {
     unit_cost = 50
   )
   fit <- n_twophase(frame, phase1_cost = 10, budget = 20000)
-  expect_equal(round((fit$cv / fit$single_phase$cv)^2, 2), 1.06)
+  expect_equal(
+    round((fit$continuous$cv / fit$single_phase$continuous$cv)^2, 2),
+    1.06
+  )
 })
 
 test_that("VDK Example 17.14: nonresponse follow-up under a budget", {
@@ -498,10 +537,10 @@ test_that("VDK Example 17.14: nonresponse follow-up under a budget", {
     single_cost = 50,
     single_resp_rate = 0.5
   )
-  expect_equal(round(fit$n[["n_phase1"]]), 828)
-  expect_equal(round(fit$detail$.n_issued[2]), 293)
-  expect_equal(round(fit$detail$.nu[2], 4), 0.7071)
-  expect_equal(round(fit$cv, 4), 0.0382)
+  expect_equal(round(fit$continuous$n[["n_phase1"]]), 828)
+  expect_equal(round(fit$continuous$detail$.n_issued[2]), 293)
+  expect_equal(round(fit$continuous$detail$.nu[2], 4), 0.7071)
+  expect_equal(round(fit$continuous$cv, 4), 0.0382)
 })
 
 ## Hankin, Mohr and Newman (2019), Examples 5.7, 7.1, 9.1.3, 10.3, Table 13.1
@@ -532,11 +571,11 @@ test_that("Satterthwaite degrees of freedom of six stratified allocations", {
   )
   expect_equal(df, c(1, 11, 16, 13, 5, 12))
   expect_equal(
-    n_alloc(frame, n = 40, alloc = "proportional")$integer$detail$.n,
+    n_alloc(frame, n = 40, alloc = "proportional")$detail$.n,
     c(11, 23, 6)
   )
   ney <- n_alloc(frame, n = 40, alloc = "neyman")
-  expect_equal(ney$integer$detail$.n, c(6, 20, 14))
+  expect_equal(ney$detail$.n, c(6, 20, 14))
   expect_equal(floor(as.double(design_df(ney, method = "satterthwaite"))), 36)
 })
 
@@ -554,7 +593,7 @@ test_that("the delta-method variance of a ratio from a five-unit population", {
   p <- do.call(prec_ratio, c(args, n = 3))
   expect_equal(round((mean(x) * p$se)^2, 2), 0.92)
   expect_equal(
-    do.call(n_ratio, c(args, moe = qnorm(0.975) * p$se))$n,
+    do.call(n_ratio, c(args, moe = qnorm(0.975) * p$se))$continuous$n,
     3,
     tolerance = 1e-9
   )
@@ -584,11 +623,14 @@ test_that("the efficiency of two-phase sampling for stratification", {
   )
   fit <- n_twophase(frame, phase1_cost = 1, budget = 10000)
   expect_equal(
-    fit$detail$.nu,
+    fit$continuous$detail$.nu,
     rep(sqrt(0.1 * 0.05 / 0.95), 2),
     tolerance = 1e-6
   )
-  expect_equal(round((fit$single_phase[["cv"]] / fit$cv)^2, 1), 3.5)
+  expect_equal(
+    round((fit$single_phase$continuous$cv / fit$continuous$cv)^2, 1),
+    3.5
+  )
 })
 
 test_that("the variance of a change under retention, replacement and partial overlap", {

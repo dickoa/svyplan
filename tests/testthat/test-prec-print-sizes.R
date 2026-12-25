@@ -44,15 +44,15 @@ prec_fits <- function() {
 test_that("a fit prints its continuous size, labeled, with its precision", {
   for (case in prec_fits()) {
     fit <- case$fit
-    expect_false(all(fit$n == floor(fit$n)))
+    expect_false(all(fit$continuous$n == floor(fit$continuous$n)))
     pr <- case$prec(fit, solution = "continuous")
-    if (!is.null(fit$moe)) {
-      expect_equal(pr$moe, fit$moe, tolerance = 1e-10)
+    if (!is.null(fit$continuous$moe)) {
+      expect_equal(pr$moe, fit$continuous$moe, tolerance = 1e-10)
     }
     out <- capture.output(print(pr))
     expect_true(any(grepl("continuous solution\\)$", out[1:2])))
     shown <- printed_numbers(out[2])
-    expect_equal(shown[1], sum(fit$n), tolerance = 1e-6)
+    expect_equal(shown[1], sum(fit$continuous$n), tolerance = 1e-6)
   }
 })
 
@@ -60,9 +60,9 @@ test_that("a size override prints the whole size, unlabeled, at its precision", 
   for (case in prec_fits()) {
     fit <- case$fit
     whole <- if (inherits(fit, "svyplan_alloc")) {
-      fit$integer$detail$.n
+      fit$detail$.n
     } else {
-      ceiling(fit$n)
+      ceiling(fit$continuous$n)
     }
     pr <- case$prec(fit, n = whole)
     expect_null(pr$params$solution)
@@ -72,7 +72,7 @@ test_that("a size override prints the whole size, unlabeled, at its precision", 
   }
   fit <- n_prop(p = 0.3, moe = 0.15)
   expect_equal(prec_prop(fit, n = 36)$moe, prec_prop(p = 0.3, n = 36)$moe)
-  expect_lt(prec_prop(fit, n = 36)$moe, fit$moe)
+  expect_lt(prec_prop(fit, n = 36)$moe, fit$continuous$moe)
 })
 
 test_that("the allocation header names the design", {
@@ -163,8 +163,11 @@ test_that("the change fit print keeps its whole sample to field", {
   expect_identical(
     out[2:3],
     c(
-      sprintf("  n per occasion        %d", ceiling(fit$n)),
-      sprintf("  expected respondents  %.1f per occasion", ceiling(fit$n) * 0.8)
+      sprintf("  n per occasion        %d", ceiling(fit$continuous$n)),
+      sprintf(
+        "  expected respondents  %.1f per occasion",
+        ceiling(fit$continuous$n) * 0.8
+      )
     )
   )
 })
@@ -180,15 +183,18 @@ test_that("the two-phase print shows both phases as evaluated", {
   )
   fit <- n_twophase(frame, cv = 0.02, phase1_cost = 1, resp_rate = 0.9)
   pr <- prec_twophase(fit, solution = "continuous")
-  expect_equal(pr$cv, fit$cv, tolerance = 1e-10)
+  expect_equal(pr$cv, fit$continuous$cv, tolerance = 1e-10)
   out <- capture.output(print(pr))
   expect_identical(out[1], "Two-phase precision (2 phase-2 strata)")
   expect_match(out[2], "^  n_phase1 +[0-9.]+ \\(continuous solution\\)$")
   shown <- vapply(out[2:3], function(l) printed_numbers(l)[2L], 0)
-  expect_equal(unname(shown), unname(fit$n), tolerance = 1e-6)
+  expect_equal(unname(shown), unname(fit$continuous$n), tolerance = 1e-6)
   expect_equal(
     printed_numbers(out[4]),
-    round(c(fit$n[["n_phase1"]] * 0.9, 1, sum(pr$detail$.n_resp), 2), 1),
+    round(
+      c(fit$continuous$n[["n_phase1"]] * 0.9, 1, sum(pr$detail$.n_resp), 2),
+      1
+    ),
     tolerance = 1e-6
   )
   frame$nu <- c(0.4, 0.6)

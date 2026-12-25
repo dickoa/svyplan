@@ -12,11 +12,15 @@ test_that("generalized allocation is invariant to table permutations", {
       targets = z$targets[nrow(z$targets):1, , drop = FALSE]
     )
 
-    x <- setNames(fit$detail$.n, fit$detail$stratum)
-    y <- setNames(permuted$detail$.n, permuted$detail$stratum)
+    x <- setNames(fit$continuous$detail$.n, fit$detail$stratum)
+    y <- setNames(permuted$continuous$detail$.n, permuted$detail$stratum)
     expect_equal(x[sort(names(x))], y[sort(names(y))], tolerance = 1e-5)
-    xc <- fit$constraints[order(fit$constraints$constraint), ]
-    yc <- permuted$constraints[order(permuted$constraints$constraint), ]
+    xc <- fit$continuous$constraints[
+      order(fit$continuous$constraints$constraint),
+    ]
+    yc <- permuted$continuous$constraints[
+      order(permuted$continuous$constraints$constraint),
+    ]
     expect_equal(xc$.achieved, yc$.achieved, tolerance = 1e-7)
   }
 })
@@ -45,7 +49,11 @@ test_that("rescaling every field cost preserves the continuous allocation", {
       targets = z$targets
     )
 
-    expect_equal(scaled$detail$.n, fit$detail$.n, tolerance = 1e-5)
+    expect_equal(
+      scaled$continuous$detail$.n,
+      fit$continuous$detail$.n,
+      tolerance = 1e-5
+    )
     expect_equal(
       scaled$params$achieved$cost,
       scale * fit$params$achieved$cost,
@@ -120,28 +128,25 @@ test_that("joint result schemas are stable across one to three stages", {
     fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
     assessed <- prec_alloc_joint(fit)
 
-    expect_identical(names(fit$constraints), constraint_names)
-    expect_identical(
-      names(fit$integer),
-      c(
-        "n",
-        "cost",
-        "constraints",
-        "all_pass",
-        "status",
-        "detail"
-      )
+    expect_identical(names(fit$continuous$constraints), constraint_names)
+    expect_in(
+      c("n", "cost", "constraints", "all_pass", "status", "detail"),
+      names(fit)
+    )
+    expect_setequal(
+      names(fit$continuous),
+      c("n", "cost", "constraints", "status", "detail")
     )
     expect_identical(names(assessed$bounds), bounds_names)
     expect_identical(fit$params$stages, stages)
     expect_identical(assessed$params$stages, stages)
     expect_identical(
-      unique(fit$constraints$.tolerance),
+      unique(fit$continuous$constraints$.tolerance),
       fit$params$feasibility_tolerance
     )
+    expect_true(is.double(fit$continuous$detail$.n))
     expect_true(is.double(fit$detail$.n))
-    expect_true(is.double(fit$integer$detail$.n))
-    expect_true(is.logical(fit$constraints$.pass))
+    expect_true(is.logical(fit$continuous$constraints$.pass))
     expect_true(is.logical(assessed$bounds$.pass))
   }
 })

@@ -157,12 +157,12 @@ quantile. \code{NULL} (default) treats the variance as known.}
 \value{
 A \code{svyplan_n} object with \code{type = "pooled"}:
 \describe{
-\item{\code{n}}{Required size per occasion, continuous and gross. It
+\item{\code{n}}{Required size per occasion, whole and gross. It
 includes \code{deff} and the division by
 \code{resp_rate * eligibility_rate * eligible_per_unit}, so it counts the
-units to issue on each occasion. \verb{$n} and \code{as.double()} keep the
-unrounded value, so \code{\link[=prec_pooled]{prec_pooled()}} at that size reproduces the
-target. \code{print()} rounds up. \code{n} is not a count of distinct frame
+units to issue on each occasion. It is \verb{$continuous$n} rounded
+up, and \code{\link[=prec_pooled]{prec_pooled()}} at the continuous size reproduces the
+target. \code{n} is not a count of distinct frame
 units. At full response with a positive overlap, the occasions use
 fewer than \code{occasions * n} distinct units. Below full response, that
 count depends on the overlap of the issued samples, which \code{overlap}
@@ -170,9 +170,8 @@ does not give.}
 \item{\code{se}, \code{moe}, \code{cv}, \code{rmoe}}{Precision at that size, as
 \code{\link[=prec_pooled]{prec_pooled()}} reports it. \code{cv} and \code{rmoe} are \code{NA} unless the level
 is known and non-zero.}
-\item{\code{integer}}{The integer solution, \code{n} in whole units and its
-\code{se}, \code{moe}, \code{cv} and \code{rmoe}. \code{as.integer()} returns its \code{n}, the
-size that \code{print()} shows.}
+\item{\code{continuous}}{The continuous solution, \code{n} before rounding and
+its \code{se}, \code{moe}, \code{cv} and \code{rmoe}.}
 \item{\code{params}}{The validated inputs, including the target among \code{moe},
 \code{cv} and \code{rmoe}. \code{overlap} and \code{overlap_cor} have one entry per lag,
 with the \code{overlap_basis} they were resolved under. A

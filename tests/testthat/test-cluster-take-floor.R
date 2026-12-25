@@ -105,14 +105,14 @@ test_that("every whole design is one prec_cluster() accepts, at its cv", {
       case <- cases[[nm]]
       fit <- suppressWarnings(case$scalar())
       info <- paste(nm, r)
-      assessed <- expect_no_error(.assess(fit$integer$n, case))
+      assessed <- expect_no_error(.assess(fit$n, case))
       expect_equal(
         assessed$cv,
-        fit$integer$cv,
+        fit$cv,
         tolerance = 1e-10,
         info = info
       )
-      expect_no_error(.assess(fit$n, case))
+      expect_no_error(.assess(fit$continuous$n, case))
     }
   }
 })
@@ -125,14 +125,14 @@ test_that("one indicator in a table is the scalar design", {
       scalar <- suppressWarnings(case$scalar())
       table <- expect_no_error(case$table())
       expect_equal(
-        unname(table$n),
-        unname(scalar$n),
+        unname(table$continuous$n),
+        unname(scalar$continuous$n),
         tolerance = 1e-5,
         info = info
       )
       expect_identical(
-        unname(table$integer$n),
-        unname(scalar$integer$n),
+        unname(table$n),
+        unname(scalar$n),
         info = info
       )
     }
@@ -149,11 +149,11 @@ test_that("the review's table examples solve at a take of two", {
   )
   free <- n_cluster(ind, stage_cost = c(1, 100))
   fixed <- n_cluster(ind, stage_cost = c(1, 100), stage_n = c(NA, 2))
-  expect_equal(free$n, fixed$n)
-  expect_equal(unname(free$n), c(400, 2))
+  expect_equal(free$continuous$n, fixed$continuous$n)
+  expect_equal(unname(free$continuous$n), c(400, 2))
   budget <- n_cluster(ind, stage_cost = c(1, 100), budget = 1e5)
-  expect_equal(unname(budget$n), c(1e5 / 201, 2))
-  expect_identical(unname(budget$integer$n), c(497L, 2L))
+  expect_equal(unname(budget$continuous$n), c(1e5 / 201, 2))
+  expect_identical(unname(budget$n), c(497L, 2L))
 })
 
 test_that("a fractional fixed take rounds up to a supported whole take", {
@@ -165,7 +165,7 @@ test_that("a fractional fixed take rounds up to a supported whole take", {
     stage_n = c(NA, 2.4),
     unit_relvar = 1
   )
-  expect_identical(unname(scalar$integer$n[["stage_2"]]), 3L)
+  expect_identical(unname(scalar$n[["stage_2"]]), 3L)
   ind <- data.frame(
     name = "p",
     p = 0.5,
@@ -174,11 +174,11 @@ test_that("a fractional fixed take rounds up to a supported whole take", {
     resp_rate = 0.42
   )
   table <- n_cluster(ind, stage_cost = c(500, 50), stage_n = c(NA, 2.4))
-  expect_identical(table$integer$n, scalar$integer$n)
+  expect_identical(table$n, scalar$n)
   expect_no_error(prec_cluster(transform(
     ind,
-    n_1 = table$integer$n[["stage_1"]],
-    take_2 = table$integer$n[["stage_2"]]
+    n_1 = table$n[["stage_1"]],
+    take_2 = table$n[["stage_2"]]
   )))
 })
 
@@ -215,7 +215,7 @@ test_that("eligibility enters the floor through the ultimate rate", {
     eligible_per_unit = 0.25,
     unit_relvar = 1
   ))
-  expect_identical(unname(fit$integer$n[["stage_2"]]), 4L)
+  expect_identical(unname(fit$n[["stage_2"]]), 4L)
   above <- suppressWarnings(n_cluster(
     stage_cost = c(1, 100),
     icc = 0.9,
@@ -223,7 +223,7 @@ test_that("eligibility enters the floor through the ultimate rate", {
     eligible_per_unit = 2,
     unit_relvar = 1
   ))
-  expect_identical(unname(above$integer$n[["stage_2"]]), 1L)
+  expect_identical(unname(above$n[["stage_2"]]), 1L)
 })
 
 test_that("the take floors and the bounded optimizer", {

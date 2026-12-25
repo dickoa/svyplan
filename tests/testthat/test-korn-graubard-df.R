@@ -90,7 +90,7 @@ test_that("a Korn-Graubard cluster size round-trips and is minimal", {
       for (moe in c(0.05, 0.08, 0.12, 0.18, 0.25)) {
         ind <- kg_indicator(moe, icc, df)
         fit <- suppressWarnings(n_cluster(ind, stage_cost = c(50, 5)))
-        op <- as.numeric(fit$integer$n)
+        op <- as.numeric(fit$n)
         at <- suppressWarnings(kg_design(ind, op[1], op[2]))
         expect_lte(at$detail$.moe, moe * (1 + 1e-9))
         if (op[1] > 1) {
@@ -115,7 +115,7 @@ test_that("each domain's design reads its own net size", {
     region = c("N", "S")
   )
   fit <- n_cluster(ind, stage_cost = c(50, 5), domains = "region")
-  dom <- fit$integer$domains
+  dom <- fit$domains
   for (d in seq_len(nrow(dom))) {
     row <- ind[d, setdiff(names(ind), c("moe", "region"))]
     row$n_1 <- dom$stage_1[d]
@@ -145,14 +145,21 @@ test_that("a beta row in a budget cluster solve reads its target at the design",
   )
   cl <- n_cluster(ind, stage_cost = c(1000, 50), budget = 35000)
   m_star <- sqrt(1000 * 0.92 / (50 * 0.08))
-  expect_equal(unname(cl$n[2]), m_star, tolerance = 1e-6)
-  expect_equal(unname(cl$n[1]), 35000 / (1000 + 50 * m_star), tolerance = 1e-6)
+  expect_equal(unname(cl$continuous$n[2]), m_star, tolerance = 1e-6)
+  expect_equal(
+    unname(cl$continuous$n[1]),
+    35000 / (1000 + 50 * m_star),
+    tolerance = 1e-6
+  )
   target_at <- function(total) {
     svyplan:::.convert_moe_to_cv(transform(ind, alpha = 0.05), rep(total, 2))$cv
   }
+  expect_equal(
+    cl$continuous$detail$.cv_target,
+    target_at(cl$continuous$total_n)
+  )
   expect_equal(cl$detail$.cv_target, target_at(cl$total_n))
-  expect_equal(cl$integer$detail$.cv_target, target_at(cl$integer$total_n))
-  expect_true(cl$detail$.binding[1])
+  expect_true(cl$continuous$detail$.binding[1])
 })
 
 ## Each design at its own net size, and the df + 1 floor
@@ -185,9 +192,9 @@ test_that("a beta row sizes the continuous design at its own net size", {
         ind <- kg_indicator(moe, 0.02, df)
         fit <- n_cluster(ind, stage_n = c(NA, take))
         net <- kg_net_total(0.3, moe, 1 + 0.02 * (take - 1), df)
-        expect_equal(fit$total_n, net, tolerance = 1e-8)
+        expect_equal(fit$continuous$total_n, net, tolerance = 1e-8)
         expect_equal(
-          unname(fit$integer$n[1]),
+          unname(fit$n[1]),
           ceiling(net / take - 1e-9),
           info = paste(df, take, moe)
         )
@@ -204,10 +211,13 @@ test_that("each solution reports the target at its own net size", {
   target_at <- function(total) {
     svyplan:::.convert_moe_to_cv(transform(ind, alpha = 0.05), total)$cv
   }
-  expect_false(isTRUE(all.equal(fit$total_n, fit$integer$total_n)))
+  expect_false(isTRUE(all.equal(fit$continuous$total_n, fit$total_n)))
+  expect_equal(
+    fit$continuous$detail$.cv_target,
+    target_at(fit$continuous$total_n)
+  )
+  expect_equal(fit$continuous$detail$.cv, fit$continuous$detail$.cv_target)
   expect_equal(fit$detail$.cv_target, target_at(fit$total_n))
-  expect_equal(fit$detail$.cv, fit$detail$.cv_target)
-  expect_equal(fit$integer$detail$.cv_target, target_at(fit$integer$total_n))
   expect_false(any(c(".cv_whole", ".min_total") %in% names(fit$indicators)))
 })
 
@@ -216,15 +226,15 @@ test_that("a beta row with a large df takes df + 1 respondents", {
   ind$resp_rate <- 0.8
   ind$eligible_per_unit <- 1.25
   fit <- n_cluster(ind, stage_n = c(NA, 5))
-  expect_equal(fit$total_n, 101, tolerance = 1e-10)
-  expect_equal(unname(fit$integer$n[1]), 21)
+  expect_equal(fit$continuous$total_n, 101, tolerance = 1e-10)
+  expect_equal(unname(fit$n[1]), 21)
   free <- n_cluster(ind, stage_cost = c(50, 5))
-  expect_gte(free$total_n, 101 * (1 - 1e-10))
-  expect_gte(free$integer$total_n, 101)
+  expect_gte(free$continuous$total_n, 101 * (1 - 1e-10))
+  expect_gte(free$total_n, 101)
   deff <- transform(ind, deff = 1.08, icc_1 = NULL)
   expect_equal(
-    n_cluster(deff, stage_n = c(NA, 5))$integer$n[[1]],
-    ceiling(n_multi(deff)$integer$n / 5)
+    n_cluster(deff, stage_n = c(NA, 5))$n[[1]],
+    ceiling(n_multi(deff)$n / 5)
   )
 })
 
@@ -239,7 +249,7 @@ test_that("each domain takes its own df + 1 floor", {
     df = 100
   )
   fit <- n_cluster(ind, stage_n = c(NA, 5), domains = "region")
-  dom <- fit$domains
+  dom <- fit$continuous$domains
   expect_equal(dom$.total_n[dom$region == "N"], 101, tolerance = 1e-10)
   expect_equal(
     dom$.total_n[dom$region == "S"],
@@ -257,8 +267,8 @@ test_that("a budget sets the size of a beta row without the floor", {
     stage_n = c(NA, 5),
     budget = 1000
   )
-  expect_equal(unname(fit$integer$n), c(13, 5))
-  expect_lt(fit$total_n, 101)
+  expect_equal(unname(fit$n), c(13, 5))
+  expect_lt(fit$continuous$total_n, 101)
 })
 
 test_that("a df + 1 floor above the population is an error", {
@@ -299,9 +309,12 @@ test_that("a joint budget reads each domain's targets at its own net sizes", {
     svyplan:::.convert_moe_to_cv(transform(ind, alpha = 0.05), total)$cv
   }
   expect_false(isTRUE(all.equal(
-    fit$domains$.total_n,
-    fit$integer$domains$.total_n
+    fit$continuous$domains$.total_n,
+    fit$domains$.total_n
   )))
+  expect_equal(
+    fit$continuous$detail$.cv_target,
+    target_at(fit$continuous$domains)
+  )
   expect_equal(fit$detail$.cv_target, target_at(fit$domains))
-  expect_equal(fit$integer$detail$.cv_target, target_at(fit$integer$domains))
 })

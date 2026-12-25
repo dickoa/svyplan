@@ -139,7 +139,7 @@
   if (!isFALSE(.panel_shown(x)$whole)) {
     return(NULL)
   }
-  whole <- .whole_count(.panel_recruit(x))
+  whole <- .whole_count(.panel_recruit(.solution_view(x, "continuous")))
   fixed <- identical(x$design, "fixed")
   held <- if (fixed) whole else whole * length(x$rotation)
   list(

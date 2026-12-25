@@ -13,7 +13,10 @@
 test_that("label columns follow stratum in detail and as.data.frame()", {
   fr <- .label_frame()
   x <- n_alloc(fr, n = 400)
-  expect_identical(names(x$detail)[1:3], c("stratum", "region", "residence"))
+  expect_identical(
+    names(x$continuous$detail)[1:3],
+    c("stratum", "region", "residence")
+  )
   expect_identical(x$detail$region, fr$region)
   expect_identical(x$detail$residence, fr$residence)
   expect_identical(
@@ -22,8 +25,8 @@ test_that("label columns follow stratum in detail and as.data.frame()", {
   )
   expect_identical(x$params$strata_keys, c("region", "residence"))
   expect_identical(
-    x$integer$detail$.n,
-    n_alloc(fr[c("N", "sd", "mean")], n = 400)$integer$detail$.n
+    x$detail$.n,
+    n_alloc(fr[c("N", "sd", "mean")], n = 400)$detail$.n
   )
 })
 
@@ -37,8 +40,11 @@ test_that("keys that do not identify the strata are not recorded", {
 test_that("numeric columns stay behind and raise nothing", {
   fr <- transform(.label_frame(), weight = 3, n = 9, v024 = c(1L, 1L, 2L, 2L))
   expect_no_error(x <- n_alloc(fr, n = 400))
-  expect_false("v024" %in% names(x$detail))
-  expect_identical(names(x$detail)[1:3], c("stratum", "region", "residence"))
+  expect_false("v024" %in% names(x$continuous$detail))
+  expect_identical(
+    names(x$continuous$detail)[1:3],
+    c("stratum", "region", "residence")
+  )
 
   coded <- transform(.label_frame(), v024 = factor(c(1, 1, 2, 2)))
   expect_identical(n_alloc(coded, n = 400)$detail$v024, coded$v024)
@@ -48,7 +54,7 @@ test_that("a logical flag travels and take_all stays an input", {
   fr <- transform(.label_frame(), urban = residence == "u", take_all = FALSE)
   x <- n_alloc(fr, n = 400)
   expect_identical(x$detail$urban, fr$urban)
-  expect_false("take_all" %in% names(x$detail))
+  expect_false("take_all" %in% names(x$continuous$detail))
 })
 
 test_that("a label column named like a detail column is an error", {
@@ -107,7 +113,7 @@ test_that("cluster, joint and register allocations keep the labels", {
     psu = reg
   )
   expect_identical(register$detail$region, fr$region)
-  expect_true(".n_psu_certain" %in% names(register$detail))
+  expect_true(".n_psu_certain" %in% names(register$continuous$detail))
 })
 
 test_that("a strict frame keeps its labels without an absent-column read", {

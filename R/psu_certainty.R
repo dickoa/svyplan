@@ -1239,7 +1239,7 @@
   idx_of <- split(seq_len(nrow(psu)), factor(psu$stratum, levels = stratum))
   certain <- fit$psu$.certainty
   per_psu <- lapply(idx_of, function(i) fit$psu$.take_2[i][certain[i]])
-  take_override <- if (free_take) fit$integer$detail$.take_2 else NULL
+  take_override <- if (free_take) fit$detail$.take_2 else NULL
   out <- .psu_field_assess(
     p$frame,
     psu,
@@ -1255,13 +1255,13 @@
     p$df,
     certain,
     per_psu,
-    fit$integer$detail$.n_psu_draw,
+    fit$detail$.n_psu_draw,
     eligibility_rate = p[["eligibility_rate"]] %||% 1,
     take_override = take_override
   )
   n_certain <- vapply(idx_of, function(i) sum(certain[i]), numeric(1))
   stage_cost <- all(c("cost_1", "cost_2") %in% names(p$frame))
-  cost <- if (stage_cost) fit$integer$cost else out$params$achieved$cost
+  cost <- if (stage_cost) fit$cost else out$params$achieved$cost
   out$params$achieved$cost <- cost
   if (!is.null(p$budget)) {
     out$params$budget_residual <- p$budget - cost
@@ -1276,7 +1276,7 @@
     out$params$take_2_min <- p[["take_2_min"]]
     out$params$take_2_max <- p[["take_2_max"]]
     out$params$take_2_step <- p[["take_2_step"]]
-    out$params$take_2_int <- fit$integer$detail$.take_2
+    out$params$take_2_int <- fit$detail$.take_2
   }
   out$params$frame <- p$frame
   out$params$measures <- p$measures
@@ -1285,7 +1285,7 @@
     n_psu_certain = n_certain,
     n_psu_rest = lengths(idx_of) - n_certain,
     threshold = fit$detail$.threshold,
-    n_psu_draw = fit$integer$detail$.n_psu_draw
+    n_psu_draw = fit$detail$.n_psu_draw
   )
   out
 }

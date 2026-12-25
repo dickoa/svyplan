@@ -8,13 +8,13 @@ test_that("as.data.frame() and as.integer() read the same whole sizes", {
   x <- n_change(p = c(0.3, 0.35), moe = 0.05, ratio = 3)
   expect_identical(as.data.frame(x)$n, as.numeric(as.integer(x)))
   lowered <- x
-  lowered$integer$n <- ceiling(x$n) - c(0, 1)
+  lowered$n <- ceiling(x$continuous$n) - c(0, 1)
   expect_identical(as.data.frame(lowered)$n, as.numeric(as.integer(lowered)))
 
   pw <- power_prop(p1 = 0.3, p2 = 0.4, ratio = 3)
   pw_df <- as.data.frame(pw)
   expect_identical(c(pw_df$n1, pw_df$n2), as.numeric(as.integer(pw)))
-  pw$integer$n <- ceiling(pw$n) - c(0, 1)
+  pw$n <- ceiling(pw$continuous$n) - c(0, 1)
   pw_df <- as.data.frame(pw)
   expect_identical(c(pw_df$n1, pw_df$n2), as.numeric(as.integer(pw)))
 })
@@ -42,7 +42,9 @@ test_that("a two-phase mu must be one finite number", {
     n_twophase(ft, phase1_cost = 1, cv = 0.05, mu = 0),
     "'cv' is undefined at 'mu' = 0"
   )
-  expect_true(is.na(n_twophase(ft, phase1_cost = 1, budget = 2000, mu = 0)$cv))
+  expect_true(is.na(
+    n_twophase(ft, phase1_cost = 1, budget = 2000, mu = 0)$continuous$cv
+  ))
   expect_error(
     prec_twophase(ft, n_phase1 = 500, n = 100, mu = c(1, 2)),
     "'mu' must be a numeric scalar"

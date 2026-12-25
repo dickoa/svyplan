@@ -117,7 +117,7 @@ test_that("prec_multi.svyplan_n preserves proportion method from n_multi()", {
   targets <- data.frame(p = 0.05, moe = 0.02)
   n_res <- n_multi(targets, prop_method = "wilson")
   p_res <- prec_multi(n_res, solution = "continuous")
-  ref <- prec_prop(p = 0.05, n = n_res$n, method = "wilson")
+  ref <- prec_prop(p = 0.05, n = n_res$continuous$n, method = "wilson")
 
   expect_equal(p_res$detail$.moe[1], ref$moe, tolerance = 1e-6)
   expect_equal(p_res$detail$.cv[1], ref$cv, tolerance = 1e-6)
@@ -167,7 +167,10 @@ test_that("a negative mu round trips, since CV divides by its absolute value", {
   expect_equal(p$detail$.cv, 0.1, tolerance = 1e-8)
 
   # the sign of mu does not move the size, only its magnitude does
-  expect_equal(x$n, n_multi(data.frame(var = 100, mean = 5, cv = 0.1))$n)
+  expect_equal(
+    x$continuous$n,
+    n_multi(data.frame(var = 100, mean = 5, cv = 0.1))$continuous$n
+  )
 })
 
 test_that("prec_multi cluster requires take_2 column", {
@@ -350,7 +353,7 @@ test_that("prop_method reaches the multistage path and Wald is unchanged", {
     function(m) {
       tg <- base
       tg$prop_method <- m
-      n_cluster(tg, stage_cost = c(500, 50))$total_n
+      n_cluster(tg, stage_cost = c(500, 50))$continuous$total_n
     },
     numeric(1L)
   )
@@ -360,7 +363,7 @@ test_that("prop_method reaches the multistage path and Wald is unchanged", {
   expect_equal(unname(sizes[["wald"]]), 546.5310, tolerance = 1e-4)
   expect_equal(
     unname(sizes[["wald"]]),
-    n_cluster(base, stage_cost = c(500, 50))$total_n,
+    n_cluster(base, stage_cost = c(500, 50))$continuous$total_n,
     tolerance = 1e-10
   )
 
@@ -400,8 +403,12 @@ test_that("a negative mean keeps the multistage moe conversion positive", {
     icc_1 = 0.05
   )
   res <- n_cluster(tg, stage_cost = c(500, 50))
-  expect_gt(res$detail$.cv_target, 0)
-  expect_equal(res$detail$.cv_target, res$detail$.cv, tolerance = 1e-6)
+  expect_gt(res$continuous$detail$.cv_target, 0)
+  expect_equal(
+    res$continuous$detail$.cv_target,
+    res$continuous$detail$.cv,
+    tolerance = 1e-6
+  )
 
   achieved <- prec_cluster(res, solution = "continuous")
   expect_gt(achieved$detail$.se, 0)
@@ -463,9 +470,9 @@ test_that("a negative mean does not misdirect budget-mode binding", {
   )
   res <- n_cluster(tg, stage_cost = c(500, 50), budget = 200000)
 
-  expect_true(all(res$detail$.cv_target > 0))
-  expect_equal(res$binding, "balance")
-  expect_true(res$detail$.binding[res$detail$name == "balance"])
+  expect_true(all(res$continuous$detail$.cv_target > 0))
+  expect_equal(res$continuous$binding, "balance")
+  expect_true(res$continuous$detail$.binding[res$detail$name == "balance"])
 })
 
 ## The default prec_cluster() path reported only .cv, leaving .se, .moe
@@ -552,7 +559,11 @@ test_that("a prec object with no mode round trips on its cv", {
 
   back <- n_cluster(p)
   expect_equal(back$params$mode, "cv")
-  expect_equal(back$detail$.cv_target, p$detail$.cv, tolerance = 1e-10)
+  expect_equal(
+    back$continuous$detail$.cv_target,
+    p$detail$.cv,
+    tolerance = 1e-10
+  )
 })
 
 ## Assessing a sizing result
@@ -564,9 +575,9 @@ test_that("prec_multi(fit) assesses every row at the size the fit chose", {
     moe = c(0.10, 0.01)
   ))
   pr <- prec_multi(fit, solution = "continuous")
-  expect_equal(pr$cv, fit$detail$.cv)
-  expect_equal(pr$params$indicators$n, rep(fit$n, 2))
-  expect_equal(n_multi(pr)$n, fit$n)
+  expect_equal(pr$cv, fit$continuous$detail$.cv)
+  expect_equal(pr$params$indicators$n, rep(fit$continuous$n, 2))
+  expect_equal(n_multi(pr)$continuous$n, fit$continuous$n)
 })
 
 test_that("prec_multi(fit) assesses a domain at its quota or its yield", {
@@ -580,15 +591,15 @@ test_that("prec_multi(fit) assesses a domain at its quota or its yield", {
   sep <- n_multi(ind, domains = "dom")
   expect_equal(
     prec_multi(sep, solution = "continuous")$params$indicators$n,
-    sep$domains$.n
+    sep$continuous$domains$.n
   )
 
   nat <- n_multi(ind, domains = "dom", domain_sampling = "natural")
   pr <- prec_multi(nat, solution = "continuous")
-  expect_equal(pr$params$indicators$n, nat$n * c(0.25, 0.75))
-  expect_equal(pr$cv[1], prec_prop(0.5, n = nat$n * 0.25)$cv)
+  expect_equal(pr$params$indicators$n, nat$continuous$n * c(0.25, 0.75))
+  expect_equal(pr$cv[1], prec_prop(0.5, n = nat$continuous$n * 0.25)$cv)
   expect_lt(pr$cv[2], pr$cv[1])
-  expect_equal(n_multi(pr)$n, nat$n, tolerance = 1e-8)
+  expect_equal(n_multi(pr)$continuous$n, nat$continuous$n, tolerance = 1e-8)
 })
 
 test_that("prec_multi(fit) drops the floors that shaped the size", {
@@ -606,7 +617,7 @@ test_that("prec_multi(fit) drops the floors that shaped the size", {
   ))
   for (fit in list(binding, slack)) {
     pr <- prec_multi(fit, solution = "continuous")
-    expect_equal(pr$cv, fit$detail$.cv)
+    expect_equal(pr$cv, fit$continuous$detail$.cv)
     expect_null(pr$params$indicators$min_cases)
   }
   doms <- n_multi(
@@ -621,8 +632,8 @@ test_that("prec_multi(fit) drops the floors that shaped the size", {
   )
   pr <- prec_multi(doms, solution = "continuous")
   expect_identical(pr$params$indicators$name, c("a", "a"))
-  expect_equal(pr$params$indicators$n, doms$domains$.n)
-  expect_equal(n_multi(pr)$n, doms$n)
+  expect_equal(pr$params$indicators$n, doms$continuous$domains$.n)
+  expect_equal(n_multi(pr)$continuous$n, doms$continuous$n)
 })
 
 test_that("prec_multi() keeps the domain key on every row of $detail", {

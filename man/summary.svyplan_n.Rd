@@ -48,7 +48,7 @@ target, precision at the whole size, and assumptions, and add an
 \code{print()} gives the result of \code{\link[=n_prop]{n_prop()}}, \code{\link[=n_mean]{n_mean()}}, \code{\link[=n_ratio]{n_ratio()}},
 \code{\link[=n_multi]{n_multi()}}, \code{\link[=n_cluster]{n_cluster()}}, \code{\link[=n_change]{n_change()}} and \code{\link[=n_pooled]{n_pooled()}}. \code{summary()}
 gives the quantities derived from it at the integer solution, the whole
-sample size or the whole stage sizes in \verb{$integer}, with the
+sample size or the whole stage sizes, with the
 continuous solution they round.
 }
 \details{
@@ -56,12 +56,12 @@ Results of \code{\link[=n_alloc]{n_alloc()}} have their own summary, described i
 \link{summary.svyplan_alloc}.
 \subsection{Integer solution}{
 
-A one-stage size is fielded as \verb{$integer$n}. Separate domain quotas are
+A one-stage size is fielded as \verb{$n}. Separate domain quotas are
 fielded one by one, so their total is the sum of the whole quotas. Under
 natural incidence the whole total is fielded and each domain is expected
 at that total times its share, which need not be whole. A cluster design
-is fielded as \verb{$integer}, and a cluster design with domains as each
-row of \verb{$integer$domains}.
+is fielded as \verb{$n}, and a cluster design with domains as each
+row of \verb{$domains}.
 }
 
 \subsection{Precision at the integer solution}{

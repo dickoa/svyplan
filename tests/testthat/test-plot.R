@@ -102,7 +102,7 @@ test_that("the budget frontier is drawn in order of cost", {
   expect_equal(drawn$cv, fr$.cv[order(fr$.cost)])
   expect_equal(
     drawn$fitted,
-    c(fit$integer$cost, sqrt(fit$integer$objective_value))
+    c(fit$cost, sqrt(fit$objective_value))
   )
 })
 
@@ -280,7 +280,7 @@ test_that("a rotating panel labels the chart in units", {
   on.exit(dev.off())
   expect_silent(plot(design_rotation("5"), panel_plan = rot))
   d <- as.data.frame(design_rotation("5"), panel_plan = rot)
-  expect_equal(d$n, d$size * ceiling(rot$n_entrants))
+  expect_equal(d$n, d$size * ceiling(rot$continuous$n_entrants))
   expect_false("n" %in% names(as.data.frame(design_rotation("5"))))
 })
 
@@ -295,7 +295,7 @@ test_that("the chart's entrant count is the one print reports", {
     design = "rotating"
   )
   entrants <- .chart_entrants(rot, rep(1, 5))
-  expect_equal(entrants, ceiling(rot$n_entrants))
+  expect_equal(entrants, ceiling(rot$continuous$n_entrants))
   out <- capture.output(print(rot))
   expect_true(any(grepl(sprintf("^  entrants +%d per period$", entrants), out)))
   # and the full-sample total the chart draws is the one summary() names
@@ -553,8 +553,8 @@ test_that("an immediate start of a gapped life is drawn as n_panel plans it", {
   n <- length(gap$rotation) + 1L
   d <- as.data.frame(gap$rotation, panel_plan = gap, horizon = n)
   expect_equal(
-    .cell_totals(d) * gap$n_entrants,
-    gap$periods$n_in_sample,
+    .cell_totals(d) * gap$continuous$n_entrants,
+    gap$continuous$periods$n_in_sample,
     tolerance = 1e-12
   )
 })
@@ -736,7 +736,11 @@ test_that("a power curve passes through the fitted point", {
     )
   )
   for (x in fits) {
-    expect_equal(svyplan:::.power_curve_grid(x, x$n), x$power, info = x$type)
+    expect_equal(
+      svyplan:::.power_curve_grid(x, x$continuous$n),
+      x$continuous$power,
+      info = x$type
+    )
   }
 })
 
@@ -774,7 +778,7 @@ test_that("a budget grid starts at the cheapest whole design in scope", {
     targets = targets,
     eligibility_rate = 0.7
   )
-  expect_equal(svyplan:::.budget_grid(fit, 5)[1L], floor_fit$integer$cost)
+  expect_equal(svyplan:::.budget_grid(fit, 5)[1L], floor_fit$cost)
 })
 
 test_that("the chart and the cell table take the schedule's argument names", {

@@ -118,7 +118,7 @@ test_that("the printed n and yield are the field size and its yield", {
     x <- fits[[nm]]
     out <- capture.output(print(x))
     n <- as.numeric(sub(" .*$", "", ml_rows(out, "n")))
-    expect_identical(n, as.numeric(x$integer$n), label = nm)
+    expect_identical(n, as.numeric(x$n), label = nm)
     s <- summary(x)
     if (is.na(s$sizes["respondents"])) {
       expect_length(ml_rows(out, "expected respondents"), 0L)
@@ -389,6 +389,6 @@ test_that("an assessment of an unnamed table prints its numbered rows", {
   back <- prec_multi(fit, solution = "continuous")
   expect_identical(
     ml_rows(capture.output(print(back)), "n"),
-    paste(.fmt_sig(fit$n, 7L), "(continuous solution)")
+    paste(.fmt_sig(fit$continuous$n, 7L), "(continuous solution)")
   )
 })

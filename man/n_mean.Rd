@@ -93,20 +93,18 @@ variance as known.}
 \value{
 A \code{svyplan_n} object with \code{type = "mean"}:
 \describe{
-\item{\code{n}}{Required sample size, continuous and gross. It includes
+\item{\code{n}}{Required sample size, whole and gross. It includes
 \code{deff} and the division by
 \code{resp_rate * eligibility_rate * eligible_per_unit}, so it counts the
-units to issue, not the completed interviews. \verb{$n} and \code{as.double()}
-keep the unrounded value, so \code{\link[=prec_mean]{prec_mean()}} at that size reproduces
-the target. \code{print()} and \code{as.integer()} round it up to the whole
-number of units to field. With a finite \code{N}, that whole number must
-not exceed \code{N}.}
+units to issue, not the completed interviews. It is
+\verb{$continuous$n} rounded up to the whole number of units to field,
+and \code{\link[=prec_mean]{prec_mean()}} at the continuous size reproduces the target. With
+a finite \code{N}, the whole number must not exceed \code{N}.}
 \item{\code{se}, \code{moe}, \code{cv}, \code{rmoe}}{Precision at that size, as
 \code{\link[=prec_mean]{prec_mean()}} reports it. The interval is symmetric about the mean.
 \code{cv} and \code{rmoe} are \code{NA} unless a non-zero \code{mu} was given.}
-\item{\code{integer}}{The integer solution, \code{n} in whole units and its
-\code{se}, \code{moe}, \code{cv} and \code{rmoe}. \code{as.integer()} returns its \code{n}, the
-size that \code{print()} shows.}
+\item{\code{continuous}}{The continuous solution, \code{n} before rounding and
+its \code{se}, \code{moe}, \code{cv} and \code{rmoe}.}
 \item{\code{params}}{The validated inputs, including the target among
 \code{moe}, \code{cv} and \code{rmoe}, \code{mu} when given, and \code{eligibility_rate} and
 \code{eligible_per_unit} when they differ from 1. The dispersion is stored

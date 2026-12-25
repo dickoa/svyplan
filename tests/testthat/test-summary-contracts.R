@@ -217,7 +217,7 @@ test_that("a joint design summary keeps its fields and types", {
 
 test_that("a joint assessment summary keeps its fields", {
   fit <- joint_contract_fit()
-  s <- summary(prec_alloc_joint(fit, n = fit$integer$detail$.n))
+  s <- summary(prec_alloc_joint(fit, n = fit$detail$.n))
   expect_identical(
     names(s),
     setdiff(joint_fields, "sensitivity_note")
@@ -640,11 +640,11 @@ test_that("a two-phase summary keeps its fields and types", {
   s <- summary(fit)
   expect_identical(
     names(s),
-    c("plan", "n", "integer", "detail", "single_phase", "params")
+    c("plan", "n", "continuous", "detail", "single_phase", "params")
   )
   expect_identical(s$plan, fit)
   expect_identical(s$n, fit$n)
-  expect_identical(s$integer, fit$integer)
+  expect_identical(s$continuous, fit$continuous)
   expect_identical(s$single_phase, fit$single_phase)
   expect_s3_class(s$detail, "data.frame")
   expect_true(all(

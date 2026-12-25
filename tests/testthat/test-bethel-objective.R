@@ -13,7 +13,7 @@ test_that("fixed-budget objective mode has stable public result semantics", {
   expect_identical(fit$method, "bethel")
   expect_identical(fit$params$mode, "budget_objective")
   expect_equal(fit$params$budget, 5000)
-  expect_s3_class(fit$objective, "data.frame")
+  expect_s3_class(fit$continuous$objective, "data.frame")
   expect_true(all(
     c(
       "component",
@@ -26,14 +26,20 @@ test_that("fixed-budget objective mode has stable public result semantics", {
       ".contribution",
       ".share"
     ) %in%
-      names(fit$objective)
+      names(fit$continuous$objective)
   ))
-  expect_equal(fit$objective_value, sum(fit$objective$.contribution))
-  expect_equal(fit$objective$.cv, sqrt(fit$objective$.relvar))
+  expect_equal(
+    fit$continuous$objective_value,
+    sum(fit$continuous$objective$.contribution)
+  )
+  expect_equal(
+    fit$continuous$objective$.cv,
+    sqrt(fit$continuous$objective$.relvar)
+  )
+  expect_true(all(fit$continuous$constraints$.pass))
   expect_true(all(fit$constraints$.pass))
-  expect_true(all(fit$integer$constraints$.pass))
-  expect_lte(fit$integer$cost, 5000)
-  expect_equal(fit$integer$budget_residual, 5000 - fit$integer$cost)
+  expect_lte(fit$cost, 5000)
+  expect_equal(fit$budget_residual, 5000 - fit$cost)
   expect_true(fit$optimization$budget_binding)
 })
 
@@ -86,9 +92,9 @@ test_that("an objective needs no targets", {
     budget = 4000,
     min_n_stratum = 5
   )
-  expect_identical(nrow(fit$constraints), 0L)
-  expect_true(fit$integer$all_pass)
-  expect_lte(fit$integer$cost, 4000)
+  expect_identical(nrow(fit$continuous$constraints), 0L)
+  expect_true(fit$all_pass)
+  expect_lte(fit$cost, 4000)
   expect_equal(fit$params$achieved$cost, 4000)
 })
 
@@ -183,10 +189,14 @@ test_that("priorities are scale free and zero priorities are inert", {
     objective = scaled,
     budget = 6000
   )
-  expect_equal(rescaled$detail$.n, fit$detail$.n, tolerance = 1e-8)
   expect_equal(
-    rescaled$objective_value,
-    37.5 * fit$objective_value,
+    rescaled$continuous$detail$.n,
+    fit$continuous$detail$.n,
+    tolerance = 1e-8
+  )
+  expect_equal(
+    rescaled$continuous$objective_value,
+    37.5 * fit$continuous$objective_value,
     tolerance = 1e-8
   )
 
@@ -206,8 +216,16 @@ test_that("priorities are scale free and zero priorities are inert", {
     objective = inert,
     budget = 6000
   )
-  expect_equal(ignored$detail$.n, fit$detail$.n, tolerance = 1e-8)
-  expect_equal(ignored$objective_value, fit$objective_value, tolerance = 1e-10)
+  expect_equal(
+    ignored$continuous$detail$.n,
+    fit$continuous$detail$.n,
+    tolerance = 1e-8
+  )
+  expect_equal(
+    ignored$continuous$objective_value,
+    fit$continuous$objective_value,
+    tolerance = 1e-10
+  )
 })
 
 test_that("the character shorthand matches the equal-priority long form", {
@@ -231,8 +249,11 @@ test_that("the character shorthand matches the equal-priority long form", {
     ),
     budget = 6000
   )
-  expect_equal(short$detail$.n, long$detail$.n)
-  expect_equal(short$objective_value, long$objective_value)
+  expect_equal(short$continuous$detail$.n, long$continuous$detail$.n)
+  expect_equal(
+    short$continuous$objective_value,
+    long$continuous$objective_value
+  )
 })
 
 test_that("the optimum is monotone in the budget and in target tightness", {
@@ -248,7 +269,7 @@ test_that("the optimum is monotone in the budget and in target tightness", {
         targets = z$targets,
         objective = objective,
         budget = b
-      )$objective_value
+      )$continuous$objective_value
     },
     numeric(1L)
   )
@@ -270,7 +291,10 @@ test_that("the optimum is monotone in the budget and in target tightness", {
     objective = objective,
     budget = 5000
   )
-  expect_gte(tightened$objective_value, loose$objective_value - 1e-12)
+  expect_gte(
+    tightened$continuous$objective_value,
+    loose$continuous$objective_value - 1e-12
+  )
 })
 
 test_that("non-binding targets leave the budget-only solution unchanged", {
@@ -296,9 +320,17 @@ test_that("non-binding targets leave the budget-only solution unchanged", {
     budget = 4000,
     min_n_stratum = 5
   )
-  expect_equal(padded$detail$.n, bare$detail$.n, tolerance = 1e-6)
-  expect_equal(padded$objective_value, bare$objective_value, tolerance = 1e-10)
-  expect_false(padded$constraints$.binding)
+  expect_equal(
+    padded$continuous$detail$.n,
+    bare$continuous$detail$.n,
+    tolerance = 1e-6
+  )
+  expect_equal(
+    padded$continuous$objective_value,
+    bare$continuous$objective_value,
+    tolerance = 1e-10
+  )
+  expect_false(padded$continuous$constraints$.binding)
 })
 
 test_that("budget mode is the dual of minimum-cost mode", {
@@ -316,14 +348,18 @@ test_that("budget mode is the dual of minimum-cost mode", {
       name = "income",
       domain = ".overall",
       level = NA_character_,
-      cv = sqrt(budgeted$objective_value),
+      cv = sqrt(budgeted$continuous$objective_value),
       moe = NA_real_
     )
   )
   cheapest <- n_alloc_joint(z$frame, measures = z$measures, targets = pinned)
 
   expect_equal(cheapest$params$achieved$cost, 6000, tolerance = 1e-6)
-  expect_equal(cheapest$detail$.n, budgeted$detail$.n, tolerance = 1e-5)
+  expect_equal(
+    cheapest$continuous$detail$.n,
+    budgeted$continuous$detail$.n,
+    tolerance = 1e-5
+  )
 })
 
 test_that("the continuous solution spends the budget unless bounds intervene", {
@@ -349,7 +385,7 @@ test_that("the continuous solution spends the budget unless bounds intervene", {
     budget = census_cost * 2
   )
   expect_false(capped$optimization$budget_binding)
-  expect_equal(capped$detail$.n, z$frame$N)
+  expect_equal(capped$continuous$detail$.n, z$frame$N)
   expect_equal(capped$params$achieved$cost, census_cost)
   expect_gt(capped$optimization$budget_residual, 0)
 })
@@ -402,12 +438,16 @@ test_that("the operational design is feasible, affordable, and whole", {
       objective = "income",
       budget = budget
     )
-    expect_lte(fit$integer$cost, budget)
-    expect_true(all(fit$integer$constraints$.pass))
-    expect_true(all(fit$integer$detail$.n == floor(fit$integer$detail$.n)))
-    expect_true(all(fit$integer$detail$.n >= ceiling(fit$detail$.lower - 1e-9)))
-    expect_true(all(fit$integer$detail$.n <= floor(fit$detail$.upper + 1e-9)))
-    expect_gte(fit$integer$objective_value, fit$objective_value - 1e-12)
+    expect_lte(fit$cost, budget)
+    expect_true(all(fit$constraints$.pass))
+    expect_true(all(fit$detail$.n == floor(fit$detail$.n)))
+    expect_true(all(
+      fit$detail$.n >= ceiling(fit$continuous$detail$.lower - 1e-9)
+    ))
+    expect_true(all(
+      fit$detail$.n <= floor(fit$continuous$detail$.upper + 1e-9)
+    ))
+    expect_gte(fit$objective_value, fit$continuous$objective_value - 1e-12)
   }
 })
 
@@ -422,15 +462,15 @@ test_that("fixed-take multistage budget objectives keep the take identities", {
       budget = 400000
     )
     take <- if (stages == 2L) {
-      fit$detail$.take_2
+      fit$continuous$detail$.take_2
     } else {
-      fit$detail$.take_2 * fit$detail$.take_3
+      fit$continuous$detail$.take_2 * fit$continuous$detail$.take_3
     }
+    expect_equal(fit$continuous$detail$.n, fit$continuous$detail$.n_1 * take)
     expect_equal(fit$detail$.n, fit$detail$.n_1 * take)
-    expect_equal(fit$integer$detail$.n, fit$integer$detail$.n_1 * take)
-    expect_equal(fit$integer$detail$.n_1, floor(fit$integer$detail$.n_1))
-    expect_lte(fit$integer$cost, 400000)
-    expect_true(all(fit$integer$constraints$.pass))
+    expect_equal(fit$detail$.n_1, floor(fit$detail$.n_1))
+    expect_lte(fit$cost, 400000)
+    expect_true(all(fit$constraints$.pass))
   }
 })
 
@@ -444,16 +484,24 @@ test_that("budget-objective results round trip through prec_alloc", {
     budget = 6000
   )
   assessed <- prec_alloc_joint(fit, solution = "continuous")
-  expect_equal(assessed$objective_value, fit$objective_value)
-  expect_equal(assessed$objective, fit$objective)
+  expect_equal(assessed$objective_value, fit$continuous$objective_value)
+  expect_equal(assessed$objective, fit$continuous$objective)
   expect_equal(assessed$params$budget, 6000)
   assessed <- prec_alloc_joint(fit)
-  expect_equal(assessed$objective_value, fit$integer$objective_value)
-  expect_equal(assessed$objective, fit$integer$objective)
+  expect_equal(assessed$objective_value, fit$objective_value)
+  expect_equal(assessed$objective, fit$objective)
 
   again <- n_alloc_joint(assessed)
-  expect_equal(again$detail$.n, fit$detail$.n, tolerance = 1e-6)
-  expect_equal(again$objective_value, fit$objective_value, tolerance = 1e-9)
+  expect_equal(
+    again$continuous$detail$.n,
+    fit$continuous$detail$.n,
+    tolerance = 1e-6
+  )
+  expect_equal(
+    again$continuous$objective_value,
+    fit$continuous$objective_value,
+    tolerance = 1e-9
+  )
 
   bare <- n_alloc_joint(
     z$frame,
@@ -463,8 +511,8 @@ test_that("budget-objective results round trip through prec_alloc", {
     min_n_stratum = 5
   )
   expect_equal(
-    n_alloc_joint(prec_alloc_joint(bare))$detail$.n,
-    bare$detail$.n,
+    n_alloc_joint(prec_alloc_joint(bare))$continuous$detail$.n,
+    bare$continuous$detail$.n,
     tolerance = 1e-6
   )
 })
@@ -515,10 +563,10 @@ test_that("predict returns the budget frontier and flags infeasible points", {
   expect_true(all(frontier$.feasible))
   expect_true(all(diff(frontier$.objective_value) <= 1e-12))
   expect_equal(frontier$.cv, sqrt(frontier$.objective_value))
-  expect_equal(frontier$.objective_value[2L], fit$objective_value)
+  expect_equal(frontier$.objective_value[2L], fit$continuous$objective_value)
   whole <- predict(fit, data.frame(budget = c(4000, 5000, 6000)))
   expect_true(all(whole$.cost <= whole$budget))
-  expect_equal(whole$.objective_value[2L], fit$integer$objective_value)
+  expect_equal(whole$.objective_value[2L], fit$objective_value)
 
   expect_warning(
     partial <- predict(fit, data.frame(budget = c(100, 5000))),
@@ -595,7 +643,7 @@ test_that("an unaffordable budget names a budget that would work", {
     objective = "income",
     budget = suggested
   )
-  expect_lte(fit$integer$cost, suggested)
+  expect_lte(fit$cost, suggested)
 })
 
 ## A budget that buys the objective's floor is not spent on the upper bounds
@@ -612,9 +660,9 @@ test_that("a budget above the objective's floor returns an affordable design", {
     n_alloc_joint(fr, me, objective = ob, budget = budget, unit_cost = 1, ...)
   }
   z <- fit(1200)
-  expect_lte(sum(z$detail$.n), 1200)
-  expect_equal(z$detail$.n[1], 1000, tolerance = 1e-6)
-  expect_equal(z$integer$cost, 1001)
+  expect_lte(sum(z$continuous$detail$.n), 1200)
+  expect_equal(z$continuous$detail$.n[1], 1000, tolerance = 1e-6)
+  expect_equal(z$cost, 1001)
   expect_false(z$optimization$budget_binding)
   expect_gte(z$optimization$budget_residual, 0)
   expect_match(
@@ -630,12 +678,12 @@ test_that("a budget above the objective's floor returns an affordable design", {
       cv = 0.05
     )
   )
-  expect_lte(sum(south$detail$.n), 1200)
-  expect_lte(south$integer$cost, 1200)
-  expect_true(all(south$constraints$.pass))
-  expect_equal(sum(fit(500)$detail$.n), 500, tolerance = 1e-6)
+  expect_lte(sum(south$continuous$detail$.n), 1200)
+  expect_lte(south$cost, 1200)
+  expect_true(all(south$continuous$constraints$.pass))
+  expect_equal(sum(fit(500)$continuous$detail$.n), 500, tolerance = 1e-6)
   census <- fit(2500)
-  expect_equal(census$detail$.n, c(1000, 1000))
+  expect_equal(census$continuous$detail$.n, c(1000, 1000))
   expect_match(
     paste(capture.output(print(census)), collapse = "\n"),
     "sits at its upper bounds"
@@ -647,7 +695,7 @@ test_that("a budget above the objective's floor returns an affordable design", {
     budget = 1200,
     unit_cost = 1
   )
-  expect_equal(every$detail$.n, c(600, 600), tolerance = 1e-6)
+  expect_equal(every$continuous$detail$.n, c(600, 600), tolerance = 1e-6)
   expect_true(every$optimization$budget_binding)
 })
 
@@ -657,7 +705,13 @@ test_that("a tiny yield does not make the objective's total negligible", {
   fr <- data.frame(stratum = c("A", "B"), N = c(1e9, 1e9), region = c("a", "b"))
   me <- data.frame(stratum = c("A", "B"), name = "y", mean = c(50, 60), sd = 10)
   fit <- function(...) {
-    n_alloc_joint(fr, me, budget = 1000, unit_cost = 1, ...)$detail$.n
+    n_alloc_joint(
+      fr,
+      me,
+      budget = 1000,
+      unit_cost = 1,
+      ...
+    )$continuous$detail$.n
   }
   expect_equal(
     fit(objective = data.frame(name = "y"), eligibility_rate = 1e-8),
@@ -678,7 +732,7 @@ test_that("a tiny yield does not make the objective's total negligible", {
       objective = data.frame(name = "y"),
       budget = 1000,
       unit_cost = 1
-    )$detail$.n
+    )$continuous$detail$.n
   )))
   cancel <- transform(me, mean = c(50, -50))
   expect_error(

@@ -63,10 +63,11 @@
 #'
 #' @return A `svyplan_power` object with components:
 #' \describe{
-#'   \item{`n`}{Per-group sample size (scalar or length-2 for unequal groups).}
+#'   \item{`n`}{Per-group sample size (scalar or length-2 for unequal groups), in
+#'     whole units when solved for.}
 #'   \item{`power`}{Achieved power.}
-#'   \item{`integer`}{When solving for `n`, the integer solution, `n` in
-#'     whole units and `power` at those sizes.}
+#'   \item{`continuous`}{When solving for `n`, the continuous solution, `n`
+#'     before rounding and `power` at those sizes.}
 #'   \item{`effect`}{Difference in proportions (`abs(p2 - p1)`).}
 #'   \item{`type`}{`"proportion"`.}
 #'   \item{`solved`}{Which quantity was solved for
@@ -104,7 +105,7 @@
 #' by less than one percent.
 #'
 #' ```r
-#' power_prop(p1 = 0.3, p2 = 0.4, power = 0.8)$n   # 353.2
+#' power_prop(p1 = 0.3, p2 = 0.4, power = 0.8)$continuous$n   # 353.2
 #' power.prop.test(p1 = 0.3, p2 = 0.4, power = 0.8)$n   # 355.9
 #' ```
 #'
@@ -454,11 +455,13 @@ power_prop.default <- function(
       solved = "n",
       params = params
     )
-    out$integer <- list(
-      n = if (length(res) == 2L) whole else .whole_count(res),
-      power = power_at(rep_len(whole, length(res)) * rate)
+    .store_solutions(
+      out,
+      list(
+        n = if (length(res) == 2L) whole else .whole_count(res),
+        power = power_at(rep_len(whole, length(res)) * rate)
+      )
     )
-    out
   } else if (is.null(power)) {
     if (p1 == p2) {
       stop("'p1' and 'p2' must differ", call. = FALSE)

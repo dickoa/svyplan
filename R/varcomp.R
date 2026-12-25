@@ -2004,6 +2004,30 @@ varcomp.survey.design <- function(
   group_var
 }
 
+#' Element variance within each PSU of a three-stage sample
+#'
+#' The weighted squares about the estimated PSU mean lack the variance of that
+#' mean, which `mean_noise` restores. It is the sampling variance of the PSU
+#' total of the residuals about the mean, because the estimated PSU size varies
+#' between samples along with the total. The pooled sample variance would
+#' misweight the between-SSU part when few SSUs are drawn. A PSU of one element
+#' has no variance.
+#' @keywords internal
+#' @noRd
+.vc_psu_element_var <- function(z, w, psu, size, psu_mean, mean_noise) {
+  squares <- vapply(
+    split(w * (z - psu_mean[psu$index])^2, psu$index),
+    sum,
+    numeric(1L),
+    USE.NAMES = FALSE
+  )
+  out <- numeric(psu$count)
+  many <- size > 1
+  out[many] <- (squares[many] + mean_noise[many] / size[many]) /
+    (size[many] - 1)
+  out
+}
+
 #' Sampling variance of an estimated group total under SRSWOR in the group
 #'
 #' The usual N^2 (1 - f) S^2 / n, with the group's population size
@@ -2476,15 +2500,15 @@ varcomp.survey.design <- function(
   ## Weighted SSU totals spread as (M_i / m_i)^2, so a lone SSU's PSU takes
   ## the others' spread on the unit scale, rescaled by its own factor.
   ssu_scale <- if (is.null(ssu_count)) 1 else (ssu_count / ssu_per_psu)^2
-  ssu_raw <- vapply(
-    split(by_ssu$total, psu_of_ssu),
-    var,
-    numeric(1L),
-    USE.NAMES = FALSE
-  ) /
-    ssu_scale
-  ssu_total_var <- ssu_scale *
-    .vc_fill_singletons(ssu_raw, frame = is.null(w), size = ssu_count)
+  spread_raw <- function(total) {
+    vapply(split(total, psu_of_ssu), var, numeric(1L), USE.NAMES = FALSE) /
+      ssu_scale
+  }
+  spread_filled <- function(raw) {
+    ssu_scale * .vc_fill_singletons(raw, frame = is.null(w), size = ssu_count)
+  }
+  ssu_raw <- spread_raw(by_ssu$total)
+  ssu_total_var <- spread_filled(ssu_raw)
 
   psu_adjustment <- 0
   psu_noise <- 0
@@ -2510,25 +2534,27 @@ varcomp.survey.design <- function(
     }
     ssu_total_var <- pmax(ssu_total_var - ssu_noise_mean, 0)
     psu_noise <- vapply(grouped_noise, sum, numeric(1L), USE.NAMES = FALSE)
+    psu_mean <- by_psu$total / by_psu$size
+    mean_noise <- psu_noise
     # PSU totals carry SSU-stage noise, m_i (1 - m_i / M_i) times the spread of
     # the weighted SSU totals. M_i needs the stage-3 weight given apart.
     if (!is.null(w3)) {
-      psu_noise <- psu_noise +
-        ssu_per_psu *
-          pmax(1 - ssu_per_psu / ssu_count, 0) *
-          ssu_total_var
+      ssu_loss <- ssu_per_psu * pmax(1 - ssu_per_psu / ssu_count, 0)
+      psu_noise <- psu_noise + ssu_loss * ssu_total_var
+      if (!all(is.na(ssu_raw))) {
+        residual <- by_ssu$total - psu_mean[psu_of_ssu] * by_ssu$size
+        residual_var <- spread_filled(spread_raw(residual)) - ssu_noise_mean
+        mean_noise <- mean_noise + ssu_loss * pmax(residual_var, 0)
+      }
     }
     psu_adjustment <- sum(psu_noise * (1 - draw_prob) / draw_prob)
-    # From the totals, since the pooled sample variance misweights the
-    # between-SSU part when few SSUs are drawn.
-    sq <- vapply(split(w * z^2, psu$index), sum, numeric(1L), USE.NAMES = FALSE)
-    N_hat <- by_psu$size
-    many <- N_hat > 1
-    by_psu$var <- 0
-    by_psu$var[many] <- pmax(
-      (sq[many] - (by_psu$total[many]^2 - psu_noise[many]) / N_hat[many]) /
-        (N_hat[many] - 1),
-      0
+    by_psu$var <- .vc_psu_element_var(
+      z,
+      w,
+      psu,
+      by_psu$size,
+      psu_mean,
+      mean_noise
     )
   }
 

@@ -2,21 +2,21 @@ test_that("n_prop -> prec_prop -> n_prop round-trip", {
   s1 <- n_prop(p = 0.3, moe = 0.05)
   p1 <- prec_prop(s1, solution = "continuous")
   s2 <- n_prop(p1)
-  expect_equal(s2$n, s1$n, tolerance = 1e-6)
+  expect_equal(s2$continuous$n, s1$continuous$n, tolerance = 1e-6)
 })
 
 test_that("n_prop -> prec_prop -> n_prop round-trip with deff and resp_rate", {
   s1 <- n_prop(p = 0.3, moe = 0.05, deff = 1.5, resp_rate = 0.8)
   p1 <- prec_prop(s1, solution = "continuous")
   s2 <- n_prop(p1)
-  expect_equal(s2$n, s1$n, tolerance = 1e-6)
+  expect_equal(s2$continuous$n, s1$continuous$n, tolerance = 1e-6)
 })
 
 test_that("n_prop -> prec_prop -> n_prop with FPC", {
   s1 <- n_prop(p = 0.3, moe = 0.05, N = 5000)
   p1 <- prec_prop(s1)
   s2 <- n_prop(p1)
-  expect_equal(s2$n, s1$n, tolerance = 0.1)
+  expect_equal(s2$continuous$n, s1$continuous$n, tolerance = 0.1)
 })
 
 test_that("n_prop -> prec_prop -> n_prop with cv override", {
@@ -31,14 +31,14 @@ test_that("n_mean -> prec_mean -> n_mean round-trip", {
   s1 <- n_mean(var = 100, moe = 2, mu = 50)
   p1 <- prec_mean(s1, solution = "continuous")
   s2 <- n_mean(p1)
-  expect_equal(s2$n, s1$n, tolerance = 1e-6)
+  expect_equal(s2$continuous$n, s1$continuous$n, tolerance = 1e-6)
 })
 
 test_that("n_mean -> prec_mean -> n_mean with deff and FPC", {
   s1 <- n_mean(var = 100, moe = 2, N = 5000, deff = 1.5)
   p1 <- prec_mean(s1, solution = "continuous")
   s2 <- n_mean(p1)
-  expect_equal(s2$n, s1$n, tolerance = 1e-6)
+  expect_equal(s2$continuous$n, s1$continuous$n, tolerance = 1e-6)
 })
 
 test_that("n_cluster -> prec_cluster round-trip", {
@@ -49,7 +49,7 @@ test_that("n_cluster -> prec_cluster round-trip", {
     unit_relvar = 1
   )
   p1 <- prec_cluster(s1, solution = "continuous")
-  expect_equal(unname(p1$cv), unname(s1$cv), tolerance = 1e-6)
+  expect_equal(unname(p1$cv), unname(s1$continuous$cv), tolerance = 1e-6)
 })
 
 test_that("n_cluster -> prec_cluster -> n_cluster round-trip", {
@@ -61,7 +61,11 @@ test_that("n_cluster -> prec_cluster -> n_cluster round-trip", {
   )
   p1 <- prec_cluster(s1, solution = "continuous")
   s2 <- n_cluster(p1)
-  expect_equal(unname(s2$cv), unname(s1$cv), tolerance = 1e-4)
+  expect_equal(
+    unname(s2$continuous$cv),
+    unname(s1$continuous$cv),
+    tolerance = 1e-4
+  )
 })
 
 test_that("n_cluster 3-stage -> prec_cluster round-trip", {
@@ -72,7 +76,7 @@ test_that("n_cluster 3-stage -> prec_cluster round-trip", {
     unit_relvar = 1
   )
   p1 <- prec_cluster(s1, solution = "continuous")
-  expect_equal(unname(p1$cv), unname(s1$cv), tolerance = 1e-6)
+  expect_equal(unname(p1$cv), unname(s1$continuous$cv), tolerance = 1e-6)
 })
 
 test_that("prec_prop -> n_prop -> prec_prop round-trip", {
@@ -100,7 +104,7 @@ test_that("n_multi simple -> prec_multi -> n_multi round-trip", {
   s1 <- n_multi(tgt)
   p1 <- prec_multi(s1, solution = "continuous")
   s2 <- n_multi(p1)
-  expect_equal(s2$n, s1$n, tolerance = 1e-6)
+  expect_equal(s2$continuous$n, s1$continuous$n, tolerance = 1e-6)
 })
 
 test_that("n_multi.svyplan_prec forwards prop_method overrides", {
@@ -108,10 +112,10 @@ test_that("n_multi.svyplan_prec forwards prop_method overrides", {
   s_wilson <- n_multi(p1)
   s_wald <- n_multi(p1, prop_method = "wald")
 
-  expect_equal(s_wilson$n, 400, tolerance = 1e-6)
+  expect_equal(s_wilson$continuous$n, 400, tolerance = 1e-6)
   expect_equal(
-    s_wald$n,
-    n_prop(p = 0.05, moe = p1$detail$.moe[1], method = "wald")$n,
+    s_wald$continuous$n,
+    n_prop(p = 0.05, moe = p1$detail$.moe[1], method = "wald")$continuous$n,
     tolerance = 1e-6
   )
 })
@@ -137,7 +141,7 @@ test_that("prec_multi.svyplan_n forwards prop_method overrides", {
   expect_equal(p_wilson$detail$.moe[1], 0.02, tolerance = 1e-6)
   expect_equal(
     p_wald$detail$.moe[1],
-    prec_prop(p = 0.05, n = s1$n, method = "wald")$moe,
+    prec_prop(p = 0.05, n = s1$continuous$n, method = "wald")$moe,
     tolerance = 1e-6
   )
 })
@@ -229,13 +233,13 @@ test_that("n_prop.svyplan_prec respects explicit method override", {
   s_logodds <- n_prop(p_wilson, method = "logodds")
 
   expect_equal(s_same$method, "wilson")
-  expect_equal(s_same$n, 400, tolerance = 1e-6)
+  expect_equal(s_same$continuous$n, 400, tolerance = 1e-6)
 
   expect_equal(s_wald$method, "wald")
-  expect_true(s_wald$n != s_same$n)
+  expect_true(s_wald$continuous$n != s_same$continuous$n)
 
   expect_equal(s_logodds$method, "logodds")
-  expect_true(s_logodds$n != s_same$n)
+  expect_true(s_logodds$continuous$n != s_same$continuous$n)
 })
 
 test_that("prec_prop.svyplan_n respects explicit method override", {
@@ -248,11 +252,11 @@ test_that("prec_prop.svyplan_n respects explicit method override", {
   expect_equal(p_same$moe, 0.05, tolerance = 1e-6)
 
   expect_equal(p_wald$method, "wald")
-  expect_equal(p_wald$params$n, s_wilson$n)
+  expect_equal(p_wald$params$n, s_wilson$continuous$n)
   expect_true(abs(p_wald$moe - 0.05) > 1e-4)
 
   expect_equal(p_logodds$method, "logodds")
-  expect_equal(p_logodds$params$n, s_wilson$n)
+  expect_equal(p_logodds$params$n, s_wilson$continuous$n)
   expect_true(abs(p_logodds$moe - 0.05) > 1e-4)
 })
 
@@ -278,7 +282,7 @@ test_that("n_multi mode round-trip works for moe", {
   p1 <- prec_multi(s1, solution = "continuous")
   expect_equal(p1$params$mode, "moe")
   s2 <- n_multi(p1)
-  expect_equal(s2$n, s1$n, tolerance = 1e-6)
+  expect_equal(s2$continuous$n, s1$continuous$n, tolerance = 1e-6)
 })
 
 test_that("n_multi mode round-trip works for cv", {
@@ -287,7 +291,7 @@ test_that("n_multi mode round-trip works for cv", {
   expect_equal(s1$params$mode, "cv")
   p1 <- prec_multi(s1)
   s2 <- n_multi(p1)
-  expect_equal(s2$n, s1$n, tolerance = 1e-6)
+  expect_equal(s2$continuous$n, s1$continuous$n, tolerance = 1e-6)
 })
 
 test_that("n_alloc domain round-trip preserves domain_cols", {
@@ -307,17 +311,17 @@ test_that("n_alloc domain round-trip preserves domain_cols", {
 test_that("round-trip methods honor ... overrides", {
   x <- n_prop(p = 0.3, moe = 0.05, deff = 1.5)
   p1 <- prec_prop(x, deff = 3, solution = "continuous")
-  p2 <- prec_prop(p = 0.3, n = x$n, deff = 3)
+  p2 <- prec_prop(p = 0.3, n = x$continuous$n, deff = 3)
   expect_equal(p1$moe, p2$moe)
 
   pr <- prec_prop(p = 0.3, n = 400)
   n1 <- n_prop(pr, deff = 2)
   n2 <- n_prop(p = 0.3, moe = pr$moe, deff = 2)
-  expect_equal(n1$n, n2$n)
+  expect_equal(n1$continuous$n, n2$continuous$n)
 
   xm <- n_mean(var = 100, moe = 2)
   m1 <- prec_mean(xm, resp_rate = 0.8, solution = "continuous")
-  m2 <- prec_mean(var = 100, n = xm$n, resp_rate = 0.8)
+  m2 <- prec_mean(var = 100, n = xm$continuous$n, resp_rate = 0.8)
   expect_equal(m1$se, m2$se)
 
   cl <- n_cluster(
@@ -328,7 +332,7 @@ test_that("round-trip methods honor ... overrides", {
   )
   c1 <- prec_cluster(cl, resp_rate = c(0.9, 1), solution = "continuous")
   c2 <- prec_cluster(
-    n = cl$n,
+    n = cl$continuous$n,
     icc = 0.05,
     unit_relvar = 1,
     resp_rate = c(0.9, 1)

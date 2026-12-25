@@ -10,8 +10,8 @@ test_that("power_mean solve-n matches the closed-form starting value", {
 
   res <- power_mean(effect = icc, var = var)
   expect_s3_class(res, "svyplan_power")
-  expect_equal(res$n, expected, tolerance = 1e-4)
-  expect_equal(res$power, power, tolerance = 1e-8)
+  expect_equal(res$continuous$n, expected, tolerance = 1e-4)
+  expect_equal(res$continuous$power, power, tolerance = 1e-8)
   expect_equal(res$solved, "n")
   expect_equal(res$type, "mean")
   expect_equal(res$effect, 5)
@@ -55,42 +55,47 @@ test_that("power_mean solve-mde matches the closed-form starting value", {
 test_that("power_mean deff multiplier", {
   base <- power_mean(effect = 5, var = 100)
   deff2 <- power_mean(effect = 5, var = 100, deff = 2)
-  expect_equal(deff2$n, base$n * 2, tolerance = 1e-6)
+  expect_equal(deff2$continuous$n, base$continuous$n * 2, tolerance = 1e-6)
 })
 
 test_that("power_mean FPC reduces n", {
   base <- power_mean(effect = 5, var = 100)
   fpc <- power_mean(effect = 5, var = 100, N = 2000)
-  expect_true(fpc$n < base$n)
+  expect_true(fpc$continuous$n < base$continuous$n)
 })
 
 test_that("power_mean panel overlap reduces n", {
   base <- power_mean(effect = 5, var = 100)
   panel <- power_mean(effect = 5, var = 100, overlap = 0.5, overlap_cor = 0.6)
-  expect_true(panel$n < base$n)
+  expect_true(panel$continuous$n < base$continuous$n)
 })
 
 test_that("power_mean one-sided needs smaller n", {
   two <- power_mean(effect = 5, var = 100)
   one <- power_mean(effect = 5, var = 100, alternative = "one.sided")
-  expect_true(one$n < two$n)
+  expect_true(one$continuous$n < two$continuous$n)
 })
 
 test_that("power_mean round-trip n -> power", {
   res_n <- power_mean(effect = 5, var = 100, power = 0.80)
-  res_pw <- power_mean(effect = 5, var = 100, n = res_n$n, power = NULL)
+  res_pw <- power_mean(
+    effect = 5,
+    var = 100,
+    n = res_n$continuous$n,
+    power = NULL
+  )
   expect_equal(res_pw$power, 0.80, tolerance = 1e-4)
 })
 
 test_that("power_mean round-trip n -> mde", {
   res_n <- power_mean(effect = 5, var = 100, power = 0.80)
-  res_mde <- power_mean(var = 100, n = res_n$n, power = 0.80)
+  res_mde <- power_mean(var = 100, n = res_n$continuous$n, power = 0.80)
   expect_equal(res_mde$effect, 5, tolerance = 1e-3)
 })
 
 test_that("power_mean coercion methods", {
   res <- power_mean(effect = 5, var = 100)
-  expect_equal(as.integer(res), as.integer(ceiling(res$n)))
+  expect_equal(as.integer(res), as.integer(ceiling(res$continuous$n)))
   expect_equal(as.double(res), res$n)
 })
 
@@ -114,7 +119,7 @@ test_that("power_mean format and print", {
 test_that("unequal var scalar reduction", {
   res1 <- power_mean(effect = 5, var = c(100, 100))
   res2 <- power_mean(effect = 5, var = 100)
-  expect_equal(res1$n, res2$n, tolerance = 1e-8)
+  expect_equal(res1$continuous$n, res2$continuous$n, tolerance = 1e-8)
 })
 
 test_that("unequal var gives different power than equal var at same total", {
@@ -132,8 +137,8 @@ test_that("unequal n power computation", {
 
 test_that("ratio returns length-2 n with correct proportion", {
   res <- power_mean(effect = 5, var = 100, ratio = 2)
-  expect_equal(length(res$n), 2L)
-  expect_equal(res$n[1] / res$n[2], 2, tolerance = 1e-8)
+  expect_equal(length(res$continuous$n), 2L)
+  expect_equal(res$continuous$n[1] / res$continuous$n[2], 2, tolerance = 1e-8)
 })
 
 test_that("swap-group invariance for solve-power", {
@@ -144,7 +149,12 @@ test_that("swap-group invariance for solve-power", {
 
 test_that("round-trip with unequal var", {
   res_n <- power_mean(effect = 5, var = c(80, 120), power = 0.80)
-  res_pw <- power_mean(effect = 5, var = c(80, 120), n = res_n$n, power = NULL)
+  res_pw <- power_mean(
+    effect = 5,
+    var = c(80, 120),
+    n = res_n$continuous$n,
+    power = NULL
+  )
   expect_equal(res_pw$power, 0.80, tolerance = 1e-4)
 })
 
@@ -175,7 +185,7 @@ test_that("overlap + ratio reduces n", {
     overlap = 0.4,
     overlap_cor = 0.5
   )
-  expect_true(res_ov$n[2] < res0$n[2])
+  expect_true(res_ov$continuous$n[2] < res0$continuous$n[2])
 })
 
 test_that("overlap exceeds 1/ratio errors", {
@@ -212,7 +222,7 @@ test_that("Valliant Example 4.6", {
     power = 0.80,
     alternative = "one.sided"
   )
-  expect_equal(ceiling(res$n), 99L, tolerance = 1)
+  expect_equal(ceiling(res$continuous$n), 99L, tolerance = 1)
 
   res_deff <- power_mean(
     effect = 5,
@@ -221,7 +231,7 @@ test_that("Valliant Example 4.6", {
     alternative = "one.sided",
     deff = 1.6
   )
-  expect_equal(ceiling(res_deff$n), 159L, tolerance = 2)
+  expect_equal(ceiling(res_deff$continuous$n), 159L, tolerance = 2)
 })
 
 test_that("ratio errors when n provided", {
@@ -244,9 +254,9 @@ test_that("ratio validation is clean when n provided", {
 
 test_that("ratio solve-n respects finite scalar N bounds", {
   res <- power_mean(effect = 8, var = 100, power = 0.80, ratio = 2, N = 100)
-  expect_equal(length(res$n), 2L)
-  expect_lte(res$n[1], 100)
-  expect_lte(res$n[2], 100)
+  expect_equal(length(res$continuous$n), 2L)
+  expect_lte(res$continuous$n[1], 100)
+  expect_lte(res$continuous$n[2], 100)
 })
 
 test_that("ratio solve-n respects length-2 N bounds", {
@@ -257,9 +267,9 @@ test_that("ratio solve-n respects length-2 N bounds", {
     ratio = 2,
     N = c(80, 120)
   )
-  expect_equal(length(res$n), 2L)
-  expect_lte(res$n[1], 80)
-  expect_lte(res$n[2], 120)
+  expect_equal(length(res$continuous$n), 2L)
+  expect_lte(res$continuous$n[1], 80)
+  expect_lte(res$continuous$n[2], 120)
 })
 
 test_that("power_mean errors when target is unattainable under finite N", {
@@ -274,7 +284,7 @@ test_that("finite N ratio solve-n round-trips to target power", {
   res_pw <- power_mean(
     effect = 5,
     var = 100,
-    n = res_n$n,
+    n = res_n$continuous$n,
     power = NULL,
     N = 2000
   )
@@ -292,7 +302,7 @@ test_that("finite vector N solve-n round-trips to target power", {
   res_pw <- power_mean(
     effect = 3,
     var = c(120, 80),
-    n = res_n$n,
+    n = res_n$continuous$n,
     power = NULL,
     N = c(3000, 1500)
   )

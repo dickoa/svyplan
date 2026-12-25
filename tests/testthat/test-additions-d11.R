@@ -2,12 +2,16 @@
 
 test_that("prec_mean() solves the mean an rmoe target needs", {
   fit <- n_mean(var = 100, mu = 30, rmoe = 0.04)
-  x <- prec_mean(var = 100, n = fit$n, rmoe = 0.04)
+  x <- prec_mean(var = 100, n = fit$continuous$n, rmoe = 0.04)
   expect_identical(x$solved, "mu")
   expect_equal(x$params$mu, 30, tolerance = 1e-12)
   expect_equal(x$rmoe, 0.04, tolerance = 1e-12)
   expect_equal(x$params$mu, x$moe / 0.04, tolerance = 1e-12)
-  expect_equal(as.double(n_mean(x, rmoe = 0.04)), fit$n, tolerance = 1e-12)
+  expect_equal(
+    n_mean(x, rmoe = 0.04)$continuous$n,
+    fit$continuous$n,
+    tolerance = 1e-12
+  )
   g <- predict(x, data.frame(rmoe = c(0.04, 0.08)))
   expect_equal(g$.mu, c(30, 15), tolerance = 1e-12)
   for (a in list(
@@ -37,15 +41,15 @@ test_that("a two-phase fit coerces, reports its SE and takes overrides", {
   x <- n_twophase(fr, cv = 0.02, phase1_cost = 1)
   expect_identical(
     as.integer(x),
-    setNames(as.integer(x$integer$n), names(x$n))
+    setNames(as.integer(x$n), names(x$continuous$n))
   )
   expect_identical(as.double(x), x$n)
   p <- prec_twophase(x)
   expect_equal(survey::SE(x), p$se, tolerance = 1e-12)
-  expect_equal(survey::SE(x), x$integer$cv * x$params$mu, tolerance = 1e-12)
+  expect_equal(survey::SE(x), x$cv * x$params$mu, tolerance = 1e-12)
   whole <- as.integer(x)[["n_phase1"]]
   q <- prec_twophase(x, n_phase1 = whole, alpha = 0.1)
-  d <- x$detail
+  d <- x$continuous$detail
   d$nu <- d$.nu
   ref <- prec_twophase(
     d[c("stratum", "share", "sd", "unit_cost", "deff", "resp_rate", "nu")],
@@ -74,8 +78,8 @@ test_that("eligible_per_unit folds into eligibility_rate on the three pairs", {
   fold <- function(f) {
     a <- f(list(eligible_per_unit = e))
     b <- f(list(eligibility_rate = e))
-    expect_equal(a$n, b$n, tolerance = 1e-12)
-    expect_equal(a$se, b$se, tolerance = 1e-12)
+    expect_equal(a$continuous$n, b$continuous$n, tolerance = 1e-12)
+    expect_equal(a$continuous$se, b$continuous$se, tolerance = 1e-12)
     expect_identical(a$params$eligible_per_unit, e)
   }
   ratio <- list(r = 2, cv_num = 0.5, cv_den = 0.3, component_cor = 0.4)
@@ -160,7 +164,7 @@ test_that("eligible_per_unit folds into eligibility_rate on the three pairs", {
       component_cor = 0.4,
       cv = 0.05,
       eligible_per_unit = e
-    )$n,
+    )$continuous$n,
     n_ratio(
       r = 2,
       cv_num = 0.5,
@@ -168,7 +172,7 @@ test_that("eligible_per_unit folds into eligibility_rate on the three pairs", {
       component_cor = 0.4,
       cv = 0.05,
       resp_rate = e
-    )$n,
+    )$continuous$n,
     tolerance = 1e-12
   )
 })
@@ -223,14 +227,14 @@ test_that("above 1 the factor survives the integer round trip", {
   }
   pl <- svyplan(eligible_per_unit = 2, resp_rate = 0.9)
   expect_equal(
-    n_pooled(var = 100, moe = 2, occasions = 3, plan = pl)$n,
+    n_pooled(var = 100, moe = 2, occasions = 3, plan = pl)$continuous$n,
     n_pooled(
       var = 100,
       moe = 2,
       occasions = 3,
       eligible_per_unit = 2,
       resp_rate = 0.9
-    )$n
+    )$continuous$n
   )
   s <- summary(fits[[3]])
   expect_identical(s$assumptions$eligible_per_unit, 2.4)
@@ -239,7 +243,7 @@ test_that("above 1 the factor survives the integer round trip", {
     data.frame(eligible_per_unit = c(1, 2.4)),
     solution = "continuous"
   )
-  expect_equal(g$.n1[2], fits[[2]]$n, tolerance = 1e-12)
+  expect_equal(g$.n1[2], fits[[2]]$continuous$n, tolerance = 1e-12)
 })
 
 test_that("ratio rows take eligible_per_unit in every multi-indicator route", {
@@ -256,7 +260,11 @@ test_that("ratio rows take eligible_per_unit in every multi-indicator route", {
   )
   a <- n_multi(ind, eligible_per_unit = 0.8)
   b <- n_multi(ind, eligibility_rate = 0.8)
-  expect_equal(a$detail$.n, b$detail$.n, tolerance = 1e-12)
+  expect_equal(
+    a$continuous$detail$.n,
+    b$continuous$detail$.n,
+    tolerance = 1e-12
+  )
   ci <- data.frame(
     name = c("a", "r"),
     p = c(0.3, NA),
@@ -279,6 +287,6 @@ test_that("ratio rows take eligible_per_unit in every multi-indicator route", {
     budget = 1e5,
     eligibility_rate = 0.8
   )
-  expect_equal(x$n, y$n, tolerance = 1e-12)
-  expect_equal(x$cv, y$cv, tolerance = 1e-12)
+  expect_equal(x$continuous$n, y$continuous$n, tolerance = 1e-12)
+  expect_equal(x$continuous$cv, y$continuous$cv, tolerance = 1e-12)
 })

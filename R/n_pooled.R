@@ -95,12 +95,12 @@
 #'
 #' @return A `svyplan_n` object with `type = "pooled"`:
 #' \describe{
-#'   \item{`n`}{Required size per occasion, continuous and gross. It
+#'   \item{`n`}{Required size per occasion, whole and gross. It
 #'     includes `deff` and the division by
 #'     `resp_rate * eligibility_rate * eligible_per_unit`, so it counts the
-#'     units to issue on each occasion. `$n` and `as.double()` keep the
-#'     unrounded value, so [prec_pooled()] at that size reproduces the
-#'     target. `print()` rounds up. `n` is not a count of distinct frame
+#'     units to issue on each occasion. It is `$continuous$n` rounded
+#'     up, and [prec_pooled()] at the continuous size reproduces the
+#'     target. `n` is not a count of distinct frame
 #'     units. At full response with a positive overlap, the occasions use
 #'     fewer than `occasions * n` distinct units. Below full response, that
 #'     count depends on the overlap of the issued samples, which `overlap`
@@ -108,9 +108,8 @@
 #'   \item{`se`, `moe`, `cv`, `rmoe`}{Precision at that size, as
 #'     [prec_pooled()] reports it. `cv` and `rmoe` are `NA` unless the level
 #'     is known and non-zero.}
-#'   \item{`integer`}{The integer solution, `n` in whole units and its
-#'     `se`, `moe`, `cv` and `rmoe`. `as.integer()` returns its `n`, the
-#'     size that `print()` shows.}
+#'   \item{`continuous`}{The continuous solution, `n` before rounding and
+#'     its `se`, `moe`, `cv` and `rmoe`.}
 #'   \item{`params`}{The validated inputs, including the target among `moe`,
 #'     `cv` and `rmoe`. `overlap` and `overlap_cor` have one entry per lag,
 #'     with the `overlap_basis` they were resolved under. A

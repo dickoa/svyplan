@@ -111,7 +111,7 @@ given. \code{\link[=predict]{predict()}}, \code{\link[=confint]{confint()}} and 
 No value is rounded, so the continuous \code{n} of an \code{\link[=n_mean]{n_mean()}} result
 reproduces its \code{se}, \code{moe}, \code{cv} and \code{rmoe}. For a result \code{res} of
 \code{\link[=n_mean]{n_mean()}}, \code{prec_mean(res)} gives the precision of the whole sample to
-field, \code{res$integer$n}.
+field, \code{res$n}.
 }
 \description{
 Computes the standard error, margin of error and coefficient of

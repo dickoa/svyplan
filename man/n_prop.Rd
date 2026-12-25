@@ -114,14 +114,13 @@ none. See "A minimum expected number of cases".}
 \value{
 A \code{svyplan_n} object with \code{type = "proportion"}:
 \describe{
-\item{\code{n}}{Required sample size, continuous and gross. It includes
+\item{\code{n}}{Required sample size, whole and gross. It includes
 \code{deff} and the division by
 \code{resp_rate * eligibility_rate * eligible_per_unit}, so it counts the
-units to issue, not the completed interviews. \verb{$n} and \code{as.double()}
-return the unrounded value, and \code{\link[=prec_prop]{prec_prop()}} at that value reproduces
-\code{se}, \code{moe}, \code{cv} and \code{rmoe} exactly. \code{print()} and \code{as.integer()}
-round it up to the whole number of units to field. With a finite \code{N},
-the size rounded up must not exceed \code{N}.}
+units to issue, not the completed interviews. It is
+\verb{$continuous$n} rounded up to the whole number of units to field,
+and \code{\link[=prec_prop]{prec_prop()}} at that size reproduces \code{se}, \code{moe}, \code{cv} and
+\code{rmoe} exactly. With a finite \code{N}, it must not exceed \code{N}.}
 \item{\code{se}, \code{moe}, \code{cv}, \code{rmoe}}{Precision at that \code{n}, as \code{\link[=prec_prop]{prec_prop()}}
 reports it. \code{cv} is \code{se / p}. \code{moe} is half the length of the
 interval of the chosen method, and equals \code{q * se} under \code{"wald"}
@@ -129,9 +128,8 @@ only, with \code{q} defined in "Degrees of freedom". Where \code{\link[=confint]
 truncates a Wald interval at 0 or 1, \code{moe} exceeds half the reported
 width. The three other intervals can be asymmetric about \code{p}, and
 \code{\link[=confint]{confint()}} returns their limits. \code{rmoe} is \code{moe / p}.}
-\item{\code{integer}}{The integer solution, \code{n} in whole units and its
-\code{se}, \code{moe}, \code{cv} and \code{rmoe}. \code{as.integer()} returns its \code{n}, the
-size that \code{print()} shows.}
+\item{\code{continuous}}{The continuous solution, \code{n} before rounding and
+its \code{se}, \code{moe}, \code{cv} and \code{rmoe}.}
 \item{\code{method}}{The interval method used.}
 \item{\code{expected_cases}}{Expected number of positive respondents,
 \code{n * resp_rate * eligibility_rate * eligible_per_unit * p}.}

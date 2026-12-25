@@ -112,7 +112,7 @@
 #' No value is rounded, so the continuous `n` of an [n_pooled()] result
 #' reproduces its `se`, `moe`, `cv` and `rmoe`. For a result `res` of
 #' [n_pooled()], `prec_pooled(res)` gives the precision of the whole size to
-#' issue, `res$integer$n`.
+#' issue, `res$n`.
 #'
 #' @details
 #' The estimand is the equal-weight mean of the occasion estimates,

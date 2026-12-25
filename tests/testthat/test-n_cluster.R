@@ -11,10 +11,10 @@ test_that("n_cluster 2-stage budget mode", {
   n1_opt <- 100000 / (500 + 50 * n2_opt)
   cv_expected <- sqrt(1 / (n1_opt * n2_opt) * 1 * (1 + 0.05 * (n2_opt - 1)))
 
-  expect_equal(result$n[["stage_2"]], n2_opt, tolerance = 1e-6)
-  expect_equal(result$n[["stage_1"]], n1_opt, tolerance = 1e-6)
-  expect_equal(result$cv, cv_expected, tolerance = 1e-6)
-  expect_equal(result$cost, 100000)
+  expect_equal(result$continuous$n[["stage_2"]], n2_opt, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_1"]], n1_opt, tolerance = 1e-6)
+  expect_equal(result$continuous$cv, cv_expected, tolerance = 1e-6)
+  expect_equal(result$continuous$cost, 100000)
   expect_equal(result$stages, 2L)
 })
 
@@ -30,9 +30,9 @@ test_that("n_cluster 2-stage CV mode", {
   n1_opt <- 1 * 1 * (1 + 0.05 * (n2_opt - 1)) / (n2_opt * 0.05^2)
   cost_expected <- 500 * n1_opt + 50 * n1_opt * n2_opt
 
-  expect_equal(result$n[["stage_2"]], n2_opt, tolerance = 1e-6)
-  expect_equal(result$n[["stage_1"]], n1_opt, tolerance = 1e-6)
-  expect_equal(result$cost, cost_expected, tolerance = 1e-4)
+  expect_equal(result$continuous$n[["stage_2"]], n2_opt, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_1"]], n1_opt, tolerance = 1e-6)
+  expect_equal(result$continuous$cost, cost_expected, tolerance = 1e-4)
 })
 
 test_that("n_cluster 2-stage fixed m budget mode", {
@@ -49,9 +49,9 @@ test_that("n_cluster 2-stage fixed m budget mode", {
     1 * 1 / (40 * n2_expected) * (1 + 0.05 * (n2_expected - 1))
   )
 
-  expect_equal(result$n[["stage_1"]], 40, tolerance = 1e-6)
-  expect_equal(result$n[["stage_2"]], n2_expected, tolerance = 1e-6)
-  expect_equal(result$cv, cv_expected, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_1"]], 40, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_2"]], n2_expected, tolerance = 1e-6)
+  expect_equal(result$continuous$cv, cv_expected, tolerance = 1e-6)
 })
 
 test_that("n_cluster 2-stage fixed m CV mode", {
@@ -66,9 +66,9 @@ test_that("n_cluster 2-stage fixed m CV mode", {
   n2_expected <- (1 - 0.05) / (0.05^2 * 40 / (1 * 1) - 0.05)
   cost_expected <- 500 * 40 + 50 * 40 * n2_expected
 
-  expect_equal(result$n[["stage_1"]], 40, tolerance = 1e-6)
-  expect_equal(result$n[["stage_2"]], n2_expected, tolerance = 1e-6)
-  expect_equal(result$cost, cost_expected, tolerance = 1e-4)
+  expect_equal(result$continuous$n[["stage_1"]], 40, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_2"]], n2_expected, tolerance = 1e-6)
+  expect_equal(result$continuous$cost, cost_expected, tolerance = 1e-4)
 })
 
 test_that("n_cluster 3-stage budget mode", {
@@ -84,9 +84,9 @@ test_that("n_cluster 3-stage budget mode", {
   n2_opt <- 1 / n3_opt * sqrt((1 - 0.05) / 0.01 * 500 / 50 * k2 / 1)
   n1_opt <- 500000 / (500 + 100 * n2_opt + 50 * n2_opt * n3_opt)
 
-  expect_equal(result$n[["stage_3"]], n3_opt, tolerance = 1e-6)
-  expect_equal(result$n[["stage_2"]], n2_opt, tolerance = 1e-6)
-  expect_equal(result$n[["stage_1"]], n1_opt, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_3"]], n3_opt, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_2"]], n2_opt, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_1"]], n1_opt, tolerance = 1e-6)
   expect_equal(result$stages, 3L)
 })
 
@@ -105,9 +105,9 @@ test_that("n_cluster 3-stage CV mode", {
     (0.05^2 * n2_opt * n3_opt) *
     (1 * 0.01 * n2_opt * n3_opt + k2 * (1 + 0.05 * (n3_opt - 1)))
 
-  expect_equal(result$n[["stage_3"]], n3_opt, tolerance = 1e-6)
-  expect_equal(result$n[["stage_2"]], n2_opt, tolerance = 1e-6)
-  expect_equal(result$n[["stage_1"]], n1_opt, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_3"]], n3_opt, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_2"]], n2_opt, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_1"]], n1_opt, tolerance = 1e-6)
 })
 
 test_that("n_cluster accepts svyplan_varcomp", {
@@ -131,8 +131,12 @@ test_that("n_cluster round-trips with prec_cluster", {
     budget = 100000,
     unit_relvar = 1
   )
-  cv_check <- prec_cluster(n = unname(plan$n), icc = 0.05, unit_relvar = 1)$cv
-  expect_equal(cv_check, plan$cv, tolerance = 1e-6)
+  cv_check <- prec_cluster(
+    n = unname(plan$continuous$n),
+    icc = 0.05,
+    unit_relvar = 1
+  )$cv
+  expect_equal(cv_check, plan$continuous$cv, tolerance = 1e-6)
 })
 
 test_that("boundary icc values are an error in n_cluster", {
@@ -209,7 +213,7 @@ test_that("n_cluster validates inputs", {
   )
   expect_s3_class(res4, "svyplan_cluster")
   expect_equal(res4$stages, 4L)
-  expect_length(res4$n, 4L)
+  expect_length(res4$continuous$n, 4L)
 })
 
 test_that("n_cluster is an S3 generic", {
@@ -295,7 +299,7 @@ test_that("svyplan_cluster has se/moe/cv fields", {
   expect_true("cv" %in% names(res))
   expect_true(is.na(res$se))
   expect_true(is.na(res$moe))
-  expect_true(res$cv > 0)
+  expect_true(res$continuous$cv > 0)
 })
 
 test_that("an invalid unit_relvar is an error in n_cluster", {
@@ -408,8 +412,8 @@ test_that("fixed_cost = 0 is backward compatible", {
     fixed_cost = 0,
     unit_relvar = 1
   )
-  expect_equal(r1$n, r2$n)
-  expect_equal(r1$cost, r2$cost)
+  expect_equal(r1$continuous$n, r2$continuous$n)
+  expect_equal(r1$continuous$cost, r2$continuous$cost)
   expect_null(r2$params$fixed_cost)
 })
 
@@ -427,9 +431,13 @@ test_that("fixed_cost 2-stage budget mode reduces n1, n2 unchanged", {
     fixed_cost = 5000,
     unit_relvar = 1
   )
-  expect_equal(fc$n[["stage_2"]], base$n[["stage_2"]], tolerance = 1e-10)
-  expect_true(fc$n[["stage_1"]] < base$n[["stage_1"]])
-  expect_equal(fc$cost, 100000)
+  expect_equal(
+    fc$continuous$n[["stage_2"]],
+    base$continuous$n[["stage_2"]],
+    tolerance = 1e-10
+  )
+  expect_true(fc$continuous$n[["stage_1"]] < base$continuous$n[["stage_1"]])
+  expect_equal(fc$continuous$cost, 100000)
   expect_equal(fc$params$fixed_cost, 5000)
 })
 
@@ -447,8 +455,12 @@ test_that("fixed_cost in 2-stage CV mode does not change n and adds to cost", {
     fixed_cost = 5000,
     unit_relvar = 1
   )
-  expect_equal(fc$n, base$n, tolerance = 1e-10)
-  expect_equal(fc$cost, base$cost + 5000, tolerance = 1e-6)
+  expect_equal(fc$continuous$n, base$continuous$n, tolerance = 1e-10)
+  expect_equal(
+    fc$continuous$cost,
+    base$continuous$cost + 5000,
+    tolerance = 1e-6
+  )
 })
 
 test_that("fixed_cost 3-stage budget mode reduces n1", {
@@ -465,10 +477,18 @@ test_that("fixed_cost 3-stage budget mode reduces n1", {
     fixed_cost = 10000,
     unit_relvar = 1
   )
-  expect_equal(fc$n[["stage_2"]], base$n[["stage_2"]], tolerance = 1e-10)
-  expect_equal(fc$n[["stage_3"]], base$n[["stage_3"]], tolerance = 1e-10)
-  expect_true(fc$n[["stage_1"]] < base$n[["stage_1"]])
-  expect_equal(fc$cost, 500000)
+  expect_equal(
+    fc$continuous$n[["stage_2"]],
+    base$continuous$n[["stage_2"]],
+    tolerance = 1e-10
+  )
+  expect_equal(
+    fc$continuous$n[["stage_3"]],
+    base$continuous$n[["stage_3"]],
+    tolerance = 1e-10
+  )
+  expect_true(fc$continuous$n[["stage_1"]] < base$continuous$n[["stage_1"]])
+  expect_equal(fc$continuous$cost, 500000)
 })
 
 test_that("fixed_cost 3-stage CV mode adds to cost", {
@@ -485,8 +505,12 @@ test_that("fixed_cost 3-stage CV mode adds to cost", {
     fixed_cost = 10000,
     unit_relvar = 1
   )
-  expect_equal(fc$n, base$n, tolerance = 1e-10)
-  expect_equal(fc$cost, base$cost + 10000, tolerance = 1e-6)
+  expect_equal(fc$continuous$n, base$continuous$n, tolerance = 1e-10)
+  expect_equal(
+    fc$continuous$cost,
+    base$continuous$cost + 10000,
+    tolerance = 1e-6
+  )
 })
 
 test_that("invalid fixed_cost inputs are an error", {
@@ -551,9 +575,9 @@ test_that("as.integer returns the operational stage vector", {
   )
   expect_identical(
     as.integer(res),
-    setNames(as.integer(res$integer$n), names(res$integer$n))
+    setNames(as.integer(res$n), names(res$n))
   )
-  expect_named(res$integer$n, c("stage_1", "stage_2"))
+  expect_named(res$n, c("stage_1", "stage_2"))
 })
 
 test_that("fixed_cost round-trip n_cluster -> prec_cluster -> n_cluster", {
@@ -567,7 +591,11 @@ test_that("fixed_cost round-trip n_cluster -> prec_cluster -> n_cluster", {
   prec <- prec_cluster(orig, solution = "continuous")
   expect_equal(prec$params$fixed_cost, 5000)
   back <- n_cluster(prec)
-  expect_equal(unname(back$n), unname(orig$n), tolerance = 1e-4)
+  expect_equal(
+    unname(back$continuous$n),
+    unname(orig$continuous$n),
+    tolerance = 1e-4
+  )
   expect_equal(back$params$fixed_cost, 5000)
 })
 
@@ -578,7 +606,7 @@ test_that("cluster display totals come from the operational design", {
     budget = 100000,
     unit_relvar = 1
   )
-  op <- x$integer
+  op <- x
   expect_equal(op$total_n, prod(op$n))
   expect_match(format(x), as.character(op$total_n))
   out <- capture.output(print(x))
@@ -598,8 +626,8 @@ test_that("n_cluster accepts named icc vector in correct order", {
     cv = 0.05,
     unit_relvar = 1
   )
-  expect_equal(named$n, ref$n)
-  expect_equal(named$cv, ref$cv)
+  expect_equal(named$continuous$n, ref$continuous$n)
+  expect_equal(named$continuous$cv, ref$continuous$cv)
 })
 
 test_that("n_cluster reorders named icc vector", {
@@ -615,8 +643,8 @@ test_that("n_cluster reorders named icc vector", {
     cv = 0.05,
     unit_relvar = 1
   )
-  expect_equal(swapped$n, ref$n)
-  expect_equal(swapped$cv, ref$cv)
+  expect_equal(swapped$continuous$n, ref$continuous$n)
+  expect_equal(swapped$continuous$cv, ref$continuous$cv)
 })
 
 test_that("invalid names in icc are an error in n_cluster", {
@@ -646,7 +674,7 @@ test_that("n_cluster accepts named var_ratio vector", {
     cv = 0.05,
     unit_relvar = 1
   )
-  expect_equal(swapped$n, ref$n)
+  expect_equal(swapped$continuous$n, ref$continuous$n)
 })
 
 test_that("n_cluster accepts named cost vectors and reorders", {
@@ -668,9 +696,9 @@ test_that("n_cluster accepts named cost vectors and reorders", {
     cv = 0.05,
     unit_relvar = 1
   )
-  expect_equal(named2$n, ref2$n)
-  expect_equal(unname(custom2$n), unname(ref2$n))
-  expect_named(custom2$n, c("ea", "hh"))
+  expect_equal(named2$continuous$n, ref2$continuous$n)
+  expect_equal(unname(custom2$continuous$n), unname(ref2$continuous$n))
+  expect_named(custom2$continuous$n, c("ea", "hh"))
 
   ref3 <- n_cluster(
     stage_cost = c(500, 100, 50),
@@ -684,7 +712,7 @@ test_that("n_cluster accepts named cost vectors and reorders", {
     cv = 0.05,
     unit_relvar = 1
   )
-  expect_equal(named3$n, ref3$n)
+  expect_equal(named3$continuous$n, ref3$continuous$n)
 })
 
 test_that("invalid names in cost are an error in n_cluster", {
@@ -742,7 +770,7 @@ test_that("cost names survive prec_cluster round-trip", {
   pr <- prec_cluster(x)
   x2 <- n_cluster(pr, budget = 1e5)
   expect_equal(names(x2$params$stage_cost), c("stage_1", "stage_2"))
-  expect_equal(x2$n, x$n, tolerance = 1e-6)
+  expect_equal(x2$continuous$n, x$continuous$n, tolerance = 1e-6)
 })
 
 test_that("n_cluster 2-stage fixed stage_2 budget mode", {
@@ -758,10 +786,10 @@ test_that("n_cluster 2-stage fixed stage_2 budget mode", {
   n1_eff <- n1_expected * 1
   cv_expected <- sqrt(1 * 1 / (n1_eff * 20) * (1 + 0.05 * (20 - 1)))
 
-  expect_equal(result$n[["stage_2"]], 20, tolerance = 1e-6)
-  expect_equal(result$n[["stage_1"]], n1_expected, tolerance = 1e-6)
-  expect_equal(result$cv, cv_expected, tolerance = 1e-6)
-  expect_equal(result$cost, 100000)
+  expect_equal(result$continuous$n[["stage_2"]], 20, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_1"]], n1_expected, tolerance = 1e-6)
+  expect_equal(result$continuous$cv, cv_expected, tolerance = 1e-6)
+  expect_equal(result$continuous$cost, 100000)
 })
 
 test_that("n_cluster 2-stage fixed stage_2 CV mode", {
@@ -776,10 +804,10 @@ test_that("n_cluster 2-stage fixed stage_2 CV mode", {
   n1_expected <- 1 * 1 * (1 + 0.05 * (20 - 1)) / (20 * 0.05^2)
   cost_expected <- 500 * n1_expected + 50 * n1_expected * 20
 
-  expect_equal(result$n[["stage_2"]], 20, tolerance = 1e-6)
-  expect_equal(result$n[["stage_1"]], n1_expected, tolerance = 1e-6)
-  expect_equal(result$cv, 0.05, tolerance = 1e-6)
-  expect_equal(result$cost, cost_expected, tolerance = 1e-4)
+  expect_equal(result$continuous$n[["stage_2"]], 20, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_1"]], n1_expected, tolerance = 1e-6)
+  expect_equal(result$continuous$cv, 0.05, tolerance = 1e-6)
+  expect_equal(result$continuous$cost, cost_expected, tolerance = 1e-4)
 })
 
 # Given a fixed stage_2, the final-stage optimum is not the unrestricted
@@ -803,10 +831,10 @@ test_that("n_cluster 3-stage fixed stage_2 budget mode", {
   n3_opt <- n3_conditional(10, 0.01, 0.05, c(500, 100, 50))
   n1_expected <- 500000 / (500 + 100 * 10 + 50 * 10 * n3_opt)
 
-  expect_equal(result$n[["stage_2"]], 10, tolerance = 1e-6)
-  expect_equal(result$n[["stage_3"]], n3_opt, tolerance = 1e-6)
-  expect_equal(result$n[["stage_1"]], n1_expected, tolerance = 1e-6)
-  expect_equal(result$cost, 500000)
+  expect_equal(result$continuous$n[["stage_2"]], 10, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_3"]], n3_opt, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_1"]], n1_expected, tolerance = 1e-6)
+  expect_equal(result$continuous$cost, 500000)
 
   # The property the formula exists for: no other final take buys more
   # precision from the same budget.
@@ -815,7 +843,7 @@ test_that("n_cluster 3-stage fixed stage_2 budget mode", {
     prec_cluster(n = c(n1, 10, q), icc = c(0.01, 0.05), unit_relvar = 1)$cv
   }
   expect_equal(
-    result$n[["stage_3"]],
+    result$continuous$n[["stage_3"]],
     stats::optimize(cv_at, c(1.0001, 200), tol = 1e-10)$minimum,
     tolerance = 1e-5
   )
@@ -836,10 +864,10 @@ test_that("n_cluster 3-stage fixed stage_2 CV mode", {
     (0.05^2 * 10 * n3_opt) *
     (1 * 0.01 * 10 * n3_opt + k2 * (1 + 0.05 * (n3_opt - 1)))
 
-  expect_equal(result$n[["stage_2"]], 10, tolerance = 1e-6)
-  expect_equal(result$n[["stage_3"]], n3_opt, tolerance = 1e-6)
-  expect_equal(result$n[["stage_1"]], n1_expected, tolerance = 1e-6)
-  expect_equal(result$cv, 0.05, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_2"]], 10, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_3"]], n3_opt, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_1"]], n1_expected, tolerance = 1e-6)
+  expect_equal(result$continuous$cv, 0.05, tolerance = 1e-6)
 
   # And no other final take reaches that CV more cheaply.
   cost_at <- function(q) {
@@ -851,12 +879,12 @@ test_that("n_cluster 3-stage fixed stage_2 CV mode", {
     (p$cv / 0.05)^2 * (500 + 100 * 10 + 50 * 10 * q)
   }
   expect_equal(
-    result$n[["stage_3"]],
+    result$continuous$n[["stage_3"]],
     stats::optimize(cost_at, c(1.0001, 200), tol = 1e-10)$minimum,
     tolerance = 1e-5
   )
   expect_lt(
-    result$cost,
+    result$continuous$cost,
     local({
       q <- sqrt((1 - 0.05) / 0.05 * 100 / 50)
       cost_at(q)
@@ -925,7 +953,11 @@ test_that("stage_n round-trip n_cluster -> prec_cluster -> n_cluster", {
   prec <- prec_cluster(orig)
   expect_equal(unname(prec$params$stage_n), c(NA, 20))
   back <- n_cluster(prec)
-  expect_equal(unname(back$n), unname(orig$n), tolerance = 1e-4)
+  expect_equal(
+    unname(back$continuous$n),
+    unname(orig$continuous$n),
+    tolerance = 1e-4
+  )
   expect_equal(unname(back$params$stage_n), c(NA, 20))
 })
 
@@ -945,9 +977,9 @@ test_that("fixed_cost with stage_n 2-stage budget mode reduces n1", {
     fixed_cost = 5000,
     unit_relvar = 1
   )
-  expect_equal(fc$n[["stage_2"]], 20, tolerance = 1e-10)
-  expect_true(fc$n[["stage_1"]] < base$n[["stage_1"]])
-  expect_equal(fc$cost, 100000)
+  expect_equal(fc$continuous$n[["stage_2"]], 20, tolerance = 1e-10)
+  expect_true(fc$continuous$n[["stage_1"]] < base$continuous$n[["stage_1"]])
+  expect_equal(fc$continuous$cost, 100000)
 })
 
 test_that("n_cluster 3-stage stage_3 only budget mode", {
@@ -965,10 +997,10 @@ test_that("n_cluster 3-stage stage_3 only budget mode", {
   )
   n1_expected <- 500000 / (500 + 100 * n2_expected + 50 * n2_expected * n3)
 
-  expect_equal(result$n[["stage_3"]], 8, tolerance = 1e-6)
-  expect_equal(result$n[["stage_2"]], n2_expected, tolerance = 1e-6)
-  expect_equal(result$n[["stage_1"]], n1_expected, tolerance = 1e-6)
-  expect_equal(result$cost, 500000)
+  expect_equal(result$continuous$n[["stage_3"]], 8, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_2"]], n2_expected, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_1"]], n1_expected, tolerance = 1e-6)
+  expect_equal(result$continuous$cost, 500000)
 })
 
 test_that("n_cluster 3-stage stage_3 only CV mode", {
@@ -988,10 +1020,10 @@ test_that("n_cluster 3-stage stage_3 only CV mode", {
     (0.05^2 * n2 * n3) *
     (1 * 0.01 * n2 * n3 + k2 * (1 + 0.05 * (n3 - 1)))
 
-  expect_equal(result$n[["stage_3"]], 8, tolerance = 1e-6)
-  expect_equal(result$n[["stage_2"]], n2, tolerance = 1e-6)
-  expect_equal(result$n[["stage_1"]], n1_expected, tolerance = 1e-6)
-  expect_equal(result$cv, 0.05, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_3"]], 8, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_2"]], n2, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_1"]], n1_expected, tolerance = 1e-6)
+  expect_equal(result$continuous$cv, 0.05, tolerance = 1e-6)
 })
 
 test_that("n_cluster 3-stage stage_1 + stage_3 budget mode", {
@@ -1005,10 +1037,10 @@ test_that("n_cluster 3-stage stage_1 + stage_3 budget mode", {
   n3 <- 8
   n2_expected <- (500000 / 50 - 500) / (100 + 50 * n3)
 
-  expect_equal(result$n[["stage_1"]], 50, tolerance = 1e-6)
-  expect_equal(result$n[["stage_3"]], 8, tolerance = 1e-6)
-  expect_equal(result$n[["stage_2"]], n2_expected, tolerance = 1e-6)
-  expect_equal(result$cost, 500000)
+  expect_equal(result$continuous$n[["stage_1"]], 50, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_3"]], 8, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_2"]], n2_expected, tolerance = 1e-6)
+  expect_equal(result$continuous$cost, 500000)
 })
 
 test_that("n_cluster 3-stage stage_1 + stage_3 CV mode", {
@@ -1026,10 +1058,10 @@ test_that("n_cluster 3-stage stage_1 + stage_3 CV mode", {
     (1 + 0.05 * (n3 - 1)) /
     (n3 * (0.05^2 * n1_eff / 1 - 1 * 0.01))
 
-  expect_equal(result$n[["stage_1"]], 50, tolerance = 1e-6)
-  expect_equal(result$n[["stage_3"]], 8, tolerance = 1e-6)
-  expect_equal(result$n[["stage_2"]], n2_expected, tolerance = 1e-6)
-  expect_equal(result$cv, 0.05, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_1"]], 50, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_3"]], 8, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_2"]], n2_expected, tolerance = 1e-6)
+  expect_equal(result$continuous$cv, 0.05, tolerance = 1e-6)
 })
 
 test_that("n_cluster 3-stage stage_2 + stage_3 budget mode", {
@@ -1042,10 +1074,10 @@ test_that("n_cluster 3-stage stage_2 + stage_3 budget mode", {
   )
   n1_expected <- 500000 / (500 + 100 * 10 + 50 * 10 * 8)
 
-  expect_equal(result$n[["stage_2"]], 10, tolerance = 1e-6)
-  expect_equal(result$n[["stage_3"]], 8, tolerance = 1e-6)
-  expect_equal(result$n[["stage_1"]], n1_expected, tolerance = 1e-6)
-  expect_equal(result$cost, 500000)
+  expect_equal(result$continuous$n[["stage_2"]], 10, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_3"]], 8, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_1"]], n1_expected, tolerance = 1e-6)
+  expect_equal(result$continuous$cost, 500000)
 })
 
 test_that("n_cluster 3-stage stage_2 + stage_3 CV mode", {
@@ -1061,10 +1093,14 @@ test_that("n_cluster 3-stage stage_2 + stage_3 CV mode", {
     (0.05^2 * 10 * 8) *
     (1 * 0.01 * 10 * 8 + k2 * (1 + 0.05 * (8 - 1)))
 
-  expect_equal(result$n[["stage_2"]], 10, tolerance = 1e-6)
-  expect_equal(result$n[["stage_3"]], 8, tolerance = 1e-6)
-  expect_equal(result$n[["stage_1"]], n1_eff_expected, tolerance = 1e-6)
-  expect_equal(result$cv, 0.05, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_2"]], 10, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_3"]], 8, tolerance = 1e-6)
+  expect_equal(
+    result$continuous$n[["stage_1"]],
+    n1_eff_expected,
+    tolerance = 1e-6
+  )
+  expect_equal(result$continuous$cv, 0.05, tolerance = 1e-6)
 })
 
 test_that("n_cluster 3-stage stage_1 + stage_2 budget mode", {
@@ -1077,10 +1113,10 @@ test_that("n_cluster 3-stage stage_1 + stage_2 budget mode", {
   )
   n3_expected <- (500000 - 500 * 50 - 100 * 50 * 10) / (50 * 50 * 10)
 
-  expect_equal(result$n[["stage_1"]], 50, tolerance = 1e-6)
-  expect_equal(result$n[["stage_2"]], 10, tolerance = 1e-6)
-  expect_equal(result$n[["stage_3"]], n3_expected, tolerance = 1e-6)
-  expect_equal(result$cost, 500000)
+  expect_equal(result$continuous$n[["stage_1"]], 50, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_2"]], 10, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_3"]], n3_expected, tolerance = 1e-6)
+  expect_equal(result$continuous$cost, 500000)
 })
 
 test_that("n_cluster 3-stage stage_1 + stage_2 CV mode", {
@@ -1096,11 +1132,11 @@ test_that("n_cluster 3-stage stage_1 + stage_2 CV mode", {
   denom <- 10 * (0.0465^2 * n1_eff / 1 - 1 * 0.01) - k2 * 0.05
   n3_expected <- k2 * (1 - 0.05) / denom
 
-  expect_equal(result$n[["stage_1"]], 50, tolerance = 1e-6)
-  expect_equal(result$n[["stage_2"]], 10, tolerance = 1e-6)
-  expect_equal(result$n[["stage_3"]], n3_expected, tolerance = 1e-6)
-  expect_gte(result$n[["stage_3"]], 1)
-  expect_equal(result$cv, 0.0465, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_1"]], 50, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_2"]], 10, tolerance = 1e-6)
+  expect_equal(result$continuous$n[["stage_3"]], n3_expected, tolerance = 1e-6)
+  expect_gte(result$continuous$n[["stage_3"]], 1)
+  expect_equal(result$continuous$cv, 0.0465, tolerance = 1e-6)
 })
 
 test_that("n_cluster clamps sub-unit stage sizes to 1 and reports achieved cv", {
@@ -1111,10 +1147,10 @@ test_that("n_cluster clamps sub-unit stage sizes to 1 and reports achieved cv", 
     stage_n = c(50, 10, NA),
     unit_relvar = 1
   )
-  expect_equal(result$n[["stage_3"]], 1)
+  expect_equal(result$continuous$n[["stage_3"]], 1)
   cv_expected <- sqrt(1 / (50 * 10) * (0.01 * 10 + (1 - 0.01)))
-  expect_equal(result$cv, cv_expected, tolerance = 1e-8)
-  expect_lt(result$cv, 0.05)
+  expect_equal(result$continuous$cv, cv_expected, tolerance = 1e-8)
+  expect_lt(result$continuous$cv, 0.05)
 })
 
 test_that("n_cluster params store stage_n (3-stage)", {
@@ -1139,18 +1175,22 @@ test_that("stage_n 3-stage round-trip n_cluster -> prec_cluster -> n_cluster", {
   prec <- prec_cluster(orig, solution = "continuous")
   expect_equal(unname(prec$params$stage_n), c(50, NA, 8))
   back <- n_cluster(prec)
-  expect_equal(unname(back$n), unname(orig$n), tolerance = 1e-4)
+  expect_equal(
+    unname(back$continuous$n),
+    unname(orig$continuous$n),
+    tolerance = 1e-4
+  )
 })
 
 test_that("n_cluster 3-stage all combos verify against prec_cluster", {
   verify <- function(...) {
     res <- n_cluster(..., unit_relvar = 1)
     cv_check <- prec_cluster(
-      n = unname(res$n),
+      n = unname(res$continuous$n),
       icc = c(0.01, 0.05),
       unit_relvar = 1
     )$cv
-    expect_equal(cv_check, res$cv, tolerance = 1e-6)
+    expect_equal(cv_check, res$continuous$cv, tolerance = 1e-6)
   }
   verify(
     stage_cost = c(500, 100, 50),
@@ -1229,7 +1269,7 @@ test_that("the cheapest budget design takes enough units for one respondent", {
       unit_relvar = 1
     )
   )
-  expect_equal(unname(fit$n), c(1, 2.4))
+  expect_equal(unname(fit$continuous$n), c(1, 2.4))
   expect_error(
     n_cluster(
       stage_cost = c(500, 100, 50),
@@ -1252,8 +1292,8 @@ test_that("cost-optimal stage_2 below 1 is clamped with a warning", {
     ),
     "clamped to 1"
   )
-  expect_equal(res$n[["stage_2"]], 1)
-  expect_gte(res$n[["stage_1"]], 1)
+  expect_equal(res$continuous$n[["stage_2"]], 1)
+  expect_gte(res$continuous$n[["stage_1"]], 1)
 })
 
 test_that("fixed stage sizes below 1 are an error", {
@@ -1290,7 +1330,7 @@ test_that("operational budget designs never exceed the budget", {
     if (inherits(x, "try-error")) {
       next
     }
-    op <- x$integer
+    op <- x
     expect_lte(op$cost, g$budget + 1e-8)
     expect_true(all(op$n >= 1))
     expect_equal(
@@ -1309,7 +1349,7 @@ test_that("operational cv designs meet the target at whole units", {
       cv = target,
       unit_relvar = 1
     )
-    op <- x$integer
+    op <- x
     expect_lte(op$cv, target + 1e-10)
     expect_true(all(op$n == round(op$n)))
     x3 <- n_cluster(
@@ -1318,9 +1358,9 @@ test_that("operational cv designs meet the target at whole units", {
       cv = target,
       unit_relvar = 1
     )
-    op3 <- x3$integer
+    op3 <- x3
     expect_lte(op3$cv, target + 1e-10)
-    expect_gte(x3$cost, 0.99 * op3$cost - 2 * (500 + 100 + 50))
+    expect_gte(x3$continuous$cost, 0.99 * op3$cost - 2 * (500 + 100 + 50))
   }
 })
 
@@ -1331,10 +1371,10 @@ test_that("3-stage operational budget design fits and is more precise than the n
     budget = 20000,
     unit_relvar = 1
   )
-  op <- x$integer
+  op <- x
   expect_lte(op$cost, 20000)
   expect_equal(op$total_n, prod(op$n))
-  naive <- ceiling(x$n)
+  naive <- ceiling(x$continuous$n)
   naive_cost <- naive[[1]] *
     (500 + 100 * naive[[2]] + 50 * naive[[2]] * naive[[3]])
   expect_true(naive_cost > 20000 || op$cv <= x$cv * 1.5)
@@ -1408,7 +1448,7 @@ test_that("the three-stage search finds the whole-unit optimum a q window misses
     icc = c(0.02, 0.0005),
     unit_relvar = 1.5
   ))
-  op <- x$integer
+  op <- x
   expect_identical(as.integer(op$n), c(13L, 1L, 833L))
   expect_equal(op$cost, 15816.58, tolerance = 1e-6)
   expect_lte(op$cv, 0.05)
@@ -1417,7 +1457,7 @@ test_that("the three-stage search finds the whole-unit optimum a q window misses
   # a tight ceiling, about half that take.
   k <- unname(x$params$var_ratio)
   expect_equal(
-    x$n[["stage_3"]],
+    x$continuous$n[["stage_3"]],
     sqrt(k[2] * (1 - 0.0005) * 1200 / ((k[1] * 0.02 + k[2] * 0.0005) * 0.02))
   )
   expect_gt(op$n[["stage_3"]], 400)
@@ -1441,8 +1481,8 @@ test_that("three-stage cv designs match an exhaustive whole-unit search", {
       unit_relvar = g$V
     ))
     ref <- op3_reference(c(1000, 200, g$C3), icc, vr, g$V, cv = g$cv)
-    expect_lte(x$integer$cv, g$cv + 1e-12)
-    expect_equal(x$integer$cost, ref$cost, tolerance = 1e-9)
+    expect_lte(x$cv, g$cv + 1e-12)
+    expect_equal(x$cost, ref$cost, tolerance = 1e-9)
   }
 })
 
@@ -1463,8 +1503,8 @@ test_that("three-stage budget designs match an exhaustive whole-unit search", {
       unit_relvar = 1
     ))
     ref <- op3_reference(c(500, 100, g$C3), icc, vr, budget = g$budget)
-    expect_lte(x$integer$cost, g$budget + 1e-8)
-    expect_lte(x$integer$cv, ref$cv * (1 + 1e-9))
+    expect_lte(x$cost, g$budget + 1e-8)
+    expect_lte(x$cv, ref$cv * (1 + 1e-9))
   }
 })
 
@@ -1478,7 +1518,7 @@ test_that("a cheap final stage buys a take past any window on the continuous one
     icc = c(0.02, 0.0005),
     unit_relvar = 1
   ))
-  op <- x$integer
+  op <- x
   expect_gt(op$n[["stage_3"]], 400)
   expect_lte(op$cost, 5e4 + 1e-8)
   ref <- op3_reference(
@@ -1525,11 +1565,11 @@ test_that("the three-stage search is exact with stages fixed", {
         )
       )
       if (is.null(mode$budget)) {
-        expect_lte(x$integer$cv, 0.05 + 1e-12)
-        expect_equal(x$integer$cost, ref$cost, tolerance = 1e-9)
+        expect_lte(x$cv, 0.05 + 1e-12)
+        expect_equal(x$cost, ref$cost, tolerance = 1e-9)
       } else {
-        expect_lte(x$integer$cost, 3e5 + 1e-8)
-        expect_lte(x$integer$cv, ref$cv * (1 + 1e-9))
+        expect_lte(x$cost, 3e5 + 1e-8)
+        expect_lte(x$cv, ref$cv * (1 + 1e-9))
       }
     }
   }
@@ -1555,8 +1595,8 @@ test_that("stage response rates keep the three-stage search exact", {
     resp_rate_ssu = 0.85,
     resp_rate = 0.8
   )
-  expect_lte(x$integer$cv, 0.06 + 1e-12)
-  expect_equal(x$integer$cost, ref$cost, tolerance = 1e-9)
+  expect_lte(x$cv, 0.06 + 1e-12)
+  expect_equal(x$cost, ref$cost, tolerance = 1e-9)
 })
 
 test_that("a loose target settles on a single PSU rather than below one", {
@@ -1566,7 +1606,7 @@ test_that("a loose target settles on a single PSU rather than below one", {
     icc = c(0.005, 0.02),
     unit_relvar = 1
   ))
-  op <- x$integer
+  op <- x
   expect_identical(op$n[["stage_1"]], 1L)
   expect_lte(op$cv, 0.4 + 1e-12)
   ref <- op3_reference(
@@ -1594,8 +1634,8 @@ test_that("one indicator row reaches the same three-stage design", {
     stage_cost = c(1000, 200, 0.02)
   ))
   nm <- suppressWarnings(n_cluster(ind, stage_cost = c(1000, 200, 0.02)))
-  expect_identical(as.integer(nm$integer$n), as.integer(nc$integer$n))
-  expect_equal(nm$integer$cost, nc$integer$cost)
+  expect_identical(as.integer(nm$n), as.integer(nc$n))
+  expect_equal(nm$cost, nc$cost)
 
   ncb <- suppressWarnings(n_cluster(
     budget = 2e5,
@@ -1615,7 +1655,7 @@ test_that("one indicator row reaches the same three-stage design", {
     stage_cost = c(500, 100, 20),
     budget = 2e5
   ))
-  expect_identical(as.integer(nmb$integer$n), as.integer(ncb$integer$n))
+  expect_identical(as.integer(nmb$n), as.integer(ncb$n))
 })
 
 test_that("the binding indicator drives the multi-indicator three-stage search", {
@@ -1633,10 +1673,10 @@ test_that("the binding indicator drives the multi-indicator three-stage search",
     stage_cost = c(1000, 200, 0.02)
   ))
   expect_identical(
-    as.integer(nm$integer$n),
-    as.integer(tight$integer$n)
+    as.integer(nm$n),
+    as.integer(tight$n)
   )
-  expect_true(all(nm$integer$detail$.cv <= ind$cv + 1e-12))
+  expect_true(all(nm$detail$.cv <= ind$cv + 1e-12))
 })
 
 ## The two entry modes refuse each other's arguments
@@ -1702,7 +1742,7 @@ test_that("a profile supplies only the defaults the entry mode accepts", {
   ind <- data.frame(name = "y", p = 0.3, cv = 0.05, icc_1 = 0.05)
   from_plan <- n_cluster(ind, plan = plan)
   direct <- n_cluster(ind, stage_cost = c(500, 50))
-  expect_equal(from_plan$n, direct$n)
+  expect_equal(from_plan$continuous$n, direct$continuous$n)
 
   scalar_plan <- svyplan(stage_cost = c(500, 50), min_n_domain = 100)
   expect_s3_class(
@@ -1737,8 +1777,8 @@ test_that("a budget below one PSU at the optimal take gets a one-PSU design", {
     ),
     "single PSU"
   )
-  expect_identical(two$integer$n[[1]], 1L)
-  expect_lte(two$integer$cost, 2500)
+  expect_identical(two$n[[1]], 1L)
+  expect_lte(two$cost, 2500)
 
   expect_warning(
     three <- n_cluster(
@@ -1749,8 +1789,8 @@ test_that("a budget below one PSU at the optimal take gets a one-PSU design", {
     ),
     "single PSU"
   )
-  expect_identical(three$integer$n[[1]], 1L)
-  expect_lte(three$integer$cost, 2493)
+  expect_identical(three$n[[1]], 1L)
+  expect_lte(three$cost, 2493)
 })
 
 test_that("a budget below the cheapest PSU is an error that gives that cost", {
@@ -1803,9 +1843,9 @@ test_that("a fixed PSU count finds the cheapest take, however large", {
     fit$params$var_ratio,
     args$stage_cost
   )
-  expect_equal(fit$integer$cost, min(all$cost))
-  expect_lte(fit$integer$cv, 0.05 + 1e-12)
-  expect_gt(fit$integer$n[["stage_2"]], 500)
+  expect_equal(fit$cost, min(all$cost))
+  expect_lte(fit$cv, 0.05 + 1e-12)
+  expect_gt(fit$n[["stage_2"]], 500)
   multi <- n_cluster(
     data.frame(
       name = "y",
@@ -1819,8 +1859,8 @@ test_that("a fixed PSU count finds the cheapest take, however large", {
     stage_n = c(2, NA, NA)
   )
   expect_identical(
-    as.integer(multi$integer$n),
-    as.integer(fit$integer$n)
+    as.integer(multi$n),
+    as.integer(fit$n)
   )
   expect_error(
     n_cluster(
@@ -1848,8 +1888,8 @@ test_that("a fixed PSU count under a budget searches every affordable take", {
   cv <- sqrt(
     1 / (2 * m * q) * (k[1] * 0.0049 * m * q + k[2] * (1 + 0.05 * (q - 1)))
   )
-  expect_equal(fit$integer$cv, min(cv[q >= 1]), tolerance = 1e-12)
-  expect_gt(fit$integer$n[["stage_2"]], 400)
+  expect_equal(fit$cv, min(cv[q >= 1]), tolerance = 1e-12)
+  expect_gt(fit$n[["stage_2"]], 400)
 })
 
 test_that("a fixed PSU count and ultimate take leave the SSU take free", {
@@ -1867,7 +1907,7 @@ test_that("a fixed PSU count and ultimate take leave the SSU take free", {
     1 / (2 * m * 19) * (k[1] * icc[1] * m * 19 + k[2] * (1 + icc[2] * 18))
   )
   expect_identical(
-    fit$integer$n[["stage_2"]],
+    fit$n[["stage_2"]],
     as.integer(min(m[cv <= 0.05 + 1e-12]))
   )
   bud <- n_cluster(
@@ -1877,8 +1917,8 @@ test_that("a fixed PSU count and ultimate take leave the SSU take free", {
     stage_n = c(2, NA, 19),
     unit_relvar = 1
   )
-  expect_identical(bud$integer$n[["stage_2"]], 1000L)
-  expect_equal(bud$integer$cost, 41000)
+  expect_identical(bud$n[["stage_2"]], 1000L)
+  expect_equal(bud$cost, 41000)
   for (args in list(list(cv = 0.05), list(budget = 41000))) {
     multi <- do.call(
       n_cluster,
@@ -1900,8 +1940,8 @@ test_that("a fixed PSU count and ultimate take leave the SSU take free", {
     )
     scalar <- if (is.null(args$budget)) fit else bud
     expect_identical(
-      as.integer(multi$integer$n),
-      as.integer(scalar$integer$n)
+      as.integer(multi$n),
+      as.integer(scalar$n)
     )
   }
 })
@@ -1921,8 +1961,8 @@ test_that("with one three-stage take clamped, the other is at its restricted opt
     unit_relvar = 7 / 3,
     stage_n = c(NA, 1, NA)
   )
-  expect_equal(free_psu$n, fixed_psu$n)
-  expect_equal(free_psu$cost, fixed_psu$cost)
+  expect_equal(free_psu$continuous$n, fixed_psu$continuous$n)
+  expect_equal(free_psu$continuous$cost, fixed_psu$continuous$cost)
 
   free_ssu <- suppressWarnings(n_cluster(
     stage_cost = c(500, 50, 500),
@@ -1937,15 +1977,19 @@ test_that("with one three-stage take clamped, the other is at its restricted opt
     stage_n = c(NA, NA, 1),
     unit_relvar = 1
   )
-  expect_equal(free_ssu$n, fixed_ssu$n)
-  expect_equal(free_ssu$cost, fixed_ssu$cost)
-  expect_lt(free_ssu$cost, 337910)
+  expect_equal(free_ssu$continuous$n, fixed_ssu$continuous$n)
+  expect_equal(free_ssu$continuous$cost, fixed_ssu$continuous$cost)
+  expect_lt(free_ssu$continuous$cost, 337910)
 
   table <- n_cluster(
     data.frame(var = 1, mean = 1, cv = 0.05, icc_1 = 0.05, icc_2 = 0.8),
     stage_cost = c(500, 50, 500)
   )
-  expect_equal(unname(table$n), unname(free_ssu$n), tolerance = 1e-6)
+  expect_equal(
+    unname(table$continuous$n),
+    unname(free_ssu$continuous$n),
+    tolerance = 1e-6
+  )
 })
 
 ## A name on a scalar argument stays out of the stage names
@@ -2018,8 +2062,8 @@ test_that("named scalar arguments give the unnamed design", {
           expect_identical(named, bare, info = info)
           next
         }
+        expect_identical(named$continuous$n, bare$continuous$n, info = info)
         expect_identical(named$n, bare$n, info = info)
-        expect_identical(named$integer$n, bare$integer$n, info = info)
       }
     }
   }
@@ -2032,7 +2076,7 @@ test_that("a named target or budget keeps the stage names", {
     cv = c(target = 0.05),
     unit_relvar = 1
   )
-  expect_named(x$n, c("stage_1", "stage_2"))
+  expect_named(x$continuous$n, c("stage_1", "stage_2"))
   expect_no_error(prec_cluster(x))
   y <- n_cluster(
     stage_cost = c(50, 5),
@@ -2041,7 +2085,7 @@ test_that("a named target or budget keeps the stage names", {
     stage_n = c(stage_1 = 90, stage_2 = NA),
     unit_relvar = 1
   )
-  expect_named(y$n, c("stage_1", "stage_2"))
+  expect_named(y$continuous$n, c("stage_1", "stage_2"))
   expect_no_error(prec_cluster(y))
 })
 
@@ -2057,7 +2101,7 @@ test_that("an exact integer take comes back as the least feasible take", {
       cv = p$cv,
       stage_n = c(10, NA),
       unit_relvar = 1
-    )$integer$n[2])
+    )$n[2])
     meets <- function(k) {
       prec_cluster(c(10, k), icc = 0.5, unit_relvar = 1)$cv^2 <=
         p$cv^2 * (1 + 1e-9)
@@ -2075,7 +2119,7 @@ test_that("an exact integer take comes back as the least feasible take", {
         cv = p$cv,
         stage_n = c(10, NA),
         unit_relvar = 1
-      )$integer$n[2]),
+      )$n[2]),
       501
     )
   }
@@ -2141,8 +2185,8 @@ test_that("a Korn-Graubard cycle under a budget returns the design nearest its t
       if (max(moe / 0.05) < best[1]) best <- c(max(moe / 0.05), n1, take)
     }
   }
-  expect_equal(unname(fit$integer$n), best[2:3])
-  expect_lte(fit$integer$cost, 15500)
+  expect_equal(unname(fit$n), best[2:3])
+  expect_lte(fit$cost, 15500)
 
   by_dom <- n_cluster(
     rbind(cbind(dom = "D1", ind), cbind(dom = "D2", ind)),
@@ -2150,7 +2194,7 @@ test_that("a Korn-Graubard cycle under a budget returns the design nearest its t
     budget = 15500,
     domains = "dom"
   )
-  op <- by_dom$integer$domains
+  op <- by_dom$domains
   expect_equal(op$stage_1, rep(best[2], 2))
   expect_equal(op$stage_2, rep(best[3], 2))
   expect_true(all(op$.cost <= 15500))
@@ -2192,12 +2236,12 @@ test_that("each domain settles its own Korn-Graubard cycle", {
         }
       }
     }
-    op <- fit$integer$domains[fit$integer$domains$dom == d, ]
+    op <- fit$domains[fit$domains$dom == d, ]
     expect_equal(c(op$stage_1, op$stage_2), best[2:3], info = d)
     alone <- n_cluster(rows, stage_cost = c(500, 20), budget = 15500)
     expect_equal(
-      fit$detail$.cv_target[fit$detail$dom == d],
-      alone$detail$.cv_target,
+      fit$continuous$detail$.cv_target[fit$detail$dom == d],
+      alone$continuous$detail$.cv_target,
       info = d
     )
   }
@@ -2221,7 +2265,7 @@ test_that("a domain column named like a stage is an error", {
     stage_cost = c(ea = 500, hh = 50),
     domains = "stage_1"
   )
-  expect_identical(named$integer$domains$stage_1, c("N", "S"))
+  expect_identical(named$domains$stage_1, c("N", "S"))
   names(tab)[1] <- "ea"
   expect_error(
     n_cluster(tab, stage_cost = c(ea = 500, hh = 50), domains = "ea"),

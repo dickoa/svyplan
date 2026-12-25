@@ -29,10 +29,10 @@ test_that("a budget for one PSU at the smallest take returns one PSU", {
         args <- c(args, pops[[i]])
       }
       fit <- suppressWarnings(do.call(n_cluster, args))
-      expect_gte(fit$n[["stage_1"]], 1 - 1e-9)
+      expect_gte(fit$continuous$n[["stage_1"]], 1 - 1e-9)
+      expect_lte(fit$continuous$cost, cheapest + 1e-8)
       expect_lte(fit$cost, cheapest + 1e-8)
-      expect_lte(fit$integer$cost, cheapest + 1e-8)
-      expect_equal(fit$integer$n[["stage_1"]], 1)
+      expect_equal(fit$n[["stage_1"]], 1)
     }
   }
 })
@@ -46,8 +46,8 @@ test_that("the review's one-PSU designs under the stage correction", {
     N = c(100, 10000),
     unit_relvar = 1
   ))
-  expect_equal(unname(fit$n), c(1, 2))
-  expect_equal(fit$cv, 0.717635, tolerance = 1e-6)
+  expect_equal(unname(fit$continuous$n), c(1, 2))
+  expect_equal(fit$continuous$cv, 0.717635, tolerance = 1e-6)
   low <- suppressWarnings(n_cluster(
     stage_cost = c(20, 2),
     icc = 0.3,
@@ -57,8 +57,8 @@ test_that("the review's one-PSU designs under the stage correction", {
     fpc = "stage",
     N = c(5, 40)
   ))
-  expect_equal(unname(low$integer$n), c(1, 5))
-  expect_equal(low$cv, 1.315295, tolerance = 1e-6)
+  expect_equal(unname(low$n), c(1, 5))
+  expect_equal(low$continuous$cv, 1.315295, tolerance = 1e-6)
   expect_error(
     n_cluster(
       stage_cost = c(20, 2),
@@ -105,8 +105,8 @@ test_that("every census survives the round trip through precision", {
     N = c(100, 10000)
   )
   for (fit in list(two, three, rows)) {
-    expect_equal(fit$cv, 0)
-    expect_equal(n_cluster(prec_cluster(fit))$n, fit$n)
+    expect_equal(fit$continuous$cv, 0)
+    expect_equal(n_cluster(prec_cluster(fit))$continuous$n, fit$continuous$n)
   }
   census <- prec_cluster(
     n = c(100, 100),
@@ -117,7 +117,7 @@ test_that("every census survives the round trip through precision", {
     unit_relvar = 1
   )
   expect_error(n_cluster(census), "cv is 0 and states no target")
-  expect_equal(n_cluster(census, budget = 1e6)$n, two$n)
+  expect_equal(n_cluster(census, budget = 1e6)$continuous$n, two$continuous$n)
 })
 
 ## B3. A feasible joint budget split is found however narrow
@@ -144,8 +144,12 @@ test_that("a joint split inside a narrow feasible interval is found", {
       args$fpc <- "stage"
     }
     fit <- do.call(n_cluster, args)
-    expect_equal(fit$domains$.cost, c(225, 225), tolerance = 1e-6)
-    expect_equal(fit$domains$stage_2, c(1.25, 1.25), tolerance = 1e-6)
+    expect_equal(fit$continuous$domains$.cost, c(225, 225), tolerance = 1e-6)
+    expect_equal(
+      fit$continuous$domains$stage_2,
+      c(1.25, 1.25),
+      tolerance = 1e-6
+    )
     args$budget <- 430
     expect_error(do.call(n_cluster, args), "every domain together costs 440")
   }
@@ -173,11 +177,11 @@ test_that("the classic whole-cluster repair meets the stage-corrected target", {
     cost_2 = 10
   )
   fit <- n_alloc(frame, cv = target, fpc = "stage", alloc = "proportional")
-  expect_equal(fit$integer$detail$.n_1, 7L)
-  expect_equal(fit$integer$detail$.take_2, 2)
-  expect_lte(fit$integer$cv, target)
+  expect_equal(fit$detail$.n_1, 7L)
+  expect_equal(fit$detail$.take_2, 2)
+  expect_lte(fit$cv, target)
   expect_equal(
-    fit$integer$cv,
+    fit$cv,
     prec_cluster(
       n = c(7, 2),
       icc = 0.1,

@@ -11,7 +11,10 @@ test_that("cluster stage columns are an error in single-stage indicator tables",
     prec_multi(transform(ind, cv = NULL, n = 400, icc_1 = 0.05)),
     "describe cluster stages.*prec_multi\\(\\)"
   )
-  expect_equal(n_multi(ind)$n, n_prop(p = 0.3, cv = 0.1)$n)
+  expect_equal(
+    n_multi(ind)$continuous$n,
+    n_prop(p = 0.3, cv = 0.1)$continuous$n
+  )
 })
 
 test_that("columns past the last stage, and deff with icc, are an error in cluster tables", {
@@ -38,7 +41,7 @@ test_that("columns past the last stage, and deff with icc, are an error in clust
     "'icc_2'.*past the last stage"
   )
   ok <- n_cluster(transform(ind, icc_2 = 0.1), stage_cost = c(500, 100, 20))
-  expect_length(ok$n, 3L)
+  expect_length(ok$continuous$n, 3L)
   expect_s3_class(
     prec_cluster(transform(ind, cv = NULL, n_1 = 20, take_2 = 10)),
     "svyplan_prec"
@@ -90,26 +93,29 @@ test_that("an argument with a frame column of the same name is an error", {
   expect_error(n_alloc(fc, n = 400, deff = 3), "column 'deff' has a value")
   ## A profile default yields to the column instead.
   expect_equal(
-    n_alloc(fc, n = 400, plan = svyplan(resp_rate = 0.8))$detail$.n,
-    n_alloc(fc, n = 400)$detail$.n
+    n_alloc(fc, n = 400, plan = svyplan(resp_rate = 0.8))$continuous$detail$.n,
+    n_alloc(fc, n = 400)$continuous$detail$.n
   )
   expect_equal(
-    (svyplan(deff = 3) |> n_alloc(fc, n = 400))$detail$.n,
-    n_alloc(fc, n = 400)$detail$.n
+    (svyplan(deff = 3) |> n_alloc(fc, n = 400))$continuous$detail$.n,
+    n_alloc(fc, n = 400)$continuous$detail$.n
   )
   expect_error(
     prec_alloc(fc, n = c(150, 250), resp_rate = 0.8),
     "column 'resp_rate' has a value"
   )
-  expect_equal(n_alloc(fc, n = 400, resp_rate = 1)$n, n_alloc(fc, n = 400)$n)
+  expect_equal(
+    n_alloc(fc, n = 400, resp_rate = 1)$continuous$n,
+    n_alloc(fc, n = 400)$continuous$n
+  )
   part <- transform(fc, resp_rate = c(0.5, NA))
   expect_equal(
-    n_alloc(part, n = 400, resp_rate = 0.8)$n,
-    n_alloc(fc[, -4], n = 400, resp_rate = c(0.5, 0.8))$n
+    n_alloc(part, n = 400, resp_rate = 0.8)$continuous$n,
+    n_alloc(fc[, -4], n = 400, resp_rate = c(0.5, 0.8))$continuous$n
   )
   expect_equal(
-    n_alloc(fc, n = 400, resp_rate = c(0.7, 0.8))$n,
-    n_alloc(fc[, -4], n = 400, resp_rate = c(0.7, 0.8))$n
+    n_alloc(fc, n = 400, resp_rate = c(0.7, 0.8))$continuous$n,
+    n_alloc(fc[, -4], n = 400, resp_rate = c(0.7, 0.8))$continuous$n
   )
   f0 <- fc
   f0$resp_rate <- NULL
@@ -134,7 +140,7 @@ test_that("predict() varies resp_rate and deff over a frame column", {
   f0 <- fc[, c("stratum", "N", "sd", "mean")]
   expect_equal(
     g$.n,
-    n_alloc(f0, cv = 0.02, resp_rate = 0.7, deff = 1.2)$n,
+    n_alloc(f0, cv = 0.02, resp_rate = 0.7, deff = 1.2)$continuous$n,
     tolerance = 1e-10
   )
   pr <- prec_alloc(fit)

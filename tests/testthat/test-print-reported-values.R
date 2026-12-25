@@ -273,7 +273,7 @@ test_that("an allocation cv keeps three significant digits", {
   x <- n_alloc(frame, cv = 0.00004)
   shown <- printed_after(print_lines(x), "^  cv +")
   # Rung 5: the field cv the object stores.
-  expect_lte(abs(shown - x$integer$cv), 5e-3 * x$integer$cv)
+  expect_lte(abs(shown - x$cv), 5e-3 * x$cv)
 })
 
 test_that("a target prints as the user gave it, with its level", {
@@ -324,7 +324,7 @@ test_that("n_alloc() print shows no continuous design", {
   x <- n_alloc(frame, budget = 50000, alloc = "optimal", min_n_stratum = 30)
   out <- print_lines(x)
   expect_false(any(grepl("continuous", out, fixed = TRUE)))
-  expect_identical(printed_after(out, "^  n +"), as.numeric(x$integer$n))
+  expect_identical(printed_after(out, "^  n +"), as.numeric(x$n))
 })
 
 test_that("n_alloc_joint() print gives the field value of the binding target", {
@@ -346,14 +346,14 @@ test_that("n_alloc_joint() print gives the field value of the binding target", {
   )
   out <- print_lines(x)
   expect_false(any(grepl("continuous solution", out, fixed = TRUE)))
-  bind <- x$constraints$constraint[x$constraints$.binding]
-  field <- x$integer$constraints
+  bind <- x$continuous$constraints$constraint[x$continuous$constraints$.binding]
+  field <- x$constraints
   want <- field$.achieved[field$constraint == bind]
   # Rung 5: the field value the object stores, which differs from the
   # continuous one on this fixture.
   expect_false(isTRUE(all.equal(
     want,
-    x$constraints$.achieved[x$constraints$.binding]
+    x$continuous$constraints$.achieved[x$continuous$constraints$.binding]
   )))
   row <- out[grep("^Binding in the continuous solve$", out) + 2L]
   expect_identical(printed_after(row, "cv [0-9.]+ +"), signif(want, 4))

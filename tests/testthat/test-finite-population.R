@@ -119,9 +119,12 @@ test_that("the cost-optimal take keeps the within-PSU correction", {
     fpc = "stage",
     N = c(100, 4900)
   )
-  expect_equal(fit$n[["stage_2"]], sqrt(12 * 49 / (3 * (5 - 49 / 49))))
-  expect_equal(fit$n[["stage_2"]], 7)
-  expect_equal(fit$n[["stage_1"]], 1000 / 33)
+  expect_equal(
+    fit$continuous$n[["stage_2"]],
+    sqrt(12 * 49 / (3 * (5 - 49 / 49)))
+  )
+  expect_equal(fit$continuous$n[["stage_2"]], 7)
+  expect_equal(fit$continuous$n[["stage_1"]], 1000 / 33)
 })
 
 ## A single-stage cluster population of four clusters of three units
@@ -143,7 +146,7 @@ test_that("whole clusters are more precise than SRS exactly below icc = 1 / (M +
     fpc = "stage",
     N = c(4, 12)
   )
-  expect_equal(fit$n[["stage_2"]], 3)
+  expect_equal(fit$continuous$n[["stage_2"]], 3)
 })
 
 test_that("a fixed whole-cluster take sizes the PSU count exactly", {
@@ -160,7 +163,7 @@ test_that("a fixed whole-cluster take sizes the PSU count exactly", {
     N = c(4, 12)
   )
   expect_equal(
-    fit$n[["stage_1"]],
+    fit$continuous$n[["stage_1"]],
     S_B2 / (target^2 + S_B2 / 4),
     tolerance = 1e-10
   )

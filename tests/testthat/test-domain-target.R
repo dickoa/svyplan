@@ -39,7 +39,7 @@ test_that("the worst domain of a domain target has its own columns", {
     n_alloc(fr, domains = "province", rmoe = 0.1)
   )
   for (i in 1:3) {
-    dom <- domain_precision(fr, refits[[i]]$detail$.n)
+    dom <- domain_precision(fr, refits[[i]]$continuous$detail$.n)
     expect_equal(res$.max_domain_cv[i], max(dom[, "cv"]), tolerance = 1e-10)
     expect_equal(res$.max_domain_moe[i], max(dom[, "moe"]), tolerance = 1e-10)
     expect_equal(
@@ -47,10 +47,10 @@ test_that("the worst domain of a domain target has its own columns", {
       max(dom[, "rmoe"]),
       tolerance = 1e-10
     )
-    expect_equal(res$.se[i], refits[[i]]$se, tolerance = 1e-12)
-    expect_equal(res$.cv[i], refits[[i]]$cv, tolerance = 1e-12)
-    expect_equal(res$.moe[i], refits[[i]]$moe, tolerance = 1e-12)
-    dom <- domain_precision(fr, refits[[i]]$integer$detail$.n)
+    expect_equal(res$.se[i], refits[[i]]$continuous$se, tolerance = 1e-12)
+    expect_equal(res$.cv[i], refits[[i]]$continuous$cv, tolerance = 1e-12)
+    expect_equal(res$.moe[i], refits[[i]]$continuous$moe, tolerance = 1e-12)
+    dom <- domain_precision(fr, refits[[i]]$detail$.n)
     expect_equal(whole$.max_domain_cv[i], max(dom[, "cv"]), tolerance = 1e-10)
     expect_equal(
       whole$.max_domain_moe[i],
@@ -62,17 +62,17 @@ test_that("the worst domain of a domain target has its own columns", {
       max(dom[, "rmoe"]),
       tolerance = 1e-10
     )
-    expect_equal(whole$.cv[i], refits[[i]]$integer$cv, tolerance = 1e-12)
+    expect_equal(whole$.cv[i], refits[[i]]$cv, tolerance = 1e-12)
   }
   expect_equal(
     c(res$.max_domain_cv[1], res$.max_domain_moe[2], res$.max_domain_rmoe[3]),
     c(0.05, 2, 0.1),
     tolerance = 1e-8
   )
-  expect_lt(fit$cv, 0.05 * 0.8)
+  expect_lt(fit$continuous$cv, 0.05 * 0.8)
 
   kept <- predict(fit, data.frame(deff = 1), solution = "continuous")
-  expect_equal(kept$.cv, fit$cv, tolerance = 1e-12)
+  expect_equal(kept$.cv, fit$continuous$cv, tolerance = 1e-12)
 })
 
 test_that("a domain floor gives an achieved value better than the target", {
@@ -80,7 +80,7 @@ test_that("a domain floor gives an achieved value better than the target", {
   fr <- province_frame()
   fit <- n_alloc(fr, domains = "province", cv = 0.05, min_n_domain = 200)
   res <- predict(fit, data.frame(cv = 0.05), solution = "continuous")
-  dom <- domain_precision(fr, fit$detail$.n)
+  dom <- domain_precision(fr, fit$continuous$detail$.n)
   expect_equal(res$.max_domain_cv, max(dom[, "cv"]), tolerance = 1e-10)
   expect_lt(res$.max_domain_cv, 0.05)
 })

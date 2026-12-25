@@ -1,6 +1,6 @@
 ## Results, displays and messages
 
-test_that("a cluster domain design reports its national cv in $integer", {
+test_that("a cluster domain design reports the national cv of its integer solution", {
   frame <- data.frame(
     region = c("N", "N", "S", "S"),
     stratum = c("a", "b", "c", "d"),
@@ -17,7 +17,7 @@ test_that("a cluster domain design reports its national cv in $integer", {
     alloc = "optimal",
     domains = "region"
   ))
-  op <- two$integer
+  op <- two
   expect_equal(op$cv, op$rmoe / qnorm(0.975), tolerance = 1e-12)
   expect_equal(
     op$cv,
@@ -31,7 +31,7 @@ test_that("a cluster domain design reports its national cv in $integer", {
     alloc = "optimal",
     domains = "region"
   ))
-  op3 <- three$integer
+  op3 <- three
   expect_equal(op3$cv, op3$rmoe / qnorm(0.975), tolerance = 1e-12)
 })
 
@@ -49,14 +49,14 @@ test_that("$detail flags the continuous binding row, as $domains names it", {
     domains = "region"
   ))
   expect_false(identical(
-    fit$domains$.binding,
-    fit$integer$domains$.binding
+    fit$continuous$domains$.binding,
+    fit$domains$.binding
   ))
   for (lev in c("N", "S")) {
-    det <- fit$detail[fit$detail$region == lev, ]
+    det <- fit$continuous$detail[fit$detail$region == lev, ]
     expect_identical(
       det$name[det$.binding],
-      fit$domains$.binding[fit$domains$region == lev]
+      fit$continuous$domains$.binding[fit$continuous$domains$region == lev]
     )
   }
 })
@@ -75,9 +75,9 @@ test_that("the binding domain is the one furthest from its target", {
     domains = "region",
     budget = 40000
   ))
-  expect_equal(fit$domains$.cv[1], fit$domains$.cv[2])
+  expect_equal(fit$continuous$domains$.cv[1], fit$continuous$domains$.cv[2])
+  expect_identical(fit$continuous$binding, "b")
   expect_identical(fit$binding, "b")
-  expect_identical(fit$integer$binding, "b")
 })
 
 test_that("the two-phase print counts phase-1 respondents among eligible units", {
@@ -95,9 +95,10 @@ test_that("the two-phase print counts phase-1 respondents among eligible units",
     resp_rate = 0.9,
     eligibility_rate = 0.8
   )
-  rate <- fit$responding[["n_phase1"]] / fit$n[["n_phase1"]]
+  rate <- fit$continuous$responding[["n_phase1"]] /
+    fit$continuous$n[["n_phase1"]]
   expect_equal(rate, 0.72)
-  expected <- fit$integer$n[["n_phase1"]] * rate
+  expected <- fit$n[["n_phase1"]] * rate
   expect_output(
     print(fit),
     sprintf("expected respondents  %.1f in phase 1", expected)
@@ -121,7 +122,7 @@ test_that("a cluster n_alloc() print names its stages and its PSU total", {
     "Stratified allocation (optimal, 2 stages, 2 strata)"
   )
   expect_true(any(grepl(
-    sprintf("^  n_1 +%d$", sum(two$integer$detail$.n_1)),
+    sprintf("^  n_1 +%d$", sum(two$detail$.n_1)),
     out
   )))
   three <- n_alloc(
@@ -135,7 +136,7 @@ test_that("a cluster n_alloc() print names its stages and its PSU total", {
     "Stratified allocation (optimal, 3 stages, 2 strata)"
   )
   expect_true(any(grepl(
-    sprintf("^  n_1 +%d$", sum(three$integer$detail$.n_1)),
+    sprintf("^  n_1 +%d$", sum(three$detail$.n_1)),
     out
   )))
 })
@@ -280,7 +281,7 @@ test_that("the budget frontier of a bounded free take starts at a feasible budge
     take_2_max = 18,
     take_2_step = 3
   )
-  expect_equal(grid[1], floor_fit$integer$cost)
+  expect_equal(grid[1], floor_fit$cost)
   expect_no_error(expect_no_warning(
     n_alloc_joint(
       frame,
@@ -322,8 +323,8 @@ test_that("a register budget that buys a census gives objective 0", {
     budget = 7000,
     psu = psu
   )
-  expect_equal(fit$integer$objective_value, 0, tolerance = 1e-12)
-  expect_lte(fit$integer$cost, 7000)
+  expect_equal(fit$objective_value, 0, tolerance = 1e-12)
+  expect_lte(fit$cost, 7000)
 })
 
 test_that("the summary of a register precision assessment prints", {
@@ -446,6 +447,6 @@ test_that("a domain summary flags the field binding with the field precision", {
     domains = "region"
   ))
   s <- summary(fit)
-  field <- fit$integer$domains$.binding
+  field <- fit$domains$.binding
   expect_identical(s$indicators$name[s$indicators$binding], field)
 })

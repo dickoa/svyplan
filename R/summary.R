@@ -5,7 +5,7 @@
 #' `print()` gives the result of [n_prop()], [n_mean()], [n_ratio()],
 #' [n_multi()], [n_cluster()], [n_change()] and [n_pooled()]. `summary()`
 #' gives the quantities derived from it at the integer solution, the whole
-#' sample size or the whole stage sizes in `$integer`, with the
+#' sample size or the whole stage sizes, with the
 #' continuous solution they round.
 #'
 #' @param object A result of [n_prop()], [n_mean()], [n_ratio()],
@@ -39,12 +39,12 @@
 #'
 #' ## Integer solution
 #'
-#' A one-stage size is fielded as `$integer$n`. Separate domain quotas are
+#' A one-stage size is fielded as `$n`. Separate domain quotas are
 #' fielded one by one, so their total is the sum of the whole quotas. Under
 #' natural incidence the whole total is fielded and each domain is expected
 #' at that total times its share, which need not be whole. A cluster design
-#' is fielded as `$integer`, and a cluster design with domains as each
-#' row of `$integer$domains`.
+#' is fielded as `$n`, and a cluster design with domains as each
+#' row of `$domains`.
 #'
 #' ## Precision at the integer solution
 #'
@@ -199,12 +199,12 @@ summary.svyplan_cluster <- function(object, ...) {
 #' @noRd
 .summary_scalar_n <- function(object) {
   p <- object$params
-  field <- object$integer$n
-  fp <- object$integer
+  field <- object$n
+  fp <- object
   resp <- (p[["resp_rate"]] %||% 1) * (p[["eligibility_rate"]] %||% 1)
   epu <- p[["eligible_per_unit"]]
 
-  sizes <- c(continuous = object$n, integer = field)
+  sizes <- c(continuous = object$continuous$n, integer = field)
   if (resp < 1) {
     sizes[["respondents"]] <- field * resp
   }
@@ -291,8 +291,8 @@ summary.svyplan_cluster <- function(object, ...) {
 #' @noRd
 .summary_change_n <- function(object) {
   p <- object$params
-  field <- object$integer$n
-  fp <- object$integer
+  field <- object$n
+  fp <- object
   resp <- (p[["resp_rate"]] %||% 1) * (p[["eligibility_rate"]] %||% 1)
   epu <- p[["eligible_per_unit"]]
   deff <- p[["deff"]] %||% 1
@@ -321,7 +321,7 @@ summary.svyplan_cluster <- function(object, ...) {
       method = object$method,
       target = .summary_target(p),
       n = list(
-        continuous = object$n,
+        continuous = object$continuous$n,
         integer = field,
         respondents = if (any(resp < 1)) field * resp else NULL,
         eligible = if (!is.null(epu)) field * resp * epu else NULL,
@@ -344,15 +344,15 @@ summary.svyplan_cluster <- function(object, ...) {
 #' @noRd
 .summary_pooled_n <- function(object) {
   p <- object$params
-  field <- object$integer$n
-  fp <- object$integer
+  field <- object$n
+  fp <- object
   resp <- (p[["resp_rate"]] %||% 1) * (p[["eligibility_rate"]] %||% 1)
   epu <- p[["eligible_per_unit"]]
   deff <- p[["deff"]] %||% 1
   occ <- as.integer(p[["occasions"]])
 
   sizes <- c(
-    continuous = object$n,
+    continuous = object$continuous$n,
     integer = field,
     total_integer = field * occ
   )
@@ -521,7 +521,7 @@ summary.svyplan_cluster <- function(object, ...) {
   dom_cols <- object$params$domain_cols %||% character(0)
   fp <- .muffle_refit_warnings(.prec_multi_from_fit(object, list()))
   prec <- .summary_join_prec(detail, fp$detail, dom_cols)
-  field_total <- object$integer$n
+  field_total <- object$n
 
   dom <- object$domains
   row_field <- rep(field_total, nrow(detail))
@@ -575,7 +575,7 @@ summary.svyplan_cluster <- function(object, ...) {
     constraint = detail$.constraint %||% rep("precision", nrow(detail))
   )
 
-  sizes <- c(continuous = object$n, integer = field_total)
+  sizes <- c(continuous = object$continuous$n, integer = field_total)
   # Survey-wide respondents are the integer size at the common rate. A row
   # reads its own domain's size, so a row's respondents are not the total.
   net <- respondents / row_field
@@ -686,11 +686,11 @@ summary.svyplan_cluster <- function(object, ...) {
 #' @keywords internal
 #' @noRd
 .summary_cluster_design <- function(object) {
-  op <- object$integer
+  values <- function(v) c(unname(v$n), v$total_n, v$cv, v$cost)
   out <- data.frame(
     row = c(names(object$n), "total_n", "cv", "cost"),
-    integer = c(unname(op$n), op$total_n, op$cv, op$cost),
-    continuous = c(unname(object$n), object$total_n, object$cv, object$cost)
+    integer = values(object),
+    continuous = values(object$continuous)
   )
   if (is.null(object$params$stage_cost)) out[out$row != "cost", ] else out
 }
@@ -700,13 +700,12 @@ summary.svyplan_cluster <- function(object, ...) {
 #' @noRd
 .summary_single_cluster <- function(object) {
   p <- object$params
-  op <- object$integer
   fp <- .muffle_refit_warnings(.prec_cluster_from_fit(object, list()))
   rr <- unname(p[["resp_rate"]] %||% rep(1, object$stages))
   resp_1 <- if (length(rr) == object$stages) rr[1L] else 1
   resp_all <- prod(rr) * (p[["eligibility_rate"]] %||% 1)
   epu <- p[["eligible_per_unit"]]
-  respondents <- op$total_n * resp_all * (epu %||% 1)
+  respondents <- object$total_n * resp_all * (epu %||% 1)
   df <- tryCatch(
     as.double(suppressWarnings(design_df(object))),
     error = function(e) NULL
@@ -714,7 +713,7 @@ summary.svyplan_cluster <- function(object, ...) {
 
   field <- c(
     respondents = respondents,
-    net_take = respondents / (op$n[[1L]] * resp_1),
+    net_take = respondents / (object$n[[1L]] * resp_1),
     deff = as.double(design_effect(fp)),
     effective = as.double(effective_n(fp))
   )
@@ -753,9 +752,9 @@ summary.svyplan_cluster <- function(object, ...) {
       design = .summary_cluster_design(object),
       integer = field,
       eligible = !is.null(epu),
-      cost = .summary_stage_cost(op$n, p$stage_cost, p$fixed_cost),
+      cost = .summary_stage_cost(object$n, p$stage_cost, p$fixed_cost),
       assumptions = assumptions,
-      search = op$search,
+      search = object$search,
       mode = .cluster_mode(p)
     ),
     class = c("summary.svyplan_cluster", "list")
@@ -768,7 +767,6 @@ summary.svyplan_cluster <- function(object, ...) {
 .summary_multi_cluster <- function(object) {
   object <- .summary_label_rows(object)
   p <- object$params
-  op <- object$integer
   dom_cols <- p$domain_cols %||% character(0)
   detail <- object$detail
   fp <- .prec_cluster_from_indicator_fit(object, list())
@@ -784,13 +782,13 @@ summary.svyplan_cluster <- function(object, ...) {
     cv_target = detail$.cv_target,
     needs = detail$.n,
     binding = if (length(dom_cols) > 0L) {
-      field <- op$domains$.binding[match(
+      field <- object$domains$.binding[match(
         .summary_domain_label(detail, dom_cols),
-        .summary_domain_label(op$domains, dom_cols)
+        .summary_domain_label(object$domains, dom_cols)
       )]
       as.character(detail$name) == as.character(field)
     } else {
-      as.character(detail$name) == as.character(op$binding)
+      as.character(detail$name) == as.character(object$binding)
     }
   )
 
@@ -804,7 +802,7 @@ summary.svyplan_cluster <- function(object, ...) {
   design <- NULL
   cost <- NULL
   if (length(dom_cols) > 0L) {
-    od <- op$domains
+    od <- object$domains
     stage_cols <- names(object$n)
     domain_values <- .summary_domain_values(od, dom_cols)
     domains <- data.frame(
@@ -821,16 +819,16 @@ summary.svyplan_cluster <- function(object, ...) {
     }
   } else {
     design <- .summary_cluster_design(object)
-    cost <- .summary_stage_cost(op$n, p$stage_cost, p$fixed_cost)
+    cost <- .summary_stage_cost(object$n, p$stage_cost, p$fixed_cost)
   }
   worst <- which.max(indicators$cv)
-  binding <- op$binding
+  binding <- object$binding
   binding_cause <- object$binding_cause
   if (length(dom_cols) > 0L) {
-    field_worst <- which.max(op$domains$.cv)
-    binding <- op$domains$.binding[field_worst]
+    field_worst <- which.max(object$domains$.cv)
+    binding <- object$domains$.binding[field_worst]
     floored <- .cluster_domain_floored(
-      object$domains$.total_n,
+      object$continuous$domains$.total_n,
       p[["min_n_domain"]],
       p[["joint"]]
     )
@@ -845,7 +843,7 @@ summary.svyplan_cluster <- function(object, ...) {
       design = design,
       domains = domains,
       domain_values = domain_values,
-      total = c(total_n = op$total_n, cost = op$cost),
+      total = c(total_n = object$total_n, cost = object$cost),
       worst = list(
         name = indicators$name[worst],
         domain = indicators$domain[worst],
@@ -876,7 +874,7 @@ summary.svyplan_cluster <- function(object, ...) {
           fpc = if (identical(p[["fpc"]], "stage")) "stage"
         )
       ),
-      search = op$search,
+      search = object$search,
       mode = .cluster_mode(p)
     ),
     class = c("summary.svyplan_cluster", "list")

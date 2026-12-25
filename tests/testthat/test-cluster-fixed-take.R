@@ -28,9 +28,9 @@ test_that("the PSU count matches the closed form without costs", {
     )
     lab <- paste(unlist(k), collapse = "/")
     n1 <- .fixed_take_n1(k$V, k$rho, k$m, k$cv)
-    expect_equal(fit$n[[1L]], n1, tolerance = 1e-10, label = lab)
-    whole <- fit$integer$n[[1L]]
-    expect_identical(fit$integer$n[[2L]], as.integer(k$m), label = lab)
+    expect_equal(fit$continuous$n[[1L]], n1, tolerance = 1e-10, label = lab)
+    whole <- fit$n[[1L]]
+    expect_identical(fit$n[[2L]], as.integer(k$m), label = lab)
     expect_lte(.fixed_take_cv(k$V, k$rho, k$m, whole), k$cv * (1 + 1e-12))
     expect_gt(.fixed_take_cv(k$V, k$rho, k$m, whole - 1L), k$cv)
   }
@@ -48,23 +48,23 @@ test_that("the sizes equal those of the same call with any stage costs", {
   free <- do.call(n_cluster, base)
   for (cost in list(c(40, 1), c(1, 1), c(1000, 3))) {
     costed <- do.call(n_cluster, c(base, list(stage_cost = cost)))
-    expect_equal(free$n, costed$n, tolerance = 1e-12)
-    expect_identical(free$integer$n, costed$integer$n)
-    expect_equal(free$integer$cv, costed$integer$cv, tolerance = 1e-12)
+    expect_equal(free$continuous$n, costed$continuous$n, tolerance = 1e-12)
+    expect_identical(free$n, costed$n)
+    expect_equal(free$cv, costed$cv, tolerance = 1e-12)
   }
   three <- list(stage_n = c(NA, 3, 10), icc = c(0.03, 0.05), cv = 0.1)
   three$unit_relvar <- 4
   expect_identical(
-    do.call(n_cluster, three)$integer$n,
-    do.call(n_cluster, c(three, list(stage_cost = c(300, 50, 10))))$integer$n
+    do.call(n_cluster, three)$n,
+    do.call(n_cluster, c(three, list(stage_cost = c(300, 50, 10))))$n
   )
 })
 
 test_that("a design sized without costs reports no cost", {
   fit <- n_cluster(stage_n = c(NA, 25), icc = 0.04, cv = 0.1, unit_relvar = 4)
   expect_null(fit$params$stage_cost)
+  expect_true(is.na(fit$continuous$cost))
   expect_true(is.na(fit$cost))
-  expect_true(is.na(fit$integer$cost))
   out <- capture.output(print(fit))
   expect_false(any(grepl("^  cost ", out)))
   expect_match(out[1L], "^Cluster allocation")
@@ -89,26 +89,26 @@ test_that("stage names come from the names of stage_n", {
     cv = 0.1,
     unit_relvar = 4
   )
-  expect_named(fit$integer$n, c("area", "address"))
+  expect_named(fit$n, c("area", "address"))
   placed <- n_cluster(
     stage_n = c(take_2 = 26, n_1 = NA),
     icc = 0.04,
     cv = 0.1,
     unit_relvar = 4
   )
-  expect_named(placed$integer$n, c("stage_1", "stage_2"))
-  expect_identical(unname(placed$integer$n), unname(fit$integer$n))
+  expect_named(placed$n, c("stage_1", "stage_2"))
+  expect_identical(unname(placed$n), unname(fit$n))
 })
 
 test_that("an indicator table is sized without costs, overall and by domain", {
   one <- data.frame(name = "a", p = 0.3, cv = 0.1, icc_1 = 0.04)
   fit <- n_cluster(one, stage_n = c(NA, 25))
   expect_equal(
-    fit$n[[1L]],
+    fit$continuous$n[[1L]],
     .fixed_take_n1(0.7 / 0.3, 0.04, 25, 0.1),
     tolerance = 1e-10
   )
-  expect_true(is.na(fit$integer$cost))
+  expect_true(is.na(fit$cost))
 
   ind <- data.frame(
     region = rep(c("South", "North"), each = 2),
@@ -125,8 +125,8 @@ test_that("an indicator table is sized without costs, overall and by domain", {
     stage_n = c(NA, 20)
   )
   keep <- c("region", "psu", "hh", ".total_n", ".cv", ".binding")
-  expect_identical(free$integer$domains, costed$integer$domains[keep])
-  expect_false(".cost" %in% names(free$domains))
+  expect_identical(free$domains, costed$domains[keep])
+  expect_false(".cost" %in% names(free$continuous$domains))
   expect_false(any(grepl("cost", capture.output(print(free)))))
   expect_false(any(grepl("cost", capture.output(print(summary(free))))))
   pred <- predict(free, data.frame(target_mult = c(1, 0.9)))
@@ -144,11 +144,11 @@ test_that("the plan route gives the same design without costs", {
     plan = svyplan(icc = 0.04, stage_n = c(NA, 25), unit_relvar = 4),
     cv = 0.1
   )
-  expect_identical(via_plan$integer$n, direct$integer$n)
+  expect_identical(via_plan$n, direct$n)
   ind <- data.frame(name = "a", p = 0.3, cv = 0.1, icc_1 = 0.04)
   expect_identical(
-    n_cluster(ind, plan = svyplan(stage_n = c(NA, 25)))$integer$n,
-    n_cluster(ind, stage_n = c(NA, 25))$integer$n
+    n_cluster(ind, plan = svyplan(stage_n = c(NA, 25)))$n,
+    n_cluster(ind, stage_n = c(NA, 25))$n
   )
 })
 
@@ -218,9 +218,9 @@ test_that("costs are required where they change the design", {
 .deff_reference <- function(ind, take, ...) {
   ref <- n_multi(ind, domains = "region", ...)
   list(
-    cont = ref$domains$.n,
-    psu = ceiling(ref$integer$domains$.n / take),
-    region = ref$domains$region
+    cont = ref$continuous$domains$.n,
+    psu = ceiling(ref$domains$.n / take),
+    region = ref$continuous$domains$region
   )
 }
 
@@ -237,13 +237,13 @@ test_that("PSU counts equal the n_multi() size divided by the take", {
       min_n_domain = mn
     )
     lab <- paste("min_n_domain", mn %||% "none")
-    at <- match(ref$region, fit$domains$region)
-    expect_equal(fit$domains$.total_n[at], ref$cont, label = lab)
-    whole <- fit$integer$domains
+    at <- match(ref$region, fit$continuous$domains$region)
+    expect_equal(fit$continuous$domains$.total_n[at], ref$cont, label = lab)
+    whole <- fit$domains
     at <- match(ref$region, whole$region)
     expect_identical(as.numeric(whole$ea[at]), ref$psu, label = lab)
     expect_true(all(whole$hh == 20), label = lab)
-    expect_equal(fit$integer$total_n, sum(ref$psu) * 20, label = lab)
+    expect_equal(fit$total_n, sum(ref$psu) * 20, label = lab)
   }
 })
 
@@ -255,7 +255,7 @@ test_that("one PSU fewer misses a target or the minimum", {
     stage_n = c(ea = NA, hh = 20),
     min_n_domain = 801
   )
-  whole <- fit$integer$domains
+  whole <- fit$domains
   for (d in seq_len(nrow(whole))) {
     rows <- ind$region == whole$region[d]
     fewer <- (whole$ea[d] - 1) * 20
@@ -278,7 +278,7 @@ test_that("precision at the whole sizes equals prec_multi() at those units", {
     stage_n = c(NA, 26),
     min_n_domain = 1000
   )
-  whole <- fit$integer$domains
+  whole <- fit$domains
   units <- whole$.total_n[match(ind$region, whole$region)]
   ref <- prec_multi(transform(ind, cv = NULL, n = units), domains = "region")
   got <- prec_cluster(fit)$detail
@@ -286,7 +286,7 @@ test_that("precision at the whole sizes equals prec_multi() at those units", {
   at <- match(key, paste(got$region, got$name))
   expect_equal(got$.cv[at], ref$detail$.cv, tolerance = 1e-12)
   expect_equal(got$.se[at], ref$detail$.se, tolerance = 1e-12)
-  det <- fit$integer$detail
+  det <- fit$detail
   expect_equal(
     det$.cv[match(key, paste(det$region, det$name))],
     ref$detail$.cv,
@@ -320,9 +320,9 @@ test_that("margins, response and three stages agree with n_multi()", {
       stage_n = k$take,
       min_n_domain = 700
     )
-    at <- match(ref$region, fit$domains$region)
-    expect_equal(fit$domains$.total_n[at], ref$cont, label = lab)
-    whole <- fit$integer$domains
+    at <- match(ref$region, fit$continuous$domains$region)
+    expect_equal(fit$continuous$domains$.total_n[at], ref$cont, label = lab)
+    whole <- fit$domains
     expect_identical(
       as.numeric(whole$stage_1[match(ref$region, whole$region)]),
       ref$psu,
@@ -339,7 +339,7 @@ test_that("margins, response and three stages agree with n_multi()", {
   )
   ref <- .deff_reference(mean_rows, 15)
   fit <- n_cluster(mean_rows, domains = "region", stage_n = c(NA, 15))
-  expect_identical(as.numeric(fit$integer$domains$stage_1), ref$psu)
+  expect_identical(as.numeric(fit$domains$stage_1), ref$psu)
   for (rate in c("resp_rate", "eligibility_rate")) {
     args <- stats::setNames(list(0.8), rate)
     ref <- do.call(.deff_reference, c(list(.deff_table(), 20), args))
@@ -347,9 +347,9 @@ test_that("margins, response and three stages agree with n_multi()", {
       n_cluster,
       c(list(.deff_table(), domains = "region", stage_n = c(NA, 20)), args)
     )
-    at <- match(ref$region, fit$integer$domains$region)
+    at <- match(ref$region, fit$domains$region)
     expect_identical(
-      as.numeric(fit$integer$domains$stage_1[at]),
+      as.numeric(fit$domains$stage_1[at]),
       ref$psu,
       label = rate
     )
@@ -360,10 +360,10 @@ test_that("a single table without domains follows the closed form", {
   ind <- data.frame(name = c("x", "y"), p = c(0.3, 0.2), cv = 0.1, deff = 1.9)
   fit <- n_cluster(ind, stage_n = c(ea = NA, hh = 25))
   n1 <- 4 * 1.9 / (0.1^2 * 25)
-  expect_equal(fit$n[["ea"]], n1, tolerance = 1e-10)
-  expect_identical(fit$integer$n[["ea"]], as.integer(ceiling(n1 - 1e-9)))
-  expect_identical(fit$binding, "y")
-  expect_true(is.na(fit$cost))
+  expect_equal(fit$continuous$n[["ea"]], n1, tolerance = 1e-10)
+  expect_identical(fit$n[["ea"]], as.integer(ceiling(n1 - 1e-9)))
+  expect_identical(fit$continuous$binding, "y")
+  expect_true(is.na(fit$continuous$cost))
 })
 
 test_that("the result keeps the deff column and marks a floored domain", {
@@ -378,13 +378,13 @@ test_that("the result keeps the deff column and marks a floored domain", {
   expect_equal(fit$indicators$deff, ind$deff)
   expect_equal(fit$indicators$unit_relvar, (1 - ind$p) / ind$p)
   expect_identical(fit$binding_cause, "min_n_domain")
-  held <- fit$domains$.total_n <= 800 * (1 + 1e-9)
+  held <- fit$continuous$domains$.total_n <= 800 * (1 + 1e-9)
   expect_true(any(held) && !all(held))
+  expect_true(all(fit$continuous$domains$.binding[held] == "(min_n_domain)"))
   expect_true(all(fit$domains$.binding[held] == "(min_n_domain)"))
-  expect_true(all(fit$integer$domains$.binding[held] == "(min_n_domain)"))
-  expect_false(any(fit$detail$.binding[
+  expect_false(any(fit$continuous$detail$.binding[
     fit$detail$region %in%
-      fit$domains$region[held]
+      fit$continuous$domains$region[held]
   ]))
   out <- paste(capture.output(print(fit)), collapse = "\n")
   expect_match(out, "(min_n_domain)", fixed = TRUE)
@@ -403,10 +403,10 @@ test_that("stage costs change no size and give the cost", {
     domains = "region",
     stage_n = c(NA, 20)
   )
-  expect_identical(costed$integer$domains$ea, free$integer$domains$ea)
+  expect_identical(costed$domains$ea, free$domains$ea)
   expect_equal(
-    costed$integer$cost,
-    sum(costed$integer$domains$ea * (400 + 20 * 30))
+    costed$cost,
+    sum(costed$domains$ea * (400 + 20 * 30))
   )
 })
 
@@ -419,7 +419,7 @@ test_that("predict() refits from the deff column", {
     domains = "region",
     stage_n = c(NA, 20)
   )
-  expect_equal(out$.total_n, c(fit$integer$total_n, again$integer$total_n))
+  expect_equal(out$.total_n, c(fit$total_n, again$total_n))
   expect_error(
     predict(fit, data.frame(icc_mult = 2)),
     "'icc_mult' scales icc columns.*'deff' column"

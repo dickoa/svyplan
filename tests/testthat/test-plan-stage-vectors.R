@@ -38,11 +38,11 @@ test_that("cluster functions still read a profile by stage", {
     cv = 0.05,
     unit_relvar = 1
   )
-  expect_equal(a$n, b$n)
+  expect_equal(a$continuous$n, b$continuous$n)
   expect_equal(
-    prec_cluster(n = b$n, plan = p2)$cv,
+    prec_cluster(n = b$continuous$n, plan = p2)$cv,
     prec_cluster(
-      n = b$n,
+      n = b$continuous$n,
       stage_cost = c(500, 50),
       icc = 0.05,
       resp_rate = c(0.9, 0.8),
@@ -51,8 +51,8 @@ test_that("cluster functions still read a profile by stage", {
   )
   fc <- data.frame(stratum = c("A", "B"), N = c(4000, 6000), sd = c(10, 12))
   expect_equal(
-    n_alloc(fc, n = 400, plan = svyplan(resp_rate = 0.8))$n,
-    n_alloc(fc, n = 400, resp_rate = 0.8)$n
+    n_alloc(fc, n = 400, plan = svyplan(resp_rate = 0.8))$continuous$n,
+    n_alloc(fc, n = 400, resp_rate = 0.8)$continuous$n
   )
 })
 
@@ -67,7 +67,7 @@ test_that("explicit scalar values override unused stage vectors in a profile", {
       plan = profile
     )
     direct <- n_prop(p = 0.3, moe = 0.05, resp_rate = 0.85, N = N, deff = 1.5)
-    expect_equal(from_profile$n, direct$n)
+    expect_equal(from_profile$continuous$n, direct$continuous$n)
   }
   expect_error(
     n_prop(p = 0.3, moe = 0.05, resp_rate = 0.85, plan = profile),

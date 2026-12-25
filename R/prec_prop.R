@@ -83,7 +83,7 @@
 #' `prec_prop()` does not round `n`, so the continuous `n` of an
 #' [n_prop()] result reproduces its `se`, `moe`, `cv` and `rmoe` exactly.
 #' For a result `res`, `prec_prop(res)` gives the precision of the whole
-#' sample to field, `res$integer$n`.
+#' sample to field, `res$n`.
 #'
 #' @details
 #' The variance is

@@ -30,26 +30,31 @@ expect_named_rows <- function(fit, grid, refit, cgrid) {
     id <- grid$target_constraint[i]
     label <- sprintf("row %d %s", i, id %||% "all")
     direct <- refit(id, grid$target_mult[i])
-    expect_equal(cgrid$.n[i], direct$n, tolerance = 1e-8, label = label)
-    expect_equal(grid$.cost[i], direct$integer$cost, label = label)
-    expect_equal(grid$.n[i], direct$integer$n, label = label)
-    expect_identical(grid$.status[i], direct$integer$status, label = label)
+    expect_equal(
+      cgrid$.n[i],
+      direct$continuous$n,
+      tolerance = 1e-8,
+      label = label
+    )
+    expect_equal(grid$.cost[i], direct$cost, label = label)
+    expect_equal(grid$.n[i], direct$n, label = label)
+    expect_identical(grid$.status[i], direct$status, label = label)
     if (!is.na(id)) {
-      k <- match(id, direct$constraints$constraint)
+      k <- match(id, direct$continuous$constraints$constraint)
       expect_equal(
         grid$.target[i],
-        direct$constraints$.target[k],
+        direct$continuous$constraints$.target[k],
         label = label
       )
       expect_equal(
         cgrid$.achieved[i],
-        direct$constraints$.achieved[k],
+        direct$continuous$constraints$.achieved[k],
         tolerance = 1e-10,
         label = label
       )
       expect_equal(
         grid$.achieved[i],
-        direct$integer$constraints$.achieved[k],
+        direct$constraints$.achieved[k],
         tolerance = 1e-10,
         label = label
       )
@@ -113,7 +118,7 @@ test_that("a named row equals a refit with that target scaled", {
           refit(
             newdata$target_constraint[i],
             newdata$target_mult[i]
-          )$integer$objective_value
+          )$objective_value
         },
         1
       ),
@@ -238,12 +243,12 @@ test_that("a named grid takes a budget column too", {
     )
     expect_equal(
       cgrid$.objective_value[i],
-      direct$objective_value,
+      direct$continuous$objective_value,
       tolerance = 1e-10
     )
     expect_equal(
       grid$.achieved[i],
-      direct$integer$constraints$.achieved[1],
+      direct$constraints$.achieved[1],
       tolerance = 1e-10
     )
   }
@@ -273,10 +278,10 @@ test_that("every joint grid reports its search status", {
     fpc = "unit"
   )
   grid <- predict(fit, data.frame(budget = 8000))
-  expect_identical(grid$.status, fit$integer$status)
+  expect_identical(grid$.status, fit$status)
   expect_identical(grid$.status, "limit")
   expect_true(grid$.feasible)
-  expect_equal(grid$.objective_value, fit$integer$objective_value)
+  expect_equal(grid$.objective_value, fit$objective_value)
 
   ## A refit that proves nothing reads "unknown" with .feasible NA, and a
   ## refused one "infeasible" with .feasible FALSE.
@@ -448,25 +453,30 @@ test_that("a named rmoe target on fixed and free takes matches its refit", {
       cgrid <- predict(fit, newdata, solution = "continuous")
       direct <- fit_with(transform(targets, rmoe = 0.2 * 0.8))
       label <- paste(if (free) "free" else "fixed", rule)
-      expect_equal(cgrid$.n, direct$n, tolerance = 1e-8, label = label)
-      expect_equal(grid$.cost, direct$integer$cost, label = label)
+      expect_equal(
+        cgrid$.n,
+        direct$continuous$n,
+        tolerance = 1e-8,
+        label = label
+      )
+      expect_equal(grid$.cost, direct$cost, label = label)
       expect_equal(
         grid$.objective_value,
-        direct$integer$objective_value,
+        direct$objective_value,
         tolerance = 1e-12,
         label = label
       )
-      expect_identical(grid$.status, direct$integer$status, label = label)
+      expect_identical(grid$.status, direct$status, label = label)
       expect_equal(grid$.target, 0.16, tolerance = 1e-15, label = label)
       expect_equal(
         cgrid$.achieved,
-        direct$constraints$.achieved,
+        direct$continuous$constraints$.achieved,
         tolerance = 1e-10,
         label = label
       )
       expect_equal(
         grid$.achieved,
-        direct$integer$constraints$.achieved,
+        direct$constraints$.achieved,
         tolerance = 1e-10,
         label = label
       )

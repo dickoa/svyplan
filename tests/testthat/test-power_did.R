@@ -16,9 +16,9 @@ test_that("power_did prop: solve for n matches the closed-form starting value", 
     outcome = "prop",
     effect = effect
   )
-  expect_equal(res$n, n_expected, tolerance = 1e-4)
+  expect_equal(res$continuous$n, n_expected, tolerance = 1e-4)
   expect_equal(res$effect, effect)
-  expect_equal(res$power, 0.80)
+  expect_equal(res$continuous$power, 0.80)
   expect_equal(res$solved, "n")
   expect_equal(res$type, "did_prop")
 })
@@ -38,8 +38,8 @@ test_that("power_did mean: solve for n matches the closed-form starting value", 
     var = var,
     effect = effect
   )
-  expect_equal(res$n, n_expected, tolerance = 1e-4)
-  expect_equal(res$power, 0.8, tolerance = 1e-8)
+  expect_equal(res$continuous$n, n_expected, tolerance = 1e-4)
+  expect_equal(res$continuous$power, 0.8, tolerance = 1e-8)
   expect_equal(res$type, "did_mean")
   expect_equal(res$solved, "n")
 })
@@ -60,7 +60,7 @@ test_that("power_did mean: length-2 var", {
     var = var2,
     effect = effect
   )
-  expect_equal(res$n, n_expected, tolerance = 1e-4)
+  expect_equal(res$continuous$n, n_expected, tolerance = 1e-4)
 })
 
 test_that("power_did mean: length-4 var", {
@@ -78,7 +78,7 @@ test_that("power_did mean: length-4 var", {
     var = var4,
     effect = effect
   )
-  expect_equal(res$n, n_expected, tolerance = 1e-4)
+  expect_equal(res$continuous$n, n_expected, tolerance = 1e-4)
 })
 
 test_that("power_did: solve for power", {
@@ -159,7 +159,7 @@ test_that("power_did round-trip: n -> power -> n", {
     outcome = "prop",
     effect = 0.07,
     power = NULL,
-    n = res1$n
+    n = res1$continuous$n
   )
   expect_equal(res2$power, 0.90, tolerance = 1e-4)
 })
@@ -181,7 +181,7 @@ test_that("power_did round-trip: n -> MDE -> n (mean)", {
     outcome = "mean",
     var = var4,
     effect = NULL,
-    n = res1$n,
+    n = res1$continuous$n,
     power = 0.80
   )
   expect_equal(res2$effect, effect, tolerance = 1e-4)
@@ -201,7 +201,7 @@ test_that("power_did: deff multiplier increases n", {
     effect = 0.07,
     deff = 2
   )
-  expect_equal(res2$n, res1$n * 2, tolerance = 1e-6)
+  expect_equal(res2$continuous$n, res1$continuous$n * 2, tolerance = 1e-6)
 })
 
 test_that("power_did: overlap reduces n", {
@@ -219,7 +219,7 @@ test_that("power_did: overlap reduces n", {
     overlap = 0.5,
     overlap_cor = 0.6
   )
-  expect_true(res2$n < res1$n)
+  expect_true(res2$continuous$n < res1$continuous$n)
 })
 
 test_that("power_did: per-arm overlap formula gives same as flat when overlap=0", {
@@ -239,7 +239,7 @@ test_that("power_did: per-arm overlap formula gives same as flat when overlap=0"
     outcome = "prop",
     effect = 0.07
   )
-  expect_equal(res_ov0$n, res_no_ov$n, tolerance = 1e-10)
+  expect_equal(res_ov0$continuous$n, res_no_ov$continuous$n, tolerance = 1e-10)
 })
 
 test_that("power_did finite-N overlap zero ignores overlap_cor", {
@@ -330,7 +330,7 @@ test_that("power_did: one-sided gives smaller n", {
     effect = 0.07,
     alternative = "one.sided"
   )
-  expect_true(res2$n < res1$n)
+  expect_true(res2$continuous$n < res1$continuous$n)
 })
 
 test_that("power_did: FPC reduces n (finite N)", {
@@ -350,7 +350,7 @@ test_that("power_did: FPC reduces n (finite N)", {
     effect = 5,
     N = 5000
   )
-  expect_true(res_fin$n < res_inf$n)
+  expect_true(res_fin$continuous$n < res_inf$continuous$n)
 })
 
 test_that("power_did: FPC round-trip", {
@@ -370,7 +370,7 @@ test_that("power_did: FPC round-trip", {
     var = 100,
     effect = 5,
     power = NULL,
-    n = res1$n,
+    n = res1$continuous$n,
     N = 2000
   )
   expect_equal(res2$power, 0.80, tolerance = 1e-3)
@@ -384,8 +384,8 @@ test_that("power_did: ratio (unequal groups)", {
     effect = 0.07,
     ratio = 2
   )
-  expect_equal(length(res$n), 2L)
-  expect_equal(res$n[1] / res$n[2], 2, tolerance = 1e-6)
+  expect_equal(length(res$continuous$n), 2L)
+  expect_equal(res$continuous$n[1] / res$continuous$n[2], 2, tolerance = 1e-6)
 })
 
 test_that("power_did: ratio round-trip", {
@@ -403,7 +403,7 @@ test_that("power_did: ratio round-trip", {
     outcome = "prop",
     effect = 0.07,
     power = NULL,
-    n = res1$n
+    n = res1$continuous$n
   )
   expect_equal(res2$power, 0.80, tolerance = 1e-4)
 })
@@ -422,7 +422,7 @@ test_that("power_did: resp_rate inflates n", {
     effect = 0.07,
     resp_rate = 0.8
   )
-  expect_equal(res2$n, res1$n / 0.8, tolerance = 1e-6)
+  expect_equal(res2$continuous$n, res1$continuous$n / 0.8, tolerance = 1e-6)
 })
 
 test_that("power_did: census guard with finite N", {
@@ -556,7 +556,7 @@ test_that("power_did: coercion", {
     effect = 0.07
   )
   expect_equal(as.double(res), res$n)
-  expect_equal(as.integer(res), as.integer(ceiling(res$n)))
+  expect_equal(as.integer(res), as.integer(ceiling(res$continuous$n)))
 })
 
 test_that("power_did: validation errors", {
@@ -635,7 +635,7 @@ test_that("power_did: scalar var equals length-4 equal", {
     var = c(100, 100, 100, 100),
     effect = 5
   )
-  expect_equal(res1$n, res2$n, tolerance = 1e-10)
+  expect_equal(res1$continuous$n, res2$continuous$n, tolerance = 1e-10)
 })
 
 test_that("power_did: unequal var gives different n than equal var", {
@@ -653,7 +653,7 @@ test_that("power_did: unequal var gives different n than equal var", {
     var = c(80, 120, 90, 150),
     effect = 5
   )
-  expect_false(abs(res1$n - res2$n) < 1e-6)
+  expect_false(abs(res1$continuous$n - res2$continuous$n) < 1e-6)
 })
 
 test_that("power_did: explicit effect overrides derived, with a warning", {
@@ -696,8 +696,8 @@ test_that("power_did derives effect from treat and control when omitted", {
     expect_equal(solved_n$effect, spec$implied)
     expect_equal(solved_n$solved, "n")
     expect_equal(
-      solved_n$n,
-      do.call(power_did, c(args, list(effect = spec$implied)))$n
+      solved_n$continuous$n,
+      do.call(power_did, c(args, list(effect = spec$implied)))$continuous$n
     )
 
     solved_power <- do.call(power_did, c(args, list(n = 400, power = NULL)))
@@ -816,7 +816,7 @@ test_that("sd is an alternative spelling of var under outcome = 'mean'", {
     outcome = "mean",
     sd = 10
   )
-  expect_equal(a$n, b$n)
+  expect_equal(a$continuous$n, b$continuous$n)
 })
 
 test_that("the within-arm overlap correction uses that arm's own N", {
@@ -871,8 +871,8 @@ test_that("power sizing keeps a small positive change variance", {
     overlap = 1,
     overlap_cor = 1
   )
-  expect_equal(mean_fit$n, n, tolerance = 1e-10)
-  expect_equal(did_fit$n, 2 * n, tolerance = 1e-10)
+  expect_equal(mean_fit$continuous$n, n, tolerance = 1e-10)
+  expect_equal(did_fit$continuous$n, 2 * n, tolerance = 1e-10)
 })
 
 

@@ -11,10 +11,10 @@ test_that("power_prop solve-n matches the closed-form starting value", {
 
   res <- power_prop(p1 = p1, p2 = p2)
   expect_s3_class(res, "svyplan_power")
-  expect_equal(res$n, expected, tolerance = 1e-4)
+  expect_equal(res$continuous$n, expected, tolerance = 1e-4)
   expect_equal(res$solved, "n")
   expect_equal(res$type, "proportion")
-  expect_equal(res$power, 0.80)
+  expect_equal(res$continuous$power, 0.80)
   expect_equal(res$effect, 0.05)
 })
 
@@ -45,43 +45,48 @@ test_that("power_prop solve-mde returns valid p2", {
 test_that("power_prop deff multiplier", {
   base <- power_prop(p1 = 0.30, p2 = 0.35)
   deff2 <- power_prop(p1 = 0.30, p2 = 0.35, deff = 2)
-  expect_equal(deff2$n, base$n * 2, tolerance = 1e-6)
+  expect_equal(deff2$continuous$n, base$continuous$n * 2, tolerance = 1e-6)
 })
 
 test_that("power_prop FPC reduces n", {
   base <- power_prop(p1 = 0.30, p2 = 0.35)
   fpc <- power_prop(p1 = 0.30, p2 = 0.35, N = 5000)
-  expect_true(fpc$n < base$n)
+  expect_true(fpc$continuous$n < base$continuous$n)
 })
 
 test_that("power_prop panel overlap reduces n", {
   base <- power_prop(p1 = 0.30, p2 = 0.35)
   panel <- power_prop(p1 = 0.30, p2 = 0.35, overlap = 0.5, overlap_cor = 0.6)
-  expect_true(panel$n < base$n)
+  expect_true(panel$continuous$n < base$continuous$n)
 })
 
 test_that("power_prop one-sided needs smaller n", {
   two <- power_prop(p1 = 0.30, p2 = 0.35)
   one <- power_prop(p1 = 0.30, p2 = 0.35, alternative = "one.sided")
-  expect_true(one$n < two$n)
+  expect_true(one$continuous$n < two$continuous$n)
 })
 
 test_that("power_prop round-trip n -> power", {
   res_n <- power_prop(p1 = 0.30, p2 = 0.35, power = 0.80)
-  res_pw <- power_prop(p1 = 0.30, p2 = 0.35, n = res_n$n, power = NULL)
+  res_pw <- power_prop(
+    p1 = 0.30,
+    p2 = 0.35,
+    n = res_n$continuous$n,
+    power = NULL
+  )
   expect_equal(res_pw$power, 0.80, tolerance = 1e-4)
 })
 
 test_that("power_prop round-trip n -> mde", {
   res_n <- power_prop(p1 = 0.30, p2 = 0.35, power = 0.80)
-  res_mde <- power_prop(p1 = 0.30, n = res_n$n, power = 0.80)
+  res_mde <- power_prop(p1 = 0.30, n = res_n$continuous$n, power = 0.80)
   expect_true(res_mde$effect <= abs(0.35 - 0.30) + 1e-3)
   expect_true(res_mde$effect > 0)
 })
 
 test_that("power_prop coercion methods", {
   res <- power_prop(p1 = 0.30, p2 = 0.35)
-  expect_equal(as.integer(res), as.integer(ceiling(res$n)))
+  expect_equal(as.integer(res), as.integer(ceiling(res$continuous$n)))
   expect_equal(as.double(res), res$n)
 })
 
@@ -179,8 +184,8 @@ test_that("power_prop MDE errors when no solution exists", {
 
 test_that("power_prop ratio returns length-2 n", {
   res <- power_prop(p1 = 0.30, p2 = 0.35, ratio = 2)
-  expect_equal(length(res$n), 2L)
-  expect_equal(res$n[1] / res$n[2], 2, tolerance = 1e-8)
+  expect_equal(length(res$continuous$n), 2L)
+  expect_equal(res$continuous$n[1] / res$continuous$n[2], 2, tolerance = 1e-8)
 })
 
 test_that("power_prop unequal n power computation", {
@@ -232,7 +237,7 @@ test_that("power_prop overlap + ratio reduces n", {
     overlap = 0.3,
     overlap_cor = 0.5
   )
-  expect_true(res_ov$n[2] < res0$n[2])
+  expect_true(res_ov$continuous$n[2] < res0$continuous$n[2])
 })
 
 test_that("power_prop overlap exceeds 1/ratio errors", {
@@ -281,7 +286,7 @@ test_that("Valliant Example 4.8 (Wald, one-sided)", {
     power = 0.80,
     alternative = "one.sided"
   )
-  expect_equal(ceiling(res$n), 1890L, tolerance = 2)
+  expect_equal(ceiling(res$continuous$n), 1890L, tolerance = 2)
 })
 
 test_that("arcsine method matches Valliant Example 4.11", {
@@ -292,7 +297,7 @@ test_that("arcsine method matches Valliant Example 4.11", {
     alternative = "one.sided",
     method = "arcsine"
   )
-  expect_equal(ceiling(res$n), 1889L, tolerance = 2)
+  expect_equal(ceiling(res$continuous$n), 1889L, tolerance = 2)
 })
 
 test_that("logodds method matches Valliant Example 4.11", {
@@ -303,7 +308,7 @@ test_that("logodds method matches Valliant Example 4.11", {
     alternative = "one.sided",
     method = "logodds"
   )
-  expect_equal(ceiling(res$n), 1889L, tolerance = 2)
+  expect_equal(ceiling(res$continuous$n), 1889L, tolerance = 2)
 })
 
 test_that("arcsine and logodds near-equivalence", {
@@ -321,7 +326,11 @@ test_that("arcsine and logodds near-equivalence", {
     alternative = "one.sided",
     method = "logodds"
   )
-  expect_equal(ceiling(arc$n), ceiling(lo$n), tolerance = 5)
+  expect_equal(
+    ceiling(arc$continuous$n),
+    ceiling(lo$continuous$n),
+    tolerance = 5
+  )
 })
 
 test_that("arcsine solve-power works", {
@@ -367,7 +376,7 @@ test_that("arcsine round-trip n -> power", {
   res_pw <- power_prop(
     p1 = 0.20,
     p2 = 0.25,
-    n = res_n$n,
+    n = res_n$continuous$n,
     power = NULL,
     method = "arcsine"
   )
@@ -379,7 +388,7 @@ test_that("logodds round-trip n -> power", {
   res_pw <- power_prop(
     p1 = 0.20,
     p2 = 0.25,
-    n = res_n$n,
+    n = res_n$continuous$n,
     power = NULL,
     method = "logodds"
   )
@@ -388,14 +397,14 @@ test_that("logodds round-trip n -> power", {
 
 test_that("arcsine ratio returns correct structure", {
   res <- power_prop(p1 = 0.30, p2 = 0.35, ratio = 2, method = "arcsine")
-  expect_equal(length(res$n), 2L)
-  expect_equal(res$n[1] / res$n[2], 2, tolerance = 1e-8)
+  expect_equal(length(res$continuous$n), 2L)
+  expect_equal(res$continuous$n[1] / res$continuous$n[2], 2, tolerance = 1e-8)
 })
 
 test_that("logodds ratio returns correct structure", {
   res <- power_prop(p1 = 0.30, p2 = 0.35, ratio = 2, method = "logodds")
-  expect_equal(length(res$n), 2L)
-  expect_equal(res$n[1] / res$n[2], 2, tolerance = 1e-8)
+  expect_equal(length(res$continuous$n), 2L)
+  expect_equal(res$continuous$n[1] / res$continuous$n[2], 2, tolerance = 1e-8)
 })
 
 test_that("swap-group invariance for solve-power (wald)", {
@@ -424,9 +433,9 @@ test_that("power_prop ratio validation is clean when n provided", {
 
 test_that("power_prop ratio solve-n respects finite scalar N bounds", {
   res <- power_prop(p1 = 0.3, p2 = 0.45, power = 0.80, ratio = 2, N = 100)
-  expect_equal(length(res$n), 2L)
-  expect_lte(res$n[1], 100)
-  expect_lte(res$n[2], 100)
+  expect_equal(length(res$continuous$n), 2L)
+  expect_lte(res$continuous$n[1], 100)
+  expect_lte(res$continuous$n[2], 100)
 })
 
 test_that("power_prop ratio solve-n respects length-2 N bounds across methods", {
@@ -440,9 +449,9 @@ test_that("power_prop ratio solve-n respects length-2 N bounds across methods", 
       N = c(80, 120),
       method = m
     )
-    expect_equal(length(res$n), 2L)
-    expect_lte(res$n[1], 80)
-    expect_lte(res$n[2], 120)
+    expect_equal(length(res$continuous$n), 2L)
+    expect_lte(res$continuous$n[1], 80)
+    expect_lte(res$continuous$n[2], 120)
   }
 })
 
@@ -465,7 +474,7 @@ test_that("power_prop finite N ratio solve-n round-trips (wald)", {
   res_pw <- power_prop(
     p1 = 0.30,
     p2 = 0.35,
-    n = res_n$n,
+    n = res_n$continuous$n,
     power = NULL,
     N = 2000,
     method = "wald"
@@ -487,7 +496,7 @@ test_that("power_prop finite vector N ratio solve-n round-trips across methods",
     res_pw <- power_prop(
       p1 = 0.30,
       p2 = 0.35,
-      n = res_n$n,
+      n = res_n$continuous$n,
       power = NULL,
       N = c(2500, 1800),
       method = m
@@ -701,9 +710,9 @@ test_that("the log-odds pooled null is weighted by the allocation", {
   n2 <- ((z_a * sqrt(V0) + z_b * sqrt(VA)) / abs(d))^2
 
   res <- power_prop(p1 = p1, p2 = p2, ratio = r, method = "logodds")
-  expect_equal(unname(res$n), c(r * n2, n2), tolerance = 1e-4)
-  expect_equal(res$power, 0.8, tolerance = 1e-8)
-  expect_equal(ceiling(unname(res$n)), c(523, 131))
+  expect_equal(unname(res$continuous$n), c(r * n2, n2), tolerance = 1e-4)
+  expect_equal(res$continuous$power, 0.8, tolerance = 1e-8)
+  expect_equal(ceiling(unname(res$continuous$n)), c(523, 131))
 
   # The unweighted null the allocation-weighted one replaces.
   pb0 <- (p1 + p2) / 2
@@ -724,11 +733,11 @@ test_that("equal allocation puts the log-odds pooled null at the midpoint", {
   n_ref <- ((z_a * sqrt(V0) + z_b * sqrt(VA)) / abs(d))^2
 
   res <- power_prop(p1 = p1, p2 = p2, method = "logodds")
-  expect_equal(unname(res$n), n_ref, tolerance = 1e-4)
-  expect_equal(res$power, 0.8, tolerance = 1e-8)
+  expect_equal(unname(res$continuous$n), n_ref, tolerance = 1e-4)
+  expect_equal(res$continuous$power, 0.8, tolerance = 1e-8)
   expect_equal(
-    res$n,
-    power_prop(p1 = p1, p2 = p2, ratio = 1, method = "logodds")$n
+    res$continuous$n,
+    power_prop(p1 = p1, p2 = p2, ratio = 1, method = "logodds")$continuous$n
   )
 })
 
@@ -782,14 +791,19 @@ test_that("log-odds sizing inverts to its target power at any allocation", {
       back <- power_prop(
         p1 = 0.1,
         p2 = 0.2,
-        n = res$n,
+        n = res$continuous$n,
         power = NULL,
         alternative = "one.sided",
         method = "logodds"
       )
       expect_equal(back$power, target, tolerance = 1e-10)
       expect_equal(
-        logodds_power_ref(0.1, 0.2, res$n, alternative = "one.sided"),
+        logodds_power_ref(
+          0.1,
+          0.2,
+          res$continuous$n,
+          alternative = "one.sided"
+        ),
         target,
         tolerance = 1e-10
       )
@@ -805,13 +819,13 @@ test_that("log-odds sizing inverts to its target power at any allocation", {
       back2 <- power_prop(
         p1 = 0.1,
         p2 = 0.2,
-        n = res2$n,
+        n = res2$continuous$n,
         power = NULL,
         method = "logodds"
       )
       expect_equal(back2$power, target, tolerance = 1e-8)
       expect_equal(
-        logodds_power_ref(0.1, 0.2, res2$n),
+        logodds_power_ref(0.1, 0.2, res2$continuous$n),
         back2$power,
         tolerance = 1e-12
       )
@@ -825,20 +839,25 @@ test_that("the log-odds pooled null includes the finite population correction", 
     back <- power_prop(
       p1 = 0.1,
       p2 = 0.2,
-      n = res$n,
+      n = res$continuous$n,
       N = N,
       power = NULL,
       method = "logodds"
     )
     expect_equal(back$power, 0.80, tolerance = 1e-6)
     expect_equal(
-      logodds_power_ref(0.1, 0.2, res$n, N = N),
+      logodds_power_ref(0.1, 0.2, res$continuous$n, N = N),
       0.80,
       tolerance = 1e-6
     )
     # a finite population is easier than an infinite one
-    inf_n <- power_prop(p1 = 0.1, p2 = 0.2, ratio = 4, method = "logodds")$n
-    expect_lt(res$n[[2]], inf_n[[2]])
+    inf_n <- power_prop(
+      p1 = 0.1,
+      p2 = 0.2,
+      ratio = 4,
+      method = "logodds"
+    )$continuous$n
+    expect_lt(res$continuous$n[[2]], inf_n[[2]])
   }
   res <- power_prop(
     p1 = 0.1,
@@ -983,7 +1002,7 @@ test_that("a one-sided log-odds size is the least that reaches the power", {
     while (pw_at(first) < target - 1e-9) {
       first <- first + 1
     }
-    expect_identical(ceiling(fit$n - 1e-9), first, label = target)
+    expect_identical(ceiling(fit$continuous$n - 1e-9), first, label = target)
     floor_hit <- floor_hit + (first == 2)
     seen <- seen + 1L
   }

@@ -386,14 +386,8 @@ effective_n.svyplan_n <- function(
   x <- .effective_n_rated(x, resp_rate, eligibility_rate)
   deff <- .deff_alloc(x, weights, aux_r2 = aux_r2, solution = solution)
   rate_h <- .alloc_summary_response_rates(x)$combined
-  size_only <- all(is.na(x$detail[["sd"]]))
-  n_h <- if (size_only) {
-    x$detail[["n"]] %||%
-      .solution_view(x, solution)$detail$.n
-  } else {
-    x$detail[["n"]] %||% x$detail$.n
-  }
-  total <- if (size_only) sum(n_h) else x[["n"]] %||% sum(n_h)
+  n_h <- x$detail[["n"]] %||% x$detail$.n
+  total <- x[["n"]] %||% sum(n_h)
   .effective_n(
     n %||% total,
     as.double(deff),

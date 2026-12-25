@@ -54,19 +54,19 @@ test_that("slopes hold at a unit whose variance is subnormal", {
   tiny <- budget_fit(1e-156, "y")
   expect_identical(tiny$optimization$slopes, "available")
   expect_same_values(
-    tiny$constraints$.sensitivity,
-    one$constraints$.sensitivity
+    tiny$continuous$constraints$.sensitivity,
+    one$continuous$constraints$.sensitivity
   )
   expect_same_values(
-    tiny$constraints$.objective_sensitivity,
-    one$constraints$.objective_sensitivity
+    tiny$continuous$constraints$.objective_sensitivity,
+    one$continuous$constraints$.objective_sensitivity
   )
   h <- 1e-5
-  refit <- (budget_fit(1e-156, "y", cv = 0.26 + h)$objective_value -
-    budget_fit(1e-156, "y", cv = 0.26 - h)$objective_value) /
+  refit <- (budget_fit(1e-156, "y", cv = 0.26 + h)$continuous$objective_value -
+    budget_fit(1e-156, "y", cv = 0.26 - h)$continuous$objective_value) /
     (2 * h)
   expect_equal(
-    tiny$constraints$.objective_sensitivity / refit,
+    tiny$continuous$constraints$.objective_sensitivity / refit,
     1,
     tolerance = 1e-4
   )
@@ -75,7 +75,7 @@ test_that("slopes hold at a unit whose variance is subnormal", {
   for (k in c(1e-156, 1e-157)) {
     pair <- budget_fit(k, c("y", "z"))
     expect_identical(pair$optimization$slopes, "available")
-    expect_true(all(is.na(pair$constraints$.sensitivity)))
+    expect_true(all(is.na(pair$continuous$constraints$.sensitivity)))
     expect_same_values(
       pair$optimization$budget_sensitivity,
       one$optimization$budget_sensitivity
@@ -84,8 +84,8 @@ test_that("slopes hold at a unit whose variance is subnormal", {
   two <- budget_fit(1e-156, c("y", "z"), sd_z = c(3, 1, 2), cv = c(0.26, 0.3))
   ref <- budget_fit(1, c("y", "z"), sd_z = c(3, 1, 2), cv = c(0.26, 0.3))
   expect_same_values(
-    two$constraints$.objective_sensitivity,
-    ref$constraints$.objective_sensitivity
+    two$continuous$constraints$.objective_sensitivity,
+    ref$continuous$constraints$.objective_sensitivity
   )
   cheapest <- lapply(c(1, 1e-156), function(k) {
     n_alloc_joint(
@@ -95,8 +95,8 @@ test_that("slopes hold at a unit whose variance is subnormal", {
     )
   })
   expect_same_values(
-    cheapest[[2]]$constraints$.sensitivity,
-    cheapest[[1]]$constraints$.sensitivity
+    cheapest[[2]]$continuous$constraints$.sensitivity,
+    cheapest[[1]]$continuous$constraints$.sensitivity
   )
 })
 
@@ -133,13 +133,23 @@ test_that("an unrelated target's unit cannot give equivalent targets separate pr
   }
   ref <- fit(rep(1, 3))
   mixed <- fit(c(1e-100, 1e140, 1e140))
-  expect_true(all(ref$constraints$.binding, mixed$constraints$.binding))
-  expect_identical(is.na(ref$constraints$.sensitivity), c(FALSE, TRUE, TRUE))
-  expect_same_values(
-    mixed$constraints$.sensitivity,
-    ref$constraints$.sensitivity
+  expect_true(all(
+    ref$continuous$constraints$.binding,
+    mixed$continuous$constraints$.binding
+  ))
+  expect_identical(
+    is.na(ref$continuous$constraints$.sensitivity),
+    c(FALSE, TRUE, TRUE)
   )
-  expect_equal(mixed$detail$.n, ref$detail$.n, tolerance = 1e-6)
+  expect_same_values(
+    mixed$continuous$constraints$.sensitivity,
+    ref$continuous$constraints$.sensitivity
+  )
+  expect_equal(
+    mixed$continuous$detail$.n,
+    ref$continuous$detail$.n,
+    tolerance = 1e-6
+  )
 })
 
 test_that("fixed-take worst caps use relative variances at extreme totals", {
@@ -160,13 +170,20 @@ test_that("fixed-take worst caps use relative variances at extreme totals", {
     ref <- fit(1, case[2])
     scaled <- fit(case[1], case[2])
     expect_identical(scaled$optimization$slopes, "available")
-    expect_same_values(scaled$objective_value, ref$objective_value)
+    expect_same_values(
+      scaled$continuous$objective_value,
+      ref$continuous$objective_value
+    )
     expect_same_values(
       scaled$optimization$budget_sensitivity,
       ref$optimization$budget_sensitivity
     )
-    expect_equal(scaled$detail$.n, ref$detail$.n, tolerance = 1e-6)
-    expect_identical(scaled$integer$detail$.n, ref$integer$detail$.n)
+    expect_equal(
+      scaled$continuous$detail$.n,
+      ref$continuous$detail$.n,
+      tolerance = 1e-6
+    )
+    expect_identical(scaled$detail$.n, ref$detail$.n)
   }
 })
 
@@ -226,7 +243,7 @@ test_that("an objective whose mean is negligible against its sd, or the reverse,
     for (k in c(1e70, 1e-70)) {
       inside <- fit(k, rule)
       expect_identical(inside$optimization$slopes, "available")
-      expect_identical(inside$integer$detail$.n, ref$integer$detail$.n)
+      expect_identical(inside$detail$.n, ref$detail$.n)
     }
   }
   ft <- function(k, rule) {
@@ -306,16 +323,19 @@ test_that("an objective measured in a unit near 1e-157 gives the unit-1 fit", {
         targets = data.frame(name = "y", cv = 0.26)
       )
     })
-    expect_same_values(fits[[2]]$objective_value, fits[[1]]$objective_value)
     expect_same_values(
-      fits[[2]]$constraints$.objective_sensitivity,
-      fits[[1]]$constraints$.objective_sensitivity
+      fits[[2]]$continuous$objective_value,
+      fits[[1]]$continuous$objective_value
+    )
+    expect_same_values(
+      fits[[2]]$continuous$constraints$.objective_sensitivity,
+      fits[[1]]$continuous$constraints$.objective_sensitivity
     )
     expect_same_values(
       fits[[2]]$optimization$budget_sensitivity,
       fits[[1]]$optimization$budget_sensitivity
     )
-    expect_identical(fits[[2]]$integer$detail$.n, fits[[1]]$integer$detail$.n)
+    expect_identical(fits[[2]]$detail$.n, fits[[1]]$detail$.n)
   }
 })
 
@@ -333,11 +353,11 @@ test_that("free-take designs do not depend on the measure's unit", {
   one <- cheapest(1)
   for (k in c(1e-19, 1e-100, 1e-158)) {
     fit <- cheapest(k)
-    expect_identical(fit$integer$cost, one$integer$cost)
+    expect_identical(fit$cost, one$cost)
     expect_identical(fit$optimization$slopes, "available")
     expect_same_values(
-      fit$constraints$.sensitivity,
-      one$constraints$.sensitivity
+      fit$continuous$constraints$.sensitivity,
+      one$continuous$constraints$.sensitivity
     )
   }
   ## Means a thousandth of the sd scale put the totals' squares below the
@@ -360,7 +380,10 @@ test_that("free-take designs do not depend on the measure's unit", {
         take_2_max = 18
       )
     })
-    expect_same_values(fits[[2]]$objective_value, fits[[1]]$objective_value)
+    expect_same_values(
+      fits[[2]]$continuous$objective_value,
+      fits[[1]]$continuous$objective_value
+    )
     expect_same_values(
       fits[[2]]$optimization$budget_sensitivity,
       fits[[1]]$optimization$budget_sensitivity
@@ -556,7 +579,7 @@ test_that("free-take budget proofs and bounds use the scaled dual price", {
         take_2_max = 18
       )
     })
-    expect_true(fits[[1]]$constraints$.binding)
+    expect_true(fits[[1]]$continuous$constraints$.binding)
     expect_true(is.finite(fits[[1]]$optimization$objective_lower_bound))
     expect_same_values(
       fits[[2]]$optimization$objective_lower_bound,
@@ -601,7 +624,7 @@ test_that("a free-take lower bound meets the closed-form optimum", {
         lower <- fit$optimization$objective_lower_bound
         expect_identical(fit$optimization$classification, "optimal")
         expect_equal(lower / best, 1, tolerance = 1e-9)
-        expect_lte(lower, fit$objective_value)
+        expect_lte(lower, fit$continuous$objective_value)
         expect_identical(fit$optimization$slopes, "available")
         expect_equal(
           fit$optimization$budget_sensitivity / (-best / budget),

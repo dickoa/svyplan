@@ -140,15 +140,15 @@
 #'     cluster frame, and 2 for a PSU register. In a register fit,
 #'     `params$stages` is 1 because clustering enters the precision model
 #'     through a design effect.
-#'   * `n`, `cost` and `status` are those of the continuous solution, and
+#'   * `n`, `cost` and `status` are those of the integer solution, and
 #'     `detail` gives its ultimate units `.n` and weights `.weight` by
 #'     stratum. Cluster frames also report PSU counts `.n_1` and stage takes
 #'     `.take_2`, ..., `.take_S` (an input `take_s` is kept as a separate
 #'     column).
-#'     `integer` is the integer solution, with the same fields and its own `detail`: `.n_1` PSUs with `.take_s` units at
-#'     each later stage.
+#'     `continuous` is the continuous solution, with the same fields and
+#'     its own `detail`.
 #'   * `constraints` reports each target, achieved precision, and pass
-#'     indicator at the continuous solution. `.multiplier` prices each target
+#'     indicator. In `continuous$constraints`, `.multiplier` prices each target
 #'     in cost, and `.sensitivity` is the change in minimum cost per unit
 #'     relaxation of the target. In budget mode, `.sensitivity` keeps the
 #'     objective fixed, and `.objective_sensitivity` gives the change in the
@@ -168,26 +168,25 @@
 #'     objective shares its price with the targets) withhold
 #'     `.objective_sensitivity` and `$optimization$budget_sensitivity`, and
 #'     `"budget_not_binding"` withholds `budget_sensitivity`. A refit with
-#'     the changed target or budget then measures its effect. `integer`
-#'     gives the whole total, the cost, the constraint results, `all_pass`
-#'     and the status of the search.
+#'     the changed target or budget then measures its effect.
+#'     `all_pass` is `TRUE` when the integer solution meets every target.
 #'     Whole counts are stored as doubles and can represent integers
 #'     exactly up to 2^53.
 #'   * `optimization` describes the continuous solution and contains the
 #'     record of the whole-unit search in `search`. Fixed-budget runs also report
 #'     `objective` and `objective_value`.
 #'   * With `min_n_domain`, `domain_floors` gives each floor's `.required`
-#'     and `.achieved` count and `.pass` at the continuous solution, and
-#'     `integer$domain_floors` the same at the integer solution.
+#'     and `.achieved` count and `.pass`, and `continuous$domain_floors` the
+#'     same at the continuous solution. There,
 #'     `.sensitivity` is the change in minimum cost per unit of floor, and
 #'     in budget mode `.objective_sensitivity` the change in the objective
 #'     per unit of floor at the fixed budget. Both are 0 for a floor with
 #'     slack, and follow `$optimization$slopes` as the target slopes do.
 #'   * For registers, `detail$.n_psu_certain` counts the certainty PSUs, and
-#'     `integer$detail` adds the remainder draws `.n_psu_draw`, their sum
+#'     `detail` also gives the remainder draws `.n_psu_draw`, their sum
 #'     with the certainty PSUs `.n_1`, and the units in certainty PSUs
 #'     `.n_certain`. `.take_2` gives the remainder take. Zoned fits add
-#'     `integer$detail$.n_zone`. The `psu` table gives `.certainty` and
+#'     `detail$.n_zone`. The `psu` table gives `.certainty` and
 #'     `.take_2` per PSU, plus `psu_id` and the input `certainty` if
 #'     supplied, `.zone` for zoned fits, and `.variance_stratum` with one
 #'     PSU per zone. On a certainty row, `.take_2` is the take of that PSU.
@@ -270,8 +269,8 @@
 #'
 #' ## The integer solution and its certificate
 #'
-#' `$integer` is the design for fieldwork, and its whole counts can
-#' differ from the continuous solution. `$integer$status` and
+#' The plain fields are the design for fieldwork, and its whole counts can
+#' differ from the continuous solution. `$status` and
 #' `$optimization$search` report whether the search proved optimality,
 #' reached the requested gap or stopped at its node limit.
 #'
@@ -372,7 +371,7 @@
 #'   objective = c("coverage", "income"), budget = 400,
 #'   min_n_domain = data.frame(domain = "region", level = "South", min_n = 150)
 #' )
-#' floored$integer$domain_floors
+#' floored$domain_floors
 #'
 #' # A ceiling of 60 on North urban moves sample to the other strata
 #' capped <- n_alloc_joint(
@@ -380,7 +379,7 @@
 #'   objective = "income", budget = 400,
 #'   max_n_stratum = c("North urban" = 60)
 #' )
-#' capped$integer$detail[c("stratum", ".n", ".upper", ".binding")]
+#' capped$detail[c("stratum", ".n", ".upper", ".binding")]
 #'
 #' # Fixed and free takes for a two-stage coverage plan
 #' cluster <- data.frame(
@@ -394,8 +393,8 @@
 #' held <- n_alloc_joint(cluster, coverage, targets = goal)
 #' open <- n_alloc_joint(transform(cluster, take_2 = NULL), coverage,
 #'                       targets = goal, take_2_min = 2, take_2_max = 20)
-#' held$integer$detail[c(".n_1", "take_2")]
-#' open$integer$detail[c(".n_1", ".take_2")]
+#' held$detail[c(".n_1", "take_2")]
+#' open$detail[c(".n_1", ".take_2")]
 #'
 #' # A register with two remainder PSUs drawn per zone
 #' register <- data.frame(stratum = "A", psu_id = seq_len(100), N = 1000)
@@ -404,7 +403,7 @@
 #'   coverage[1, ], targets = transform(goal, cv = 0.08),
 #'   psu = register, n_psu_per_zone = 2
 #' )
-#' zoned$integer$detail[c(".n_psu_certain", ".n_psu_draw", ".n_zone", ".n")]
+#' zoned$detail[c(".n_psu_certain", ".n_psu_draw", ".n_zone", ".n")]
 #' prec_alloc_joint(zoned)
 #'
 #' @export

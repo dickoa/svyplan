@@ -207,7 +207,7 @@ listing can return a \code{"heuristic"} design.}
 A \code{svyplan_alloc} object with \code{type = "alloc"} and \code{stages}, 1
 for an element frame and \eqn{S \ge 2} for a cluster frame. The total
 \code{n}, \code{cost}, \code{status} and the precision \code{se}, \code{moe}, \code{cv} and \code{rmoe}
-are those of the continuous solution. \code{binding} is \code{"lower_bound"} when a stratum is
+are those of the integer solution. \code{binding} is \code{"lower_bound"} when a stratum is
 at its lower bound, \code{"upper_bound"} when a stratum is at its upper
 bound and none at its lower bound, and \code{"none"} otherwise.
 
@@ -220,10 +220,10 @@ adds the takes \code{.take_2}, ..., \code{.take_S} (an input \code{take_s} is ke
 separate column), the PSU count \code{.n_1}, and, with stage populations, \code{N_1}, ...,
 \verb{N_\{S-1\}} and the first-stage sampling fraction \code{.frac_1 = .n_1 / N_1}.
 
-\verb{$integer} is the integer solution, with the same fields and its own \code{detail} and \code{domains} at the whole sizes and
-takes. Its \code{status} is the search status in the searched modes,
-\code{"optimal"} for the exact whole allocation at a fixed \code{n}, and \code{NA} for
-a rounded design. \code{as.integer()} returns its total, and
+\verb{$continuous} is the continuous solution, with the same fields and its
+own \code{detail} and \code{domains}. \code{status} is the search status in the
+searched modes, \code{"optimal"} for the exact whole allocation at a fixed \code{n}, and \code{NA} for
+a rounded design. \code{as.integer()} returns the total, and
 \code{as.data.frame()} returns either table. \verb{$optimization} records the search
 in the searched modes. \verb{$domains} has one row per domain when
 \code{domains} is set. \verb{$rates} has the rates of each stratum after the
@@ -336,7 +336,7 @@ takes every PSU and raises its free takes.
 
 In the searched modes, the integer solution is found by branch-and-bound
 over the whole PSU counts and the whole takes at every stage, within the
-limits of \code{control}. \verb{$integer$status} is \code{"optimal"}, or \code{"limit"}
+limits of \code{control}. \verb{$status} is \code{"optimal"}, or \code{"limit"}
 when the node limit stopped the search, and \verb{$optimization$search}
 records the search. With three or more stages, a stratum whose take
 combinations are too many to list keeps a greedy rounding of the
@@ -355,7 +355,7 @@ and a search that stops without a design stops with an error of class
 \code{svyplan_error_search_limit}. With \code{domains}, a domain whose design is
 set by its \code{min_n_domain} floor, or changed by the repair of that floor,
 is not proven either. Its record in \verb{$optimization$domains} is
-\code{"heuristic"} with a \code{reason}, and so is \verb{$integer$status}.
+\code{"heuristic"} with a \code{reason}, and so is \verb{$status}.
 }
 
 \subsection{Domains and steps}{
@@ -397,7 +397,7 @@ n_alloc(frame, n = 600, max_n_stratum = c(B = 200))
 pilot <- data.frame(stratum = c("A", "B"), N = 500, sd = 10)
 issued <- c(A = 80, B = 20)
 wave2 <- n_alloc(pilot, n = sum(issued) + 40, min_n_stratum = issued)
-wave2$integer$detail$.n - issued
+wave2$detail$.n - issued
 
 frame_domains <- data.frame(
   province = c("North", "North", "South", "South"),

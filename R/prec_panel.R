@@ -82,7 +82,7 @@
 #' # The round trip: precision at the wave the panel was sized for
 #' plan <- n_panel(target, retention = ret, resp_rate = 0.728)
 #' prec_panel(plan, solution = "continuous")$moe
-#' target$moe
+#' target$continuous$moe
 #' prec_panel(plan)$moe
 #'
 #' # A stored plan assessed under a lower retention
@@ -185,7 +185,7 @@ prec_panel.svyplan_panel <- function(n_recruit, ..., solution = "integer") {
 #' @keywords internal
 #' @noRd
 .panel_solution <- function(x, solution, default, several = FALSE) {
-  if (default && is.null(x[["integer"]]) && is.null(x$solved)) {
+  if (default && is.null(x$solved)) {
     return(NULL)
   }
   .refuse_solution(is.null(x$solved))
@@ -201,8 +201,17 @@ prec_panel.svyplan_panel <- function(n_recruit, ..., solution = "integer") {
 #' @noRd
 .panel_fit_without_integer <- function(x) {
   inherits(x, "svyplan_panel") &&
-    !is.null(x$solved) &&
-    is.null(x[["integer"]])
+    !is.null(x[["continuous"]]) &&
+    is.na(.panel_recruit(x))
+}
+
+#' Stop on a panel fit whose integer solution does not exist
+#' @keywords internal
+#' @noRd
+.check_integer_panel <- function(x) {
+  if (.panel_fit_without_integer(x)) {
+    .stop_panel_no_integer()
+  }
 }
 
 #' @keywords internal

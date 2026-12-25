@@ -4,7 +4,7 @@
 #' @exportS3Method survey::SE
 SE.svyplan_n <- function(object, ...) {
   .check_unused_dots(...)
-  .svyplan_fit_view(object)$se
+  object$se
 }
 
 #' @exportS3Method survey::SE
@@ -16,13 +16,13 @@ SE.svyplan_prec <- function(object, ...) {
 #' @exportS3Method survey::SE
 SE.svyplan_cluster <- function(object, ...) {
   .check_unused_dots(...)
-  .svyplan_fit_view(object)$se
+  object$se
 }
 
 #' @exportS3Method survey::cv
 cv.svyplan_n <- function(object, ...) {
   .check_unused_dots(...)
-  .svyplan_fit_view(object)$cv
+  object$cv
 }
 
 #' @exportS3Method survey::cv
@@ -34,39 +34,28 @@ cv.svyplan_prec <- function(object, ...) {
 #' @exportS3Method survey::cv
 cv.svyplan_cluster <- function(object, ...) {
   .check_unused_dots(...)
-  .svyplan_fit_view(object)$cv
+  object$cv
 }
 
 #' `SE()` and `cv()` for results that may not store a standard error
 #'
 #' Read with `[[` so that a class without `se` gives `NA` rather than a
 #' partial match on another field (`$se` on a stratification result finds
-#' `search`). A fit with two solutions is read at its integer solution.
+#' `search`). A panel without an integer solution is an error.
 #' @keywords internal
 #' @noRd
 .svyplan_se <- function(object, ...) {
   .check_unused_dots(...)
-  .svyplan_fit_view(object)[["se"]] %||% NA_real_
+  .check_integer_panel(object)
+  object[["se"]] %||% NA_real_
 }
 
 #' @keywords internal
 #' @noRd
 .svyplan_cv <- function(object, ...) {
   .check_unused_dots(...)
-  .svyplan_fit_view(object)[["cv"]] %||% NA_real_
-}
-
-#' The integer solution of a fit that stores two, or the result itself
-#' @keywords internal
-#' @noRd
-.svyplan_fit_view <- function(object) {
-  if (.panel_fit_without_integer(object)) {
-    .stop_panel_no_integer()
-  }
-  if (is.null(object[["integer"]])) {
-    return(object)
-  }
-  .solution_view(object, "integer")
+  .check_integer_panel(object)
+  object[["cv"]] %||% NA_real_
 }
 
 #' @exportS3Method survey::SE
@@ -76,7 +65,7 @@ SE.svyplan_alloc <- function(object, ...) .svyplan_se(object, ...)
 SE.svyplan_twophase <- function(object, ...) {
   .check_unused_dots(...)
   mu <- object$params$mu
-  cv <- .svyplan_fit_view(object)$cv
+  cv <- object$cv
   if (is.null(mu) || is.na(cv)) NA_real_ else cv * abs(mu)
 }
 

@@ -134,8 +134,9 @@ plot.svyplan_power <- function(x, npoints = 101L, ...) {
       call. = FALSE
     )
   }
-  n_lo <- min(x$n, max(10, x$n * 0.1))
-  n_hi <- .power_curve_reach(x, max(x$n, n_lo), x$n * 3)
+  n <- .continuous(x)$n
+  n_lo <- min(n, max(10, n * 0.1))
+  n_hi <- .power_curve_reach(x, max(n, n_lo), n * 3)
   n_seq <- seq(n_lo, n_hi, length.out = npoints)
 
   pw_seq <- .power_curve_quiet(x, n_seq)
@@ -159,11 +160,10 @@ plot.svyplan_power <- function(x, npoints = 101L, ...) {
   args <- modifyList(defaults, list(...))
   do.call(plot, c(list(x = n_seq, y = pw_seq), args))
 
-  at <- if (is.null(x[["integer"]])) x else .solution_view(x, "integer")
-  abline(h = at$power, lty = 2, col = "grey50")
-  abline(v = at$n, lty = 2, col = "grey50")
+  abline(h = x$power, lty = 2, col = "grey50")
+  abline(v = x$n, lty = 2, col = "grey50")
   abline(h = x$params$alpha, lty = 3, col = "grey70")
-  points(at$n, at$power, pch = 19)
+  points(x$n, x$power, pch = 19)
 
   invisible(x)
 }
@@ -1054,7 +1054,7 @@ plot.svyplan_overlap <- function(x, ...) {
     )
     # the integer solution is the true floor: the continuous solution is not
     # itself affordable in whole units
-    if (!is.null(floor_fit)) lo <- floor_fit$integer$cost
+    if (!is.null(floor_fit)) lo <- floor_fit$cost
   } else if (!is.null(problem <- .joint_problem(x))) {
     # the cheapest whole design meeting the floors, which a fractional
     # floor rounds up, or every stratum at its lower bound

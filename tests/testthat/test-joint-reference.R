@@ -15,19 +15,19 @@ test_that("the Bethel minimum cost at a CV of 0.06 matches an independent solve"
   expect_identical(fit$optimization$classification, "optimal")
   expect_equal(fit$params$achieved$cost, 241.13987, tolerance = 1e-6)
   expect_equal(
-    fit$constraints$.cv,
+    fit$continuous$constraints$.cv,
     c(0.06, 0.06, 0.04820675, 0.05025695),
     tolerance = 1e-6
   )
   ## Every target shares one total and one CV, so the multipliers normalized
   ## to sum 1 are the paper's lambda*.
-  m <- fit$constraints$.multiplier
+  m <- fit$continuous$constraints$.multiplier
   expect_equal(m / sum(m), c(0.6669, 0.3331, 0, 0), tolerance = 1e-3)
   expect_identical(m[3:4], c(0, 0))
   ## Unit costs make every whole cost an integer, so 242 is the least whole
   ## cost above 241.14.
-  expect_identical(fit$integer$cost, 242)
-  expect_true(fit$integer$all_pass)
+  expect_identical(fit$cost, 242)
+  expect_true(fit$all_pass)
 })
 
 test_that("the equal-priority sum within a budget matches its closed form", {
@@ -46,10 +46,18 @@ test_that("the equal-priority sum within a budget matches its closed form", {
   n <- 241 * sqrt(D) / sum(sqrt(D))
   relvar <- drop(ref$d_qh %*% (1 / n))
   expect_identical(fit$optimization$classification, "optimal")
-  expect_equal(fit$detail$.n, unname(n), tolerance = 1e-8)
-  expect_equal(fit$objective$.relvar, unname(relvar), tolerance = 1e-8)
-  expect_equal(fit$objective_value, sum(relvar), tolerance = 1e-8)
-  expect_equal(max(sqrt(fit$objective$.relvar)), 0.0645398, tolerance = 1e-6)
+  expect_equal(fit$continuous$detail$.n, unname(n), tolerance = 1e-8)
+  expect_equal(
+    fit$continuous$objective$.relvar,
+    unname(relvar),
+    tolerance = 1e-8
+  )
+  expect_equal(fit$continuous$objective_value, sum(relvar), tolerance = 1e-8)
+  expect_equal(
+    max(sqrt(fit$continuous$objective$.relvar)),
+    0.0645398,
+    tolerance = 1e-6
+  )
 })
 
 test_that("regional CV caps within a budget match an independent solve", {
@@ -74,13 +82,15 @@ test_that("regional CV caps within a budget match an independent solve", {
   opt <- fit$optimization
   expect_identical(opt$classification, "optimal")
   expect_equal(fit$params$achieved$cost, 241, tolerance = 1e-8)
-  expect_equal(fit$objective_value, 0.0115320035, tolerance = 1e-6)
+  expect_equal(fit$continuous$objective_value, 0.0115320035, tolerance = 1e-6)
   ## The tolerance is relative only for values above it, hence the scale.
   expect_equal(-1e5 * opt$budget_sensitivity, 5.240969, tolerance = 1e-3)
   ## The multiplier prices a cap on the regional variance in cost units.
   ## Times sum(N)^2 and over the objective multiplier, it is the objective's
   ## price per unit of the paper's normalized bound.
-  price <- fit$constraints$.multiplier * sum(ref$N)^2 / opt$objective_multiplier
+  price <- fit$continuous$constraints$.multiplier *
+    sum(ref$N)^2 /
+    opt$objective_multiplier
   expect_identical(price[1], 0)
   expect_equal(price[2:3], c(0.59553, 0.091177), tolerance = 1e-3)
 })
@@ -110,8 +120,8 @@ summary_text <- function(fit) {
 }
 
 centered_slope <- function(make, value, h, ...) {
-  up <- budget_slope_fit(make(value + h), ...)$objective_value
-  down <- budget_slope_fit(make(value - h), ...)$objective_value
+  up <- budget_slope_fit(make(value + h), ...)$continuous$objective_value
+  down <- budget_slope_fit(make(value - h), ...)$continuous$objective_value
   (up - down) / (2 * h)
 }
 
@@ -121,12 +131,12 @@ test_that("the objective slope at a held budget matches centered refits", {
   ## near 1e-10, so a step below 1e-5 measures its noise, not the slope.
   age <- function(cv) data.frame(name = "Age", cv = cv)
   fit <- budget_slope_fit(age(0.061))
-  slope <- fit$constraints$.objective_sensitivity
+  slope <- fit$continuous$constraints$.objective_sensitivity
   expect_identical(fit$optimization$slopes, "available")
   expect_equal(slope, -0.05035477, tolerance = 1e-6)
   expect_equal(
     slope,
-    fit$constraints$.sensitivity /
+    fit$continuous$constraints$.sensitivity /
       fit$optimization$objective_multiplier,
     tolerance = 1e-12
   )
@@ -146,10 +156,10 @@ test_that("the objective slope at a held budget matches centered refits", {
     }
     value <- if (metric == "moe") 0.12 else 0.13
     fit <- budget_slope_fit(target(value), df = 12)
-    expect_true(fit$constraints$.binding, label = metric)
+    expect_true(fit$continuous$constraints$.binding, label = metric)
     expect_equal(
       centered_slope(target, value, 1e-4, df = 12),
-      fit$constraints$.objective_sensitivity,
+      fit$continuous$constraints$.objective_sensitivity,
       tolerance = 1e-4,
       label = metric
     )
@@ -161,9 +171,9 @@ test_that("a slack target has a zero slope and an unidentified one is missing", 
     name = c("Age", "Oil"),
     cv = c(0.061, 0.2)
   ))
-  expect_identical(fit$constraints$.binding, c(TRUE, FALSE))
-  expect_identical(fit$constraints$.objective_sensitivity[2], 0)
-  expect_false(is.na(fit$constraints$.objective_sensitivity[1]))
+  expect_identical(fit$continuous$constraints$.binding, c(TRUE, FALSE))
+  expect_identical(fit$continuous$constraints$.objective_sensitivity[2], 0)
+  expect_false(is.na(fit$continuous$constraints$.objective_sensitivity[1]))
 
   ## A CV target and the RMOE target it implies are the same constraint.
   twin <- data.frame(
@@ -176,14 +186,17 @@ test_that("a slack target has a zero slope and an unidentified one is missing", 
   fit <- budget_slope_fit(twin)
   expect_identical(fit$optimization$slopes, "available")
   expect_identical(
-    fit$constraints$.objective_sensitivity,
+    fit$continuous$constraints$.objective_sensitivity,
     c(NA_real_, NA_real_)
   )
-  expect_identical(fit$constraints$.sensitivity, c(NA_real_, NA_real_))
+  expect_identical(
+    fit$continuous$constraints$.sensitivity,
+    c(NA_real_, NA_real_)
+  )
 
   loose <- budget_slope_fit(data.frame(name = "Age", cv = 0.061), budget = 1e6)
   expect_identical(loose$optimization$slopes, "budget_not_binding")
-  expect_identical(loose$constraints$.objective_sensitivity, 0)
+  expect_identical(loose$continuous$constraints$.objective_sensitivity, 0)
   expect_match(summary_text(loose), "The budget does not bind", fixed = TRUE)
 
   ## The objective covers region r1 only, so it reaches its floor below the
@@ -208,11 +221,11 @@ test_that("a slack target has a zero slope and an unidentified one is missing", 
   }
   fit <- floor_fit(0.8)
   expect_identical(fit$optimization$slopes, "budget_not_binding")
-  expect_true(fit$constraints$.binding)
-  expect_identical(fit$constraints$.objective_sensitivity, 0)
-  moved <- floor_fit(0.8 + 1e-4)$objective_value -
-    floor_fit(0.8 - 1e-4)$objective_value
-  expect_lt(abs(moved), 1e-8 * fit$objective_value)
+  expect_true(fit$continuous$constraints$.binding)
+  expect_identical(fit$continuous$constraints$.objective_sensitivity, 0)
+  moved <- floor_fit(0.8 + 1e-4)$continuous$objective_value -
+    floor_fit(0.8 - 1e-4)$continuous$objective_value
+  expect_lt(abs(moved), 1e-8 * fit$continuous$objective_value)
 })
 
 test_that("the slope is missing at the cheapest budget and exact above it", {
@@ -327,11 +340,14 @@ test_that("the slopes of a fit do not depend on a measure's unit", {
       measures,
       targets = data.frame(name = c("y", "w"), cv = c(0.26, 0.2))
     )
-    expect_true(all(budget$constraints$.binding, cheapest$constraints$.binding))
+    expect_true(all(
+      budget$continuous$constraints$.binding,
+      cheapest$continuous$constraints$.binding
+    ))
     c(
-      budget$constraints$.sensitivity,
-      budget$constraints$.objective_sensitivity,
-      cheapest$constraints$.sensitivity
+      budget$continuous$constraints$.sensitivity,
+      budget$continuous$constraints$.objective_sensitivity,
+      cheapest$continuous$constraints$.sensitivity
     )
   })
   expect_true(all(is.finite(slopes[[1]])))
@@ -366,8 +382,8 @@ test_that("the objective slope of a register budget fit is missing", {
     psu = psu
   )
   expect_identical(fit$optimization$slopes, "register")
-  expect_true(all(is.na(fit$constraints$.objective_sensitivity)))
-  expect_true(all(is.na(fit$constraints$.sensitivity)))
+  expect_true(all(is.na(fit$continuous$constraints$.objective_sensitivity)))
+  expect_true(all(is.na(fit$continuous$constraints$.sensitivity)))
   expect_true(is.na(fit$optimization$budget_sensitivity))
   cheapest <- n_alloc_joint(
     frame,
@@ -376,7 +392,7 @@ test_that("the objective slope of a register budget fit is missing", {
     psu = psu
   )
   expect_identical(cheapest$optimization$slopes, "register")
-  expect_true(all(is.na(cheapest$constraints$.sensitivity)))
+  expect_true(all(is.na(cheapest$continuous$constraints$.sensitivity)))
   expect_match(
     summary_text(fit),
     "not reported for a PSU register",
@@ -387,7 +403,7 @@ test_that("the objective slope of a register budget fit is missing", {
 test_that("a budget fit saved before the objective slope still prints", {
   fit <- budget_slope_fit(data.frame(name = "Age", cv = 0.061))
   expect_match(summary_text(fit), "holds the budget at 241.", fixed = TRUE)
-  fit$constraints$.objective_sensitivity <- NULL
+  fit$continuous$constraints$.objective_sensitivity <- NULL
   fit$optimization$slopes <- NULL
   expect_output(print(fit), "objective")
   out <- capture.output(print(summary(fit)))
@@ -415,15 +431,17 @@ test_that("with a shared price, the other targets keep their slopes", {
     )
   }
   fit <- run(0.05)
-  expect_identical(fit$constraints$.binding, c(TRUE, TRUE, TRUE))
+  expect_identical(fit$continuous$constraints$.binding, c(TRUE, TRUE, TRUE))
   expect_identical(fit$optimization$slopes, "available")
-  expect_true(all(is.na(fit$constraints$.objective_sensitivity[1:2])))
-  expect_true(all(is.na(fit$constraints$.sensitivity[1:2])))
+  expect_true(all(is.na(fit$continuous$constraints$.objective_sensitivity[
+    1:2
+  ])))
+  expect_true(all(is.na(fit$continuous$constraints$.sensitivity[1:2])))
   h <- 1e-6
   expect_equal(
-    fit$constraints$.objective_sensitivity[3],
-    (run(0.05 + h)$objective_value -
-      run(0.05 - h)$objective_value) /
+    fit$continuous$constraints$.objective_sensitivity[3],
+    (run(0.05 + h)$continuous$objective_value -
+      run(0.05 - h)$continuous$objective_value) /
       (2 * h),
     tolerance = 1e-5
   )
@@ -441,8 +459,12 @@ test_that("coincident targets in a minimum-cost fit have no slopes", {
     rbind(z$measures, copy),
     targets = data.frame(name = c("vaccination", "other"), cv = 0.05)
   )
-  expect_equal(fit$constraints$.achieved, c(0.05, 0.05), tolerance = 1e-6)
-  expect_true(all(is.na(fit$constraints$.sensitivity)))
+  expect_equal(
+    fit$continuous$constraints$.achieved,
+    c(0.05, 0.05),
+    tolerance = 1e-6
+  )
+  expect_true(all(is.na(fit$continuous$constraints$.sensitivity)))
   expect_identical(fit$optimization$slopes, "available")
 })
 
@@ -456,11 +478,11 @@ test_that("every slope is withheld at a whole budget floor", {
     budget = 100,
     fpc = "none"
   )
-  expect_identical(fit$integer$cost, 100)
+  expect_identical(fit$cost, 100)
   expect_identical(fit$optimization$slopes, "budget_at_minimum")
   expect_true(is.na(fit$optimization$budget_sensitivity))
-  expect_true(is.na(fit$constraints$.objective_sensitivity))
-  expect_true(is.na(fit$constraints$.sensitivity))
+  expect_true(is.na(fit$continuous$constraints$.objective_sensitivity))
+  expect_true(is.na(fit$continuous$constraints$.sensitivity))
   expect_match(
     summary_text(fit),
     "budget sensitivity not reported",
@@ -493,10 +515,10 @@ test_that("the worst rule ties beyond an expensive stratum and reaches a census"
       objective_rule = "worst",
       fpc = fpc
     )
-    expect_equal(fit$integer$detail$.n, c(2, 2, 1), label = fpc)
-    expect_identical(fit$integer$status, "optimal", label = fpc)
+    expect_equal(fit$detail$.n, c(2, 2, 1), label = fpc)
+    expect_identical(fit$status, "optimal", label = fpc)
     expect_equal(
-      fit$objective_value,
+      fit$continuous$objective_value,
       if (fpc == "unit") 0 else 1,
       tolerance = 1e-12,
       label = fpc

@@ -43,7 +43,7 @@ test_that("positive overlap must fit the finite responding frame", {
     overlap_cor = .3
   )
   expect_gt(fit$se, 0)
-  expect_equal(n_change(fit)$n, c(80, 60), tolerance = 1e-8)
+  expect_equal(n_change(fit)$continuous$n, c(80, 60), tolerance = 1e-8)
   expect_error(
     prec_change(var = 1, n = c(80, 60.001), N = 100, overlap = .5),
     "overlap is infeasible"
@@ -127,7 +127,7 @@ test_that("power sizing brackets only feasible sizes including the endpoint", {
       overlap_cor = 1,
       alternative = alternative
     )
-    expect_equal(fit$n, n_max)
+    expect_equal(fit$continuous$n, n_max)
     expect_error(
       power_mean(
         var = 1,
@@ -159,7 +159,7 @@ test_that("power sizing brackets only feasible sizes including the endpoint", {
       overlap_cor = .3,
       alternative = alternative
     )
-    expect_equal(back$n, n_max)
+    expect_equal(back$continuous$n, n_max)
     # At N = 100 the endpoint 100/1.5 fits only before rounding up, since
     # the whole size 67 needs 100.5 distinct units.
     edge <- power_mean(
@@ -195,7 +195,13 @@ test_that("power sizing brackets only feasible sizes including the endpoint", {
     "unattainable.*overlap"
   )
   expect_equal(
-    power_mean(var = 1, effect = 100, power = .8, N = 2, overlap = 1)$n,
+    power_mean(
+      var = 1,
+      effect = 100,
+      power = .8,
+      N = 2,
+      overlap = 1
+    )$continuous$n,
     2
   )
 })
@@ -223,7 +229,7 @@ test_that("DiD overlap is within each arm and supports unequal arm sizes", {
     overlap = 1,
     overlap_cor = .5
   )
-  expect_equal(unname(back$n), c(80, 40), tolerance = 1e-7)
+  expect_equal(unname(back$continuous$n), c(80, 40), tolerance = 1e-7)
   expect_error(
     power_did(
       c(0, .2),
@@ -269,7 +275,7 @@ test_that("DiD overlap is within each arm and supports unequal arm sizes", {
     overlap = .5,
     overlap_cor = .5
   )
-  expect_equal(unname(back$n), c(60, 30), tolerance = 1e-7)
+  expect_equal(unname(back$continuous$n), c(60, 30), tolerance = 1e-7)
 })
 
 test_that("pooled feasibility checks later lags even at zero correlation", {
@@ -324,9 +330,9 @@ test_that("a named pair of equal N is one population and adds no names", {
   N <- c(before = 300, after = 300)
   for (r in c(1, 1.2)) {
     fit <- n_change(var = 1, moe = 0.3, N = N, overlap = 0.5, ratio = r)
-    expect_null(names(fit$n))
-    expect_null(names(fit$se))
-    expect_null(names(fit$moe))
+    expect_null(names(fit$continuous$n))
+    expect_null(names(fit$continuous$se))
+    expect_null(names(fit$continuous$moe))
     expect_equal(prec_change(fit, solution = "continuous")$moe, 0.3)
   }
   expect_silent(power_mean(var = 1, effect = 1, N = N, overlap = 0.5))

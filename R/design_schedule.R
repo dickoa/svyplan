@@ -46,7 +46,7 @@
 #'   a new cohort is drawn each time its life returns to the start of the
 #'   pattern, as the section on retained PSUs describes.
 #' @param entrants Which entrant count to field when the plan has an
-#'   assurance, `"expected"` for `$n_entrants` or `"assured"` for
+#'   assurance, `"expected"` for `$continuous$n_entrants` or `"assured"` for
 #'   `$n_assured`. It must be declared for such a plan, since the expected
 #'   count does not keep the assurance. Without an assurance, it is
 #'   `"expected"` and can be left `NULL`. Recorded as `$entrant_basis`.
@@ -57,8 +57,8 @@
 #'
 #' @return An `svyplan_schedule` list with scalar planning metadata and four
 #'   data frames. The metadata are `start`, the start of the panel plan,
-#'   `n_entrants`, `n_in_sample` and `n_held` from the panel plan, at its
-#'   assured count when `entrant_basis` is `"assured"`, and `n_cohorts`, the
+#'   `n_entrants`, `n_in_sample` and `n_held` from the continuous solution of
+#'   the panel plan, at its assured count when `entrant_basis` is `"assured"`, and `n_cohorts`, the
 #'   cohorts in sample at a period, which is the number of visits.
 #'   `life_length` is the life in periods, gaps included, and `horizon`
 #'   counts periods. `equilibrium_from` is the first period at equilibrium,
@@ -95,7 +95,7 @@
 #'     [as.data.frame()] returns this view.}
 #' }
 #'
-#' The generated activity is checked against `panel_plan$period_visits`
+#' The generated activity is checked against `panel_plan$continuous$period_visits`
 #' over every shared period that the horizon policy has not changed. Its
 #' realized issued overlap is also checked against the overlap the rotation
 #' produces, at every period with the full sample in the field for which
@@ -392,7 +392,8 @@ design_schedule <- function(
   retain_psus <- .schedule_retain(retain_psus, take)
   subrounds <- .schedule_whole(subrounds, "subrounds")
 
-  entrant_issue <- unname(panel_plan$n_entrants)
+  sized <- .continuous(panel_plan)
+  entrant_issue <- unname(sized$n_entrants)
   plan <- .schedule_plan(
     panel_plan$start,
     life_length,
@@ -443,7 +444,7 @@ design_schedule <- function(
   }
   .check_schedule_startup(
     reporting,
-    panel_plan$period_visits,
+    sized$period_visits,
     horizon_policy,
     last_open
   )
@@ -453,7 +454,7 @@ design_schedule <- function(
     panel_issue,
     take,
     panel_plan$target$params$N %||% Inf,
-    panel_plan$n_held
+    sized$n_held
   )
 
   schedule <- tables$schedule
@@ -492,8 +493,8 @@ design_schedule <- function(
     requires_disjoint_entrants = identical(refreshment, "entrant_register"),
     n_entrants = entrant_issue,
     entrant_basis = entrants,
-    n_in_sample = unname(panel_plan$n_in_sample),
-    n_held = unname(panel_plan$n_held),
+    n_in_sample = unname(sized$n_in_sample),
+    n_held = unname(sized$n_held),
     n_cohorts = as.integer(panel_plan$n_cohorts),
     panel_parameters = .schedule_panel_parameters(
       schedule,
@@ -527,7 +528,7 @@ design_schedule <- function(
         sprintf(
           "the plan has an assured entrant count, %s per period against %s expected; declare entrants = \"assured\" to field it, or entrants = \"expected\" to field the expected count without the assurance",
           .fmt_count_n(assured),
-          format(signif(panel_plan$n_entrants, 4))
+          format(signif(.continuous(panel_plan)$n_entrants, 4))
         ),
         call. = FALSE
       )
@@ -1625,7 +1626,7 @@ design_schedule <- function(
     !isTRUE(all.equal(got, want, tolerance = 1e-10, check.attributes = FALSE))
   ) {
     stop(
-      "internal schedule defect: generated activity does not reconcile with panel_plan$period_visits",
+      "internal schedule defect: generated activity does not reconcile with panel_plan$continuous$period_visits",
       call. = FALSE
     )
   }

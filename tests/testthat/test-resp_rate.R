@@ -1,20 +1,20 @@
 test_that("n_prop resp_rate inflates sample size", {
   base <- n_prop(p = 0.3, moe = 0.05)
   rr <- n_prop(p = 0.3, moe = 0.05, resp_rate = 0.8)
-  expect_equal(rr$n, base$n / 0.8, tolerance = 1e-6)
+  expect_equal(rr$continuous$n, base$continuous$n / 0.8, tolerance = 1e-6)
   expect_equal(rr$params$resp_rate, 0.8)
 })
 
 test_that("n_prop resp_rate = 1 gives same result", {
   base <- n_prop(p = 0.3, moe = 0.05)
   rr <- n_prop(p = 0.3, moe = 0.05, resp_rate = 1)
-  expect_equal(rr$n, base$n, tolerance = 1e-6)
+  expect_equal(rr$continuous$n, base$continuous$n, tolerance = 1e-6)
 })
 
 test_that("n_mean resp_rate inflates sample size", {
   base <- n_mean(var = 100, moe = 2)
   rr <- n_mean(var = 100, moe = 2, resp_rate = 0.8)
-  expect_equal(rr$n, base$n / 0.8, tolerance = 1e-6)
+  expect_equal(rr$continuous$n, base$continuous$n / 0.8, tolerance = 1e-6)
 })
 
 test_that("n_cluster stage-1 resp_rate inflates stage-1 in CV mode", {
@@ -31,14 +31,18 @@ test_that("n_cluster stage-1 resp_rate inflates stage-1 in CV mode", {
     resp_rate = c(0.8, 1),
     unit_relvar = 1
   )
-  expect_equal(rr$n[1], base$n[1] / 0.8, tolerance = 1e-6)
-  expect_equal(unname(rr$n[2]), unname(base$n[2]), tolerance = 1e-6)
+  expect_equal(rr$continuous$n[1], base$continuous$n[1] / 0.8, tolerance = 1e-6)
+  expect_equal(
+    unname(rr$continuous$n[2]),
+    unname(base$continuous$n[2]),
+    tolerance = 1e-6
+  )
 })
 
 test_that("power_prop resp_rate works for solve-n", {
   base <- power_prop(p1 = 0.3, p2 = 0.35, n = NULL, power = 0.8)
   rr <- power_prop(p1 = 0.3, p2 = 0.35, n = NULL, power = 0.8, resp_rate = 0.8)
-  expect_equal(rr$n, base$n / 0.8, tolerance = 1e-6)
+  expect_equal(rr$continuous$n, base$continuous$n / 0.8, tolerance = 1e-6)
 })
 
 test_that("power_mean resp_rate works for solve-n", {
@@ -50,7 +54,7 @@ test_that("power_mean resp_rate works for solve-n", {
     power = 0.8,
     resp_rate = 0.8
   )
-  expect_equal(rr$n, base$n / 0.8, tolerance = 1e-6)
+  expect_equal(rr$continuous$n, base$continuous$n / 0.8, tolerance = 1e-6)
 })
 
 test_that("resp_rate validation works", {
@@ -86,14 +90,14 @@ test_that("print hides net when resp_rate = 1", {
 test_that("resp_rate near boundary (0.01) inflates heavily", {
   base <- n_prop(p = 0.3, moe = 0.05)
   rr <- n_prop(p = 0.3, moe = 0.05, resp_rate = 0.01)
-  expect_equal(rr$n, base$n / 0.01, tolerance = 1e-6)
+  expect_equal(rr$continuous$n, base$continuous$n / 0.01, tolerance = 1e-6)
 })
 
 test_that("resp_rate = 0.99 barely inflates", {
   base <- n_prop(p = 0.3, moe = 0.05)
   rr <- n_prop(p = 0.3, moe = 0.05, resp_rate = 0.99)
-  expect_equal(rr$n, base$n / 0.99, tolerance = 1e-6)
-  expect_true(abs(rr$n - base$n) < 5)
+  expect_equal(rr$continuous$n, base$continuous$n / 0.99, tolerance = 1e-6)
+  expect_true(abs(rr$continuous$n - base$continuous$n) < 5)
 })
 
 test_that("n_multi accepts a scalar response-rate default", {
@@ -104,8 +108,8 @@ test_that("n_multi accepts a scalar response-rate default", {
   )
   scalar <- n_multi(indicators, resp_rate = 0.8)
   column <- n_multi(transform(indicators, resp_rate = 0.8))
-  expect_equal(scalar$n, column$n)
-  expect_equal(scalar$detail$.n, column$detail$.n)
+  expect_equal(scalar$continuous$n, column$continuous$n)
+  expect_equal(scalar$continuous$detail$.n, column$continuous$detail$.n)
   expect_equal(scalar$indicators$resp_rate, c(0.8, 0.8))
 })
 
@@ -118,10 +122,10 @@ test_that("multi response-rate columns override the scalar row by row", {
   result <- n_multi(indicators, resp_rate = 0.8)
   expect_equal(result$indicators$resp_rate, c(0.6, 0.8))
   expect_equal(
-    result$detail$.n,
+    result$continuous$detail$.n,
     c(
-      n_prop(0.3, moe = 0.05, resp_rate = 0.6)$n,
-      n_prop(0.5, moe = 0.04, resp_rate = 0.8)$n
+      n_prop(0.3, moe = 0.05, resp_rate = 0.6)$continuous$n,
+      n_prop(0.5, moe = 0.04, resp_rate = 0.8)$continuous$n
     )
   )
 })
@@ -162,8 +166,8 @@ test_that("multi-cluster scalar stage rates match indicator columns", {
     transform(indicators, resp_rate_1 = 0.9, resp_rate = 0.8),
     stage_cost = c(500, 50)
   )
-  expect_equal(direct$n, column$n)
-  expect_equal(direct$total_n, column$total_n)
+  expect_equal(direct$continuous$n, column$continuous$n)
+  expect_equal(direct$continuous$total_n, column$continuous$total_n)
 
   achieved <- prec_cluster(
     data.frame(p = 0.3, n_1 = 40, take_2 = 10, icc_1 = 0.05),
@@ -238,26 +242,26 @@ test_that("prec_mean resp_rate deflates effective n", {
 
 test_that("n_prop and prec_prop round-trip with resp_rate", {
   s <- n_prop(p = 0.3, moe = 0.05, resp_rate = 0.8)
-  p <- prec_prop(p = 0.3, n = s$n, resp_rate = 0.8)
+  p <- prec_prop(p = 0.3, n = s$continuous$n, resp_rate = 0.8)
   expect_equal(p$moe, 0.05, tolerance = 1e-6)
 })
 
 test_that("n_mean and prec_mean round-trip with resp_rate", {
   s <- n_mean(var = 100, moe = 2, resp_rate = 0.8)
-  p <- prec_mean(var = 100, n = s$n, resp_rate = 0.8)
+  p <- prec_mean(var = 100, n = s$continuous$n, resp_rate = 0.8)
   expect_equal(p$moe, 2, tolerance = 1e-6)
 })
 
 test_that("resp_rate interacts correctly with deff", {
   base <- n_prop(p = 0.3, moe = 0.05)
   both <- n_prop(p = 0.3, moe = 0.05, deff = 2, resp_rate = 0.8)
-  expect_equal(both$n, base$n * 2 / 0.8, tolerance = 1e-6)
+  expect_equal(both$continuous$n, base$continuous$n * 2 / 0.8, tolerance = 1e-6)
 })
 
 test_that("resp_rate interacts correctly with FPC", {
   s1 <- n_prop(p = 0.3, moe = 0.05, N = 1000)
   s2 <- n_prop(p = 0.3, moe = 0.05, N = 1000, resp_rate = 0.8)
-  expect_equal(s2$n, s1$n / 0.8, tolerance = 1e-6)
+  expect_equal(s2$continuous$n, s1$continuous$n / 0.8, tolerance = 1e-6)
 })
 
 test_that("power_prop resp_rate works for solve-power", {
@@ -293,25 +297,25 @@ test_that("the cluster family's two rates act at different stages", {
   # Losing whole PSUs is a pure sample-size loss: the take is unchanged and
   # stage 1 is inflated to cover it.
   expect_equal(
-    unname(psu$n[["stage_2"]]),
-    unname(base$n[["stage_2"]]),
+    unname(psu$continuous$n[["stage_2"]]),
+    unname(base$continuous$n[["stage_2"]]),
     tolerance = 1e-9
   )
   expect_equal(
-    unname(psu$n[["stage_1"]]),
-    unname(base$n[["stage_1"]]) / 0.8,
+    unname(psu$continuous$n[["stage_1"]]),
+    unname(base$continuous$n[["stage_1"]]) / 0.8,
     tolerance = 1e-9
   )
 
   # Losing ultimate units shrinks the realized cluster and so moves the
   # cost-optimal take itself; the two are not interchangeable.
   expect_false(isTRUE(all.equal(
-    unname(unit$n[["stage_2"]]),
-    unname(base$n[["stage_2"]])
+    unname(unit$continuous$n[["stage_2"]]),
+    unname(base$continuous$n[["stage_2"]])
   )))
   expect_false(isTRUE(all.equal(
-    unname(unit$n[["stage_1"]]),
-    unname(psu$n[["stage_1"]])
+    unname(unit$continuous$n[["stage_1"]]),
+    unname(psu$continuous$n[["stage_1"]])
   )))
 })
 
@@ -358,13 +362,13 @@ test_that("a cluster frame's two rates act at different stages", {
   r2 <- n_cluster(unit, stage_cost = c(500, 50))
 
   expect_equal(
-    unname(r1$n[["stage_2"]]),
-    unname(r0$n[["stage_2"]]),
+    unname(r1$continuous$n[["stage_2"]]),
+    unname(r0$continuous$n[["stage_2"]]),
     tolerance = 1e-9
   )
   expect_false(isTRUE(all.equal(
-    unname(r2$n[["stage_2"]]),
-    unname(r0$n[["stage_2"]])
+    unname(r2$continuous$n[["stage_2"]]),
+    unname(r0$continuous$n[["stage_2"]])
   )))
 })
 
@@ -400,14 +404,14 @@ test_that("a plan passes stage resp_rate to the cluster family", {
   )
   expect_equal(plan$defaults$resp_rate, c(0.85, 1))
   expect_equal(
-    n_cluster(cv = 0.05, plan = plan)$n,
+    n_cluster(cv = 0.05, plan = plan)$continuous$n,
     n_cluster(
       stage_cost = c(500, 50),
       icc = 0.05,
       cv = 0.05,
       resp_rate = c(0.85, 1),
       unit_relvar = 1
-    )$n
+    )$continuous$n
   )
   expect_error(svyplan(resp_rate = c(0, 1)), "resp_rate")
 })
@@ -463,7 +467,7 @@ test_that("the cost-optimal take follows sqrt(C1(1-icc)/(C2 icc r))", {
       cv = 0.05,
       resp_rate = r,
       unit_relvar = 1
-    )$n[["stage_2"]]
+    )$continuous$n[["stage_2"]]
     expect_equal(
       unname(got),
       sqrt(C1 * (1 - icc) / (C2 * icc * r)),
@@ -486,13 +490,13 @@ test_that("the cost-optimal take follows sqrt(C1(1-icc)/(C2 icc r))", {
     unit_relvar = 1
   )
   expect_equal(
-    unname(psu$n[["stage_2"]]),
-    unname(base$n[["stage_2"]]),
+    unname(psu$continuous$n[["stage_2"]]),
+    unname(base$continuous$n[["stage_2"]]),
     tolerance = 1e-12
   )
   expect_equal(
-    unname(psu$n[["stage_1"]]),
-    unname(base$n[["stage_1"]]) / 0.7,
+    unname(psu$continuous$n[["stage_1"]]),
+    unname(base$continuous$n[["stage_1"]]) / 0.7,
     tolerance = 1e-9
   )
 })
@@ -507,13 +511,13 @@ test_that("cost is charged on the gross take and n stays gross", {
     resp_rate = 0.8,
     unit_relvar = 1
   )
-  a <- res$n[["stage_1"]]
-  m <- res$n[["stage_2"]]
-  expect_equal(res$cost, a * (C1 + C2 * m), tolerance = 1e-8)
-  expect_equal(res$total_n, a * m, tolerance = 1e-9)
+  a <- res$continuous$n[["stage_1"]]
+  m <- res$continuous$n[["stage_2"]]
+  expect_equal(res$continuous$cost, a * (C1 + C2 * m), tolerance = 1e-8)
+  expect_equal(res$continuous$total_n, a * m, tolerance = 1e-9)
 
   # and the operational design pays for whole issued units
-  op <- res$integer
+  op <- res
   expect_equal(
     op$cost,
     op$n[["stage_1"]] * (C1 + C2 * op$n[["stage_2"]]),
@@ -530,9 +534,15 @@ test_that("n_alloc rebuilds its inflation factor from the responding take", {
     cost_1 = c(500, 500),
     cost_2 = c(10, 10)
   )
-  base <- n_alloc(fr, n = 2000)$detail$.take_2
-  unit <- n_alloc(transform(fr, resp_rate = 0.8), n = 2000)$detail$.take_2
-  psu <- n_alloc(transform(fr, resp_rate_1 = 0.8), n = 2000)$detail$.take_2
+  base <- n_alloc(fr, n = 2000)$continuous$detail$.take_2
+  unit <- n_alloc(
+    transform(fr, resp_rate = 0.8),
+    n = 2000
+  )$continuous$detail$.take_2
+  psu <- n_alloc(
+    transform(fr, resp_rate_1 = 0.8),
+    n = 2000
+  )$continuous$detail$.take_2
 
   expect_equal(
     unname(unit[1]),
@@ -559,7 +569,7 @@ test_that("the stratum SD is inflated by the responding take, not the issued one
 
   # Stratum A realizes clusters of 10 and B of 20, so A suffers less
   # clustering per issued unit and takes the larger share.
-  expect_gt(res$detail$.n[1], res$detail$.n[2])
+  expect_gt(res$continuous$detail$.n[1], res$continuous$detail$.n[2])
 
   # The decisive check: the cluster frame must match an element-level frame
   # whose SDs are inflated by hand at the *responding* take. Using the issued
@@ -574,8 +584,12 @@ test_that("the stratum SD is inflated by the responding take, not the issued one
     ),
     n = 2000
   )
-  expect_equal(res$detail$.n, equivalent$detail$.n, tolerance = 1e-10)
-  expect_equal(res$se, equivalent$se, tolerance = 1e-12)
+  expect_equal(
+    res$continuous$detail$.n,
+    equivalent$continuous$detail$.n,
+    tolerance = 1e-10
+  )
+  expect_equal(res$continuous$se, equivalent$continuous$se, tolerance = 1e-12)
 })
 
 test_that("an expected take below one unit is an error", {
@@ -605,7 +619,7 @@ test_that("effective_n nets every stage a cluster design loses units at", {
   )
   expect_equal(
     as.double(effective_n(plan, solution = "continuous")),
-    plan$total_n *
+    plan$continuous$total_n *
       (0.95 * 0.9 * 0.85) /
       as.double(design_effect(plan, solution = "continuous")),
     tolerance = 1e-8
@@ -620,14 +634,14 @@ test_that("a plan and predict() pass every stage rate", {
     unit_relvar = 1
   )
   expect_equal(
-    n_cluster(cv = 0.05, plan = plan)$n,
+    n_cluster(cv = 0.05, plan = plan)$continuous$n,
     n_cluster(
       stage_cost = c(500, 100, 50),
       icc = c(0.02, 0.05),
       cv = 0.05,
       resp_rate = c(0.95, 0.9, 0.85),
       unit_relvar = 1
-    )$n
+    )$continuous$n
   )
 
   x <- n_cluster(

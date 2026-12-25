@@ -56,8 +56,8 @@ test_that("an immediate schedule has stable components and a dense grid", {
   expect_identical(x$selections$frame_vintage[1:2], c("2026Q1", "2026Q2"))
   expect_true(all(is.na(x$selections$frame_vintage[-(1:2)])))
 
-  period_n <- ceiling(plan$n_entrants)
-  expect_equal(x$selections$continuous_issue[[1L]], plan$n_in_sample)
+  period_n <- ceiling(plan$continuous$n_entrants)
+  expect_equal(x$selections$continuous_issue[[1L]], plan$continuous$n_in_sample)
   expect_equal(x$selections$integer_issue[[1L]], 4L * period_n)
   expect_equal(x$selections$panel_issue[[1L]], period_n)
 
@@ -113,15 +113,17 @@ test_that("generated schedules reconcile with the period-visit table where appli
       )
       got <- schedule_active_counts(x)
       got <- got[got$period <= 5L, ]
-      want <- plan$period_visits[plan$period_visits$period <= 5L, ]
+      want <- plan$continuous$period_visits[
+        plan$continuous$period_visits$period <= 5L,
+      ]
       rownames(got) <- NULL
       rownames(want) <- NULL
       expect_equal(got, want, tolerance = 1e-12, info = paste(start, policy))
 
       later <- schedule_active_counts(x)
       later <- later[later$period == 6L, -1L, drop = FALSE]
-      settled <- plan$period_visits[
-        plan$period_visits$period == 5L,
+      settled <- plan$continuous$period_visits[
+        plan$continuous$period_visits$period == 5L,
         -1L,
         drop = FALSE
       ]
@@ -145,7 +147,9 @@ test_that("generated schedules reconcile with the period-visit table where appli
   )
   got <- schedule_active_counts(closed)
   got <- got[got$period <= 3L, ]
-  want <- plan$period_visits[plan$period_visits$period <= 3L, ]
+  want <- plan$continuous$period_visits[
+    plan$continuous$period_visits$period <= 3L,
+  ]
   rownames(got) <- rownames(want) <- NULL
   expect_equal(got, want, tolerance = 1e-12)
 })
@@ -519,7 +523,7 @@ test_that("a panel with eligibility below one gives a valid schedule", {
     refreshment = "entrant_register",
     rounding = "ceiling"
   )
-  expect_equal(x$response_model$resp_prob, plan$waves$resp_prob)
+  expect_equal(x$response_model$resp_prob, plan$continuous$waves$resp_prob)
   expect_equal(x$response_model$eligibility_rate, 0.9)
   expect_invisible(svyplan:::.validate_schedule_schema(unclass(x)))
 })
@@ -1130,7 +1134,7 @@ test_that("the overlap check runs at the mature origins of a gapped life", {
 test_that("take counts PSUs and the units drawn for each cohort", {
   plan <- .c_plan()
   x <- .c_schedule(plan, 8, take = 14)
-  e <- plan$n_entrants
+  e <- plan$continuous$n_entrants
   psu <- x$selections$panel_issue[[1L]]
   expect_identical(psu, ceiling(e / 14))
   expect_gte(psu * 14, e)
@@ -1819,7 +1823,7 @@ test_that("equilibrium under truncate_lives counts the interview stages", {
         start = start,
         rotation = cs$rotation
       )
-      first <- which(pp$periods$equilibrium)[1L]
+      first <- which(pp$continuous$periods$equilibrium)[1L]
       for (h in cs$horizons) {
         sched <- function(policy) {
           design_schedule(

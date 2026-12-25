@@ -24,13 +24,13 @@ test_that("the whole take stays at its optimum for any factorization of the tota
   drift <- vapply(
     fits,
     function(x) {
-      max(abs(x$integer$detail$.take_2 - x$detail$.take_2))
+      max(abs(x$detail$.take_2 - x$continuous$detail$.take_2))
     },
     numeric(1L)
   )
   expect_true(all(drift < 1))
 
-  cost <- vapply(fits, function(x) x$integer$cost, numeric(1L))
+  cost <- vapply(fits, function(x) x$cost, numeric(1L))
   psu_cost <- max(fr$cost_1 + fr$cost_2 * 20)
   expect_true(all(abs(diff(cost)) <= psu_cost))
 })
@@ -38,7 +38,7 @@ test_that("the whole take stays at its optimum for any factorization of the tota
 test_that("the field total is the closest the whole takes can reach", {
   fr <- cluster_frame()
   for (n in c(1999, 2000, 2001, 2003, 2311)) {
-    d <- n_alloc(fr, n = n)$integer$detail
+    d <- n_alloc(fr, n = n)$detail
     gap <- abs(n - sum(d$.n))
     expect_lt(gap, max(d$.take_2))
     moved <- abs(n - sum(d$.n) + outer(c(-1, 1), d$.take_2))
@@ -51,21 +51,21 @@ test_that("a binding N_1 bounds the PSU count and loses no units", {
   fr <- cluster_frame(N_1 = c(40, 900))
   for (n in c(2000, 2500, 3000, 3500)) {
     x <- n_alloc(fr, n = n)
-    d <- x$integer$detail
+    d <- x$detail
     expect_identical(d$.bound_source[[1L]], "N_1")
     expect_true(all(d$.n_1 <= fr$N_1))
     expect_equal(d$.n_1[[1L]], 40L)
     expect_lt(abs(sum(d$.n) - n), max(d$.take_2))
-    expect_equal(x$integer$n, sum(d$.n))
+    expect_equal(x$n, sum(d$.n))
   }
 })
 
 test_that("moves in several strata at once close the total", {
   fit <- n_alloc(cluster_frame(), n = 1999)
-  d <- fit$integer$detail
+  d <- fit$detail
   expect_equal(d$.take_2, c(13L, 10L))
   expect_equal(sum(d$.n), 1999L)
-  expect_equal(fit$integer$n, 1999)
+  expect_equal(fit$n, 1999)
 })
 
 test_that("one PSU per stratum reaches the closest total those moves allow", {
@@ -91,34 +91,34 @@ test_that("one PSU per stratum reaches the closest total those moves allow", {
 test_that("a take is chosen only if its PSU count fits the universe", {
   south <- cluster_frame(N_1 = c(40, 40))[2, ]
   fit <- n_alloc(south, n = 405, min_n_stratum = 405)
-  expect_lte(fit$integer$detail$.n_1, 40L)
-  expect_gte(fit$integer$n, 405)
+  expect_lte(fit$detail$.n_1, 40L)
+  expect_gte(fit$n, 405)
   expect_equal(
-    fit$integer$detail$.n,
-    fit$integer$detail$.n_1 * fit$integer$detail$.take_2
+    fit$detail$.n,
+    fit$detail$.n_1 * fit$detail$.take_2
   )
 })
 
 test_that("a capped stratum's shortfall moves to strata with room", {
   fr <- cluster_frame(N_1 = c(5000, 1000))
   fit <- n_alloc(fr, n = 20000)
-  d <- fit$detail
-  di <- fit$integer$detail
+  d <- fit$continuous$detail
+  di <- fit$detail
   expect_identical(d$.bound_source[[2L]], "N_1")
   expect_true(all(di$.n_1 <= fr$N_1))
-  expect_equal(fit$integer$n, 20000)
+  expect_equal(fit$n, 20000)
   expect_gt(di$.n[[1L]], round(d$.n[[1L]]))
 })
 
 test_that("a take rises rather than the total falling when every stratum is capped", {
   fr <- cluster_frame(N_1 = c(1000, 1000))
   fit <- n_alloc(fr, n = 23200)
-  d <- fit$integer$detail
-  expect_equal(fit$integer$n, 23200)
+  d <- fit$detail
+  expect_equal(fit$n, 23200)
   expect_true(all(d$.n_1 <= fr$N_1))
   expect_equal(d$.n, d$.n_1 * d$.take_2)
   for (n in seq(22800, 23250, by = 50)) {
-    op <- n_alloc(fr, n = n)$integer$n
+    op <- n_alloc(fr, n = n)$n
     expect_lte(abs(op - n), 7, label = paste("n =", n))
   }
 })
@@ -137,10 +137,10 @@ test_that("a shortfall within half a take keeps the cost-optimal take", {
     N_1 = 50
   )
   fit <- n_alloc(fr, n = 997)
-  d <- fit$detail
-  di <- fit$integer$detail
+  d <- fit$continuous$detail
+  di <- fit$detail
   expect_lt(abs(di$.take_2 - d$.take_2), 1)
-  expect_lte(997 - fit$integer$n, di$.take_2 / 2)
+  expect_lte(997 - fit$n, di$.take_2 / 2)
   expect_lte(di$.n_1, 50L)
 })
 
@@ -156,7 +156,7 @@ test_that("an overshoot beyond half a take is an error naming the smallest desig
     cost_2 = 50
   )
   expect_error(n_alloc(fr, n = 30, min_n_stratum = 15), "holds 40 units")
-  expect_equal(n_alloc(fr, n = 36, min_n_stratum = 15)$integer$n, 40)
+  expect_equal(n_alloc(fr, n = 36, min_n_stratum = 15)$n, 40)
 
   five <- data.frame(
     stratum = letters[1:5],
@@ -173,7 +173,7 @@ test_that("an overshoot beyond half a take is an error naming the smallest desig
 
 ## The field design and prec_alloc() agree
 
-test_that("prec_alloc() at the fielded stage sizes reproduces $integer", {
+test_that("prec_alloc() at the fielded stage sizes reproduces the integer solution", {
   fr <- cluster_frame()
   fits <- list(
     n = n_alloc(fr, n = 2000),
@@ -188,11 +188,11 @@ test_that("prec_alloc() at the fielded stage sizes reproduces $integer", {
   )
   for (mode in names(fits)) {
     fit <- fits[[mode]]
-    d <- fit$integer$detail
+    d <- fit$detail
     field <- prec_alloc(fit, n = d$.n, take_2 = d$.take_2)
-    expect_equal(field$cv, fit$integer$cv, tolerance = 1e-12, label = mode)
-    expect_equal(field$se, fit$integer$se, tolerance = 1e-12, label = mode)
-    expect_equal(prec_alloc(fit)$se, fit$integer$se, tolerance = 1e-12)
+    expect_equal(field$cv, fit$cv, tolerance = 1e-12, label = mode)
+    expect_equal(field$se, fit$se, tolerance = 1e-12, label = mode)
+    expect_equal(prec_alloc(fit)$se, fit$se, tolerance = 1e-12)
   }
 })
 
@@ -204,8 +204,8 @@ test_that("an element allocation's field design needs no take", {
   )
   fit <- n_alloc(fr, n = 301)
   expect_equal(
-    prec_alloc(fit, n = fit$integer$detail$.n)$cv,
-    fit$integer$cv,
+    prec_alloc(fit, n = fit$detail$.n)$cv,
+    fit$cv,
     tolerance = 1e-12
   )
   expect_error(prec_alloc(fit, take_2 = 5), "no cluster stages")
@@ -213,7 +213,7 @@ test_that("an element allocation's field design needs no take", {
 
 test_that("the take_2 override is honored and validated", {
   fit <- n_alloc(cluster_frame(), n = 2000)
-  d <- fit$integer$detail
+  d <- fit$detail
   base <- prec_alloc(fit, n = d$.n)$cv
   expect_false(isTRUE(all.equal(
     prec_alloc(fit, n = d$.n, take_2 = d$.take_2)$cv,
@@ -293,11 +293,11 @@ test_that("a searched take passes the take cap prec_alloc() applies", {
       cost_2 = 10
     )
     fit <- suppressWarnings(n_alloc(f, budget = 6000, alloc = "optimal"))
-    take <- fit$integer$detail$.take_2
+    take <- fit$detail$.take_2
     expect_true(all(take <= floor(f$N / f$N_1)), info = ratio)
     expect_no_error(
       suppressWarnings(
-        prec_alloc(transform(f, take_2 = take), n = fit$integer$detail$.n)
+        prec_alloc(transform(f, take_2 = take), n = fit$detail$.n)
       ),
       message = paste(ratio)
     )
@@ -344,7 +344,7 @@ test_that("the whole PSUs are nearest the total, then nearest the shares", {
     sizes <- sweep(all, 2, take, "*")
     gap <- abs(rowSums(sizes) - n)
     far <- rowSums(sweep(sizes, 2, share)^2)
-    got <- fit$integer$detail$.n
+    got <- fit$detail$.n
     expect_equal(abs(sum(got) - n), min(gap), info = k)
     expect_equal(sum((got - share)^2), min(far[gap == min(gap)]), info = k)
     checked <- checked + 1L
@@ -361,10 +361,10 @@ test_that("a share just above a half keeps its larger PSU count", {
     icc_1 = 0.05
   )
   fit <- n_alloc(frame, n = 350, alloc = "proportional")
-  expect_equal(fit$detail$.n, c(175.09, 174.91))
-  expect_identical(as.numeric(fit$integer$detail$.n_1), c(18, 17))
+  expect_equal(fit$continuous$detail$.n, c(175.09, 174.91))
+  expect_identical(as.numeric(fit$detail$.n_1), c(18, 17))
   fit <- n_alloc(frame[2:1, ], n = 350, alloc = "proportional")
-  expect_identical(as.numeric(fit$integer$detail$.n_1), c(17, 18))
+  expect_identical(as.numeric(fit$detail$.n_1), c(17, 18))
 })
 
 ## With domain floors, the design nearest the total is searched from the
@@ -396,10 +396,10 @@ test_that("domain floors keep the design nearest the total and the shares", {
       ),
       error = function(e) NULL
     ))
-    if (is.null(fit) || any(fit$detail$.n < take)) {
+    if (is.null(fit) || any(fit$continuous$detail$.n < take)) {
       next
     }
-    share <- fit$detail$.n
+    share <- fit$continuous$detail$.n
     near <- round(share / take)
     all <- as.matrix(expand.grid(lapply(near, function(a) (a - 1):(a + 1))))
     all <- all[rowSums(all < 1) == 0, , drop = FALSE]
@@ -409,7 +409,7 @@ test_that("domain floors keep the design nearest the total and the shares", {
       ,
       drop = FALSE
     ]
-    got <- fit$integer$detail$.n
+    got <- fit$detail$.n
     expect_true(all(c(got[1] + got[3], got[2] + got[4]) >= floor), info = k)
     gap <- abs(rowSums(sizes) - n)
     far <- rowSums(sweep(sizes, 2, share)^2)
@@ -444,7 +444,7 @@ test_that("shares at whole takes respect the domain floors", {
     min_n_domain = 132,
     alloc = "proportional"
   ))
-  psu <- as.numeric(fit$integer$detail$.n_1)
+  psu <- as.numeric(fit$detail$.n_1)
   expect_identical(psu[c(1, 3)], c(10, 1))
   expect_gte(sum(12 * psu[c(2, 4)]), 132)
   expect_equal(abs(sum(12 * psu) - 294), 6)
@@ -459,7 +459,7 @@ test_that("shares at whole takes respect the domain floors", {
 test_that("a total is reached beside a half and a tie keeps the frame order", {
   whole <- function(frame, ...) {
     frame$icc_1 <- 0.05
-    suppressWarnings(n_alloc(frame, ...))$integer$detail$.n
+    suppressWarnings(n_alloc(frame, ...))$detail$.n
   }
   expect_equal(
     whole(
@@ -518,14 +518,14 @@ test_that("three-stage PSU counts follow the same rule", {
     icc_2 = 0.1
   )
   fit <- n_alloc(frame, n = 603, alloc = "proportional")
-  expect_equal(fit$integer$detail$.n, c(240, 360))
+  expect_equal(fit$detail$.n, c(240, 360))
 
   frame$N <- c(14652, 13020)
   frame$N_1 <- c(99, 105)
   frame$take_2 <- c(10, 12)
   frame$take_3 <- 3
   fit <- n_alloc(frame, n = 310, alloc = "proportional")
-  expect_equal(fit$integer$n, 318)
+  expect_equal(fit$n, 318)
 })
 
 ## Oracle: enumeration of every design within one step of the start that

@@ -23,22 +23,28 @@ rate_n <- function(...) {
 test_that("a panel's head precision is prec_ratio() at the pooled respondents", {
   tgt <- rate_n(cv = 0.05, deff = 1.5, resp_rate = 0.6)
   rot <- n_panel(tgt, retention = ret, resp_rate = 0.6, design = "rotating")
-  direct <- do.call(prec_ratio, c(ur, list(n = rot$n_resp, deff = 1.5)))
-  expect_equal(rot$cv, 0.05, tolerance = 1e-10)
-  expect_equal(rot$se, direct$se, tolerance = 1e-10)
+  direct <- do.call(
+    prec_ratio,
+    c(ur, list(n = rot$continuous$n_resp, deff = 1.5))
+  )
+  expect_equal(rot$continuous$cv, 0.05, tolerance = 1e-10)
+  expect_equal(rot$continuous$se, direct$se, tolerance = 1e-10)
   expect_identical(rot$type, "ratio")
 
   fx <- n_panel(tgt, retention = ret, resp_rate = 0.6)
-  wave5 <- do.call(prec_ratio, c(ur, list(n = fx$n_resp, deff = 1.5)))
-  expect_equal(fx$se, wave5$se, tolerance = 1e-10)
+  wave5 <- do.call(
+    prec_ratio,
+    c(ur, list(n = fx$continuous$n_resp, deff = 1.5))
+  )
+  expect_equal(fx$continuous$se, wave5$se, tolerance = 1e-10)
   per_wave <- vapply(
-    fx$waves$n_resp,
+    fx$continuous$waves$n_resp,
     function(m) {
       do.call(prec_ratio, c(ur, list(n = m, deff = 1.5)))$cv
     },
     numeric(1)
   )
-  expect_equal(fx$waves$cv, per_wave, tolerance = 1e-10)
+  expect_equal(fx$continuous$waves$cv, per_wave, tolerance = 1e-10)
 })
 
 test_that("a subset rate matches its proportion among the labor force", {
@@ -54,7 +60,7 @@ test_that("a subset rate matches its proportion among the labor force", {
     resp_rate = 0.6,
     eligibility_rate = pl
   )
-  expect_equal(tr$n, tp$n, tolerance = 1e-10)
+  expect_equal(tr$continuous$n, tp$continuous$n, tolerance = 1e-10)
   rot <- n_panel(tr, retention = ret, resp_rate = 0.6, design = "rotating")
   alt <- suppressWarnings(n_panel(
     tp,
@@ -63,9 +69,21 @@ test_that("a subset rate matches its proportion among the labor force", {
     eligibility_rate = pl,
     design = "rotating"
   ))
-  expect_equal(rot$n_entrants, alt$n_entrants, tolerance = 1e-10)
-  expect_equal(rot$waves$cv, alt$waves$cv, tolerance = 1e-10)
-  expect_equal(alt$n_resp / rot$n_resp, pl, tolerance = 1e-10)
+  expect_equal(
+    rot$continuous$n_entrants,
+    alt$continuous$n_entrants,
+    tolerance = 1e-10
+  )
+  expect_equal(
+    rot$continuous$waves$cv,
+    alt$continuous$waves$cv,
+    tolerance = 1e-10
+  )
+  expect_equal(
+    alt$continuous$n_resp / rot$continuous$n_resp,
+    pl,
+    tolerance = 1e-10
+  )
 })
 
 test_that("a ratio panel round-trips and takes every target form", {
@@ -79,24 +97,24 @@ test_that("a ratio panel round-trips and takes every target form", {
   )
   fx <- n_panel(cont, retention = c(0.9, 0.9), resp_rate = 0.7, assurance = 0.9)
   back <- prec_panel(fx, solution = "continuous")
-  expect_equal(back$cv, fx$cv, tolerance = 1e-10)
-  expect_equal(back$n_issued, fx$n_issued, tolerance = 1e-10)
+  expect_equal(back$cv, fx$continuous$cv, tolerance = 1e-10)
+  expect_equal(back$n_issued, fx$continuous$n_issued, tolerance = 1e-10)
 
   t_moe <- rate_n(moe = 0.005, df = 30)
   expect_equal(
-    n_panel(t_moe, retention = 0.9, resp_rate = 0.6)$moe,
+    n_panel(t_moe, retention = 0.9, resp_rate = 0.6)$continuous$moe,
     0.005,
     tolerance = 1e-10
   )
   t_rmoe <- rate_n(rmoe = 0.1)
   expect_equal(
-    n_panel(t_rmoe, retention = 0.9, resp_rate = 0.6)$rmoe,
+    n_panel(t_rmoe, retention = 0.9, resp_rate = 0.6)$continuous$rmoe,
     0.1,
     tolerance = 1e-10
   )
   t_prec <- do.call(prec_ratio, c(ur, list(n = 20000)))
   expect_equal(
-    n_panel(t_prec, retention = 0.9, resp_rate = 0.6)$cv,
+    n_panel(t_prec, retention = 0.9, resp_rate = 0.6)$continuous$cv,
     t_prec$cv,
     tolerance = 1e-10
   )
@@ -105,8 +123,11 @@ test_that("a ratio panel round-trips and takes every target form", {
 test_that("a ratio panel keeps the target's population in scope", {
   tgt <- rate_n(cv = 0.05, N = 60000, eligibility_rate = 0.8)
   fx <- suppressWarnings(n_panel(tgt, retention = 0.9, resp_rate = 0.6))
-  direct <- do.call(prec_ratio, c(ur, list(n = fx$n_resp, N = 60000 * 0.8)))
-  expect_equal(fx$cv, direct$cv, tolerance = 1e-10)
+  direct <- do.call(
+    prec_ratio,
+    c(ur, list(n = fx$continuous$n_resp, N = 60000 * 0.8))
+  )
+  expect_equal(fx$continuous$cv, direct$cv, tolerance = 1e-10)
 })
 
 test_that("a ratio panel's schedule records the estimand", {
@@ -161,10 +182,10 @@ test_that("a ratio change is the change engine on the linearized variable", {
     )
     a <- do.call(n_change, c(list(r = r), ur[-1L], args))
     b <- do.call(manual_change, c(list(r = r), args))
-    expect_equal(a$n, b$n, tolerance = 1e-10)
+    expect_equal(a$continuous$n, b$continuous$n, tolerance = 1e-10)
     expect_equal(
-      c(a$se, a$moe, a$cv, a$rmoe),
-      c(b$se, b$moe, b$cv, b$rmoe),
+      c(a$continuous$se, a$continuous$moe, a$continuous$cv, a$continuous$rmoe),
+      c(b$continuous$se, b$continuous$moe, b$continuous$cv, b$continuous$rmoe),
       tolerance = 1e-10
     )
   }
@@ -203,7 +224,7 @@ test_that("each occasion of a ratio change takes its own moments", {
     4.6^2 + 0.73^2 - 2 * 0.17 * 4.6 * 0.73
   )
   b <- n_change(var = c(0.06, 0.07)^2 * L, change = 0.01, moe = 0.005)
-  expect_equal(a$n, b$n, tolerance = 1e-10)
+  expect_equal(a$continuous$n, b$continuous$n, tolerance = 1e-10)
   expect_equal(a$params$unit_relvar, L, tolerance = 1e-12)
   expect_equal(a$params$change, 0.01, tolerance = 1e-12)
 })
@@ -221,7 +242,7 @@ test_that("a ratio change round-trips with its moments", {
   expect_equal(back$moe, 0.005, tolerance = 1e-10)
   expect_equal(back$params[["r"]], fit$params[["r"]])
   expect_equal(back$params$component_cor, ur$component_cor)
-  expect_equal(n_change(back)$n, fit$n, tolerance = 1e-10)
+  expect_equal(n_change(back)$continuous$n, fit$continuous$n, tolerance = 1e-10)
   # An override of a moment reaches the rebuild, so the stored one does too
   worse <- prec_change(fit, component_cor = 0, solution = "continuous")
   expect_gt(worse$se, back$se)
@@ -252,7 +273,7 @@ test_that("predict() varies a ratio change's moments", {
         moe = 0.005,
         overlap = 0.8,
         overlap_cor = 0.54
-      )$n
+      )$continuous$n
     },
     numeric(1)
   )
@@ -337,28 +358,28 @@ test_that("a ratio change keeps its standard error at an extreme scale", {
       overlap = 0.5,
       overlap_cor = 0.5
     )
-    expect_equal(big$n, base$n, tolerance = 1e-10)
-    expect_equal(big$se / s, base$se, tolerance = 1e-10)
+    expect_equal(big$continuous$n, base$continuous$n, tolerance = 1e-10)
+    expect_equal(big$continuous$se / s, base$continuous$se, tolerance = 1e-10)
     m <- n_change(
       r = s * c(1, 1.1),
       cv_num = 1,
       cv_den = 0.5,
       component_cor = 0.3,
-      moe = s * base$moe,
+      moe = s * base$continuous$moe,
       overlap = 0.5,
       overlap_cor = 0.5
     )
-    expect_equal(m$n, base$n, tolerance = 1e-10)
+    expect_equal(m$continuous$n, base$continuous$n, tolerance = 1e-10)
     p <- prec_change(
       r = s * c(1, 1.1),
       cv_num = 1,
       cv_den = 0.5,
       component_cor = 0.3,
-      n = base$n,
+      n = base$continuous$n,
       overlap = 0.5,
       overlap_cor = 0.5
     )
-    expect_equal(p$moe / s, base$moe, tolerance = 1e-10)
+    expect_equal(p$moe / s, base$continuous$moe, tolerance = 1e-10)
   }
 })
 
@@ -379,8 +400,12 @@ test_that("a pooled ratio is the pooled engine on the linearized variable", {
       n_pooled,
       c(list(var = ur$r^2 * ur_L, mu = ur$r), target, args)
     )
-    expect_equal(a$n, b$n, tolerance = 1e-10)
-    expect_equal(c(a$se, a$moe, a$cv), c(b$se, b$moe, b$cv), tolerance = 1e-10)
+    expect_equal(a$continuous$n, b$continuous$n, tolerance = 1e-10)
+    expect_equal(
+      c(a$continuous$se, a$continuous$moe, a$continuous$cv),
+      c(b$continuous$se, b$continuous$moe, b$continuous$cv),
+      tolerance = 1e-10
+    )
   }
   pa <- do.call(prec_pooled, c(ur, list(n = 15000), args))
   pb <- do.call(
@@ -398,7 +423,11 @@ test_that("a pooled ratio round-trips, predicts and prints", {
   back <- prec_pooled(fit, solution = "continuous")
   expect_equal(back$cv, 0.03, tolerance = 1e-10)
   expect_equal(back$params[["r"]], ur$r)
-  expect_equal(n_pooled(back, cv = 0.03)$n, fit$n, tolerance = 1e-10)
+  expect_equal(
+    n_pooled(back, cv = 0.03)$continuous$n,
+    fit$continuous$n,
+    tolerance = 1e-10
+  )
   grid <- predict(fit, data.frame(r = c(0.05, 0.08)), solution = "continuous")
   direct <- vapply(
     c(0.05, 0.08),
@@ -412,7 +441,7 @@ test_that("a pooled ratio round-trips, predicts and prints", {
         occasions = 4,
         overlap = 0.75,
         cor_decay = 0.8
-      )$n
+      )$continuous$n
     },
     numeric(1)
   )
@@ -427,7 +456,7 @@ test_that("a pooled ratio round-trips, predicts and prints", {
         cv_num = ur$cv_num,
         cv_den = ur$cv_den,
         component_cor = ur$component_cor,
-        n = fit$n,
+        n = fit$continuous$n,
         occasions = 4,
         overlap = 0.75,
         cor_decay = 0.8
@@ -463,21 +492,25 @@ test_that("a pooled ratio is stated by r alone", {
 test_that("variance-scale and proportion-scale results are unchanged", {
   # The ratio scale threads a scale factor through both families, and it is
   # exactly 1 elsewhere. These are the documented example values.
-  expect_equal(n_change(var = 100, moe = 2)$n, 192.0729, tolerance = 1e-6)
+  expect_equal(
+    n_change(var = 100, moe = 2)$continuous$n,
+    192.0729,
+    tolerance = 1e-6
+  )
   expect_equal(
     n_change(
       p = c(0.30, 0.36),
       moe = 0.02,
       overlap = 0.75,
       overlap_cor = 0.5
-    )$n,
+    )$continuous$n,
     n_change(
       var = c(0.21, 0.36 * 0.64),
       change = 0.06,
       moe = 0.02,
       overlap = 0.75,
       overlap_cor = 0.5
-    )$n,
+    )$continuous$n,
     tolerance = 1e-10
   )
   expect_null(n_change(var = 100, moe = 2)$params[["r"]])

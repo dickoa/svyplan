@@ -15,11 +15,11 @@ test_that("proportion confint uses the net sample, not n/deff, in the FPC", {
   ## The interval is that of the integer solution, as prec_prop() gives it.
   expect_equal(
     unname(diff(ci[1, ]) / 2),
-    prec_prop(p = 0.5, n = result$integer$n, N = 100, deff = 2)$moe,
+    prec_prop(p = 0.5, n = result$n, N = 100, deff = 2)$moe,
     tolerance = 1e-10
   )
 
-  prec <- prec_prop(p = 0.5, n = result$n, N = 100, deff = 2)
+  prec <- prec_prop(p = 0.5, n = result$continuous$n, N = 100, deff = 2)
   expect_equal(
     unname(diff(confint(prec)[1, ]) / 2),
     prec$moe,
@@ -83,7 +83,7 @@ test_that("confint.svyplan_n uses Wilson endpoints for method='wilson'", {
   result <- n_prop(p = p, moe = 0.06, alpha = alpha, method = "wilson")
   ci <- confint(result)
 
-  n_eff <- result$integer$n
+  n_eff <- result$n
   z <- qnorm(1 - alpha / 2)
   center <- (p + z^2 / (2 * n_eff)) / (1 + z^2 / n_eff)
   half <- z *

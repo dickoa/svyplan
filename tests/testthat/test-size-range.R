@@ -46,12 +46,12 @@ test_that("a solved size past 2^53 is an error on every sizing route", {
 
 test_that("a solved size at or below 2^53 is returned", {
   fit <- n_prop(p = 0.5, moe = moe_at(2^53 - 1e6))
-  expect_equal(fit$n, 2^53 - 1e6, tolerance = 1e-9)
+  expect_equal(fit$continuous$n, 2^53 - 1e6, tolerance = 1e-9)
   panel <- n_panel(
     n_prop(p = 0.5, moe = moe_at(1e15)),
     retention = c(0.5, 0.5)
   )
-  expect_lte(panel$n_issued, 2^53)
+  expect_lte(panel$continuous$n_issued, 2^53)
   ## A size given as input, with power solved, is not a solved size.
   expect_s3_class(
     power_mean(effect = 1e-8, var = 1, n = 1e17, power = NULL),
@@ -84,7 +84,7 @@ test_that("an infinite size and a total past 2^53 are an error", {
     )
   }
   expect_error(cluster(1e8 + 1), class = cls)
-  expect_identical(unname(cluster(1e7)$integer$n), c(10000000L, 10000000L))
+  expect_identical(unname(cluster(1e7)$n), c(10000000L, 10000000L))
   joint <- function(floor) {
     n_alloc_joint(
       data.frame(stratum = c("a", "b"), N = 6e15),
@@ -94,5 +94,5 @@ test_that("an infinite size and a total past 2^53 are an error", {
     )
   }
   expect_error(joint(5e15), class = cls)
-  expect_identical(joint(4e15)$integer$n, 8e15)
+  expect_identical(joint(4e15)$n, 8e15)
 })

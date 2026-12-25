@@ -34,7 +34,7 @@
 #'     `.n1` and `.n2` in place of `.n`
 #'   - `svyplan_alloc` from [n_alloc()]: `.n` (the total), `.se`, `.moe`,
 #'     `.cv`, `.rmoe`, `.cost` and `.status`, the status of the solution as
-#'     in `$status` and `$integer$status` of [n_alloc()]. The precision
+#'     in `$status` and `$continuous$status` of [n_alloc()]. The precision
 #'     columns are those of the whole population. With `domains`,
 #'     `.max_domain_moe`, `.max_domain_cv` and `.max_domain_rmoe` give the
 #'     largest value over the domains
@@ -53,9 +53,9 @@
 #'     `.assured_in_budget` when `assurance` is active or varied, and
 #'     `.screening_phase1_min`, `.screening_lower`, and `.screening_meets`
 #'     when `screening_assurance` is active or varied. These columns are
-#'     `NA` on a continuous row, and so is `.status`, unless the
-#'     continuous solution does not exist under the stratum bounds: its
-#'     row then has `.status` `"infeasible"` and missing values
+#'     `NA` on a continuous row. When the continuous solution does not
+#'     exist under the stratum bounds, its row has `.status`
+#'     `"infeasible"` and missing values
 #'   - `svyplan_power`: `.n`, `.power` and `.effect`
 #'   - `svyplan_prec`: `.se`, `.moe`, `.cv`, `.rmoe`, except for an
 #'     allocation. A classic allocation reports `.n` (the total), `.se`,
@@ -216,7 +216,7 @@
 #' `sqrt(priority)` times a component CV. A fit with `min_n_domain` keeps
 #' its floors in every scenario. On an integer row, `.status` reads
 #' `"optimal"`, `"gap"` or `"limit"` for a row with a plan, as
-#' `$integer$status` does,
+#' `$status` does,
 #' `"infeasible"` where no design exists, with `.feasible = FALSE`, and
 #' `"unknown"` where the search stopped before finding one or the solve
 #' failed, with `.feasible = NA`. A row without a plan has missing results
@@ -316,7 +316,7 @@
 #' fixed <- prec_alloc(alloc)
 #' predict(fixed, data.frame(n = c(450, 600, 750)))
 #' predict(fixed, data.frame(n = I(list(c(200, 200, 200),
-#'                                      alloc$integer$detail$.n,
+#'                                      alloc$detail$.n,
 #'                                      c(100, 200, 300)))))
 #'
 #' # The precision of a change between two rounds as the panel overlap

@@ -110,7 +110,7 @@ test_that("the evaluator gives a fitted register plan's cost and precision", {
         A = sum(M^2 / q),
         held = sum(M),
         n_c = sum(held),
-        a = fit$integer$detail$.n_psu_draw[h]
+        a = fit$detail$.n_psu_draw[h]
       )
     })
   }
@@ -162,10 +162,10 @@ test_that("the evaluator gives a fitted register plan's cost and precision", {
     got <- eval_sum(ev, plan_sums(fit, ev))
     expect_equal(
       got$ratio2,
-      fit$integer$constraints$.ratio^2,
+      fit$constraints$.ratio^2,
       tolerance = 1e-12
     )
-    expect_equal(got$cost, fit$integer$cost, tolerance = 1e-12)
+    expect_equal(got$cost, fit$cost, tolerance = 1e-12)
   }
 })
 
@@ -290,17 +290,25 @@ test_that("prec_alloc_joint() with n keeps a register fit's eligibility rate", {
     resp_rate = 0.9,
     eligibility_rate = 0.8
   )
-  over <- prec_alloc_joint(fit, n = fit$detail$.n)
+  over <- prec_alloc_joint(fit, n = fit$continuous$detail$.n)
   expect_equal(
     over$detail$.cv,
-    prec_alloc_joint(fit, n = fit$detail$.n, eligibility_rate = 0.8)$detail$.cv
+    prec_alloc_joint(
+      fit,
+      n = fit$continuous$detail$.n,
+      eligibility_rate = 0.8
+    )$detail$.cv
   )
   # the binding literacy target holds at the stored sizes, as it does for a
   # fit without an eligibility rate
   expect_equal(over$detail$.cv[[1L]], 0.04, tolerance = 1e-6)
   expect_false(isTRUE(all.equal(
     over$detail$.cv,
-    prec_alloc_joint(fit, n = fit$detail$.n, eligibility_rate = 1)$detail$.cv
+    prec_alloc_joint(
+      fit,
+      n = fit$continuous$detail$.n,
+      eligibility_rate = 1
+    )$detail$.cv
   )))
 })
 
@@ -361,7 +369,7 @@ test_that("a named n on a PSU register matches the strata by name", {
   )
   tg <- data.frame(name = "y", cv = 0.05)
   fp <- n_alloc_joint(fr, measures = ms, targets = tg, psu = reg)
-  n_fit <- setNames(fp$integer$detail$.n, fp$detail$stratum)
+  n_fit <- setNames(fp$detail$.n, fp$detail$stratum)
   cold <- function(n) {
     prec_alloc_joint(fr, measures = ms, targets = tg, n = n, psu = reg)$cv
   }

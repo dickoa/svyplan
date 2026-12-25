@@ -320,7 +320,7 @@ design_effect.svyplan_cluster <- function(
         "this plan sizes an 'indicators' table, where each row has",
         "its own icc and each domain its own takes, so it has no",
         "single design effect; build one row's with design_effect(icc =",
-        "..., take = ...) from its icc and the takes in $integer"
+        "..., take = ...) from its icc and the whole takes"
       ),
       call. = FALSE
     )
@@ -461,15 +461,17 @@ design_effect.svyplan_alloc <- function(
 #' @keywords internal
 #' @noRd
 .alloc_design <- function(x, solution = "integer") {
-  if (
-    identical(solution, "continuous") ||
-      !identical(x$type, "alloc") ||
-      is.null(x[["integer"]]) ||
-      all(is.na(x$detail[["sd"]]))
-  ) {
+  if (is.null(x[["continuous"]])) {
     return(x)
   }
-  prec_alloc(x)
+  if (
+    identical(solution, "integer") &&
+      identical(x$type, "alloc") &&
+      !all(is.na(x$detail[["sd"]]))
+  ) {
+    return(prec_alloc(x))
+  }
+  .solution_view(x, solution)
 }
 
 #' An allocation table with its sizes and design takes under plain names
@@ -534,12 +536,7 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
     # A size-only allocation identifies no variance ratio. Its weights are
     # all it has, and under equal stratum variances their loss is the ratio.
     rates <- .alloc_summary_response_rates(x)
-    n_h <- x$detail[["n"]] %||%
-      (if (identical(solution, "continuous")) {
-        x$detail$.n
-      } else {
-        x$integer$detail$.n
-      })
+    n_h <- x$detail[["n"]] %||% x$detail$.n
     loss <- .deff_from_allocation(
       x$detail$N * rates$eligibility,
       n_h * rates$combined
@@ -1049,8 +1046,7 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
 #' @keywords internal
 #' @noRd
 .cluster_design_n <- function(x, continuous = FALSE) {
-  op <- x$integer$n
-  if (continuous || is.null(op) || anyNA(op)) x$n else op
+  if (continuous) .continuous(x)$n else x$n
 }
 
 #' The responding takes a cluster result's precision reads

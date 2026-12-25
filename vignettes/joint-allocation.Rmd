@@ -63,7 +63,7 @@ this one does, must name every level it targets.
 fit <- n_alloc_joint(frame, measures, targets = targets)
 both <- as.data.frame(fit, solution = c("integer", "continuous"))
 both[c("stratum", ".solution", ".n")]
-fit$integer$status
+fit$status
 field <- prec_alloc_joint(fit)
 field$detail[c("constraint", ".target", ".achieved", ".pass")]
 ```
@@ -86,8 +86,8 @@ several estimates differently, use an objective table with `name` and
 bought <- n_alloc_joint(
   frame, measures, targets = targets, objective = "income", budget = 400
 )
-bought$integer$detail[c("stratum", ".n")]
-bought$integer[c("cost", "objective_value")]
+bought$detail[c("stratum", ".n")]
+bought[c("cost", "objective_value")]
 frontier <- predict(bought, data.frame(budget = c(250, 300, 400, 600)),
                     solution = c("integer", "continuous"))
 frontier[c("budget", ".solution", ".cost", ".objective_value", ".feasible")]
@@ -169,12 +169,12 @@ floored <- n_alloc_joint(
   frame, measures, targets = targets, objective = "income", budget = 400,
   min_n_domain = data.frame(domain = "region", level = "South", min_n = 150)
 )
-floored$integer$domain_floors
-floored$integer$objective_value / bought$integer$objective_value
+floored$domain_floors
+floored$objective_value / bought$objective_value
 ```
 
 The floor costs the income objective the ratio printed last, and
-`floored$domain_floors$.objective_sensitivity` gives the first-order
+`floored$continuous$domain_floors$.objective_sensitivity` gives the first-order
 cost of one more unit of floor.
 
 ## Trade one estimate for another
@@ -217,9 +217,9 @@ open <- n_alloc_joint(
   transform(cluster, take_2 = NULL), coverage, targets = goal,
   take_2_min = 2, take_2_max = 20
 )
-held$integer$detail[c("stratum", ".n_1", "take_2", ".n")]
-open$integer$detail[c("stratum", ".n_1", ".take_2", ".n")]
-open$integer[c("cost", "status")]
+held$detail[c("stratum", ".n_1", "take_2", ".n")]
+open$detail[c("stratum", ".n_1", ".take_2", ".n")]
+open[c("cost", "status")]
 prec_alloc_joint(open)$detail[c(".achieved", ".pass")]
 ```
 
@@ -241,7 +241,7 @@ zoned <- n_alloc_joint(
   coverage[1, ], targets = transform(goal, cv = 0.08),
   psu = register, n_psu_per_zone = 2
 )
-zoned$integer$detail[c(".n_psu_certain", ".n_psu_draw", ".n_zone", ".n")]
+zoned$detail[c(".n_psu_certain", ".n_psu_draw", ".n_zone", ".n")]
 head(zoned$psu[c("psu_id", ".certainty", ".take_2", ".zone")])
 prec_alloc_joint(zoned)$detail[c(".achieved", ".pass")]
 design_df(zoned)
@@ -253,7 +253,7 @@ input register flags them. On a remainder row, `.take_2` is the take
 if the PSU is drawn. The draw counts and zones of the field plan give the
 sampling team the number of PSUs to select. The plan's `stages` is 2, and
 `prec_alloc_joint(zoned)` assesses the stored integer solution directly, as
-does `prec_alloc_joint(zoned, n = zoned$integer$detail$.n)`. Any other `n`
+does `prec_alloc_joint(zoned, n = zoned$detail$.n)`. Any other `n`
 rebuilds the design. For a raw register assessment, supply the stratum
 totals to assess as
 `n` and put the fixed `take_2` in `frame`. See `?merge_psus` when

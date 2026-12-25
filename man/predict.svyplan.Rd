@@ -64,7 +64,7 @@ a \code{type = "change"} result, which reports one size per occasion as
 \code{.n1} and \code{.n2} in place of \code{.n}
 \item \code{svyplan_alloc} from \code{\link[=n_alloc]{n_alloc()}}: \code{.n} (the total), \code{.se}, \code{.moe},
 \code{.cv}, \code{.rmoe}, \code{.cost} and \code{.status}, the status of the solution as
-in \verb{$status} and \verb{$integer$status} of \code{\link[=n_alloc]{n_alloc()}}. The precision
+in \verb{$status} and \verb{$continuous$status} of \code{\link[=n_alloc]{n_alloc()}}. The precision
 columns are those of the whole population. With \code{domains},
 \code{.max_domain_moe}, \code{.max_domain_cv} and \code{.max_domain_rmoe} give the
 largest value over the domains
@@ -83,9 +83,9 @@ names the binding indicator in place of \code{.cv}
 \code{.assured_in_budget} when \code{assurance} is active or varied, and
 \code{.screening_phase1_min}, \code{.screening_lower}, and \code{.screening_meets}
 when \code{screening_assurance} is active or varied. These columns are
-\code{NA} on a continuous row, and so is \code{.status}, unless the
-continuous solution does not exist under the stratum bounds: its
-row then has \code{.status} \code{"infeasible"} and missing values
+\code{NA} on a continuous row. When the continuous solution does not
+exist under the stratum bounds, its row has \code{.status}
+\code{"infeasible"} and missing values
 \item \code{svyplan_power}: \code{.n}, \code{.power} and \code{.effect}
 \item \code{svyplan_prec}: \code{.se}, \code{.moe}, \code{.cv}, \code{.rmoe}, except for an
 allocation. A classic allocation reports \code{.n} (the total), \code{.se},
@@ -253,7 +253,7 @@ component CV when every priority is 1, and otherwise the largest
 \code{sqrt(priority)} times a component CV. A fit with \code{min_n_domain} keeps
 its floors in every scenario. On an integer row, \code{.status} reads
 \code{"optimal"}, \code{"gap"} or \code{"limit"} for a row with a plan, as
-\verb{$integer$status} does,
+\verb{$status} does,
 \code{"infeasible"} where no design exists, with \code{.feasible = FALSE}, and
 \code{"unknown"} where the search stopped before finding one or the solve
 failed, with \code{.feasible = NA}. A row without a plan has missing results
@@ -353,7 +353,7 @@ predict(alloc, data.frame(n = seq(200, 1000, 200)))
 fixed <- prec_alloc(alloc)
 predict(fixed, data.frame(n = c(450, 600, 750)))
 predict(fixed, data.frame(n = I(list(c(200, 200, 200),
-                                     alloc$integer$detail$.n,
+                                     alloc$detail$.n,
                                      c(100, 200, 300)))))
 
 # The precision of a change between two rounds as the panel overlap

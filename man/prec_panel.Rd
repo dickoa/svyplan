@@ -114,7 +114,7 @@ short
 # The round trip: precision at the wave the panel was sized for
 plan <- n_panel(target, retention = ret, resp_rate = 0.728)
 prec_panel(plan, solution = "continuous")$moe
-target$moe
+target$continuous$moe
 prec_panel(plan)$moe
 
 # A stored plan assessed under a lower retention

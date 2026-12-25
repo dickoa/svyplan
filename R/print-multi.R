@@ -113,7 +113,7 @@
   domains <- !is.null(s$domains)
   rows <- list(
     n = paste0(
-      .fmt_count_n(.integer_n(x)),
+      .fmt_count_n(x$n),
       if (domains) {
         if (natural) " (largest quota / share)" else " (sum of domain quotas)"
       } else {

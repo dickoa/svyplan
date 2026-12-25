@@ -23,8 +23,8 @@ test_that("an incidental mu does not rescale a ratio row's rmoe", {
     rmoe = 0.1
   ))
 
-  expect_equal(with_mu$n, bare$n, tolerance = 1e-10)
-  expect_equal(bare$n, RV / (0.1 / qnorm(0.975))^2, tolerance = 1e-8)
+  expect_equal(with_mu$continuous$n, bare$continuous$n, tolerance = 1e-10)
+  expect_equal(bare$continuous$n, RV / (0.1 / qnorm(0.975))^2, tolerance = 1e-8)
 })
 
 test_that("an incidental mu does not rescale a clustered ratio row", {
@@ -52,19 +52,23 @@ test_that("an incidental mu does not rescale a clustered ratio row", {
     stage_cost = c(500, 50)
   )
 
-  expect_equal(with_mu$total_n, bare$total_n, tolerance = 1e-8)
+  expect_equal(
+    with_mu$continuous$total_n,
+    bare$continuous$total_n,
+    tolerance = 1e-8
+  )
 })
 
 test_that("a mean row still takes its scale from mu", {
   by_rmoe <- n_multi(data.frame(var = 100, mean = 50, rmoe = 0.1))
   by_moe <- n_multi(data.frame(var = 100, mean = 50, moe = 5))
-  expect_equal(by_rmoe$n, by_moe$n, tolerance = 1e-10)
+  expect_equal(by_rmoe$continuous$n, by_moe$continuous$n, tolerance = 1e-10)
 })
 
 test_that("a proportion row still takes its scale from p", {
   by_rmoe <- n_multi(data.frame(p = 0.3, rmoe = 0.1))
   by_moe <- n_multi(data.frame(p = 0.3, moe = 0.03))
-  expect_equal(by_rmoe$n, by_moe$n, tolerance = 1e-10)
+  expect_equal(by_rmoe$continuous$n, by_moe$continuous$n, tolerance = 1e-10)
 })
 
 test_that("a unit_relvar contradicting the ratio moments is an error", {
@@ -239,7 +243,7 @@ test_that("an extreme ratio sizes as its relative precision demands", {
     component_cor = 0.7,
     cv = 0.05
   )
-  expect_equal(small$n, ordinary$n, tolerance = 1e-10)
+  expect_equal(small$continuous$n, ordinary$continuous$n, tolerance = 1e-10)
 })
 
 test_that("a coefficient of variation too large to square is an error", {
@@ -285,7 +289,7 @@ test_that("confint on a ratio uses the t quantile when df is set", {
   half <- (ci[2L] - ci[1L]) / 2
 
   ## The interval of the integer solution, 259 units.
-  expect_identical(res$integer$n, 259)
+  expect_identical(res$n, 259)
   se <- prec_ratio(
     r = 2,
     n = 259,
@@ -322,7 +326,7 @@ test_that("a ratio result round-trips through prec_multi() and back", {
 
   expect_s3_class(prec, "svyplan_prec")
   expect_equal(prec$detail$.cv, 0.05, tolerance = 1e-10)
-  expect_equal(back$n, sized$n, tolerance = 1e-10)
+  expect_equal(back$continuous$n, sized$continuous$n, tolerance = 1e-10)
 })
 
 test_that("a clustered ratio result round-trips in both directions", {
@@ -341,7 +345,11 @@ test_that("a clustered ratio result round-trips in both directions", {
   back <- n_cluster(prec)
 
   expect_equal(prec$detail$.cv, 0.05, tolerance = 1e-6)
-  expect_equal(unname(back$n), unname(sized$n), tolerance = 1e-6)
+  expect_equal(
+    unname(back$continuous$n),
+    unname(sized$continuous$n),
+    tolerance = 1e-6
+  )
 })
 
 test_that("a mixed table round-trips with its ratio row intact", {
@@ -357,7 +365,7 @@ test_that("a mixed table round-trips with its ratio row intact", {
   sized <- n_multi(tbl)
   back <- n_multi(prec_multi(sized, solution = "continuous"))
 
-  expect_equal(back$n, sized$n, tolerance = 1e-10)
+  expect_equal(back$continuous$n, sized$continuous$n, tolerance = 1e-10)
   expect_equal(back$indicators$r, sized$indicators$r)
 })
 
@@ -436,7 +444,7 @@ test_that("a refit on another estimand drops the ratio moments", {
     component_cor = 0.2,
     moe = 0.08
   )
-  direct <- prec_change(var = c(1, 2), change = 0.1, n = ch$n)
+  direct <- prec_change(var = c(1, 2), change = 0.1, n = ch$continuous$n)
   expect_equal(
     prec_change(ch, var = c(1, 2), change = 0.1, solution = "continuous")$moe,
     direct$moe,
@@ -444,7 +452,7 @@ test_that("a refit on another estimand drops the ratio moments", {
   )
   expect_equal(
     prec_change(ch, p = c(0.3, 0.4), solution = "continuous")$moe,
-    prec_change(p = c(0.3, 0.4), n = ch$n)$moe,
+    prec_change(p = c(0.3, 0.4), n = ch$continuous$n)$moe,
     tolerance = 1e-12
   )
   pl <- n_pooled(
@@ -462,7 +470,7 @@ test_that("a refit on another estimand drops the ratio moments", {
     prec_pooled(
       occasions = 3,
       var = 2,
-      n = pl$n,
+      n = pl$continuous$n,
       overlap = 0.5,
       overlap_cor = 0.3
     )$moe,

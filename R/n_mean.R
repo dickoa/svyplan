@@ -53,20 +53,18 @@
 #'
 #' @return A `svyplan_n` object with `type = "mean"`:
 #' \describe{
-#'   \item{`n`}{Required sample size, continuous and gross. It includes
+#'   \item{`n`}{Required sample size, whole and gross. It includes
 #'     `deff` and the division by
 #'     `resp_rate * eligibility_rate * eligible_per_unit`, so it counts the
-#'     units to issue, not the completed interviews. `$n` and `as.double()`
-#'     keep the unrounded value, so [prec_mean()] at that size reproduces
-#'     the target. `print()` and `as.integer()` round it up to the whole
-#'     number of units to field. With a finite `N`, that whole number must
-#'     not exceed `N`.}
+#'     units to issue, not the completed interviews. It is
+#'     `$continuous$n` rounded up to the whole number of units to field,
+#'     and [prec_mean()] at the continuous size reproduces the target. With
+#'     a finite `N`, the whole number must not exceed `N`.}
 #'   \item{`se`, `moe`, `cv`, `rmoe`}{Precision at that size, as
 #'     [prec_mean()] reports it. The interval is symmetric about the mean.
 #'     `cv` and `rmoe` are `NA` unless a non-zero `mu` was given.}
-#'   \item{`integer`}{The integer solution, `n` in whole units and its
-#'     `se`, `moe`, `cv` and `rmoe`. `as.integer()` returns its `n`, the
-#'     size that `print()` shows.}
+#'   \item{`continuous`}{The continuous solution, `n` before rounding and
+#'     its `se`, `moe`, `cv` and `rmoe`.}
 #'   \item{`params`}{The validated inputs, including the target among
 #'     `moe`, `cv` and `rmoe`, `mu` when given, and `eligibility_rate` and
 #'     `eligible_per_unit` when they differ from 1. The dispersion is stored

@@ -69,15 +69,15 @@ test_that("every non-register allocation reports whole PSU counts and takes", {
     take_2_step = 4
   )
 
-  expect_whole_design(classic$integer$detail, 2L, "classic")
-  expect_whole_design(fixed_2$integer$detail, 2L, "fixed, 2 stages")
-  expect_whole_design(fixed_3$integer$detail, 3L, "fixed, 3 stages")
-  expect_whole_design(free$integer$detail, 2L, "free")
-  expect_identical(fixed_3$integer$detail$.take_2, c(4, 3))
-  expect_identical(fixed_3$integer$detail$.take_3, c(6, 8))
+  expect_whole_design(classic$detail, 2L, "classic")
+  expect_whole_design(fixed_2$detail, 2L, "fixed, 2 stages")
+  expect_whole_design(fixed_3$detail, 3L, "fixed, 3 stages")
+  expect_whole_design(free$detail, 2L, "free")
+  expect_identical(fixed_3$detail$.take_2, c(4, 3))
+  expect_identical(fixed_3$detail$.take_3, c(6, 8))
   expect_identical(
-    names(free$integer$detail)[
-      names(free$integer$detail) %in% c(".take_2", ".n_1", ".n")
+    names(free$detail)[
+      names(free$detail) %in% c(".take_2", ".n_1", ".n")
     ],
     c(".take_2", ".n_1", ".n")
   )
@@ -131,10 +131,10 @@ test_that("a register field design is rebuilt from its PSU table", {
   checked <- character()
   for (mode in names(fits)) {
     fit <- fits[[mode]]
-    d <- fit$integer$detail
+    d <- fit$detail
     expect_true(all(d$.n_psu_certain > 0), label = mode)
     expect_equal(d$.n_1, d$.n_psu_certain + d$.n_psu_draw, label = mode)
-    expect_equal(d$.take_2, fit$detail$.take_2, label = mode)
+    expect_equal(d$.take_2, fit$continuous$detail$.take_2, label = mode)
     held <- fit$psu$.certainty
     by_stratum <- factor(fit$psu$stratum, levels = d$stratum)
     certain_take <- as.numeric(tapply(fit$psu$.take_2 * held, by_stratum, sum))
@@ -162,7 +162,7 @@ test_that("register grid rows report the PSU count, missing when the row fails",
   expect_identical(grid$.status, c("infeasible", "optimal"))
   expect_true(is.na(grid$.n_1[1]))
   expect_identical(grid$.n_1[2], grid$.n_psu_certain[2] + grid$.n_psu_draw[2])
-  expect_identical(grid$.n_1[2], sum(fit$integer$detail$.n_1))
+  expect_identical(grid$.n_1[2], sum(fit$detail$.n_1))
   cols <- names(grid)
   expect_lt(match(".n_1", cols), match(".n", cols))
 })

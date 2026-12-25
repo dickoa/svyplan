@@ -117,7 +117,11 @@ test_that("the printed size and yield are the field size and its yield", {
   for (nm in names(fits)) {
     x <- fits[[nm]]
     out <- capture.output(print(x))
-    field <- if (is.null(x$n_int)) ceiling(x$n) else as.numeric(x$n_int)
+    field <- if (is.null(x$n_int)) {
+      ceiling(x$continuous$n)
+    } else {
+      as.numeric(x$n_int)
+    }
     if (length(field) == 1L) {
       expect_identical(
         pl_rows(out, "n per occasion"),

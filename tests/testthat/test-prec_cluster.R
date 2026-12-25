@@ -333,9 +333,13 @@ test_that("the table and scalar cluster paths agree where a take falls below one
         fixed
       )
     )
-    expect_equal(unname(m$n), unname(s$n), tolerance = 1e-6)
-    expect_equal(m$cv, s$cv, tolerance = 1e-6)
-    expect_equal(m$cost, s$cost, tolerance = 1e-6)
+    expect_equal(
+      unname(m$continuous$n),
+      unname(s$continuous$n),
+      tolerance = 1e-6
+    )
+    expect_equal(m$continuous$cv, s$continuous$cv, tolerance = 1e-6)
+    expect_equal(m$continuous$cost, s$continuous$cost, tolerance = 1e-6)
   }
 })
 
@@ -399,17 +403,21 @@ test_that("a fit prints its continuous solution, labeled, with its cv", {
     )
   )
   for (fit in fits) {
-    expect_false(all(fit$n == floor(fit$n)))
+    expect_false(all(fit$continuous$n == floor(fit$continuous$n)))
     pr <- prec_cluster(fit, solution = "continuous")
-    expect_equal(pr$cv, fit$cv, tolerance = 1e-10)
+    expect_equal(pr$cv, fit$continuous$cv, tolerance = 1e-10)
     out <- capture.output(print(pr))
     expect_match(out[1], "^Cluster precision \\([23] stages\\)$")
     expect_match(out[3], "\\(continuous solution\\)$")
     shown <- c(printed_numbers(out[2]), printed_numbers(out[3]))
-    expect_equal(shown, c(unname(fit$n), prod(fit$n)), tolerance = 1e-6)
+    expect_equal(
+      shown,
+      c(unname(fit$continuous$n), prod(fit$continuous$n)),
+      tolerance = 1e-6
+    )
     expect_equal(
       as.numeric(sub("^  cv +", "", grep("^  cv ", out, value = TRUE))),
-      fit$cv,
+      fit$continuous$cv,
       tolerance = 1e-3
     )
   }
@@ -422,13 +430,13 @@ test_that("the field design of a fit is read by passing its whole sizes", {
     unit_relvar = 0.673,
     budget = 5800
   )
-  pr <- prec_cluster(n = fit$integer$n, icc = 0.166, unit_relvar = 0.673)
-  expect_equal(pr$cv, fit$integer$cv, tolerance = 1e-10)
+  pr <- prec_cluster(n = fit$n, icc = 0.166, unit_relvar = 0.673)
+  expect_equal(pr$cv, fit$cv, tolerance = 1e-10)
   out <- capture.output(print(pr))
   expect_identical(out[1], "Cluster precision (2 stages)")
   expect_equal(
     c(printed_numbers(out[2]), printed_numbers(out[3])),
-    c(unname(fit$integer$n), fit$integer$total_n)
+    c(unname(fit$n), fit$total_n)
   )
 })
 

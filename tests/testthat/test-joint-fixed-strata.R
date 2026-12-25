@@ -33,12 +33,17 @@ test_that("with a take-all stratum, the budget allocation of the others is exact
       )
       label <- paste(rule, sd_a)
       expect_equal(
-        fit$detail$.n,
+        fit$continuous$detail$.n,
         c(50, n_free),
         tolerance = 1e-6,
         label = label
       )
-      expect_equal(fit$objective_value, relvar, tolerance = 1e-6, label = label)
+      expect_equal(
+        fit$continuous$objective_value,
+        relvar,
+        tolerance = 1e-6,
+        label = label
+      )
       expect_identical(fit$optimization$slopes, "available", label = label)
     }
   }
@@ -59,12 +64,12 @@ test_that("with a take-all stratum, the cost-minimum allocation of the others is
       min_n_stratum = c(50, 1, 1)
     )
     expect_equal(
-      fit$detail$.n,
+      fit$continuous$detail$.n,
       c(50, n_free),
       tolerance = 1e-6,
       label = format(sd_a)
     )
-    expect_true(all(fit$integer$constraints$.pass), label = format(sd_a))
+    expect_true(all(fit$constraints$.pass), label = format(sd_a))
   }
 })
 
@@ -121,25 +126,25 @@ test_that("a free-take census stratum does not move the design of the others", {
         label = label
       )
       expect_equal(
-        fit$detail$.n_1,
-        base$detail$.n_1,
+        fit$continuous$detail$.n_1,
+        base$continuous$detail$.n_1,
         tolerance = 1e-6,
         label = label
       )
       expect_equal(
-        fit$detail$.take_2,
-        base$detail$.take_2,
+        fit$continuous$detail$.take_2,
+        base$continuous$detail$.take_2,
         tolerance = 1e-6,
         label = label
       )
       expect_identical(
-        fit$integer$detail$.n_1,
-        base$integer$detail$.n_1,
+        fit$detail$.n_1,
+        base$detail$.n_1,
         label = label
       )
       expect_identical(
-        fit$integer$detail$.take_2,
-        base$integer$detail$.take_2,
+        fit$detail$.take_2,
+        base$detail$.take_2,
         label = label
       )
     }
@@ -193,7 +198,7 @@ test_that("a PSU census keeps the within-PSU variance however small", {
       objective_rule = rule
     )
     expect_equal(
-      fit$objective_value / (3 * delta / 200),
+      fit$continuous$objective_value / (3 * delta / 200),
       1,
       tolerance = 1e-10,
       label = paste("fitted", rule)
@@ -242,7 +247,12 @@ test_that("a census with a low-variance stratum still spends the budget", {
       min_n_stratum = c(100, 1),
       objective_rule = rule
     )
-    expect_equal(fit$detail$.n, c(100, 10), tolerance = 1e-6, label = rule)
+    expect_equal(
+      fit$continuous$detail$.n,
+      c(100, 10),
+      tolerance = 1e-6,
+      label = rule
+    )
     expect_identical(fit$optimization$slopes, "available", label = rule)
   }
 })
@@ -386,6 +396,6 @@ test_that("an objective that no free stratum changes is an error", {
       objective = c("y1", "y2"),
       objective_rule = rule
     )
-    expect_equal(fit$integer$cost, 300)
+    expect_equal(fit$cost, 300)
   }
 })

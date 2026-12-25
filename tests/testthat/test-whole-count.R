@@ -148,8 +148,8 @@ test_that("a size a fraction above a whole number still rounds up", {
     c(401, 401, 4, 400)
   )
   fit <- n_prop(p = 0.3, moe = 0.05)
-  expect_gt(fit$n, floor(fit$n))
-  expect_identical(as.integer(fit), as.integer(ceiling(fit$n)))
+  expect_gt(fit$continuous$n, floor(fit$continuous$n))
+  expect_identical(as.integer(fit), as.integer(ceiling(fit$continuous$n)))
 })
 
 test_that("whole numbers of any size are kept and a tiny size takes a unit", {
@@ -171,7 +171,7 @@ test_that("whole numbers of any size are kept and a tiny size takes a unit", {
   )
   expect_identical(.whole_count(c(NA, Inf, 1e-300)), c(NA, Inf, 1))
   x <- n_mean(var = 1e-14, moe = 1)
-  expect_lt(x$n, 1e-12)
+  expect_lt(x$continuous$n, 1e-12)
   expect_identical(as.integer(x), 1L)
   expect_identical(summary(x)$sizes[["integer"]], 1)
 })
@@ -192,7 +192,7 @@ test_that("a large PSU frame does not overflow a modest multistage design", {
     take_3 = 2
   )
   fit <- expect_no_warning(n_alloc(big, n = 400))
-  expect_identical(fit$integer$detail$.n, 400L)
+  expect_identical(fit$detail$.n, 400L)
   expect_no_warning(expect_error(
     n_alloc(
       transform(big, N = 4e9, N_1 = 1e9, N_2 = 2e9),
@@ -210,15 +210,15 @@ test_that("an integer count past the range is an error, not NA", {
     min_n_stratum = 3e9
   )
   expect_error(as.integer(j), class = "svyplan_error_count_range")
-  expect_identical(j$integer$n, 3e9)
+  expect_identical(j$n, 3e9)
   frac <- n_alloc_joint(
     data.frame(stratum = "A", N = 1e10),
     measures = data.frame(stratum = "A", name = "y", p = 0.3),
     targets = data.frame(name = "y", cv = 0.1),
     min_n_stratum = 3e9 + .25
   )
-  expect_identical(frac$integer$n, 3000000001)
-  expect_equal(frac$n, 3e9 + .25)
+  expect_identical(frac$n, 3000000001)
+  expect_equal(frac$continuous$n, 3e9 + .25)
   at_max <- n_alloc(
     data.frame(stratum = c("A", "B"), N = 3e9, mean = 10, sd = 2),
     n = .Machine$integer.max

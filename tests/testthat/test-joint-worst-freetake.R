@@ -73,31 +73,31 @@ test_that("the free-take worst rule matches the enumerated whole designs", {
   best <- grid[ok, ][which.min(level), ]
 
   fit <- freetake_fit("worst")
-  expect_equal(fit$integer$detail$.n_1, c(best$x1, best$x2))
-  expect_equal(fit$integer$detail$.take_2, c(best$m1, best$m2))
-  expect_identical(fit$integer$detail$.n_1, c(4, 6))
-  expect_identical(fit$integer$detail$.take_2, c(3, 3))
-  expect_identical(fit$integer$cost, 174)
-  expect_equal(fit$integer$objective_value, min(level), tolerance = 1e-10)
-  expect_equal(fit$integer$objective_value, 0.09104372, tolerance = 1e-7)
-  expect_identical(fit$integer$status, "optimal")
-  expect_lte(fit$optimization$search$bound, fit$integer$objective_value)
+  expect_equal(fit$detail$.n_1, c(best$x1, best$x2))
+  expect_equal(fit$detail$.take_2, c(best$m1, best$m2))
+  expect_identical(fit$detail$.n_1, c(4, 6))
+  expect_identical(fit$detail$.take_2, c(3, 3))
+  expect_identical(fit$cost, 174)
+  expect_equal(fit$objective_value, min(level), tolerance = 1e-10)
+  expect_equal(fit$objective_value, 0.09104372, tolerance = 1e-7)
+  expect_identical(fit$status, "optimal")
+  expect_lte(fit$optimization$search$bound, fit$objective_value)
 
   ## The sum rule keeps its own design.
   summed <- freetake_fit("sum")
-  expect_identical(summed$integer$detail$.n_1, c(5, 5))
-  expect_identical(summed$integer$detail$.take_2, c(3, 4))
+  expect_identical(summed$detail$.n_1, c(5, 5))
+  expect_identical(summed$detail$.take_2, c(3, 4))
 })
 
 test_that("the continuous free-take level is certified by its dual bound", {
   fit <- freetake_fit("worst")
   opt <- fit$optimization
   expect_identical(opt$classification, "optimal")
-  expect_equal(fit$objective_value, 0.0859138222, tolerance = 1e-8)
+  expect_equal(fit$continuous$objective_value, 0.0859138222, tolerance = 1e-8)
   expect_gte(opt$objective_lower_bound, 0.0859137)
-  expect_lte(opt$objective_lower_bound, fit$objective_value)
+  expect_lte(opt$objective_lower_bound, fit$continuous$objective_value)
   expect_equal(fit$params$achieved$cost, 190, tolerance = 1e-8)
-  expect_identical(fit$objective$.binding, c(FALSE, TRUE))
+  expect_identical(fit$continuous$objective$.binding, c(FALSE, TRUE))
 })
 
 test_that("free takes reproduce fixed takes and match or improve on every fixed take grid", {
@@ -111,7 +111,7 @@ test_that("free takes reproduce fixed takes and match or improve on every fixed 
       budget = 190,
       objective_rule = "worst",
       ...
-    )$objective_value
+    )$continuous$objective_value
   }
   for (fpc in c("none", "stage", "unit")) {
     held <- worst_at(
@@ -145,17 +145,21 @@ test_that("free-take slopes need an optimal fit and verified multipliers", {
   ## centered refits of the worst level.
   fit <- freetake_fit("worst", cv = 0.245)
   expect_identical(fit$optimization$classification, "optimal")
-  expect_true(fit$constraints$.binding)
+  expect_true(fit$continuous$constraints$.binding)
   expect_identical(fit$optimization$slopes, "available")
   h <- 1e-7
-  moved <- (freetake_fit("worst", cv = 0.245 + h)$objective_value -
-    freetake_fit("worst", cv = 0.245 - h)$objective_value) /
+  moved <- (freetake_fit("worst", cv = 0.245 + h)$continuous$objective_value -
+    freetake_fit("worst", cv = 0.245 - h)$continuous$objective_value) /
     (2 * h)
-  expect_equal(fit$constraints$.objective_sensitivity, moved, tolerance = 1e-4)
+  expect_equal(
+    fit$continuous$constraints$.objective_sensitivity,
+    moved,
+    tolerance = 1e-4
+  )
   up <- freetake_fit("worst", cv = 0.245, budget = 190 + 1e-4)
   expect_equal(
     fit$optimization$budget_sensitivity,
-    (up$objective_value - fit$objective_value) / 1e-4,
+    (up$continuous$objective_value - fit$continuous$objective_value) / 1e-4,
     tolerance = 1e-3
   )
 
@@ -167,7 +171,7 @@ test_that("free-take slopes need an optimal fit and verified multipliers", {
       label = rule
     )
     expect_identical(feasible$optimization$slopes, "not_optimal", label = rule)
-    expect_true(is.na(feasible$constraints$.objective_sensitivity))
+    expect_true(is.na(feasible$continuous$constraints$.objective_sensitivity))
     expect_true(is.na(feasible$optimization$budget_sensitivity))
     expect_match(
       gsub(
@@ -180,7 +184,7 @@ test_that("free-take slopes need an optimal fit and verified multipliers", {
     )
   }
   slack <- freetake_fit("worst", cv = 0.26)
-  expect_identical(slack$constraints$.objective_sensitivity, 0)
+  expect_identical(slack$continuous$constraints$.objective_sensitivity, 0)
 })
 
 test_that("free-take slopes come only from multipliers the full dual verifies", {
@@ -214,7 +218,13 @@ test_that("free-take slopes come only from multipliers the full dual verifies", 
     vmax = rep(solved$objective_bound, caps$J)
   )
   slopes <- function(s) {
-    svyplan:::.freetake_slopes(prob, s, fit$constraints, cols, control)
+    svyplan:::.freetake_slopes(
+      prob,
+      s,
+      fit$continuous$constraints,
+      cols,
+      control
+    )
   }
   reference <- slopes(solved)
   expect_identical(reference$status, "available")
@@ -249,13 +259,21 @@ test_that("the free-take dual weights are sum-rule priorities giving the same de
     )
   }
   fit <- run(c(1, 18.5), "worst")
-  expect_identical(fit$objective$.binding, c(TRUE, TRUE))
+  expect_identical(fit$continuous$objective$.binding, c(TRUE, TRUE))
   weights <- fit$optimization$objective_weights
   expect_equal(sum(weights), 1, tolerance = 1e-12)
   expect_true(all(weights > 0.1))
   summed <- run(unname(weights), "sum")
-  expect_equal(summed$detail$.n_1, fit$detail$.n_1, tolerance = 1e-4)
-  expect_equal(summed$detail$.take_2, fit$detail$.take_2, tolerance = 1e-4)
+  expect_equal(
+    summed$continuous$detail$.n_1,
+    fit$continuous$detail$.n_1,
+    tolerance = 1e-4
+  )
+  expect_equal(
+    summed$continuous$detail$.take_2,
+    fit$continuous$detail$.take_2,
+    tolerance = 1e-4
+  )
 })
 
 test_that("a census floor under unit FPC keeps the free-take search going", {
@@ -403,8 +421,11 @@ test_that("the free-take second stage spends the budget that remains at the wors
   expect_identical(fit$optimization$budget_binding, FALSE)
   expect_true(fit$optimization$second_stage %in% c("optimal", "feasible"))
   expect_equal(fit$params$achieved$cost, 300, tolerance = 1e-6)
-  expect_identical(fit$objective$.binding, c(TRUE, FALSE))
-  expect_lt(fit$objective$.contribution[2], fit$objective$.contribution[1])
+  expect_identical(fit$continuous$objective$.binding, c(TRUE, FALSE))
+  expect_lt(
+    fit$continuous$objective$.contribution[2],
+    fit$continuous$objective$.contribution[1]
+  )
 })
 
 test_that("the free-take whole second stage spends the leftover", {
@@ -520,7 +541,7 @@ test_that("mixed, stepped and rated free takes match their enumeration", {
       grid$m2
     )
     expect_equal(
-      fit$integer$objective_value,
+      fit$objective_value,
       min(level),
       tolerance = 1e-10,
       label = fpc
@@ -557,10 +578,10 @@ test_that("a free-take domain census is certified at exact zero", {
     objective_rule = "worst"
   ))
   expect_identical(fit$optimization$classification, "optimal")
-  expect_identical(fit$integer$status, "optimal")
+  expect_identical(fit$status, "optimal")
+  expect_identical(fit$continuous$objective_value, 0)
   expect_identical(fit$objective_value, 0)
-  expect_identical(fit$integer$objective_value, 0)
-  expect_equal(fit$integer$cost, 170)
+  expect_equal(fit$cost, 170)
 })
 
 test_that("a free-take census and a node limit keep their records", {
@@ -575,20 +596,20 @@ test_that("a free-take census and a node limit keep their records", {
     take_2_max = c(3, 4),
     objective_rule = "worst"
   )
+  expect_identical(census$continuous$objective_value, 0)
   expect_identical(census$objective_value, 0)
-  expect_identical(census$integer$objective_value, 0)
   expect_identical(
-    census$integer$detail$.n_1 * census$integer$detail$.take_2,
+    census$detail$.n_1 * census$detail$.take_2,
     z$frame$N
   )
 
   capped <- freetake_fit("worst", control = list(max_nodes = 2))
   search <- capped$optimization$search
-  expect_identical(capped$integer$status, "limit")
+  expect_identical(capped$status, "limit")
   expect_lte(search$nodes, 2)
-  expect_lte(search$bound, capped$integer$objective_value)
-  expect_true(capped$integer$all_pass)
-  expect_lte(capped$integer$cost, 190 * (1 + 1e-6))
+  expect_lte(search$bound, capped$objective_value)
+  expect_true(capped$all_pass)
+  expect_lte(capped$cost, 190 * (1 + 1e-6))
 })
 
 test_that("a larger free-take frame solves within the default nodes", {
@@ -628,9 +649,9 @@ test_that("a larger free-take frame solves within the default nodes", {
   ))
   search <- fit$optimization$search
   expect_identical(fit$optimization$classification, "optimal")
-  expect_lte(search$bound, fit$integer$objective_value)
+  expect_lte(search$bound, fit$objective_value)
   expect_lte(search$gap, 0.015)
-  expect_lte(fit$integer$cost, 8000 * (1 + 1e-6))
+  expect_lte(fit$cost, 8000 * (1 + 1e-6))
   ## Regression values: the rounded start and the half-nodes trials each
   ## lower the whole level here, by 7.5e-4 and 3.7e-3 at 8000 and by 1.3e-3
   ## and 3.3e-3 at 20000 (relative).
@@ -645,7 +666,7 @@ test_that("a larger free-take frame solves within the default nodes", {
       take_2_max = 25,
       objective_rule = "worst"
     ))
-    expect_lte(staged$integer$objective_value, case[2] * (1 + 1e-6))
+    expect_lte(staged$objective_value, case[2] * (1 + 1e-6))
   }
 })
 
@@ -656,26 +677,34 @@ test_that("a free-take worst fit assesses, round trips and predicts", {
   expect_identical(continuous$params$objective_rule, "worst")
   expect_equal(
     continuous$objective_value,
-    fit$objective_value,
+    fit$continuous$objective_value,
     tolerance = 1e-10
   )
-  whole <- prec_alloc_joint(fit, n = fit$integer$detail$.n)
+  whole <- prec_alloc_joint(fit, n = fit$detail$.n)
   expect_equal(
     whole$objective_value,
-    fit$integer$objective_value,
+    fit$objective_value,
     tolerance = 1e-12
   )
-  expect_equal(whole$params$achieved$cost, fit$integer$cost)
+  expect_equal(whole$params$achieved$cost, fit$cost)
   expect_equal(prec_alloc_joint(fit)$objective_value, whole$objective_value)
   again <- n_alloc_joint(continuous)
   expect_identical(again$params$objective_rule, "worst")
-  expect_equal(again$objective_value, fit$objective_value, tolerance = 1e-6)
+  expect_equal(
+    again$continuous$objective_value,
+    fit$continuous$objective_value,
+    tolerance = 1e-6
+  )
   grid <- predict(
     fit,
     data.frame(budget = c(180, 190)),
     solution = "continuous"
   )
-  expect_equal(grid$.objective_value[2], fit$objective_value, tolerance = 1e-8)
+  expect_equal(
+    grid$.objective_value[2],
+    fit$continuous$objective_value,
+    tolerance = 1e-8
+  )
   old <- options(width = 80)
   on.exit(options(old))
   printed <- capture.output(print(fit), print(summary(fit)))
@@ -707,10 +736,17 @@ test_that("a withheld free-take fit reports no slope on a slack row either", {
       objective_rule = rule
     )
     expect_identical(fit$optimization$slopes, "not_optimal", label = rule)
-    expect_identical(fit$constraints$.binding, c(TRUE, FALSE), label = rule)
-    expect_true(all(is.na(fit$constraints$.sensitivity)), label = rule)
+    expect_identical(
+      fit$continuous$constraints$.binding,
+      c(TRUE, FALSE),
+      label = rule
+    )
     expect_true(
-      all(is.na(fit$constraints$.objective_sensitivity)),
+      all(is.na(fit$continuous$constraints$.sensitivity)),
+      label = rule
+    )
+    expect_true(
+      all(is.na(fit$continuous$constraints$.objective_sensitivity)),
       label = rule
     )
   }
@@ -765,7 +801,11 @@ test_that("a budget just above the cheapest free-take cost buys the optimum", {
   dear <- fit(1e7, cheapest + 9 - 1 + 1e7)
   expect_identical(cheap$optimization$classification, "optimal")
   expect_identical(dear$optimization$classification, "optimal")
-  expect_equal(dear$objective_value, cheap$objective_value, tolerance = 1e-5)
+  expect_equal(
+    dear$continuous$objective_value,
+    cheap$continuous$objective_value,
+    tolerance = 1e-5
+  )
 })
 
 ## A component at its floor in the free-take second stage
@@ -856,7 +896,7 @@ test_that("with a free-take component at its floor, the second stage is free", {
 
   fits <- list(fit_with(), fit_with(min_n_stratum = c(A = 200, B = 5, C = 5)))
   for (f in fits) {
-    got <- prec_alloc_joint(f, n = f$integer$detail$.n)$cv^2
+    got <- prec_alloc_joint(f, n = f$detail$.n)$cv^2
     expect_lte(max(got), best[["worst"]] * (1 + 1e-9))
     expect_equal(sum(got), best[["sum"]], tolerance = 1e-9)
     expect_equal(f$optimization$budget_residual, 0, tolerance = 1e-6)

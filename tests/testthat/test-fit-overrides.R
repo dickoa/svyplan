@@ -4,20 +4,23 @@ test_that("each generic takes its estimand as an override on a fit", {
   f <- n_prop(p = 0.3, moe = 0.05)
   expect_equal(
     prec_prop(f, p = 0.4, solution = "continuous")$moe,
-    prec_prop(p = 0.4, n = f$n)$moe
+    prec_prop(p = 0.4, n = f$continuous$n)$moe
   )
   pf <- prec_prop(f, solution = "continuous")
-  expect_equal(n_prop(pf, p = 0.4)$n, n_prop(p = 0.4, moe = pf$moe)$n)
+  expect_equal(
+    n_prop(pf, p = 0.4)$continuous$n,
+    n_prop(p = 0.4, moe = pf$moe)$continuous$n
+  )
 
   m <- n_mean(var = 100, mu = 50, cv = 0.05)
   expect_equal(
     prec_mean(m, var = 200, solution = "continuous")$cv,
-    prec_mean(var = 200, mu = 50, n = m$n)$cv
+    prec_mean(var = 200, mu = 50, n = m$continuous$n)$cv
   )
   pm <- prec_mean(m, solution = "continuous")
   expect_equal(
-    n_mean(pm, var = 200)$n,
-    n_mean(var = 200, mu = 50, cv = pm$cv)$n
+    n_mean(pm, var = 200)$continuous$n,
+    n_mean(var = 200, mu = 50, cv = pm$cv)$continuous$n
   )
 
   r <- n_ratio(
@@ -34,38 +37,41 @@ test_that("each generic takes its estimand as an override on a fit", {
       cv_num = 0.3,
       cv_den = 0.2,
       component_cor = 0.4,
-      n = r$n
+      n = r$continuous$n
     )$cv
   )
   pr <- prec_ratio(r, solution = "continuous")
   expect_equal(
-    n_ratio(pr, r = 0.6)$n,
+    n_ratio(pr, r = 0.6)$continuous$n,
     n_ratio(
       r = 0.6,
       cv_num = 0.3,
       cv_den = 0.2,
       component_cor = 0.4,
       moe = pr$moe
-    )$n
+    )$continuous$n
   )
 
   ch <- n_change(var = 100, moe = 2)
   expect_equal(
     prec_change(ch, var = 200, solution = "continuous")$moe,
-    prec_change(var = 200, n = ch$n)$moe
+    prec_change(var = 200, n = ch$continuous$n)$moe
   )
   pc <- prec_change(ch, solution = "continuous")
-  expect_equal(n_change(pc, var = 200)$n, n_change(var = 200, moe = pc$moe)$n)
+  expect_equal(
+    n_change(pc, var = 200)$continuous$n,
+    n_change(var = 200, moe = pc$moe)$continuous$n
+  )
 
   po <- n_pooled(var = 100, moe = 2, occasions = 3)
   expect_equal(
     prec_pooled(po, var = 200, solution = "continuous")$moe,
-    prec_pooled(var = 200, n = po$n, occasions = 3)$moe
+    prec_pooled(var = 200, n = po$continuous$n, occasions = 3)$moe
   )
   ppo <- prec_pooled(po, solution = "continuous")
   expect_equal(
-    n_pooled(ppo, var = 200)$n,
-    n_pooled(var = 200, moe = ppo$moe, occasions = 3)$n
+    n_pooled(ppo, var = 200)$continuous$n,
+    n_pooled(var = 200, moe = ppo$moe, occasions = 3)$continuous$n
   )
 })
 
@@ -89,36 +95,36 @@ test_that("one spelling of the variance replaces the fit's own", {
   ms <- n_mean(sd = 10, mu = 50, cv = 0.05)
   expect_equal(
     prec_mean(m, sd = 12, solution = "continuous")$se,
-    prec_mean(sd = 12, mu = 50, n = m$n)$se
+    prec_mean(sd = 12, mu = 50, n = m$continuous$n)$se
   )
   expect_equal(
     prec_mean(ms, var = 144, solution = "continuous")$se,
-    prec_mean(var = 144, mu = 50, n = ms$n)$se
+    prec_mean(var = 144, mu = 50, n = ms$continuous$n)$se
   )
   ch <- n_change(var = 100, moe = 2)
   cp <- n_change(p = c(0.3, 0.35), moe = 0.05)
   expect_equal(
     prec_change(ch, sd = 12, solution = "continuous")$se,
-    prec_change(sd = 12, n = ch$n)$se
+    prec_change(sd = 12, n = ch$continuous$n)$se
   )
   expect_equal(
     prec_change(ch, p = c(0.3, 0.35), solution = "continuous")$se,
-    prec_change(p = c(0.3, 0.35), n = ch$n)$se
+    prec_change(p = c(0.3, 0.35), n = ch$continuous$n)$se
   )
   expect_equal(
     prec_change(cp, var = 0.2, solution = "continuous")$se,
-    prec_change(var = 0.2, n = cp$n)$se
+    prec_change(var = 0.2, n = cp$continuous$n)$se
   )
   # A change stored beside 'var' is implied by 'p', so it gives way too.
   cc <- n_change(var = 100, change = 5, cv = 0.2)
   expect_equal(
     prec_change(cc, p = c(0.3, 0.35), solution = "continuous")$se,
-    prec_change(p = c(0.3, 0.35), n = cc$n)$se
+    prec_change(p = c(0.3, 0.35), n = cc$continuous$n)$se
   )
   po <- n_pooled(p = 0.3, moe = 0.05, occasions = 3)
   expect_equal(
     prec_pooled(po, var = 0.2, solution = "continuous")$se,
-    prec_pooled(var = 0.2, n = po$n, occasions = 3)$se
+    prec_pooled(var = 0.2, n = po$continuous$n, occasions = 3)$se
   )
 })
 
@@ -126,7 +132,7 @@ test_that("predict() takes 'sd' or 'var' for a mean, not both", {
   ms <- n_mean(sd = 10, mu = 50, cv = 0.05)
   expect_equal(
     predict(ms, data.frame(sd = 12), solution = "continuous")$.n,
-    n_mean(var = 144, mu = 50, cv = 0.05)$n
+    n_mean(var = 144, mu = 50, cv = 0.05)$continuous$n
   )
   m <- n_mean(var = 100, mu = 50, cv = 0.05)
   expect_equal(
@@ -135,7 +141,7 @@ test_that("predict() takes 'sd' or 'var' for a mean, not both", {
   )
   expect_equal(
     predict(prec_mean(ms, solution = "continuous"), data.frame(sd = 12))$.se,
-    prec_mean(sd = 12, mu = 50, n = ms$n)$se
+    prec_mean(sd = 12, mu = 50, n = ms$continuous$n)$se
   )
   expect_error(
     predict(ms, data.frame(sd = 10, var = 100)),

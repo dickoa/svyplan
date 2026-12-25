@@ -166,7 +166,7 @@
 .lines_repeated_n <- function(x) {
   p <- x$params
   pooled <- identical(x$type, "pooled")
-  field <- x$integer$n
+  field <- x$n
   rows <- c(
     .repeated_n_row(vapply(field, .fmt_count_n, "")),
     .repeated_yield_row(field, p),

@@ -308,10 +308,10 @@ test_that("a profile fills the columns a table lacks, and a column takes precede
   ind <- data.frame(name = c("a", "b"), p = c(0.3, 0.2), moe = 0.05)
   pl <- svyplan(alpha = 0.1, N = 5000, deff = 1.5, df = 20)
   cols <- transform(ind, alpha = 0.1, N = 5000, deff = 1.5, df = 20)
-  expect_equal(n_multi(ind, plan = pl)$n, n_multi(cols)$n)
+  expect_equal(n_multi(ind, plan = pl)$continuous$n, n_multi(cols)$continuous$n)
   expect_equal(
-    n_multi(transform(ind, deff = 2), plan = pl)$n,
-    n_multi(transform(cols, deff = 2))$n
+    n_multi(transform(ind, deff = 2), plan = pl)$continuous$n,
+    n_multi(transform(cols, deff = 2))$continuous$n
   )
   given <- transform(ind[, 1:2], n = 400)
   expect_equal(
@@ -331,8 +331,8 @@ test_that("a profile fills the columns a table lacks, and a column takes precede
     transform(ci, alpha = 0.1, df = 25, prop_method = "beta"),
     stage_cost = c(50, 5)
   )
-  expect_identical(fit$integer$n, want$integer$n)
-  expect_length(fit$integer$n, 2L)
+  expect_identical(fit$n, want$n)
+  expect_length(fit$n, 2L)
   expect_identical(fit$params$prop_method, "beta")
   pc <- prec_cluster(
     transform(ci[, -3], n_1 = 9, take_2 = 12),
@@ -359,10 +359,10 @@ test_that("a profile fills the columns a table lacks, and a column takes precede
       ci,
       stage_cost = c(50, 5),
       plan = svyplan(deff = 3)
-    )$integer$n,
-    n_cluster(ci, stage_cost = c(50, 5))$integer$n
+    )$n,
+    n_cluster(ci, stage_cost = c(50, 5))$n
   )
-  expect_length(n_cluster(ci, stage_cost = c(50, 5))$integer$n, 2L)
+  expect_length(n_cluster(ci, stage_cost = c(50, 5))$n, 2L)
 })
 
 test_that("a profile deff is an error in a two-phase design", {

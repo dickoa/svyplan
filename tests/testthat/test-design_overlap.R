@@ -131,7 +131,7 @@ test_that("a lag drives n_change and prec_change", {
     overlap = 0.75,
     overlap_cor = 0.5
   )
-  expect_equal(a$n, b$n, tolerance = 1e-12)
+  expect_equal(a$continuous$n, b$continuous$n, tolerance = 1e-12)
   expect_equal(a$params$overlap, 0.75, tolerance = 1e-12)
 
   # The annual lag is a different design question and a different size.
@@ -141,7 +141,7 @@ test_that("a lag drives n_change and prec_change", {
     overlap = cps[12],
     overlap_cor = 0.5
   )
-  expect_gt(annual$n, a$n)
+  expect_gt(annual$continuous$n, a$continuous$n)
 })
 
 test_that("a lag drives the power family unchanged", {
@@ -638,7 +638,7 @@ test_that("a respondent overlap feeds pooling below full response", {
       overlap = ov,
       overlap_cor = 0.5,
       resp_rate = 0.8
-    )$n,
+    )$continuous$n,
     n_pooled(
       var = 1,
       moe = 0.1,
@@ -646,7 +646,7 @@ test_that("a respondent overlap feeds pooling below full response", {
       overlap = as.double(ov)[1:3],
       overlap_cor = 0.5,
       resp_rate = 0.8
-    )$n
+    )$continuous$n
   )
   # the issued overlap is still an error there, naming both readings
   expect_error(

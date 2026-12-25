@@ -47,19 +47,19 @@ test_that("a regional floor reproduces the education survey's allocation", {
     min_n_domain = floor
   )
   expect_equal(
-    fit$detail$.n,
+    fit$continuous$detail$.n,
     c(85.36, 30.58, 25.31, 38.76, 37.08, 23.92),
     tolerance = 3e-4
   )
-  expect_equal(fit$domain_floors$.achieved[3], 61, tolerance = 1e-8)
+  expect_equal(fit$continuous$domain_floors$.achieved[3], 61, tolerance = 1e-8)
+  expect_true(all(fit$continuous$domain_floors$.pass))
   expect_true(all(fit$domain_floors$.pass))
-  expect_true(all(fit$integer$domain_floors$.pass))
-  expect_true(all(fit$integer$constraints$.pass))
-  expect_lte(fit$integer$cost, 241)
-  assessed <- prec_alloc_joint(fit, n = fit$integer$detail$.n)
+  expect_true(all(fit$constraints$.pass))
+  expect_lte(fit$cost, 241)
+  assessed <- prec_alloc_joint(fit, n = fit$detail$.n)
   expect_equal(
     assessed$domain_floors$.achieved,
-    fit$integer$domain_floors$.achieved
+    fit$domain_floors$.achieved
   )
 })
 
@@ -99,15 +99,15 @@ test_that("a fractional floor buys the best whole design that meets it", {
       min(apply(relvar, 1L, max))
     }
     expect_equal(
-      fit$integer$objective_value,
+      fit$objective_value,
       best,
       tolerance = 1e-12,
       label = rule
     )
-    expect_identical(fit$integer$domain_floors$.required, 9)
-    expect_identical(fit$domain_floors$.required, 8.2)
-    expect_gte(fit$domain_floors$.achieved, 8.2 * (1 - 1e-12))
-    again <- n_alloc_joint(prec_alloc_joint(fit, n = fit$integer$detail$.n))
+    expect_identical(fit$domain_floors$.required, 9)
+    expect_identical(fit$continuous$domain_floors$.required, 8.2)
+    expect_gte(fit$continuous$domain_floors$.achieved, 8.2 * (1 - 1e-12))
+    again <- n_alloc_joint(prec_alloc_joint(fit, n = fit$detail$.n))
     expect_identical(again$params$min_n_domain$min_n, 8.2)
     expect_false(
       summary(prec_alloc_joint(fit, n = c(2, 2, 2)))$overall$all_pass
@@ -151,12 +151,12 @@ test_that("a whole design exactly on its floor survives budget pruning", {
   states <- floor_states(frame)
   keep <- rowSums(states[, 1:2]) >= 10 & drop(states %*% frame$unit_cost) <= 37
   relvar <- rowSums(floor_relvars(states[keep, ], frame, measures, c("y", "z")))
-  expect_identical(fit$integer$status, "optimal")
+  expect_identical(fit$status, "optimal")
   expect_identical(
-    as.numeric(fit$integer$detail$.n),
+    as.numeric(fit$detail$.n),
     as.numeric(states[keep, ][which.min(relvar), ])
   )
-  expect_identical(fit$integer$domain_floors$.achieved, 10)
+  expect_identical(fit$domain_floors$.achieved, 10)
 })
 
 test_that("whole floored designs match enumeration under both rules", {
@@ -218,14 +218,14 @@ test_that("whole floored designs match enumeration under both rules", {
         min(apply(relvar, 1L, max))
       }
       label <- sprintf("frame %d %s", i, rule)
-      expect_identical(fit$integer$status, "optimal", label = label)
+      expect_identical(fit$status, "optimal", label = label)
       expect_equal(
-        fit$integer$objective_value,
+        fit$objective_value,
         best,
         tolerance = 1e-12,
         label = label
       )
-      expect_true(all(fit$integer$domain_floors$.pass), label = label)
+      expect_true(all(fit$domain_floors$.pass), label = label)
       checked <- c(checked, label)
     }
   }
@@ -257,9 +257,9 @@ test_that("a take-all stratum counts toward its region's floor", {
     min_n_domain = floors,
     fpc = "none"
   )
-  expect_equal(fit$detail$.n[1:2], c(4, 2), tolerance = 1e-8)
-  expect_equal(fit$detail$.n[3], 6, tolerance = 1e-8)
-  expect_identical(as.numeric(fit$integer$detail$.n), c(4, 2, 6))
+  expect_equal(fit$continuous$detail$.n[1:2], c(4, 2), tolerance = 1e-8)
+  expect_equal(fit$continuous$detail$.n[3], 6, tolerance = 1e-8)
+  expect_identical(as.numeric(fit$detail$.n), c(4, 2, 6))
 })
 
 test_that("a floored budget below the cheapest floored design is an error", {
@@ -285,12 +285,12 @@ test_that("a floored budget below the cheapest floored design is an error", {
   ## The cheapest design is accepted up to a relative 1e-6 over the
   ## budget, so the refusal starts below that.
   expect_error(run(1e10 * (1 - 2e-6)), "regional sample floors")
-  expect_equal(run(1e10 + 2)$integer$cost, 1e10 + 3)
+  expect_equal(run(1e10 + 2)$cost, 1e10 + 3)
   fit <- run(1e10 + 3)
-  n <- as.numeric(fit$integer$detail$.n)
+  n <- as.numeric(fit$detail$.n)
   expect_identical(n[1], 1)
   expect_identical(sum(n[2:3]), 3)
-  expect_lte(fit$integer$cost, 1e10 + 3)
+  expect_lte(fit$cost, 1e10 + 3)
 })
 
 test_that("joint floors that the strata cannot contain are an error", {
@@ -346,12 +346,12 @@ test_that("a binding floor's slope matches a refit on both sides", {
       fpc = "none"
     )
   }
-  f0 <- 1.3 * cost_fit(0)$domain_floors$.achieved
+  f0 <- 1.3 * cost_fit(0)$continuous$domain_floors$.achieved
   fit <- cost_fit(f0)
   h <- 1e-3 * f0
   expect_identical(fit$optimization$slopes, "available")
   expect_equal(
-    fit$domain_floors$.sensitivity,
+    fit$continuous$domain_floors$.sensitivity,
     (cost_fit(f0 + h)$params$achieved$cost -
       cost_fit(f0 - h)$params$achieved$cost) /
       (2 * h),
@@ -367,18 +367,21 @@ test_that("a binding floor's slope matches a refit on both sides", {
       fpc = "none"
     )
   }
-  f1 <- 1.3 * budget_fit(0)$domain_floors$.achieved
+  f1 <- 1.3 * budget_fit(0)$continuous$domain_floors$.achieved
   fit <- budget_fit(f1)
   h <- 1e-3 * f1
   expect_identical(fit$optimization$slopes, "available")
   expect_equal(
-    fit$domain_floors$.objective_sensitivity,
-    (budget_fit(f1 + h)$objective_value -
-      budget_fit(f1 - h)$objective_value) /
+    fit$continuous$domain_floors$.objective_sensitivity,
+    (budget_fit(f1 + h)$continuous$objective_value -
+      budget_fit(f1 - h)$continuous$objective_value) /
       (2 * h),
     tolerance = 1e-5
   )
-  expect_identical(budget_fit(0)$domain_floors$.objective_sensitivity, 0)
+  expect_identical(
+    budget_fit(0)$continuous$domain_floors$.objective_sensitivity,
+    0
+  )
 })
 
 test_that("joint floors are an error outside the element route", {
@@ -451,17 +454,17 @@ test_that("a budget grid reads the field objective of each direct fit", {
       label <- sprintf("%s %g", rule, grid$budget[i])
       expect_equal(
         grid$.objective_value[i],
-        direct$objective_value,
+        direct$continuous$objective_value,
         tolerance = 1e-10,
         label = label
       )
       expect_equal(
         whole$.objective_value[i],
-        direct$integer$objective_value,
+        direct$objective_value,
         tolerance = 1e-12,
         label = label
       )
-      expect_equal(whole$.cost[i], direct$integer$cost, label = label)
+      expect_equal(whole$.cost[i], direct$cost, label = label)
       checked <- c(checked, label)
     }
   }
@@ -500,10 +503,10 @@ test_that("a floored grid keeps the floors of each direct fit", {
       min_n_domain = floors,
       fpc = "none"
     )
-    expect_equal(grid$.n[i], direct$integer$n)
+    expect_equal(grid$.n[i], direct$n)
     expect_equal(
       grid$.objective_value[i],
-      direct$integer$objective_value,
+      direct$objective_value,
       tolerance = 1e-12
     )
   }
@@ -512,7 +515,7 @@ test_that("a floored grid keeps the floors of each direct fit", {
   grid <- predict(assessed, data.frame(deff = c(1, 1.1)))
   expect_identical(grid$.feasible, c(FALSE, FALSE))
   met <- predict(
-    prec_alloc_joint(fit, n = fit$integer$detail$.n),
+    prec_alloc_joint(fit, n = fit$detail$.n),
     data.frame(deff = 1)
   )
   expect_identical(met$.feasible, TRUE)
@@ -595,19 +598,19 @@ test_that("the whole search with a floor is as strong as without it", {
   }
   free <- run(0, "sum")
   slack <- run(1500, "sum")
-  expect_gt(sum(free$integer$detail$.n[6:10]), 1500)
-  expect_identical(slack$integer$status, "optimal")
+  expect_gt(sum(free$detail$.n[6:10]), 1500)
+  expect_identical(slack$status, "optimal")
   expect_equal(
-    slack$integer$objective_value,
-    free$integer$objective_value,
+    slack$objective_value,
+    free$objective_value,
     tolerance = 1e-12
   )
   tight <- run(2500, "sum")
-  expect_identical(tight$integer$status, "optimal")
-  expect_identical(sum(tight$integer$detail$.n[6:10]), 2501)
+  expect_identical(tight$status, "optimal")
+  expect_identical(sum(tight$detail$.n[6:10]), 2501)
   worst <- run(2500, "worst")
   expect_lte(worst$optimization$search$gap, 0.01)
-  expect_true(all(worst$integer$domain_floors$.pass))
+  expect_true(all(worst$domain_floors$.pass))
   ## The cost search starts from the continuous design rounded up and its
   ## multipliers: without them the gap reads 0.11 and 33468 states.
   cost <- n_alloc_joint(
@@ -619,7 +622,7 @@ test_that("the whole search with a floor is as strong as without it", {
   )
   expect_lte(cost$optimization$search$gap, 0.01)
   expect_lt(cost$optimization$search$states, 5000)
-  expect_true(all(cost$integer$domain_floors$.pass))
+  expect_true(all(cost$domain_floors$.pass))
 })
 
 test_that("a target and a floor on one stratum share a price", {
@@ -642,7 +645,7 @@ test_that("a target and a floor on one stratum share a price", {
   floor <- data.frame(
     domain = "region",
     level = "N",
-    min_n = alone$detail$.n[1]
+    min_n = alone$continuous$detail$.n[1]
   )
   fit <- n_alloc_joint(
     frame,
@@ -651,9 +654,9 @@ test_that("a target and a floor on one stratum share a price", {
     fpc = "none",
     min_n_domain = floor
   )
-  expect_true(fit$constraints$.binding)
-  expect_true(is.na(fit$constraints$.sensitivity))
-  expect_true(is.na(fit$domain_floors$.sensitivity))
+  expect_true(fit$continuous$constraints$.binding)
+  expect_true(is.na(fit$continuous$constraints$.sensitivity))
+  expect_true(is.na(fit$continuous$domain_floors$.sensitivity))
 })
 
 test_that("a budget at the cheapest floored cost withholds its slopes", {
@@ -679,7 +682,7 @@ test_that("a budget at the cheapest floored cost withholds its slopes", {
     fpc = "none",
     min_n_domain = data.frame(domain = "region", level = "N", min_n = 8)
   )
-  expect_identical(as.numeric(fit$integer$detail$.n), c(1, 7, 1))
+  expect_identical(as.numeric(fit$detail$.n), c(1, 7, 1))
   expect_identical(fit$optimization$slopes, "budget_at_minimum")
 })
 
@@ -710,8 +713,8 @@ test_that("a floor met at a cost the multiplier reaches still certifies", {
     min_n_domain = data.frame(domain = "region", level = "S", min_n = 150)
   )
   expect_identical(fit$optimization$classification, "optimal")
-  expect_true(all(fit$integer$domain_floors$.pass))
-  expect_lte(fit$objective_value, fit$integer$objective_value * (1 + 1e-12))
+  expect_true(all(fit$domain_floors$.pass))
+  expect_lte(fit$continuous$objective_value, fit$objective_value * (1 + 1e-12))
   cheap <- svyplan:::.bethel_floor_min(
     c(3, 1),
     c(1e-30, 1e-30),

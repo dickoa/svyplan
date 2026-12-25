@@ -86,7 +86,7 @@ A \code{svyplan_n} object.
 
 Without domains, it contains:
 \describe{
-\item{\code{n}}{The sample size of the binding indicator.}
+\item{\code{n}}{The whole sample size of the binding indicator.}
 \item{\code{detail}}{One row per indicator, with \code{name}, its requirement
 \code{.n}, \code{.cv_target}, \code{.cv} at \code{n}, \code{.binding}, \code{.constraint} (the constraint that sets
 the requirement, \code{"precision"}, \code{"min_cases"} or
@@ -97,8 +97,8 @@ respondent floor has \code{NA} precision.}
 the largest requirement.}
 \item{\code{binding_cause}}{The \code{.constraint} value of the binding row.}
 \item{\code{indicators}}{The input data frame.}
-\item{\code{integer}}{The integer solution, \code{n} rounded up and \code{detail}
-with \code{.cv} at that size.}
+\item{\code{continuous}}{The continuous solution, \code{n} before rounding and
+\code{detail} with \code{.cv} at that size.}
 }
 
 With domains, these fields change or are added:
@@ -121,9 +121,9 @@ domain, before \code{min_n_domain} or the natural shares raise its size.
 \code{\link[=summary]{summary()}} reports the precision of each row at the fielded size.}
 \item{\code{binding_cause}}{As without domains, or \code{"min_n_domain"} when
 that floor sets the size of the binding domain.}
-\item{\code{integer}}{The integer solution. Its \code{n} is the sum of the
-whole domain sizes in \code{domains} under \code{"separate"}, and \code{n} rounded
-up under \code{"natural"}.}
+\item{\code{continuous}}{The continuous solution, \code{n} and \code{domains} before
+each domain size is rounded up under \code{"separate"}, and \code{n} before
+rounding under \code{"natural"}.}
 }
 }
 \description{

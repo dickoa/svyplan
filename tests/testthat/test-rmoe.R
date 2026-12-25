@@ -22,8 +22,8 @@ test_that("n_prop(rmoe) equals n_prop(moe = rmoe * p) under all four methods", {
       resp_rate = 0.9,
       df = 25
     )
-    expect_identical(by_rmoe$n, by_moe$n)
-    expect_equal(by_rmoe$rmoe, r, tolerance = 1e-10)
+    expect_identical(by_rmoe$continuous$n, by_moe$continuous$n)
+    expect_equal(by_rmoe$continuous$rmoe, r, tolerance = 1e-10)
   }
 })
 
@@ -31,12 +31,12 @@ test_that("n_mean(rmoe) uses the magnitude of mu", {
   for (mu in c(50, -50)) {
     by_rmoe <- n_mean(var = 2500, mu = mu, rmoe = 0.05, N = 10000)
     by_moe <- n_mean(var = 2500, mu = mu, moe = 0.05 * abs(mu), N = 10000)
-    expect_identical(by_rmoe$n, by_moe$n)
-    expect_equal(by_rmoe$rmoe, 0.05, tolerance = 1e-10)
+    expect_identical(by_rmoe$continuous$n, by_moe$continuous$n)
+    expect_equal(by_rmoe$continuous$rmoe, 0.05, tolerance = 1e-10)
   }
   expect_identical(
-    n_mean(var = 2500, mu = 50, rmoe = 0.05)$n,
-    n_mean(var = 2500, mu = -50, rmoe = 0.05)$n
+    n_mean(var = 2500, mu = 50, rmoe = 0.05)$continuous$n,
+    n_mean(var = 2500, mu = -50, rmoe = 0.05)$continuous$n
   )
 })
 
@@ -78,8 +78,8 @@ test_that("params records the target as supplied", {
 })
 
 test_that("rmoe is NA when the estimand has no scale", {
-  expect_true(is.na(n_mean(var = 100, moe = 2)$rmoe))
-  expect_false(is.na(n_mean(var = 100, mu = 50, moe = 2)$rmoe))
+  expect_true(is.na(n_mean(var = 100, moe = 2)$continuous$rmoe))
+  expect_false(is.na(n_mean(var = 100, mu = 50, moe = 2)$continuous$rmoe))
 })
 
 ## prec_prop solves for the level from an rmoe target
@@ -156,10 +156,10 @@ test_that("an rmoe column is normalized to moe at ingestion", {
     moe = c(0.12 * 0.25, 0.10 * 0.40),
     deff = 1.5
   )
-  expect_identical(n_multi(by_rmoe)$n, n_multi(by_moe)$n)
+  expect_identical(n_multi(by_rmoe)$continuous$n, n_multi(by_moe)$continuous$n)
   stated <- c(".target_scale", ".target")
-  rmoe_detail <- n_multi(by_rmoe)$detail
-  moe_detail <- n_multi(by_moe)$detail
+  rmoe_detail <- n_multi(by_rmoe)$continuous$detail
+  moe_detail <- n_multi(by_moe)$continuous$detail
   expect_equal(
     rmoe_detail[setdiff(names(rmoe_detail), stated)],
     moe_detail[setdiff(names(moe_detail), stated)]
@@ -185,15 +185,15 @@ test_that("an rmoe column works in the cluster path and reads the row method", {
     prop_method = "wilson"
   )
   expect_identical(
-    n_cluster(by_rmoe, stage_cost = c(500, 50))$n,
-    n_cluster(by_moe, stage_cost = c(500, 50))$n
+    n_cluster(by_rmoe, stage_cost = c(500, 50))$continuous$n,
+    n_cluster(by_moe, stage_cost = c(500, 50))$continuous$n
   )
 })
 
 test_that("an rmoe row takes its scale from mu for a mean indicator", {
   by_rmoe <- data.frame(name = "spend", var = 2500, mean = -40, rmoe = 0.05)
   by_moe <- data.frame(name = "spend", var = 2500, mean = -40, moe = 0.05 * 40)
-  expect_identical(n_multi(by_rmoe)$n, n_multi(by_moe)$n)
+  expect_identical(n_multi(by_rmoe)$continuous$n, n_multi(by_moe)$continuous$n)
 })
 
 test_that("prec_multi reports .rmoe against each row's own estimand", {
@@ -237,24 +237,28 @@ test_that("an rmoe target allocates exactly as cv = rmoe / q", {
     measures = measures,
     targets = data.frame(name = "A", cv = r / q)
   )
-  expect_equal(by_rmoe$detail$.n, by_cv$detail$.n, tolerance = 1e-10)
-  expect_equal(by_rmoe$n, by_cv$n, tolerance = 1e-10)
+  expect_equal(
+    by_rmoe$continuous$detail$.n,
+    by_cv$continuous$detail$.n,
+    tolerance = 1e-10
+  )
+  expect_equal(by_rmoe$continuous$n, by_cv$continuous$n, tolerance = 1e-10)
 
   # Reported in the units the target was stated in, not in its cv form.
-  expect_identical(by_rmoe$constraints$.metric, "rmoe")
-  expect_equal(by_rmoe$constraints$.achieved, r, tolerance = 1e-8)
-  expect_equal(by_rmoe$constraints$.ratio, 1, tolerance = 1e-8)
+  expect_identical(by_rmoe$continuous$constraints$.metric, "rmoe")
+  expect_equal(by_rmoe$continuous$constraints$.achieved, r, tolerance = 1e-8)
+  expect_equal(by_rmoe$continuous$constraints$.ratio, 1, tolerance = 1e-8)
   expect_equal(
-    by_rmoe$constraints$.achieved,
-    q * by_cv$constraints$.achieved,
+    by_rmoe$continuous$constraints$.achieved,
+    q * by_cv$continuous$constraints$.achieved,
     tolerance = 1e-8
   )
 
   # Sensitivity is d(Vmax)/dr scaled by the multiplier: the cv branch over q^2.
   total <- sum(frame$N * measures$p)
   expect_equal(
-    by_rmoe$constraints$.sensitivity,
-    -2 * by_rmoe$constraints$.multiplier * r * total^2 / q^2,
+    by_rmoe$continuous$constraints$.sensitivity,
+    -2 * by_rmoe$continuous$constraints$.multiplier * r * total^2 / q^2,
     tolerance = 1e-6
   )
 })
@@ -277,8 +281,12 @@ test_that("an rmoe allocation round trips through prec_alloc", {
   assessed <- prec_alloc_joint(fitted, solution = "continuous")
   expect_identical(assessed$detail$.metric, "rmoe")
   refitted <- n_alloc_joint(assessed)
-  expect_identical(refitted$constraints$.metric, "rmoe")
-  expect_equal(refitted$detail$.n, fitted$detail$.n, tolerance = 1e-8)
+  expect_identical(refitted$continuous$constraints$.metric, "rmoe")
+  expect_equal(
+    refitted$continuous$detail$.n,
+    fitted$continuous$detail$.n,
+    tolerance = 1e-8
+  )
 })
 
 test_that("stratum and domain tables have .rmoe with .moe", {
@@ -289,10 +297,10 @@ test_that("stratum and domain tables have .rmoe with .moe", {
     mean = c(20, 30, 25)
   )
   res <- n_alloc(frame, n = 600)
-  expect_true(".rmoe" %in% names(res$detail))
+  expect_true(".rmoe" %in% names(res$continuous$detail))
   expect_equal(
-    res$detail$.rmoe,
-    res$detail$.moe / frame$mean,
+    res$continuous$detail$.rmoe,
+    res$continuous$detail$.moe / frame$mean,
     tolerance = 1e-12
   )
 
@@ -302,8 +310,8 @@ test_that("stratum and domain tables have .rmoe with .moe", {
     data.frame(stratum = c("a", "b"), N = c(1000, 2000), sd = c(5, 8)),
     n = 300
   )
-  expect_true(all(is.na(bare$detail$.rmoe)))
-  expect_true(all(is.na(bare$detail$.cv)))
+  expect_true(all(is.na(bare$continuous$detail$.rmoe)))
+  expect_true(all(is.na(bare$continuous$detail$.cv)))
 
   # A stratum mean of zero is known, not unknown: no relative quantity is
   # defined against it, and .rmoe says so the same way .cv does.
@@ -316,9 +324,9 @@ test_that("stratum and domain tables have .rmoe with .moe", {
     ),
     n = 300
   )
-  expect_identical(zero$detail$.rmoe[1L], Inf)
-  expect_identical(zero$detail$.cv[1L], Inf)
-  expect_true(is.finite(zero$detail$.rmoe[2L]))
+  expect_identical(zero$continuous$detail$.rmoe[1L], Inf)
+  expect_identical(zero$continuous$detail$.cv[1L], Inf)
+  expect_true(is.finite(zero$continuous$detail$.rmoe[2L]))
 })
 
 test_that("an allocation reports rmoe against its population mean", {
@@ -330,8 +338,16 @@ test_that("an allocation reports rmoe against its population mean", {
   )
   fitted <- n_alloc(frame, n = 600)
   ybar <- stats::weighted.mean(frame$mean, frame$N)
-  expect_equal(fitted$rmoe, fitted$moe / ybar, tolerance = 1e-12)
-  expect_equal(prec_alloc(fitted)$rmoe, fitted$rmoe, tolerance = 1e-12)
+  expect_equal(
+    fitted$continuous$rmoe,
+    fitted$continuous$moe / ybar,
+    tolerance = 1e-12
+  )
+  expect_equal(
+    prec_alloc(fitted)$rmoe,
+    fitted$continuous$rmoe,
+    tolerance = 1e-12
+  )
 
   # A proportion frame measures against the same weighted estimand.
   prop_frame <- data.frame(
@@ -342,8 +358,8 @@ test_that("an allocation reports rmoe against its population mean", {
   )
   pf <- n_alloc(prop_frame, n = 400)
   expect_equal(
-    pf$rmoe,
-    pf$moe / stats::weighted.mean(prop_frame$p, prop_frame$N),
+    pf$continuous$rmoe,
+    pf$continuous$moe / stats::weighted.mean(prop_frame$p, prop_frame$N),
     tolerance = 1e-12
   )
 
@@ -352,8 +368,8 @@ test_that("an allocation reports rmoe against its population mean", {
     data.frame(stratum = c("a", "b"), N = c(1000, 2000), sd = c(5, 8)),
     n = 300
   )
-  expect_true(is.na(bare$rmoe))
-  expect_true(is.na(bare$cv))
+  expect_true(is.na(bare$continuous$rmoe))
+  expect_true(is.na(bare$continuous$cv))
 })
 
 ## Errors
@@ -455,7 +471,7 @@ test_that("predict varies rmoe as a target and reports it back", {
   expect_true("rmoe" %in% names(grid))
   expect_equal(grid$rmoe, c(0.05, 0.10, 0.20), tolerance = 1e-10)
   expect_equal(grid$.n, sort(grid$.n, decreasing = TRUE))
-  expect_equal(grid$.n[2L], sized$n, tolerance = 1e-10)
+  expect_equal(grid$.n[2L], sized$continuous$n, tolerance = 1e-10)
   expect_error(
     predict(sized, data.frame(rmoe = 0.1, cv = 0.05)),
     "Row 1 has more than one"
@@ -469,25 +485,29 @@ test_that("the prec round trip accepts an rmoe override", {
   # names none of the three; restoring it alongside an override would send
   # two targets into a function that takes one.
   m <- n_mean(prec_mean(var = 100, n = 400, mu = 50), rmoe = 0.05)
-  expect_equal(m$rmoe, 0.05, tolerance = 1e-10)
+  expect_equal(m$continuous$rmoe, 0.05, tolerance = 1e-10)
   expect_equal(m$params$rmoe, 0.05)
   expect_null(m$params$moe)
 
   p <- n_prop(prec_prop(p = 0.3, n = 400), rmoe = 0.1)
-  expect_equal(p$rmoe, 0.1, tolerance = 1e-10)
+  expect_equal(p$continuous$rmoe, 0.1, tolerance = 1e-10)
   expect_equal(p$params$rmoe, 0.1)
   expect_null(p$params$moe)
 })
 
 test_that("naming no target still implies the achieved moe", {
   expect_equal(
-    n_mean(prec_mean(var = 100, n = 400, mu = 50))$n,
+    n_mean(prec_mean(var = 100, n = 400, mu = 50))$continuous$n,
     400,
     tolerance = 1e-9
   )
-  expect_equal(n_prop(prec_prop(p = 0.3, n = 400))$n, 400, tolerance = 1e-9)
   expect_equal(
-    n_mean(prec_mean(var = 100, n = 400, mu = 50), cv = 0.05)$cv,
+    n_prop(prec_prop(p = 0.3, n = 400))$continuous$n,
+    400,
+    tolerance = 1e-9
+  )
+  expect_equal(
+    n_mean(prec_mean(var = 100, n = 400, mu = 50), cv = 0.05)$continuous$cv,
     0.05,
     tolerance = 1e-10
   )
@@ -506,8 +526,8 @@ test_that("an allocation keeps Inf at a zero overall mean", {
     ),
     n = 300
   )
-  expect_identical(a$cv, Inf)
-  expect_identical(a$rmoe, Inf)
+  expect_identical(a$continuous$cv, Inf)
+  expect_identical(a$continuous$rmoe, Inf)
   expect_true(is.na(prec_mean(var = 4, n = 100, mu = 0)$rmoe))
 })
 

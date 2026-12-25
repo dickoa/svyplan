@@ -221,8 +221,7 @@ Default 0. In budget mode only \code{budget - fixed_cost} is allocatable.}
 A \code{svyplan_twophase} object with components:
 \describe{
 \item{\code{n}}{Named numeric vector \code{c(n_phase1 = , n_phase2 = )}, both
-continuous, counting units \strong{issued}. \code{n_phase2} is the expected
-issue, \code{sum(W_h * nu_h) * n_phase1}.}
+whole, counting units \strong{issued}.}
 \item{\code{responding}}{The same two quantities in expected
 \strong{respondents}, \verb{r_1 n_a} and \verb{sum(r_\{2h\} W_h nu_h) n_a}. Issued
 and responding are different quantities and neither is an
@@ -241,27 +240,25 @@ fraction taken among those classified units is \code{.nu / r_1}),
 \code{.n_issued}), and \code{take_all}, which is \code{TRUE}
 for strata given as \code{take_all} \strong{and} for those the allocator
 truncated at \code{r_1}. Only a stratum given as \code{take_all} is kept at its
-whole pool in \code{integer}, and a truncated one can be fielded
+whole pool, and a truncated one can be fielded
 below it. When a stratum bound is set, \code{.lower} and \code{.upper} give
 each stratum's whole floor and ceiling, \code{NA} where it has none. With
 \code{n_classified}, the columns \code{n_classified} and \code{.share_phase1} give
 each stratum's observed pool and its share of the classified units.}
 \item{\code{single_phase}}{The design that skips phase 1 and measures the
-variable of interest directly, as \code{n}, \code{cv} and \code{cost}, its
-whole-unit form in \code{integer} with the same names (the units the
-budget buys, or the next unit up to the target), plus
+variable of interest directly, as \code{n}, \code{cv} and \code{cost} in whole
+units (the units the budget buys, or the next unit up to the
+target), its continuous form in \code{continuous} with the same names, plus
 \code{reaches_target}, and \code{better}, \code{TRUE} when that whole design is
-better than the two-phase integer solution in \code{integer}. Two-phase
+better than the two-phase integer solution. Two-phase
 sampling is not always an improvement, and this comparison shows
 when it is not. In \code{cv} mode, a comparator that cannot reach the
 target in a population of size \code{N} is capped at \code{N}, reports the
 coefficient of variation of a census, and is never better on cost
 alone.}
-\item{\code{integer}}{The integer solution: \code{n} and \code{responding}
-(both phases), \code{cost}, \code{cv}, and \code{detail}, the stratum table at the
-whole issue. It is the cheapest whole design that meets the target in
-cv mode, and the most precise one the budget buys in budget mode,
-over every whole phase-1 size (or the one \code{n_phase1} fixes) and every
+\item{\code{status}, \code{search}}{The design is the cheapest whole design that
+meets the target in cv mode, and the most precise one the budget buys
+in budget mode, over every whole phase-1 size (or the one \code{n_phase1} fixes) and every
 whole phase-2 size its pool allows. A stratum supplied as \code{take_all}
 takes its whole pool at every phase-1 size. \code{status} is \code{"optimal"}
 when the search proved this, \code{"limit"} when a search limit stopped it
@@ -270,7 +267,7 @@ first, and \code{"infeasible"} when a stratum is left unsampled, and
 stops with an error when no unit can be added. In budget mode a
 stratum whose expected phase-1 yield rounds below one unit, or that
 the budget cannot pay a unit for, is left unsampled with a warning,
-and the integer \code{cv} is then \code{Inf}. With \code{assurance}, it also
+and the \code{cv} is then \code{Inf}. With \code{assurance}, the result also
 contains \code{assured}, the phase-2 issue per stratum at which the planned
 respondents arrive with that probability, \code{assured_phase1}, the
 phase-1 size at which the planned classified count \verb{r_1 n_phase1}
@@ -292,11 +289,12 @@ achieved, not a new unconstrained one. They are the \code{take_all} set as
 given, a fixed \code{n_phase1}, the stratum bounds, observed counts, both assurance
 settings, the stratum means, and the comparator settings.
 \code{\link[=predict]{predict()}} refits the design over a grid of scenarios.}
-\item{\code{continuous_status}}{\code{"optimal"} when the continuous solution
+\item{\code{continuous}}{The continuous solution: \code{n}, with the expected
+issue \code{sum(W_h * nu_h) * n_phase1} as \code{n_phase2}, \code{responding},
+\code{cost}, \code{cv}, \code{detail} and its own \code{status}, \code{"optimal"} when it
 exists. In budget mode under stratum bounds, the expected pools can
 cost more than the budget while whole counts fit it. The status is
-then \code{"infeasible"}, and the top-level sizes, \code{cost} and \code{cv} are
-those of the integer solution.}
+then \code{"infeasible"}, and the sizes, \code{cost} and \code{cv} are \code{NA}.}
 }
 }
 \description{

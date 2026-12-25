@@ -171,7 +171,7 @@ input form, with the \code{overlap_basis} they were resolved under. A
 No value is rounded, so the continuous \code{n} of an \code{\link[=n_pooled]{n_pooled()}} result
 reproduces its \code{se}, \code{moe}, \code{cv} and \code{rmoe}. For a result \code{res} of
 \code{\link[=n_pooled]{n_pooled()}}, \code{prec_pooled(res)} gives the precision of the whole size to
-issue, \code{res$integer$n}.
+issue, \code{res$n}.
 }
 \description{
 Computes the standard error, margin of error and coefficient of

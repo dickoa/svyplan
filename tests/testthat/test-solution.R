@@ -91,37 +91,122 @@ test_that("'solution' takes the exact values, once each", {
   )
 })
 
+## Storage: the plain fields hold the integer solution
+
+test_that("a solved result stores two solutions under the same field names", {
+  fits <- solution_fits()
+  for (nm in names(fits)) {
+    fit <- unclass(fits[[nm]])
+    old <- c("integer", "operational", "continuous_status")
+    expect_length(intersect(old, names(fit)), 0L)
+    expect_type(fit$continuous, "list")
+    expect_true(length(fit$continuous) > 0L, info = nm)
+    expect_in(names(fit$continuous), names(fit))
+    size <- intersect(c("n", "n_issued"), names(fit$continuous))
+    expect_length(size, 1L)
+    expect_equal(fit[[size]], round(fit[[size]]), tolerance = 0, info = nm)
+    expect_false(
+      isTRUE(all.equal(fit[[size]], fit$continuous[[size]])),
+      info = nm
+    )
+  }
+})
+
+test_that("each solution has the sizes and precision of its own closed form", {
+  fits <- solution_fits()
+  z <- stats::qnorm(0.975)
+  n <- 1.5 * 0.3 * 0.7 * (z / 0.05)^2
+  se <- function(n) sqrt(1.5 * 0.3 * 0.7 / n)
+  expect_equal(fits$prop$continuous$n, n)
+  expect_equal(fits$prop$n, ceiling(n))
+  expect_equal(fits$prop$continuous$se, se(n))
+  expect_equal(fits$prop$se, se(ceiling(n)))
+
+  cl <- fits$cluster
+  for (v in list(cl, cl$continuous)) {
+    m <- v$n[["stage_1"]]
+    k <- v$n[["stage_2"]]
+    expect_equal(v$cost, 500 * m + 50 * m * k)
+    expect_equal(v$cv, sqrt((1 + 0.05 * (k - 1)) / (m * k)))
+  }
+  expect_equal(cl$continuous$n[["stage_2"]], sqrt(500 / 50 * 0.95 / 0.05))
+
+  al <- fits$alloc
+  p <- c(0.2, 0.4)
+  N <- c(1000, 2000)
+  for (v in list(al, al$continuous)) {
+    n_h <- v$detail$.n
+    var_h <- p * (1 - p) * N / (N - 1)
+    expect_equal(v$n, sum(n_h))
+    expect_equal(
+      v$se,
+      sqrt(sum((N / 3000)^2 * var_h * (1 / n_h - 1 / N))),
+      tolerance = 1e-3
+    )
+    expect_equal(v$cv, v$se / sum(N * p / 3000))
+  }
+})
+
+test_that("plain fields, coercions and accessors read the same solution", {
+  fits <- solution_fits()
+  for (nm in setdiff(names(fits), "panel")) {
+    fit <- fits[[nm]]
+    expect_identical(as.double(fit), fit$n, info = nm)
+    expect_equal(unname(as.integer(fit)), unname(fit$n), info = nm)
+  }
+  expect_identical(as.double(fits$panel), fits$panel$n_issued)
+  for (nm in c("prop", "mean", "ratio", "alloc", "cluster", "twophase")) {
+    expect_identical(survey::cv(fits[[nm]]), fits[[nm]]$cv, info = nm)
+  }
+  expect_identical(fits$twophase$status, "optimal")
+  expect_identical(fits$twophase$continuous$status, "optimal")
+})
+
+test_that("a result with one solution has no $continuous", {
+  one <- list(
+    power = power_prop(p1 = 0.3, p2 = 0.4, n = 250, power = NULL),
+    effect = power_prop(p1 = 0.3, n = 250),
+    prec = prec_prop(p = 0.3, n = 300),
+    cluster = prec_cluster(n = c(50, 12), icc = 0.05, unit_relvar = 1),
+    fit = prec_prop(n_prop(p = 0.3, moe = 0.05), solution = "continuous")
+  )
+  for (nm in names(one)) {
+    expect_false("continuous" %in% names(one[[nm]]), info = nm)
+    expect_false("integer" %in% names(one[[nm]]), info = nm)
+  }
+})
+
 test_that("the integer solution is the whole design at its own precision", {
   fits <- solution_fits()
   ## Rung 1: the precision of each whole size from the default method
-  prop <- fits$prop$integer
+  prop <- fits$prop
   expect_identical(prop$n, 485)
   ref <- prec_prop(p = 0.3, n = 485, deff = 1.5)
   expect_equal(prop[c("se", "moe", "cv")], ref[c("se", "moe", "cv")])
   expect_equal(prop$expected_cases, 485 * 0.3)
   ## se of a mean at n = 97, sqrt(var / n)
-  expect_equal(fits$mean$integer$se, sqrt(100 / 97))
-  expect_identical(fits$change$integer$n, c(1153, 577))
-  expect_identical(fits$multi$integer$n, 369)
+  expect_equal(fits$mean$se, sqrt(100 / 97))
+  expect_identical(fits$change$n, c(1153, 577))
+  expect_identical(fits$multi$n, 369)
   ## cv of a proportion at n = 369, sqrt((1 - p) / (p n))
   expect_equal(
-    fits$multi$integer$detail$.cv,
+    fits$multi$detail$.cv,
     sqrt((1 - c(0.3, 0.4)) / (c(0.3, 0.4) * 369))
   )
-  expect_identical(fits$multi_domains$integer$domains$.n, c(234, 186))
-  expect_identical(fits$multi_domains$integer$n, 420)
-  expect_identical(fits$power$integer$n, 1374)
+  expect_identical(fits$multi_domains$domains$.n, c(234, 186))
+  expect_identical(fits$multi_domains$n, 420)
+  expect_identical(fits$power$n, 1374)
   expect_equal(
-    fits$power$integer$power,
+    fits$power$power,
     power_prop(p1 = 0.3, p2 = 0.35, n = 1374, power = NULL)$power
   )
-  expect_identical(fits$power_pair$integer$n, c(589, 295))
+  expect_identical(fits$power_pair$n, c(589, 295))
   for (nm in names(fits)) {
     fit <- fits[[nm]]
     count <- if (inherits(fit, "svyplan_panel")) {
-      fit$integer$n_issued
+      fit$n_issued
     } else {
-      fit$integer$n
+      fit$n
     }
     expect_identical(unname(as.integer(fit)), as.integer(unname(count)))
     expect_false("operational" %in% names(fit))
@@ -156,7 +241,7 @@ test_that("every table reads the integer solution by default", {
   expect_identical(as.data.frame(fits$prop)$n, 485)
   expect_identical(
     as.data.frame(fits$prop, solution = "continuous")$n,
-    fits$prop$n
+    fits$prop$continuous$n
   )
 })
 
@@ -179,7 +264,7 @@ test_that("a prediction gives one row per scenario and solution", {
   both <- predict(fit, grid, solution = c("integer", "continuous"))
   expect_identical(both$deff, c(1, 1, 2, 2))
   expect_identical(both$.solution, rep(c("integer", "continuous"), 2))
-  expect_equal(both$.n[2], n_prop(p = 0.3, moe = 0.05, deff = 1)$n)
+  expect_equal(both$.n[2], n_prop(p = 0.3, moe = 0.05, deff = 1)$continuous$n)
   ## A target in the grid is reached by the continuous solution
   t <- predict(fit, data.frame(moe = c(0.04, 0.05)), solution = "continuous")
   expect_equal(t$.moe, c(0.04, 0.05))
@@ -233,7 +318,7 @@ test_that("precision read from a fit names the solution it assessed", {
   expect_identical(cont$params$solution, "continuous")
   expect_equal(cont$moe, 0.05)
   ## The continuous solution reads back the target
-  expect_equal(n_prop(cont, moe = 0.05)$n, fit$n)
+  expect_equal(n_prop(cont, moe = 0.05)$continuous$n, fit$continuous$n)
   expect_null(prec_prop(fit, n = 500)$params$solution)
   expect_error(
     prec_prop(fit, n = 500, solution = "integer"),
@@ -248,10 +333,10 @@ test_that("precision read from a fit names the solution it assessed", {
   out <- capture.output(print(int))
   expect_match(out[2], "485 (integer solution)", fixed = TRUE)
   m <- n_multi(data.frame(name = c("a", "b"), p = c(0.3, 0.4), moe = 0.05))
-  expect_equal(prec_multi(m)$detail$.cv, m$integer$detail$.cv)
+  expect_equal(prec_multi(m)$detail$.cv, m$detail$.cv)
   expect_equal(
     prec_multi(m, solution = "continuous")$detail$.cv,
-    m$detail$.cv
+    m$continuous$detail$.cv
   )
 })
 
@@ -302,7 +387,7 @@ test_that("a prediction keeps the solved size that differs from the request", {
   expect_identical(int$.n, c(600, 610))
   for (r in seq_len(nrow(grid))) {
     direct <- n_alloc(frame, n = grid$n[r])
-    expect_equal(int$.n[r], sum(direct$integer$detail$.n), tolerance = 0)
+    expect_equal(int$.n[r], sum(direct$detail$.n), tolerance = 0)
   }
   expect_equal(cont$.n, grid$n, tolerance = 0)
   pools <- data.frame(
@@ -320,7 +405,7 @@ test_that("a prediction keeps the solved size that differs from the request", {
   direct <- n_twophase(pools, phase1_cost = 1.5, n_phase1 = 500.5, cv = .05)
   expect_identical(
     tp$.n_phase1,
-    c(direct$integer$n[["n_phase1"]], direct$n[["n_phase1"]])
+    c(direct$n[["n_phase1"]], direct$continuous$n[["n_phase1"]])
   )
   expect_false(tp$.n_phase1[1] == 500.5)
 })
@@ -431,19 +516,23 @@ test_that("a two-phase continuous solution infeasible under its bounds is absent
   }
   tight <- plan(36)
   funded <- plan(38)
-  expect_identical(tight$continuous_status, "infeasible")
-  expect_identical(funded$continuous_status, "optimal")
+  expect_identical(tight$continuous$status, "infeasible")
+  expect_identical(funded$continuous$status, "optimal")
   both <- c("integer", "continuous")
   g <- predict(tight, data.frame(budget = c(36, 38)), solution = both)
   cont <- g[g$.solution == "continuous", ]
-  expect_identical(cont$.status, c("infeasible", NA))
+  expect_identical(cont$.status, c("infeasible", "optimal"))
   expect_true(all(is.na(cont[1, c(".n_phase1", ".n_phase2", ".cost", ".cv")])))
-  expect_equal(cont$.n_phase2[2], funded$n[["n_phase2"]], tolerance = 1e-12)
-  expect_equal(cont$.cv[2], funded$cv, tolerance = 1e-12)
+  expect_equal(
+    cont$.n_phase2[2],
+    funded$continuous$n[["n_phase2"]],
+    tolerance = 1e-12
+  )
+  expect_equal(cont$.cv[2], funded$continuous$cv, tolerance = 1e-12)
   int <- g[g$.solution == "integer", ]
   expect_equal(
     int$.n_phase2,
-    c(tight$integer$n[["n_phase2"]], funded$integer$n[["n_phase2"]])
+    c(tight$n[["n_phase2"]], funded$n[["n_phase2"]])
   )
   tab <- as.data.frame(tight, solution = both)
   rows <- tab[tab$.solution == "continuous", ]
@@ -473,21 +562,21 @@ test_that("a domain prediction reports the same row alone and in a mixed grid", 
   expect_identical(mixed[1, shared], alone[, shared])
   direct <- n_alloc(frame, cv = .05, domains = "region")
   for (g in list(alone, also)) {
-    expect_equal(g$.cv, direct$integer$cv, tolerance = 0)
-    expect_equal(g$.moe, direct$integer$moe, tolerance = 0)
+    expect_equal(g$.cv, direct$cv, tolerance = 0)
+    expect_equal(g$.moe, direct$moe, tolerance = 0)
     expect_equal(
       g$.max_domain_cv,
-      max(direct$integer$domains$.cv),
+      max(direct$domains$.cv),
       tolerance = 0
     )
     expect_equal(
       g$.max_domain_moe,
-      max(direct$integer$domains$.moe),
+      max(direct$domains$.moe),
       tolerance = 0
     )
     expect_equal(
       g$.max_domain_rmoe,
-      max(direct$integer$domains$.rmoe),
+      max(direct$domains$.rmoe),
       tolerance = 0
     )
   }
@@ -505,8 +594,8 @@ test_that("plot() of a power fit marks its integer solution", {
   calls <- recordPlot()[[1]]
   nm <- vapply(calls, function(e) e[[2]][[1]]$name %||% "", "")
   marked <- calls[[max(which(nm == "C_plotXY"))]][[2]][[2]]
-  expect_identical(marked$x, pw$integer$n)
-  expect_equal(marked$y, pw$integer$power, tolerance = 1e-12)
+  expect_identical(marked$x, pw$n)
+  expect_equal(marked$y, pw$power, tolerance = 1e-12)
 })
 
 test_that("format() of a panel gives the integer recruitment", {
@@ -515,7 +604,7 @@ test_that("format() of a panel gives the integer recruitment", {
     format(plan),
     sprintf("svyplan_panel [fixed, 3 waves, recruit %d]", as.integer(plan))
   )
-  expect_false(as.integer(plan) == as.double(plan))
+  expect_gt(plan$n_issued, plan$continuous$n_issued)
 })
 
 test_that("a size-only allocation gives the effective size of the solution asked for", {
@@ -612,7 +701,7 @@ test_that("predict() of a register assessment holds the assessed design", {
         data.frame(resp_rate = c(1, 0.97, 0.9))
       )
       ## The rate does not move the cost of the assessed design.
-      v <- if (s == "integer") fit$integer else fit
+      v <- if (s == "integer") fit else fit$continuous
       expect_equal(g$.cost, rep(v$cost, 3), tolerance = 1e-9, info = info)
       ## At the fit's own rate the fit's worst ratio holds.
       expect_equal(
@@ -653,7 +742,7 @@ test_that("a continuous-only prediction gives the rows of a combined one", {
     min_n_stratum = c(3, 2),
     max_n_stratum = c(NA, 5)
   )
-  expect_identical(two$continuous_status, "infeasible")
+  expect_identical(two$continuous$status, "infeasible")
   for (budgets in list(36, c(36, 38))) {
     grid <- data.frame(budget = budgets)
     both <- predict(two, grid, solution = c("integer", "continuous"))
@@ -663,15 +752,12 @@ test_that("a continuous-only prediction gives the rows of a combined one", {
     expect_identical(only, kept)
     expect_identical(only$.status[1], "infeasible")
   }
-  ## The continuous readers report the absent solution.
-  expect_error(
-    as.double(two),
-    "as.integer",
-    class = "svyplan_error_no_solution"
-  )
+  ## The absent solution is missing and the coercions read the integer one.
+  expect_true(all(is.na(two$continuous$n)))
+  expect_identical(as.double(two), two$n)
   d <- summary(two)$detail
   expect_true(all(is.na(d$nu_continuous) & is.na(d$n_continuous)))
-  expect_identical(d$n_integer, two$integer$detail$.n_issued)
+  expect_identical(d$n_integer, two$detail$.n_issued)
   funded <- n_twophase(
     pools,
     phase1_cost = 1.5,
@@ -681,7 +767,10 @@ test_that("a continuous-only prediction gives the rows of a combined one", {
     max_n_stratum = c(NA, 5)
   )
   expect_identical(as.double(funded), funded$n)
-  expect_identical(summary(funded)$detail$n_continuous, funded$detail$.n_issued)
+  expect_identical(
+    summary(funded)$detail$n_continuous,
+    funded$continuous$detail$.n_issued
+  )
 })
 
 test_that("a domain CV that cannot be computed is missing, an infinite one stays", {
@@ -708,7 +797,7 @@ test_that("prec_change() of a fit evaluates the integer solution by default", {
   expect_identical(prec_change(fit)$params$n, as.numeric(as.integer(fit)))
   expect_equal(
     prec_change(fit, solution = "continuous")$params$n,
-    as.double(fit),
+    fit$continuous$n,
     tolerance = 1e-12
   )
 })

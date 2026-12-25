@@ -80,10 +80,11 @@
 #'
 #' @return A `svyplan_power` object with components:
 #' \describe{
-#'   \item{`n`}{Per-arm sample size (scalar or length-2).}
+#'   \item{`n`}{Per-arm sample size (scalar or length-2), in whole units when
+#'     solved for.}
 #'   \item{`power`}{Achieved power.}
-#'   \item{`integer`}{When solving for `n`, the integer solution, `n` in
-#'     whole units and `power` at those sizes.}
+#'   \item{`continuous`}{When solving for `n`, the continuous solution, `n`
+#'     before rounding and `power` at those sizes.}
 #'   \item{`effect`}{DiD effect size.}
 #'   \item{`type`}{`"did_prop"` or `"did_mean"`.}
 #'   \item{`solved`}{Which quantity was solved for
@@ -457,11 +458,13 @@ power_did.default <- function(
       solved = "n",
       params = params
     )
-    out$integer <- list(
-      n = if (length(n0) == 2L) whole else .whole_count(n0),
-      power = power_of(whole)
+    .store_solutions(
+      out,
+      list(
+        n = if (length(n0) == 2L) whole else .whole_count(n0),
+        power = power_of(whole)
+      )
     )
-    out
   } else if (is.null(power)) {
     params$effect <- effect
     params$n <- n

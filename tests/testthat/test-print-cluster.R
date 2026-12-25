@@ -145,7 +145,7 @@ test_that("the print reports the integer solution the object stores", {
   checked <- character(0)
   for (nm in single) {
     x <- fits[[nm]]
-    op <- x$integer
+    op <- x
     out <- capture.output(print(x))
     expect_identical(
       cl_rows(out, "integer solution"),
@@ -168,14 +168,14 @@ test_that("the respondent row multiplies every rate into the field total", {
   x <- fits$rates
   expect_equal(
     cl_number(capture.output(print(x)), "expected respondents"),
-    x$integer$total_n * 0.95 * 0.85,
+    x$total_n * 0.95 * 0.85,
     tolerance = 0.05
   )
   x <- fits$eligible
   out <- capture.output(print(x))
   expect_equal(
     cl_number(out, "eligible respondents"),
-    x$integer$total_n * 0.9 * 0.7 * 1.4,
+    x$total_n * 0.9 * 0.7 * 1.4,
     tolerance = 0.05
   )
   expect_length(cl_rows(out, "expected respondents"), 0L)
@@ -264,7 +264,7 @@ test_that("the domain table reads each whole domain design", {
   fits <- cl_fits()
   for (nm in c("domains", "joint")) {
     x <- fits[[nm]]
-    od <- x$integer$domains
+    od <- x$domains
     table <- cl_table(capture.output(print(x)), "Domains")
     rows <- strsplit(table[-1L], " +")
     expect_identical(
@@ -332,10 +332,10 @@ test_that("an assessment at the continuous solution shows seven digits", {
   out <- capture.output(print(prec_cluster(x, solution = "continuous")))
   expect_identical(out[1L], "Cluster precision (2 stages)")
   expect_match(cl_rows(out, "n"), "\\(continuous solution\\)$")
-  expect_equal(cl_number(out, "n"), prod(x$n), tolerance = 5e-7)
+  expect_equal(cl_number(out, "n"), prod(x$continuous$n), tolerance = 5e-7)
   expect_identical(cl_rows(out, "stages"), "ea x hh")
-  out <- capture.output(print(prec_cluster(x, n = x$integer$n)))
-  expect_identical(cl_rows(out, "n"), format(x$integer$total_n))
+  out <- capture.output(print(prec_cluster(x, n = x$n)))
+  expect_identical(cl_rows(out, "n"), format(x$total_n))
 })
 
 test_that("a multi-indicator assessment lists its designs when they differ", {

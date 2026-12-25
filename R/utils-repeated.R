@@ -255,13 +255,6 @@
   )
 }
 
-#' The sizes of the integer solution of a fit, or its sizes when given
-#' @keywords internal
-#' @noRd
-.integer_n <- function(x) {
-  x[["integer"]][["n"]] %||% x$n
-}
-
 #' A solved size must fit the frame once rounded up
 #'
 #' A failure means no whole size reaches the target, since a smaller one misses

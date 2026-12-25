@@ -132,7 +132,7 @@ integer solution, and \code{solution = "continuous"} the continuous one. A
 free-take fit uses its stored whole takes with explicit \code{n}.
 \item For a register fit, \code{prec_alloc_joint(fit)} assesses the stored integer
 solution, including its certainty split, remainder draw, and per-PSU
-takes, and so does \code{n = fit$integer$detail$.n}. Any other \code{n}, or a
+takes, and so does \code{n = fit$detail$.n}. Any other \code{n}, or a
 supplied \code{frame}, \code{psu}, \code{certainty_cutoff},
 or \code{n_psu_per_zone}, computes the assessment again. A data frame with
 \code{psu} requires the totals \code{n} and a fixed \code{take_2} in the frame.

@@ -10,7 +10,7 @@ floor_frame <- function() {
 }
 
 domain_totals <- function(fit, solution = "continuous") {
-  d <- if (solution == "integer") fit$integer$detail else fit$detail
+  d <- if (solution == "integer") fit$detail else fit$continuous$detail
   as.numeric(tapply(d$.n, d$province, sum))
 }
 
@@ -57,9 +57,9 @@ test_that("a floor that does not bind changes nothing", {
   fr <- floor_frame()
   base <- n_alloc(fr, n = 1500, domains = "province")
   slack <- n_alloc(fr, n = 1500, domains = "province", min_n_domain = 100)
+  expect_equal(slack$continuous$detail$.n, base$continuous$detail$.n)
   expect_equal(slack$detail$.n, base$detail$.n)
-  expect_equal(slack$integer$detail$.n, base$integer$detail$.n)
-  expect_false(any(slack$domains$.floor_binding))
+  expect_false(any(slack$continuous$domains$.floor_binding))
 })
 
 test_that("binding floors hold in the design and in whole units", {
@@ -67,27 +67,30 @@ test_that("binding floors hold in the design and in whole units", {
   fit <- n_alloc(fr, n = 1500, domains = "province", min_n_domain = 400)
   expect_equal(domain_totals(fit), c(700, 400, 400))
   expect_true(all(domain_totals(fit, "integer") >= 400))
-  expect_identical(sum(fit$integer$detail$.n), 1500L)
-  expect_identical(fit$domains$.floor_binding, c(FALSE, TRUE, TRUE))
-  expect_identical(fit$detail$.bound_source[3:6], rep("min_n_domain", 4))
+  expect_identical(sum(fit$detail$.n), 1500L)
+  expect_identical(fit$continuous$domains$.floor_binding, c(FALSE, TRUE, TRUE))
+  expect_identical(
+    fit$continuous$detail$.bound_source[3:6],
+    rep("min_n_domain", 4)
+  )
   expect_equal(fit$params$min_n_domain, 400)
 
   tab <- data.frame(domain = "province", level = "C", min_n = 500)
   fit <- n_alloc(fr, n = 1500, domains = "province", min_n_domain = tab)
   expect_equal(domain_totals(fit)[3], 500)
-  expect_equal(fit$domains$.min_n, c(NA, NA, 500))
+  expect_equal(fit$continuous$domains$.min_n, c(NA, NA, 500))
 })
 
 test_that("floors in cv and budget modes keep the targets", {
   fr <- floor_frame()
   fit <- n_alloc(fr, cv = 0.09, domains = "province", min_n_domain = 400)
-  expect_true(all(fit$domains$.cv <= 0.09 + 1e-8))
+  expect_true(all(fit$continuous$domains$.cv <= 0.09 + 1e-8))
   expect_true(all(domain_totals(fit, "integer") >= 400))
   # The floors alone meet the target, so the smallest design is the floors.
-  expect_equal(sum(fit$detail$.n), 1200)
+  expect_equal(sum(fit$continuous$detail$.n), 1200)
   # Here they do not, and the worst domain sits on the target.
   fit <- n_alloc(fr, cv = 0.07, domains = "province", min_n_domain = 400)
-  expect_equal(max(fit$domains$.cv), 0.07, tolerance = 1e-6)
+  expect_equal(max(fit$continuous$domains$.cv), 0.07, tolerance = 1e-6)
   expect_true(all(domain_totals(fit) >= 400 - 1e-8))
 
   fr$unit_cost <- c(10, 20, 10, 20, 15, 30)
@@ -99,7 +102,7 @@ test_that("floors in cv and budget modes keep the targets", {
     alloc = "optimal"
   )
   expect_true(all(domain_totals(fit, "integer") >= 300))
-  expect_lte(sum(fit$integer$detail$.n * fr$unit_cost), 30000)
+  expect_lte(sum(fit$detail$.n * fr$unit_cost), 30000)
 })
 
 test_that("a cluster frame keeps the floors in whole PSUs", {
@@ -118,7 +121,7 @@ test_that("a cluster frame keeps the floors in whole PSUs", {
     ))
     expect_true(all(domain_totals(fit, "integer") >= 400), info = names(mode))
     if (!is.null(mode$budget)) {
-      expect_lte(fit$integer$cost, 60000)
+      expect_lte(fit$cost, 60000)
     }
   }
 })
@@ -127,7 +130,7 @@ test_that("predict() and a summary keep the floors", {
   fr <- floor_frame()
   fit <- n_alloc(fr, n = 1500, domains = "province", min_n_domain = 400)
   res <- predict(fit, data.frame(n = 1500))
-  expect_equal(res$.cv, fit$integer$cv)
+  expect_equal(res$.cv, fit$cv)
   expect_no_error(capture.output(print(fit), summary(fit)))
 })
 
@@ -196,7 +199,7 @@ test_that("floors survive the round trip through prec_alloc()", {
   expect_null(
     prec_alloc(
       fr,
-      n = fit$integer$detail$.n,
+      n = fit$detail$.n,
       domains = "province"
     )$params$min_n_domain
   )
@@ -211,7 +214,7 @@ test_that("the floor repair keeps every stratum on its n_step", {
     n_step = 12
   )
   fit <- n_alloc(frame, n = 72, domains = "region", min_n_domain = 25)
-  expect_equal(fit$integer$detail$.n, c(36, 36))
+  expect_equal(fit$detail$.n, c(36, 36))
 
   # unequal steps in each mode
   frame <- data.frame(
@@ -227,7 +230,7 @@ test_that("the floor repair keeps every stratum on its n_step", {
       n_alloc,
       c(list(frame, domains = "region", min_n_domain = 80), args)
     ))
-    n_int <- fit$integer$detail$.n
+    n_int <- fit$detail$.n
     expect_true(all(n_int %% frame$n_step == 0))
     expect_true(all(tapply(n_int, frame$region, sum) >= 80))
     expect_true(all(n_int <= frame$N))
@@ -252,11 +255,11 @@ test_that("a total the floored steps reach only by moving strata together", {
   fit <- suppressWarnings(
     n_alloc(frame, n = 276, domains = "region", min_n_domain = 40)
   )
-  n_int <- fit$integer$detail$.n
+  n_int <- fit$detail$.n
   expect_equal(sum(n_int), 276)
   expect_true(all(n_int %% frame$n_step == 0))
   expect_true(all(tapply(n_int, frame$region, sum) >= 40))
-  expect_true(all(abs(n_int - fit$detail$.n) <= 2 * frame$n_step))
+  expect_true(all(abs(n_int - fit$continuous$detail$.n) <= 2 * frame$n_step))
 })
 
 ## The status of a design searched by domain
@@ -303,7 +306,7 @@ test_that("a domain its floor sets is not reported as searched", {
       domains = "reg",
       alloc = "optimal"
     ))
-    expect_identical(fit$integer$status, "heuristic", info = route)
+    expect_identical(fit$status, "heuristic", info = route)
     expect_identical(
       unname(floor_status(fit)),
       c("heuristic:floor", "heuristic:floor"),
@@ -335,7 +338,7 @@ test_that("a searched domain keeps its proof with a floored one", {
     domains = "reg",
     alloc = "optimal"
   ))
-  expect_identical(fit$integer$status, "heuristic")
+  expect_identical(fit$status, "heuristic")
   expect_identical(unname(floor_status(fit)), c("heuristic:floor", "optimal"))
 })
 
@@ -368,9 +371,9 @@ test_that("a floor repair after the search is reported as such", {
     )
   )
   in_n <- fr$region == "N"
-  expect_equal(sum(free$integer$detail$.n[in_n]), 24)
-  expect_equal(sum(floored$integer$detail$.n[in_n]), 25)
-  expect_equal(sum(floored$detail$.n[in_n]), 25.05, tolerance = 1e-9)
+  expect_equal(sum(free$detail$.n[in_n]), 24)
+  expect_equal(sum(floored$detail$.n[in_n]), 25)
+  expect_equal(sum(floored$continuous$detail$.n[in_n]), 25.05, tolerance = 1e-9)
   rec <- floored$optimization$domains
   expect_identical(rec[["1_N"]]$status, "heuristic")
   expect_identical(rec[["1_N"]]$reason, "floor repair")
@@ -432,7 +435,7 @@ test_that("domain floors under a budget are an error only when no design fits", 
       }
       return(0L)
     }
-    n <- fit$integer$detail$.n
+    n <- fit$detail$.n
     expect_lte(sum(fr$unit_cost * n), budget * (1 + 1e-9))
     expect_true(all(c(sum(n[1:2]), sum(n[3:4])) >= need), info = info)
     1L
@@ -502,7 +505,7 @@ test_that("cluster floors that push the total past n are an error", {
     "meets the 'min_n_domain' floors holds 120 units, more than n = 100"
   )
   fit <- fit_floors(c(60, 30))
-  expect_equal(fit$integer$n, 105)
-  n <- fit$integer$detail$.n_1 * 15
+  expect_equal(fit$n, 105)
+  n <- fit$detail$.n_1 * 15
   expect_true(sum(n[1:2]) >= 60 && sum(n[3:4]) >= 30)
 })

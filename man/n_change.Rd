@@ -157,15 +157,13 @@ adjustment.}
 \value{
 A \code{svyplan_n} object with \code{type = "change"}:
 \describe{
-\item{\code{n}}{Continuous gross sample size per occasion, one value for
+\item{\code{n}}{Whole gross sample size per occasion, one value for
 \code{ratio = 1} or two otherwise. The net size is
 \code{n * resp_rate * eligibility_rate * eligible_per_unit}.
 A respondent interviewed twice counts once on each occasion.
-\code{as.double()} and \code{prec_change(x, solution = "continuous")} use
-the continuous size.}
-\item{\code{integer}}{The integer solution, \code{n} in whole units and its
-\code{se}, \code{moe}, \code{cv} and \code{rmoe}. \code{as.integer()} returns its \code{n}, the
-counts that \code{print()} shows.}
+\code{prec_change(x, solution = "continuous")} uses the continuous size.}
+\item{\code{continuous}}{The continuous solution, \code{n} before rounding and
+its \code{se}, \code{moe}, \code{cv} and \code{rmoe}.}
 \item{\code{se}, \code{moe}, \code{cv}, \code{rmoe}}{Precision of the design at that size,
 the values \code{\link[=prec_change]{prec_change()}} reports for the same inputs. \code{cv} and
 \code{rmoe} are \code{NA} unless the change is known.}

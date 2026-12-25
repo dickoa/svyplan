@@ -229,7 +229,10 @@ test_that("a panel summary adds the standing sample, the loss and the start-up",
   expect_identical(lg_row(out, "retention"), "0.85 to 0.9")
   expect_identical(
     lg_row(out, "loss at wave 1"),
-    sprintf("%.0f%% of the loss over the life", 100 * gap$waves$loss_share[1])
+    sprintf(
+      "%.0f%% of the loss over the life",
+      100 * gap$continuous$waves$loss_share[1]
+    )
   )
   w <- lg_aligned(out, "Waves alive at one period")
   expect_identical(w$resp_prob, .fmt_sig(s$waves$resp_prob))

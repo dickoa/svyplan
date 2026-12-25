@@ -103,6 +103,6 @@ test_that("n_phase1 = NA clears the fixed phase-1 size of a two-phase grid", {
   fixed <- n_twophase(strata, phase1_cost = 1, budget = 4000, n_phase1 = 1500)
   free <- n_twophase(strata, phase1_cost = 1, budget = 4000)
   g <- predict(fixed, data.frame(n_phase1 = c(NA, 1500)))
-  expect_equal(g$.n_phase1, c(free$integer$n[[1]], 1500))
-  expect_equal(g$.cv[1], free$integer$cv, tolerance = 1e-10)
+  expect_equal(g$.n_phase1, c(free$n[[1]], 1500))
+  expect_equal(g$.cv[1], free$cv, tolerance = 1e-10)
 })

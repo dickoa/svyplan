@@ -235,14 +235,12 @@ other packages.
 \subsection{Print and coercion}{
 
 Constrained designs (\code{n_cluster()}, \code{n_alloc()}) have two
-representations: the continuous solution in the top-level
-fields (\code{n}, \code{cv}, \code{cost}, ...) and the integer solution in
-\verb{$integer}, whose cost and precision are recomputed from the
-whole sizes. \code{print()} shows the integer solution. For \code{n_cluster()} the
-continuous solution is read in \code{summary()} (see \link{summary.svyplan_n}). For
-\code{n_alloc()}, the print also shows the continuous solution of the
-allocation rule, which a two-stage frame with a finite population
-correction can improve on, as \code{\link[=n_alloc]{n_alloc()}} describes.
+representations: the integer solution in the top-level
+fields (\code{n}, \code{cv}, \code{cost}, ...), whose cost and precision are recomputed
+from the whole sizes, and the continuous solution in \verb{$continuous},
+under the same names. \code{print()} shows the integer solution, and
+\code{summary()} also gives the continuous one (see \link{summary.svyplan_n} and
+\link{summary.svyplan_alloc}).
 
 \code{as.integer(x)} returns the integer solution in the same shape as
 \code{x$n}: the named integer stage vector for \code{svyplan_cluster} objects,
@@ -253,13 +251,9 @@ otherwise. A count past R's integer range has no integer form, and
 The stored integer solution keeps such a count as a double. In the sizing
 functions, a solved size above \code{2^53}, where whole counts are no longer
 exact, is an error of the same class. \code{as.double(x)} returns the
-continuous counterpart of the same shape. For \code{svyplan_strata}, both coercions return the total sample
+same solution as doubles. For \code{svyplan_strata}, both coercions return the total sample
 size. Boundary cutpoints remain available in \verb{$boundaries}. For a
-two-phase design, both return the named pair \code{n_phase1}, \code{n_phase2},
-the integer solution from \code{as.integer()} and the continuous solution
-from \code{as.double()}, which stops with an error of class
-\code{svyplan_error_no_solution} when that solution is infeasible under the
-stratum bounds.
+two-phase design, both return the named pair \code{n_phase1}, \code{n_phase2}.
 
 \code{as.data.frame()} returns the tabular form of a result, the stable form
 for other packages. For \code{svyplan_alloc}

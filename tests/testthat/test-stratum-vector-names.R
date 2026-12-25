@@ -17,14 +17,21 @@ test_that("a named stratum vector matches frame$stratum in any order", {
     alloc = "optimal",
     unit_cost = c(C = 16, A = 1, B = 4)
   )
-  expect_equal(swapped$detail$.n, ref$detail$.n)
+  expect_equal(swapped$continuous$detail$.n, ref$continuous$detail$.n)
   expect_equal(
-    n_alloc(fr, n = 90, deff = c(C = 3, A = 1, B = 2))$detail$.n,
-    n_alloc(fr, n = 90, deff = c(1, 2, 3))$detail$.n
+    n_alloc(fr, n = 90, deff = c(C = 3, A = 1, B = 2))$continuous$detail$.n,
+    n_alloc(fr, n = 90, deff = c(1, 2, 3))$continuous$detail$.n
   )
   expect_equal(
-    n_alloc(fr, n = 90, resp_rate = c(B = 0.7, C = 0.6, A = 0.8))$detail$.n,
-    n_alloc(transform(fr, resp_rate = c(0.8, 0.7, 0.6)), n = 90)$detail$.n
+    n_alloc(
+      fr,
+      n = 90,
+      resp_rate = c(B = 0.7, C = 0.6, A = 0.8)
+    )$continuous$detail$.n,
+    n_alloc(
+      transform(fr, resp_rate = c(0.8, 0.7, 0.6)),
+      n = 90
+    )$continuous$detail$.n
   )
   expect_equal(
     prec_alloc(fr, n = c(30, 30, 30), deff = c(B = 2, C = 3, A = 1))$cv,
@@ -42,8 +49,18 @@ test_that("a joint unit_cost and free-take bound match frame$stratum", {
   )
   tg <- data.frame(name = "y", cv = 0.05)
   expect_equal(
-    n_alloc_joint(fr, ms, targets = tg, unit_cost = c(B = 3, A = 1))$detail$.n,
-    n_alloc_joint(fr, ms, targets = tg, unit_cost = c(1, 3))$detail$.n
+    n_alloc_joint(
+      fr,
+      ms,
+      targets = tg,
+      unit_cost = c(B = 3, A = 1)
+    )$continuous$detail$.n,
+    n_alloc_joint(
+      fr,
+      ms,
+      targets = tg,
+      unit_cost = c(1, 3)
+    )$continuous$detail$.n
   )
   cl <- data.frame(
     stratum = c("A", "B"),
@@ -66,7 +83,7 @@ test_that("a joint unit_cost and free-take bound match frame$stratum", {
       targets = data.frame(name = "inc", cv = 0.1),
       take_2_min = 1,
       take_2_max = take_2_max
-    ))$detail
+    ))$continuous$detail
   }
   expect_equal(free(c(B = 4, A = 3)), free(c(3, 4)))
 })
@@ -90,8 +107,8 @@ test_that("a named stratum vector must name every stratum once", {
   )
   one <- fr[1, ]
   expect_equal(
-    n_alloc(one, n = 10, deff = c(A = 2))$detail$.n,
-    n_alloc(one, n = 10, deff = 2)$detail$.n
+    n_alloc(one, n = 10, deff = c(A = 2))$continuous$detail$.n,
+    n_alloc(one, n = 10, deff = 2)$continuous$detail$.n
   )
 })
 
@@ -121,8 +138,12 @@ test_that("a frame column takes precedence over a profile default", {
   )
   floor_col <- transform(fr, min_n_stratum = c(100, NA, NA))
   expect_equal(
-    n_alloc(floor_col, n = 300, plan = svyplan(min_n_stratum = 5))$detail$.n,
-    n_alloc(floor_col, n = 300)$detail$.n
+    n_alloc(
+      floor_col,
+      n = 300,
+      plan = svyplan(min_n_stratum = 5)
+    )$continuous$detail$.n,
+    n_alloc(floor_col, n = 300)$continuous$detail$.n
   )
   cost_col <- transform(fr, unit_cost = c(1, 4, 16))
   expect_equal(
@@ -131,8 +152,8 @@ test_that("a frame column takes precedence over a profile default", {
       n = 300,
       alloc = "optimal",
       plan = svyplan(unit_cost = 2)
-    )$detail$.n,
-    n_alloc(cost_col, n = 300, alloc = "optimal")$detail$.n
+    )$continuous$detail$.n,
+    n_alloc(cost_col, n = 300, alloc = "optimal")$continuous$detail$.n
   )
   cols <- list(
     deff = c(1.5, 2, 2.5),
@@ -144,8 +165,8 @@ test_that("a frame column takes precedence over a profile default", {
     full[[k]] <- cols[[k]]
     pl <- do.call(svyplan, stats::setNames(list(0.5), k))
     expect_equal(
-      n_alloc(full, n = 300, plan = pl)$detail$.n,
-      n_alloc(full, n = 300)$detail$.n
+      n_alloc(full, n = 300, plan = pl)$continuous$detail$.n,
+      n_alloc(full, n = 300)$continuous$detail$.n
     )
     expect_equal(
       prec_alloc(full, n = c(100, 100, 100), plan = pl)$cv,
@@ -154,11 +175,11 @@ test_that("a frame column takes precedence over a profile default", {
     gaps <- full
     gaps[[k]][2] <- NA
     expect_equal(
-      n_alloc(gaps, n = 300, plan = pl)$detail$.n,
+      n_alloc(gaps, n = 300, plan = pl)$continuous$detail$.n,
       do.call(
         n_alloc,
         c(list(gaps, n = 300), stats::setNames(list(0.5), k))
-      )$detail$.n
+      )$continuous$detail$.n
     )
   }
 })
@@ -174,8 +195,13 @@ test_that("a joint measures column takes precedence over a profile default", {
   )
   tg <- data.frame(name = "y", cv = 0.05)
   expect_equal(
-    n_alloc_joint(fr, ms, targets = tg, plan = svyplan(deff = 3))$detail$.n,
-    n_alloc_joint(fr, ms, targets = tg)$detail$.n
+    n_alloc_joint(
+      fr,
+      ms,
+      targets = tg,
+      plan = svyplan(deff = 3)
+    )$continuous$detail$.n,
+    n_alloc_joint(fr, ms, targets = tg)$continuous$detail$.n
   )
 })
 
@@ -192,7 +218,7 @@ test_that("a profile default yields to its alternative in the call", {
       overlap = 0.5,
       cor_decay = 0.8,
       plan = svyplan(overlap_cor = 0.9)
-    )$n,
+    )$continuous$n,
     n_pooled(
       var = 4,
       occasions = 3,
@@ -200,7 +226,7 @@ test_that("a profile default yields to its alternative in the call", {
       mu = 10,
       overlap = 0.5,
       cor_decay = 0.8
-    )$n
+    )$continuous$n
   )
   pl <- svyplan(ratio = 2)
   expect_equal(

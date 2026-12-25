@@ -46,12 +46,12 @@ test_that("format methods return strings", {
 
 test_that("as.integer.svyplan_n returns ceiling", {
   result <- n_prop(p = 0.3, moe = 0.05)
-  expect_equal(as.integer(result), ceiling(result$n))
+  expect_equal(as.integer(result), ceiling(result$continuous$n))
 })
 
-test_that("as.double.svyplan_n returns raw n", {
+test_that("as.double.svyplan_n returns the integer size", {
   result <- n_prop(p = 0.3, moe = 0.05)
-  expect_equal(as.double(result), result$n)
+  expect_equal(as.double(result), 323)
 })
 
 test_that("as.integer.svyplan_cluster returns the operational stage vector", {
@@ -63,13 +63,13 @@ test_that("as.integer.svyplan_cluster returns the operational stage vector", {
   )
   expect_identical(
     as.integer(result),
-    setNames(as.integer(result$integer$n), c("stage_1", "stage_2"))
+    setNames(as.integer(result$n), c("stage_1", "stage_2"))
   )
   expect_length(as.integer(result), 2L)
-  expect_lte(result$integer$cost, 100000)
+  expect_lte(result$cost, 100000)
 })
 
-test_that("cluster integer coercion preserves three-stage and fallback names", {
+test_that("cluster integer coercion preserves three-stage names", {
   result <- n_cluster(
     stage_cost = c(500, 50, 5),
     icc = c(0.05, 0.1),
@@ -80,12 +80,7 @@ test_that("cluster integer coercion preserves three-stage and fallback names", {
     names(as.integer(result)),
     c("stage_1", "stage_2", "stage_3")
   )
-  expect_identical(unname(as.integer(result)), as.integer(result$integer$n))
-  result$integer <- NULL
-  expect_identical(
-    as.integer(result),
-    setNames(as.integer(ceiling(result$n)), names(result$n))
-  )
+  expect_identical(unname(as.integer(result)), as.integer(result$n))
 })
 
 test_that("print returns invisible(x)", {
@@ -127,12 +122,12 @@ test_that("print shows field design and continuous solution for cluster", {
   expect_true(any(grepl("^  integer solution ", out)))
   expect_false(any(grepl("continuous", out)))
   expect_true(any(grepl(
-    sprintf("\\(%d units\\)$", x$integer$total_n),
+    sprintf("\\(%d units\\)$", x$total_n),
     out
   )))
 })
 
-test_that("as.double.svyplan_cluster returns the continuous stage vector", {
+test_that("as.double.svyplan_cluster returns the integer stage sizes", {
   x <- n_cluster(
     stage_cost = c(500, 50),
     icc = 0.05,
@@ -152,7 +147,7 @@ test_that("format.svyplan_cluster shows unrounded", {
   )
   fmt <- format(x)
   expected_unrounded <- format(
-    signif(x$total_n, 8),
+    signif(x$continuous$total_n, 8),
     trim = TRUE,
     scientific = FALSE
   )
@@ -234,7 +229,7 @@ test_that("as.data.frame.svyplan_n returns the alloc detail table", {
   res <- n_alloc(frame, n = 50, alloc = "neyman")
   df <- as.data.frame(res)
   expect_identical(df$.solution, rep("integer", 2L))
-  expect_identical(df[names(df) != ".solution"], res$integer$detail)
+  expect_identical(df[names(df) != ".solution"], res$detail)
   expect_true(all(c("stratum", ".n", ".weight") %in% names(df)))
 })
 
@@ -247,13 +242,22 @@ test_that("as.data.frame.svyplan_n returns domains for n_multi", {
   )
   res <- n_multi(targets, domains = "domain")
   tab <- as.data.frame(res, solution = "continuous")
-  expect_identical(tab[names(res$domains)], res$domains)
-  expect_identical(tab$.solution, rep("continuous", nrow(res$domains)))
-  expect_identical(as.data.frame(res)[names(res$domains)], res$integer$domains)
+  expect_identical(tab[names(res$continuous$domains)], res$continuous$domains)
+  expect_identical(
+    tab$.solution,
+    rep("continuous", nrow(res$continuous$domains))
+  )
+  expect_identical(
+    as.data.frame(res)[names(res$continuous$domains)],
+    res$domains
+  )
 
   no_dom <- n_multi(data.frame(name = "x", p = 0.3, cv = 0.08))
   tab <- as.data.frame(no_dom, solution = "continuous")
-  expect_identical(tab[names(no_dom$detail)], no_dom$detail)
+  expect_identical(
+    tab[names(no_dom$continuous$detail)],
+    no_dom$continuous$detail
+  )
 })
 
 test_that("as.data.frame.svyplan_n returns one-row summary otherwise", {
@@ -262,7 +266,7 @@ test_that("as.data.frame.svyplan_n returns one-row summary otherwise", {
   expect_equal(nrow(df), 1L)
   expect_equal(df$n, as.numeric(as.integer(res)))
   df <- as.data.frame(res, solution = "continuous")
-  expect_equal(df$n, res$n)
+  expect_equal(df$n, res$continuous$n)
 })
 
 test_that("as.data.frame.svyplan_cluster returns the stage table", {
@@ -276,10 +280,13 @@ test_that("as.data.frame.svyplan_cluster returns the stage table", {
   expect_named(df, c(".solution", "stage", "n"))
   expect_equal(df$stage, rep(c("stage_1", "stage_2"), 2))
   expect_equal(df$.solution, rep(c("integer", "continuous"), each = 2))
-  expect_equal(df$n[3:4], as.numeric(res$n))
+  expect_equal(df$n[3:4], as.numeric(res$continuous$n))
   expect_equal(df$n[1:2], unname(as.numeric(as.integer(res))))
   expect_identical(as.data.frame(res), df[1:2, ])
-  expect_false(identical(as.integer(ceiling(res$n)), unname(as.integer(res))))
+  expect_false(identical(
+    as.integer(ceiling(res$continuous$n)),
+    unname(as.integer(res))
+  ))
 })
 
 test_that("as.data.frame.svyplan_cluster returns domains when present", {
@@ -292,15 +299,18 @@ test_that("as.data.frame.svyplan_cluster returns domains when present", {
   )
   res <- n_cluster(targets, domains = "domain", stage_cost = c(500, 50))
   both <- as.data.frame(res, solution = c("integer", "continuous"))
-  expect_named(both, c("domain", ".solution", names(res$domains)[-1L]))
+  expect_named(
+    both,
+    c("domain", ".solution", names(res$continuous$domains)[-1L])
+  )
   expect_equal(
-    both[both$.solution == "continuous", names(res$domains)],
-    res$domains,
+    both[both$.solution == "continuous", names(res$continuous$domains)],
+    res$continuous$domains,
     ignore_attr = TRUE
   )
   expect_equal(
-    both[both$.solution == "integer", names(res$domains)],
-    res$integer$domains,
+    both[both$.solution == "integer", names(res$continuous$domains)],
+    res$domains,
     ignore_attr = TRUE
   )
 })
@@ -360,17 +370,20 @@ test_that("as.data.frame.svyplan_power has a stable two-group schema", {
   expect_identical(names(equal_df), expected_names)
   expect_identical(names(unequal_df), expected_names)
   expect_equal(equal_df$n1, equal_df$n2)
-  expect_equal(c(unequal_df$n1, unequal_df$n2), unname(unequal$n))
+  expect_equal(c(unequal_df$n1, unequal_df$n2), unname(unequal$continuous$n))
 })
 
 test_that("a single binding constraint prints on one line with the total", {
   z <- .bethel_fixture()
   fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
-  expect_equal(sum(fit$constraints$.binding), 1L)
-  expect_lt(sum(fit$constraints$.binding), nrow(fit$constraints))
+  expect_equal(sum(fit$continuous$constraints$.binding), 1L)
+  expect_lt(
+    sum(fit$continuous$constraints$.binding),
+    nrow(fit$continuous$constraints)
+  )
 
   out <- capture.output(print(fit))
-  b <- fit$constraints[fit$constraints$.binding, ]
+  b <- fit$continuous$constraints[fit$continuous$constraints$.binding, ]
   rows <- out[seq(
     grep("^Binding in the continuous solve$", out) + 2L,
     length(out)
@@ -380,8 +393,8 @@ test_that("a single binding constraint prints on one line with the total", {
   # the total is on the targets line, so one named row of several is clear
   total <- sprintf(
     "%d of %d pass",
-    nrow(fit$constraints),
-    nrow(fit$constraints)
+    nrow(fit$continuous$constraints),
+    nrow(fit$continuous$constraints)
   )
   expect_true(any(grepl(paste0("^  targets +", total, "$"), out)))
   # confirmations that never vary are gone
@@ -413,7 +426,7 @@ test_that("print omits the subset label when every constraint is shown", {
   z <- .bethel_fixture()
   z$targets <- z$targets[1L, , drop = FALSE]
   fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
-  expect_identical(nrow(fit$constraints), 1L)
+  expect_identical(nrow(fit$continuous$constraints), 1L)
 
   out <- capture.output(print(fit))
   expect_false(any(grepl("showing", out, fixed = TRUE)))
@@ -533,10 +546,10 @@ test_that("a two-phase result and a two-occasion change convert to tables", {
   fit <- n_twophase(frame, phase1_cost = 1, budget = 50000)
   expect_s3_class(fit, "list")
   tab <- as.data.frame(fit, solution = "continuous")
-  expect_identical(tab[names(tab) != ".solution"], fit$detail)
+  expect_identical(tab[names(tab) != ".solution"], fit$continuous$detail)
   expect_identical(
-    as.data.frame(fit)[names(fit$integer$detail)],
-    fit$integer$detail
+    as.data.frame(fit)[names(fit$detail)],
+    fit$detail
   )
   change <- as.data.frame(n_change(p = c(0.3, 0.35), moe = 0.03, ratio = 2))
   expect_identical(change$occasion, 1:2)
@@ -545,8 +558,11 @@ test_that("a two-phase result and a two-occasion change convert to tables", {
 
 test_that("one-row tables and allocation predictions have rmoe", {
   x <- n_prop(p = 0.3, moe = 0.05)
-  expect_equal(as.data.frame(x, solution = "continuous")$rmoe, x$rmoe)
-  expect_equal(as.data.frame(x)$rmoe, x$integer$rmoe)
+  expect_equal(
+    as.data.frame(x, solution = "continuous")$rmoe,
+    x$continuous$rmoe
+  )
+  expect_equal(as.data.frame(x)$rmoe, x$rmoe)
   p <- prec_prop(p = 0.3, n = 300)
   expect_equal(as.data.frame(p)$rmoe, p$rmoe)
   expect_true(is.na(as.data.frame(prec_mean(var = 100, n = 300))$rmoe))
@@ -554,7 +570,7 @@ test_that("one-row tables and allocation predictions have rmoe", {
     data.frame(stratum = c("a", "b"), N = c(1000, 2000), p = c(0.2, 0.4)),
     cv = 0.05
   )
-  expect_equal(predict(a, data.frame(alpha = 0.05))$.rmoe, a$integer$rmoe)
+  expect_equal(predict(a, data.frame(alpha = 0.05))$.rmoe, a$rmoe)
 })
 
 test_that("cv() and SE() read every result class", {
@@ -572,7 +588,7 @@ test_that("cv() and SE() read every result class", {
   strata <- strata_bound(rlnorm(500), n_strata = 3, cv = 0.05)
   ## A fit is read at its integer solution, as prec_*() assesses it.
   for (x in list(twophase, panel)) {
-    expect_equal(survey::cv(x), x$integer$cv, info = class(x)[1L])
+    expect_equal(survey::cv(x), x$cv, info = class(x)[1L])
   }
   expect_equal(survey::cv(strata), strata$cv)
   expect_equal(survey::cv(panel), prec_panel(panel)$cv, tolerance = 1e-12)

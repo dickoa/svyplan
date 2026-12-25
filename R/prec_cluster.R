@@ -104,7 +104,7 @@
 #' # Round trip from n_cluster()
 #' fit <- n_cluster(c(500, 50), icc = 0.05, cv = 0.05, unit_relvar = rv)
 #' prec_cluster(fit)
-#' prec_cluster(fit$integer$n, icc = 0.05, unit_relvar = rv)
+#' prec_cluster(fit$n, icc = 0.05, unit_relvar = rv)
 #'
 #' # Finite population correction of each stage, applied when N is given
 #' prec_cluster(c(12, 20), icc = 0.05, N = c(16, 2400), unit_relvar = rv)

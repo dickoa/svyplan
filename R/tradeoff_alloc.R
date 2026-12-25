@@ -126,9 +126,9 @@ tradeoff_alloc <- function(
   i <- match(improve, ids)
   j <- match(allow, ids)
   base <- if (baseline == "integer") {
-    object$integer$objective
-  } else {
     object$objective
+  } else {
+    object$continuous$objective
   }
   base_cv <- base$.cv[match(ids, base$component)]
   rate <- .tradeoff_rate(object, i, j, baseline)
@@ -236,16 +236,17 @@ tradeoff_alloc <- function(
 #' @noRd
 .tradeoff_target_terms <- function(object, pair) {
   problem <- .joint_problem(object)
-  at_bound <- object$detail$.binding[match(
+  solved <- object$continuous
+  at_bound <- solved$detail$.binding[match(
     problem$stratum_ids,
-    object$detail$stratum
+    solved$detail$stratum
   )]
   free <- !(at_bound %in% TRUE)
   ## A floor held at its level fixes its strata's total, so its direction is
   ## projected out of every column.
   hold <- function(a) a
   if (!is.null(problem$floors)) {
-    n <- object$detail$.n[match(problem$stratum_ids, object$detail$stratum)]
+    n <- solved$detail$.n[match(problem$stratum_ids, solved$detail$stratum)]
     tight <- .bethel_tight_floors(problem$floors, n)
     if (any(tight)) {
       g <- qr(problem$floors$membership[free, tight, drop = FALSE] * n[free]^2)
@@ -266,7 +267,7 @@ tradeoff_alloc <- function(
   if (q$rank < sum(!still)) {
     return(NULL)
   }
-  ct <- object$constraints
+  ct <- solved$constraints
   binding <- which(ct$.binding %in% TRUE)
   if (!length(binding)) {
     return(list())

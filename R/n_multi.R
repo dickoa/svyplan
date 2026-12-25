@@ -55,7 +55,7 @@
 #'
 #'   Without domains, it contains:
 #'   \describe{
-#'     \item{`n`}{The sample size of the binding indicator.}
+#'     \item{`n`}{The whole sample size of the binding indicator.}
 #'     \item{`detail`}{One row per indicator, with `name`, its requirement
 #'       `.n`, `.cv_target`, `.cv` at `n`, `.binding`, `.constraint` (the constraint that sets
 #'       the requirement, `"precision"`, `"min_cases"` or
@@ -66,8 +66,8 @@
 #'       the largest requirement.}
 #'     \item{`binding_cause`}{The `.constraint` value of the binding row.}
 #'     \item{`indicators`}{The input data frame.}
-#'     \item{`integer`}{The integer solution, `n` rounded up and `detail`
-#'       with `.cv` at that size.}
+#'     \item{`continuous`}{The continuous solution, `n` before rounding and
+#'       `detail` with `.cv` at that size.}
 #'   }
 #'
 #'   With domains, these fields change or are added:
@@ -90,9 +90,9 @@
 #'       [summary()] reports the precision of each row at the fielded size.}
 #'     \item{`binding_cause`}{As without domains, or `"min_n_domain"` when
 #'       that floor sets the size of the binding domain.}
-#'     \item{`integer`}{The integer solution. Its `n` is the sum of the
-#'       whole domain sizes in `domains` under `"separate"`, and `n` rounded
-#'       up under `"natural"`.}
+#'     \item{`continuous`}{The continuous solution, `n` and `domains` before
+#'       each domain size is rounded up under `"separate"`, and `n` before
+#'       rounding under `"natural"`.}
 #'   }
 #'
 #' @details
@@ -528,9 +528,9 @@ n_multi.default <- function(
   }
   res$detail$.target_scale <- provenance$scale[ord]
   res$detail$.target <- provenance$value[ord]
-  if (!is.null(res$integer$detail)) {
-    res$integer$detail$.target_scale <- provenance$scale[ord]
-    res$integer$detail$.target <- provenance$value[ord]
+  if (!is.null(res$continuous$detail)) {
+    res$continuous$detail$.target_scale <- provenance$scale[ord]
+    res$continuous$detail$.target <- provenance$value[ord]
   }
   res
 }
@@ -1255,8 +1255,7 @@ n_multi.default <- function(
     binding = binding_name
   )
   res$binding_cause <- constraint[idx]
-  res$integer <- list(n = whole, detail = int_detail)
-  res
+  .store_solutions(res, list(n = whole, detail = int_detail))
 }
 
 #' Compute per-indicator n by delegating to the single-indicator engines
@@ -1337,8 +1336,9 @@ n_multi.default <- function(
         df = .row_df(indicators, i)
       )
     }
-    n_vec[i] <- res_i$n
-    cv_vec[i] <- if (!is.null(res_i$cv)) res_i$cv else NA_real_
+    solved <- .continuous(res_i)
+    n_vec[i] <- solved$n
+    cv_vec[i] <- if (!is.null(solved$cv)) solved$cv else NA_real_
   }
 
   list(n = n_vec, cv_target = cv_vec)
@@ -1452,7 +1452,7 @@ n_multi.default <- function(
     res <- results[[lev]]
     rows <- split_idx[[lev]]
     dom_vals <- indicators[rows[1L], domain_cols, drop = FALSE]
-    dom_vals$.n <- res$n
+    dom_vals$.n <- .continuous(res)$n
     dom_vals$.binding <- res$binding
     dom_vals
   })
@@ -1532,12 +1532,12 @@ n_multi.default <- function(
   if (!is.null(min_n_domain)) {
     res$params$min_n_domain <- min_n_domain
   }
-  res$integer <- list(n = .multi_integer_n(res))
+  integer <- list(n = .multi_integer_n(res))
   if (!identical(domain_sampling, "natural")) {
-    res$integer$domains <- domains
-    res$integer$domains$.n <- .whole_count(domains$.n)
+    integer$domains <- domains
+    integer$domains$.n <- .whole_count(domains$.n)
   }
-  res
+  .store_solutions(res, integer)
 }
 
 #' Per-row requirements of every domain, stacked

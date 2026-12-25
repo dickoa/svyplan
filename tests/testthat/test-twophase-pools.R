@@ -22,12 +22,12 @@ test_that("observed phase-1 pools control the design and both variance terms", {
     n_twophase,
     c(args, list(n_classified = c(common = 84, rare = 16)))
   )
-  expect_equal(fit$integer$detail$.n_issued, c(14, 41))
+  expect_equal(fit$detail$.n_issued, c(14, 41))
   expect_equal(fit$detail$share, f$share)
   expect_equal(fit$detail$n_classified, pool)
-  expect_equal(fit$detail$.upper, c(14, NA))
+  expect_equal(fit$continuous$detail$.upper, c(14, NA))
 
-  n2 <- fit$integer$detail$.n_issued
+  n2 <- fit$detail$.n_issued
   mu <- sum(f$share * f$mean)
   V1 <- sum(f$share * (f$sd^2 + (f$mean - mu)^2)) * (1 / 100 - 1 / 1000)
   V2 <- sum((pool / sum(pool))^2 * f$sd^2 * (1 / n2 - 1 / pool))
@@ -35,8 +35,8 @@ test_that("observed phase-1 pools control the design and both variance terms", {
   expect_equal(p$variance, c(phase1 = V1, phase2 = V2))
   expect_true(all(p$detail$.within_bounds))
   expect_equal(p$se^2, V1 + V2)
-  expect_equal(p$cv, fit$integer$cv)
-  expect_equal(n_twophase(p, budget = 155)$integer$detail$.n_issued, n2)
+  expect_equal(p$cv, fit$cv)
+  expect_equal(n_twophase(p, budget = 155)$detail$.n_issued, n2)
   expect_error(prec_twophase(fit, n = c(17, 38)), "exceeds the observed")
 
   over <- prec_twophase(fit, n = c(15, 40))
@@ -56,7 +56,7 @@ test_that("observed take-all and empty strata use the realized pools", {
     n_classified = c(0, 28, 72)
   )
   fit <- n_twophase(f, phase1_cost = 1, n_phase1 = 100, budget = 140)
-  expect_equal(fit$integer$detail$.n_issued, c(0, 28, 40))
+  expect_equal(fit$detail$.n_issued, c(0, 28, 40))
   expect_equal(prec_twophase(fit)$detail$.share_phase1, c(0, .28, .72))
   expect_error(
     n_twophase(
@@ -83,7 +83,7 @@ test_that("screening assurance sizes phase 1 with the requested probability", {
     min_n_stratum = c(40, NA),
     screening_assurance = .95
   )
-  s <- fit$integer$screening
+  s <- fit$screening
   expect_equal(s$n_phase1_min, 631)
   expect_gte(s$familywise_lower, .95)
   expect_true(s$meets_level)
@@ -107,7 +107,7 @@ test_that("screening assurance sizes phase 1 with the requested probability", {
     min_n_stratum = c(40, 100),
     screening_assurance = .95,
     screening_model = "hypergeometric"
-  )$integer$screening
+  )$screening
   expect_lt(finite$n_phase1_min, 600)
   expect_gte(finite$familywise_lower, .95)
   expect_equal(length(finite$probability), 2)
@@ -130,9 +130,9 @@ test_that("respondent assurance checks ceilings and budget separately", {
     ),
     "exceeds 'max_n_stratum'"
   )
-  expect_false(fit$integer$assured_feasible)
-  expect_false(fit$integer$assured_in_budget)
-  expect_equal(fit$integer$assured_capacity[1], 20)
+  expect_false(fit$assured_feasible)
+  expect_false(fit$assured_in_budget)
+  expect_equal(fit$assured_capacity[1], 20)
 })
 
 test_that("prec_twophase() reads an infeasible continuous design and issued counts", {
@@ -169,7 +169,7 @@ test_that("prec_twophase() reads an infeasible continuous design and issued coun
     budget = 155,
     n_classified = c(16, 84)
   )
-  pr2 <- prec_twophase(fit2, n = fit2$integer$detail$.n_issued)
+  pr2 <- prec_twophase(fit2, n = fit2$detail$.n_issued)
   expect_no_match(capture.output(print(pr2))[1], "continuous solution")
 })
 
@@ -210,7 +210,7 @@ test_that("n_classified errors on totals above N * eligibility_rate and warns on
     ),
     "no variability to plan for"
   )
-  expect_equal(fit0$integer$detail$.n_issued, c(1, 1))
+  expect_equal(fit0$detail$.n_issued, c(1, 1))
 })
 
 test_that("predict.svyplan_twophase surfaces assurance, clears NA screening, and preserves means across round-trips", {
@@ -317,10 +317,10 @@ test_that("two-phase share scenarios derive each population quantity independent
   )
   pm <- predict(fixed_mu, grid)
   pb <- predict(fixed_between, grid)
-  expect_identical(pm$.n_issued[[1]], direct_mu$integer$detail$.n_issued)
-  expect_equal(pm$.cv, direct_mu$integer$cv)
-  expect_identical(pb$.n_issued[[1]], direct_between$integer$detail$.n_issued)
-  expect_equal(pb$.cv, direct_between$integer$cv)
+  expect_identical(pm$.n_issued[[1]], direct_mu$detail$.n_issued)
+  expect_equal(pm$.cv, direct_mu$cv)
+  expect_identical(pb$.n_issued[[1]], direct_between$detail$.n_issued)
+  expect_equal(pb$.cv, direct_between$cv)
 
   # Older fitted objects only stored the evaluated population quantities.
   older <- base
@@ -343,10 +343,10 @@ test_that("screening sizes equal the least n from pbinom() and phyper()", {
     min_n_stratum = c(40, NA),
     screening_assurance = 0.95
   )
-  expect_equal(fit$integer$screening$n_phase1_min, first)
+  expect_equal(fit$screening$n_phase1_min, first)
   expect_equal(
-    unname(fit$integer$screening$probability),
-    1 - pbinom(39, fit$integer$n[["n_phase1"]], 0.08)
+    unname(fit$screening$probability),
+    1 - pbinom(39, fit$n[["n_phase1"]], 0.08)
   )
 
   ## Two floored strata, hypergeometric at N = 600: 2.5% each.
@@ -364,7 +364,7 @@ test_that("screening sizes equal the least n from pbinom() and phyper()", {
     min_n_stratum = c(40, 100),
     screening_assurance = 0.95,
     screening_model = "hypergeometric"
-  )$integer$screening
+  )$screening
   expect_equal(hyper$n_phase1_min, first_h)
   expect_lt(first_h, first)
 })
@@ -387,8 +387,8 @@ test_that("observed counts may exceed a stratum's expected share", {
     n_classified = c(90, 10)
   )
   expect_equal(fit$detail$n_classified, c(90, 10))
-  expect_equal(fit$detail$.share_phase1, c(0.9, 0.1))
-  expect_true(all(fit$integer$detail$.n_issued <= c(90, 10)))
+  expect_equal(fit$continuous$detail$.share_phase1, c(0.9, 0.1))
+  expect_true(all(fit$detail$.n_issued <= c(90, 10)))
   assessed <- prec_twophase(
     f,
     n_phase1 = 100,
@@ -572,7 +572,7 @@ test_that("hypergeometric screening accepts shares built from whole counts", {
     min_n_stratum = c(40, 40),
     screening_assurance = .95,
     screening_model = "hypergeometric"
-  )$integer$screening
+  )$screening
   expect_gte(screening$familywise_lower, .95)
   f$share <- c(a + 0.5, N - a - 0.5) / N
   expect_error(
@@ -614,8 +614,11 @@ test_that("counts given as a table equal the same counts as a vector", {
       budget = 1500,
       n_classified = counts
     )
-    expect_identical(names(fit$detail), names(plain$detail))
-    expect_identical(fit$detail, plain$detail)
+    expect_identical(
+      names(fit$continuous$detail),
+      names(plain$continuous$detail)
+    )
+    expect_identical(fit$continuous$detail, plain$continuous$detail)
     expect_identical(
       prec_twophase(fit, n = table(rep(c("c", "a", "b"), c(10, 20, 30))))$se,
       prec_twophase(fit, n = c(20, 30, 10))$se
@@ -740,9 +743,9 @@ test_that("n_classified does not change the single-phase comparator", {
     n_phase1 = 100,
     n_classified = c(90, 10)
   )
-  expect_equal(cls$single_phase$n, 5000 / 55)
+  expect_equal(cls$single_phase$continuous$n, 5000 / 55)
   expect_identical(cls$single_phase, base$single_phase)
-  k <- c("n", "cv", "cost", "n_int", "cv_int", "cost_int")
+  k <- c("n", "cv", "cost", "continuous")
   cv_base <- n_twophase(
     fr,
     phase1_cost = 1,
@@ -911,7 +914,7 @@ test_that("hypergeometric screening reads a whole partition of N", {
   expect_error(screen(c(2^52, 2^52), 2^53, c(1, 1)), range)
   expect_error(screen(c(2^39, 2^39 + 1), 2^40 + 1, c(1, 1)), range)
   fit <- screen(c(2^39 - 7, 2^39 + 7), 2^40, c(1, 1), n_phase1 = 20)
-  expect_true(fit$integer$screening$meets_level)
+  expect_true(fit$screening$meets_level)
 
   set.seed(11)
   checked <- 0L
@@ -920,7 +923,7 @@ test_that("hypergeometric screening reads a whole partition of N", {
     H <- sample(2:5, 1)
     counts <- diff(c(0, round(sort(runif(H - 1, 1, N - 1))), N))
     fit <- screen(counts, N, c(1, rep(NA, H - 1)))
-    expect_true(fit$integer$screening$meets_level, info = N)
+    expect_true(fit$screening$meets_level, info = N)
     checked <- checked + 1L
   }
   expect_identical(checked, 100L)

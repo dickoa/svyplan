@@ -131,15 +131,15 @@ test_that("a joint print reads the field design the object stores", {
     out <- capture.output(print(x))
     expect_identical(
       row_value(out, "n"),
-      .fmt_count_n(x$integer$n),
+      .fmt_count_n(x$n),
       info = nm
     )
     expect_identical(
       as.numeric(row_value(out, "cost")),
-      round(x$integer$cost, 2),
+      round(x$cost, 2),
       info = nm
     )
-    oc <- x$integer$constraints
+    oc <- x$constraints
     if (nrow(oc) > 0L) {
       expect_identical(
         row_value(out, "targets"),
@@ -213,7 +213,7 @@ test_that("an assessment over its budget states the excess", {
 test_that("the sensitivity table shows the stored slope of each binding target", {
   skip_on_cran()
   x <- joint_fits()$targets
-  cc <- x$constraints
+  cc <- x$continuous$constraints
   b <- cc[cc$.binding, ]
   expect_gt(nrow(b), 0L)
   out <- capture.output(print(summary(x)))
@@ -243,7 +243,7 @@ test_that("a register summary gives the split and the draws the print gives", {
     row_value(printed, "PSUs to draw"),
     sprintf(
       "%d of %d",
-      x$integer$n_psu_draw,
+      x$n_psu_draw,
       nrow(x$psu) - sum(x$psu$.certainty)
     )
   )
@@ -280,7 +280,7 @@ test_that("an assessment states whether it read the integer, continuous or suppl
     ),
     list(prec_alloc_joint(fits$targets), "integer solution"),
     list(
-      prec_alloc_joint(fits$targets, n = fits$targets$integer$detail$.n),
+      prec_alloc_joint(fits$targets, n = fits$targets$detail$.n),
       "supplied allocation"
     ),
     list(prec_alloc_joint(fits$register), "integer solution")
@@ -308,7 +308,7 @@ test_that("an assessment states whether it read the integer, continuous or suppl
     expect_identical(row_value(out, "n"), .fmt_assessed_n(n))
   }
   continuous <- cases[[1L]][[1L]]$params$achieved$n
-  expect_false(continuous == sum(fits$targets$integer$detail$.n))
+  expect_false(continuous == sum(fits$targets$detail$.n))
   expect_identical(summary(fits$targets)$basis, "integer solution")
 })
 

@@ -65,12 +65,12 @@ test_that("power inversion targets must exceed alpha", {
 
 test_that("solved power sizes respect two units in both groups", {
   mean_fit <- power_mean(var = 1, effect = 10, power = 0.8)
-  expect_equal(mean_fit$n, 2)
-  expect_gt(mean_fit$power, 0.8)
+  expect_equal(mean_fit$continuous$n, 2)
+  expect_gt(mean_fit$continuous$power, 0.8)
 
   prop_fit <- power_prop(0.01, p2 = 0.99, power = 0.8)
-  expect_equal(prop_fit$n, 2)
-  expect_gt(prop_fit$power, 0.8)
+  expect_equal(prop_fit$continuous$n, 2)
+  expect_gt(prop_fit$continuous$power, 0.8)
 
   did_fit <- power_did(
     c(0, 10),
@@ -81,8 +81,8 @@ test_that("solved power sizes respect two units in both groups", {
     power = 0.8,
     ratio = 0.1
   )
-  expect_equal(unname(did_fit$n), c(2, 20))
-  expect_gt(did_fit$power, 0.8)
+  expect_equal(unname(did_fit$continuous$n), c(2, 20))
+  expect_gt(did_fit$continuous$power, 0.8)
 })
 
 test_that("two-sided sizing stores power achieved by its returned n", {
@@ -92,23 +92,23 @@ test_that("two-sided sizing stores power achieved by its returned n", {
       mean_back <- power_mean(
         var = 1,
         effect = 0.2,
-        n = mean_fit$n,
+        n = mean_fit$continuous$n,
         power = NULL,
         N = N
       )
-      expect_equal(mean_fit$power, mean_back$power, tolerance = 1e-8)
-      expect_equal(mean_fit$power, target, tolerance = 1e-8)
+      expect_equal(mean_fit$continuous$power, mean_back$power, tolerance = 1e-8)
+      expect_equal(mean_fit$continuous$power, target, tolerance = 1e-8)
 
       prop_fit <- power_prop(0.3, p2 = 0.4, power = target, N = N)
       prop_back <- power_prop(
         0.3,
         p2 = 0.4,
-        n = prop_fit$n,
+        n = prop_fit$continuous$n,
         power = NULL,
         N = N
       )
-      expect_equal(prop_fit$power, prop_back$power, tolerance = 1e-8)
-      expect_equal(prop_fit$power, target, tolerance = 1e-8)
+      expect_equal(prop_fit$continuous$power, prop_back$power, tolerance = 1e-8)
+      expect_equal(prop_fit$continuous$power, target, tolerance = 1e-8)
 
       did_fit <- power_did(
         c(0, 0.2),
@@ -125,12 +125,12 @@ test_that("two-sided sizing stores power achieved by its returned n", {
         outcome = "mean",
         var = 1,
         effect = 0.2,
-        n = did_fit$n,
+        n = did_fit$continuous$n,
         power = NULL,
         N = N
       )
-      expect_equal(did_fit$power, did_back$power, tolerance = 1e-8)
-      expect_equal(did_fit$power, target, tolerance = 1e-8)
+      expect_equal(did_fit$continuous$power, did_back$power, tolerance = 1e-8)
+      expect_equal(did_fit$continuous$power, target, tolerance = 1e-8)
     }
   }
 })

@@ -51,10 +51,13 @@ test_that("clustering component reproduces prec_cluster precision exactly", {
       cv = 0.05
     )
     deff <- as.double(design_effect(plan, solution = "continuous"))
-    expect_equal(deff, plan$cv^2 * plan$total_n / spec$unit_relvar)
+    expect_equal(
+      deff,
+      plan$continuous$cv^2 * plan$continuous$total_n / spec$unit_relvar
+    )
     expect_equal(
       effective_n(plan, solution = "continuous"),
-      spec$unit_relvar / plan$cv^2
+      spec$unit_relvar / plan$continuous$cv^2
     )
   }
 })
@@ -321,7 +324,7 @@ test_that("an allocation returns its own variance ratio, not a decomposition", {
   parts <- attr(deff, "components")
   expect_named(parts, "allocation")
 
-  d <- alloc$detail
+  d <- alloc$continuous$detail
   W <- d$N / sum(d$N)
   total <- sum(W * d$sd^2) + sum(W * (d$mean - sum(W * d$mean))^2)
   expect_equal(
@@ -395,7 +398,7 @@ test_that("a clustered allocation contributes its stratum cluster factors", {
   )
   alloc <- n_alloc(frame, cv = 0.05)
   deff <- design_effect(alloc, solution = "continuous")
-  d <- alloc$detail
+  d <- alloc$continuous$detail
   # the per-stratum factors enter the ratio stratum by stratum, not averaged
   factor_h <- 1 + frame$icc_1 * (d$.take_2 - 1)
   W <- d$N / sum(d$N)
@@ -427,7 +430,7 @@ test_that("a clustered allocation deff is the exact variance ratio when sd agree
     transform(base, var_ratio_1 = c(1, 1))
   )) {
     fit <- n_alloc(tweak, n = 2000, alloc = "neyman")
-    d <- fit$detail
+    d <- fit$continuous$detail
     W <- d$N / sum(d$N)
     D_h <- tweak$var_ratio_1 * (1 + tweak$icc_1 * (d$.take_2 - 1))
     S2 <- sum(W * d$sd^2) + sum(W * (d$mean - sum(W * d$mean))^2)
@@ -456,7 +459,7 @@ test_that("design effects can be used directly and combined", {
 
   by_deff <- n_prop(p = 0.3, moe = 0.05, deff = deff)
   by_number <- n_prop(p = 0.3, moe = 0.05, deff = 1.95)
-  expect_equal(by_deff$n, by_number$n)
+  expect_equal(by_deff$continuous$n, by_number$continuous$n)
 
   expect_equal(deff * 2, 3.9)
   expect_false(inherits(deff * 2, "svyplan_deff"))
@@ -770,7 +773,7 @@ test_that("effective_n() of a cluster result equals 1 / cv^2", {
     resp_rate = 0.5,
     stage_n = c(NA, 20)
   )
-  expect_equal(effective_n(z, solution = "continuous"), 1 / z$cv^2)
+  expect_equal(effective_n(z, solution = "continuous"), 1 / z$continuous$cv^2)
   e <- n_cluster(
     stage_cost = c(500, 50),
     icc = 0.05,
@@ -780,7 +783,7 @@ test_that("effective_n() of a cluster result equals 1 / cv^2", {
     eligible_per_unit = 2.3,
     stage_n = c(NA, 20)
   )
-  expect_equal(effective_n(e, solution = "continuous"), 1 / e$cv^2)
+  expect_equal(effective_n(e, solution = "continuous"), 1 / e$continuous$cv^2)
 })
 
 test_that("a three-stage result reads the SSU and ultimate responding takes", {
@@ -811,7 +814,7 @@ test_that("an allocation's design effect reads a frame deff like the argument", 
   )
   from_frame <- n_alloc(transform(frame, deff = c(2, 3)), n = 200)
   from_arg <- n_alloc(frame, n = 200, deff = c(2, 3))
-  expect_equal(from_frame$cv, from_arg$cv)
+  expect_equal(from_frame$continuous$cv, from_arg$continuous$cv)
   expect_equal(
     as.double(design_effect(from_frame, solution = "continuous")),
     as.double(design_effect(from_arg, solution = "continuous"))
@@ -921,11 +924,11 @@ test_that("a free-take allocation reports the design effect of its field design"
   for (frame in list(fr, fr3)) {
     for (al in c("optimal", "neyman", "proportional")) {
       fit <- suppressWarnings(n_alloc(frame, cv = 0.03, alloc = al))
-      d <- fit$integer$detail
+      d <- fit$detail
       takes <- d[grep("^\\.take_[0-9]$", names(d))]
       names(takes) <- sub("^\\.", "", names(takes))
       field <- do.call(prec_alloc, c(list(fit, n = d$.n), takes))
-      expect_equal(field$se, fit$integer$se, tolerance = 1e-12)
+      expect_equal(field$se, fit$se, tolerance = 1e-12)
       expect_equal(
         as.double(design_effect(fit)),
         as.double(design_effect(field)),
@@ -961,7 +964,7 @@ test_that("a size-only allocation reads its continuous takes when asked", {
   a <- n_alloc(fr, n = 101, alloc = "proportional")
   expect_equal(as.numeric(design_effect(a, solution = "continuous")), 1)
   W <- fr$N / sum(fr$N)
-  n_int <- a$integer$detail$.n
+  n_int <- a$detail$.n
   expect_equal(as.numeric(design_effect(a)), sum(n_int) * sum(W^2 / n_int))
   expect_gt(as.numeric(design_effect(a)), 1 + 1e-5)
 })
@@ -1019,8 +1022,8 @@ test_that("a classed design effect column gives the plain-number results", {
   ind <- data.frame(dom = "a", name = "y", p = 0.3, moe = 0.05)
   classed <- n_multi(list2DF(c(ind, list(deff = d))), domains = "dom")
   plain <- n_multi(transform(ind, deff = as.double(d)), domains = "dom")
-  expect_identical(classed$integer$domains, plain$integer$domains)
-  expect_equal(classed$n, plain$n, tolerance = 0)
+  expect_identical(classed$domains, plain$domains)
+  expect_equal(classed$continuous$n, plain$continuous$n, tolerance = 0)
 
   targets <- data.frame(name = "y", cv = 0.1)
   measures <- data.frame(stratum = "a", name = "y", p = 0.3)
