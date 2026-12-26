@@ -673,7 +673,10 @@ test_that("fixed n_phase1 in cv mode counts the residual of pinned strata", {
     "target 'cv' is out of reach"
   )
   # a reachable target is still met
-  fit <- n_twophase(fr, phase1_cost = 1, cv = 8, n_phase1 = 100, mean = 1)
+  expect_warning(
+    fit <- n_twophase(fr, phase1_cost = 1, cv = 8, n_phase1 = 100, mean = 1),
+    "'cv' is 8, or 800%"
+  )
   expect_lte(fit$continuous$cv, 8 * (1 + 1e-6))
 })
 

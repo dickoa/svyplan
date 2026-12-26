@@ -173,7 +173,7 @@ test_that("change and pooled grids give the size of the direct call", {
     change = list(
       fun = n_change,
       args = list(p = c(0.3, 0.36), overlap = 0.5, overlap_cor = 0.6),
-      targets = list(moe = 0.05, cv = 0.5, rmoe = 1)
+      targets = list(moe = 0.05, cv = 0.5, rmoe = 0.9)
     ),
     change_ratio = list(
       fun = n_change,
@@ -185,7 +185,7 @@ test_that("change and pooled grids give the size of the direct call", {
         overlap = 0.5,
         overlap_cor = 0.6
       ),
-      targets = list(moe = 0.05, cv = 0.5, rmoe = 1)
+      targets = list(moe = 0.05, cv = 0.5, rmoe = 0.9)
     ),
     pooled = list(
       fun = n_pooled,

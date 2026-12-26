@@ -25,7 +25,7 @@ test_that("a small relative variance changes the scale of the budget objective o
         fpc = fpc
       )
     }
-    reference <- solve(1)
+    expect_warning(reference <- solve(1), "'cv' is 1, or 100%")
     fit <- solve(1e9)
     expect_equal(fit$params$achieved$cost, 5500, tolerance = 1e-8)
     expect_equal(
@@ -502,16 +502,22 @@ test_that("free-take 2-stage prints, summarizes, and exports design_df cleanly",
   )
   targets <- data.frame(name = "y", cv = 0.05)
 
-  fit <- n_alloc_joint(
-    frame,
-    measures,
-    targets = targets,
-    take_2_min = 4,
-    take_2_max = 25
+  expect_warning(
+    fit <- n_alloc_joint(
+      frame,
+      measures,
+      targets = targets,
+      take_2_min = 4,
+      take_2_max = 25
+    ),
+    class = "svyplan_warning_lonely_psu"
   )
   expect_no_error(capture.output(print(fit)))
   expect_no_error(capture.output(summary(fit)))
-  df <- design_df(fit)
+  expect_warning(
+    df <- design_df(fit),
+    class = "svyplan_warning_lonely_psu"
+  )
   expect_s3_class(df, "svyplan_df")
   expect_equal(nrow(df$strata), 2L)
 })
@@ -1025,10 +1031,14 @@ test_that("a looser target never worsens the free-take budget objective", {
     stage = c(0.2, 0.205, 0.22, 0.25, 1)
   )
   for (fpc in names(caps)) {
-    floor_fit <- run(1, fpc)
+    expect_warning(floor_fit <- run(1, fpc), "'cv' is 1, or 100%")
     expect_identical(floor_fit$optimization$classification, "optimal")
     for (cv in caps[[fpc]]) {
-      fit <- run(cv, fpc)
+      if (cv == 1) {
+        expect_warning(fit <- run(cv, fpc), "'cv' is 1, or 100%")
+      } else {
+        fit <- run(cv, fpc)
+      }
       label <- sprintf("%s cv = %s", fpc, cv)
       expect_lt(fit$continuous$constraints$.cv, cv, label = label)
       ## "optimal" certifies a relative gap within kkt_tolerance (1e-6).

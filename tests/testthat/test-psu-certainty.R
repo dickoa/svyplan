@@ -467,15 +467,16 @@ test_that("a PSU smaller than its take is an error unless flagged certainty", {
   # The take is per stratum, and a PSU holding exactly the take can field it.
   per_stratum <- frame
   per_stratum$take_2 <- c(10, 25)
-  expect_s3_class(
-    n_alloc_joint(
+  expect_warning(
+    exact_take <- n_alloc_joint(
       per_stratum,
       measures = measures,
       targets = targets,
       psu = psu
     ),
-    "svyplan_alloc_joint"
+    class = "svyplan_warning_lonely_psu"
   )
+  expect_s3_class(exact_take, "svyplan_alloc_joint")
 
   flagged <- psu
   flagged$certainty <- flagged$N < 25

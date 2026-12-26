@@ -362,9 +362,15 @@ test_that("two conditional weights are two variables or a list of two vectors", 
   s <- f[sort(sample(400, 120)), ]
   s$w2 <- 5 / 2
   s$w3 <- 4 / 2
-  ref <- varcomp(income ~ district / village, data = s, weights = ~ w2 + w3)
+  expect_warning(
+    ref <- varcomp(income ~ district / village, data = s, weights = ~ w2 + w3),
+    class = "svyplan_warning_component_unidentified"
+  )
   ids <- list(s$district, s$village)
-  listed <- varcomp(s$income, stage_id = ids, weights = list(s$w2, s$w3))
+  expect_warning(
+    listed <- varcomp(s$income, stage_id = ids, weights = list(s$w2, s$w3)),
+    class = "svyplan_warning_component_unidentified"
+  )
   expect_equal(listed$var_ratio, ref$var_ratio, tolerance = 1e-12)
   expect_equal(listed$within_relvar, ref$within_relvar, tolerance = 1e-12)
   expect_error(

@@ -444,9 +444,12 @@ test_that("the MICS and surveyplanning spellings point at rmoe", {
     n_multi(data.frame(name = "x", p = 0.2, rme = 0.12)),
     "Did you mean 'rmoe'"
   )
-  expect_error(
-    n_multi(data.frame(name = "x", p = 0.2, RMoE = 0.12)),
-    "Did you mean 'rmoe'"
+  expect_warning(
+    expect_error(
+      n_multi(data.frame(name = "x", p = 0.2, RMoE = 0.12)),
+      "Did you mean 'rmoe'"
+    ),
+    "column of 'indicators' not used"
   )
 })
 

@@ -161,13 +161,19 @@ test_that("power_prop format and print", {
 })
 
 test_that("power_prop MDE works for extreme high p1 (downward solve)", {
-  res <- power_prop(p1 = 0.999, n = 100)
+  expect_warning(
+    res <- power_prop(p1 = 0.999, n = 100),
+    "no increase from 'p1'"
+  )
   expect_true(res$params$p2 < 0.999)
   expect_true(res$effect > 0)
 })
 
 test_that("power_prop MDE works for extreme low p1 (upward solve)", {
-  res <- power_prop(p1 = 0.001, n = 100)
+  expect_warning(
+    res <- power_prop(p1 = 0.001, n = 100),
+    "no decrease from 'p1'"
+  )
   expect_true(res$params$p2 > 0.001)
   expect_true(res$effect > 0)
 })
@@ -552,7 +558,10 @@ test_that("arcsine MDE round-trips to the requested power", {
 })
 
 test_that("arcsine MDE excludes reflected roots", {
-  res <- power_prop(p1 = 0.05, n = 20, power = 0.80, method = "arcsine")
+  expect_warning(
+    res <- power_prop(p1 = 0.05, n = 20, power = 0.80, method = "arcsine"),
+    "no decrease from 'p1'"
+  )
   expect_gt(res$effect, 0.05)
   chk <- power_prop(
     p1 = 0.05,
@@ -920,13 +929,28 @@ test_that("the log-odds detectable effect is found on the rise to the peak", {
   for (alternative in c("one.sided", "two.sided")) {
     for (n in c(50, 200, 1000, 5000)) {
       for (p1 in c(0.05, 0.3, 0.7)) {
-        p2 <- power_prop(
-          p1 = p1,
-          n = n,
-          power = 0.8,
-          method = "logodds",
-          alternative = alternative
-        )$params$p2
+        solve <- function() {
+          power_prop(
+            p1 = p1,
+            n = n,
+            power = 0.8,
+            method = "logodds",
+            alternative = alternative
+          )$params$p2
+        }
+        # The decrease is absent or close to 0 at the smallest size.
+        if (n == 50 && p1 == 0.05) {
+          expect_warning(
+            p2 <- solve(),
+            switch(
+              alternative,
+              one.sided = "no decrease from 'p1'",
+              two.sided = "a rejection in the wrong direction"
+            )
+          )
+        } else {
+          p2 <- solve()
+        }
         expect_equal(
           power_prop(
             p1 = p1,

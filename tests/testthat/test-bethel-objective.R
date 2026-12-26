@@ -312,13 +312,16 @@ test_that("non-binding targets leave the budget-only solution unchanged", {
     level = NA_character_,
     cv = 5
   )
-  padded <- n_alloc_joint(
-    z$frame,
-    measures = z$measures,
-    targets = slack,
-    objective = "income",
-    budget = 4000,
-    min_n_stratum = 5
+  expect_warning(
+    padded <- n_alloc_joint(
+      z$frame,
+      measures = z$measures,
+      targets = slack,
+      objective = "income",
+      budget = 4000,
+      min_n_stratum = 5
+    ),
+    "'cv' is 5, or 500%"
   )
   expect_equal(
     padded$continuous$detail$.n,

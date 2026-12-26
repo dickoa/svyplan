@@ -139,7 +139,10 @@ test_that("varcomp integrates with n_cluster", {
     district = rep(1:20, each = 10)
   )
   vc <- varcomp(income ~ district, data = frame)
-  plan <- n_cluster(stage_cost = c(500, 50), icc = vc, budget = 100000)
+  expect_warning(
+    plan <- n_cluster(stage_cost = c(500, 50), icc = vc, budget = 100000),
+    "the plan has 100 PSUs and the frame of 'icc' has 20"
+  )
   expect_s3_class(plan, "svyplan_cluster")
 })
 
@@ -1402,10 +1405,13 @@ test_that("a profile's components yield to a varcomp passed as icc", {
     n_cluster(icc = est, cv = 0.05, plan = pl)$continuous$n,
     n_cluster(stage_cost = c(500, 50), icc = est, cv = 0.05)$continuous$n
   )
-  expect_equal(
-    prec_cluster(n = c(40, 20), icc = est, plan = pl)$cv,
-    prec_cluster(n = c(40, 20), icc = est)$cv
+  more_psus <- "the plan has 40 PSUs and the frame of 'icc' has 20"
+  expect_warning(
+    by_plan <- prec_cluster(n = c(40, 20), icc = est, plan = pl),
+    more_psus
   )
+  expect_warning(direct <- prec_cluster(n = c(40, 20), icc = est), more_psus)
+  expect_equal(by_plan$cv, direct$cv)
   expect_equal(
     n_cluster(icc = back, cv = 0.05, plan = pl)$continuous$n,
     n_cluster(
@@ -1644,7 +1650,10 @@ test_that("every estimation route records its selection and input", {
   expect_identical(srs2$input, "frame")
   pps2 <- varcomp(y ~ psu, data = fr, prob = ~psu_share)
   expect_identical(pps2$selection, c(stage_1 = "pps"))
-  w2 <- varcomp(y ~ psu, data = fr, weights = rep(2, nrow(fr)))
+  expect_warning(
+    w2 <- varcomp(y ~ psu, data = fr, weights = rep(2, nrow(fr))),
+    class = "svyplan_warning_component_unidentified"
+  )
   expect_identical(w2$input, "weighted")
   three <- varcomp(y ~ psu / ssu, data = fr)
   expect_identical(three$selection, c(stage_1 = "srs", stage_2 = "srs"))

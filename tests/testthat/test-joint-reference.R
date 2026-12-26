@@ -71,13 +71,18 @@ test_that("regional CV caps within a budget match an independent solve", {
     level = names(N_r),
     cv = 0.04 * sum(ref$N) / as.numeric(N_r)
   )
-  fit <- n_alloc_joint(
-    ref$frame,
-    ref$measures,
-    targets = targets,
-    objective = rownames(ref$d_qh),
-    budget = 241,
-    fpc = "none"
+  # The cap of the smallest region is above 100%.
+  expect_warning(
+    fit <- n_alloc_joint(
+      ref$frame,
+      ref$measures,
+      targets = targets,
+      objective = rownames(ref$d_qh),
+      budget = 241,
+      fpc = "none"
+    ),
+    "'cv' is 1.26595, or 126.595%",
+    fixed = TRUE
   )
   opt <- fit$optimization
   expect_identical(opt$classification, "optimal")
