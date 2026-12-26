@@ -327,8 +327,12 @@ between two consecutive ones. The condition is not applied to longer
 horizons, where correlations averaged by lag can be below it and still be
 valid.
 
-When a rotation also draws more units than the population contains, the
-error message reports it. All these checks are necessary conditions. They
+With a \code{\link[=design_overlap]{design_overlap()}} result, the distinct respondents of all the
+cohorts interviewed in the horizon must also fit in \eqn{N_{elig}}{N_elig}.
+With three occasions and positive numeric overlaps, the overlap at lag 2
+must be at least twice the overlap at lag 1 minus one.
+
+All these checks are necessary conditions. They
 do not prove that a complete schedule realizes an arbitrary vector of lag
 overlaps, or that a binary panel realizes the correlations.
 }

@@ -1092,3 +1092,188 @@ test_that("a direction without a detectable change is stated", {
     "'direction' applies when 'p2' is solved for"
   )
 })
+
+## Rejections in the wrong direction under the log-odds approximation
+
+wrong_direction <- "svyplan_warning_logodds_direction"
+
+test_that("a log-odds power from the wrong direction gives a warning", {
+  plan <- function(p1, ...) power_prop(p1, ..., method = "logodds")
+  expect_warning(size <- plan(0.01, p2 = 1e-5), class = wrong_direction)
+  expect_equal(size$n, 2)
+  expect_warning(
+    plan(0.01, p2 = 1e-5, n = 200, power = NULL),
+    class = wrong_direction
+  )
+  # The rare outcome can be the complement.
+  expect_warning(plan(0.99, p2 = 1 - 1e-5), class = wrong_direction)
+
+  expect_no_warning(plan(0.05, p2 = 0.02))
+  expect_no_warning(plan(0.01, p2 = 0.001))
+  expect_no_warning(plan(0.01, p2 = 1e-5, alternative = "one.sided"))
+  expect_no_warning(plan(0.01, p2 = 1e-5, n = 1e5, power = NULL))
+  expect_no_warning(plan(0.01, p2 = 1e-5, n = 50, power = NULL, N = 50))
+  for (method in c("wald", "arcsine")) {
+    expect_no_warning(power_prop(0.01, p2 = 1e-5, method = method))
+  }
+})
+
+test_that("the warning states the probability and the smallest count", {
+  n <- c(300, 150)
+  p <- c(0.01, 1e-5)
+  net <- n * 0.8
+  fpc <- (c(4000, 3000) - net) / (c(4000, 3000) - 1)
+  pooled <- sum(net * p) / sum(net)
+  V0 <- 1.5 * sum(fpc / (net * pooled * (1 - pooled)))
+  VA <- 1.5 * sum(fpc / (net * p * (1 - p)))
+  wrong <- pnorm(
+    (qlogis(p[2]) - qlogis(p[1]) - qnorm(0.975) * sqrt(V0)) / sqrt(VA)
+  )
+  expect_gt(wrong, 0.025)
+  expect_warning(
+    power_prop(
+      p[1],
+      p2 = p[2],
+      n = n,
+      power = NULL,
+      deff = 1.5,
+      N = c(4000, 3000),
+      resp_rate = 0.8,
+      method = "logodds"
+    ),
+    sprintf(
+      "with probability %.2g, above 'alpha / 2'. The smallest expected cell count is %.2g",
+      wrong,
+      min(net * p)
+    ),
+    fixed = TRUE
+  )
+})
+
+test_that("every detectable alternative is examined", {
+  conditions <- function(...) {
+    found <- character(0)
+    fit <- withCallingHandlers(
+      power_prop(..., method = "logodds"),
+      warning = function(w) {
+        found <<- c(found, class(w)[1])
+        invokeRestart("muffleWarning")
+      }
+    )
+    list(n = sum(found == wrong_direction), fit = fit)
+  }
+  # The probability at each alternative, from the power of that alternative.
+  wrong <- function(p1, p2, n) {
+    two <- suppressWarnings(
+      power_prop(p1, p2 = p2, n = n, power = NULL, method = "logodds")
+    )$power
+    one <- suppressWarnings(power_prop(
+      p1,
+      p2 = p2,
+      n = n,
+      power = NULL,
+      alpha = 0.025,
+      alternative = "one.sided",
+      method = "logodds"
+    ))$power
+    two - one
+  }
+  flagged <- 0
+  for (p1 in c(0.005, 0.02, 0.1, 0.5, 0.98)) {
+    for (n in c(5, 20, 100, 1000)) {
+      for (direction in c("both", "decrease", "increase")) {
+        got <- tryCatch(
+          conditions(p1, n = n, direction = direction),
+          error = function(e) NULL
+        )
+        if (is.null(got)) {
+          next
+        }
+        at <- got$fit$detectable
+        above <- any(vapply(
+          at[!is.na(at)],
+          function(p2) wrong(p1, p2, n) > 0.025,
+          logical(1)
+        ))
+        expect_identical(got$n, as.integer(above))
+        flagged <- flagged + above
+      }
+    }
+  }
+  expect_gt(flagged, 0)
+})
+
+test_that("predict() and plot() do not repeat the warning", {
+  size <- suppressWarnings(power_prop(0.01, p2 = 1e-5, method = "logodds"))
+  grid <- data.frame(p2 = c(1e-5, 1e-6, 0.001))
+  seen <- list()
+  out <- withCallingHandlers(
+    predict(size, grid),
+    warning = function(w) {
+      seen <<- c(seen, list(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  expect_equal(nrow(out), 3)
+  expect_length(seen, 1)
+  expect_s3_class(seen[[1]], wrong_direction)
+  expect_match(conditionMessage(seen[[1]]), "in 2 rows")
+  expect_no_warning(predict(size, data.frame(p2 = c(0.001, 0.002))))
+  # The other warnings of a row are kept.
+  expect_warning(
+    expect_warning(
+      predict(size, data.frame(p2 = c(1e-5, 0.01))),
+      "predict row 2 failed"
+    ),
+    "in 1 row\\."
+  )
+
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  expect_no_warning(plot(size))
+})
+
+test_that("the smallest count is in respondents and in the rarer outcome", {
+  for (p in list(c(0.01, 1e-5), c(0.99, 1 - 1e-5))) {
+    expect_warning(
+      size <- power_prop(p[1], p2 = p[2], resp_rate = 0.5, method = "logodds"),
+      "cell count is 1e-05",
+      fixed = TRUE
+    )
+    expect_equal(size$n * 0.5 * 1e-5, 1e-5)
+  }
+})
+
+test_that("the names of an input do not change a log-odds result", {
+  common <- list(
+    p1 = 0.3,
+    alpha = 0.05,
+    deff = 1.2,
+    resp_rate = 0.8,
+    eligibility_rate = 0.9,
+    eligible_per_unit = 1.1,
+    N = 1e5
+  )
+  modes <- list(
+    size = c(common, list(p2 = 0.4, power = 0.8, ratio = 1.5)),
+    power = c(common, list(p2 = 0.4, n = c(300, 200))),
+    mde = c(common, list(n = c(300, 200), power = 0.8))
+  )
+  solve <- function(args) {
+    fit <- do.call(power_prop, c(args, list(method = "logodds")))
+    unname(c(fit$n, fit$power, fit$effect, fit$detectable))
+  }
+  for (mode in names(modes)) {
+    args <- modes[[mode]]
+    expected <- solve(args)
+    for (input in names(args)) {
+      named <- args
+      names(named[[input]]) <- letters[seq_along(args[[input]])]
+      expect_equal(solve(named), expected, info = paste(mode, input))
+    }
+  }
+  expect_warning(
+    power_prop(c(baseline = 0.01), p2 = 1e-5, method = "logodds"),
+    class = "svyplan_warning_logodds_direction"
+  )
+})

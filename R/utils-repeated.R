@@ -48,7 +48,7 @@
 #'
 #' Sizes here count respondents. Zero overlap retains the public independent-
 #' samples convention. Vector inputs check several pairs (DiD arms or pooled
-#' lags), not the union of an entire rotation schedule.
+#' lags). `.check_rotation_frame()` checks the union of a rotation schedule.
 #' @keywords internal
 #' @noRd
 .check_overlap_frame <- function(n1_net, n2_net, N, overlap, coupled = FALSE) {
@@ -1092,6 +1092,71 @@
   )
 }
 
+#' Distinct respondents of a rotation over the horizon
+#'
+#' The count includes the cohorts that enter before the first occasion or
+#' leave after the last one.
+#' @keywords internal
+#' @noRd
+.rotation_distinct <- function(n_net, occasions, rotation) {
+  mass <- .overlap_mass(
+    as.double(.overlap_rotation(rotation)),
+    attr(rotation, "response", exact = TRUE)
+  )
+  occasions * n_net / .overlap_visits(mass, occasions)
+}
+
+#' The cohorts of a rotation must fit the finite frame together
+#'
+#' Only for cohorts drawn without replacement from each other. Units added by
+#' independent draws can be in the sample already.
+#' @keywords internal
+#' @noRd
+.check_rotation_frame <- function(n_net, N, occasions, rotation, overlap_draw) {
+  if (is.infinite(N) || !.pooled_coupled(rotation, overlap_draw)) {
+    return(invisible(NULL))
+  }
+  distinct <- .rotation_distinct(n_net, occasions, rotation)
+  if (distinct > N + 32 * .Machine$double.eps * max(1, N)) {
+    stop(
+      sprintf(
+        "the rotation requires %.10g distinct respondents over %d occasions, and the population in scope ('N', times 'eligibility_rate' and 'eligible_per_unit' when given) is %.10g. Reduce 'n', shorten the horizon, or use a rotation with more visits per unit",
+        distinct,
+        occasions,
+        N
+      ),
+      call. = FALSE
+    )
+  }
+  invisible(NULL)
+}
+
+#' Overlaps of three samples of one size
+#'
+#' Two samples that each share `o` with the middle one share at least
+#' `2 * o - 1`. Over a longer horizon the overlaps can be averages by lag,
+#' which can be below that bound. A zero is read as independent samples.
+#' @keywords internal
+#' @noRd
+.check_three_overlaps <- function(ov, occasions) {
+  if (occasions != 3 || any(ov <= 0)) {
+    return(invisible(NULL))
+  }
+  bound <- 2 * ov[1L] - 1
+  if (ov[2L] < bound - 32 * .Machine$double.eps) {
+    stop(
+      sprintf(
+        "with three occasions, 'overlap' at lag 2 must be at least %s when it is %s at lag 1. The supplied value is %s",
+        format(bound, digits = 10),
+        format(ov[1L], digits = 10),
+        format(ov[2L], digits = 10)
+      ),
+      call. = FALSE
+    )
+  }
+  invisible(NULL)
+}
+
 #' The assembled covariance must be a covariance
 #'
 #' The check is on the matrix, since a kernel that is not positive semidefinite
@@ -1135,18 +1200,26 @@
       )
     )
   }
-  # Interviews per cohort, not calendar span. Incomplete inside the horizon,
-  # where the diagnostic is dropped.
-  if (!is.null(rotation)) {
-    # A rotation gives its interview count at any horizon.
-    complete <- TRUE
-    interviews <- sum(as.double(.overlap_rotation(rotation)) > 0)
-  } else {
-    complete <- length(ov) > 0L && ov[length(ov)] == 0
+  if (is.null(rotation)) {
+    # Interviews per cohort, known only when the profile ends in the horizon.
     interviews <- 1 + 2 * sum(ov)
+    drawn <- occasions * n_gross * eligibility_rate / interviews
+    complete <- length(ov) > 0L && ov[length(ov)] == 0
+  } else {
+    complete <- FALSE
+    distinct <- .rotation_distinct(n_net, occasions, rotation)
+    if (.pooled_coupled(rotation, overlap_draw) && distinct > N) {
+      msg <- paste0(
+        msg,
+        sprintf(
+          ". Over %d occasions the rotation requires %.4g distinct respondents of a population in scope of %.4g, so the schedule could not be fielded either",
+          occasions,
+          distinct,
+          N
+        )
+      )
+    }
   }
-  # The units drawn in scope, against the population in scope.
-  drawn <- occasions * n_gross * eligibility_rate / interviews
   if (complete && !is.infinite(N) && interviews > 0 && drawn > N) {
     msg <- paste0(
       msg,
@@ -1208,6 +1281,7 @@
     .frame_overlap(ov, overlap_draw),
     coupled = .pooled_coupled(rotation, overlap_draw)
   )
+  .check_rotation_frame(n_net, N, occasions, rotation, overlap_draw)
   .safe_variance(deff * sum(K) / occasions^2, "pooled variance")
 }
 

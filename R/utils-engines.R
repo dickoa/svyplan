@@ -845,17 +845,39 @@ check_df <- function(df, name = "df", scalar = TRUE) {
   invisible(TRUE)
 }
 
+#' A size above a finite frame by rounding only is the census of that frame
+#' @keywords internal
+#' @noRd
+.snap_to_frame <- function(n, N) {
+  over <- is.finite(N) & n > N & n <= N * (1 + 1e-9)
+  if (any(over)) min(N[over]) else n
+}
+
 #' Error when a multi-indicator size exceeds a row's finite population
 #'
 #' The single-indicator engines refuse a target a census cannot meet, but
 #' the indicator table raises sizes after them, by a floor or by another
-#' row, and a census would then read as cv 0.
+#' row, and a census would then read as cv 0. `whole` also checks the size
+#' after rounding up, for a size that is selected as it is and not an
+#' expected yield.
 #' @keywords internal
 #' @noRd
-.check_multi_attainable <- function(n, indicators, where = "") {
+.check_multi_attainable <- function(n, indicators, where = "", whole = TRUE) {
   N <- indicators$N
   bad <- is.finite(N) & n > N * (1 + 1e-9)
   if (!any(bad)) {
+    if (whole) {
+      label <- if ("name" %in% names(indicators)) {
+        sQuote(indicators$name)
+      } else {
+        seq_len(nrow(indicators))
+      }
+      label <- paste0("indicator ", label, where)
+      .check_whole_size(
+        n,
+        function(size) .check_gross_n(size, N, label = label, whole = TRUE)
+      )
+    }
     return(invisible(TRUE))
   }
   i <- which(bad)[1L]

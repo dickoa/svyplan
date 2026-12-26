@@ -743,3 +743,62 @@ test_that("one indicator under the stage correction returns the scalar design", 
     }
   }
 })
+
+## Stage names in a response rate given to a result
+
+test_that("a result accepts response rates named by its stages", {
+  two <- c(ea = 1, hh = 0.8)
+  three <- c(ea = 0.9, seg = 1, hh = 0.8)
+  one_row <- function(cost, icc) {
+    n_cluster(cost, icc = icc, p = 0.3, cv = 0.1)
+  }
+  several <- function(cost, icc_2 = NULL) {
+    tab <- data.frame(
+      name = c("a", "b"),
+      p = c(0.3, 0.1),
+      cv = c(0.1, 0.15),
+      icc_1 = c(0.02, 0.05)
+    )
+    tab$icc_2 <- icc_2
+    n_cluster(tab, stage_cost = cost)
+  }
+  cost_2 <- c(ea = 500, hh = 50)
+  cost_3 <- c(ea = 500, seg = 100, hh = 50)
+  cv_of <- function(x) x$detail$.cv %||% x$cv
+
+  cases <- list(
+    list(fit = one_row(cost_2, 0.05), rate = two),
+    list(fit = one_row(cost_3, c(0.02, 0.05)), rate = three),
+    list(fit = several(cost_2), rate = two),
+    list(fit = several(cost_3, 0.05), rate = three)
+  )
+  for (case in cases) {
+    fit <- case$fit
+    rate <- case$rate
+    stages <- length(rate)
+    keys <- list(
+      names(rate),
+      paste0("stage_", seq_len(stages)),
+      c(paste0("resp_rate_", seq_len(stages - 1)), "resp_rate")
+    )
+    single <- is.null(fit$indicators)
+    cv <- cv_of(prec_cluster(fit, resp_rate = unname(rate)))
+    expect_false(isTRUE(all.equal(cv, cv_of(prec_cluster(fit)))))
+    for (key in keys) {
+      named <- rev(setNames(rate, key))
+      expect_equal(cv_of(prec_cluster(fit, resp_rate = named)), cv)
+      if (single) {
+        # Without population counts the effective size is V / cv^2.
+        size <- (0.7 / 0.3) / cv^2
+        prec <- prec_cluster(fit)
+        expect_equal(as.numeric(effective_n(fit, resp_rate = named)), size)
+        expect_equal(as.numeric(effective_n(prec, resp_rate = named)), size)
+      }
+    }
+    wrong <- setNames(rate, c("village", names(rate)[-1]))
+    expect_error(prec_cluster(fit, resp_rate = wrong), "must match the stages")
+    if (single) {
+      expect_error(effective_n(fit, resp_rate = wrong), "must match the stages")
+    }
+  }
+})

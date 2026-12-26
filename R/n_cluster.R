@@ -26,7 +26,9 @@
 #'   error.
 #' @param icc Numeric vector of length `stages - 1` of stage homogeneity
 #'   measures, the conditional measures that [varcomp()] estimates, or a
-#'   `svyplan_varcomp` result.
+#'   `svyplan_varcomp` result. A typed value is a measure of frame
+#'   components. With `N`, an `icc` from a published design effect is given
+#'   as `varcomp(deff = )`.
 #' @param unit_relvar Unit relvariance, the unit variance of the variable
 #'   over its squared mean: `(1 - p) / p` for a proportion `p`,
 #'   `sd^2 / mean^2` for a mean. A `cv` target requires it, given here or
@@ -454,6 +456,7 @@ n_cluster.default <- function(
   resp_vec <- .expand_stage_resp_rate(resp_rate, stages, stage_nms)
   frame_psu <- NULL
 
+  icc_source <- .icc_source(icc)
   if (inherits(icc, "svyplan_varcomp")) {
     vc <- icc
     if (!is.null(vc$strata)) {
@@ -480,7 +483,7 @@ n_cluster.default <- function(
   deff <- .check_deff_beside_icc(deff)
   .check_var_ratio(var_ratio)
 
-  icc <- .reorder_stage_vec(icc, "icc")
+  icc <- .reorder_stage_vec(.with_icc_source(icc, NULL), "icc")
   var_ratio <- .reorder_stage_vec(var_ratio, "var_ratio")
   check_icc(icc, expected_length = stages - 1L)
   sn <- .validate_stage_n(stage_n, stages, stage_nms)
@@ -567,6 +570,7 @@ n_cluster.default <- function(
   R_mat <- .stage_R_matrix(icc, unit_relvar * deff, var_ratio)
   rates_mat <- matrix(rates, nrow = 1L)
   M_mat <- matrix(pop$M %||% rep(Inf, stages), nrow = 1L)
+  R_mat <- .finite_between(R_mat, M_mat, icc_source)
 
   sol <- .stage_solve_continuous_one(
     R_mat,
@@ -743,6 +747,7 @@ n_cluster.default <- function(
   if (anyNA(var_ratio_input)) {
     params$var_ratio_input <- var_ratio_input
   }
+  params$icc_source <- icc_source
   if (!is.null(control)) {
     params$control <- control
   }
@@ -786,7 +791,7 @@ n_cluster.svyplan_prec <- function(x, ..., cv = NULL, budget = NULL) {
   }
   args <- list(
     stage_cost = p$stage_cost,
-    icc = p$icc,
+    icc = .with_icc_source(p$icc, p[["icc_source"]]),
     unit_relvar = p$unit_relvar,
     var_ratio = p[["var_ratio_input"]] %||% p$var_ratio,
     deff = p[["deff"]] %||% 1,

@@ -439,7 +439,11 @@ effective_n.svyplan_n <- function(
         cur[stages] <- resp_rate
         x$params[["resp_rate"]] <- cur
       } else {
-        x$params[["resp_rate"]] <- .expand_stage_resp_rate(resp_rate, stages)
+        x$params[["resp_rate"]] <- .expand_stage_resp_rate(
+          resp_rate,
+          stages,
+          names(x[["n"]] %||% x$params[["n"]])
+        )
       }
     } else {
       x$params[["resp_rate"]] <- resp_rate

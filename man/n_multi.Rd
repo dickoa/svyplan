@@ -196,10 +196,11 @@ relative to the estimate.}
 gives the multiplier of 2 that the DHS and MICS manuals use in place
 of 1.96.}
 \item{\code{deff}}{Design effect, 1 by default. A published DEFT is squared
-first. \code{\link[=varcomp]{varcomp()}} removes the weighting loss of the published
-survey from a design effect.}
-\item{\code{N}}{Population size, \code{Inf} by default. A finite value applies
-the finite population correction.}
+first. Divide out the weighting loss of the published survey, as
+described in \code{\link[=varcomp]{varcomp()}}.}
+\item{\code{N}}{Population size, \code{Inf} by default, and for a domain row the
+size of the domain. A finite value applies the finite population
+correction.}
 \item{\code{prop_method}}{Interval method of a proportion row, \code{"wald"},
 \code{"wilson"}, \code{"logodds"} or \code{"beta"}. \code{\link[=n_prop]{n_prop()}} describes the
 methods and when each applies.}

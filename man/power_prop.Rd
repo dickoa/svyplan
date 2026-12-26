@@ -228,7 +228,8 @@ approaches 0 or 1, while the null variance stays bounded. The two-sided
 power then approaches 1 at a small \code{n}, through rejections in the wrong
 direction (0.95 at \code{n = 5}, \code{p1 = 0.5}, \code{p2 = 0.9999}). Such a result is
 outside the range of the approximation, which requires
-\code{n * p2 * (1 - p2)} not to be small.
+\code{n * p2 * (1 - p2)} not to be small. A warning is given when the computed
+probability of a rejection in the wrong direction exceeds \code{alpha / 2}.
 
 A \code{df} argument, as in \code{\link[=n_prop]{n_prop()}}, \code{\link[=n_mean]{n_mean()}} and \code{\link[=n_alloc]{n_alloc()}}, is an
 error. There the quantile is the half-width of a confidence interval, and

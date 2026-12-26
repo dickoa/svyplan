@@ -82,6 +82,13 @@
   )
 }
 
+#' Is the `icc` of a cluster design converted from a published design effect
+#' @keywords internal
+#' @noRd
+.icc_converted <- function(p) {
+  identical(p[["icc_source"]], "deff") && identical(p[["fpc"]], "stage")
+}
+
 #' The inputs of a cluster design as `arg = value` pairs
 #' @keywords internal
 #' @noRd
@@ -105,7 +112,15 @@
       }
     ),
     pair("stage_n", if (!is.null(p$stage_n)) .fmt_input_vector(p$stage_n)),
-    pair("icc", if (!is.null(p$icc)) .fmt_input_vector(p$icc)),
+    pair(
+      "icc",
+      if (!is.null(p$icc)) {
+        paste0(
+          .fmt_input_vector(p$icc),
+          if (.icc_converted(p)) " (from deff)" else ""
+        )
+      }
+    ),
     pair(
       "unit_relvar",
       if (!is.null(p$unit_relvar)) .fmt_input_vector(p$unit_relvar)
@@ -556,6 +571,10 @@
     }
   })
   names(assumptions) <- names(a)
+  if (!is.null(a$icc_source)) {
+    assumptions$icc_1 <- paste(assumptions$icc_1, "(from deff)")
+    assumptions$icc_source <- NULL
+  }
 
   inputs <- NULL
   input_keys <- character(0)

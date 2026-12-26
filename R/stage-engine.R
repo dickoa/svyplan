@@ -378,6 +378,48 @@
   R
 }
 
+#' Between component of finite PSUs from an `icc` of the design-effect identity
+#'
+#' The identity `D = k * (1 + (b - 1) * icc)` describes units with a
+#' correlation inside the PSU, and its between component leaves out the unit
+#' variance that remains in the mean of a finite PSU, `R_2 / M_2`. The
+#' correction by stage supposes the variance of the finite means. `M` is
+#' infinite under the other corrections, which adds nothing. Only
+#' `varcomp(deff = )` and `varcomp(se = )` give such an `icc`, at two stages.
+#' @keywords internal
+#' @noRd
+.finite_between <- function(R, M, source) {
+  if (identical(source, "deff")) {
+    R[, 1L] <- R[, 1L] + R[, 2L] / M[, 2L]
+  }
+  R
+}
+
+#' The source of an `icc`, `NULL` for a typed one and for data
+#'
+#' A stored result keeps the published `icc`, which `design_effect()` reads,
+#' and the source beside it. The source goes back as an attribute, so a typed
+#' `icc` given in its place has none.
+#' @keywords internal
+#' @noRd
+.icc_source <- function(icc) {
+  source <- if (inherits(icc, "svyplan_varcomp")) {
+    icc$source
+  } else {
+    attr(icc, "source", exact = TRUE)
+  }
+  if (identical(source, "deff")) source
+}
+
+#' @keywords internal
+#' @noRd
+.with_icc_source <- function(icc, source) {
+  if (!is.null(icc)) {
+    attr(icc, "source") <- source
+  }
+  icc
+}
+
 #' Telescoping stage-FPC coefficients alpha (J x S) and kappa (J)
 #'
 #' Given J x S matrices `R`, `rates`, and `M` (`Inf` where no FPC applies),

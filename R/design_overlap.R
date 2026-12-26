@@ -337,8 +337,7 @@ design_overlap <- function(rotation, max_lag = NULL, window = NULL) {
     )
     return(list(shared = shared, in_sample = sum(w)))
   }
-  stage_q <- numeric(life)
-  stage_q[w > 0] <- q
+  stage_q <- .overlap_mass(w, q)
   shared <- vapply(
     lags,
     function(m) {
@@ -371,6 +370,19 @@ design_overlap <- function(rotation, max_lag = NULL, window = NULL) {
     )
   }
   .panel_resp_prob(panel)
+}
+
+#' Relative size of a cohort at each period of its life
+#'
+#' `q` has one response per interview, so it goes to the interviewed periods
+#' and the periods out of sample keep zero.
+#' @keywords internal
+#' @noRd
+.overlap_mass <- function(w, q = NULL) {
+  if (!is.null(q)) {
+    w[w > 0] <- q
+  }
+  w
 }
 
 #' Mean periods in sample per distinct unit within a window

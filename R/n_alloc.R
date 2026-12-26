@@ -217,7 +217,7 @@
 #' target and `N` stays the population size. `min_n_stratum` is the number
 #' already issued in each stratum, or an existing floor where that is
 #' larger, and `sd` is updated when new estimates exist. The next draw takes
-#' `integer$detail$.n` minus the issued count in each stratum, from units not
+#' `detail$.n` minus the issued count in each stratum, from units not
 #' issued before.
 #'
 #' ## Cluster designs within strata
@@ -246,6 +246,12 @@
 #' stages, the limit increases when no design within it is feasible.
 #' Without `N_1`, a small stratum can still be drawn mostly or
 #' entirely in one PSU, so such strata require `N_1` and `N_2`.
+#'
+#' `icc_1` is a measure of frame components. Under `fpc = "stage"`, the
+#' default with `N_1`, an `icc` from a published design effect, under the
+#' conditions of [varcomp()], is first converted. With `M` eligible units per PSU and `a = icc + (1 - icc) / M`,
+#' `icc_1` is `a / (a + 1 - icc)`, and `var_ratio_1` is multiplied by
+#' `a + 1 - icc`.
 #'
 #' Every PSU counted in `N_1` is assumed to contain at least one of the
 #' units counted in `N`. The sampled PSUs of a stratum then contain at most

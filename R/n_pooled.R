@@ -285,6 +285,7 @@ n_pooled.default <- function(
   overlap_draw <- match.arg(overlap_draw)
   .check_pooled_draw(overlap_draw, ov$overlap, occasions)
   .check_binary_panel_cor(inputs$p, ov$overlap, rho, occasions)
+  .check_three_overlaps(ov$overlap, occasions)
 
   q <- .q_alpha(alpha, df)
   if (!is.null(cv)) {

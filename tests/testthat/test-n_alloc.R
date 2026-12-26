@@ -2274,3 +2274,18 @@ test_that("a margin of error sizes the same design in any unit", {
     }
   }
 })
+
+test_that("the wave update of the help gives the next draw by stratum", {
+  frame <- data.frame(
+    stratum = c("a", "b", "c"),
+    N = c(4000, 3000, 1000),
+    sd = c(10, 20, 40)
+  )
+  issued <- n_alloc(frame, n = 300)$detail$.n
+  frame$sd <- c(12, 18, 60)
+  update <- n_alloc(frame, n = 500, min_n_stratum = issued)
+  draw <- update$detail$.n - issued
+  expect_length(draw, 3)
+  expect_equal(sum(draw), 500 - 300)
+  expect_true(all(draw >= 0))
+})

@@ -266,6 +266,7 @@ prec_cluster.default <- function(
   if (is.null(icc)) {
     stop("'icc' is required (directly or via plan)", call. = FALSE)
   }
+  icc_source <- .icc_source(icc)
   if (inherits(icc, "svyplan_varcomp")) {
     vc <- icc
     if (!is.null(vc$strata)) {
@@ -285,7 +286,7 @@ prec_cluster.default <- function(
     if (is.null(N)) .warn_frame_psu(n[[1L]], vc[["n_psu"]])
   }
 
-  icc <- .reorder_stage_vec(icc, "icc")
+  icc <- .reorder_stage_vec(.with_icc_source(icc, NULL), "icc")
   var_ratio <- .reorder_stage_vec(var_ratio, "var_ratio")
   check_icc(icc, expected_length = stages - 1L)
   check_scalar(unit_relvar, "unit_relvar")
@@ -329,6 +330,7 @@ prec_cluster.default <- function(
   R_mat <- .stage_R_matrix(icc, unit_relvar * deff, var_ratio)
   rates_mat <- matrix(rates, nrow = 1L)
   M_mat <- matrix(pop$M %||% rep(Inf, stages), nrow = 1L)
+  R_mat <- .finite_between(R_mat, M_mat, icc_source)
   cv_val <- sqrt(.stage_cv2(unname(n), R_mat, rates_mat, M_mat)[1L])
 
   names(icc) <- paste0("icc_", seq_len(stages - 1L))
@@ -363,6 +365,7 @@ prec_cluster.default <- function(
   if (anyNA(var_ratio_input)) {
     params$var_ratio_input <- var_ratio_input
   }
+  params$icc_source <- icc_source
 
   .warn_single_psu(n[[1L]], params[["N"]][1L])
   .new_svyplan_prec(
@@ -395,7 +398,7 @@ prec_cluster.svyplan_cluster <- function(x, ..., solution = "integer") {
   }
   args <- list(
     n = x$n,
-    icc = p$icc,
+    icc = .with_icc_source(p$icc, p[["icc_source"]]),
     unit_relvar = p$unit_relvar,
     var_ratio = p[["var_ratio_input"]] %||% p$var_ratio,
     deff = p[["deff"]] %||% 1,
@@ -534,7 +537,11 @@ prec_cluster.svyplan_cluster <- function(x, ..., solution = "integer") {
     args$deff <- dots$deff
   }
   if ("resp_rate" %in% names(dots)) {
-    args$resp_rate <- .expand_stage_resp_rate(dots$resp_rate, stages)
+    args$resp_rate <- .expand_stage_resp_rate(
+      dots$resp_rate,
+      stages,
+      stage_nms
+    )
   }
   if ("eligibility_rate" %in% names(dots)) {
     check_resp_rate(dots$eligibility_rate, "eligibility_rate")

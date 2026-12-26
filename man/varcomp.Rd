@@ -460,6 +460,12 @@ identified. With a \code{cv} target, \code{\link[=n_cluster]{n_cluster()}} then 
 outside \eqn{[0, 1]}. The value is returned with a warning, and it is an
 error in the cluster-planning functions.
 
+Under \code{fpc = "stage"}, the default with \code{N}, \code{\link[=n_cluster]{n_cluster()}} and
+\code{\link[=prec_cluster]{prec_cluster()}} add \code{(1 - icc) / M} to the between component, where \code{M}
+is the number of eligible units per PSU. This is the variance of the means of finite PSUs
+under the identity above, for PSUs of about equal size and a design effect
+with the PSUs treated as drawn with replacement.
+
 Where the report gives a standard error instead of a design effect,
 \code{se} with the quantity it refers to gives the design effect against the
 simple random sample of the same size, \eqn{D = s^2 / (pq/n)} for a

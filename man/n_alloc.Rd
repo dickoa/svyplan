@@ -288,7 +288,7 @@ For a later draw from the same element frame, \code{n} is the cumulative
 target and \code{N} stays the population size. \code{min_n_stratum} is the number
 already issued in each stratum, or an existing floor where that is
 larger, and \code{sd} is updated when new estimates exist. The next draw takes
-\code{integer$detail$.n} minus the issued count in each stratum, from units not
+\code{detail$.n} minus the issued count in each stratum, from units not
 issued before.
 }
 
@@ -318,6 +318,12 @@ its cost-optimal value in the integer solution. With three or more
 stages, the limit increases when no design within it is feasible.
 Without \code{N_1}, a small stratum can still be drawn mostly or
 entirely in one PSU, so such strata require \code{N_1} and \code{N_2}.
+
+\code{icc_1} is a measure of frame components. Under \code{fpc = "stage"}, the
+default with \code{N_1}, an \code{icc} from a published design effect, under the
+conditions of \code{\link[=varcomp]{varcomp()}}, is first converted. With \code{M} eligible units per PSU and \code{a = icc + (1 - icc) / M},
+\code{icc_1} is \code{a / (a + 1 - icc)}, and \code{var_ratio_1} is multiplied by
+\code{a + 1 - icc}.
 
 Every PSU counted in \code{N_1} is assumed to contain at least one of the
 units counted in \code{N}. The sampled PSUs of a stratum then contain at most

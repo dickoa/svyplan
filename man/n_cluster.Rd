@@ -190,7 +190,9 @@ in \verb{$search$gap}.}
 
 \item{icc}{Numeric vector of length \code{stages - 1} of stage homogeneity
 measures, the conditional measures that \code{\link[=varcomp]{varcomp()}} estimates, or a
-\code{svyplan_varcomp} result.}
+\code{svyplan_varcomp} result. A typed value is a measure of frame
+components. With \code{N}, an \code{icc} from a published design effect is given
+as \code{varcomp(deff = )}.}
 
 \item{unit_relvar}{Unit relvariance, the unit variance of the variable
 over its squared mean: \code{(1 - p) / p} for a proportion \code{p},

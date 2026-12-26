@@ -1022,3 +1022,24 @@ test_that("a finite N from 2^53 with observed counts is an error", {
     "exceeds the eligible population size"
   )
 })
+
+test_that("$variance reports the two phases of a screened pool", {
+  share <- c(0.3, 0.7)
+  sd <- c(1, 2)
+  mean <- c(2, 5)
+  pool <- c(30, 70)
+  fit <- n_twophase(
+    data.frame(share = share, sd = sd, mean = mean),
+    n_phase1 = 100,
+    n_classified = pool,
+    phase1_cost = 1,
+    cv = 0.1
+  )
+  n <- fit$detail$.n_issued
+  # The classified shares equal the population shares here.
+  within <- sum(share^2 * sd^2 * (1 / n - 1 / pool))
+  total <- sum(share * sd^2) + sum(share * (mean - sum(share * mean))^2)
+  expect_named(fit$variance, c("phase1", "phase2"))
+  expect_equal(fit$variance[["phase1"]], total / 100)
+  expect_equal(fit$variance[["phase2"]], within)
+})

@@ -3048,7 +3048,7 @@ test_that("natural sampling checks each domain's expected yield against N", {
     n_multi(ind, domains = "region", domain_sampling = "natural"),
     "expected in domain 'B'\\) exceeds the population"
   )
-  ok <- transform(ind, N = c(1e6, 1e6), share = c(0.4, 0.6))
+  ok <- transform(ind, N = c(4e5, 6e5), share = c(0.4, 0.6))
   expect_no_error(n_multi(ok, domains = "region", domain_sampling = "natural"))
 })
 
@@ -3280,5 +3280,117 @@ test_that("a refit without domains errors on min_n_domain", {
   expect_equal(
     n_multi(pmd, min_n_domain = 500)$continuous$domains$.n,
     c(500, 500)
+  )
+})
+
+test_that("a size that rounds above the frame is an error when it is planned", {
+  row <- function(...) n_multi(data.frame(p = 0.5, moe = 0.1, ...))
+  expect_error(
+    row(N = 1000.5, min_respondents = 901, resp_rate = 0.9008),
+    "At the whole size 1001, 'n' exceeds the population for indicator 1"
+  )
+  expect_error(
+    n_multi(
+      data.frame(region = c("A", "B"), p = 0.5, moe = 0.1, N = c(1000.5, 5000)),
+      domains = "region",
+      min_n_domain = 1000.2
+    ),
+    "in domain 'A'"
+  )
+  # A size above the frame by rounding only is its census, as in n_prop().
+  census <- row(N = 1000, min_respondents = 900, resp_rate = 0.8999999999)
+  expect_identical(census$n, 1000)
+  expect_identical(
+    n_multi(
+      data.frame(p = 0.5, moe = 0.1, N = c(1000, 5000), min_respondents = 900),
+      resp_rate = 0.8999999999
+    )$n,
+    1000
+  )
+})
+
+test_that("a census that yields the floor exactly is accepted", {
+  for (N in c(97, 1000, 12345)) {
+    for (k in unique(round(seq(0.5 * N, N - 1, length.out = 25)))) {
+      fit <- n_multi(data.frame(
+        p = 0.5,
+        moe = 0.45,
+        N = N,
+        min_respondents = k,
+        resp_rate = k / N
+      ))
+      expect_lte(fit$n, N)
+      expect_gte(fit$n * k / N, k * (1 - 1e-9))
+      expect_no_error(capture.output(print(fit)))
+    }
+  }
+})
+
+test_that("natural domains are checked at the rounded total", {
+  plan <- function(share, N, min_n_domain = NULL, ...) {
+    n_multi(
+      data.frame(
+        region = c("A", "B"),
+        share = share,
+        p = 0.5,
+        moe = 0.1,
+        N = N,
+        ...
+      ),
+      domains = "region",
+      domain_sampling = "natural",
+      min_n_domain = min_n_domain
+    )
+  }
+  # The total of 1001 needs 700.80 units of the 700.45 in A.
+  share <- c(0.7001, 0.2999)
+  expect_error(
+    plan(share, 1000.5 * share, min_respondents = c(NA, 300)),
+    "expected in domain 'A'"
+  )
+  # A total of 1001 takes both domains of 500.5 units.
+  by_domain <- plan(c(0.5, 0.5), 500.5, min_n_domain = 500.2)
+  by_respondents <- plan(c(0.5, 0.5), 500.5, min_respondents = 500.2)
+  expect_identical(by_domain$n, 1001)
+  expect_identical(by_respondents$n, 1001)
+  expect_no_error(capture.output(print(by_domain)))
+})
+
+test_that("domain sizes and shares that imply different frames give a warning", {
+  plan <- function(N, share = c(0.8, 0.2), ...) {
+    n_multi(
+      data.frame(
+        region = LETTERS[seq_along(share)],
+        share = share,
+        p = 0.5,
+        moe = 0.1,
+        N = N
+      ),
+      domains = "region",
+      ...
+    )
+  }
+  natural <- function(...) plan(..., domain_sampling = "natural")
+  msg <- "imply frames of different sizes"
+  expect_warning(natural(c(1000, 1000)), "from 1250 to 5000")
+  expect_warning(natural(c(800, 100)), msg)
+  expect_no_warning(natural(c(800, 200)))
+  expect_no_warning(natural(Inf))
+  expect_no_warning(natural(c(800, Inf)))
+  # Shares rounded to two decimals agree with one frame.
+  expect_no_warning(natural(c(1000, 1000, 1000), rep(0.33, 3)))
+  expect_no_warning(natural(c(5660, 3340, 1000), c(0.57, 0.33, 0.10)))
+  expect_no_warning(natural(c(9970, 30), c(0.997, 0.003)))
+  expect_no_warning(plan(c(1000, 1000)))
+  # Two populations in one domain are left out of the comparison.
+  two <- data.frame(
+    region = c("A", "A", "B"),
+    share = c(0.8, 0.8, 0.2),
+    p = 0.5,
+    moe = 0.1,
+    N = c(800, 500, 100)
+  )
+  expect_no_warning(
+    n_multi(two, domains = "region", domain_sampling = "natural")
   )
 })

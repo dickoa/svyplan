@@ -1086,6 +1086,9 @@ plot.svyplan_overlap <- function(x, ...) {
     svyplan_warning_did_effect_override = function(w) {
       invokeRestart("muffleWarning")
     },
+    svyplan_warning_logodds_direction = function(w) {
+      invokeRestart("muffleWarning")
+    },
     warning = function(w) {
       seen <<- union(seen, conditionMessage(w))
       invokeRestart("muffleWarning")

@@ -177,7 +177,8 @@
 #' power then approaches 1 at a small `n`, through rejections in the wrong
 #' direction (0.95 at `n = 5`, `p1 = 0.5`, `p2 = 0.9999`). Such a result is
 #' outside the range of the approximation, which requires
-#' `n * p2 * (1 - p2)` not to be small.
+#' `n * p2 * (1 - p2)` not to be small. A warning is given when the computed
+#' probability of a rejection in the wrong direction exceeds `alpha / 2`.
 #'
 #' A `df` argument, as in [n_prop()], [n_mean()] and [n_alloc()], is an
 #' error. There the quantile is the half-width of a confidence interval, and
@@ -475,6 +476,17 @@ power_prop.default <- function(
     whole <- .whole_pair(res, overlap, meets, fits, " per group", N_frame)
     .check_whole_size(res, fits, " per group", whole = whole)
     achieved_power <- power_at(res * rate)
+    if (method == "logodds") {
+      .warn_logodds_direction(
+        p1,
+        p2,
+        whole * rate,
+        alpha,
+        N_pair,
+        deff,
+        alternative
+      )
+    }
 
     out <- .new_svyplan_power(
       n = res,
@@ -537,6 +549,17 @@ power_prop.default <- function(
         alternative
       )
     )
+    if (method == "logodds") {
+      .warn_logodds_direction(
+        p1,
+        p2,
+        n_eff,
+        alpha,
+        N_pair,
+        deff,
+        alternative
+      )
+    }
 
     .new_svyplan_power(
       n = n,
@@ -592,6 +615,17 @@ power_prop.default <- function(
 
     res <- .power_prop_detectable(p1, res, direction)
     params$direction <- direction
+    if (method == "logodds") {
+      .warn_logodds_direction(
+        p1,
+        res$detectable,
+        n_eff,
+        alpha,
+        N_pair,
+        deff,
+        alternative
+      )
+    }
 
     .new_svyplan_power(
       n = n,
@@ -922,6 +956,30 @@ power_prop.default <- function(
   deff,
   alternative
 ) {
+  tails <- .power_prop_tails_logodds(
+    p1,
+    p2,
+    n_eff,
+    alpha,
+    N_pair,
+    deff,
+    alternative
+  )
+  min(sum(tails), 1)
+}
+
+#' Probabilities of a log-odds rejection in the right and wrong directions
+#' @keywords internal
+#' @noRd
+.power_prop_tails_logodds <- function(
+  p1,
+  p2,
+  n_eff,
+  alpha,
+  N_pair,
+  deff,
+  alternative
+) {
   n_vec <- if (length(n_eff) == 1L) c(n_eff, n_eff) else n_eff
 
   z_a <- .z_alpha(alpha, alternative)
@@ -940,15 +998,74 @@ power_prop.default <- function(
   VA <- deff * (fpc1 / (n_vec[1] * p1 * q1) + fpc2 / (n_vec[2] * p2 * q2))
 
   if (VA == 0) {
-    return(1)
+    return(c(right = 1, wrong = 0))
   }
 
   z_test <- (abs(diff_phi) - z_a * sqrt(V0)) / sqrt(VA)
   pw <- pnorm(z_test)
+  wrong <- 0
   if (alternative == "two.sided") {
-    pw <- pw + pnorm((-abs(diff_phi) - z_a * sqrt(V0)) / sqrt(VA))
+    wrong <- pnorm((-abs(diff_phi) - z_a * sqrt(V0)) / sqrt(VA))
   }
-  min(pw, 1)
+  c(right = unname(pw), wrong = unname(wrong))
+}
+
+#' Warn when a log-odds power includes rejections in the wrong direction
+#'
+#' Under the null hypothesis a two-sided test rejects in each direction with
+#' probability `alpha / 2`. A larger probability in the wrong direction under
+#' the alternative comes from the variance of the normal approximation.
+#' `p2` can have several alternatives, and the largest probability is stated.
+#' @keywords internal
+#' @noRd
+.warn_logodds_direction <- function(
+  p1,
+  p2,
+  n_eff,
+  alpha,
+  N_pair,
+  deff,
+  alternative
+) {
+  p2 <- p2[!is.na(p2)]
+  wrong <- vapply(
+    p2,
+    function(p) {
+      .power_prop_tails_logodds(
+        p1,
+        p,
+        n_eff,
+        alpha,
+        N_pair,
+        deff,
+        alternative
+      )[["wrong"]]
+    },
+    numeric(1L)
+  )
+  i <- which.max(wrong)
+  if (wrong[i] <= alpha / 2) {
+    return(invisible(NULL))
+  }
+  p <- c(p1, p2[i])
+  .signal_logodds_direction(sprintf(
+    "with probability %.2g, above 'alpha / 2'. The smallest expected cell count is %.2g",
+    wrong[i],
+    min(rep_len(n_eff, 2L) * pmin(p, 1 - p))
+  ))
+}
+
+#' @keywords internal
+#' @noRd
+.signal_logodds_direction <- function(detail) {
+  warning(warningCondition(
+    paste0(
+      "method = \"logodds\" computes a rejection in the wrong direction ",
+      detail,
+      ". The normal approximation can be unreliable at this size, so verify the power of the planned test by simulation"
+    ),
+    class = "svyplan_warning_logodds_direction"
+  ))
 }
 
 .power_prop_mde_logodds <- function(

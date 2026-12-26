@@ -355,7 +355,7 @@ pools, and a stratum with no classified unit has no weight. A floor
 still requires enough classified units. The variance adds the phase-1 term, at the
 population shares and the classified total, to the phase-2 term at the
 realized shares with a correction within each pool, and
-\code{integer$variance} reports both.
+\verb{$variance} reports both.
 }
 
 \subsection{A stratum without variance}{

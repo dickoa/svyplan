@@ -338,6 +338,12 @@
 #' outside \eqn{[0, 1]}. The value is returned with a warning, and it is an
 #' error in the cluster-planning functions.
 #'
+#' Under `fpc = "stage"`, the default with `N`, [n_cluster()] and
+#' [prec_cluster()] add `(1 - icc) / M` to the between component, where `M`
+#' is the number of eligible units per PSU. This is the variance of the means of finite PSUs
+#' under the identity above, for PSUs of about equal size and a design effect
+#' with the PSUs treated as drawn with replacement.
+#'
 #' Where the report gives a standard error instead of a design effect,
 #' `se` with the quantity it refers to gives the design effect against the
 #' simple random sample of the same size, \eqn{D = s^2 / (pq/n)} for a

@@ -162,10 +162,11 @@
 #'     gives the multiplier of 2 that the DHS and MICS manuals use in place
 #'     of 1.96.}
 #'   \item{`deff`}{Design effect, 1 by default. A published DEFT is squared
-#'     first. [varcomp()] removes the weighting loss of the published
-#'     survey from a design effect.}
-#'   \item{`N`}{Population size, `Inf` by default. A finite value applies
-#'     the finite population correction.}
+#'     first. Divide out the weighting loss of the published survey, as
+#'     described in [varcomp()].}
+#'   \item{`N`}{Population size, `Inf` by default, and for a domain row the
+#'     size of the domain. A finite value applies the finite population
+#'     correction.}
 #'   \item{`prop_method`}{Interval method of a proportion row, `"wald"`,
 #'     `"wilson"`, `"logodds"` or `"beta"`. [n_prop()] describes the
 #'     methods and when each applies.}
@@ -1147,7 +1148,8 @@ n_multi.default <- function(
   indicators,
   domain_cols = character(0),
   mode = "moe",
-  prop_method = "wald"
+  prop_method = "wald",
+  whole = TRUE
 ) {
   simple <- .compute_simple_n(indicators)
   n_vec <- simple$n
@@ -1172,8 +1174,8 @@ n_multi.default <- function(
   }
 
   idx <- which.max(n_vec)
-  n_max <- n_vec[idx]
-  .check_multi_attainable(n_max, indicators)
+  n_max <- .snap_to_frame(n_vec[idx], indicators$N)
+  .check_multi_attainable(n_max, indicators, whole = whole)
 
   labels <- if ("name" %in% names(indicators)) {
     indicators$name
@@ -1365,6 +1367,8 @@ n_multi.default <- function(
   domain_levels <- unique(key)
   domain_keys <- factor(key, levels = domain_levels)
   split_idx <- split(seq_len(nrow(indicators)), domain_keys)
+  # Only the total of natural domains is rounded.
+  whole <- !identical(domain_sampling, "natural")
 
   results <- lapply(domain_levels, function(lev) {
     rows <- split_idx[[lev]]
@@ -1373,7 +1377,7 @@ n_multi.default <- function(
       sub[, !names(sub) %in% domain_cols, drop = FALSE],
       rows
     )
-    .n_multi_simple(sub_inner)
+    .n_multi_simple(sub_inner, whole = whole)
   })
   names(results) <- domain_levels
 
@@ -1440,6 +1444,38 @@ n_multi.default <- function(
   as.numeric(shares)
 }
 
+#' Warn when domain sizes and shares do not describe one frame
+#'
+#' `N / share` is the size of the frame in every domain. The comparison allows
+#' for shares rounded to two decimals, and leaves out a domain whose rows have
+#' different or infinite sizes.
+#' @keywords internal
+#' @noRd
+.warn_domain_frames <- function(sizes, share) {
+  one <- vapply(sizes, function(v) length(unique(v)) == 1L, logical(1L))
+  N <- vapply(sizes, `[`, numeric(1L), 1L)
+  keep <- one & is.finite(N)
+  if (sum(keep) < 2L) {
+    return(invisible(NULL))
+  }
+  N <- N[keep]
+  share <- share[keep]
+  lower <- N / (share + 0.005)
+  upper <- ifelse(share > 0.005, N / (share - 0.005), Inf)
+  if (max(lower) > min(upper)) {
+    implied <- range(N / share)
+    warning(
+      sprintf(
+        "'N' and 'share' imply frames of different sizes, from %s to %s. In a domain row, 'N' is the size of the domain, and 'N / share' is the same for every domain",
+        format(signif(implied[1L], 4), scientific = FALSE),
+        format(signif(implied[2L], 4), scientific = FALSE)
+      ),
+      call. = FALSE
+    )
+  }
+  invisible(NULL)
+}
+
 #' Aggregate simple-mode domain results
 #' @keywords internal
 #' @noRd
@@ -1476,7 +1512,8 @@ n_multi.default <- function(
         sprintf(
           " in domain %s",
           sQuote(paste(unlist(domains[d, domain_cols]), collapse = "/"))
-        )
+        ),
+        whole = !identical(domain_sampling, "natural")
       )
     }
   }
@@ -1496,14 +1533,19 @@ n_multi.default <- function(
     binding_domain <- which.max(yields)
     for (d in seq_along(domain_levels)) {
       .check_multi_attainable(
-        n_overall * domains$.share[d],
+        .whole_count(n_overall) * domains$.share[d],
         indicators[split_idx[[domain_levels[d]]], , drop = FALSE],
         sprintf(
           " expected in domain %s",
           sQuote(paste(unlist(domains[d, domain_cols]), collapse = "/"))
-        )
+        ),
+        whole = FALSE
       )
     }
+    .warn_domain_frames(
+      lapply(split_idx[domain_levels], function(rows) indicators$N[rows]),
+      domains$.share
+    )
   } else {
     n_overall <- sum(domains$.n)
   }

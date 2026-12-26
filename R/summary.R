@@ -726,6 +726,9 @@ summary.svyplan_cluster <- function(object, ...) {
     list(unit_relvar = p$unit_relvar),
     as.list(p$var_ratio)
   )
+  if (.icc_converted(p)) {
+    assumptions$icc_source <- p[["icc_source"]]
+  }
   assumptions$deff <- p[["deff"]]
   assumptions$resp_rate <- if (
     length(rr) == object$stages &&

@@ -1098,6 +1098,9 @@ predict.svyplan_cluster <- function(
       icc_meta$map,
       icc_meta$canonical
     )
+    if (length(icc_meta$map) == 0L) {
+      row_icc <- .with_icc_source(row_icc, p[["icc_source"]])
+    }
     row_k <- .apply_cluster_stage_cols(
       base$var_ratio,
       params,
@@ -1272,7 +1275,7 @@ predict.svyplan_power <- function(object, newdata, ..., solution = "integer") {
     base <- object$params
     method <- base$method %||% "wald"
 
-    .predict_grid(newdata, base, function(p) {
+    .one_logodds_warning(.predict_grid(newdata, base, function(p) {
       args <- list(
         p1 = p$p1,
         p2 = p$p2,
@@ -1294,7 +1297,7 @@ predict.svyplan_power <- function(object, newdata, ..., solution = "integer") {
       args[excluded] <- list(NULL)
       res <- do.call(power_prop, args)
       .predict_power_row(res, solution)
-    })
+    }))
   } else if (object$type == "mean") {
     all_params <- c(
       "effect",
@@ -2387,6 +2390,28 @@ predict.svyplan_prec <- function(object, newdata, ...) {
   .solution_rows(res, solution, function(v) {
     data.frame(.n = v$n, .se = v$se, .moe = v$moe, .cv = v$cv, .rmoe = v$rmoe)
   })
+}
+
+#' One warning for the rows of a grid whose log-odds power is unreliable
+#' @keywords internal
+#' @noRd
+.one_logodds_warning <- function(expr) {
+  rows <- 0L
+  out <- withCallingHandlers(
+    expr,
+    svyplan_warning_logodds_direction = function(w) {
+      rows <<- rows + 1L
+      invokeRestart("muffleWarning")
+    }
+  )
+  if (rows > 0L) {
+    .signal_logodds_direction(sprintf(
+      "with a probability above 'alpha / 2' in %d row%s",
+      rows,
+      if (rows == 1L) "" else "s"
+    ))
+  }
+  out
 }
 
 #' The rows of a power prediction, one per solution when `n` is solved
