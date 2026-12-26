@@ -40,7 +40,7 @@ test_that("a pooled refit on a proportion drops the stored mean", {
     var = 4,
     occasions = 3,
     n = 200,
-    mu = 10,
+    mean = 10,
     overlap = 0.5,
     overlap_cor = 0.6
   )
@@ -67,7 +67,7 @@ test_that("unsetting the screening assurance unsets its model", {
     ft,
     phase1_cost = 1,
     cv = 0.05,
-    mu = 20,
+    mean = 20,
     N = 5000,
     min_n_stratum = 30,
     screening_assurance = 0.9,
@@ -181,7 +181,7 @@ test_that("an all-NA logical column reads as NA_real_, and status is .status", {
     sd = c(10, 20, 30),
     unit_cost = c(10, 10, 10)
   )
-  fit <- n_twophase(ft, phase1_cost = 1, cv = 0.05, mu = 20, assurance = 0.9)
+  fit <- n_twophase(ft, phase1_cost = 1, cv = 0.05, mean = 20, assurance = 0.9)
   logical_na <- predict(fit, data.frame(assurance = c(NA, NA)))
   real_na <- predict(fit, data.frame(assurance = c(NA_real_, NA_real_)))
   expect_identical(logical_na[-1], real_na[-1])

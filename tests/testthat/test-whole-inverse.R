@@ -297,3 +297,66 @@ test_that("strata_bound() at a fixed n reaches the enumerated minimum", {
   }
   expect_identical(worse, integer())
 })
+
+## W-tie. The cv mode returns the most precise allocation of its least total
+
+test_that("n_alloc(cv = ) with equal costs reaches the enumerated minimum", {
+  ## Oracle: every whole allocation of the total and of the total less one.
+  variance <- function(fr, n) {
+    colSums(fr$N^2 * fr$sd^2 * (1 / t(n) - 1 / fr$N))
+  }
+  frames <- list(
+    data.frame(N = c(40, 30, 10), sd = c(10, 20, 40), mean = 50),
+    data.frame(N = c(60, 40, 20), sd = c(10, 20, 30), mean = 50),
+    data.frame(N = c(50, 50, 25), sd = c(20, 20, 40), mean = 50)
+  )
+  checked <- 0
+  tied <- 0
+  for (fr in frames) {
+    fr$stratum <- seq_len(nrow(fr))
+    for (cv in seq(0.03, 0.12, by = 0.0025)) {
+      for (alloc in c("neyman", "optimal")) {
+        fit <- n_alloc(fr, cv = cv, alloc = alloc, min_n_stratum = 1)
+        target <- (cv * 50 * sum(fr$N))^2
+        all_n <- whole_grid(rep(1, 3), fr$N, fit$n)
+        v <- variance(fr, all_n)
+        expect_equal(
+          (fit$se * sum(fr$N))^2,
+          min(v),
+          tolerance = 1e-10
+        )
+        if (fit$n > 3) {
+          fewer <- whole_grid(rep(1, 3), fr$N, fit$n - 1)
+          expect_gt(min(variance(fr, fewer)), target)
+        }
+        checked <- checked + 1
+        tied <- tied + (sum(v <= target) > 1)
+      }
+    }
+  }
+  expect_identical(checked, 222)
+  expect_gt(tied, 50)
+})
+
+test_that("the least total is kept in a frame with tied allocations", {
+  fr <- data.frame(
+    stratum = 1:3,
+    N = c(4000, 3000, 1000),
+    sd = c(10, 20, 40),
+    mean = 58.7
+  )
+  fit <- n_alloc(fr, cv = 0.02)
+  expect_identical(fit$n, 215L)
+  expect_lt(fit$cv, 0.01998)
+  expect_identical(fit$detail$.n, n_alloc(fr, n = 215)$detail$.n)
+
+  ## By domain, each domain is its own problem.
+  two <- rbind(transform(fr, d = "a"), transform(fr, d = "b", stratum = 4:6))
+  by_domain <- n_alloc(two, cv = 0.02, domains = "d")
+  expect_equal(by_domain$domains$.cv, rep(fit$cv, 2), tolerance = 1e-12)
+
+  ## A common step keeps every size on it.
+  stepped <- n_alloc(transform(fr, n_step = 5), cv = 0.02)
+  expect_true(all(stepped$detail$.n %% 5 == 0))
+  expect_lte(stepped$cv, 0.02)
+})

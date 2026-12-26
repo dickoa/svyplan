@@ -51,7 +51,7 @@ test_that("no between-stratum component still gives an interior optimum", {
   # rank on sd/sqrt(unit_cost), not on nu
   flat <- frame4[, setdiff(names(frame4), "mean")]
   W <- flat$share
-  fit <- n_twophase(flat, phase1_cost = 1, budget = 50000, mu = 50)
+  fit <- n_twophase(flat, phase1_cost = 1, budget = 50000, mean = 50)
   ref <- vc_opt(W, flat$sd, flat$unit_cost, 1, 0)
   expect_equal(fit$continuous$detail$.nu, ref, tolerance = 1e-5)
   expect_false(all(fit$continuous$detail$.nu == 1))
@@ -70,9 +70,9 @@ test_that("nonresponse follow-up reproduces the standard optimum", {
       take_all = c(TRUE, FALSE)
     )
     fit <- if (p$cv == 0.10) {
-      n_twophase(nrfu, phase1_cost = p$c1, cv = 0.10, mu = 1 / 3)
+      n_twophase(nrfu, phase1_cost = p$c1, cv = 0.10, mean = 1 / 3)
     } else {
-      n_twophase(nrfu, phase1_cost = p$c1, budget = 100000, mu = 1)
+      n_twophase(nrfu, phase1_cost = p$c1, budget = 100000, mean = 1)
     }
     expect_equal(
       fit$continuous$detail$.nu[2],
@@ -113,7 +113,7 @@ test_that("the single-phase comparison is reported and can be cheaper", {
   expect_true(is.logical(fit$single_phase$better))
   # an expensive screener with a useless stratifier cannot pay for itself
   useless <- transform(frame4, mean = rep(55, 4))
-  lose <- n_twophase(useless, phase1_cost = 50, budget = 50000, mu = 55)
+  lose <- n_twophase(useless, phase1_cost = 50, budget = 50000, mean = 55)
   expect_true(lose$single_phase$better)
   # a cheap screener with strong stratification does
   strong <- transform(frame4, mean = c(10, 200, 5, 400))
@@ -215,7 +215,7 @@ test_that("input validation is specific", {
   no_mean <- frame4[, setdiff(names(frame4), "mean")]
   expect_error(
     n_twophase(no_mean, phase1_cost = 1, cv = 0.05),
-    "'mu' is required"
+    "'mean' is required"
   )
 })
 
@@ -451,7 +451,7 @@ test_that("nonresponse follow-up is unaffected by the defaults", {
     unit_cost = c(0, 200),
     take_all = c(TRUE, FALSE)
   )
-  fit <- n_twophase(nrfu, phase1_cost = 50, budget = 100000, mu = 1)
+  fit <- n_twophase(nrfu, phase1_cost = 50, budget = 100000, mean = 1)
   expect_equal(
     fit$continuous$detail$.nu[2],
     sqrt(50 / (200 * theta)),
@@ -669,11 +669,11 @@ test_that("fixed n_phase1 in cv mode counts the residual of pinned strata", {
   )
   # cv 0.1 is unreachable: the pinned stratum alone leaves cv near 7
   expect_error(
-    n_twophase(fr, phase1_cost = 1, cv = 0.1, n_phase1 = 100, mu = 1),
+    n_twophase(fr, phase1_cost = 1, cv = 0.1, n_phase1 = 100, mean = 1),
     "target 'cv' is out of reach"
   )
   # a reachable target is still met
-  fit <- n_twophase(fr, phase1_cost = 1, cv = 8, n_phase1 = 100, mu = 1)
+  fit <- n_twophase(fr, phase1_cost = 1, cv = 8, n_phase1 = 100, mean = 1)
   expect_lte(fit$continuous$cv, 8 * (1 + 1e-6))
 })
 
@@ -769,7 +769,7 @@ test_that("the precision inverse rebuilds the same problem", {
     phase1_cost = 1,
     cv = 0.08,
     n_phase1 = 500,
-    mu = 58
+    mean = 58
   )
   back <- n_twophase(prec_twophase(fixed, solution = "continuous"))
   expect_equal(back$continuous$n, fixed$continuous$n)
@@ -1109,7 +1109,7 @@ test_that("two-phase stratum labels identify one stratum each", {
   expect_equal(bare$detail$stratum, c("1", "2"))
 })
 
-test_that("stratum means that cancel do not pass for a usable 'mu'", {
+test_that("stratum means that cancel do not pass for a usable 'mean'", {
   f <- data.frame(
     stratum = c("A", "B"),
     share = c(5000, 5000) / sum(c(5000, 5000)),
@@ -1119,11 +1119,11 @@ test_that("stratum means that cancel do not pass for a usable 'mu'", {
   )
   expect_error(
     n_twophase(f, phase1_cost = 1, cv = 0.05),
-    "'cv' is undefined at 'mu' = 0"
+    "'cv' is undefined at 'mean' = 0"
   )
-  # an explicit 'mu' is the user's own number and is used as given
+  # an explicit 'mean' is the user's own number and is used as given
   expect_s3_class(
-    n_twophase(f, phase1_cost = 1, cv = 0.05, mu = 3),
+    n_twophase(f, phase1_cost = 1, cv = 0.05, mean = 3),
     "svyplan_twophase"
   )
 })
@@ -1315,8 +1315,8 @@ test_that("prec_twophase reports the half-width its own se implies", {
   expect_true(is.finite(r$moe))
   expect_true(is.finite(r$rmoe))
   expect_equal(r$moe, qnorm(0.975) * r$se, tolerance = 1e-12)
-  expect_equal(r$rmoe, r$moe / r$params$mu, tolerance = 1e-12)
-  expect_equal(r$cv, r$se / r$params$mu, tolerance = 1e-8)
+  expect_equal(r$rmoe, r$moe / r$params$mean, tolerance = 1e-12)
+  expect_equal(r$cv, r$se / r$params$mean, tolerance = 1e-8)
 })
 
 test_that("prec_twophase alpha changes the margin and not the se", {
@@ -1525,7 +1525,7 @@ test_that("the whole-unit design is the cheapest or most precise in whole units"
     )
     c1 <- x$c1 %||% 1
     if (!is.null(x$cv)) {
-      fit <- n_twophase(fr, phase1_cost = c1, cv = x$cv, mu = 50)
+      fit <- n_twophase(fr, phase1_cost = c1, cv = x$cv, mean = 50)
       expect_lte(fit$cv, x$cv + 1e-12)
       expect_equal(
         fit$cost,
@@ -1533,7 +1533,7 @@ test_that("the whole-unit design is the cheapest or most precise in whole units"
         info = paste("cv", x$cv)
       )
     } else {
-      fit <- n_twophase(fr, phase1_cost = c1, budget = x$budget, mu = 50)
+      fit <- n_twophase(fr, phase1_cost = c1, budget = x$budget, mean = 50)
       expect_lte(fit$cost, x$budget + 1e-9)
       expect_equal(
         fit$cv,
@@ -2295,7 +2295,7 @@ test_that("a two-phase design without a mean reports its cv as undefined", {
   tp <- n_twophase(ft, phase1_cost = 1, budget = 500)
   expect_identical(format(tp), "svyplan_twophase [n_phase1=112, n_phase2=110]")
   expect_true(any(grepl(
-    "^  cv +needs mu or a mean column$",
+    "^  cv +needs a mean$",
     capture.output(print(tp))
   )))
   tm <- n_twophase(

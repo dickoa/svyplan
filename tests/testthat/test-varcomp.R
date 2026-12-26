@@ -2696,3 +2696,58 @@ test_that("the two stage weights of a list have one value per row each", {
     )
   }
 })
+
+## Plans larger than the frame of the components
+
+test_that("a plan with more PSUs than the frame of its components warns", {
+  set.seed(314)
+  frame <- data.frame(
+    y = rnorm(200, 50000, 1e4),
+    d = rep(1:20, each = 10),
+    s = rep(1:40, each = 5)
+  )
+  vc <- varcomp(y ~ d, data = frame)
+  vc3 <- varcomp(y ~ d / s, data = frame)
+  expect_identical(vc$n_psu, 20L)
+  expect_identical(vc3$n_psu, 20L)
+  msg <- "frame of 'icc' has 20\\. Give the stage sizes in 'N'"
+
+  expect_warning(n_cluster(c(500, 50), icc = vc, budget = 1e5), msg)
+  expect_warning(
+    n_cluster(c(500, 50), budget = 1e5, plan = svyplan(icc = vc)),
+    msg
+  )
+  expect_warning(n_cluster(c(500, 50, 10), icc = vc3, budget = 1e5), msg)
+  expect_warning(prec_cluster(c(21, 5), icc = vc), "plan has 21 PSUs")
+  expect_warning(prec_cluster(c(21, 2, 5), icc = vc3), msg)
+
+  expect_silent(prec_cluster(c(20, 5), icc = vc))
+  expect_silent(n_cluster(c(500, 50), icc = vc, cv = 0.05))
+  expect_silent(
+    fit <- n_cluster(
+      c(500, 50),
+      icc = vc,
+      budget = 1e5,
+      N = c(20, 200)
+    )
+  )
+  expect_lte(fit$n[[1]], 20)
+  expect_silent(prec_cluster(c(30, 5), icc = vc, N = c(60, 600)))
+})
+
+test_that("components of a sample or a design effect carry no frame size", {
+  set.seed(11)
+  frame <- data.frame(
+    y = rnorm(200, 100, 20) + rep(rnorm(20, 0, 8), each = 10),
+    d = rep(1:20, each = 10),
+    h = rep(1:2, each = 100),
+    w = 2
+  )
+  sampled <- varcomp(y ~ d, data = frame, weights = ~w)
+  published <- varcomp(deff = 1.8, take = 20)
+  expect_null(sampled$n_psu)
+  expect_null(published$n_psu)
+  expect_null(varcomp(y ~ d, data = frame, strata = ~h)$n_psu)
+  expect_silent(prec_cluster(c(100, 5), icc = sampled))
+  expect_silent(prec_cluster(c(100, 5), icc = published, unit_relvar = 1))
+})

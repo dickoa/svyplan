@@ -167,7 +167,12 @@ prec_multi.default <- function(
   if (!is.null(merged)) {
     return(do.call(prec_multi.default, c(merged, list(...))))
   }
-  indicators <- .check_table_columns(indicators, "'indicators'")
+  indicators <- .check_table_columns(
+    indicators,
+    "'indicators'",
+    "indicators",
+    domains
+  )
   .check_multi_split_args(list(...), "prec_cluster(<table>, ...)")
   .check_unused_dots(...)
   .refuse_unnumbered_stage_columns(indicators, "indicators")
@@ -394,7 +399,7 @@ prec_multi.default <- function(
       res_i <- prec_mean.default(
         var = indicators$var[i],
         n = indicators$n[i],
-        mu = if (has_mean && !is.na(indicators$mean[i])) {
+        mean = if (has_mean && !is.na(indicators$mean[i])) {
           indicators$mean[i]
         } else {
           NULL

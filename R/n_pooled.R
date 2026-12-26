@@ -18,11 +18,11 @@
 #' @param p The proportion being averaged, an alternative to `var`. The
 #'   variance on one occasion is then
 #'   \eqn{N_{elig} p(1-p)/(N_{elig}-1)}{N_elig p(1-p)/(N_elig-1)}, with
-#'   \eqn{N_{elig}}{N_elig} the eligible population defined in Details, as in [n_prop()]. `mu` is then
+#'   \eqn{N_{elig}}{N_elig} the eligible population defined in Details, as in [n_prop()]. `mean` is then
 #'   `p` and must not be supplied.
 #' @param r The ratio of totals being averaged, `mean(y) / mean(x)` as in
 #'   [n_ratio()], the same on every occasion, an alternative to `var` and
-#'   `p`. `mu` is then `r` and must not be supplied. The estimand is the
+#'   `p`. `mean` is then `r` and must not be supplied. The estimand is the
 #'   equal-weight average of the occasion ratios, which differs from the
 #'   ratio of the pooled totals. See the section on a ratio of totals in
 #'   [prec_pooled()].
@@ -33,13 +33,13 @@
 #' @param component_cor Correlation between the numerator and the
 #'   denominator of the ratio on one unit, in \eqn{[-1, 1]}. Used with `r`
 #'   only. It is not `overlap_cor`, which correlates the occasions.
-#' @param mu The level being averaged, on the scale of `var`. Required with
+#' @param mean The level being averaged, on the scale of `var`. Required with
 #'   a `cv` or `rmoe` target.
 #' @param moe Target margin of error of the pooled estimate, the half-width
 #'   of its confidence interval. Give exactly one of `moe`, `cv` and `rmoe`.
-#' @param cv Target coefficient of variation, `se / abs(mu)`. Requires `mu`.
+#' @param cv Target coefficient of variation, `se / abs(mean)`. Requires `mean`.
 #' @param rmoe Target margin of error relative to the level,
-#'   `moe / abs(mu)`. Requires `mu`.
+#'   `moe / abs(mean)`. Requires `mean`.
 #' @param alpha Significance level, default 0.05.
 #' @param N Population size, in sampled units. `Inf` (default) applies no
 #'   finite population correction.
@@ -197,7 +197,7 @@
 #'          cv = 0.03, occasions = 4, overlap = 0.75, cor_decay = 0.8)
 #'
 #' # Relative target, the average to within 5 percent of itself
-#' n_pooled(var = 100, mu = 20, rmoe = 0.05, occasions = 4)
+#' n_pooled(var = 100, mean = 20, rmoe = 0.05, occasions = 4)
 #'
 #' # Finite population, design effect and response
 #' n_pooled(var = 100, moe = 1, occasions = 4, N = 50000, deff = 1.5,
@@ -229,7 +229,7 @@ n_pooled.default <- function(
   cv_num = NULL,
   cv_den = NULL,
   component_cor = NULL,
-  mu = NULL,
+  mean = NULL,
   moe = NULL,
   cv = NULL,
   rmoe = NULL,
@@ -246,11 +246,13 @@ n_pooled.default <- function(
   df = NULL,
   plan = NULL
 ) {
+  .check_target_range(moe, cv, rmoe, prop = !is.null(p))
   .plan <- .merge_plan_args(plan, n_pooled.default, match.call(), environment())
   if (!is.null(.plan)) {
     return(do.call(n_pooled.default, c(.plan, list(...))))
   }
   .check_unused_dots(...)
+  .require_args("occasions")
   check_population_size(N)
   check_resp_rate(eligibility_rate, "eligibility_rate")
   check_eligible_per_unit(eligible_per_unit)
@@ -262,7 +264,7 @@ n_pooled.default <- function(
     var,
     sd,
     p,
-    mu,
+    mean,
     N_elig,
     r,
     cv_num,
@@ -287,10 +289,10 @@ n_pooled.default <- function(
   q <- .q_alpha(alpha, df)
   if (!is.null(cv)) {
     if (is.null(inputs$mu)) {
-      stop("'mu' is required when 'cv' is specified", call. = FALSE)
+      stop("'mean' is required when 'cv' is specified", call. = FALSE)
     }
     if (inputs$mu == 0) {
-      stop("'cv' is undefined at 'mu' = 0", call. = FALSE)
+      stop("'cv' is undefined at 'mean' = 0", call. = FALSE)
     }
     target_se <- cv * abs(inputs$mu)
   } else {
@@ -299,7 +301,7 @@ n_pooled.default <- function(
     moe_used <- if (is.null(rmoe)) {
       moe / s
     } else {
-      .moe_from_rmoe(rmoe, inputs$mu, "mu")
+      .moe_from_rmoe(rmoe, inputs$mu, "mean")
     }
     target_se <- moe_used / q
   }
@@ -398,7 +400,7 @@ n_pooled.default <- function(
   }
   params <- .add_ratio_params(params, inputs$ratio)
   if (!is.null(inputs$mu)) {
-    params$mu <- inputs$mu_stored
+    params$mean <- inputs$mu_stored
   }
   if (!is.null(moe)) {
     params$moe <- moe
@@ -427,6 +429,7 @@ n_pooled.svyplan_prec <- function(
   cv = NULL,
   rmoe = NULL
 ) {
+  .check_target_range(moe, cv, rmoe, prop = !is.null(var$params$p))
   x <- var
   if (x$type != "pooled") {
     stop("n_pooled requires a svyplan_prec of type 'pooled'", call. = FALSE)
@@ -436,7 +439,7 @@ n_pooled.svyplan_prec <- function(
     moe <- x$moe
   }
   args <- c(
-    .repeated_scale_args(par, "mu"),
+    .repeated_scale_args(par, "mean"),
     list(
       occasions = par$occasions,
       moe = moe,

@@ -8,7 +8,7 @@
   if (is.null(plan)) {
     return(NULL)
   }
-  if (!inherits(plan, "svyplan")) {
+  if (!inherits(plan, "svyplan_profile")) {
     stop("'plan' must be a svyplan object", call. = FALSE)
   }
   cost <- plan$defaults$unit_cost
@@ -49,8 +49,8 @@
 #' @param method Stratification method: `"cumrootf"` (Dalenius and
 #'   Hodges), `"geo"` (geometric progression), `"lh"` (coordinate search,
 #'   default) or `"kozak"` (random search). See Details.
-#' @param alloc Allocation rule, `"proportional"`, `"neyman"` (default),
-#'   `"optimal"` or `"power"` (Bankier). See Details.
+#' @param alloc Allocation rule, `"optimal"` (default), `"neyman"`,
+#'   `"proportional"` or `"power"` (Bankier). See Details.
 #' @param alloc_q Exponent of the Bankier allocation, in \eqn{[0, 1]}, used
 #'   by `alloc = "power"` only. Default 0.5. `alloc_q = 1` gives the Neyman
 #'   allocation, and `alloc_q = 0` an allocation proportional to the
@@ -314,7 +314,7 @@ strata_bound.default <- function(
   n = NULL,
   cv = NULL,
   method = c("lh", "cumrootf", "geo", "kozak"),
-  alloc = c("neyman", "optimal", "proportional", "power"),
+  alloc = c("optimal", "neyman", "proportional", "power"),
   alloc_q = 0.5,
   unit_cost = NULL,
   take_all_above = NULL,
@@ -326,6 +326,7 @@ strata_bound.default <- function(
   n_restart = NULL,
   plan = NULL
 ) {
+  .check_target_range(cv = cv)
   .plan <- .merge_plan_args(
     .strata_plan_defaults(plan),
     strata_bound.default,

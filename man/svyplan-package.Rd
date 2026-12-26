@@ -72,6 +72,7 @@ Mean \tab \code{n_mean()}, \code{prec_mean()} \cr
 Ratio of totals \tab \code{n_ratio()}, \code{prec_ratio()} \cr
 Several indicators \tab \code{n_multi()}, \code{prec_multi()} \cr
 Multistage cluster sampling \tab \code{n_cluster()}, \code{prec_cluster()} \cr
+Clusters with a fixed take \tab \code{n_cluster()}, \code{prec_cluster()} \cr
 Stratum boundaries \tab \code{strata_bound()} \cr
 Allocation by stratum \tab \code{n_alloc()}, \code{prec_alloc()} \cr
 Joint allocation \tab \code{n_alloc_joint()}, \code{prec_alloc_joint()} \cr

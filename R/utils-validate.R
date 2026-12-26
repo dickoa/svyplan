@@ -9,7 +9,110 @@
   if (n == 0L) {
     return(invisible(NULL))
   }
-  .stop_unused_dots(...names(), seq_len(n))
+  nms <- ...names() %||% rep("", n)
+  if (!all(nzchar(nms))) {
+    .stop_unnamed_dots(formals(sys.function(sys.parent())), sum(!nzchar(nms)))
+  }
+  .stop_unused_dots(nms, seq_len(n))
+}
+
+#' Report arguments given by position after the ones matched by position
+#' @param fm The formals of the function that received them.
+#' @param k The number of unnamed arguments.
+#' @keywords internal
+#' @noRd
+.stop_unnamed_dots <- function(fm, k) {
+  position <- match("...", names(fm))
+  before <- names(fm)[seq_len(position - 1L)]
+  after <- names(fm)[-seq_len(position)]
+  shown <- c(moe = "moe = 0.05", cv = "cv = 0.05", power = "power = 0.8")
+  shown <- shown[names(shown) %in% after]
+  stop(
+    sprintf(
+      "%d argument%s no name. Give the arguments after '%s' by name%s",
+      k,
+      if (k == 1L) " has" else "s have",
+      before[length(before)],
+      if (length(shown) > 0L) paste0(", such as ", shown[[1L]]) else ""
+    ),
+    call. = FALSE
+  )
+}
+
+#' `base::match.arg()` with the argument named in its errors
+#'
+#' It has the name of the base function because the calls are the same and
+#' the choices are read from the formals of the caller in the same way.
+#' @keywords internal
+#' @noRd
+match.arg <- function(arg, choices) {
+  name <- deparse(substitute(arg))
+  if (missing(choices)) {
+    frame <- sys.parent()
+    choices <- eval(formals(sys.function(frame))[[name]], sys.frame(frame))
+  }
+  if (is.null(arg)) {
+    return(choices[1L])
+  }
+  if (identical(arg, choices)) {
+    return(arg[1L])
+  }
+  at <- if (is.character(arg) && length(arg) == 1L) {
+    pmatch(arg, choices, nomatch = 0L, duplicates.ok = TRUE)
+  } else {
+    0L
+  }
+  if (at == 0L) {
+    stop(
+      sprintf(
+        "'%s' must be one of %s",
+        name,
+        paste0("\"", choices, "\"", collapse = ", ")
+      ),
+      call. = FALSE
+    )
+  }
+  choices[at]
+}
+
+#' Require arguments that have no default
+#' @param ... Names of arguments of the calling function.
+#' @keywords internal
+#' @noRd
+.require_args <- function(...) {
+  for (nm in c(...)) {
+    if (eval.parent(call("missing", as.name(nm)))) {
+      stop(sprintf("'%s' is required", nm), call. = FALSE)
+    }
+  }
+}
+
+#' Validate one sample size per stratum
+#' @keywords internal
+#' @noRd
+.check_stratum_sizes <- function(n, H, fn) {
+  if (inherits(n, "svyplan_n") || inherits(n, "svyplan_alloc")) {
+    stop(
+      sprintf(
+        "'n' must be the stratum sizes and is a svyplan result. To assess an allocation, give it as the first argument of %s()",
+        fn
+      ),
+      call. = FALSE
+    )
+  }
+  if (!is.numeric(n) || anyNA(n) || any(!is.finite(n)) || length(n) != H) {
+    stop(
+      sprintf(
+        "'n' must have one finite size per stratum, so length %d%s",
+        H,
+        if (length(n) != H) sprintf(" (it has %d)", length(n)) else ""
+      ),
+      call. = FALSE
+    )
+  }
+  if (any(n <= 0)) {
+    stop("all 'n' elements must be positive", call. = FALSE)
+  }
 }
 
 #' Report selected unused dots
@@ -96,7 +199,7 @@ check_scalar <- function(x, name, positive = TRUE) {
 #' rejected.
 #' @keywords internal
 #' @noRd
-check_mu <- function(mu, name = "mu", zero_ok = FALSE) {
+check_mu <- function(mu, name = "mean", zero_ok = FALSE) {
   if (!is.numeric(mu) || length(mu) != 1L) {
     stop(sprintf("'%s' must be a numeric scalar", name), call. = FALSE)
   }
@@ -186,6 +289,151 @@ check_precision <- function(moe, cv, rmoe = NULL) {
     check_scalar(rmoe, "rmoe")
   }
   invisible(TRUE)
+}
+
+#' Whether a function of the package is among the callers of a frame
+#'
+#' A stored target that the package passes back to a sizing function is not
+#' an input of the user. The callers are the frames where the calls were
+#' written, so `n_prop()` written as an argument of `n_panel()` is a user call.
+#' @keywords internal
+#' @noRd
+.called_internally <- function(env) {
+  frames <- sys.frames()
+  ns <- topenv()
+  index <- function(e) {
+    Position(function(f) identical(f, e), frames, right = TRUE, nomatch = 0L)
+  }
+  last <- length(frames) + 1L
+  repeat {
+    ## A closure made by a package function counts as that function.
+    e <- env
+    while (!identical(e, emptyenv()) && !identical(e, globalenv())) {
+      i <- index(e)
+      if (i > 0L && identical(environment(sys.function(i)), ns)) {
+        return(TRUE)
+      }
+      e <- parent.env(e)
+    }
+    at <- index(env)
+    if (at == 0L || at >= last) {
+      return(FALSE)
+    }
+    last <- at
+    env <- evalq(parent.frame(), env)
+  }
+}
+
+#' Report a target that is probably in percent
+#'
+#' A margin of 1 or more says nothing about a proportion or its change, so it
+#' is an error. A cv or a relative margin of 1 or more is possible for a rare
+#' characteristic, so it is a warning.
+#' @param prop Whether each `moe` is that of a proportion.
+#' @param internal Whether the targets are stored ones.
+#' @keywords internal
+#' @noRd
+.check_target_range <- function(
+  moe = NULL,
+  cv = NULL,
+  rmoe = NULL,
+  prop = FALSE,
+  internal = .called_internally(parent.frame(2L))
+) {
+  if (internal) {
+    return(invisible(NULL))
+  }
+  largest <- function(v, keep = TRUE) {
+    if (!is.numeric(v)) {
+      return(0)
+    }
+    max(0, v[keep & is.finite(v)])
+  }
+  worst <- largest(moe, prop)
+  if (worst >= 1) {
+    stop(
+      sprintf(
+        "'moe' is %s, and the margin of error of a proportion must be below 1",
+        .fmt_input(worst)
+      ),
+      if (worst < 100) {
+        sprintf(
+          ". Give %s for %s percentage point%s",
+          .fmt_input(worst / 100),
+          .fmt_input(worst),
+          if (worst == 1) "" else "s"
+        )
+      },
+      call. = FALSE
+    )
+  }
+  for (nm in c("cv", "rmoe")) {
+    worst <- largest(if (nm == "cv") cv else rmoe)
+    if (worst >= 1) {
+      warning(
+        sprintf("'%s' is %s, or ", nm, .fmt_input(worst)),
+        .fmt_input(100 * worst),
+        "%",
+        if (worst < 100) {
+          sprintf(
+            ". Give %s for %s%%",
+            .fmt_input(worst / 100),
+            .fmt_input(worst)
+          )
+        },
+        call. = FALSE
+      )
+    }
+  }
+}
+
+#' `.check_target_range()` for the target columns of a table
+#' @param measures The table of a joint allocation that has the `p` column.
+#' @keywords internal
+#' @noRd
+.check_table_target_range <- function(
+  tab,
+  measures = NULL,
+  internal = .called_internally(parent.frame(2L))
+) {
+  if (!is.data.frame(tab)) {
+    return(invisible(NULL))
+  }
+  given <- function(d, nm) !is.na(.plain_column(d, nm) %||% rep(NA, nrow(d)))
+  prop <- if (is.null(measures)) {
+    given(tab, "p")
+  } else if (is.data.frame(measures)) {
+    shares <- .plain_column(measures, "name")[given(measures, "p")]
+    .plain_column(tab, "name") %in% shares
+  }
+  if (length(prop) != nrow(tab)) {
+    prop <- FALSE
+  }
+  .check_target_range(
+    .plain_column(tab, "moe"),
+    .plain_column(tab, "cv"),
+    .plain_column(tab, "rmoe"),
+    prop = prop,
+    internal = internal
+  )
+}
+
+#' A column with one value per row, or `NULL`
+#'
+#' The check of the targets runs before the columns are validated.
+#' @keywords internal
+#' @noRd
+.plain_column <- function(d, nm) {
+  v <- as.vector(unlist(d[[nm]]))
+  if (length(v) == nrow(d)) v
+}
+
+#' Whether a frame describes a proportion in every stratum
+#' @keywords internal
+#' @noRd
+.is_prop_frame <- function(frame) {
+  p <- if (is.data.frame(frame)) .plain_column(frame, "p")
+  !is.null(p) && !anyNA(p)
 }
 
 #' Turn a relative margin of error into an absolute one
@@ -694,9 +942,10 @@ check_icc <- function(icc, expected_length = NULL) {
   unit_relvar,
   var_ratio,
   plan,
-  context
+  context,
+  relvar_arg = "unit_relvar"
 ) {
-  vc <- icc %||% if (inherits(plan, "svyplan")) plan$defaults$icc
+  vc <- icc %||% if (inherits(plan, "svyplan_profile")) plan$defaults$icc
   if (!inherits(vc, "svyplan_varcomp")) {
     return(plan)
   }
@@ -719,13 +968,15 @@ check_icc <- function(icc, expected_length = NULL) {
   if (carries_relvar && !is.null(unit_relvar)) {
     stop(
       sprintf(
-        "'unit_relvar' is set by the varcomp() result passed as 'icc'. Leave it unset in %s, or pass 'icc' as numbers to use another value",
+        "%s is set by the varcomp() result passed as 'icc'. Leave %s unset in %s, or pass 'icc' as numbers to use another value",
+        if (relvar_arg == "p") "the unit relvariance" else "'unit_relvar'",
+        if (relvar_arg == "p") "'p'" else "it",
         context
       ),
       call. = FALSE
     )
   }
-  if (inherits(plan, "svyplan")) {
+  if (inherits(plan, "svyplan_profile")) {
     drop <- c("var_ratio", if (carries_relvar) "unit_relvar")
     plan$defaults <- plan$defaults[!names(plan$defaults) %in% drop]
   }
@@ -743,7 +994,7 @@ check_icc <- function(icc, expected_length = NULL) {
   fpc = "auto",
   stages = NULL
 ) {
-  if (!inherits(plan, "svyplan") || length(plan$defaults) == 0L) {
+  if (!inherits(plan, "svyplan_profile") || length(plan$defaults) == 0L) {
     return(plan)
   }
   drop <- if (has_indicators) {
@@ -1543,12 +1794,16 @@ check_resp_rate <- function(resp_rate, name = "resp_rate") {
 #' Require one value per row in each column of an input table
 #'
 #' A one-column matrix or data frame column becomes its vector. A column
-#' with several columns is an error that names it.
+#' with several columns is an error that names it. `reads` names the reader
+#' in `.table_columns()`, and `exempt` the columns the user has named.
 #' @keywords internal
 #' @noRd
-.check_table_columns <- function(x, arg) {
+.check_table_columns <- function(x, arg, reads = NULL, exempt = NULL) {
   if (!is.data.frame(x)) {
     return(x)
+  }
+  if (!is.null(reads)) {
+    x <- .check_column_names(x, arg, reads, exempt)
   }
   ncols <- vapply(x, NCOL, integer(1))
   wide <- names(x)[ncols > 1L]
@@ -1565,6 +1820,182 @@ check_resp_rate <- function(resp_rate, name = "resp_rate") {
   }
   for (j in which(vapply(x, function(v) !is.null(dim(v)), logical(1)))) {
     x[[j]] <- if (is.data.frame(x[[j]])) x[[j]][[1L]] else as.vector(x[[j]])
+  }
+  x
+}
+
+#' Columns that each input table reads
+#' @keywords internal
+#' @noRd
+.table_columns <- function(reads) {
+  rates <- c("deff", "resp_rate", "eligibility_rate", "eligible_per_unit")
+  spread <- c("p", "mean", "sd", "var")
+  bounds <- c("min_n_stratum", "max_n_stratum", "take_all")
+  target <- c("cv", "moe", "rmoe")
+  stage <- function(...) {
+    outer(c(...), 1:4, paste, sep = "_")
+  }
+  switch(
+    reads,
+    frame = c(
+      c("stratum", "N", "alloc_measure", "unit_cost", "n_step"),
+      c("max_weight", "min_weight"),
+      c(bounds, spread, rates),
+      stage("icc", "var_ratio", "N", "resp_rate", "take", "cost")
+    ),
+    measures = c(
+      c("stratum", "name", spread, rates),
+      stage("icc", "var_ratio", "resp_rate")
+    ),
+    targets = c("name", target, "domain", "level", "alpha", "df", "constraint"),
+    objective = c("name", "domain", "level", "priority", "component"),
+    twophase = c("stratum", "share", "unit_cost", "nu", bounds, spread, rates),
+    indicators = c(
+      c("name", spread, "r", "cv_num", "cv_den", "component_cor"),
+      c(target, "alpha", "df", "prop_method", "unit_relvar", "n", "N"),
+      c("n_1", "min_cases", "min_respondents", rates),
+      stage("icc", "var_ratio", "N", "resp_rate", "take", "cost")
+    )
+  )
+}
+
+#' The known column that a name is close to, or `NA`
+#'
+#' Names are compared without case, dots and underscores, then by edit
+#' distance: 1 from 5 letters, 2 from 8 letters.
+#' @keywords internal
+#' @noRd
+.near_column <- function(name, known) {
+  if (name %in% known || startsWith(name, ".") || nchar(name) < 2L) {
+    return(NA_character_)
+  }
+  ## A single letter keeps its case, because `n` and `N` are two quantities.
+  plain <- function(v) {
+    v <- gsub("[._]", "", v)
+    ifelse(grepl("^[A-Za-z][0-9]*$", v), v, tolower(v))
+  }
+  same <- known[plain(known) == plain(name)]
+  if (length(same) > 0L) {
+    return(same[[1L]])
+  }
+  known <- known[nchar(known) >= 5L & !grepl("[0-9]$", known)]
+  if (nchar(name) < 5L || grepl("[0-9]$", name) || length(known) == 0L) {
+    return(NA_character_)
+  }
+  d <- utils::adist(name, known)[1L, ]
+  if (min(d) > (if (nchar(name) >= 8L) 2 else 1)) {
+    return(NA_character_)
+  }
+  known[[which.min(d)]]
+}
+
+#' Warn for a column that looks like a mistyped one
+#'
+#' The table keeps a mark after a warning, so a refit does not repeat it.
+#' @keywords internal
+#' @noRd
+.check_column_names <- function(x, arg, reads, exempt = NULL) {
+  nms <- setdiff(names(x), exempt)
+  if (reads != "indicators") {
+    for (col in intersect(c("min_cases", "min_respondents"), nms)) {
+      if (!all(is.na(x[[col]]))) {
+        stop(
+          sprintf(
+            "'%s' in %s is not applied. n_multi() applies it, and %s sets a floor on a sample size here",
+            col,
+            arg,
+            if (reads == "twophase") {
+              "'min_n_stratum'"
+            } else {
+              "'min_n_stratum' or 'min_n_domain'"
+            }
+          ),
+          call. = FALSE
+        )
+      }
+    }
+  }
+  if (isTRUE(attr(x, "svyplan_names_checked"))) {
+    return(x)
+  }
+  known <- .table_columns(reads)
+  near <- vapply(nms, .near_column, "", known = known)
+  near <- near[!is.na(near) & !near %in% nms]
+  if (length(near) > 0L) {
+    warning(
+      sprintf(
+        "column%s of %s not used: %s",
+        if (length(near) > 1L) "s" else "",
+        arg,
+        paste(
+          sprintf("%s (did you mean %s?)", sQuote(names(near)), sQuote(near)),
+          collapse = ", "
+        )
+      ),
+      call. = FALSE
+    )
+    attr(x, "svyplan_names_checked") <- TRUE
+  }
+  x
+}
+
+#' Columns of a joint frame that targets, objectives and floors name
+#' @keywords internal
+#' @noRd
+.joint_domain_columns <- function(...) {
+  tables <- Filter(is.data.frame, list(...))
+  named <- lapply(tables, function(tab) as.character(tab[["domain"]]))
+  unique(stats::na.omit(unlist(named)))
+}
+
+#' Unit relvariance of a proportion
+#' @keywords internal
+#' @noRd
+.relvar_from_p <- function(p, unit_relvar) {
+  if (!is.null(unit_relvar)) {
+    stop("give 'p' or 'unit_relvar', not both", call. = FALSE)
+  }
+  check_proportion(p, "p")
+  (1 - unname(p)) / unname(p)
+}
+
+#' Remove the unit relvariance of a profile, for a call that gives `p`
+#' @keywords internal
+#' @noRd
+.drop_plan_relvar <- function(plan) {
+  if (inherits(plan, "svyplan_profile")) {
+    plan$defaults$unit_relvar <- NULL
+  }
+  plan
+}
+
+#' Refuse a margin of error in the single-indicator form
+#' @keywords internal
+#' @noRd
+.stop_cluster_margin <- function(dots, fn) {
+  hit <- intersect(c("moe", "rmoe"), names(dots))
+  if (length(hit) > 0L) {
+    stop(
+      sprintf(
+        "'%s' is a column of an indicator table, as in %s(data.frame(p = 0.3, %s = %s, icc_1 = 0.05), stage_cost = c(500, 50))",
+        hit[1L],
+        fn,
+        hit[1L],
+        if (hit[1L] == "moe") "0.05" else "0.15"
+      ),
+      call. = FALSE
+    )
+  }
+  invisible(TRUE)
+}
+
+#' Read the `icc` column of a two-stage indicator table as `icc_1`
+#' @keywords internal
+#' @noRd
+.two_stage_icc <- function(x, stages, domains = NULL) {
+  nms <- setdiff(names(x), domains)
+  if (stages == 2L && "icc" %in% nms && !any(grepl("^icc_[0-9]+$", nms))) {
+    names(x)[names(x) == "icc"] <- "icc_1"
   }
   x
 }

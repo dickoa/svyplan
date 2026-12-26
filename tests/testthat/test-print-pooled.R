@@ -37,7 +37,7 @@ pl_fits <- function() {
     ),
     pooled_eligible = n_pooled(
       var = 100,
-      mu = 20,
+      mean = 20,
       cv = 0.02,
       occasions = 3,
       N = 5000,
@@ -248,7 +248,7 @@ test_that("an assessment prints its precision from the object", {
       overlap_cor = 0.5
     ),
     prop = prec_prop(p = 0.3, n = 400, resp_rate = 0.8),
-    mean = prec_mean(var = 100, n = 400, mu = 50),
+    mean = prec_mean(var = 100, n = 400, mean = 50),
     ratio = prec_ratio(
       r = 2,
       cv_num = 1,
@@ -294,8 +294,11 @@ test_that("an assessment prints its precision from the object", {
 test_that("a one-stage assessment names a solved value and its cases", {
   x <- prec_mean(var = 100, n = 400, cv = 0.05)
   out <- capture.output(print(x))
-  expect_identical(pl_rows(out, "mu"), paste(.fmt_sig(x$params$mu), "(solved)"))
-  expect_false(grepl("mu =", pl_rows(out, "assumptions")))
+  expect_identical(
+    pl_rows(out, "mean"),
+    paste(.fmt_sig(x$params$mean), "(solved)")
+  )
+  expect_false(grepl("mean =", pl_rows(out, "assumptions")))
   y <- prec_prop(p = 0.02, n = 900)
   expect_identical(
     pl_rows(capture.output(print(y)), "expected cases"),
@@ -353,7 +356,7 @@ test_that("the effective size counts the eligible units the precision uses", {
   pooled <- summary(fits$pooled_eligible)
   direct <- prec_pooled(
     var = 100,
-    mu = 20,
+    mean = 20,
     n = 168,
     occasions = 3,
     N = 5000,

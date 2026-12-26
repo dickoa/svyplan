@@ -5,9 +5,9 @@
 #' contrast.
 #'
 #' `treat` and `control` determine the contrast, so `effect` is optional.
-#' `n` or `power` left `NULL` is solved for. With both `n` and `power`
-#' given and `effect = NULL`, the MDE is solved for. Exactly one quantity is
-#' unknown.
+#' Without `n`, the sample size is solved for. With `n`, the power is solved
+#' for, and with `n` and `power` both written in the call and no `effect`,
+#' the MDE.
 #'
 #' @param treat Numeric length-2 vector for treated group outcomes:
 #'   `c(baseline, endline)`.
@@ -36,14 +36,20 @@
 #'   solves for the MDE.
 #' @param n Per-arm sample size per wave, a scalar for equal arms or a
 #'   length-2 vector `c(n_treat, n_control)`, or `NULL` to solve for it.
-#' @param power Target power, in (0, 1), or `NULL` to solve for the power.
+#' @param power Target power, in (0, 1), 0.80 by default when `n` is solved
+#'   for. With `n` given, leave it out or `NULL` to solve for the power, and
+#'   write it to solve for the MDE.
 #'   When the sample size or the MDE is solved, it must exceed `alpha`, the
 #'   power at zero effect.
 #' @param alpha Significance level, default 0.05.
 #' @param N Population size for the finite population correction. A scalar
 #'   applies to both arms, and a length-2 vector `c(N_treat, N_control)`
 #'   gives the size of each arm. `Inf` (default) applies no correction.
-#' @param deff Design effect, positive.
+#'   A finite `N` compares the two finite populations. Omit it when the test
+#'   concerns a wider population or a process, as in the evaluation of a
+#'   program.
+#' @param deff Design effect of the estimated contrast, and not of one
+#'   arm, positive.
 #' @param resp_rate Expected response rate among eligible units, in (0, 1\],
 #'   1 by default. The required sample size is increased by the factor
 #'   `1 / resp_rate`. The nonresponse section of [svyplan-package] defines
@@ -182,7 +188,7 @@
 #' # MDE for means with n = 500
 #' power_did(
 #'   treat = c(50, 55), control = c(50, 52),
-#'   outcome = "mean", var = 100, effect = NULL, n = 500
+#'   outcome = "mean", var = 100, n = 500, power = 0.8
 #' )
 #'
 #' # A panel overlap reduces the required n
@@ -228,6 +234,9 @@ power_did.default <- function(
   overlap_draw = c("fixed", "independent"),
   plan = NULL
 ) {
+  if (missing(power) && !is.null(n)) {
+    power <- NULL
+  }
   .plan <- .merge_plan_args(
     plan,
     power_did.default,
@@ -239,6 +248,7 @@ power_did.default <- function(
   }
   .stop_power_df(...)
   .check_unused_dots(...)
+  .require_args("control")
   outcome <- match.arg(outcome)
   if (outcome == "prop" && (!is.null(var) || !is.null(sd))) {
     stop(

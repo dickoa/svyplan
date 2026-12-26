@@ -264,7 +264,7 @@ test_that("horizon is validated", {
   expect_error(plot(x, horizon = 2.5), "whole number >= 1")
   expect_error(plot(x, horizon = c(4, 5)), "whole number >= 1")
   expect_error(as.data.frame(x, horizon = 0), "whole number >= 1")
-  expect_error(plot(x, rows = "nope"), "should be one of")
+  expect_error(plot(x, rows = "nope"), "'rows' must be one of")
   expect_error(plot(x, bogus = 1), "unused argument")
 })
 
@@ -506,7 +506,7 @@ test_that("the chart draws an immediate start, full from the first period", {
   on.exit(dev.off())
   expect_silent(plot(x, start = "immediate"))
   expect_identical(plot(x, start = "immediate"), x)
-  expect_error(plot(x, start = "later"), "should be one of")
+  expect_error(plot(x, start = "later"), "'start' must be one of")
 
   # Lynn Figure 5: start-up cohorts remain for one through six interviews, so
   # the sample is full from period 1 and never climbs

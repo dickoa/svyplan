@@ -6,11 +6,11 @@
 \alias{prec_panel.svyplan_panel}
 \title{Precision a panel recruitment delivers, wave by wave}
 \usage{
-prec_panel(n_recruit, ...)
+prec_panel(target, ...)
 
 \method{prec_panel}{default}(
-  n_recruit,
   target,
+  n_recruit,
   retention,
   ...,
   resp_rate = 1,
@@ -22,23 +22,22 @@ prec_panel(n_recruit, ...)
   rotation = NULL
 )
 
-\method{prec_panel}{svyplan_panel}(n_recruit, ..., solution = "integer")
+\method{prec_panel}{svyplan_panel}(target, ..., solution = "integer")
 }
 \arguments{
-\item{n_recruit}{For the default method, the units recruited, the whole
-issue to one cohort for a fixed panel and the entrants per period for a
-rotating one. For a \code{svyplan_panel} object, a result of \code{\link[=n_panel]{n_panel()}} or
-of this function.}
+\item{target}{For the default method, a \code{svyplan_n} or \code{svyplan_prec}
+result for a mean, a proportion or a ratio of totals, the same object
+\code{\link[=n_panel]{n_panel()}} takes. It gives the estimand whose precision is computed at
+each wave and the responding sample the design is compared with. For a
+\code{svyplan_panel} object, a result of \code{\link[=n_panel]{n_panel()}} or of this function.}
 
 \item{...}{Arguments passed to methods. An unused argument is an error.
 In the \code{svyplan_panel} method, named arguments replace the stored ones,
 so a stored plan can be assessed under a lower retention.}
 
-\item{target}{A \code{svyplan_n} or \code{svyplan_prec} result for a mean, a
-proportion or a ratio of totals. Required in the default method, and
-the same object \code{\link[=n_panel]{n_panel()}} takes. It gives the estimand whose
-precision is computed at each wave and the responding sample the design
-is compared with.}
+\item{n_recruit}{The units recruited, the whole issue to one cohort for a
+fixed panel and the entrants per period for a rotating one. Required in
+the default method.}
 
 \item{retention}{Conditional retention, one value per wave transition,
 each in (0, 1], as in \code{\link[=n_panel]{n_panel()}}.}
@@ -108,7 +107,7 @@ target <- n_prop(p = 0.5, moe = 0.031)
 ret <- c(0.878, 0.963, 0.936, 0.956)
 
 # A budget of 1500 addresses rather than the 1815 the target requires
-short <- prec_panel(1500, target, retention = ret, resp_rate = 0.728)
+short <- prec_panel(target, 1500, retention = ret, resp_rate = 0.728)
 short
 
 # The round trip: precision at the wave the panel was sized for

@@ -64,7 +64,7 @@ SE.svyplan_alloc <- function(object, ...) .svyplan_se(object, ...)
 #' @exportS3Method survey::SE
 SE.svyplan_twophase <- function(object, ...) {
   .check_unused_dots(...)
-  mu <- object$params$mu
+  mu <- object$params[["mean"]]
   cv <- object$cv
   if (is.null(mu) || is.na(cv)) NA_real_ else cv * abs(mu)
 }
@@ -86,3 +86,22 @@ cv.svyplan_panel <- function(object, ...) .svyplan_cv(object, ...)
 
 #' @exportS3Method survey::cv
 cv.svyplan_strata <- function(object, ...) .svyplan_cv(object, ...)
+
+#' @exportS3Method survey::SE
+SE.svyplan_power <- function(object, ...) {
+  .stop_power_precision("standard error")
+}
+
+#' @exportS3Method survey::cv
+cv.svyplan_power <- function(object, ...) {
+  .stop_power_precision("coefficient of variation")
+}
+
+#' @keywords internal
+#' @noRd
+.stop_power_precision <- function(what) {
+  stop(
+    sprintf("a power result has no %s. Use a prec_ function", what),
+    call. = FALSE
+  )
+}

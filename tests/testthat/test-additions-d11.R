@@ -1,27 +1,27 @@
 ## Additions of decision D11
 
 test_that("prec_mean() solves the mean an rmoe target needs", {
-  fit <- n_mean(var = 100, mu = 30, rmoe = 0.04)
+  fit <- n_mean(var = 100, mean = 30, rmoe = 0.04)
   x <- prec_mean(var = 100, n = fit$continuous$n, rmoe = 0.04)
-  expect_identical(x$solved, "mu")
-  expect_equal(x$params$mu, 30, tolerance = 1e-12)
+  expect_identical(x$solved, "mean")
+  expect_equal(x$params$mean, 30, tolerance = 1e-12)
   expect_equal(x$rmoe, 0.04, tolerance = 1e-12)
-  expect_equal(x$params$mu, x$moe / 0.04, tolerance = 1e-12)
+  expect_equal(x$params$mean, x$moe / 0.04, tolerance = 1e-12)
   expect_equal(
     n_mean(x, rmoe = 0.04)$continuous$n,
     fit$continuous$n,
     tolerance = 1e-12
   )
   g <- predict(x, data.frame(rmoe = c(0.04, 0.08)))
-  expect_equal(g$.mu, c(30, 15), tolerance = 1e-12)
+  expect_equal(g$.mean, c(30, 15), tolerance = 1e-12)
   for (a in list(
     list(cv = 0.1, rmoe = 0.1),
-    list(mu = 3, rmoe = 0.1),
-    list(mu = 3, cv = 0.1)
+    list(mean = 3, rmoe = 0.1),
+    list(mean = 3, cv = 0.1)
   )) {
     expect_error(
       do.call(prec_mean, c(list(var = 100, n = 10), a)),
-      "specify at most one of 'mu', 'cv' or 'rmoe'"
+      "specify at most one of 'mean', 'cv' or 'rmoe'"
     )
   }
   expect_error(
@@ -46,7 +46,7 @@ test_that("a two-phase fit coerces, reports its SE and takes overrides", {
   expect_identical(as.double(x), x$n)
   p <- prec_twophase(x)
   expect_equal(survey::SE(x), p$se, tolerance = 1e-12)
-  expect_equal(survey::SE(x), x$cv * x$params$mu, tolerance = 1e-12)
+  expect_equal(survey::SE(x), x$cv * x$params$mean, tolerance = 1e-12)
   whole <- as.integer(x)[["n_phase1"]]
   q <- prec_twophase(x, n_phase1 = whole, alpha = 0.1)
   d <- x$continuous$detail
@@ -56,7 +56,7 @@ test_that("a two-phase fit coerces, reports its SE and takes overrides", {
     n_phase1 = whole,
     phase1_cost = 1,
     between = x$params$between,
-    mu = x$params$mu,
+    mean = x$params$mean,
     alpha = 0.1
   )
   expect_equal(q$se, ref$se, tolerance = 1e-12)

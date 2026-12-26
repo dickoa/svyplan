@@ -8,7 +8,7 @@ test_that("n_mean MOE mode", {
 })
 
 test_that("n_mean CV mode", {
-  result <- n_mean(var = 100, mu = 50, cv = 0.05)
+  result <- n_mean(var = 100, mean = 50, cv = 0.05)
   CVpop <- sqrt(100) / 50 # 0.2
   expected <- CVpop^2 / (0.05^2 + CVpop^2 / Inf)
   expect_equal(result$continuous$n, expected, tolerance = 1e-6)
@@ -22,7 +22,7 @@ test_that("n_mean MOE with FPC", {
 })
 
 test_that("n_mean CV with FPC", {
-  result <- n_mean(var = 100, mu = 50, cv = 0.05, N = 5000)
+  result <- n_mean(var = 100, mean = 50, cv = 0.05, N = 5000)
   CVpop <- sqrt(100) / 50
   expected <- CVpop^2 / (0.05^2 + CVpop^2 / 5000)
   expect_equal(result$continuous$n, expected, tolerance = 1e-6)
@@ -49,14 +49,14 @@ test_that("n_mean validates inputs", {
   expect_error(n_mean(var = -1, moe = 2), "positive")
   expect_error(n_mean(var = 100), "specify exactly one")
   expect_error(n_mean(var = 100, moe = 2, cv = 0.05), "specify exactly one")
-  expect_error(n_mean(var = 100, cv = 0.05), "'mu' is required")
+  expect_error(n_mean(var = 100, cv = 0.05), "'mean' is required")
   expect_s3_class(n_mean(var = 100, moe = 2, deff = 0.5), "svyplan_n")
   expect_error(n_mean(var = 100, moe = 2, deff = 0), "must be positive")
   expect_error(n_mean(var = 100, moe = 2, deff = -1), "must be positive")
 })
 
 test_that("svyplan_n has se/moe/cv fields for mean", {
-  res <- n_mean(var = 100, moe = 2, mu = 50)
+  res <- n_mean(var = 100, moe = 2, mean = 50)
   expect_true(is.numeric(res$continuous$se))
   expect_true(res$continuous$se > 0)
   expect_true(res$continuous$moe > 0)
@@ -73,7 +73,7 @@ test_that("mean moe round-trip with finite N", {
   expect_equal(res$continuous$moe, 2, tolerance = 1e-6)
 })
 
-test_that("mean cv is NA when mu not provided", {
+test_that("mean cv is NA when mean not provided", {
   res <- n_mean(var = 100, moe = 2)
   expect_true(is.na(res$continuous$cv))
 })
@@ -96,21 +96,21 @@ test_that("deff multiplies the SRS variance at the actual net n (finite N)", {
 test_that("a CV target is planned on the magnitude of the mean", {
   # the formula uses mu^2, so the sign cannot matter
   expect_equal(
-    n_mean(sd = 10, mu = -20, cv = 0.1)$continuous$n,
-    n_mean(sd = 10, mu = 20, cv = 0.1)$continuous$n
+    n_mean(sd = 10, mean = -20, cv = 0.1)$continuous$n,
+    n_mean(sd = 10, mean = 20, cv = 0.1)$continuous$n
   )
   expect_equal(
-    prec_mean(sd = 10, mu = -20, n = 100)$cv,
-    prec_mean(sd = 10, mu = 20, n = 100)$cv
+    prec_mean(sd = 10, mean = -20, n = 100)$cv,
+    prec_mean(sd = 10, mean = 20, n = 100)$cv
   )
-  expect_gt(prec_mean(sd = 10, mu = -20, n = 100)$cv, 0)
+  expect_gt(prec_mean(sd = 10, mean = -20, n = 100)$cv, 0)
 
   # zero is the value with no relative scale
   expect_error(
-    n_mean(sd = 10, mu = 0, cv = 0.1),
-    "'cv' is undefined at 'mu' = 0"
+    n_mean(sd = 10, mean = 0, cv = 0.1),
+    "'cv' is undefined at 'mean' = 0"
   )
-  expect_true(is.na(prec_mean(sd = 10, mu = 0, n = 100)$cv))
+  expect_true(is.na(prec_mean(sd = 10, mean = 0, n = 100)$cv))
 
   # and the frame paths agree with the scalar ones
   frame <- data.frame(
@@ -165,32 +165,32 @@ test_that("a tiny target gives the census rather than a size that misses it", {
 ## A zero mean serves an absolute target
 
 test_that("a zero mean is accepted with an absolute target, its relative measures NA", {
-  # Closed form: the size and se do not involve mu at all.
+  # Closed form: the size and se do not involve the mean at all.
   plain <- n_mean(var = 4, moe = 1)
-  zero <- n_mean(var = 4, mu = 0, moe = 1)
+  zero <- n_mean(var = 4, mean = 0, moe = 1)
   expect_equal(zero$continuous$n, plain$continuous$n)
   expect_true(is.na(zero$continuous$cv))
   expect_true(is.na(zero$continuous$rmoe))
-  p <- prec_mean(var = 4, mu = 0, n = 100)
+  p <- prec_mean(var = 4, mean = 0, n = 100)
   expect_equal(p$se, sqrt(4 / 100))
   expect_true(is.na(p$cv))
   expect_true(is.na(p$rmoe))
   expect_true(is.na(prec_mean(zero)$cv))
   expect_error(
-    n_mean(var = 4, mu = 0, cv = 0.1),
-    "'cv' is undefined at 'mu' = 0"
+    n_mean(var = 4, mean = 0, cv = 0.1),
+    "'cv' is undefined at 'mean' = 0"
   )
   expect_error(
-    n_mean(var = 4, mu = 0, rmoe = 0.1),
-    "'rmoe' is undefined at 'mu' = 0"
+    n_mean(var = 4, mean = 0, rmoe = 0.1),
+    "'rmoe' is undefined at 'mean' = 0"
   )
 })
 
 test_that("pooled and change results give NA, not Inf, at a zero level", {
   checked <- character(0)
   for (case in list(
-    list("pooled", prec_pooled(var = 4, n = 100, occasions = 2, mu = 0)),
-    list("pooled_n", n_pooled(var = 4, moe = 1, occasions = 2, mu = 0)),
+    list("pooled", prec_pooled(var = 4, n = 100, occasions = 2, mean = 0)),
+    list("pooled_n", n_pooled(var = 4, moe = 1, occasions = 2, mean = 0)),
     list("change", prec_change(var = 4, n = 100, change = 0))
   )) {
     expect_true(is.na(case[[2]]$cv), info = case[[1]])
@@ -228,12 +228,12 @@ test_that("the inputs given for a total with ineligible units are exact", {
     y <- 10 + 5 * as.vector(scale(rnorm(N * P)))
     all_units <- c(y, rep(0, N * (1 - P)))
     exact <- sqrt((1 / 500 - 1 / N) * var(all_units)) / mean(all_units)
-    inputs <- list(var = P * 25 + P * (1 - P) * 100, mu = P * 10, N = N)
+    inputs <- list(var = P * 25 + P * (1 - P) * 100, mean = P * 10, N = N)
     planned <- do.call(prec_mean, c(inputs, n = 500))$cv
     expect_equal(planned, exact, tolerance = 1e-3)
     size <- do.call(n_mean, c(inputs, cv = exact))$continuous$n
     expect_equal(size, 500, tolerance = 2e-3)
-    of_mean <- prec_mean(25, n = 500, mu = 10, N = N, eligibility_rate = P)$cv
+    of_mean <- prec_mean(25, n = 500, mean = 10, N = N, eligibility_rate = P)$cv
     expect_gt(exact, 1.1 * of_mean)
   }
 })

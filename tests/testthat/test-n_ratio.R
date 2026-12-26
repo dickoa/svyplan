@@ -139,7 +139,7 @@ test_that("n_ratio equals n_mean on the equivalent variance", {
   )
   mean_route <- n_mean(
     var = 2^2 * RELVAR,
-    mu = 2,
+    mean = 2,
     cv = 0.05,
     N = 8000,
     deff = 1.3,
@@ -181,7 +181,7 @@ test_that("n_ratio requires exactly one precision target", {
 })
 
 test_that("the component moments are named-only", {
-  expect_error(n_ratio(2, 1.1, 0.6, 0.7, cv = 0.05), "unused")
+  expect_error(n_ratio(2, 1.1, 0.6, 0.7, cv = 0.05), "3 arguments have no name")
 })
 
 test_that("an unused argument to n_ratio is an error", {
@@ -351,7 +351,7 @@ test_that("a ratio print stays close to the mean's at the same size", {
   )
   reference <- n_mean(
     var = 100,
-    mu = 50,
+    mean = 50,
     cv = 0.05,
     deff = 1.4,
     resp_rate = 0.9
@@ -370,7 +370,7 @@ test_that("no other estimand's print block gains a ratio field", {
   old <- options(width = 80)
   on.exit(options(old), add = TRUE)
   mean_line <- capture.output(
-    print(n_mean(var = 100, mu = 50, cv = 0.05, resp_rate = 0.9))
+    print(n_mean(var = 100, mean = 50, cv = 0.05, resp_rate = 0.9))
   )[2L]
   prop_line <- capture.output(
     print(n_prop(p = 0.3, moe = 0.05, resp_rate = 0.9))
@@ -384,12 +384,12 @@ test_that("no other estimand's print block gains a ratio field", {
 })
 
 test_that("existing result schemas are untouched by ratio support", {
-  mean_res <- n_mean(var = 100, mu = 50, cv = 0.05)
+  mean_res <- n_mean(var = 100, mean = 50, cv = 0.05)
   prop_res <- n_prop(p = 0.3, moe = 0.05)
 
   expect_named(
     mean_res$params,
-    c("var", "alpha", "N", "deff", "resp_rate", "df", "mu", "cv")
+    c("var", "alpha", "N", "deff", "resp_rate", "df", "mean", "cv")
   )
   expect_false("unit_relvar" %in% names(prop_res$params))
   expect_false("r" %in% names(mean_res$params))

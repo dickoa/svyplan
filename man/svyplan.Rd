@@ -2,12 +2,12 @@
 % Please edit documentation in R/svyplan.R
 \name{svyplan}
 \alias{svyplan}
-\alias{update.svyplan}
+\alias{update.svyplan_profile}
 \title{Survey plan profile}
 \usage{
 svyplan(...)
 
-\method{update}{svyplan}(object, ...)
+\method{update}{svyplan_profile}(object, ...)
 }
 \arguments{
 \item{...}{Named defaults to reuse across calls. Allowed names:
@@ -20,10 +20,10 @@ svyplan(...)
 \code{alloc}, \code{min_n_stratum}, \code{max_n_stratum}, \code{min_n_domain}, \code{alloc_q},
 \code{phase1_cost}.}
 
-\item{object}{A \code{svyplan} object to update.}
+\item{object}{A \code{svyplan_profile} object to update.}
 }
 \value{
-A \code{svyplan} object.
+A \code{svyplan_profile} object.
 }
 \description{
 Creates a reusable profile of shared design defaults for survey sample
@@ -85,7 +85,7 @@ used. \code{unit_cost} is ordered by allocation-frame row, whereas
 only a scalar \code{unit_cost} passes to that function from a profile. A
 vector is an error there, so it is never applied to the wrong strata.
 
-Estimand-specific values (\code{p}, \code{var}, \code{mu}, \code{moe}, \code{cv}, \code{n}, \code{power},
+Estimand-specific values (\code{p}, \code{var}, \code{mean}, \code{moe}, \code{cv}, \code{n}, \code{power},
 \code{effect}) are arguments of each function, and a profile with one of them
 is an error.
 
@@ -99,14 +99,14 @@ plan <- svyplan(deff = 1.8, resp_rate = 0.85, N = 50000)
 
 # Use via named argument
 n_prop(p = 0.3, moe = 0.05, plan = plan)
-n_mean(var = 100, mu = 50, cv = 0.05, plan = plan)
+n_mean(var = 100, mean = 50, cv = 0.05, plan = plan)
 power_prop(p1 = 0.30, p2 = 0.35, plan = plan)
 n_multi(data.frame(p = 0.05, moe = 0.02), plan = svyplan(prop_method = "wilson"))
 
 # Use via pipe
 plan |> n_prop(0.3, moe = 0.05)
 plan |> n_prop(p = 0.3, moe = 0.05)
-plan |> n_mean(100, mu = 50, cv = 0.05)
+plan |> n_mean(100, mean = 50, cv = 0.05)
 plan |> power_prop(0.30, p2 = 0.35)
 
 # Cluster context

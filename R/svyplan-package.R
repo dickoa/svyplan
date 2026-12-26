@@ -60,6 +60,7 @@
 #'   Ratio of totals \tab `n_ratio()`, `prec_ratio()` \cr
 #'   Several indicators \tab `n_multi()`, `prec_multi()` \cr
 #'   Multistage cluster sampling \tab `n_cluster()`, `prec_cluster()` \cr
+#'   Clusters with a fixed take \tab `n_cluster()`, `prec_cluster()` \cr
 #'   Stratum boundaries \tab `strata_bound()` \cr
 #'   Allocation by stratum \tab `n_alloc()`, `prec_alloc()` \cr
 #'   Joint allocation \tab `n_alloc_joint()`, `prec_alloc_joint()` \cr

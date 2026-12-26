@@ -133,7 +133,7 @@ test_that("precision targets and variance rules still need a variance", {
     "precision or 'budget' target requires 'sd', 'var' or 'p'"
   )
   expect_error(
-    n_alloc(fr, n = 60),
+    n_alloc(fr, n = 60, alloc = "neyman"),
     "alloc = \"neyman\" requires 'sd', 'var' or 'p'"
   )
   expect_error(

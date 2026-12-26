@@ -163,10 +163,15 @@ prec_alloc_joint.default <- function(
   if (!is.null(.plan)) {
     return(do.call(prec_alloc_joint.default, c(.plan, list(...))))
   }
-  frame <- .check_table_columns(frame, "'frame'")
-  measures <- .check_table_columns(measures, "'measures'")
-  targets <- .check_table_columns(targets, "'targets'")
-  objective <- .check_table_columns(objective, "'objective'")
+  frame <- .check_table_columns(
+    frame,
+    "'frame'",
+    "frame",
+    .joint_domain_columns(targets, objective, min_n_domain)
+  )
+  measures <- .check_table_columns(measures, "'measures'", "measures")
+  targets <- .check_table_columns(targets, "'targets'", "targets")
+  objective <- .check_table_columns(objective, "'objective'", "objective")
   min_n_domain <- .check_table_columns(min_n_domain, "'min_n_domain'")
   psu <- .check_table_columns(psu, "'psu'")
   .check_alloc_classic_args(list(...), "prec_alloc()")

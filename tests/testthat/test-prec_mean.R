@@ -1,5 +1,5 @@
 test_that("prec_mean computes SE, MOE, CV", {
-  result <- prec_mean(var = 100, n = 400, mu = 50)
+  result <- prec_mean(var = 100, n = 400, mean = 50)
   expect_s3_class(result, "svyplan_prec")
   expect_equal(result$type, "mean")
 
@@ -10,7 +10,7 @@ test_that("prec_mean computes SE, MOE, CV", {
   expect_equal(result$cv, se_exp / 50, tolerance = 1e-6)
 })
 
-test_that("prec_mean without mu gives NA cv", {
+test_that("prec_mean without mean gives NA cv", {
   result <- prec_mean(var = 100, n = 400)
   expect_false(is.na(result$se))
   expect_false(is.na(result$moe))
@@ -35,7 +35,7 @@ test_that("prec_mean with combined deff, FPC, resp_rate", {
   result <- prec_mean(
     var = 100,
     n = 400,
-    mu = 50,
+    mean = 50,
     deff = 1.5,
     N = 5000,
     resp_rate = 0.9
@@ -76,8 +76,8 @@ test_that("prec_mean round-trip with n_mean moe mode", {
 })
 
 test_that("prec_mean round-trip with n_mean cv mode", {
-  s <- n_mean(var = 100, mu = 50, cv = 0.05)
-  p <- prec_mean(var = 100, n = s$continuous$n, mu = 50)
+  s <- n_mean(var = 100, mean = 50, cv = 0.05)
+  p <- prec_mean(var = 100, n = s$continuous$n, mean = 50)
   expect_equal(p$cv, 0.05, tolerance = 1e-6)
 })
 
@@ -88,7 +88,7 @@ test_that("prec_mean round-trip with FPC and deff", {
 })
 
 test_that("prec_mean round-trip via S3 dispatch", {
-  s <- n_mean(var = 100, mu = 50, moe = 2)
+  s <- n_mean(var = 100, mean = 50, moe = 2)
   p <- prec_mean(s, solution = "continuous")
   expect_equal(p$moe, 2, tolerance = 1e-6)
   s2 <- n_mean(p)
@@ -116,36 +116,36 @@ test_that("prec_mean validates inputs", {
   expect_error(prec_mean(var = 100, n = 400, resp_rate = 0), "resp_rate")
   expect_error(prec_mean(var = 100, n = 400, resp_rate = 1.5), "resp_rate")
   expect_error(prec_mean(var = 100, n = 400, N = -1), "must be greater than 1")
-  expect_true(is.na(prec_mean(var = 100, n = 400, mu = 0)$cv))
+  expect_true(is.na(prec_mean(var = 100, n = 400, mean = 0)$cv))
 })
 
 ## Solving for the mean
 
-test_that("solving for mu inverts the precision it reports", {
+test_that("solving for the mean inverts the precision it reports", {
   r <- prec_mean(var = 25, n = 1500, cv = 0.10, N = 2e6)
-  expect_identical(r$solved, "mu")
+  expect_identical(r$solved, "mean")
   expect_equal(r$cv, 0.10)
-  expect_equal(r$params$mu, r$se / 0.10)
+  expect_equal(r$params$mean, r$se / 0.10)
   expect_equal(
-    prec_mean(var = 25, n = 1500, mu = r$params$mu, N = 2e6)$cv,
+    prec_mean(var = 25, n = 1500, mean = r$params$mean, N = 2e6)$cv,
     0.10
   )
 })
 
-test_that("mu and cv are mutually exclusive but both stay optional", {
+test_that("mean and cv are mutually exclusive but both stay optional", {
   expect_error(
-    prec_mean(var = 25, n = 400, mu = 5, cv = 0.1),
-    "at most one of 'mu', 'cv' or 'rmoe'"
+    prec_mean(var = 25, n = 400, mean = 5, cv = 0.1),
+    "at most one of 'mean', 'cv' or 'rmoe'"
   )
   bare <- prec_mean(var = 25, n = 400)
   expect_true(is.na(bare$cv))
   expect_null(bare$solved)
 })
 
-test_that("predict on a solved mean varies cv, not mu", {
+test_that("predict on a solved mean varies cv, not mean", {
   r <- prec_mean(var = 25, n = 1500, cv = 0.10)
   grid <- predict(r, expand.grid(n = c(500, 1500)))
-  expect_true(".mu" %in% names(grid))
+  expect_true(".mean" %in% names(grid))
   expect_equal(grid$.cv, rep(0.10, 2))
-  expect_equal(grid$.mu[2], r$params$mu)
+  expect_equal(grid$.mean[2], r$params$mean)
 })

@@ -385,6 +385,7 @@ n_panel <- function(
   rotation = NULL
 ) {
   .check_unused_dots(...)
+  .require_args("target", "retention")
   design <- .check_panel_design(design)
   tgt <- .panel_target(target)
   q <- .panel_q(resp_rate, retention, eligibility_rate)
@@ -681,7 +682,9 @@ n_panel <- function(
 #' @keywords internal
 #' @noRd
 .check_panel_design <- function(design) {
-  if (inherits(design, c("survey.design", "survey.design2", "svyplan"))) {
+  if (
+    inherits(design, c("survey.design", "survey.design2", "svyplan_profile"))
+  ) {
     stop(
       "'design' names the panel type, \"fixed\" or \"rotating\"; it does not take a design object",
       call. = FALSE

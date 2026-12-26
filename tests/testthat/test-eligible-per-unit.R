@@ -163,10 +163,10 @@ test_that("a profile passes the rate, and a function without it is an error", {
     0.41
   )
   expect_identical(
-    n_mean(var = 4, mu = 10, cv = 0.05, plan = pl)$continuous$n,
+    n_mean(var = 4, mean = 10, cv = 0.05, plan = pl)$continuous$n,
     n_mean(
       var = 4,
-      mu = 10,
+      mean = 10,
       cv = 0.05,
       resp_rate = 0.9,
       eligible_per_unit = 0.41
@@ -524,24 +524,24 @@ test_that("a mean row accepts the rate, a ratio row is an error, and the cluster
   fit <- n_multi(mixed, eligible_per_unit = 2)
   expect_equal(
     fit$continuous$detail$.n[2L],
-    n_mean(var = 4, mu = 10, cv = 0.02, eligible_per_unit = 2)$continuous$n
+    n_mean(var = 4, mean = 10, cv = 0.02, eligible_per_unit = 2)$continuous$n
   )
   expect_equal(
     fit$continuous$detail$.cv[2L],
     prec_mean(
       var = 4,
-      mu = 10,
+      mean = 10,
       n = max(fit$continuous$detail$.n),
       eligible_per_unit = 2
     )$cv
   )
   expect_equal(
     fit$continuous$detail$.n[2L],
-    n_mean(var = 4, mu = 10, cv = 0.02)$continuous$n / 2
+    n_mean(var = 4, mean = 10, cv = 0.02)$continuous$n / 2
   )
   expect_equal(
     prec_multi(transform(mixed, n = 300), eligible_per_unit = 2)$detail$.se[2L],
-    prec_mean(var = 4, mu = 10, n = 300, eligible_per_unit = 2)$se
+    prec_mean(var = 4, mean = 10, n = 300, eligible_per_unit = 2)$se
   )
   ratio <- data.frame(
     name = "r",
@@ -1485,4 +1485,37 @@ test_that("a ratio row's achieved cv reads eligible_per_unit", {
     res2$continuous$detail$.cv,
     prec_multi(res2, solution = "continuous")$detail$.cv
   )
+})
+
+## Correlated persons within a household
+
+test_that("persons as a fixed last stage give the exact variance", {
+  ## Oracle: the variance of the mean by hand, for m PSUs of b households of
+  ## k persons, with the correlation rho within a household given its PSU.
+  icc <- 0.05
+  m <- 100
+  b <- 10
+  k <- 2
+  for (rho in c(0, 0.3, 0.6, 1)) {
+    exact <- sqrt(
+      icc / m + (1 - icc) * (rho + (1 - rho) / k) / (m * b)
+    )
+    as_stage <- prec_cluster(
+      c(m, b, k),
+      icc = c(icc, rho),
+      var_ratio = c(1, 1 - icc),
+      unit_relvar = 1
+    )
+    expect_equal(as_stage$cv, exact, tolerance = 1e-12)
+
+    ## `eligible_per_unit` is the case of independent persons.
+    as_yield <- prec_cluster(
+      c(m, b),
+      icc = icc,
+      unit_relvar = 1,
+      eligible_per_unit = k
+    )
+    independent <- sqrt(icc / m + (1 - icc) / (m * b * k))
+    expect_equal(as_yield$cv, independent, tolerance = 1e-12)
+  }
 })

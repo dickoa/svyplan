@@ -32,7 +32,7 @@
 #'       requires its mean.}
 #'     \item{`mean` or `p`}{Stratum mean or proportion (in `[0, 1]`), never
 #'       both. Either one gives the between-stratum variance component and
-#'       the overall `mu`. Without them, or with `between = 0`, the strata
+#'       the overall `mean`. Without them, or with `between = 0`, the strata
 #'       are assumed to have one level.}
 #'     \item{`unit_cost`}{Incremental phase-2 cost per unit. Default 1.
 #'       Zero means the stratum is already measured, which with
@@ -75,8 +75,8 @@
 #'   population whose unit variance `S2` (divisor `N - 1`) is known,
 #'   `S2 - sum(W * sd^2)` makes the variance exact, since the default
 #'   mixes divisors and differs from it by a term of order `1 / N`.
-#' @param mu Population mean, used to turn the variance into a coefficient
-#'   of variation. `NULL` (default) derives it from `mean` when present.
+#' @param mean Population mean, used to turn the variance into a coefficient
+#'   of variation. `NULL` (default) derives it from the `mean` column when present.
 #'   Required in `cv` mode when no `mean` column is supplied.
 #' @param N Population size for the phase-1 finite population correction.
 #'   `Inf` (default) applies none.
@@ -200,7 +200,9 @@
 #'     below it. When a stratum bound is set, `.lower` and `.upper` give
 #'     each stratum's whole floor and ceiling, `NA` where it has none. With
 #'     `n_classified`, the columns `n_classified` and `.share_phase1` give
-#'     each stratum's observed pool and its share of the classified units.}
+#'     each stratum's observed pool and its share of the classified units.
+#'     The character, factor and logical columns of `frame` are kept after
+#'     `stratum`.}
 #'   \item{`single_phase`}{The design that skips phase 1 and measures the
 #'     variable of interest directly, as `n`, `cv` and `cost` in whole
 #'     units (the units the budget buys, or the next unit up to the
@@ -487,7 +489,7 @@
 #' )
 #' # A unit_cost of 0 means "already measured", not "free", so the
 #' # single-phase baseline is given, the cost of one completed interview
-#' n_twophase(nrfu, phase1_cost = 50, budget = 100000, mu = 1,
+#' n_twophase(nrfu, phase1_cost = 50, budget = 100000, mean = 1,
 #'            single_cost = 50 / theta)
 #'
 #' @export
@@ -509,7 +511,7 @@ n_twophase.default <- function(
   cv = NULL,
   budget = NULL,
   between = NULL,
-  mu = NULL,
+  mean = NULL,
   N = Inf,
   n_phase1 = NULL,
   min_n_stratum = NULL,
@@ -527,6 +529,7 @@ n_twophase.default <- function(
   fixed_cost = 0,
   plan = NULL
 ) {
+  .check_target_range(cv = cv)
   .plan_refuse_default(
     plan,
     "deff",
@@ -543,10 +546,10 @@ n_twophase.default <- function(
   if (!is.null(merged)) {
     return(do.call(n_twophase.default, c(merged, list(...))))
   }
-  frame <- .check_table_columns(frame, "'frame'")
+  frame <- .check_table_columns(frame, "'frame'", "twophase")
   .check_unused_dots(...)
 
-  spec <- .twophase_frame(frame, between, mu)
+  spec <- .twophase_frame(frame, between, mean)
   screening_model <- match.arg(screening_model)
   n_classified <- .twophase_classified(
     n_classified,
@@ -725,12 +728,12 @@ n_twophase.default <- function(
     check_scalar(cv, "cv")
     if (!is.finite(spec$mu)) {
       stop(
-        "'mu' is required in cv mode; supply it or a 'mean' or 'p' column",
+        "'mean' is required in cv mode, as the argument or as a 'mean' or 'p' column of 'frame'",
         call. = FALSE
       )
     }
     if (spec$mu == 0) {
-      stop("'cv' is undefined at 'mu' = 0", call. = FALSE)
+      stop("'cv' is undefined at 'mean' = 0", call. = FALSE)
     }
   }
 
@@ -1156,6 +1159,7 @@ n_twophase.default <- function(
     )
   }
 
+  detail <- .alloc_carry_labels(detail, frame)$detail
   out <- .new_svyplan_twophase(
     n = c(n_phase1 = n1, n_phase2 = sum(spec$W * nu) * n1),
     responding = c(
@@ -1170,7 +1174,7 @@ n_twophase.default <- function(
       list(
         phase1_cost = phase1_cost,
         between = spec$A,
-        mu = spec$mu,
+        mean = spec$mu,
         N = N,
         phase1_deff = phase1_deff,
         single_deff = single_deff,
@@ -1186,7 +1190,7 @@ n_twophase.default <- function(
         population_inputs = list(
           mean_h = spec_input$mean_h,
           between = between,
-          mu = mu
+          mean = mean
         ),
         fixed_cost = fixed_cost,
         mode = mode,
@@ -1217,7 +1221,7 @@ n_twophase.default <- function(
 .twophase_refuse_profile_bounds <- function(plan, fn, explicit) {
   inherited <- setdiff(c("min_n_stratum", "max_n_stratum"), explicit)
   for (bound in inherited) {
-    if (inherits(plan, "svyplan") && !is.null(plan$defaults[[bound]])) {
+    if (inherits(plan, "svyplan_profile") && !is.null(plan$defaults[[bound]])) {
       stop(
         sprintf(
           "the profile sets '%s', a bound on single-phase strata. Give '%s' to %s() itself to bound the phase-2 issue, or '%s = NULL' for none",
@@ -1585,7 +1589,7 @@ n_twophase.default <- function(
     stop("'frame' must be a non-empty data frame", call. = FALSE)
   }
   if (!is.null(mu)) {
-    check_scalar(mu, "mu", positive = FALSE)
+    check_scalar(mu, "mean", positive = FALSE)
   }
   if ("cost" %in% names(frame)) {
     stop(
@@ -3126,7 +3130,7 @@ n_twophase.default <- function(
 #'   `detail$.within_bounds` reports whether each stratum meets them, and a
 #'   `take_all` stratum its whole pool. `.bound_source` names the bound a
 #'   stratum misses. An issue above an observed pool is an error.
-#' @param phase1_cost,between,mu,N,phase1_deff,resp_rate,eligibility_rate,fixed_cost,plan As
+#' @param phase1_cost,between,mean,N,phase1_deff,resp_rate,eligibility_rate,fixed_cost,plan As
 #'   in [n_twophase()]. The phase-2 design effect and response rate of each
 #'   stratum are the `deff` and `resp_rate` columns of `frame`, as there.
 #'
@@ -3197,7 +3201,7 @@ prec_twophase.default <- function(
   n = NULL,
   phase1_cost = 1,
   between = NULL,
-  mu = NULL,
+  mean = NULL,
   N = Inf,
   alpha = 0.05,
   phase1_deff = 1,
@@ -3224,7 +3228,7 @@ prec_twophase.default <- function(
   if (!is.null(merged)) {
     return(do.call(prec_twophase.default, c(merged, list(...))))
   }
-  frame <- .check_table_columns(frame, "'frame'")
+  frame <- .check_table_columns(frame, "'frame'", "twophase")
   .check_unused_dots(...)
   check_scalar(phase1_cost, "phase1_cost")
   check_fixed_cost(fixed_cost)
@@ -3232,7 +3236,7 @@ prec_twophase.default <- function(
     stop("'n_phase1' is required", call. = FALSE)
   }
   check_scalar(n_phase1, "n_phase1")
-  spec <- .twophase_frame(frame, between, mu)
+  spec <- .twophase_frame(frame, between, mean)
   classified <- .twophase_classified(
     n_classified,
     frame,
@@ -3441,6 +3445,7 @@ prec_twophase.default <- function(
       )
     )[!detail$.within_bounds]
   }
+  detail <- .alloc_carry_labels(detail, frame)$detail
   out <- .new_svyplan_prec(
     se = se,
     moe = .q_alpha(alpha) * se,
@@ -3455,7 +3460,7 @@ prec_twophase.default <- function(
         n_phase1 = n_phase1,
         phase1_cost = phase1_cost,
         between = spec$A,
-        mu = spec$mu,
+        mean = spec$mu,
         N = N,
         alpha = alpha,
         phase1_deff = phase1_deff,
@@ -3468,7 +3473,7 @@ prec_twophase.default <- function(
         population_inputs = list(
           mean_h = spec$mean_h,
           between = between,
-          mu = mu
+          mean = mean
         ),
         fixed_cost = fixed_cost,
         cost = fixed_cost + phase1_cost * n_phase1 + sum(spec$cost * issued)
@@ -3486,6 +3491,7 @@ prec_twophase.default <- function(
 #' @rdname n_twophase
 #' @export
 n_twophase.svyplan_prec <- function(frame, ..., cv = NULL, budget = NULL) {
+  .check_target_range(cv = cv)
   p <- frame$params
   if (!identical(frame$type, "twophase")) {
     stop(
@@ -3530,12 +3536,12 @@ n_twophase.svyplan_prec <- function(frame, ..., cv = NULL, budget = NULL) {
 #' The stratum inputs and design settings of a two-phase refit
 #'
 #' Stratum means are kept so that a refit at other shares recomputes the
-#' population mean and the between-stratum term. A `between` or `mu` the
+#' population mean and the between-stratum term. A `between` or `mean` the
 #' caller gave is carried as given.
 #' @keywords internal
 #' @noRd
 .twophase_refit_args <- function(p, detail, cv, budget) {
-  base <- detail[, c(
+  base <- detail[c(
     "stratum",
     "share",
     "sd",
@@ -3544,10 +3550,13 @@ n_twophase.svyplan_prec <- function(frame, ..., cv = NULL, budget = NULL) {
     "resp_rate",
     "take_all"
   )]
+  labels <- setdiff(names(detail), c(names(base), "n_classified"))
+  base <- cbind(base, detail[labels[!startsWith(labels, ".")]])
   # the pinned set the design was built under, not the strata the allocator
   # ended up truncating: feeding the latter back would over-constrain
   base$take_all <- p$take_all %||% base$take_all
-  inputs <- p[["population_inputs"]] %||% list(between = p$between, mu = p$mu)
+  inputs <- p[["population_inputs"]] %||%
+    list(between = p$between, mean = p[["mean"]])
   base$mean <- inputs$mean_h
   list(
     frame = base,
@@ -3555,7 +3564,7 @@ n_twophase.svyplan_prec <- function(frame, ..., cv = NULL, budget = NULL) {
     cv = cv,
     budget = budget,
     between = inputs$between,
-    mu = inputs$mu,
+    mean = inputs[["mean"]],
     N = p$N,
     phase1_deff = p$phase1_deff,
     resp_rate = p$resp_rate,

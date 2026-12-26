@@ -50,7 +50,7 @@ test_that("the field total is the closest the whole takes can reach", {
 test_that("a binding N_1 bounds the PSU count and loses no units", {
   fr <- cluster_frame(N_1 = c(40, 900))
   for (n in c(2000, 2500, 3000, 3500)) {
-    x <- n_alloc(fr, n = n, fpc = "unit")
+    x <- n_alloc(fr, n = n, alloc = "neyman", fpc = "unit")
     d <- x$detail
     expect_identical(d$.bound_source[[1L]], "N_1")
     expect_true(all(d$.n_1 <= fr$N_1))
@@ -61,7 +61,7 @@ test_that("a binding N_1 bounds the PSU count and loses no units", {
 })
 
 test_that("moves in several strata at once close the total", {
-  fit <- n_alloc(cluster_frame(), n = 1999)
+  fit <- n_alloc(cluster_frame(), n = 1999, alloc = "neyman")
   d <- fit$detail
   expect_equal(d$.take_2, c(13L, 10L))
   expect_equal(sum(d$.n), 1999L)
@@ -101,7 +101,7 @@ test_that("a take is chosen only if its PSU count fits the universe", {
 
 test_that("a capped stratum's shortfall moves to strata with room", {
   fr <- cluster_frame(N_1 = c(5000, 1000))
-  fit <- n_alloc(fr, n = 20000)
+  fit <- n_alloc(fr, n = 20000, alloc = "neyman")
   d <- fit$continuous$detail
   di <- fit$detail
   expect_identical(d$.bound_source[[2L]], "N_1")
@@ -112,13 +112,13 @@ test_that("a capped stratum's shortfall moves to strata with room", {
 
 test_that("a take rises rather than the total falling when every stratum is capped", {
   fr <- cluster_frame(N_1 = c(1000, 1000))
-  fit <- n_alloc(fr, n = 23200, fpc = "unit")
+  fit <- n_alloc(fr, n = 23200, alloc = "neyman", fpc = "unit")
   d <- fit$detail
   expect_equal(fit$n, 23200)
   expect_true(all(d$.n_1 <= fr$N_1))
   expect_equal(d$.n, d$.n_1 * d$.take_2)
   for (n in seq(22800, 23250, by = 50)) {
-    op <- n_alloc(fr, n = n, fpc = "unit")$n
+    op <- n_alloc(fr, n = n, alloc = "neyman", fpc = "unit")$n
     expect_lte(abs(op - n), 7, label = paste("n =", n))
   }
 })

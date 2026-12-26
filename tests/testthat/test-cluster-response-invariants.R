@@ -329,7 +329,7 @@ test_that("PSU response leaves the integer take alone", {
         resp_rate = 0.8,
         resp_rate_1 = rp
       )
-      fit <- n_alloc(frame, cv = 0.05)
+      fit <- n_alloc(frame, cv = 0.05, alloc = "neyman")
       c(fit$continuous$detail$.take_2, fit$detail$.take_2)
     },
     numeric(2L)

@@ -7,10 +7,8 @@
 #' @param x A `svyplan_deff` from [design_effect()], an [n_cluster()] or
 #'   [prec_cluster()] result, a [varcomp()] estimate, an [n_alloc()] or
 #'   [prec_alloc()] result, or `NULL` (default) to build the design effect
-#'   from the component arguments. An [n_prop()] or [n_mean()] result is an
-#'   error, because its design effect is an input. For such a result, give
-#'   `n = x$n` with the `deff`, `resp_rate`, `eligibility_rate` and
-#'   `eligible_per_unit` of `x$params`.
+#'   from the component arguments. A result with one indicator, such as that
+#'   of [n_prop()] or [prec_mean()], is read with its input `deff`.
 #' @param ... Arguments passed to methods. An unused argument is an error.
 #'
 #' @return A numeric scalar, the effective sample size
@@ -242,8 +240,7 @@ effective_n.svyplan_cluster <- function(
 #'   [prec_cluster()] result, or the stratum counts of a [prec_alloc()]
 #'   result as for an allocation. On an [n_alloc()] fit, `prec_alloc(x)`
 #'   assesses the integer solution, its whole counts and whole takes. The
-#'   other `svyplan_prec` types
-#'   store the `deff` given as input, and are an error.
+#'   other `svyplan_prec` types are read as the sizing results.
 #' @export
 effective_n.svyplan_prec <- function(
   x,
@@ -266,6 +263,10 @@ effective_n.svyplan_prec <- function(
       weights,
       aux_r2
     ))
+  }
+  if (!identical(x$type, "cluster")) {
+    .refuse_components(weights, strata, aux_r2)
+    return(.effective_n_input(x, n, resp_rate, eligibility_rate))
   }
   x <- .effective_n_rated(x, resp_rate, eligibility_rate)
   deff <- design_effect(x, weights = weights, strata = strata, aux_r2 = aux_r2)
@@ -349,8 +350,9 @@ effective_n.svyplan_alloc <- function(
   )
 }
 
-#' @describeIn effective_n A sizing result stores the `deff` given as
-#'   input and is an error.
+#' @describeIn effective_n Uses the size, the rates and the input `deff` of
+#'   the result, per occasion for [n_change()] and [n_pooled()]. An
+#'   [n_multi()] result is an error, since each indicator has its own.
 #' @export
 effective_n.svyplan_n <- function(
   x,
@@ -362,7 +364,28 @@ effective_n.svyplan_n <- function(
   aux_r2 = NULL
 ) {
   .check_unused_dots(...)
-  .effective_n_alloc(x, n, resp_rate, eligibility_rate, weights, aux_r2)
+  .refuse_components(weights, NULL, aux_r2)
+  .effective_n_input(x, n, resp_rate, eligibility_rate)
+}
+
+#' Effective size of a result whose design effect is an input
+#' @keywords internal
+#' @noRd
+.effective_n_input <- function(x, n, resp_rate, eligibility_rate) {
+  p <- x$params
+  deff <- .input_deff(x)
+  resp_rate <- resp_rate %||% p[["resp_rate"]] %||% 1
+  eligibility_rate <- eligibility_rate %||% p[["eligibility_rate"]] %||% 1
+  size <- n %||% x[["n"]] %||% p[["n"]]
+  vapply(
+    size,
+    .effective_n,
+    numeric(1),
+    deff = deff,
+    resp_rate = resp_rate,
+    eligibility_rate = eligibility_rate,
+    eligible_per_unit = p[["eligible_per_unit"]] %||% 1
+  )
 }
 
 #' Effective size of a one-measure allocation, stratum rates kept apart

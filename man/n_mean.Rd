@@ -12,7 +12,7 @@ n_mean(var = NULL, ...)
   var = NULL,
   ...,
   sd = NULL,
-  mu = NULL,
+  mean = NULL,
   moe = NULL,
   cv = NULL,
   rmoe = NULL,
@@ -38,7 +38,7 @@ that replace the stored values. An unused argument is an error.}
 
 \item{sd}{Population standard deviation, an alternative to \code{var}.}
 
-\item{mu}{Population mean. Required with a \code{cv} or \code{rmoe} target, and
+\item{mean}{Population mean. Required with a \code{cv} or \code{rmoe} target, and
 then non-zero. With a \code{moe} target it can be zero, as for a centered
 outcome or a net flow, and \code{cv} and \code{rmoe} of the result are then \code{NA}.}
 
@@ -47,13 +47,13 @@ interval, in the units of the variable. \code{moe = 50} on an income in
 dollars requests a half-width of 50 dollars. Give exactly one of \code{moe},
 \code{cv} and \code{rmoe}.}
 
-\item{cv}{Target coefficient of variation, \code{se / abs(mu)}. \code{cv = 0.05}
+\item{cv}{Target coefficient of variation, \code{se / abs(mean)}. \code{cv = 0.05}
 requests a standard error of at most 5 percent of the mean, so the
-precision scales with the mean. Requires \code{mu}.}
+precision scales with the mean. Requires \code{mean}.}
 
 \item{rmoe}{Target margin of error relative to the mean,
-\code{moe / abs(mu)}. \code{rmoe = 0.05} requests a half-width of 5 percent of
-the mean, positive also for a negative mean. Requires \code{mu}.}
+\code{moe / abs(mean)}. \code{rmoe = 0.05} requests a half-width of 5 percent of
+the mean, positive also for a negative mean. Requires \code{mean}.}
 
 \item{alpha}{Significance level, default 0.05.}
 
@@ -102,11 +102,11 @@ and \code{\link[=prec_mean]{prec_mean()}} at the continuous size reproduces the 
 a finite \code{N}, the whole number must not exceed \code{N}.}
 \item{\code{se}, \code{moe}, \code{cv}, \code{rmoe}}{Precision at that size, as
 \code{\link[=prec_mean]{prec_mean()}} reports it. The interval is symmetric about the mean.
-\code{cv} and \code{rmoe} are \code{NA} unless a non-zero \code{mu} was given.}
+\code{cv} and \code{rmoe} are \code{NA} unless a non-zero \code{mean} was given.}
 \item{\code{continuous}}{The continuous solution, \code{n} before rounding and
 its \code{se}, \code{moe}, \code{cv} and \code{rmoe}.}
 \item{\code{params}}{The validated inputs, including the target among
-\code{moe}, \code{cv} and \code{rmoe}, \code{mu} when given, and \code{eligibility_rate} and
+\code{moe}, \code{cv} and \code{rmoe}, \code{mean} when given, and \code{eligibility_rate} and
 \code{eligible_per_unit} when they differ from 1. The dispersion is stored
 as \code{var}, also when \code{sd} was given. \code{\link[=predict]{predict()}}, \code{\link[=confint]{confint()}} and
 \code{\link[=prec_mean]{prec_mean()}} read the design from \code{params}.}
@@ -125,8 +125,9 @@ size, in eligible respondents, is
 \itemize{
 \item for a \code{moe} target,
 \eqn{n_\mathrm{net} = q^2\,deff\,S^2 / (moe^2 + q^2\,deff\,S^2/N_\mathrm{elig})}{n_net = q^2 deff S^2 / (moe^2 + q^2 deff S^2 / N_elig)},
-where an \code{rmoe} target enters as \code{moe = rmoe * abs(mu)};
-\item for a \code{cv} target, with \eqn{C = S/|\mu|}{C = S / abs(mu)},
+where an \code{rmoe} target enters as \code{moe = rmoe * abs(mean)};
+\item for a \code{cv} target, with \eqn{\mu}{mu} the mean and
+\eqn{C = S/|\mu|}{C = S / abs(mu)},
 \eqn{n_\mathrm{net} = deff\,C^2 / (cv^2 + deff\,C^2/N_\mathrm{elig})}{n_net = deff C^2 / (cv^2 + deff C^2 / N_elig)}.
 }
 
@@ -151,9 +152,9 @@ given. See \code{\link[=prec_mean]{prec_mean()}} for the precision of a total.
 This holds when every unit of \code{N} is eligible, or when the number of
 eligible units is known and replaces \code{N} in the total. Otherwise, with a
 proportion \eqn{P} of eligible units, the total is planned with \code{var}
-equal to \eqn{P S^2 + P(1 - P)\mu^2}{P S^2 + P (1 - P) mu^2}, \code{mu} equal
+equal to \eqn{P S^2 + P(1 - P)\mu^2}{P S^2 + P (1 - P) mu^2}, \code{mean} equal
 to \eqn{P\mu}{P mu} and without \code{eligibility_rate}. With several eligible
-units per sampled unit, \code{var} and \code{mu} are those of the totals per
+units per sampled unit, \code{var} and \code{mean} are those of the totals per
 sampled unit.
 }
 }
@@ -167,10 +168,10 @@ prec_mean(res)
 n_mean(var = 100, moe = 2, deff = 1.5)
 
 # Coefficient of variation of 5 percent
-n_mean(var = 100, mu = 50, cv = 0.05)
+n_mean(var = 100, mean = 50, cv = 0.05)
 
 # Margin of error of 5 percent of the mean
-n_mean(var = 100, mu = 50, rmoe = 0.05)
+n_mean(var = 100, mean = 50, rmoe = 0.05)
 
 # Finite population, design effect and response
 n_mean(var = 100, moe = 2, N = 5000, deff = 1.5, resp_rate = 0.8)
@@ -179,7 +180,7 @@ n_mean(var = 100, moe = 2, N = 5000, deff = 1.5, resp_rate = 0.8)
 n_mean(var = 2500, moe = 500000 / 10000, N = 10000)
 
 # A cv target is the same for the mean and the total
-n_mean(var = 2500, mu = 300, cv = 0.05, N = 10000)
+n_mean(var = 2500, mean = 300, cv = 0.05, N = 10000)
 
 # Mean age at first birth among women 15 to 49, about 2.6 per household,
 # sized in households. The design effect is the person-level one.

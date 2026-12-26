@@ -29,6 +29,7 @@ prec_cluster(x = NULL, ...)
   n = NULL,
   icc = NULL,
   unit_relvar = NULL,
+  p = NULL,
   var_ratio = NULL,
   deff = 1,
   resp_rate = 1,
@@ -98,6 +99,9 @@ measures, or a \code{svyplan_varcomp} result.}
 \item{unit_relvar}{Unit relvariance, as in \code{\link[=n_cluster]{n_cluster()}}. Without it, or
 a \code{\link[=varcomp]{varcomp()}} result estimated from data that sets it, \code{cv} is \code{NA}.
 It must not be given with such a result.}
+
+\item{p}{Anticipated proportion, in (0, 1), given in place of
+\code{unit_relvar}, as in \code{\link[=n_cluster]{n_cluster()}}.}
 
 \item{var_ratio}{Ratio of the unit variance of the stage component to
 the unit variance of the variable, default 1. A scalar gives stage 1,

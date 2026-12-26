@@ -34,6 +34,9 @@
 #'   result it must not be given here. A budget does not require it,
 #'   because the most precise design does not depend on it, and `cv` is
 #'   then `NA`.
+#' @param p Anticipated proportion, in (0, 1), given in place of
+#'   `unit_relvar`, which is then `(1 - p) / p`. An indicator table has a
+#'   `p` column.
 #' @param var_ratio Ratio of the unit variance of the stage component to
 #'   the unit variance of the variable, default 1.
 #'   - A scalar gives stage 1, and deeper ratios follow
@@ -66,6 +69,10 @@
 #'   - A vector of length `stages` gives the rate of each stage. Names
 #'     place each rate: the stage names, `stage_<k>`, or `resp_rate_1`,
 #'     ..., `resp_rate_{S-1}` and `resp_rate` for the last.
+#'
+#'   Each stage after the first takes at least one expected response, so its
+#'   take is at least `1 / resp_rate`. At the last stage, `resp_rate` is
+#'   multiplied by `eligibility_rate` and `eligible_per_unit`.
 #' @param eligibility_rate Proportion of issued final-stage units in scope,
 #'   such as occupied dwellings, in (0, 1\]. Default 1.
 #' @param eligible_per_unit Average number of eligible units per
@@ -74,7 +81,9 @@
 #'   response rate, and the sizes stay in final-stage units. In an
 #'   indicator table, an `eligible_per_unit` column gives each row its own
 #'   value, and this argument fills the rows where the column is absent or
-#'   `NA`.
+#'   `NA`. The eligible units of one final-stage unit are treated as
+#'   independent given the PSU. When they are correlated, give them as a
+#'   last stage with a fixed take.
 #' @param fixed_cost Fixed cost \eqn{C_0}, default 0. The total cost is
 #'   `C0 + sum_{s=1}^S c_s * prod_{j=1}^s n_j`. With `domains`, the
 #'   separate allocation sizes each domain as its own design and counts
@@ -132,6 +141,7 @@
 #' @return A `svyplan_cluster` object with components:
 #' \describe{
 #'   \item{`n`}{Named integer vector of the sizes of the stages.}
+#'   \item{`n_1`}{Number of PSUs, the total over the domains if any.}
 #'   \item{`stages`}{Number of stages \eqn{S}.}
 #'   \item{`total_n`}{Total sample size, `prod(n)`.}
 #'   \item{`se`, `moe`}{`NA`. The precision of the design is stated by
@@ -317,6 +327,7 @@ n_cluster.default <- function(
   stage_cost = NULL,
   icc = NULL,
   unit_relvar = NULL,
+  p = NULL,
   var_ratio = NULL,
   deff = 1,
   cv = NULL,
@@ -331,6 +342,7 @@ n_cluster.default <- function(
   control = NULL,
   plan = NULL
 ) {
+  .check_target_range(cv = cv)
   dots <- list(...)
   if ("indicators" %in% names(dots)) {
     stop(
@@ -361,9 +373,16 @@ n_cluster.default <- function(
     }
     stage_cost <- x
     x <- NULL
-    if (inherits(plan, "svyplan") && !is.null(plan$defaults)) {
+    if (inherits(plan, "svyplan_profile") && !is.null(plan$defaults)) {
       plan$defaults$stage_cost <- NULL
     }
+  }
+  .stop_cluster_margin(dots, "n_cluster")
+  relvar_arg <- if (is.null(p)) "unit_relvar" else "p"
+  if (!is.null(p)) {
+    unit_relvar <- .relvar_from_p(p, unit_relvar)
+    p <- NULL
+    plan <- .drop_plan_relvar(plan)
   }
   fpc <- match.arg(fpc)
   sc_len <- if (is.numeric(stage_cost)) length(stage_cost) else NULL
@@ -374,7 +393,8 @@ n_cluster.default <- function(
     unit_relvar,
     var_ratio,
     plan,
-    "n_cluster()"
+    "n_cluster()",
+    relvar_arg
   )
   .plan <- .merge_plan_args(
     plan,
@@ -432,6 +452,7 @@ n_cluster.default <- function(
   }
 
   resp_vec <- .expand_stage_resp_rate(resp_rate, stages, stage_nms)
+  frame_psu <- NULL
 
   if (inherits(icc, "svyplan_varcomp")) {
     vc <- icc
@@ -446,7 +467,10 @@ n_cluster.default <- function(
     }
     icc <- vc$icc
     var_ratio <- vc$var_ratio
-    if (!is.na(vc$unit_relvar)) unit_relvar <- vc$unit_relvar
+    if (!is.na(vc$unit_relvar)) {
+      unit_relvar <- vc$unit_relvar
+    }
+    if (is.null(N)) frame_psu <- vc[["n_psu"]]
   }
 
   if (!relvar_given && !is.null(cv)) {
@@ -659,6 +683,7 @@ n_cluster.default <- function(
 
   op_n <- as.integer(disc$n)
   names(op_n) <- stage_nms
+  .warn_frame_psu(op_n[[1L]], frame_psu)
   operational <- list(
     n = op_n,
     total_n = prod(as.numeric(op_n)),
@@ -736,6 +761,7 @@ n_cluster.default <- function(
 #' @rdname n_cluster
 #' @export
 n_cluster.svyplan_prec <- function(x, ..., cv = NULL, budget = NULL) {
+  .check_target_range(cv = cv)
   if (
     identical(x[["type"]], "cluster") &&
       !is.null(x[["params"]][["indicators"]])
@@ -985,6 +1011,23 @@ n_cluster.svyplan_prec <- function(x, ..., cv = NULL, budget = NULL) {
   invisible(TRUE)
 }
 
+#' Warn when a plan has more PSUs than the frame of its components
+#' @keywords internal
+#' @noRd
+.warn_frame_psu <- function(n_psu, frame_psu) {
+  if (!is.null(frame_psu) && n_psu > frame_psu) {
+    warning(
+      sprintf(
+        "the plan has %s PSUs and the frame of 'icc' has %s. Give the stage sizes in 'N'",
+        format(ceiling(n_psu), big.mark = ","),
+        format(frame_psu, big.mark = ",")
+      ),
+      call. = FALSE
+    )
+  }
+  invisible(NULL)
+}
+
 #' A census reports a cv of zero, which no target can be rebuilt from
 #' @keywords internal
 #' @noRd
@@ -1156,7 +1199,7 @@ n_cluster.svyplan_prec <- function(x, ..., cv = NULL, budget = NULL) {
   }
   int$cv_by_target <- NULL
   int$cv_target <- NULL
-  .store_solutions(res, int)
+  .store_n_psu(.store_solutions(res, int))
 }
 
 #' The achieved cv of an indicator table under its stored name

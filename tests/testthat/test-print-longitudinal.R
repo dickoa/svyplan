@@ -166,7 +166,7 @@ test_that("a panel prints the whole recruitment and what it yields", {
     expect_identical(as.numeric(tab$n_resp), round(shown$wave))
     expect_identical(tab$se, .fmt_sig(op$waves$se))
   }
-  short <- prec_panel(1500, lg_target(), retention = lg_ret, resp_rate = 0.728)
+  short <- prec_panel(lg_target(), 1500, retention = lg_ret, resp_rate = 0.728)
   out <- lg_print(short)
   expect_identical(out[1L], "Panel precision (fixed, 5-wave life)")
   expect_match(

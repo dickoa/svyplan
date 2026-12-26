@@ -29,7 +29,7 @@ test_that("an unused argument is an error in planning and precision functions", 
     "unused argument.*resp_rte"
   )
   expect_error(
-    prec_panel(500, n_mean(100, moe = 2), retention = 0.9, resp_rte = 0.8),
+    prec_panel(n_mean(100, moe = 2), 500, retention = 0.9, resp_rte = 0.8),
     "unused argument.*resp_rte"
   )
 

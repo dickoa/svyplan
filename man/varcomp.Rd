@@ -149,6 +149,7 @@ derived \code{icc}, because a design effect does not identify it.}
 \item{\code{input}}{Source of the components: \code{"frame"}, \code{"weighted"} (a
 sample with within-cluster weights), \code{"deff"} or \code{"se"} (a published
 design effect or standard error).}
+\item{\code{n_psu}}{Number of PSUs of a frame, without \code{strata} only.}
 \item{\code{estimator}}{Estimator of the components, \code{"ratio"} or
 \code{"expansion"}. \code{NA} for a derived \code{icc}.}
 \item{\code{diagnostics}}{For a weighted sample of two or three stages, a
@@ -586,7 +587,8 @@ vc2
 as.data.frame(vc2)
 
 # The components as icc of n_cluster()
-n_cluster(stage_cost = c(500, 50), icc = vc2, budget = 100000)
+n_cluster(stage_cost = c(500, 50), icc = vc2, budget = 100000,
+          N = c(20, 200))
 
 # Estimate components from a two-stage PPS sample: 8 districts drawn
 # with replacement in proportion to a size measure, 4 of 10 units taken

@@ -44,7 +44,7 @@ test_that("the worst rule is an error where it is not defined", {
       budget = 241,
       objective_rule = "max"
     ),
-    "should be one of"
+    "'objective_rule' must be one of"
   )
   register <- data.frame(
     stratum = c("A", "B"),

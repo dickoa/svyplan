@@ -54,6 +54,34 @@
   x
 }
 
+#' Store the number of PSUs of each solution of a multistage fit
+#'
+#' `$n_1` goes after `$n`. A PSU register has no continuous count.
+#' @keywords internal
+#' @noRd
+.store_n_psu <- function(x) {
+  if (!isTRUE(x$stages > 1)) {
+    return(x)
+  }
+  add <- function(v) {
+    total <- if (".n_1" %in% names(v$detail)) {
+      sum(v$detail$.n_1)
+    } else if (!is.null(v$domains)) {
+      sum(v$domains[[names(v$n)[1L]]])
+    } else {
+      v$n[1L]
+    }
+    at <- match("n", names(v))
+    c(v[seq_len(at)], list(n_1 = as.double(total)), v[-seq_len(at)])
+  }
+  fields <- add(unclass(x))
+  fields$continuous <- add(x$continuous)
+  kept <- attributes(x)
+  kept$names <- names(fields)
+  attributes(fields) <- kept
+  fields
+}
+
 #' The continuous solution of a fit, or the result itself when it has one
 #' @keywords internal
 #' @noRd

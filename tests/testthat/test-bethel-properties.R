@@ -158,7 +158,14 @@ test_that("joint result schemas are stable across one to three stages", {
     )
     expect_setequal(
       names(fit$continuous),
-      c("n", "cost", "constraints", "status", "detail")
+      c(
+        "n",
+        if (stages > 1L) "n_1",
+        "cost",
+        "constraints",
+        "status",
+        "detail"
+      )
     )
     expect_identical(names(assessed$bounds), bounds_names)
     expect_identical(fit$params$stages, stages)

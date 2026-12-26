@@ -92,11 +92,14 @@ test_that("power_prop coercion methods", {
 
 test_that("power_prop validates inputs", {
   expect_error(power_prop(p1 = 0), "must be in \\(0, 1\\)")
-  expect_error(power_prop(p1 = 0.3, p2 = 0.4, n = 100), "exactly one")
+  expect_error(
+    power_prop(p1 = 0.3, p2 = 0.4, n = 100, power = 0.8),
+    "exactly one"
+  )
   expect_error(power_prop(p1 = 0.3, p2 = 0.3), "must differ")
   expect_error(
     power_prop(p1 = 0.3, p2 = 0.4, n = 100, power = NULL, alternative = "bad"),
-    "should be one of"
+    "'alternative' must be one of"
   )
   expect_error(
     power_prop(p1 = 0.3, p2 = 0.4, n = 100, power = NULL, overlap = -1),

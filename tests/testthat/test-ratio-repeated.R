@@ -398,7 +398,7 @@ test_that("a pooled ratio is the pooled engine on the linearized variable", {
     a <- do.call(n_pooled, c(ur, target, args))
     b <- do.call(
       n_pooled,
-      c(list(var = ur$r^2 * ur_L, mu = ur$r), target, args)
+      c(list(var = ur$r^2 * ur_L, mean = ur$r), target, args)
     )
     expect_equal(a$continuous$n, b$continuous$n, tolerance = 1e-10)
     expect_equal(
@@ -410,7 +410,7 @@ test_that("a pooled ratio is the pooled engine on the linearized variable", {
   pa <- do.call(prec_pooled, c(ur, list(n = 15000), args))
   pb <- do.call(
     prec_pooled,
-    c(list(var = ur$r^2 * ur_L, mu = ur$r, n = 15000), args)
+    c(list(var = ur$r^2 * ur_L, mean = ur$r, n = 15000), args)
   )
   expect_equal(c(pa$se, pa$cv), c(pb$se, pb$cv), tolerance = 1e-10)
 })
@@ -446,7 +446,7 @@ test_that("a pooled ratio round-trips, predicts and prints", {
     numeric(1)
   )
   expect_equal(grid$.n, direct, tolerance = 1e-10)
-  expect_error(predict(fit, data.frame(mu = 0.05)), "mu")
+  expect_error(predict(fit, data.frame(mean = 0.05)), "mean")
   pgrid <- predict(back, data.frame(r = c(0.05, 0.08)))
   pdirect <- vapply(
     c(0.05, 0.08),
@@ -475,9 +475,9 @@ test_that("a pooled ratio is stated by r alone", {
   expect_error(
     do.call(
       n_pooled,
-      c(list(r = 0.06, mu = 0.06, cv = 0.03, occasions = 4), m)
+      c(list(r = 0.06, mean = 0.06, cv = 0.03, occasions = 4), m)
     ),
-    "'mu' is 'r'"
+    "'mean' is 'r'"
   )
   expect_error(
     do.call(n_pooled, c(list(r = c(0.06, 0.07), cv = 0.03, occasions = 4), m)),

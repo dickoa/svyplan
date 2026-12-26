@@ -517,7 +517,7 @@ test_that("a cv target at the floor of the stratum caps is solved", {
       fr,
       phase1_cost = 1,
       cv = sqrt(0.5 / (1 + rel)) / 10,
-      mu = 10,
+      mean = 10,
       max_n_stratum = c(100, 100)
     )
     n1 <- fit$continuous$n[["n_phase1"]]
@@ -530,7 +530,7 @@ test_that("a cv target at the floor of the stratum caps is solved", {
       fr,
       phase1_cost = 1,
       cv = sqrt(0.5 / (1 + 1e-9)) / 10,
-      mu = 10,
+      mean = 10,
       max_n_stratum = c(100, 100)
     ),
     "unattainable under 'max_n_stratum'"
@@ -550,12 +550,12 @@ test_that("a slack stratum ceiling does not change the continuous design", {
   for (target in list(list(cv = 0.9), list(budget = 30))) {
     free <- suppressWarnings(do.call(
       n_twophase,
-      c(list(fr, phase1_cost = 1, mu = 100), target)
+      c(list(fr, phase1_cost = 1, mean = 100), target)
     ))
     slack <- suppressWarnings(do.call(
       n_twophase,
       c(
-        list(fr, phase1_cost = 1, mu = 100, max_n_stratum = c(1e9, 1e9)),
+        list(fr, phase1_cost = 1, mean = 100, max_n_stratum = c(1e9, 1e9)),
         target
       )
     ))

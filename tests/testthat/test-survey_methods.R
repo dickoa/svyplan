@@ -26,13 +26,13 @@ test_that("svyplan_n stores consistent precision measures", {
 })
 
 test_that("svyplan_n for mean stores consistent precision measures", {
-  s1 <- n_mean(var = 100, moe = 2, mu = 50)
+  s1 <- n_mean(var = 100, moe = 2, mean = 50)
   z <- qnorm(0.975)
   expect_equal(s1$continuous$moe, z * s1$continuous$se, tolerance = 1e-6)
   expect_equal(s1$continuous$cv, s1$continuous$se / 50, tolerance = 1e-6)
 })
 
-test_that("svyplan_n for mean without mu gives NA cv", {
+test_that("svyplan_n for a mean result without mean gives NA cv", {
   s1 <- n_mean(var = 100, moe = 2)
   expect_false(is.na(s1$continuous$se))
   expect_false(is.na(s1$continuous$moe))

@@ -15,7 +15,7 @@ n_twophase(frame, ...)
   cv = NULL,
   budget = NULL,
   between = NULL,
-  mu = NULL,
+  mean = NULL,
   N = Inf,
   n_phase1 = NULL,
   min_n_stratum = NULL,
@@ -53,7 +53,7 @@ with \code{sd = 0} still takes one phase-2 unit, because the estimator
 requires its mean.}
 \item{\code{mean} or \code{p}}{Stratum mean or proportion (in \verb{[0, 1]}), never
 both. Either one gives the between-stratum variance component and
-the overall \code{mu}. Without them, or with \code{between = 0}, the strata
+the overall \code{mean}. Without them, or with \code{between = 0}, the strata
 are assumed to have one level.}
 \item{\code{unit_cost}}{Incremental phase-2 cost per unit. Default 1.
 Zero means the stratum is already measured, which with
@@ -102,8 +102,8 @@ population whose unit variance \code{S2} (divisor \code{N - 1}) is known,
 \code{S2 - sum(W * sd^2)} makes the variance exact, since the default
 mixes divisors and differs from it by a term of order \code{1 / N}.}
 
-\item{mu}{Population mean, used to turn the variance into a coefficient
-of variation. \code{NULL} (default) derives it from \code{mean} when present.
+\item{mean}{Population mean, used to turn the variance into a coefficient
+of variation. \code{NULL} (default) derives it from the \code{mean} column when present.
 Required in \code{cv} mode when no \code{mean} column is supplied.}
 
 \item{N}{Population size for the phase-1 finite population correction.
@@ -244,7 +244,9 @@ whole pool, and a truncated one can be fielded
 below it. When a stratum bound is set, \code{.lower} and \code{.upper} give
 each stratum's whole floor and ceiling, \code{NA} where it has none. With
 \code{n_classified}, the columns \code{n_classified} and \code{.share_phase1} give
-each stratum's observed pool and its share of the classified units.}
+each stratum's observed pool and its share of the classified units.
+The character, factor and logical columns of \code{frame} are kept after
+\code{stratum}.}
 \item{\code{single_phase}}{The design that skips phase 1 and measures the
 variable of interest directly, as \code{n}, \code{cv} and \code{cost} in whole
 units (the units the budget buys, or the next unit up to the
@@ -531,7 +533,7 @@ nrfu <- data.frame(
 )
 # A unit_cost of 0 means "already measured", not "free", so the
 # single-phase baseline is given, the cost of one completed interview
-n_twophase(nrfu, phase1_cost = 50, budget = 100000, mu = 1,
+n_twophase(nrfu, phase1_cost = 50, budget = 100000, mean = 1,
            single_cost = 50 / theta)
 
 }

@@ -95,7 +95,7 @@
   } else {
     c(
       pair("var", vec(p[["var"]])),
-      pair("mu", vec(p[["mu"]])),
+      pair("mean", vec(p[["mean"]])),
       pair("change", vec(p[["change"]]))
     )
   }
@@ -346,7 +346,7 @@
       "cv_den",
       "component_cor",
       "var",
-      "mu",
+      "mean",
       "change"
     ),
     names(a)

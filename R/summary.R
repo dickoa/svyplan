@@ -185,8 +185,8 @@ summary.svyplan_cluster <- function(object, ...) {
   switch(
     x$type,
     proportion = sprintf("p = %s", .fmt_prob(p[["p"]], "%.4g")),
-    mean = if (!is.null(p[["mu"]])) {
-      sprintf("mu = %.4g", p[["mu"]])
+    mean = if (!is.null(p[["mean"]])) {
+      sprintf("mean = %.4g", p[["mean"]])
     } else {
       sprintf("var = %.4g", p[["var"]])
     },
@@ -225,7 +225,7 @@ summary.svyplan_cluster <- function(object, ...) {
     deff = p[["deff"]],
     resp_rate = p[["resp_rate"]] %||% 1
   )
-  if (identical(object$type, "mean") && !is.null(p[["mu"]])) {
+  if (identical(object$type, "mean") && !is.null(p[["mean"]])) {
     assumptions$var <- p[["var"]]
   }
   if (identical(object$type, "ratio")) {
@@ -281,7 +281,7 @@ summary.svyplan_cluster <- function(object, ...) {
   } else if (!is.null(p[["p"]])) {
     "p"
   } else {
-    c("var", "mu", "change")
+    c("var", "mean", "change")
   }
   stats::setNames(lapply(nms, function(nm) p[[nm]]), nms)
 }

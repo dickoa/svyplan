@@ -247,7 +247,7 @@ test_that("a small target or measure keeps three significant digits", {
       sqrt(0.9996 * 0.0004 / 1000)
     ),
     cv_prec_mean = list(
-      prec_mean(var = 1e-6, n = 1e6, mu = 10),
+      prec_mean(var = 1e-6, n = 1e6, mean = 10),
       "^  cv +",
       sqrt(1e-6 / 1e6) / 10
     )
@@ -406,7 +406,7 @@ scalar_fixtures <- function() {
       deff = 2
     ),
     cases = n_prop(p = 0.02, moe = 0.02, min_cases = 30),
-    mean = n_mean(var = 225, mu = 100, rmoe = 0.05, N = 5000),
+    mean = n_mean(var = 225, mean = 100, rmoe = 0.05, N = 5000),
     ratio = n_ratio(
       r = 0.5,
       cv_num = 1,

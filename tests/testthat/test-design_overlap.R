@@ -581,7 +581,7 @@ resp_overlap_oracle <- function(w, q, lags) {
 test_that("a panel plan gives the overlap among respondents", {
   retention <- c(0.97, 0.97, 0.97, 0.85, 0.97, 0.97, 0.97)
   plan <- n_panel(
-    n_mean(var = 0.3, mu = 0.15, cv = 0.1),
+    n_mean(var = 0.3, mean = 0.15, cv = 0.1),
     retention = retention,
     resp_rate = 0.8,
     design = "rotating",

@@ -496,7 +496,13 @@ test_that("n_multi() sizes every row with its own eligibility_rate", {
       resp_rate = 0.9,
       eligibility_rate = 0.9
     )$continuous$n,
-    n_mean(var = 4, mu = 10, moe = 0.3, N = 5000, resp_rate = 0.9)$continuous$n
+    n_mean(
+      var = 4,
+      mean = 10,
+      moe = 0.3,
+      N = 5000,
+      resp_rate = 0.9
+    )$continuous$n
   )
   expect_equal(res$continuous$detail$.n, rows)
   expect_equal(prec_multi(res, solution = "continuous")$detail$.moe[1L], 0.03)

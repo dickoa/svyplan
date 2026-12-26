@@ -269,7 +269,7 @@ test_that("as.data.frame.svyplan_n returns one-row summary otherwise", {
   expect_equal(df$n, res$continuous$n)
 })
 
-test_that("as.data.frame.svyplan_cluster returns the stage table", {
+test_that("as.data.frame.svyplan_cluster returns one row per solution", {
   res <- n_cluster(
     budget = 100000,
     icc = 0.05,
@@ -277,16 +277,22 @@ test_that("as.data.frame.svyplan_cluster returns the stage table", {
     stage_cost = c(500, 50)
   )
   df <- as.data.frame(res, solution = c("integer", "continuous"))
-  expect_named(df, c(".solution", "stage", "n"))
-  expect_equal(df$stage, rep(c("stage_1", "stage_2"), 2))
-  expect_equal(df$.solution, rep(c("integer", "continuous"), each = 2))
-  expect_equal(df$n[3:4], as.numeric(res$continuous$n))
-  expect_equal(df$n[1:2], unname(as.numeric(as.integer(res))))
-  expect_identical(as.data.frame(res), df[1:2, ])
-  expect_false(identical(
-    as.integer(ceiling(res$continuous$n)),
-    unname(as.integer(res))
-  ))
+  expect_named(
+    df,
+    c(".solution", "stage_1", "stage_2", ".total_n", ".cv", ".cost")
+  )
+  expect_identical(df$.solution, c("integer", "continuous"))
+  sizes <- unname(as.matrix(df[c("stage_1", "stage_2")]))
+  expect_equal(sizes[1, ], unname(as.numeric(as.integer(res))))
+  expect_equal(sizes[2, ], unname(res$continuous$n))
+  expect_equal(df$.total_n, df$stage_1 * df$stage_2)
+  expect_equal(df$.cost, df$stage_1 * (500 + 50 * df$stage_2))
+  expect_equal(
+    df$.cv,
+    sqrt((1 + 0.05 * (df$stage_2 - 1)) / df$.total_n),
+    tolerance = 1e-12
+  )
+  expect_identical(as.data.frame(res), df[1, ])
 })
 
 test_that("as.data.frame.svyplan_cluster returns domains when present", {
@@ -606,7 +612,7 @@ test_that("cv() and SE() read every result class", {
 test_that("summary() of a result with no structured summary is the result", {
   checked <- character(0)
   for (case in list(
-    list("prec_mean", prec_mean(var = 4, n = 100, mu = 2)),
+    list("prec_mean", prec_mean(var = 4, n = 100, mean = 2)),
     list("power_prop", power_prop(p1 = 0.30, p2 = 0.35)),
     list(
       "prec_multi",

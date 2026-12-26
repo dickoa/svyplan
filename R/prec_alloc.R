@@ -134,7 +134,7 @@ prec_alloc.default <- function(
   if (!is.null(.plan)) {
     return(do.call(prec_alloc.default, c(.plan, list(...))))
   }
-  frame <- .check_table_columns(frame, "'frame'")
+  frame <- .check_table_columns(frame, "'frame'", "frame", domains)
   .check_alloc_joint_args(list(...), "prec_alloc_joint()")
   .check_unused_dots(...)
   .refuse_unnumbered_stage_columns(frame, "frame")
@@ -177,16 +177,8 @@ prec_alloc.default <- function(
     any(!is.na(prep$max_weight)) ||
     any(!is.na(prep$min_weight)) ||
     any(prep$take_all)
+  .check_stratum_sizes(n, H, "prec_alloc")
   n <- .align_stratum_vector(n, prep$stratum, "n")
-  if (!is.numeric(n) || anyNA(n) || any(!is.finite(n)) || length(n) != H) {
-    stop(
-      "'n' must be a finite numeric vector with length nrow(frame)",
-      call. = FALSE
-    )
-  }
-  if (any(n <= 0)) {
-    stop("all 'n' elements must be positive", call. = FALSE)
-  }
   over <- n - prep$N_h > pmin(1e-9 * prep$N_h, 1e-6)
   if (any(over)) {
     stop(

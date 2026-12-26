@@ -12,15 +12,15 @@ test_that("each generic takes its estimand as an override on a fit", {
     n_prop(p = 0.4, moe = pf$moe)$continuous$n
   )
 
-  m <- n_mean(var = 100, mu = 50, cv = 0.05)
+  m <- n_mean(var = 100, mean = 50, cv = 0.05)
   expect_equal(
     prec_mean(m, var = 200, solution = "continuous")$cv,
-    prec_mean(var = 200, mu = 50, n = m$continuous$n)$cv
+    prec_mean(var = 200, mean = 50, n = m$continuous$n)$cv
   )
   pm <- prec_mean(m, solution = "continuous")
   expect_equal(
     n_mean(pm, var = 200)$continuous$n,
-    n_mean(var = 200, mu = 50, cv = pm$cv)$continuous$n
+    n_mean(var = 200, mean = 50, cv = pm$cv)$continuous$n
   )
 
   r <- n_ratio(
@@ -85,21 +85,21 @@ test_that("a generic without a method for a result reports it", {
     "power_prop\\(\\) does not take a svyplan_power result"
   )
   expect_error(
-    prec_prop(n_mean(var = 100, mu = 50, cv = 0.05), p = 0.4),
+    prec_prop(n_mean(var = 100, mean = 50, cv = 0.05), p = 0.4),
     "of type 'proportion'"
   )
 })
 
 test_that("one spelling of the variance replaces the fit's own", {
-  m <- n_mean(var = 100, mu = 50, cv = 0.05)
-  ms <- n_mean(sd = 10, mu = 50, cv = 0.05)
+  m <- n_mean(var = 100, mean = 50, cv = 0.05)
+  ms <- n_mean(sd = 10, mean = 50, cv = 0.05)
   expect_equal(
     prec_mean(m, sd = 12, solution = "continuous")$se,
-    prec_mean(sd = 12, mu = 50, n = m$continuous$n)$se
+    prec_mean(sd = 12, mean = 50, n = m$continuous$n)$se
   )
   expect_equal(
     prec_mean(ms, var = 144, solution = "continuous")$se,
-    prec_mean(var = 144, mu = 50, n = ms$continuous$n)$se
+    prec_mean(var = 144, mean = 50, n = ms$continuous$n)$se
   )
   ch <- n_change(var = 100, moe = 2)
   cp <- n_change(p = c(0.3, 0.35), moe = 0.05)
@@ -129,19 +129,19 @@ test_that("one spelling of the variance replaces the fit's own", {
 })
 
 test_that("predict() takes 'sd' or 'var' for a mean, not both", {
-  ms <- n_mean(sd = 10, mu = 50, cv = 0.05)
+  ms <- n_mean(sd = 10, mean = 50, cv = 0.05)
   expect_equal(
     predict(ms, data.frame(sd = 12), solution = "continuous")$.n,
-    n_mean(var = 144, mu = 50, cv = 0.05)$continuous$n
+    n_mean(var = 144, mean = 50, cv = 0.05)$continuous$n
   )
-  m <- n_mean(var = 100, mu = 50, cv = 0.05)
+  m <- n_mean(var = 100, mean = 50, cv = 0.05)
   expect_equal(
     predict(m, data.frame(sd = 12))$.n,
     predict(m, data.frame(var = 144))$.n
   )
   expect_equal(
     predict(prec_mean(ms, solution = "continuous"), data.frame(sd = 12))$.se,
-    prec_mean(sd = 12, mu = 50, n = ms$continuous$n)$se
+    prec_mean(sd = 12, mean = 50, n = ms$continuous$n)$se
   )
   expect_error(
     predict(ms, data.frame(sd = 10, var = 100)),

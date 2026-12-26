@@ -239,6 +239,7 @@ prec_change.default <- function(
     return(do.call(prec_change.default, c(.plan, list(...))))
   }
   .check_unused_dots(...)
+  .require_args("n")
   check_resp_rate(eligibility_rate, "eligibility_rate")
   N_frame <- unname(.check_power_N(N))
   check_eligible_per_unit(eligible_per_unit)

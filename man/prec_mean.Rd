@@ -13,7 +13,7 @@ prec_mean(var = NULL, ...)
   n,
   ...,
   sd = NULL,
-  mu = NULL,
+  mean = NULL,
   cv = NULL,
   rmoe = NULL,
   alpha = 0.05,
@@ -41,16 +41,16 @@ eligibility. With a finite \code{N}, \code{n} must not exceed \code{N}.}
 
 \item{sd}{Population standard deviation, an alternative to \code{var}.}
 
-\item{mu}{Population mean, used for \code{cv} and \code{rmoe}. It can be zero, and
+\item{mean}{Population mean, used for \code{cv} and \code{rmoe}. It can be zero, and
 \code{cv} and \code{rmoe} are then \code{NA}.}
 
-\item{cv}{Target coefficient of variation, given instead of \code{mu} to solve
+\item{cv}{Target coefficient of variation, given instead of \code{mean} to solve
 for the smallest mean estimated with that coefficient of variation.
-Give at most one of \code{mu}, \code{cv} and \code{rmoe}.}
+Give at most one of \code{mean}, \code{cv} and \code{rmoe}.}
 
-\item{rmoe}{Target margin of error relative to the mean, \code{moe / abs(mu)},
-given instead of \code{mu} to solve for the smallest mean estimated with
-that relative margin. Give at most one of \code{mu}, \code{cv} and \code{rmoe}.}
+\item{rmoe}{Target margin of error relative to the mean, \code{moe / abs(mean)},
+given instead of \code{mean} to solve for the smallest mean estimated with
+that relative margin. Give at most one of \code{mean}, \code{cv} and \code{rmoe}.}
 
 \item{alpha}{Significance level, default 0.05.}
 
@@ -93,15 +93,15 @@ A \code{svyplan_prec} object with \code{type = "mean"}:
 \describe{
 \item{\code{se}}{Standard error of the estimated mean.}
 \item{\code{moe}}{Margin of error, \code{q * se}, with \code{q} defined in Details.
-The interval is symmetric, with limits \code{mu - moe} and \code{mu + moe}.}
-\item{\code{cv}}{Coefficient of variation, \code{se / abs(mu)}. \code{NA} when \code{mu}
+The interval is symmetric, with limits \code{mean - moe} and \code{mean + moe}.}
+\item{\code{cv}}{Coefficient of variation, \code{se / abs(mean)}. \code{NA} when \code{mean}
 is not given or is zero.}
-\item{\code{rmoe}}{Margin of error relative to the mean, \code{moe / abs(mu)},
+\item{\code{rmoe}}{Margin of error relative to the mean, \code{moe / abs(mean)},
 \code{NA} when \code{cv} is.}
-\item{\code{solved}}{\code{"mu"} when the mean was solved for, absent otherwise.
-The solved value is in \code{params$mu}, and an \code{rmoe} target in
+\item{\code{solved}}{\code{"mean"} when the mean was solved for, absent otherwise.
+The solved value is in \code{params$mean}, and an \code{rmoe} target in
 \code{params$rmoe}.}
-\item{\code{params}}{The validated inputs, including \code{mu} when given or
+\item{\code{params}}{The validated inputs, including \code{mean} when given or
 solved for, and \code{eligibility_rate} and \code{eligible_per_unit} when they
 differ from 1. The dispersion is stored as \code{var}, also when \code{sd} was
 given. \code{\link[=predict]{predict()}}, \code{\link[=confint]{confint()}} and \code{\link[=n_mean]{n_mean()}} read the design from
@@ -131,12 +131,12 @@ and the margin of error is \code{q * se}, with \code{q} the quantile
 changes the margin of error, not the standard error or the coefficient
 of variation.
 
-With \code{cv} or \code{rmoe} in place of \code{mu}, the function returns the smallest
+With \code{cv} or \code{rmoe} in place of \code{mean}, the function returns the smallest
 absolute mean that the design estimates with that precision,
 \code{se / cv} or \code{moe / rmoe}. The standard error of a mean does not depend
 on the mean, so only its magnitude is determined, and the positive value
 is returned. At a census, \eqn{n_\mathrm{net} = N_\mathrm{elig}}{n_net = N_elig},
-the standard error is zero and \code{mu} is required. \code{\link[=prec_prop]{prec_prop()}} solves
+the standard error is zero and \code{mean} is required. \code{\link[=prec_prop]{prec_prop()}} solves
 the same question for a proportion.
 \subsection{Precision of a total}{
 
@@ -151,18 +151,18 @@ replaces \eqn{N}. \code{\link[=n_mean]{n_mean()}} gives the inputs for the other
 }
 \examples{
 # Precision of a mean of 50 from 400 units
-res <- prec_mean(var = 100, n = 400, mu = 50)
+res <- prec_mean(var = 100, n = 400, mean = 50)
 res
 res$moe
 
-# Without mu, cv and rmoe are NA
+# Without mean, cv and rmoe are NA
 prec_mean(var = 100, n = 400)
 
 # Smallest mean that 400 units estimate with a 5 percent cv
-prec_mean(var = 100, n = 400, cv = 0.05)$params$mu
+prec_mean(var = 100, n = 400, cv = 0.05)$params$mean
 
 # Smallest mean that 400 units estimate within 10 percent of itself
-prec_mean(var = 100, n = 400, rmoe = 0.10)$params$mu
+prec_mean(var = 100, n = 400, rmoe = 0.10)$params$mean
 
 # Round trip from n_mean(), at the whole sample to field and at the
 # continuous solution
@@ -172,7 +172,7 @@ prec_mean(fit, solution = "continuous")
 
 # Precision of a total over N = 10000 units
 N <- 10000
-p <- prec_mean(var = 2500, n = 400, mu = 300, N = N)
+p <- prec_mean(var = 2500, n = 400, mean = 300, N = N)
 p$moe * N
 p$se * N
 p$cv

@@ -710,9 +710,9 @@ test_that("a size beyond the population is reported as unattainable", {
 })
 
 test_that("relative targets round-trip on both scales", {
-  a <- n_pooled(var = 100, mu = 20, rmoe = 0.05, occasions = 4)
+  a <- n_pooled(var = 100, mean = 20, rmoe = 0.05, occasions = 4)
   expect_equal(prec_pooled(a, solution = "continuous")$rmoe, 0.05)
-  b <- n_pooled(var = 100, mu = 20, cv = 0.02, occasions = 4)
+  b <- n_pooled(var = 100, mean = 20, cv = 0.02, occasions = 4)
   expect_equal(prec_pooled(b, solution = "continuous")$cv, 0.02)
   d <- n_pooled(p = 0.3, rmoe = 0.05, occasions = 4)
   expect_equal(prec_pooled(d, solution = "continuous")$rmoe, 0.05)
@@ -721,9 +721,9 @@ test_that("relative targets round-trip on both scales", {
 test_that("cv and rmoe need a level", {
   expect_error(
     n_pooled(var = 100, cv = 0.05, occasions = 4),
-    "'mu' is required"
+    "'mean' is required"
   )
-  expect_error(n_pooled(var = 100, rmoe = 0.05, occasions = 4), "mu")
+  expect_error(n_pooled(var = 100, rmoe = 0.05, occasions = 4), "mean")
 })
 
 ## T9. Scales and their guards
@@ -748,14 +748,14 @@ test_that("one occasion of a pooled proportion agrees with prec_prop", {
   expect_equal(a, b / sqrt(2))
 })
 
-test_that("the two scales are exclusive and mu must not be given with p", {
+test_that("the two scales are exclusive and mean must not be given with p", {
   expect_error(
     prec_pooled(var = 100, p = 0.3, n = 500, occasions = 4),
     "exactly one"
   )
   expect_error(prec_pooled(n = 500, occasions = 4), "exactly one")
   expect_error(
-    prec_pooled(p = 0.3, mu = 0.3, n = 500, occasions = 4),
+    prec_pooled(p = 0.3, mean = 0.3, n = 500, occasions = 4),
     "do not supply it"
   )
 })
@@ -812,7 +812,7 @@ test_that("print reports the net size when response is below full", {
 })
 
 test_that("confint centers on the level and requires one", {
-  res <- n_pooled(var = 100, mu = 20, moe = 1, occasions = 4)
+  res <- n_pooled(var = 100, mean = 20, moe = 1, occasions = 4)
   ci <- confint(res)
   ## At the integer solution, 97 units: moe = z sqrt(100 / (4 * 97)).
   moe <- qnorm(0.975) * sqrt(100 / (4 * 97))
@@ -820,7 +820,7 @@ test_that("confint centers on the level and requires one", {
   expect_equal(unname(ci[1, 1]), 20 - moe)
   expect_equal(unname(ci[1, 2]), 20 + moe)
   bare <- n_pooled(var = 100, moe = 1, occasions = 4)
-  expect_error(confint(bare), "'mu'")
+  expect_error(confint(bare), "'mean'")
   expect_equal(
     unname(confint(prec_pooled(res, solution = "continuous"))[1, 1]),
     20 - res$continuous$moe
@@ -1610,14 +1610,20 @@ test_that("a pooled round trip rebuilds its lags from the inputs as given", {
   fit <- n_pooled(
     var = 100,
     cv = 0.05,
-    mu = 10,
+    mean = 10,
     occasions = 4,
     overlap = 0.5,
     cor_decay = 0.8
   )
   pr <- prec_pooled(fit, solution = "continuous")
   fresh <- function(...) {
-    prec_pooled(var = 100, mu = 10, n = fit$continuous$n, overlap = 0.5, ...)$se
+    prec_pooled(
+      var = 100,
+      mean = 10,
+      n = fit$continuous$n,
+      overlap = 0.5,
+      ...
+    )$se
   }
   expect_equal(
     prec_pooled(fit, cor_decay = 0.7, solution = "continuous")$se,
@@ -1635,7 +1641,7 @@ test_that("a pooled round trip rebuilds its lags from the inputs as given", {
     n_pooled(pr, cor_decay = 0.7)$continuous$n,
     n_pooled(
       var = 100,
-      mu = 10,
+      mean = 10,
       moe = pr$moe,
       occasions = 4,
       overlap = 0.5,
@@ -1646,7 +1652,7 @@ test_that("a pooled round trip rebuilds its lags from the inputs as given", {
     n_pooled(pr, occasions = 6)$continuous$n,
     n_pooled(
       var = 100,
-      mu = 10,
+      mean = 10,
       moe = pr$moe,
       occasions = 6,
       overlap = 0.5,
@@ -1656,7 +1662,7 @@ test_that("a pooled round trip rebuilds its lags from the inputs as given", {
   shaped <- n_pooled(
     var = 100,
     cv = 0.05,
-    mu = 10,
+    mean = 10,
     occasions = 4,
     overlap = c(0.5, 0.4, 0.3),
     overlap_cor = 0.6

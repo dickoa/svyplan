@@ -34,11 +34,10 @@ test_that("generic signatures expose required and optional inputs", {
   expect_null(formals(power_mean.default)$effect)
   expect_null(formals(n_cluster)$stage_cost)
   expect_null(formals(n_cluster.default)$stage_cost)
-  # A panel is entered from the object it serves, and read back from the
-  # recruitment it asked for.
+  # Both panel functions start with the object that the panel serves.
   expect_identical(names(formals(n_panel))[1L], "target")
-  expect_identical(names(formals(prec_panel))[1L], "n_recruit")
-  expect_identical(names(formals(prec_panel.default))[2L], "target")
+  expect_identical(names(formals(prec_panel))[1L], "target")
+  expect_identical(names(formals(prec_panel.default))[2L], "n_recruit")
   expect_identical(
     formals(n_panel)$design,
     quote(c("fixed", "rotating"))
@@ -59,6 +58,6 @@ test_that("short enumerations advertise their choices", {
   )
   expect_identical(
     formals(strata_bound.default)$alloc,
-    quote(c("neyman", "optimal", "proportional", "power"))
+    quote(c("optimal", "neyman", "proportional", "power"))
   )
 })

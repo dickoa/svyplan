@@ -378,6 +378,7 @@ n_multi.default <- function(
   eligible_per_unit = 1,
   plan = NULL
 ) {
+  .check_table_target_range(indicators)
   indicators <- .plan_fill_columns(
     indicators,
     plan,
@@ -388,7 +389,12 @@ n_multi.default <- function(
   if (!is.null(.plan)) {
     return(do.call(n_multi.default, c(.plan, list(...))))
   }
-  indicators <- .check_table_columns(indicators, "'indicators'")
+  indicators <- .check_table_columns(
+    indicators,
+    "'indicators'",
+    "indicators",
+    domains
+  )
   .check_multi_split_args(list(...), "n_cluster(<table>, ...)")
   .check_unused_dots(...)
   .refuse_unnumbered_stage_columns(indicators, "indicators")
@@ -1320,7 +1326,7 @@ n_multi.default <- function(
     } else {
       res_i <- n_mean.default(
         var = indicators$var[i],
-        mu = if (has_mean && !is.na(indicators$mean[i])) {
+        mean = if (has_mean && !is.na(indicators$mean[i])) {
           indicators$mean[i]
         } else {
           NULL

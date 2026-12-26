@@ -15,7 +15,7 @@ strata_bound(x, ...)
   n = NULL,
   cv = NULL,
   method = c("lh", "cumrootf", "geo", "kozak"),
-  alloc = c("neyman", "optimal", "proportional", "power"),
+  alloc = c("optimal", "neyman", "proportional", "power"),
   alloc_q = 0.5,
   unit_cost = NULL,
   take_all_above = NULL,
@@ -55,8 +55,8 @@ the estimate.}
 Hodges), \code{"geo"} (geometric progression), \code{"lh"} (coordinate search,
 default) or \code{"kozak"} (random search). See Details.}
 
-\item{alloc}{Allocation rule, \code{"proportional"}, \code{"neyman"} (default),
-\code{"optimal"} or \code{"power"} (Bankier). See Details.}
+\item{alloc}{Allocation rule, \code{"optimal"} (default), \code{"neyman"},
+\code{"proportional"} or \code{"power"} (Bankier). See Details.}
 
 \item{alloc_q}{Exponent of the Bankier allocation, in \eqn{[0, 1]}, used
 by \code{alloc = "power"} only. Default 0.5. \code{alloc_q = 1} gives the Neyman

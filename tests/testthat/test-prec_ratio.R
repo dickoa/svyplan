@@ -137,7 +137,7 @@ test_that("prec_ratio equals prec_mean on the equivalent variance", {
   )
   mean_route <- prec_mean(
     var = 2^2 * RELVAR,
-    mu = 2,
+    mean = 2,
     n = 500,
     N = 9000,
     deff = 1.2,
@@ -247,8 +247,8 @@ test_that("a round trip can override a design parameter", {
 })
 
 test_that("the wrong estimand is an error in the round-trip methods", {
-  mean_size <- n_mean(var = 100, mu = 50, cv = 0.05)
-  mean_prec <- prec_mean(var = 100, mu = 50, n = 400)
+  mean_size <- n_mean(var = 100, mean = 50, cv = 0.05)
+  mean_prec <- prec_mean(var = 100, mean = 50, n = 400)
 
   expect_error(prec_ratio(mean_size), "requires a svyplan_n of type 'ratio'")
   expect_error(n_ratio(mean_prec), "requires a svyplan_prec of type 'ratio'")
@@ -337,7 +337,7 @@ test_that("predict on a precision result varies n and the moments", {
 })
 
 test_that("existing prec schemas are untouched", {
-  mean_prec <- prec_mean(var = 100, mu = 50, n = 400)
+  mean_prec <- prec_mean(var = 100, mean = 50, n = 400)
   expect_false("unit_relvar" %in% names(mean_prec$params))
   expect_false("component_cor" %in% names(mean_prec$params))
   expect_equal(mean_prec$type, "mean")

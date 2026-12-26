@@ -43,7 +43,8 @@ for the MDE.}
 \item{n}{Per-group sample size, a scalar for equal groups or a length-2
 vector \code{c(n1, n2)}, or \code{NULL} to solve for it.}
 
-\item{power}{Target power, in (0, 1), or \code{NULL} to solve for the power.
+\item{power}{Target power, in (0, 1), 0.80 by default. With both \code{n} and
+\code{effect} given, leave it out or \code{NULL} to solve for the power.
 When the sample size or the MDE is solved, it must exceed \code{alpha}, the
 power at zero effect.}
 
@@ -51,10 +52,13 @@ power at zero effect.}
 
 \item{N}{Population size for the finite population correction. A scalar
 applies to both groups, and a length-2 vector \code{c(N1, N2)} gives the size
-of each group. \code{Inf} applies no correction to that group.}
+of each group. \code{Inf} applies no correction to that group. A finite \code{N}
+compares the two finite populations. Omit it when the test concerns a
+wider population or a process, as in the evaluation of a program.}
 
-\item{deff}{Design effect, positive. A value below 1 is valid for an
-efficient design, such as stratified sampling with Neyman allocation.}
+\item{deff}{Design effect of the estimated difference, and not of one
+group, positive. A value below 1 is valid for an efficient design, such
+as stratified sampling with Neyman allocation.}
 
 \item{resp_rate}{Expected response rate among eligible units, in (0, 1],
 1 by default. The required sample size is increased by the factor
@@ -117,7 +121,8 @@ before rounding and \code{power} at those sizes.}
 \description{
 Computes the sample size, the power or the minimum detectable effect
 (MDE) of a two-sample test of means. The quantity solved for is the one
-of \code{n}, \code{power} and \code{effect} left \code{NULL}, exactly one of them.
+of \code{n}, \code{power} and \code{effect} that is not given, and \code{power} is 0.80 when
+\code{n} or \code{effect} is solved for.
 }
 \details{
 An effect stated as Cohen's d, a standardized effect size, converts as

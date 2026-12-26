@@ -5,7 +5,7 @@ test_that("a cluster fit holds its integer solution in its plain fields", {
   expect_null(fit[["operational"]])
   expect_named(
     fit$continuous,
-    c("n", "total_n", "cost", "cv"),
+    c("n", "n_1", "total_n", "cost", "cv"),
     ignore.order = TRUE
   )
   ## Rung 1: the whole sizes, their cost and their cv from the formulas

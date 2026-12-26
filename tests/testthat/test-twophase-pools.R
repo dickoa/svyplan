@@ -300,14 +300,14 @@ test_that("two-phase share scenarios derive each population quantity independent
   base <- n_twophase(f, phase1_cost = 1, budget = 500)
   new_share <- c(.5, .5)
   grid <- data.frame(share = I(list(new_share)))
-  fixed_mu <- n_twophase(prec_twophase(base, mu = 60), budget = 500)
+  fixed_mu <- n_twophase(prec_twophase(base, mean = 60), budget = 500)
   fixed_between <- n_twophase(prec_twophase(base), budget = 500, between = 180)
 
   direct_mu <- n_twophase(
     transform(f, share = new_share),
     phase1_cost = 1,
     budget = 500,
-    mu = 60
+    mean = 60
   )
   direct_between <- n_twophase(
     transform(f, share = new_share),
@@ -732,14 +732,14 @@ test_that("n_classified does not change the single-phase comparator", {
     fr,
     phase1_cost = 1,
     budget = 5000,
-    mu = 100,
+    mean = 100,
     n_phase1 = 100
   )
   cls <- n_twophase(
     fr,
     phase1_cost = 1,
     budget = 5000,
-    mu = 100,
+    mean = 100,
     n_phase1 = 100,
     n_classified = c(90, 10)
   )
@@ -750,14 +750,14 @@ test_that("n_classified does not change the single-phase comparator", {
     fr,
     phase1_cost = 1,
     cv = 0.05,
-    mu = 100,
+    mean = 100,
     n_phase1 = 400
   )
   cv_cls <- n_twophase(
     fr,
     phase1_cost = 1,
     cv = 0.05,
-    mu = 100,
+    mean = 100,
     n_phase1 = 400,
     n_classified = c(300, 100)
   )

@@ -49,8 +49,8 @@ test_that("predict.svyplan_n works for means", {
 })
 
 test_that("single-row identity for n_mean", {
-  x <- n_mean(var = 100, mu = 50, cv = 0.05, N = 5000)
-  nd <- data.frame(var = 100, mu = 50, cv = 0.05, N = 5000)
+  x <- n_mean(var = 100, mean = 50, cv = 0.05, N = 5000)
+  nd <- data.frame(var = 100, mean = 50, cv = 0.05, N = 5000)
   res <- predict(x, nd, solution = "continuous")
 
   expect_equal(res$.n, x$continuous$n, tolerance = 1e-8)
@@ -427,7 +427,7 @@ test_that("predict.svyplan_prec varies n for proportions", {
 })
 
 test_that("predict.svyplan_prec varies n for means", {
-  x <- prec_mean(var = 100, n = 400, mu = 50)
+  x <- prec_mean(var = 100, n = 400, mean = 50)
   nd <- data.frame(n = c(100, 400, 1600))
   res <- predict(x, nd)
 
@@ -602,10 +602,10 @@ test_that("documented sizing parameters are accepted in compatible grids", {
       )
     ),
     mean = list(
-      object = n_mean(var = 100, mu = 50, moe = 2),
+      object = n_mean(var = 100, mean = 50, moe = 2),
       grids = list(
         var = data.frame(var = 120),
-        mu = data.frame(mu = 45),
+        mean = data.frame(mean = 45),
         moe = data.frame(moe = 1.8),
         rmoe = data.frame(rmoe = 0.04),
         cv = data.frame(cv = 0.04),
@@ -667,11 +667,11 @@ test_that("documented precision parameters are accepted in compatible grids", {
       )
     ),
     mean = list(
-      object = prec_mean(var = 100, n = 400, mu = 50),
+      object = prec_mean(var = 100, n = 400, mean = 50),
       grids = list(
         var = data.frame(var = 120),
         n = data.frame(n = 500),
-        mu = data.frame(mu = 45),
+        mean = data.frame(mean = 45),
         alpha = data.frame(alpha = 0.1),
         N = data.frame(N = 5000),
         deff = data.frame(deff = 1.2),
@@ -890,7 +890,7 @@ test_that("predict() at a fit's own values returns the fit, rates included", {
       c(
         list(
           var = 100,
-          mu = 20,
+          mean = 20,
           n = 500,
           occasions = 4,
           overlap = 0.75,
@@ -1097,7 +1097,7 @@ test_that("predict() varies a pooled precision within its lag profile", {
   )
   decay <- prec_pooled(
     var = 100,
-    mu = 20,
+    mean = 20,
     n = 500,
     occasions = 4,
     overlap = 0.75,
@@ -1108,7 +1108,7 @@ test_that("predict() varies a pooled precision within its lag profile", {
     res$.se,
     prec_pooled(
       var = 100,
-      mu = 20,
+      mean = 20,
       n = 500,
       occasions = 4,
       overlap = 0.75,
@@ -1120,7 +1120,7 @@ test_that("predict() varies a pooled precision within its lag profile", {
     predict(decay, data.frame(occasions = 3))$.se,
     prec_pooled(
       var = 100,
-      mu = 20,
+      mean = 20,
       n = 500,
       occasions = 3,
       overlap = 0.75,

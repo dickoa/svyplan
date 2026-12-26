@@ -18,7 +18,7 @@ n_pooled(var = NULL, ...)
   cv_num = NULL,
   cv_den = NULL,
   component_cor = NULL,
-  mu = NULL,
+  mean = NULL,
   moe = NULL,
   cv = NULL,
   rmoe = NULL,
@@ -55,12 +55,12 @@ to \code{var}.}
 \item{p}{The proportion being averaged, an alternative to \code{var}. The
 variance on one occasion is then
 \eqn{N_{elig} p(1-p)/(N_{elig}-1)}{N_elig p(1-p)/(N_elig-1)}, with
-\eqn{N_{elig}}{N_elig} the eligible population defined in Details, as in \code{\link[=n_prop]{n_prop()}}. \code{mu} is then
+\eqn{N_{elig}}{N_elig} the eligible population defined in Details, as in \code{\link[=n_prop]{n_prop()}}. \code{mean} is then
 \code{p} and must not be supplied.}
 
 \item{r}{The ratio of totals being averaged, \code{mean(y) / mean(x)} as in
 \code{\link[=n_ratio]{n_ratio()}}, the same on every occasion, an alternative to \code{var} and
-\code{p}. \code{mu} is then \code{r} and must not be supplied. The estimand is the
+\code{p}. \code{mean} is then \code{r} and must not be supplied. The estimand is the
 equal-weight average of the occasion ratios, which differs from the
 ratio of the pooled totals. See the section on a ratio of totals in
 \code{\link[=prec_pooled]{prec_pooled()}}.}
@@ -75,16 +75,16 @@ ratio. Used with \code{r} only.}
 denominator of the ratio on one unit, in \eqn{[-1, 1]}. Used with \code{r}
 only. It is not \code{overlap_cor}, which correlates the occasions.}
 
-\item{mu}{The level being averaged, on the scale of \code{var}. Required with
+\item{mean}{The level being averaged, on the scale of \code{var}. Required with
 a \code{cv} or \code{rmoe} target.}
 
 \item{moe}{Target margin of error of the pooled estimate, the half-width
 of its confidence interval. Give exactly one of \code{moe}, \code{cv} and \code{rmoe}.}
 
-\item{cv}{Target coefficient of variation, \code{se / abs(mu)}. Requires \code{mu}.}
+\item{cv}{Target coefficient of variation, \code{se / abs(mean)}. Requires \code{mean}.}
 
 \item{rmoe}{Target margin of error relative to the level,
-\code{moe / abs(mu)}. Requires \code{mu}.}
+\code{moe / abs(mean)}. Requires \code{mean}.}
 
 \item{alpha}{Significance level, default 0.05.}
 
@@ -257,7 +257,7 @@ n_pooled(r = 0.0615, cv_num = 4.9, cv_den = 0.73, component_cor = 0.15,
          cv = 0.03, occasions = 4, overlap = 0.75, cor_decay = 0.8)
 
 # Relative target, the average to within 5 percent of itself
-n_pooled(var = 100, mu = 20, rmoe = 0.05, occasions = 4)
+n_pooled(var = 100, mean = 20, rmoe = 0.05, occasions = 4)
 
 # Finite population, design effect and response
 n_pooled(var = 100, moe = 1, occasions = 4, N = 50000, deff = 1.5,

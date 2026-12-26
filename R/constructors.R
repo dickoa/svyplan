@@ -307,11 +307,11 @@
   estimand <- switch(
     type,
     proportion = params$p,
-    mean = params$mu,
+    mean = params[["mean"]],
     ratio = params$r,
     change = params$change,
-    pooled = params$mu,
-    twophase = params$mu,
+    pooled = params[["mean"]],
+    twophase = params[["mean"]],
     multi = .indicator_estimand(params$indicators, length(moe)),
     cluster = if (!is.null(params$indicators)) {
       .indicator_estimand(params$indicators, length(moe))
@@ -389,7 +389,7 @@
   } else if (type == "mean") {
     .prec_engine_mean(
       params$var,
-      params$mu,
+      params[["mean"]],
       n,
       params$alpha,
       N,

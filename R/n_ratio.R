@@ -204,6 +204,7 @@ n_ratio.default <- function(
   df = NULL,
   plan = NULL
 ) {
+  .check_target_range(moe, cv, rmoe)
   .plan <- .merge_plan_args(plan, n_ratio.default, match.call(), environment())
   if (!is.null(.plan)) {
     return(do.call(n_ratio.default, c(.plan, list(...))))
@@ -278,6 +279,7 @@ n_ratio.default <- function(
 #' @rdname n_ratio
 #' @export
 n_ratio.svyplan_prec <- function(r, ..., moe = NULL, cv = NULL, rmoe = NULL) {
+  .check_target_range(moe, cv, rmoe)
   x <- r
   if (x$type != "ratio") {
     stop("n_ratio requires a svyplan_prec of type 'ratio'", call. = FALSE)

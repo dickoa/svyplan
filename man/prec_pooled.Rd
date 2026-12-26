@@ -19,7 +19,7 @@ prec_pooled(var = NULL, ...)
   cv_num = NULL,
   cv_den = NULL,
   component_cor = NULL,
-  mu = NULL,
+  mean = NULL,
   alpha = 0.05,
   N = Inf,
   deff = 1,
@@ -55,12 +55,12 @@ to \code{var}.}
 \item{p}{The proportion being averaged, an alternative to \code{var}. The
 variance on one occasion is then
 \eqn{N_{elig} p(1-p)/(N_{elig}-1)}{N_elig p(1-p)/(N_elig-1)}, with
-\eqn{N_{elig}}{N_elig} the eligible population defined in Details, as in \code{\link[=prec_prop]{prec_prop()}}. \code{mu} is
+\eqn{N_{elig}}{N_elig} the eligible population defined in Details, as in \code{\link[=prec_prop]{prec_prop()}}. \code{mean} is
 then \code{p} and must not be supplied.}
 
 \item{r}{The ratio of totals being averaged, \code{mean(y) / mean(x)} as in
 \code{\link[=n_ratio]{n_ratio()}}, the same on every occasion, an alternative to \code{var} and
-\code{p}. \code{mu} is then \code{r} and must not be supplied. See the section on a
+\code{p}. \code{mean} is then \code{r} and must not be supplied. See the section on a
 ratio of totals.}
 
 \item{cv_num}{Coefficient of variation of the numerator variable of the
@@ -73,7 +73,7 @@ ratio. Used with \code{r} only.}
 denominator of the ratio on one unit, in \eqn{[-1, 1]}. Used with \code{r}
 only. It is not \code{overlap_cor}, which correlates the occasions.}
 
-\item{mu}{The level being averaged, on the scale of \code{var}. Required only
+\item{mean}{The level being averaged, on the scale of \code{var}. Required only
 for \code{cv} and \code{rmoe}, which are \code{NA} without it.}
 
 \item{alpha}{Significance level, default 0.05.}
@@ -156,9 +156,9 @@ A \code{svyplan_prec} object with \code{type = "pooled"}:
 \item{\code{moe}}{Margin of error, \code{q * se}, with \code{q} the normal quantile
 \code{qnorm(1 - alpha / 2)}, or the t quantile \code{qt(1 - alpha / 2, df)}
 with \code{df}.}
-\item{\code{cv}}{Standard error relative to the level, \code{se / abs(mu)}. \code{NA}
+\item{\code{cv}}{Standard error relative to the level, \code{se / abs(mean)}. \code{NA}
 when the level is unknown or zero.}
-\item{\code{rmoe}}{Margin of error relative to the level, \code{moe / abs(mu)},
+\item{\code{rmoe}}{Margin of error relative to the level, \code{moe / abs(mean)},
 \code{NA} when \code{cv} is.}
 \item{\code{params}}{The validated inputs. The dispersion is stored as
 \code{var}. \code{overlap} and \code{overlap_cor} have one entry per lag in any

@@ -347,6 +347,7 @@ n_prop.default <- function(
   min_cases = NULL,
   plan = NULL
 ) {
+  .check_target_range(moe, cv, rmoe, prop = TRUE)
   .plan <- .merge_plan_args(plan, n_prop.default, match.call(), environment())
   if (!is.null(.plan)) {
     return(do.call(n_prop.default, c(.plan, list(...))))
@@ -666,6 +667,7 @@ n_prop.default <- function(
 #' @rdname n_prop
 #' @export
 n_prop.svyplan_prec <- function(p, ..., moe = NULL, cv = NULL, rmoe = NULL) {
+  .check_target_range(moe, cv, rmoe, prop = TRUE)
   x <- p
   if (x$type != "proportion") {
     stop("n_prop requires a svyplan_prec of type 'proportion'", call. = FALSE)

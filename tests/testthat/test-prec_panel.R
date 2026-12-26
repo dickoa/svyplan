@@ -9,7 +9,7 @@ test_that("a panel sized at a wave reports the target's precision there", {
     n_prop(p = 0.3, moe = 0.03),
     n_prop(p = 0.2, moe = 0.03, N = 20000, deff = 1.5, method = "wilson"),
     n_prop(p = 0.05, moe = 0.02, df = 12, method = "beta"),
-    n_mean(var = 100, cv = 0.05, mu = 40),
+    n_mean(var = 100, cv = 0.05, mean = 40),
     prec_mean(var = 100, n = 1000)
   )) {
     for (w in seq_len(5L)) {
@@ -50,7 +50,7 @@ test_that("only the forward direction claims to have solved for a size", {
   expect_identical(plan$solved, "n_recruit")
   expect_null(prec_panel(plan)$solved)
   expect_null(
-    prec_panel(500, target, retention = 0.9, resp_rate = 0.8)$solved
+    prec_panel(target, 500, retention = 0.9, resp_rate = 0.8)$solved
   )
   expect_identical(class(prec_panel(plan)), c("svyplan_panel", "list"))
 })
@@ -61,8 +61,8 @@ test_that("the recruitment the target requires reproduces the target", {
   target <- n_prop(p = 0.3, moe = 0.03)
   plan <- n_panel(target, retention = lfs_ret, resp_rate = lfs_rr)
   direct <- prec_panel(
-    plan$continuous$n_issued,
     target,
+    plan$continuous$n_issued,
     retention = lfs_ret,
     resp_rate = lfs_rr
   )
@@ -72,7 +72,7 @@ test_that("the recruitment the target requires reproduces the target", {
 
 test_that("a smaller recruitment is a wider interval and a shortfall", {
   target <- prec_mean(var = 100, n = 1000)
-  short <- prec_panel(1500, target, retention = lfs_ret, resp_rate = lfs_rr)
+  short <- prec_panel(target, 1500, retention = lfs_ret, resp_rate = lfs_rr)
   expect_lt(short$n_resp, short$n_target)
   expect_gt(short$moe, target$moe)
   expect_equal(short$n_target, 1000, tolerance = 1e-12)
@@ -93,8 +93,8 @@ test_that("assurance in the reverse direction is the same requirement", {
     assurance = 0.9
   )
   direct <- prec_panel(
-    1500,
     target,
+    1500,
     retention = lfs_ret,
     resp_rate = lfs_rr,
     assurance = 0.9
@@ -105,17 +105,17 @@ test_that("assurance in the reverse direction is the same requirement", {
 
 test_that("the direct form validates what n_panel validates", {
   target <- prec_mean(var = 100, n = 100)
-  expect_error(prec_panel(0, target, retention = 0.9), "single positive size")
-  expect_error(prec_panel(-5, target, retention = 0.9), "single positive size")
+  expect_error(prec_panel(target, 0, retention = 0.9), "single positive size")
+  expect_error(prec_panel(target, -5, retention = 0.9), "single positive size")
   expect_error(
-    prec_panel(c(100, 200), target, retention = 0.9),
+    prec_panel(target, c(100, 200), retention = 0.9),
     "single positive size"
   )
-  expect_error(prec_panel(500, target, retention = 2), "conditional retention")
+  expect_error(prec_panel(target, 500, retention = 2), "conditional retention")
   expect_error(
     prec_panel(
-      500,
       target,
+      500,
       retention = 0.9,
       design = "rotating",
       target_wave = 2
@@ -123,11 +123,11 @@ test_that("the direct form validates what n_panel validates", {
     "does not apply to a rotating panel"
   )
   expect_error(
-    prec_panel(500, 1000, retention = 0.9),
+    prec_panel(list(), 500, retention = 0.9),
     "must be a result from"
   )
   expect_error(
-    prec_panel(500, target, retention = 0.9, resp_rte = 0.8),
+    prec_panel(target, 500, retention = 0.9, resp_rte = 0.8),
     "unused argument.*resp_rte"
   )
 })
@@ -176,8 +176,8 @@ test_that("design cannot be overridden on a stored panel", {
   expect_error(prec_panel(fixed, design = "fixed"), "cannot be overridden")
   # The reinterpretation stays available where the count has to be restated.
   direct <- prec_panel(
-    fixed$continuous$n_issued,
     target,
+    fixed$continuous$n_issued,
     retention = lfs_ret,
     resp_rate = lfs_rr,
     design = "rotating"
@@ -283,4 +283,34 @@ test_that("the round trip keeps a rotation, and can change it", {
   expect_identical(other$n_held, other$n_in_sample)
   expect_false(identical(other$periods, x$continuous$periods))
   expect_identical(as.double(other$rotation), rep(1, 4))
+})
+
+test_that("prec_panel() takes the target first, as n_panel() does", {
+  target <- n_prop(p = 0.3, moe = 0.03)
+  expect_identical(names(formals(prec_panel))[1L], "target")
+  expect_identical(names(formals(n_panel))[1L], "target")
+  by_position <- prec_panel(target, 1500, 0.9)
+  expect_identical(
+    by_position,
+    prec_panel(target = target, n_recruit = 1500, retention = 0.9)
+  )
+  ## A size first with a named target gives the same call.
+  expect_equal(
+    prec_panel(1500, target = target, retention = 0.9)$waves,
+    by_position$waves
+  )
+})
+
+test_that("prec_panel() states the order of its arguments", {
+  target <- n_prop(p = 0.3, moe = 0.03)
+  plan <- n_panel(target, retention = 0.9)
+  order <- "prec_panel(target, n_recruit, retention)"
+  expect_error(prec_panel(1500, target, retention = 0.9), order, fixed = TRUE)
+  expect_error(prec_panel(1500, plan, retention = 0.9), order, fixed = TRUE)
+  expect_error(
+    prec_panel(plan, target = target, retention = 0.9),
+    order,
+    fixed = TRUE
+  )
+  expect_error(prec_panel(target, retention = 0.9), "'n_recruit' is required")
 })

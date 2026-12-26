@@ -626,8 +626,8 @@ test_that("cv is invariant to df and to the interval method", {
     )
   }
   expect_equal(
-    prec_mean(var = 100, mu = 20, n = 500, df = 15)$cv,
-    prec_mean(var = 100, mu = 20, n = 500)$cv,
+    prec_mean(var = 100, mean = 20, n = 500, df = 15)$cv,
+    prec_mean(var = 100, mean = 20, n = 500)$cv,
     tolerance = 1e-12
   )
 
@@ -659,7 +659,7 @@ test_that("a round trip with df set is exact", {
     expect_equal(back$moe, 0.04, tolerance = 1e-8)
     expect_equal(n_prop(back)$continuous$n, res$continuous$n, tolerance = 1e-8)
   }
-  mres <- n_mean(var = 100, mu = 20, moe = 1, df = 18)
+  mres <- n_mean(var = 100, mean = 20, moe = 1, df = 18)
   expect_equal(prec_mean(mres, solution = "continuous")$params$df, 18)
   expect_equal(
     prec_mean(mres, solution = "continuous")$moe,
@@ -678,8 +678,8 @@ test_that("confint reads the design's own df", {
   narrow <- confint(prec_prop(p = 0.3, n = 200))
   expect_gt(diff(as.numeric(wide)), diff(as.numeric(narrow)))
 
-  wide_mean <- confint(prec_mean(var = 100, mu = 20, n = 200, df = 8))
-  narrow_mean <- confint(prec_mean(var = 100, mu = 20, n = 200))
+  wide_mean <- confint(prec_mean(var = 100, mean = 20, n = 200, df = 8))
+  narrow_mean <- confint(prec_mean(var = 100, mean = 20, n = 200))
   expect_gt(diff(as.numeric(wide_mean)), diff(as.numeric(narrow_mean)))
 })
 

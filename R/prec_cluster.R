@@ -22,6 +22,8 @@
 #' @param unit_relvar Unit relvariance, as in [n_cluster()]. Without it, or
 #'   a [varcomp()] result estimated from data that sets it, `cv` is `NA`.
 #'   It must not be given with such a result.
+#' @param p Anticipated proportion, in (0, 1), given in place of
+#'   `unit_relvar`, as in [n_cluster()].
 #' @param var_ratio Ratio of the unit variance of the stage component to
 #'   the unit variance of the variable, default 1. A scalar gives stage 1,
 #'   and deeper ratios follow `k_s = k_{s-1} * (1 - icc_{s-1})`. In a
@@ -148,6 +150,7 @@ prec_cluster.default <- function(
   n = NULL,
   icc = NULL,
   unit_relvar = NULL,
+  p = NULL,
   var_ratio = NULL,
   deff = 1,
   resp_rate = 1,
@@ -194,6 +197,12 @@ prec_cluster.default <- function(
     n <- x
     x <- NULL
   }
+  relvar_arg <- if (is.null(p)) "unit_relvar" else "p"
+  if (!is.null(p)) {
+    unit_relvar <- .relvar_from_p(p, unit_relvar)
+    p <- NULL
+    plan <- .drop_plan_relvar(plan)
+  }
   fpc <- match.arg(fpc)
   n_len <- if (is.numeric(n)) length(n) else NULL
   plan <- .refuse_profile_deff(plan, "prec_cluster", missing(deff))
@@ -203,7 +212,8 @@ prec_cluster.default <- function(
     unit_relvar,
     var_ratio,
     plan,
-    "prec_cluster()"
+    "prec_cluster()",
+    relvar_arg
   )
   .plan <- .merge_plan_args(
     plan,
@@ -269,7 +279,10 @@ prec_cluster.default <- function(
     }
     icc <- vc$icc
     var_ratio <- vc$var_ratio
-    if (!is.na(vc$unit_relvar)) unit_relvar <- vc$unit_relvar
+    if (!is.na(vc$unit_relvar)) {
+      unit_relvar <- vc$unit_relvar
+    }
+    if (is.null(N)) .warn_frame_psu(n[[1L]], vc[["n_psu"]])
   }
 
   icc <- .reorder_stage_vec(icc, "icc")

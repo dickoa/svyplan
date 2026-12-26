@@ -80,7 +80,7 @@ test_that("n_alloc summary evaluates the operational field design", {
   )
   expect_identical(s$kind, "design")
   expect_identical(s$mode, "n")
-  expect_match(s$question, "fixed sample of 1200.*Neyman")
+  expect_match(s$question, "fixed sample of 1200.*optimal")
   expect_equal(s$overall$n, x$n)
   expect_equal(s$overall$cost, x$cost)
   expect_equal(s$overall$se, x$se)
@@ -108,7 +108,7 @@ test_that("n_alloc summary evaluates the operational field design", {
   expect_error(summary(x, digits = 3), "unused argument")
 
   compact <- capture.output(print(x))
-  expect_true(any(grepl("^  expected respondents +960.4$", compact)))
+  expect_true(any(grepl("^  expected respondents +974.2$", compact)))
 })
 
 test_that("n_alloc summary print is sectioned and fits an ordinary console", {
@@ -117,7 +117,7 @@ test_that("n_alloc summary print is sectioned and fits an ordinary console", {
   on.exit(options(old), add = TRUE)
   out <- capture.output(expect_invisible(print(summary(x))))
 
-  expect_identical(out[1L], "Stratified allocation (Neyman, 3 strata)")
+  expect_identical(out[1L], "Stratified allocation (optimal, 3 strata)")
   headings <- c(
     "Integer solution",
     "Continuous solution",

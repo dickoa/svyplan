@@ -37,6 +37,7 @@
 #'   \item{`input`}{Source of the components: `"frame"`, `"weighted"` (a
 #'     sample with within-cluster weights), `"deff"` or `"se"` (a published
 #'     design effect or standard error).}
+#'   \item{`n_psu`}{Number of PSUs of a frame, without `strata` only.}
 #'   \item{`estimator`}{Estimator of the components, `"ratio"` or
 #'     `"expansion"`. `NA` for a derived `icc`.}
 #'   \item{`diagnostics`}{For a weighted sample of two or three stages, a
@@ -470,7 +471,8 @@
 #' as.data.frame(vc2)
 #'
 #' # The components as icc of n_cluster()
-#' n_cluster(stage_cost = c(500, 50), icc = vc2, budget = 100000)
+#' n_cluster(stage_cost = c(500, 50), icc = vc2, budget = 100000,
+#'           N = c(20, 200))
 #'
 #' # Estimate components from a two-stage PPS sample: 8 districts drawn
 #' # with replacement in proportion to a size measure, 4 of 10 units taken
@@ -1598,6 +1600,9 @@ varcomp.survey.design <- function(
   names(sel) <- paste0("stage_", seq_len(n_boundaries))
   vc$selection <- sel
   vc$input <- if (sample) "weighted" else "frame"
+  if (!sample && is.null(strata)) {
+    vc$n_psu <- length(unique(stage_id[[1L]]))
+  }
   if (!moments) {
     attr(vc, "moments") <- NULL
   }

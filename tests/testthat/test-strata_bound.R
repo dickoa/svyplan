@@ -109,7 +109,7 @@ test_that("validates finite thresholds and costs", {
 test_that("validates method", {
   expect_error(
     strata_bound(x_unif, n_strata = 3, method = "invalid"),
-    "'arg' should be one of"
+    "'method' must be one of"
   )
 })
 
@@ -158,7 +158,7 @@ test_that("validates alloc", {
   )
   expect_error(
     strata_bound(x_unif, n_strata = 3, n = 100, alloc = "invalid"),
-    "'arg' should be one of"
+    "'alloc' must be one of"
   )
   expect_error(
     strata_bound(x_unif, n_strata = 3, n = 100, alloc = list(q1 = 1)),

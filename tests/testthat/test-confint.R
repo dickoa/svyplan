@@ -28,15 +28,15 @@ test_that("proportion confint uses the net sample, not n/deff, in the FPC", {
 })
 
 test_that("confint.svyplan_n works for mean", {
-  result <- n_mean(var = 100, moe = 2, mu = 50)
+  result <- n_mean(var = 100, moe = 2, mean = 50)
   ci <- confint(result)
   mid <- (ci[1, 1] + ci[1, 2]) / 2
   expect_equal(mid, 50, tolerance = 1e-6)
 })
 
-test_that("confint.svyplan_n fails for mean without mu", {
+test_that("confint.svyplan_n fails for mean result without mean", {
   result <- n_mean(var = 100, moe = 2)
-  expect_error(confint(result), "mu.*required")
+  expect_error(confint(result), "mean.*required")
 })
 
 test_that("confint.svyplan_n fails for multi type", {
@@ -104,15 +104,15 @@ test_that("confint.svyplan_prec logodds interval is asymmetric around p", {
 })
 
 test_that("confint.svyplan_prec works for mean", {
-  result <- prec_mean(var = 100, n = 400, mu = 50)
+  result <- prec_mean(var = 100, n = 400, mean = 50)
   ci <- confint(result)
   mid <- (ci[1, 1] + ci[1, 2]) / 2
   expect_equal(mid, 50, tolerance = 1e-6)
 })
 
-test_that("confint.svyplan_prec fails for mean without mu", {
+test_that("confint.svyplan_prec fails for mean result without mean", {
   result <- prec_mean(var = 100, n = 400)
-  expect_error(confint(result), "mu.*required")
+  expect_error(confint(result), "mean.*required")
 })
 
 test_that("confint.svyplan_prec fails for cluster type", {
@@ -164,7 +164,7 @@ test_that("Wilson confint: higher deff widens CI", {
 
 test_that("a level above 1 - 1e-10 is an error, as alpha below 1e-10 is", {
   fits <- list(
-    n_mean(var = 100, mu = 50, moe = 2),
+    n_mean(var = 100, mean = 50, moe = 2),
     n_prop(p = 0.3, moe = 0.05, method = "beta"),
     prec_prop(p = 0.3, n = 300, method = "beta", df = 25)
   )

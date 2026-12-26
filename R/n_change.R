@@ -240,6 +240,7 @@ n_change.default <- function(
   df = NULL,
   plan = NULL
 ) {
+  .check_target_range(moe, cv, rmoe, prop = !is.null(p))
   .plan <- .merge_plan_args(plan, n_change.default, match.call(), environment())
   if (!is.null(.plan)) {
     return(do.call(n_change.default, c(.plan, list(...))))
@@ -460,6 +461,7 @@ n_change.svyplan_prec <- function(
   cv = NULL,
   rmoe = NULL
 ) {
+  .check_target_range(moe, cv, rmoe, prop = !is.null(var$params$p))
   x <- var
   if (x$type != "change") {
     stop("n_change requires a svyplan_prec of type 'change'", call. = FALSE)

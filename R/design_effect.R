@@ -346,8 +346,8 @@ design_effect.svyplan_cluster <- function(
 
 #' @describeIn design_effect Reads the design of a [prec_cluster()] result
 #'   as for [n_cluster()], or the stratum counts of a [prec_alloc()] result
-#'   as for [n_alloc()]. The other `svyplan_prec` types store the `deff`
-#'   given as input, and are an error.
+#'   as for [n_alloc()]. The other `svyplan_prec` types return their input
+#'   `deff`.
 #' @export
 design_effect.svyplan_prec <- function(
   x,
@@ -362,13 +362,8 @@ design_effect.svyplan_prec <- function(
     return(.deff_alloc(x, weights, aux_r2 = aux_r2))
   }
   if (!identical(x$type, "cluster")) {
-    stop(
-      sprintf(
-        "design_effect() accepts a cluster design or an allocation; this is a '%s' result, whose design effect is its input 'deff'",
-        x$type
-      ),
-      call. = FALSE
-    )
+    .refuse_components(weights, strata, aux_r2)
+    return(.deff_from_input(x))
   }
   if ("deff" %in% names(x$params$indicators)) {
     stop(
@@ -504,18 +499,55 @@ design_effect.svyplan_alloc <- function(
   d
 }
 
-#' @describeIn design_effect A sizing result stores the `deff` given as
-#'   input and is an error.
+#' @describeIn design_effect Returns the input `deff` of a result with one
+#'   indicator. An [n_multi()] result is an error.
 #' @export
 design_effect.svyplan_n <- function(x, ..., weights = NULL) {
   .check_unused_dots(...)
-  stop(
-    sprintf(
-      "design_effect() accepts a stratified allocation; this is a '%s' result, whose design effect is its input 'deff'",
-      x$type
-    ),
-    call. = FALSE
+  .refuse_components(weights)
+  .deff_from_input(x)
+}
+
+#' The input `deff` of a result with one indicator
+#' @keywords internal
+#' @noRd
+.input_deff <- function(x) {
+  if (identical(x$type, "multi")) {
+    stop(
+      "each indicator of a multi-indicator result has its own design effect, in the 'deff' column of its table",
+      call. = FALSE
+    )
+  }
+  as.double(x$params[["deff"]] %||% 1)
+}
+
+#' @keywords internal
+#' @noRd
+.deff_from_input <- function(x) {
+  deff <- .input_deff(x)
+  .new_svyplan_deff(
+    deff,
+    components = c(input = deff),
+    notes = c(input = sprintf("input deff = %.4g", deff))
   )
+}
+
+#' Design components apply to a design that a result stores
+#' @keywords internal
+#' @noRd
+.refuse_components <- function(weights = NULL, strata = NULL, aux_r2 = NULL) {
+  given <- c(
+    weights = !is.null(weights),
+    strata = !is.null(strata),
+    aux_r2 = !is.null(aux_r2)
+  )
+  if (any(given)) {
+    stop(
+      .quote_names(names(given)[given]),
+      " cannot be combined with the input 'deff' of this result. Give the components without 'x'",
+      call. = FALSE
+    )
+  }
 }
 
 #' Design effect of a one-measure allocation at its own stratum rates

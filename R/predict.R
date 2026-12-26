@@ -83,7 +83,7 @@
 #'
 #' - **`n_prop`**: `p`, `moe`, `rmoe`, `cv`, `alpha`, `N`, `deff`,
 #'   `resp_rate`, `eligibility_rate`, `eligible_per_unit`, `df`, `min_cases`
-#' - **`n_mean`**: `var`, `mu`, `moe`, `rmoe`, `cv`, `alpha`, `N`, `deff`,
+#' - **`n_mean`**: `var`, `mean`, `moe`, `rmoe`, `cv`, `alpha`, `N`, `deff`,
 #'   `resp_rate`, `eligibility_rate`, `eligible_per_unit`, `df`
 #' - **`n_ratio`**: `r`, `cv_num`, `cv_den`, `component_cor`, `moe`, `rmoe`,
 #'   `cv`, `alpha`, `N`, `deff`, `resp_rate`, `eligibility_rate`,
@@ -98,7 +98,7 @@
 #'   estimand. Varying `overlap` and `overlap_cor` compares a rotation with
 #'   a new sample at each round.
 #' - **`n_pooled`**: `moe`, `rmoe`, `cv`, `alpha`, `N`, `deff`, `resp_rate`,
-#'   `eligibility_rate`, `eligible_per_unit`, `df`, `mu` on the mean scale, `r`, `cv_num`,
+#'   `eligibility_rate`, `eligible_per_unit`, `df`, `mean` on the mean scale, `r`, `cv_num`,
 #'   `cv_den` and `component_cor` on the ratio scale. Where the overlap is
 #'   the same at every lag, also `overlap`. Where the correlation is, also
 #'   `overlap_cor`. Where both are, also `occasions`, because a shaped
@@ -147,9 +147,9 @@
 #' - **`prec_prop`**: `p`, `n`, `alpha`, `N`, `deff`, `resp_rate`,
 #'   `eligibility_rate`, `eligible_per_unit`, `df`. A result that solved for
 #'   `p` varies the target it solved from, `cv` or `rmoe`, in place of `p`.
-#' - **`prec_mean`**: `var`, `n`, `mu`, `alpha`, `N`, `deff`, `resp_rate`,
+#' - **`prec_mean`**: `var`, `n`, `mean`, `alpha`, `N`, `deff`, `resp_rate`,
 #'   `eligibility_rate`, `eligible_per_unit`, `df`. A result that solved for
-#'   `mu` varies the target it solved from, `cv` or `rmoe`, in place of `mu`.
+#'   `mean` varies the target it solved from, `cv` or `rmoe`, in place of `mean`.
 #' - **`prec_ratio`**: `r`, `n`, `cv_num`, `cv_den`, `component_cor`,
 #'   `alpha`, `N`, `deff`, `resp_rate`, `eligibility_rate`,
 #'   `eligible_per_unit`, `df`
@@ -159,7 +159,7 @@
 #'   `cv_num`, `cv_den` and `component_cor` on the ratio scale, each applied
 #'   to both occasions.
 #' - **`prec_pooled`**: `n`, `alpha`, `N`, `deff`, `resp_rate`,
-#'   `eligibility_rate`, `eligible_per_unit`, `df`, `mu` on the mean scale, and `r`, `cv_num`,
+#'   `eligibility_rate`, `eligible_per_unit`, `df`, `mean` on the mean scale, and `r`, `cv_num`,
 #'   `cv_den` and `component_cor` on the ratio scale. Where the
 #'   overlap is the same at every lag, also `overlap`. Where the correlation
 #'   is, also `overlap_cor`. Where both are, also `occasions`. `cor_decay`
@@ -391,7 +391,7 @@ predict.svyplan_n <- function(object, newdata, ..., solution = "integer") {
     base <- object$params
     method <- object$method %||% "wald"
 
-    newdata <- .validate_newdata(newdata, allowed)
+    newdata <- .validate_newdata(newdata, allowed, prop = TRUE)
     resolved <- .resolve_targets(newdata, base)
     base <- resolved$base
 
@@ -417,7 +417,7 @@ predict.svyplan_n <- function(object, newdata, ..., solution = "integer") {
     allowed <- c(
       "var",
       "sd",
-      "mu",
+      "mean",
       "moe",
       "cv",
       "rmoe",
@@ -439,7 +439,7 @@ predict.svyplan_n <- function(object, newdata, ..., solution = "integer") {
     .predict_grid(newdata, base, absent_if_na = resolved$absent, function(p) {
       res <- n_mean.default(
         var = if (!is.null(p$sd)) .resolve_var(NULL, p$sd) else p$var,
-        mu = p$mu,
+        mean = p[["mean"]],
         moe = p$moe,
         cv = p$cv,
         rmoe = p$rmoe,
@@ -517,7 +517,11 @@ predict.svyplan_n <- function(object, newdata, ..., solution = "integer") {
       if (!is.null(base[["r"]])) c("cv_num", "cv_den", "component_cor")
     )
 
-    newdata <- .validate_newdata(newdata, allowed)
+    newdata <- .validate_newdata(
+      newdata,
+      allowed,
+      prop = !is.null(object$params[["p"]])
+    )
     resolved <- .resolve_targets(newdata, base)
     base <- resolved$base
 
@@ -576,11 +580,15 @@ predict.svyplan_n <- function(object, newdata, ..., solution = "integer") {
       if (flat_ov && (flat_cor || !is.null(base$cor_decay))) "occasions",
       if (flat_ov) "overlap",
       if (flat_cor || !is.null(base$cor_decay)) "overlap_cor",
-      if (.repeated_free_level(base)) "mu",
+      if (.repeated_free_level(base)) "mean",
       if (!is.null(base[["r"]])) c("r", "cv_num", "cv_den", "component_cor")
     )
 
-    newdata <- .validate_newdata(newdata, allowed)
+    newdata <- .validate_newdata(
+      newdata,
+      allowed,
+      prop = !is.null(object$params[["p"]])
+    )
     resolved <- .resolve_targets(newdata, base)
     base <- resolved$base
     if (flat_ov) {
@@ -598,7 +606,7 @@ predict.svyplan_n <- function(object, newdata, ..., solution = "integer") {
       res <- do.call(
         n_pooled.default,
         c(
-          .repeated_scale_args(p, "mu"),
+          .repeated_scale_args(p, "mean"),
           list(
             occasions = p$occasions,
             moe = p$moe,
@@ -675,7 +683,11 @@ predict.svyplan_alloc <- function(
     alloc_q = base$alloc_q %||% 0.5
   )
 
-  newdata <- .validate_newdata(newdata, allowed)
+  newdata <- .validate_newdata(
+    newdata,
+    allowed,
+    prop = .is_prop_frame(object$params$frame)
+  )
 
   sizes <- intersect(c("n", "budget"), names(newdata))
   has_target <- any(c("cv", "moe", "rmoe") %in% names(newdata))
@@ -1474,7 +1486,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
       "var",
       "sd",
       "n",
-      "mu",
+      "mean",
       "alpha",
       "N",
       "deff",
@@ -1484,10 +1496,10 @@ predict.svyplan_prec <- function(object, newdata, ...) {
       "df"
     )
     base <- object$params
-    if (identical(solved, "mu")) {
+    if (identical(solved, "mean")) {
       metric <- if (is.null(base$rmoe)) "cv" else "rmoe"
-      allowed <- c(setdiff(allowed, "mu"), metric)
-      base$mu <- NULL
+      allowed <- c(setdiff(allowed, "mean"), metric)
+      base$mean <- NULL
       base[[metric]] <- object[[metric]]
     }
 
@@ -1498,7 +1510,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
       res <- prec_mean.default(
         var = if (!is.null(p$sd)) .resolve_var(NULL, p$sd) else p$var,
         n = p$n,
-        mu = p$mu,
+        mean = p[["mean"]],
         cv = p$cv,
         rmoe = p$rmoe,
         alpha = p$alpha,
@@ -1515,8 +1527,8 @@ predict.svyplan_prec <- function(object, newdata, ...) {
         cv = res$cv,
         rmoe = res$rmoe
       )
-      if (identical(solved, "mu")) {
-        out <- cbind(data.frame(mu = res$params$mu), out)
+      if (identical(solved, "mean")) {
+        out <- cbind(data.frame(mean = res$params$mean), out)
       }
       out
     })
@@ -1632,7 +1644,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
     "eligibility_rate",
     "eligible_per_unit",
     "df",
-    if (.repeated_free_level(base)) "mu",
+    if (.repeated_free_level(base)) "mean",
     if (!is.null(base[["r"]])) c("r", "cv_num", "cv_den", "component_cor"),
     "cor_decay",
     if (flat_ov && (flat_cor || !is.null(base$cor_decay))) "occasions",
@@ -1655,7 +1667,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
     res <- do.call(
       prec_pooled.default,
       c(
-        .repeated_scale_args(p, "mu"),
+        .repeated_scale_args(p, "mean"),
         list(
           n = p$n,
           occasions = p$occasions,
@@ -2093,7 +2105,8 @@ predict.svyplan_prec <- function(object, newdata, ...) {
   newdata,
   allowed,
   allowed_character = character(0),
-  allowed_list = character(0)
+  allowed_list = character(0),
+  prop = FALSE
 ) {
   if (!is.data.frame(newdata)) {
     stop("'newdata' must be a data frame", call. = FALSE)
@@ -2128,6 +2141,13 @@ predict.svyplan_prec <- function(object, newdata, ...) {
   }
 
   newdata <- .check_table_columns(newdata, "newdata")
+  .check_target_range(
+    newdata[["moe"]],
+    newdata[["cv"]],
+    newdata[["rmoe"]],
+    prop = prop,
+    internal = FALSE
+  )
 
   unset <- vapply(
     newdata,

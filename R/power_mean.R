@@ -2,7 +2,8 @@
 #'
 #' Computes the sample size, the power or the minimum detectable effect
 #' (MDE) of a two-sample test of means. The quantity solved for is the one
-#' of `n`, `power` and `effect` left `NULL`, exactly one of them.
+#' of `n`, `power` and `effect` that is not given, and `power` is 0.80 when
+#' `n` or `effect` is solved for.
 #'
 #' @param var Within-group population variance, a scalar for equal
 #'   variances or a length-2 vector `c(var1, var2)`.
@@ -12,15 +13,19 @@
 #'   for the MDE.
 #' @param n Per-group sample size, a scalar for equal groups or a length-2
 #'   vector `c(n1, n2)`, or `NULL` to solve for it.
-#' @param power Target power, in (0, 1), or `NULL` to solve for the power.
+#' @param power Target power, in (0, 1), 0.80 by default. With both `n` and
+#'   `effect` given, leave it out or `NULL` to solve for the power.
 #'   When the sample size or the MDE is solved, it must exceed `alpha`, the
 #'   power at zero effect.
 #' @param alpha Significance level, default 0.05.
 #' @param N Population size for the finite population correction. A scalar
 #'   applies to both groups, and a length-2 vector `c(N1, N2)` gives the size
-#'   of each group. `Inf` applies no correction to that group.
-#' @param deff Design effect, positive. A value below 1 is valid for an
-#'   efficient design, such as stratified sampling with Neyman allocation.
+#'   of each group. `Inf` applies no correction to that group. A finite `N`
+#'   compares the two finite populations. Omit it when the test concerns a
+#'   wider population or a process, as in the evaluation of a program.
+#' @param deff Design effect of the estimated difference, and not of one
+#'   group, positive. A value below 1 is valid for an efficient design, such
+#'   as stratified sampling with Neyman allocation.
 #' @param resp_rate Expected response rate among eligible units, in (0, 1\],
 #'   1 by default. The required sample size is increased by the factor
 #'   `1 / resp_rate`. The nonresponse section of [svyplan-package] defines
@@ -182,6 +187,9 @@ power_mean.default <- function(
   overlap_draw = c("fixed", "independent"),
   plan = NULL
 ) {
+  if (missing(power) && !is.null(n) && !is.null(effect)) {
+    power <- NULL
+  }
   .plan <- .merge_plan_args(
     plan,
     power_mean.default,

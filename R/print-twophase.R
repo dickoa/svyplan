@@ -69,7 +69,7 @@
 #' @noRd
 .twophase_cv_entry <- function(cv, p) {
   if (is.na(cv)) {
-    return("needs mu or a mean column")
+    return("needs a mean")
   }
   paste0(
     .twophase_cv_value(cv, p),

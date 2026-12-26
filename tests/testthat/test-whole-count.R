@@ -12,7 +12,7 @@ round_trips <- list(
     n_prop(prec_prop(p = 0.3, n = k, N = 5000, resp_rate = 0.7, deff = 1.3))
   },
   n_mean = function(k) {
-    n_mean(prec_mean(var = 100, mu = 50, n = k, N = 5000))
+    n_mean(prec_mean(var = 100, mean = 50, n = k, N = 5000))
   },
   n_ratio = function(k) {
     n_ratio(prec_ratio(

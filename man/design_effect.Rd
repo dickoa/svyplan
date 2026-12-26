@@ -269,8 +269,8 @@ error.
 
 \item \code{design_effect(svyplan_prec)}: Reads the design of a \code{\link[=prec_cluster]{prec_cluster()}} result
 as for \code{\link[=n_cluster]{n_cluster()}}, or the stratum counts of a \code{\link[=prec_alloc]{prec_alloc()}} result
-as for \code{\link[=n_alloc]{n_alloc()}}. The other \code{svyplan_prec} types store the \code{deff}
-given as input, and are an error.
+as for \code{\link[=n_alloc]{n_alloc()}}. The other \code{svyplan_prec} types return their input
+\code{deff}.
 
 \item \code{design_effect(svyplan_varcomp)}: Reads \code{icc} and \code{var_ratio} of a \code{\link[=varcomp]{varcomp()}}
 estimate. The stage takes are a design choice, so \code{take}, of length
@@ -288,8 +288,8 @@ weighting loss of its takes that respond,
 the ratio when every stratum has the same variance. \code{weights} is for an
 \emph{additional} expected adjustment only. See the \code{weights} argument.
 
-\item \code{design_effect(svyplan_n)}: A sizing result stores the \code{deff} given as
-input and is an error.
+\item \code{design_effect(svyplan_n)}: Returns the input \code{deff} of a result with one
+indicator. An \code{\link[=n_multi]{n_multi()}} result is an error.
 
 }}
 \examples{

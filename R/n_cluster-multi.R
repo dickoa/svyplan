@@ -22,10 +22,12 @@ n_cluster.data.frame <- function(
   control = NULL,
   plan = NULL
 ) {
+  .check_table_target_range(x)
   dots <- list(...)
   col_carried <- c(
     icc = "icc_1",
     unit_relvar = "unit_relvar",
+    p = "p",
     var_ratio = "var_ratio_1",
     cv = "cv"
   )
@@ -47,8 +49,9 @@ n_cluster.data.frame <- function(
   if (!is.null(.plan)) {
     return(do.call(n_cluster.data.frame, c(.plan, dots)))
   }
-  x <- .check_table_columns(x, "'x'")
+  x <- .check_table_columns(x, "'x'", "indicators", domains)
   .check_unused_dots(...)
+  x <- .two_stage_icc(x, length(stage_cost %||% stage_n), domains)
   .refuse_unnumbered_stage_columns(x, "x")
   for (nm in c(
     "budget",
@@ -1993,8 +1996,10 @@ prec_cluster.data.frame <- function(
   if (!is.null(.plan)) {
     return(do.call(prec_cluster.data.frame, c(.plan, dots)))
   }
-  x <- .check_table_columns(x, "'x'")
+  x <- .check_table_columns(x, "'x'", "indicators", domains)
   .check_unused_dots(...)
+  takes <- grep("^take_[0-9]+$", names(x), value = TRUE)
+  x <- .two_stage_icc(x, length(takes) + 1L, domains)
   .refuse_unnumbered_stage_columns(x, "x")
 
   x <- as.data.frame(x)

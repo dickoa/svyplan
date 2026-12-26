@@ -9,7 +9,7 @@ test_that("NA in df or min_cases reads as not set on every route", {
   )
   g <- predict(f, data.frame(min_cases = c(NA, 200)), solution = "continuous")
   expect_equal(g$.n[1], f$continuous$n)
-  m <- n_mean(var = 100, mu = 50, cv = 0.05)
+  m <- n_mean(var = 100, mean = 50, cv = 0.05)
   expect_equal(
     predict(m, data.frame(df = NA), solution = "continuous")$.n,
     m$continuous$n

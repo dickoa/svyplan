@@ -52,7 +52,7 @@ test_that("n_mean CV mode matches Cochran formula", {
   cv <- 0.05
   CVpop <- sqrt(S2) / mu
   n0 <- CVpop^2 / cv^2
-  result <- n_mean(var = S2, mu = mu, cv = cv)
+  result <- n_mean(var = S2, mean = mu, cv = cv)
   expect_equal(result$continuous$n, n0, tolerance = 1e-6)
 })
 

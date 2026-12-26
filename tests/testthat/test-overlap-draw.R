@@ -522,7 +522,7 @@ test_that("a plan profile stores the draw and validates it", {
   expect_error(svyplan(overlap_draw = "random"), "'fixed' or 'independent'")
   expect_error(
     prec_change(var = 100, n = 40, overlap_draw = "random"),
-    "should be one of"
+    "'overlap_draw' must be one of"
   )
 })
 

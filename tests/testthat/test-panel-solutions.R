@@ -109,8 +109,8 @@ test_that("as.data.frame() of a panel fit gives the wave table of a solution", {
   expect_equal(both$n_resp[1:3], plan$waves$n_resp)
   expect_equal(both$n_resp[4:6], plan$continuous$waves$n_resp)
   given <- prec_panel(
-    1107,
     n_prop(p = 0.3, moe = 0.03),
+    1107,
     retention = c(0.9, 0.9)
   )
   expect_identical(as.data.frame(given), given$waves)

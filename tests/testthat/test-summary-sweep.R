@@ -58,7 +58,7 @@ sweep_cases <- function() {
   list(
     svyplan = svyplan(deff = 2),
     n_proportion = n_prop(p = 0.3, moe = 0.05),
-    n_mean = n_mean(var = 100, mu = 50, cv = 0.05),
+    n_mean = n_mean(var = 100, mean = 50, cv = 0.05),
     n_ratio = n_ratio(
       r = 0.5,
       cv_num = 0.3,
@@ -71,7 +71,7 @@ sweep_cases <- function() {
     n_change_two_frames = n_change(var = 100, moe = 2, N = c(5000, 8000)),
     n_pooled = n_pooled(var = 100, moe = 2, occasions = 3),
     prec_proportion = prec_prop(p = 0.3, n = 400),
-    prec_mean = prec_mean(var = 100, mu = 50, n = 400),
+    prec_mean = prec_mean(var = 100, mean = 50, n = 400),
     prec_change = prec_change(var = 100, n = 400),
     prec_pooled = prec_pooled(var = 100, n = 400, occasions = 3),
     prec_multi = prec_multi(transform(ind[, 1:2], n = 400)),

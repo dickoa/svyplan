@@ -1332,18 +1332,7 @@
   H <- nrow(frame)
   N_h <- frame$N
   take <- .psu_take(frame, psu, stratum)
-  if (
-    !is.numeric(n) ||
-      length(n) != H ||
-      anyNA(n) ||
-      any(!is.finite(n)) ||
-      any(n <= 0)
-  ) {
-    stop(
-      "'n' must be a positive finite numeric vector with length nrow(frame)",
-      call. = FALSE
-    )
-  }
+  .check_stratum_sizes(n, H, "prec_alloc_joint")
   n_h <- as.numeric(.align_stratum_vector(n, stratum, "n"))
   cutoff <- .psu_cutoff(certainty_cutoff, frame)
   zone_m <- .psu_zone_m(n_psu_per_zone)

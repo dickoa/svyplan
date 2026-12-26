@@ -16,7 +16,7 @@
 #'   `alloc`, `min_n_stratum`, `max_n_stratum`, `min_n_domain`, `alloc_q`,
 #'   `phase1_cost`.
 #'
-#' @return A `svyplan` object.
+#' @return A `svyplan_profile` object.
 #'
 #' @details
 #' The profile stores design parameters that are shared across multiple
@@ -72,7 +72,7 @@
 #' only a scalar `unit_cost` passes to that function from a profile. A
 #' vector is an error there, so it is never applied to the wrong strata.
 #'
-#' Estimand-specific values (`p`, `var`, `mu`, `moe`, `cv`, `n`, `power`,
+#' Estimand-specific values (`p`, `var`, `mean`, `moe`, `cv`, `n`, `power`,
 #' `effect`) are arguments of each function, and a profile with one of them
 #' is an error.
 #'
@@ -90,14 +90,14 @@
 #'
 #' # Use via named argument
 #' n_prop(p = 0.3, moe = 0.05, plan = plan)
-#' n_mean(var = 100, mu = 50, cv = 0.05, plan = plan)
+#' n_mean(var = 100, mean = 50, cv = 0.05, plan = plan)
 #' power_prop(p1 = 0.30, p2 = 0.35, plan = plan)
 #' n_multi(data.frame(p = 0.05, moe = 0.02), plan = svyplan(prop_method = "wilson"))
 #'
 #' # Use via pipe
 #' plan |> n_prop(0.3, moe = 0.05)
 #' plan |> n_prop(p = 0.3, moe = 0.05)
-#' plan |> n_mean(100, mu = 50, cv = 0.05)
+#' plan |> n_mean(100, mean = 50, cv = 0.05)
 #' plan |> power_prop(0.30, p2 = 0.35)
 #'
 #' # Cluster context
@@ -114,12 +114,12 @@ svyplan <- function(...) {
   .validate_plan_defaults(defaults)
   ## An explicit NULL unsets a default, as it does in update().
   defaults <- defaults[!vapply(defaults, is.null, logical(1))]
-  structure(list(defaults = defaults), class = "svyplan")
+  structure(list(defaults = defaults), class = "svyplan_profile")
 }
 
 #' @rdname print.svyplan
 #' @export
-print.svyplan <- function(x, ...) {
+print.svyplan_profile <- function(x, ...) {
   .check_unused_dots(...)
   cat(.lines_profile(x), sep = "\n")
   invisible(x)
@@ -127,7 +127,7 @@ print.svyplan <- function(x, ...) {
 
 #' @rdname print.svyplan
 #' @export
-format.svyplan <- function(x, ...) {
+format.svyplan_profile <- function(x, ...) {
   .check_unused_dots(...)
   paste0("svyplan [", .fmt_count_noun(length(x$defaults), "default"), "]")
 }
@@ -175,9 +175,9 @@ format.svyplan <- function(x, ...) {
 }
 
 #' @rdname svyplan
-#' @param object A `svyplan` object to update.
+#' @param object A `svyplan_profile` object to update.
 #' @export
-update.svyplan <- function(object, ...) {
+update.svyplan_profile <- function(object, ...) {
   dots <- list(...)
   nms <- names(dots)
   if (
@@ -190,6 +190,45 @@ update.svyplan <- function(object, ...) {
   new_defaults <- modifyList(object$defaults, dots)
   do.call(svyplan, new_defaults)
 }
+
+#' The error of `update()` on a result
+#' @keywords internal
+#' @noRd
+.stop_update_result <- function(object, ...) {
+  several <- !inherits(object, c("svyplan_panel", "svyplan_varcomp"))
+  stop(
+    "update() applies to a svyplan() profile. To change an input, call the planning function again",
+    if (several) ", or use predict() for several values",
+    call. = FALSE
+  )
+}
+
+#' @exportS3Method stats::update
+update.svyplan_n <- .stop_update_result
+
+#' @exportS3Method stats::update
+update.svyplan_alloc <- .stop_update_result
+
+#' @exportS3Method stats::update
+update.svyplan_cluster <- .stop_update_result
+
+#' @exportS3Method stats::update
+update.svyplan_twophase <- .stop_update_result
+
+#' @exportS3Method stats::update
+update.svyplan_power <- .stop_update_result
+
+#' @exportS3Method stats::update
+update.svyplan_panel <- .stop_update_result
+
+#' @exportS3Method stats::update
+update.svyplan_prec <- .stop_update_result
+
+#' @exportS3Method stats::update
+update.svyplan_strata <- .stop_update_result
+
+#' @exportS3Method stats::update
+update.svyplan_varcomp <- .stop_update_result
 
 #' @keywords internal
 #' @noRd
@@ -233,8 +272,13 @@ update.svyplan <- function(object, ...) {
   if (length(bad) > 0L) {
     stop(
       sprintf(
-        "unknown default(s): %s. Allowed: %s",
+        "unknown default(s): %s.%s Allowed: %s",
         paste(bad, collapse = ", "),
+        if ("method" %in% bad) {
+          " Use 'prop_method' for the interval method of a proportion."
+        } else {
+          ""
+        },
         paste(allowed, collapse = ", ")
       ),
       call. = FALSE

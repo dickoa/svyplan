@@ -235,7 +235,7 @@ test_that("prop_method is ignored for mean rows in mixed targets", {
   res <- nm(df)
 
   ref_prop <- n_prop(p = 0.05, moe = 0.02, method = "wilson")$continuous$n
-  ref_mean <- n_mean(var = 100, mu = 50, cv = 0.05)$continuous$n
+  ref_mean <- n_mean(var = 100, mean = 50, cv = 0.05)$continuous$n
 
   expect_equal(res$continuous$detail$.n[1], ref_prop, tolerance = 1e-6)
   expect_equal(res$continuous$detail$.n[2], ref_mean, tolerance = 1e-6)
@@ -266,7 +266,7 @@ test_that("simple proportion mode keeps n_prop method restrictions", {
 test_that("single mean CV mode matches n_mean", {
   df <- data.frame(var = 100, mean = 50, cv = 0.05)
   res <- nm(df)
-  ref <- n_mean(var = 100, mu = 50, cv = 0.05)
+  ref <- n_mean(var = 100, mean = 50, cv = 0.05)
   expect_equal(res$continuous$n, ref$continuous$n, tolerance = 1e-6)
 })
 
@@ -1130,7 +1130,7 @@ test_that("the indicators cluster mode errors on invalid allocation", {
   df <- data.frame(p = 0.3, moe = 0.05)
   expect_error(
     nm(df, stage_cost = c(500, 50), allocation = "yes"),
-    "should be one of"
+    "'allocation' must be one of"
   )
   expect_error(
     nm(df, stage_cost = c(500, 50), allocation = NA),
@@ -2524,8 +2524,7 @@ test_that("a stage-specific indicator column without its stage number is an erro
   expect_error(
     n_cluster(
       data.frame(name = "a", p = 0.3, cv = 0.05, icc = 0.05),
-      stage_cost = c(500, 20),
-      stage_n = c(50, NA)
+      stage_cost = c(500, 50, 20)
     ),
     "Did you mean .*icc_1"
   )

@@ -273,6 +273,18 @@
   keys
 }
 
+#' The sizes by stratum in the print of an allocation
+#' @keywords internal
+#' @noRd
+.strata_table <- function(detail) {
+  out <- .stratum_keys(detail)
+  takes <- grep("^[.]take_[0-9]+$", names(detail), value = TRUE)
+  for (nm in intersect(c("N", ".n_1", takes, ".n"), names(detail))) {
+    out[[sub("^[.]", "", nm)]] <- vapply(detail[[nm]], .fmt_count_n, "")
+  }
+  .joint_table("Strata", out, 12L, "as.data.frame()")
+}
+
 #' One label per stratum, the identifying columns joined with a slash
 #' @keywords internal
 #' @noRd

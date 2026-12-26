@@ -1310,7 +1310,7 @@
   }
   if (has_r) {
     if (!is.null(mu)) {
-      stop("'mu' is 'r' for a ratio; do not supply it", call. = FALSE)
+      stop("'mean' is 'r' for a ratio; do not supply it", call. = FALSE)
     }
     rat <- .ratio_occasions(
       r,
@@ -1333,7 +1333,7 @@
   if (has_p) {
     if (!is.null(mu)) {
       stop(
-        "'mu' is 'p' on the proportion scale; do not supply it",
+        "'mean' is 'p' on the proportion scale; do not supply it",
         call. = FALSE
       )
     }
@@ -1352,7 +1352,7 @@
   var <- .resolve_var(var, sd)
   check_scalar(var, "var")
   if (!is.null(mu)) {
-    check_scalar(mu, "mu", positive = FALSE)
+    check_scalar(mu, "mean", positive = FALSE)
   }
   list(
     var = var,

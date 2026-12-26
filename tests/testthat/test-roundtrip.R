@@ -28,7 +28,7 @@ test_that("n_prop -> prec_prop -> n_prop with cv override", {
 })
 
 test_that("n_mean -> prec_mean -> n_mean round-trip", {
-  s1 <- n_mean(var = 100, moe = 2, mu = 50)
+  s1 <- n_mean(var = 100, moe = 2, mean = 50)
   p1 <- prec_mean(s1, solution = "continuous")
   s2 <- n_mean(p1)
   expect_equal(s2$continuous$n, s1$continuous$n, tolerance = 1e-6)
@@ -88,7 +88,7 @@ test_that("prec_prop -> n_prop -> prec_prop round-trip", {
 })
 
 test_that("prec_mean -> n_mean -> prec_mean round-trip", {
-  p1 <- prec_mean(var = 100, n = 400, mu = 50)
+  p1 <- prec_mean(var = 100, n = 400, mean = 50)
   s1 <- n_mean(p1)
   p2 <- prec_mean(s1)
   expect_equal(p2$moe, p1$moe, tolerance = 1e-6)

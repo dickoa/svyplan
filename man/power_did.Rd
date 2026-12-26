@@ -67,7 +67,9 @@ solves for the MDE.}
 \item{n}{Per-arm sample size per wave, a scalar for equal arms or a
 length-2 vector \code{c(n_treat, n_control)}, or \code{NULL} to solve for it.}
 
-\item{power}{Target power, in (0, 1), or \code{NULL} to solve for the power.
+\item{power}{Target power, in (0, 1), 0.80 by default when \code{n} is solved
+for. With \code{n} given, leave it out or \code{NULL} to solve for the power, and
+write it to solve for the MDE.
 When the sample size or the MDE is solved, it must exceed \code{alpha}, the
 power at zero effect.}
 
@@ -75,9 +77,13 @@ power at zero effect.}
 
 \item{N}{Population size for the finite population correction. A scalar
 applies to both arms, and a length-2 vector \code{c(N_treat, N_control)}
-gives the size of each arm. \code{Inf} (default) applies no correction.}
+gives the size of each arm. \code{Inf} (default) applies no correction.
+A finite \code{N} compares the two finite populations. Omit it when the test
+concerns a wider population or a process, as in the evaluation of a
+program.}
 
-\item{deff}{Design effect, positive.}
+\item{deff}{Design effect of the estimated contrast, and not of one
+arm, positive.}
 
 \item{resp_rate}{Expected response rate among eligible units, in (0, 1],
 1 by default. The required sample size is increased by the factor
@@ -143,9 +149,9 @@ contrast.
 }
 \details{
 \code{treat} and \code{control} determine the contrast, so \code{effect} is optional.
-\code{n} or \code{power} left \code{NULL} is solved for. With both \code{n} and \code{power}
-given and \code{effect = NULL}, the MDE is solved for. Exactly one quantity is
-unknown.
+Without \code{n}, the sample size is solved for. With \code{n}, the power is solved
+for, and with \code{n} and \code{power} both written in the call and no \code{effect},
+the MDE.
 
 With positive fixed overlap, each arm must satisfy
 \code{(2 - overlap) * n_arm * resp_rate <= N_arm} at both supplied and
@@ -227,7 +233,7 @@ power_did(
 # MDE for means with n = 500
 power_did(
   treat = c(50, 55), control = c(50, 52),
-  outcome = "mean", var = 100, effect = NULL, n = 500
+  outcome = "mean", var = 100, n = 500, power = 0.8
 )
 
 # A panel overlap reduces the required n

@@ -235,6 +235,7 @@ prec_prop.default <- function(
     return(do.call(prec_prop.default, c(.plan, list(...))))
   }
   .check_unused_dots(...)
+  .require_args("n")
   if (is.null(p) + is.null(cv) + is.null(rmoe) != 2L) {
     stop("specify exactly one of 'p', 'cv', or 'rmoe'", call. = FALSE)
   }

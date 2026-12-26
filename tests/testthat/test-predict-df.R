@@ -3,7 +3,7 @@
 ## predict.svyplan_n() and predict.svyplan_prec(), are covered separately.
 
 test_that("predict on a sized mean keeps the object's own df", {
-  obj <- n_mean(var = 4, mu = 10, cv = 0.05, df = 12)
+  obj <- n_mean(var = 4, mean = 10, cv = 0.05, df = 12)
   grid <- predict(obj, data.frame(deff = c(1, 1.5)), solution = "continuous")
 
   # At deff = 1 the row is the object.
@@ -15,7 +15,7 @@ test_that("predict on a sized mean keeps the object's own df", {
 })
 
 test_that("predict on a mean precision result keeps the object's own df", {
-  obj <- prec_mean(var = 4, mu = 10, n = 200, df = 12)
+  obj <- prec_mean(var = 4, mean = 10, n = 200, df = 12)
   grid <- predict(obj, data.frame(n = c(200, 400)))
 
   expect_equal(grid$.se[1L], obj$se, tolerance = 1e-10)
@@ -25,7 +25,7 @@ test_that("predict on a mean precision result keeps the object's own df", {
 })
 
 test_that("df can be varied in a mean grid, both directions", {
-  sized <- n_mean(var = 4, mu = 10, moe = 0.5)
+  sized <- n_mean(var = 4, mean = 10, moe = 0.5)
   by_df <- predict(
     sized,
     data.frame(df = c(3, 10, 1e6)),
@@ -33,7 +33,7 @@ test_that("df can be varied in a mean grid, both directions", {
   )
   expect_true(all(diff(by_df$.n) < 0))
 
-  prec <- prec_mean(var = 4, mu = 10, n = 200)
+  prec <- prec_mean(var = 4, mean = 10, n = 200)
   prec_df <- predict(prec, data.frame(df = c(3, 10, 1e6)))
   expect_length(prec_df$.moe, 3L)
   expect_true(all(diff(prec_df$.moe) < 0))
@@ -41,7 +41,7 @@ test_that("df can be varied in a mean grid, both directions", {
 })
 
 test_that("a mean without df is unaffected", {
-  obj <- n_mean(var = 4, mu = 10, cv = 0.05)
+  obj <- n_mean(var = 4, mean = 10, cv = 0.05)
   grid <- predict(obj, data.frame(deff = c(1, 1.5)), solution = "continuous")
 
   expect_equal(grid$.moe[1L], obj$continuous$moe, tolerance = 1e-10)

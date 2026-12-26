@@ -221,6 +221,7 @@ The paired `prec_` functions compute precision under the same assumptions.
 | Ratio of totals | `n_ratio()`, `prec_ratio()` |
 | Several indicators | `n_multi()`, `prec_multi()` |
 | Multistage cluster sampling | `n_cluster()`, `prec_cluster()` |
+| Clusters with a fixed take | `n_cluster()`, `prec_cluster()` |
 | Stratum boundaries | `strata_bound()` |
 | Allocation by stratum | `n_alloc()`, `prec_alloc()` |
 | Joint allocation | `n_alloc_joint()`, `prec_alloc_joint()` |

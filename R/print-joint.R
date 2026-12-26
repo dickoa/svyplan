@@ -320,6 +320,7 @@
   rows <- c(
     list(
       n = .fmt_count_n(x$n),
+      n_1 = if (!register && !is.null(x$n_1)) .fmt_count_n(x$n_1),
       cost = .fmt_amount(x$cost),
       budget = if (budget_mode) {
         .joint_budget_entry(
@@ -360,6 +361,7 @@
   c(
     .joint_title(x, assessed = FALSE),
     .block_lines(rows),
+    .strata_table(x$detail),
     if (nrow(violated) > 0L) {
       .joint_table("Violated", .joint_constraint_rows(violated), 6L, where)
     } else {

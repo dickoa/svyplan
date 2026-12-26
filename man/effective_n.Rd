@@ -99,10 +99,8 @@ effective_n(x = NULL, ...)
 \item{x}{A \code{svyplan_deff} from \code{\link[=design_effect]{design_effect()}}, an \code{\link[=n_cluster]{n_cluster()}} or
 \code{\link[=prec_cluster]{prec_cluster()}} result, a \code{\link[=varcomp]{varcomp()}} estimate, an \code{\link[=n_alloc]{n_alloc()}} or
 \code{\link[=prec_alloc]{prec_alloc()}} result, or \code{NULL} (default) to build the design effect
-from the component arguments. An \code{\link[=n_prop]{n_prop()}} or \code{\link[=n_mean]{n_mean()}} result is an
-error, because its design effect is an input. For such a result, give
-\code{n = x$n} with the \code{deff}, \code{resp_rate}, \code{eligibility_rate} and
-\code{eligible_per_unit} of \code{x$params}.}
+from the component arguments. A result with one indicator, such as that
+of \code{\link[=n_prop]{n_prop()}} or \code{\link[=prec_mean]{prec_mean()}}, is read with its input \code{deff}.}
 
 \item{...}{Arguments passed to methods. An unused argument is an error.}
 
@@ -208,8 +206,7 @@ eligible respondents, as \code{cv} does.
 \code{\link[=prec_cluster]{prec_cluster()}} result, or the stratum counts of a \code{\link[=prec_alloc]{prec_alloc()}}
 result as for an allocation. On an \code{\link[=n_alloc]{n_alloc()}} fit, \code{prec_alloc(x)}
 assesses the integer solution, its whole counts and whole takes. The
-other \code{svyplan_prec} types
-store the \code{deff} given as input, and are an error.
+other \code{svyplan_prec} types are read as the sizing results.
 
 \item \code{effective_n(svyplan_varcomp)}: Uses the design of a \code{\link[=varcomp]{varcomp()}} estimate. \code{n}
 and the stage takes are design choices and are required.
@@ -226,8 +223,9 @@ whole takes, as \code{print()} does, and the continuous allocation with
 \code{solution = "continuous"}. A scalar \code{n} rescales
 the continuous allocation and keeps its stratum shares.
 
-\item \code{effective_n(svyplan_n)}: A sizing result stores the \code{deff} given as
-input and is an error.
+\item \code{effective_n(svyplan_n)}: Uses the size, the rates and the input \code{deff} of
+the result, per occasion for \code{\link[=n_change]{n_change()}} and \code{\link[=n_pooled]{n_pooled()}}. An
+\code{\link[=n_multi]{n_multi()}} result is an error, since each indicator has its own.
 
 }}
 \examples{

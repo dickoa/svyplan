@@ -204,8 +204,8 @@ test_that("a response rate the panel does not use is reported, once named", {
   # The other direction shares the assembly, so it shares the report.
   expect_warning(
     prec_panel(
-      1000,
       n_prop(p = 0.3, moe = 0.03, resp_rate = 0.5),
+      1000,
       retention = ret,
       resp_rate = 0.8
     ),
@@ -453,11 +453,11 @@ test_that("the embedded estimand and its design reach every wave", {
 test_that("the target's own precision statement never reverses the evaluator", {
   # 'cv' means a target here and an estimand to solve for in prec_mean(), so
   # a stored target arriving in the evaluator would return a solved mean.
-  target <- n_mean(var = 100, cv = 0.05, mu = 40)
+  target <- n_mean(var = 100, cv = 0.05, mean = 40)
   plan <- n_panel(target, retention = 0.9, resp_rate = 0.8)
   expect_equal(
     plan$continuous$se,
-    prec_mean(var = 100, n = plan$continuous$n_resp, mu = 40)$se,
+    prec_mean(var = 100, n = plan$continuous$n_resp, mean = 40)$se,
     tolerance = 1e-12
   )
   expect_equal(plan$continuous$cv, 0.05, tolerance = 1e-9)
@@ -598,7 +598,7 @@ test_that("design names the panel type and a design object is an error", {
   target <- prec_mean(var = 100, n = 100)
   expect_error(
     n_panel(target, retention = 0.9, design = "rotational"),
-    "'arg'"
+    "'design' must be one of"
   )
   fake <- structure(list(), class = "survey.design")
   expect_error(
@@ -997,7 +997,7 @@ test_that("summary counts agree with the counts print shows", {
 
 test_that("a recruitment below the target is reported", {
   out <- capture.output(print(
-    prec_panel(1500, lfs_target, retention = lfs_ret, resp_rate = lfs_rr)
+    prec_panel(lfs_target, 1500, retention = lfs_ret, resp_rate = lfs_rr)
   ))
   expect_match(
     paste(out, collapse = " "),
@@ -1323,8 +1323,8 @@ test_that("prec_panel keeps the start-up through the round trip", {
 test_that("a start-up given directly to prec_panel reads the same", {
   plan <- .lfs(start = "gradual")
   direct <- prec_panel(
-    plan$continuous$n_entrants,
     n_prop(p = 0.5, moe = 0.031),
+    plan$continuous$n_entrants,
     retention = c(0.878, 0.963, 0.936, 0.956),
     resp_rate = 0.728,
     design = "rotating",
@@ -1726,8 +1726,8 @@ test_that("a panel keeps the population the target was sized against", {
     expect_equal(rot$continuous$moe, target$continuous$moe)
     expect_equal(
       suppressWarnings(prec_panel(
-        rot$continuous$n_entrants,
         target,
+        rot$continuous$n_entrants,
         retention = 0.9,
         design = "rotating"
       ))$moe,
@@ -1767,8 +1767,8 @@ test_that("print() shows the precision of the whole-unit recruitment", {
   expect_true(any(grepl("^ +1 +2 +0.7071", out)))
   # a whole recruitment prints the plan itself
   whole <- prec_panel(
-    3,
     prec_mean(var = 1, n = 6),
+    3,
     retention = 1,
     design = "rotating",
     rotation = "2"
@@ -1914,7 +1914,7 @@ test_that("a panel with a yield per unit names its eligible count", {
 ## The headline shortfall is read on the unrounded counts
 
 test_that("a plan that meets its target is never printed short", {
-  a <- n_panel(prec_mean(var = 100, mu = 50, n = 100.1), retention = 0.7)
+  a <- n_panel(prec_mean(var = 100, mean = 50, n = 100.1), retention = 0.7)
   expect_equal(.panel_shown(a)$head, a$n_target)
   expect_no_match(panel_yield(a), "short of")
   b <- n_panel(
@@ -1927,7 +1927,7 @@ test_that("a plan that meets its target is never printed short", {
 })
 
 test_that("a plan below its target is printed short with distinct figures", {
-  tgt <- prec_mean(var = 100, mu = 50, n = 100.1)
+  tgt <- prec_mean(var = 100, mean = 50, n = 100.1)
   low <- prec_panel(tgt, n_recruit = 100, retention = 1)
   expect_match(
     panel_yield(low),
@@ -1936,7 +1936,7 @@ test_that("a plan below its target is printed short with distinct figures", {
   )
   # 503 * 0.2 = 100.6 against 100.8: both round to 101, so one decimal.
   near <- prec_panel(
-    prec_mean(var = 100, mu = 50, n = 100.8),
+    prec_mean(var = 100, mean = 50, n = 100.8),
     n_recruit = 503,
     retention = 0.2
   )
@@ -1947,7 +1947,7 @@ test_that("a plan below its target is printed short with distinct figures", {
   )
   # 504 * 0.2 = 100.8 against 100.81: two decimals tell them apart.
   close <- prec_panel(
-    prec_mean(var = 100, mu = 50, n = 100.81),
+    prec_mean(var = 100, mean = 50, n = 100.81),
     n_recruit = 504,
     retention = 0.2
   )

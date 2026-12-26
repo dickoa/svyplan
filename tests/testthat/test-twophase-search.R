@@ -564,7 +564,7 @@ test_that("a cv out of reach names bounds only when one is set", {
       resp_rate = 0.5,
       eligibility_rate = 0.9,
       between = 4,
-      mu = 15
+      mean = 15
     ),
     "reaches cv = Inf at most",
     fixed = TRUE

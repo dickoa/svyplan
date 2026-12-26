@@ -38,13 +38,14 @@
 \alias{as.integer.svyplan_power}
 \alias{as.double.svyplan_power}
 \alias{as.data.frame.svyplan_power}
-\alias{summary.svyplan}
+\alias{summary.svyplan_profile}
 \alias{summary.svyplan_power}
 \alias{summary.svyplan_strata}
 \alias{summary.svyplan_varcomp}
 \alias{summary.svyplan_overlap}
 \alias{summary.svyplan_rotation}
-\alias{format.svyplan}
+\alias{print.svyplan_profile}
+\alias{format.svyplan_profile}
 \title{Print svyplan objects}
 \usage{
 \method{print}{svyplan_strata}(x, ...)
@@ -180,7 +181,7 @@
   solution = "integer"
 )
 
-\method{summary}{svyplan}(object, ...)
+\method{summary}{svyplan_profile}(object, ...)
 
 \method{summary}{svyplan_power}(object, ...)
 
@@ -192,9 +193,9 @@
 
 \method{summary}{svyplan_rotation}(object, ...)
 
-\method{print}{svyplan}(x, ...)
+\method{print}{svyplan_profile}(x, ...)
 
-\method{format}{svyplan}(x, ...)
+\method{format}{svyplan_profile}(x, ...)
 }
 \arguments{
 \item{x}{A svyplan object.}
@@ -264,9 +265,9 @@ to \verb{$detail}) for \code{n_multi()} results, and a one-row summary
 column and one row per occasion for a two-occasion \code{n_change()}. The
 allocation, \code{svyplan_n}, \code{svyplan_cluster} and \code{svyplan_twophase}
 (stratum table) tables give one solution per block of rows, named in
-\code{.solution}. For \code{svyplan_cluster}: the
-per-domain table when domains are present, otherwise a stage table with
-columns \code{stage} and \code{n}.
+\code{.solution}. For \code{svyplan_cluster}: one row per domain, or one row without
+domains, with the stage sizes under the stage names, \code{.total_n}, \code{.cv}
+and \code{.cost}.
 For \code{svyplan_prec}, multi-indicator and allocation results with a
 \verb{$detail} return it. Single-indicator results return their sample size and
 precision measures in one row. For \code{svyplan_varcomp}, stratified results

@@ -650,3 +650,52 @@ test_that("an allocation with more than one eligible unit per unit is read", {
   expect_equal(two$continuous$detail$.n, one$continuous$detail$.n)
   expect_equal(effective_n(two), 2 * effective_n(one))
 })
+
+test_that("a result with one indicator gives its effective size", {
+  ## 606 units, 80 percent respond, deff 1.5
+  fit <- n_prop(p = 0.3, moe = 0.05, deff = 1.5, resp_rate = 0.8)
+  expect_equal(fit$n, 606)
+  expect_equal(effective_n(fit), 606 * 0.8 / 1.5)
+  expect_equal(effective_n(fit, resp_rate = 0.5), 606 * 0.5 / 1.5)
+  expect_equal(effective_n(fit, n = 900), 900 * 0.8 / 1.5)
+  expect_equal(
+    effective_n(prec_mean(
+      var = 100,
+      n = 500,
+      deff = 2,
+      eligibility_rate = 0.6,
+      eligible_per_unit = 1.5
+    )),
+    500 * 0.6 * 1.5 / 2
+  )
+  expect_equal(
+    effective_n(prec_change(p = c(0.3, 0.4), n = c(100, 200), deff = 2)),
+    c(50, 100)
+  )
+})
+
+test_that("the effective size gives the variance of simple random sampling", {
+  fit <- prec_prop(0.3, 400, deff = 1.5, resp_rate = 0.8)
+  expect_equal(fit$se, sqrt(0.3 * 0.7 / effective_n(fit)))
+  fit <- prec_mean(var = 100, n = 400, deff = 1.5, resp_rate = 0.8)
+  expect_equal(fit$se, sqrt(100 / effective_n(fit)))
+})
+
+test_that("summary() and effective_n() report one effective size", {
+  fits <- list(
+    n_prop(p = 0.3, moe = 0.05, deff = 1.5, resp_rate = 0.8),
+    n_mean(sd = 10, moe = 1, eligibility_rate = 0.5, eligible_per_unit = 2),
+    n_pooled(p = 0.3, occasions = 3, moe = 0.05, deff = 1.5, resp_rate = 0.9)
+  )
+  for (fit in fits) {
+    expect_equal(effective_n(fit), summary(fit)$sizes[["effective"]])
+  }
+  fit <- n_change(p = c(0.3, 0.4), moe = 0.05, ratio = 2, deff = 1.5)
+  expect_equal(effective_n(fit), summary(fit)$n$effective)
+})
+
+test_that("effective_n() of several indicators is an error", {
+  fit <- n_multi(data.frame(p = 0.3, moe = 0.05))
+  expect_error(effective_n(fit), "each indicator")
+  expect_error(effective_n(prec_multi(fit)), "each indicator")
+})

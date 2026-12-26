@@ -1,13 +1,13 @@
 test_that("svyplan constructor creates valid object", {
   plan <- svyplan(deff = 1.5, resp_rate = 0.9)
-  expect_s3_class(plan, "svyplan")
+  expect_s3_class(plan, "svyplan_profile")
   expect_equal(plan$defaults$deff, 1.5)
   expect_equal(plan$defaults$resp_rate, 0.9)
 })
 
 test_that("svyplan empty constructor", {
   plan <- svyplan()
-  expect_s3_class(plan, "svyplan")
+  expect_s3_class(plan, "svyplan_profile")
   expect_length(plan$defaults, 0L)
 })
 
@@ -100,7 +100,7 @@ test_that("svyplan accepts valid extended defaults", {
     alloc_q = 0.5
   )
 
-  expect_s3_class(plan, "svyplan")
+  expect_s3_class(plan, "svyplan_profile")
   expect_equal(plan$defaults$icc, c(icc_1 = 0.05))
   expect_equal(plan$defaults$alloc, "power")
 })
@@ -238,8 +238,8 @@ test_that("prec_prop uses plan defaults", {
 
 test_that("prec_mean uses plan defaults", {
   plan <- svyplan(deff = 1.5, N = 5000)
-  res <- prec_mean(var = 100, n = 400, mu = 50, plan = plan)
-  ref <- prec_mean(var = 100, n = 400, mu = 50, deff = 1.5, N = 5000)
+  res <- prec_mean(var = 100, n = 400, mean = 50, plan = plan)
+  ref <- prec_mean(var = 100, n = 400, mean = 50, deff = 1.5, N = 5000)
   expect_equal(res$se, ref$se)
   expect_equal(res$cv, ref$cv)
 })
@@ -462,8 +462,8 @@ test_that("pipe: plan |> prec_prop", {
 
 test_that("pipe: plan |> prec_mean", {
   plan <- svyplan(deff = 1.5)
-  res <- plan |> prec_mean(100, n = 400, mu = 50)
-  ref <- prec_mean(var = 100, n = 400, mu = 50, deff = 1.5)
+  res <- plan |> prec_mean(100, n = 400, mean = 50)
+  ref <- prec_mean(var = 100, n = 400, mean = 50, deff = 1.5)
   expect_equal(res$cv, ref$cv)
 })
 
@@ -612,9 +612,9 @@ test_that("named pipe: plan |> prec_prop(p = ...) matches all styles", {
 
 test_that("named pipe: plan |> prec_mean(var = ...) matches all styles", {
   plan <- svyplan(deff = 1.5)
-  res_named_plan <- prec_mean(var = 100, n = 400, mu = 50, plan = plan)
-  res_pos_pipe <- plan |> prec_mean(100, n = 400, mu = 50)
-  res_named_pipe <- plan |> prec_mean(var = 100, n = 400, mu = 50)
+  res_named_plan <- prec_mean(var = 100, n = 400, mean = 50, plan = plan)
+  res_pos_pipe <- plan |> prec_mean(100, n = 400, mean = 50)
+  res_named_pipe <- plan |> prec_mean(var = 100, n = 400, mean = 50)
   expect_equal(res_named_pipe$cv, res_named_plan$cv)
   expect_equal(res_named_pipe$cv, res_pos_pipe$cv)
 })

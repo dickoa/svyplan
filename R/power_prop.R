@@ -2,7 +2,8 @@
 #'
 #' Computes the sample size, the power or the minimum detectable effect
 #' (MDE) of a two-sample test of proportions. The quantity solved for is
-#' the one of `n`, `power` and `p2` left `NULL`, exactly one of them.
+#' the one of `n`, `power` and `p2` that is not given, and `power` is 0.80
+#' when `n` or `p2` is solved for.
 #'
 #' @param p1 Baseline proportion, in (0, 1).
 #' @param p2 Alternative proportion, in (0, 1), or `NULL` to solve for the
@@ -12,15 +13,19 @@
 #' @param n Per-group sample size, measured as gross units drawn and bounded
 #'   by the corresponding finite `N`, or `NULL` to solve for it. A scalar
 #'   for equal groups, or a length-2 vector `c(n1, n2)` for unequal groups.
-#' @param power Target power, in (0, 1), or `NULL` to solve for the power.
+#' @param power Target power, in (0, 1), 0.80 by default. With both `n` and
+#'   `p2` given, leave it out or `NULL` to solve for the power.
 #'   When the sample size or the MDE is solved, it must exceed `alpha`, the
 #'   power at zero effect.
 #' @param alpha Significance level, default 0.05.
 #' @param N Population size for the finite population correction. A scalar
 #'   applies to both groups, and a length-2 vector `c(N1, N2)` gives the size
-#'   of each group. `Inf` applies no correction to that group.
-#' @param deff Design effect, positive. A value below 1 is valid for an
-#'   efficient design, such as stratified sampling with Neyman allocation.
+#'   of each group. `Inf` applies no correction to that group. A finite `N`
+#'   compares the two finite populations. Omit it when the test concerns a
+#'   wider population or a process, as in the evaluation of a program.
+#' @param deff Design effect of the estimated difference, and not of one
+#'   group, positive. A value below 1 is valid for an efficient design, such
+#'   as stratified sampling with Neyman allocation.
 #' @param resp_rate Expected response rate among eligible units, in (0, 1\],
 #'   1 by default. The required sample size is increased by the factor
 #'   `1 / resp_rate`. The nonresponse section of [svyplan-package] defines
@@ -115,6 +120,11 @@
 #' power_prop(p1 = 0.3, p2 = 0.4, power = 0.8)$continuous$n   # 353.2
 #' power.prop.test(p1 = 0.3, p2 = 0.4, power = 0.8)$n   # 355.9
 #' ```
+#'
+#' With unequal groups the sizes differ more. For `p1 = 0.05`, `p2 = 0.10`
+#' and `ratio = 0.2`, `"wald"` gives 206 and 1,029, and a pooled test needs
+#' 279 and 1,395. When the analysis uses a pooled test, plan with equal
+#' groups or verify the power of that test.
 #'
 #' The unpooled form is used here because the package reports that variance
 #' everywhere else. It is the same expression that `deff`, the
@@ -258,6 +268,9 @@ power_prop.default <- function(
   method = c("wald", "arcsine", "logodds"),
   plan = NULL
 ) {
+  if (missing(power) && !is.null(n) && !is.null(p2)) {
+    power <- NULL
+  }
   .plan <- .merge_plan_args(
     plan,
     power_prop.default,

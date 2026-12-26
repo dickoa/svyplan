@@ -200,7 +200,8 @@ A \code{svyplan_alloc_joint} object inheriting from \code{svyplan_alloc}.
 cluster frame, and 2 for a PSU register. In a register fit,
 \code{params$stages} is 1 because clustering enters the precision model
 through a design effect.
-\item \code{n}, \code{cost} and \code{status} are those of the integer solution, and
+\item \code{n}, \code{n_1} (the number of PSUs, with two stages or more), \code{cost} and
+\code{status} are those of the integer solution, and
 \code{detail} gives its ultimate units \code{.n} and weights \code{.weight} by
 stratum. Cluster frames also report PSU counts \code{.n_1} and stage takes
 \code{.take_2}, ..., \code{.take_S} (an input \code{take_s} is kept as a separate

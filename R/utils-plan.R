@@ -43,23 +43,30 @@
   dots <- list(...)
   nms <- names(dots) %||% rep("", length(dots))
   has_named_plan <- any(nms == "plan") &&
-    inherits(dots[[match("plan", nms)]], "svyplan")
+    inherits(dots[[match("plan", nms)]], "svyplan_profile")
   unnamed <- which(!nzchar(nms))
   n_unnamed_plan <- sum(
-    vapply(dots[unnamed], inherits, logical(1), "svyplan")
+    vapply(dots[unnamed], inherits, logical(1), "svyplan_profile")
   )
-  n_total <- inherits(first, "svyplan") + n_unnamed_plan + has_named_plan
+  n_total <- inherits(first, "svyplan_profile") +
+    n_unnamed_plan +
+    has_named_plan
   if (n_total > 1L) {
     stop(
       "multiple svyplan objects supplied; use plan= to specify one",
       call. = FALSE
     )
   }
-  if (inherits(first, "svyplan")) {
+  if (inherits(first, "svyplan_profile")) {
     return(do.call(fn, c(list(plan = first), dots)))
   }
   if (n_unnamed_plan == 1L) {
-    plan_idx <- unnamed[vapply(dots[unnamed], inherits, logical(1), "svyplan")]
+    plan_idx <- unnamed[vapply(
+      dots[unnamed],
+      inherits,
+      logical(1),
+      "svyplan_profile"
+    )]
     plan <- dots[[plan_idx]]
     dots <- dots[-plan_idx]
     return(do.call(
@@ -149,7 +156,7 @@
 #' @keywords internal
 #' @noRd
 .plan_fill_columns <- function(table, plan, cols, fn) {
-  if (!inherits(plan, "svyplan") || !is.data.frame(table)) {
+  if (!inherits(plan, "svyplan_profile") || !is.data.frame(table)) {
     return(table)
   }
   d <- plan$defaults
@@ -178,7 +185,7 @@
 #' @keywords internal
 #' @noRd
 .refuse_profile_deff <- function(plan, fn, unset, table = NULL) {
-  deff <- if (inherits(plan, "svyplan")) plan$defaults[["deff"]]
+  deff <- if (inherits(plan, "svyplan_profile")) plan$defaults[["deff"]]
   if ("deff" %in% names(table)) {
     plan$defaults[["deff"]] <- NULL
     return(plan)
@@ -199,7 +206,7 @@
 #' @keywords internal
 #' @noRd
 .plan_refuse_default <- function(plan, name, fn, instead) {
-  if (inherits(plan, "svyplan") && !is.null(plan$defaults[[name]])) {
+  if (inherits(plan, "svyplan_profile") && !is.null(plan$defaults[[name]])) {
     stop(
       sprintf(
         "the profile sets '%s', which %s() does not read. Set %s instead",
@@ -220,7 +227,7 @@
   if (is.null(plan)) {
     return(NULL)
   }
-  if (!inherits(plan, "svyplan")) {
+  if (!inherits(plan, "svyplan_profile")) {
     stop("'plan' must be a svyplan object", call. = FALSE)
   }
 
@@ -410,7 +417,7 @@
       )
       args[moments] <- list(NULL)
     }
-    for (level in c("change", "mu")) {
+    for (level in c("change", "mean")) {
       if (
         any(nms %in% c("p", "r")) &&
           !level %in% nms &&
@@ -419,6 +426,9 @@
         args[level] <- list(NULL)
       }
     }
+  }
+  if ("p" %in% nms && !"unit_relvar" %in% nms) {
+    args[intersect("unit_relvar", names(args))] <- list(NULL)
   }
   args[nms] <- dots
   args
@@ -1025,9 +1035,11 @@
 #'
 #' @param var Population variance, or `NULL`.
 #' @param sd Population standard deviation, or `NULL`.
+#' @param mean Population mean, or `NULL`.
+#' @param prop Name of the function for a proportion, or `NULL`.
 #' @keywords internal
 #' @noRd
-.resolve_var <- function(var, sd) {
+.resolve_var <- function(var, sd, mean = NULL, prop = NULL) {
   if (!is.null(sd)) {
     if (!is.null(var)) {
       stop("supply exactly one of 'var' or 'sd'", call. = FALSE)
@@ -1038,7 +1050,12 @@
     return(sd^2)
   }
   if (is.null(var)) {
-    stop("supply exactly one of 'var' or 'sd'", call. = FALSE)
+    share <- !is.null(prop) && isTRUE(mean > 0 & mean < 1)
+    stop(
+      "supply exactly one of 'var' or 'sd'",
+      if (share) sprintf(". For a proportion, use %s()", prop),
+      call. = FALSE
+    )
   }
   var
 }

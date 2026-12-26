@@ -118,7 +118,7 @@ test_that("the two-phase print reads the pool phase 1 classifies", {
     fr,
     phase1_cost = 1,
     cv = 0.05,
-    mu = 50,
+    mean = 50,
     resp_rate = 0.9,
     eligibility_rate = 0.7
   )

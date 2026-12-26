@@ -709,7 +709,7 @@ check_df <- function(df, name = "df", scalar = TRUE) {
   if (prec$se == 0) {
     stop(
       sprintf(
-        "a census has no sampling variance, so every mean meets any '%s'; give 'mu' instead",
+        "a census has no sampling variance, so every mean meets any '%s'; give 'mean' instead",
         metric
       ),
       call. = FALSE

@@ -76,7 +76,7 @@ test_that("prec_multi prop_method is ignored for mean rows", {
 
   res <- prec_multi(targets)
   ref_prop <- prec_prop(p = 0.05, n = 400, method = "wilson")
-  ref_mean <- prec_mean(var = 100, mu = 50, n = 400)
+  ref_mean <- prec_mean(var = 100, mean = 50, n = 400)
 
   expect_equal(res$detail$.moe[1], ref_prop$moe, tolerance = 1e-6)
   expect_equal(res$detail$.moe[2], ref_mean$moe, tolerance = 1e-6)
@@ -419,7 +419,7 @@ test_that("prec_multi applies a row's df to mean indicators", {
   tg <- data.frame(name = "x", var = 100, n = 100, mean = 10, df = 5)
   expect_equal(
     prec_multi(tg)$detail$.moe,
-    prec_mean(var = 100, n = 100, mu = 10, df = 5)$moe,
+    prec_mean(var = 100, n = 100, mean = 10, df = 5)$moe,
     tolerance = 1e-10
   )
 
@@ -453,7 +453,7 @@ test_that("df is applied per row across mixed indicator types", {
   )
   expect_equal(
     res$detail$.moe[2],
-    prec_mean(var = 100, n = 100, mu = 10, df = 5)$moe,
+    prec_mean(var = 100, n = 100, mean = 10, df = 5)$moe,
     tolerance = 1e-10
   )
 })

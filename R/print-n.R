@@ -59,9 +59,9 @@
 #' column and one row per occasion for a two-occasion `n_change()`. The
 #' allocation, `svyplan_n`, `svyplan_cluster` and `svyplan_twophase`
 #' (stratum table) tables give one solution per block of rows, named in
-#' `.solution`. For `svyplan_cluster`: the
-#' per-domain table when domains are present, otherwise a stage table with
-#' columns `stage` and `n`.
+#' `.solution`. For `svyplan_cluster`: one row per domain, or one row without
+#' domains, with the stage sizes under the stage names, `.total_n`, `.cv`
+#' and `.cost`.
 #' For `svyplan_prec`, multi-indicator and allocation results with a
 #' `$detail` return it. Single-indicator results return their sample size and
 #' precision measures in one row. For `svyplan_varcomp`, stratified results
@@ -284,7 +284,7 @@ print.svyplan_alloc <- function(x, ...) {
     if (identical(x$type, "mean")) {
       c(
         pair("var", .fmt_input(p[["var"]])),
-        if (!is.null(p[["mu"]])) pair("mu", .fmt_input(p[["mu"]]))
+        if (!is.null(p[["mean"]])) pair("mean", .fmt_input(p[["mean"]]))
       )
     },
     if (identical(x$type, "ratio")) {
@@ -649,7 +649,7 @@ format.svyplan_power <- function(x, ...) {
 #'
 #' For means, ratios, changes and pooled estimates the interval is symmetric
 #' about the estimand, at the normal quantile or, when the result has a
-#' `df`, at the t quantile of the result. A mean requires `mu` in the
+#' `df`, at the t quantile of the result. A mean requires `mean` in the
 #' original call, because a size computed from `var` and `moe` has no
 #' level. A ratio result always has `r`.
 #'
@@ -672,8 +672,8 @@ format.svyplan_power <- function(x, ...) {
 #' # confint at 90% level
 #' confint(res, level = 0.90)
 #'
-#' # confint on a mean (requires mu)
-#' res_mean <- n_mean(var = 100, mu = 50, moe = 2)
+#' # confint on a mean (requires mean)
+#' res_mean <- n_mean(var = 100, mean = 50, moe = 2)
 #' confint(res_mean)
 #'
 #' # confint on a precision result
@@ -688,7 +688,7 @@ format.svyplan_power <- function(x, ...) {
 #'                 component_cor = 0.4, cv = 0.05))
 #'
 #' # confint on a repeated-survey result, the pooled level here
-#' confint(prec_pooled(var = 100, n = 300, occasions = 2, mu = 50))
+#' confint(prec_pooled(var = 100, n = 300, occasions = 2, mean = 50))
 #'
 #' @name confint.svyplan
 NULL
@@ -779,15 +779,15 @@ confint.svyplan_n <- function(object, parm, level = 0.95, ...) {
     )
     return(.ci_matrix(ci[1L], ci[2L], alpha))
   } else if (object$type == "mean") {
-    est <- p$mu
+    est <- p[["mean"]]
     if (is.null(est)) {
       stop(
-        "'mu' is required to compute a confidence interval for a mean",
+        "'mean' is required to compute a confidence interval for a mean",
         call. = FALSE
       )
     }
   } else if (object$type == "ratio") {
-    # Always present: a ratio cannot be built without it, unlike a mean's 'mu'.
+    # Always present: a ratio cannot be built without it, unlike a mean.
     est <- p$r
   } else if (object$type == "change") {
     est <- .change_ci_estimand(p)
@@ -826,18 +826,18 @@ confint.svyplan_n <- function(object, parm, level = 0.95, ...) {
 #' The level an interval on a pooled estimate is centered on
 #'
 #' A size solved from `moe` alone knows the spread but not the level, and
-#' the interval would then be centered on nothing. The message names `mu`
+#' the interval would then be centered on nothing. The message names `mean`
 #' rather than the interval so the fix is the argument to add.
 #' @keywords internal
 #' @noRd
 .pooled_ci_estimand <- function(p) {
-  if (is.null(p$mu)) {
+  if (is.null(p[["mean"]])) {
     stop(
-      "'mu' (or 'p') is required to compute a confidence interval for a pooled estimate",
+      "'mean' (or 'p') is required to compute a confidence interval for a pooled estimate",
       call. = FALSE
     )
   }
-  p$mu
+  p[["mean"]]
 }
 
 #' @rdname confint.svyplan
@@ -860,15 +860,15 @@ confint.svyplan_prec <- function(object, parm, level = 0.95, ...) {
     )
     return(.ci_matrix(ci[1L], ci[2L], alpha))
   } else if (object$type == "mean") {
-    est <- p$mu
+    est <- p[["mean"]]
     if (is.null(est)) {
       stop(
-        "'mu' is required to compute a confidence interval for a mean",
+        "'mean' is required to compute a confidence interval for a mean",
         call. = FALSE
       )
     }
   } else if (object$type == "ratio") {
-    # Always present: a ratio cannot be built without it, unlike a mean's 'mu'.
+    # Always present: a ratio cannot be built without it, unlike a mean.
     est <- p$r
   } else if (object$type == "change") {
     est <- .change_ci_estimand(p)
@@ -936,13 +936,30 @@ as.data.frame.svyplan_alloc <- function(
 #' @export
 as.integer.svyplan_cluster <- function(x, ...) {
   .check_unused_dots(...)
+  .refuse_domain_sizes(x, "as.integer()")
   setNames(.coerce_count(x$n), names(x$n))
+}
+
+#' Stop where a design by domain has no single vector of stage sizes
+#' @keywords internal
+#' @noRd
+.refuse_domain_sizes <- function(x, fn) {
+  if (!is.null(x$domains)) {
+    stop(
+      sprintf(
+        "%s returns the stage sizes of one design, and this result has one design per domain. Use as.data.frame()",
+        fn
+      ),
+      call. = FALSE
+    )
+  }
 }
 
 #' @rdname print.svyplan
 #' @export
 as.double.svyplan_cluster <- function(x, ...) {
   .check_unused_dots(...)
+  .refuse_domain_sizes(x, "as.double()")
   x$n
 }
 
@@ -1128,16 +1145,17 @@ as.data.frame.svyplan_cluster <- function(
     if (!is.null(v$domains)) {
       return(v$domains)
     }
-    data.frame(
-      stage = names(v$n),
-      n = as.numeric(v$n),
-      stringsAsFactors = stringsAsFactors
+    row <- c(
+      stats::setNames(as.list(as.double(v$n)), names(v$n)),
+      list(.total_n = v$total_n, .cv = v$cv, .cost = v$cost)
     )
+    if (!is.null(x$binding)) {
+      row$.binding <- v$binding
+    }
+    data.frame(row, check.names = FALSE, stringsAsFactors = stringsAsFactors)
   })
-  if (!is.null(x$domains)) {
-    keep <- x$params$domain_cols
-    out <- out[c(keep, ".solution", setdiff(names(out), c(keep, ".solution")))]
-  }
+  keep <- if (!is.null(x$domains)) x$params$domain_cols
+  out <- out[c(keep, ".solution", setdiff(names(out), c(keep, ".solution")))]
   as.data.frame(out, row.names = row.names, optional = optional)
 }
 
@@ -1202,7 +1220,7 @@ as.data.frame.svyplan_power <- function(
 
 #' @rdname print.svyplan
 #' @export
-summary.svyplan <- function(object, ...) .summary_as_print(object, ...)
+summary.svyplan_profile <- function(object, ...) .summary_as_print(object, ...)
 
 #' @rdname print.svyplan
 #' @export

@@ -47,7 +47,7 @@ correction through the same effective size the sizing functions use.
 
 For means, ratios, changes and pooled estimates the interval is symmetric
 about the estimand, at the normal quantile or, when the result has a
-\code{df}, at the t quantile of the result. A mean requires \code{mu} in the
+\code{df}, at the t quantile of the result. A mean requires \code{mean} in the
 original call, because a size computed from \code{var} and \code{moe} has no
 level. A ratio result always has \code{r}.
 
@@ -67,8 +67,8 @@ confint(res)
 # confint at 90\% level
 confint(res, level = 0.90)
 
-# confint on a mean (requires mu)
-res_mean <- n_mean(var = 100, mu = 50, moe = 2)
+# confint on a mean (requires mean)
+res_mean <- n_mean(var = 100, mean = 50, moe = 2)
 confint(res_mean)
 
 # confint on a precision result
@@ -83,7 +83,7 @@ confint(n_ratio(r = 2, cv_num = 0.5, cv_den = 0.3,
                 component_cor = 0.4, cv = 0.05))
 
 # confint on a repeated-survey result, the pooled level here
-confint(prec_pooled(var = 100, n = 300, occasions = 2, mu = 50))
+confint(prec_pooled(var = 100, n = 300, occasions = 2, mean = 50))
 
 }
 \seealso{

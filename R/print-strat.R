@@ -202,6 +202,19 @@
   out
 }
 
+#' Whether an allocation has a cost to print
+#'
+#' Without stage costs the cost is missing. Without unit costs, or with unit
+#' costs of 1, it repeats the size and is printed under a budget only.
+#' @keywords internal
+#' @noRd
+.alloc_cost_shown <- function(cost_h, cluster, mode = NULL) {
+  if (is.null(cost_h) || all(is.na(cost_h))) {
+    return(FALSE)
+  }
+  cluster || identical(mode, "budget") || any(cost_h != 1)
+}
+
 #' Display lines of a stratified allocation
 #' @keywords internal
 #' @noRd
@@ -238,11 +251,13 @@
   rows <- c(
     list(
       n = .fmt_count_n(o$n),
-      n_1 = if (cluster) .fmt_count_n(sum(detail$.n_1)),
+      n_1 = if (cluster) .fmt_count_n(x$n_1),
       `expected respondents` = if (any(rates != 1)) {
         .fmt_expected(o$expected_respondents)
       },
-      cost = if (!is.na(o$cost)) .fmt_amount(o$cost),
+      cost = if (.alloc_cost_shown(p$cost_h, cluster, mode)) {
+        .fmt_amount(o$cost)
+      },
       budget = if (identical(mode, "budget")) {
         paste0(
           .fmt_amount(p$budget),
@@ -303,6 +318,8 @@
         6L,
         "summary()$domains"
       )
+    } else {
+      .strata_table(detail)
     }
   )
 }
@@ -329,7 +346,9 @@
     `expected respondents` = if (any(rates != 1)) {
       .fmt_expected(o$expected_respondents)
     },
-    cost = if (!is.na(o$cost)) .fmt_amount(o$cost),
+    cost = if (.alloc_cost_shown(p$cost_h, cluster) && !is.na(o$cost)) {
+      .fmt_amount(o$cost)
+    },
     se = if (!is.na(o$se)) .fmt_sig(o$se),
     moe = if (!is.na(o$moe)) paste(.fmt_sig(o$moe), level),
     cv = if (!is.na(o$cv)) .fmt_sig(o$cv),
@@ -406,6 +425,10 @@
   level <- .fmt_level(a$alpha)
   show_response <- any(a$response_rate < 1) || !is.null(a$eligibility_rate)
   where <- "the summary object"
+  cluster <- any(c("n_1", "n_1_integer") %in% names(al))
+  if (!.alloc_cost_shown(al$unit_cost, cluster, x$mode)) {
+    x$overall$cost <- x$continuous$cost <- al$cost <- x$domains$cost <- NULL
+  }
 
   field <- .alloc_summary_block(
     x$overall,

@@ -17,7 +17,7 @@ n_alloc(frame, ...)
   moe = NULL,
   rmoe = NULL,
   budget = NULL,
-  alloc = c("neyman", "optimal", "proportional", "power"),
+  alloc = c("optimal", "neyman", "proportional", "power"),
   unit_cost = NULL,
   alpha = 0.05,
   deff = 1,
@@ -133,8 +133,10 @@ interval at level \code{1 - alpha}.}
 not exceed. With a binding stratum ceiling, the cost can be below
 \code{budget}.}
 
-\item{alloc}{Allocation rule, \code{"neyman"} (default), \code{"optimal"},
-\code{"proportional"} or \code{"power"}. See Details.}
+\item{alloc}{Allocation rule, \code{"optimal"} (default), \code{"neyman"},
+\code{"proportional"} or \code{"power"}. \code{"optimal"} accounts for the costs and
+equals \code{"neyman"} when they are equal or not given. At a fixed \code{n},
+\code{"neyman"} is the most precise rule. See Details.}
 
 \item{unit_cost}{Cost per sampled unit, a scalar or one value per
 stratum, replacing \code{frame$unit_cost}. Element frames only.}
@@ -160,7 +162,9 @@ Default 1. A scalar fills the \code{NA} rows of \code{frame$eligible_per_unit},
 and one value per row replaces the column. Sample sizes, bounds,
 weights and costs stay in sampled units. The variance uses the eligible
 population \code{N * eligibility_rate * eligible_per_unit} and the net
-factor \code{resp_rate * eligibility_rate * eligible_per_unit}.}
+factor \code{resp_rate * eligibility_rate * eligible_per_unit}. The eligible
+units of one sampled unit are treated as independent, as in
+\code{\link[=n_cluster]{n_cluster()}}.}
 
 \item{df}{Degrees of freedom of the variance estimator. \code{moe} and \code{rmoe}
 use the Student t quantile with \code{df}, and the normal quantile with
@@ -208,7 +212,8 @@ listing can return a \code{"heuristic"} design.}
 A \code{svyplan_alloc} object with \code{type = "alloc"} and \code{stages}, 1
 for an element frame and \eqn{S \ge 2} for a cluster frame. The total
 \code{n}, \code{cost}, \code{status} and the precision \code{se}, \code{moe}, \code{cv} and \code{rmoe}
-are those of the integer solution. \code{binding} is \code{"lower_bound"} when a stratum is
+are those of the integer solution. A cluster frame also gives the number
+of PSUs \code{n_1}. \code{binding} is \code{"lower_bound"} when a stratum is
 at its lower bound, \code{"upper_bound"} when a stratum is at its upper
 bound and none at its lower bound, and \code{"none"} otherwise.
 
@@ -222,7 +227,9 @@ separate column), the PSU count \code{.n_1}, and, with stage populations, \code{
 \verb{N_\{S-1\}} and the first-stage sampling fraction \code{.frac_1 = .n_1 / N_1}.
 
 \verb{$continuous} is the continuous solution, with the same fields and its
-own \code{detail} and \code{domains}. \code{status} is the search status in the
+own \code{detail} and \code{domains}. It is the solution of the allocation rule
+and not a bound, so its cost can exceed the one of the integer
+solution, mainly under \code{fpc = "unit"}. \code{status} is the search status in the
 searched modes, \code{"optimal"} for the exact whole allocation at a fixed \code{n}, and \code{NA} for
 a rounded design. \code{as.integer()} returns the total, and
 \code{as.data.frame()} returns either table. \verb{$optimization} records the search

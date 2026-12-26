@@ -87,8 +87,10 @@
 #' @param budget Total field budget, which the cost of the allocation does
 #'   not exceed. With a binding stratum ceiling, the cost can be below
 #'   `budget`.
-#' @param alloc Allocation rule, `"neyman"` (default), `"optimal"`,
-#'   `"proportional"` or `"power"`. See Details.
+#' @param alloc Allocation rule, `"optimal"` (default), `"neyman"`,
+#'   `"proportional"` or `"power"`. `"optimal"` accounts for the costs and
+#'   equals `"neyman"` when they are equal or not given. At a fixed `n`,
+#'   `"neyman"` is the most precise rule. See Details.
 #' @param unit_cost Cost per sampled unit, a scalar or one value per
 #'   stratum, replacing `frame$unit_cost`. Element frames only.
 #' @param alpha Significance level for `moe` and `rmoe`, default 0.05.
@@ -108,7 +110,9 @@
 #'   and one value per row replaces the column. Sample sizes, bounds,
 #'   weights and costs stay in sampled units. The variance uses the eligible
 #'   population `N * eligibility_rate * eligible_per_unit` and the net
-#'   factor `resp_rate * eligibility_rate * eligible_per_unit`.
+#'   factor `resp_rate * eligibility_rate * eligible_per_unit`. The eligible
+#'   units of one sampled unit are treated as independent, as in
+#'   [n_cluster()].
 #' @param df Degrees of freedom of the variance estimator. `moe` and `rmoe`
 #'   use the Student t quantile with `df`, and the normal quantile with
 #'   `NULL` (default).
@@ -147,7 +151,8 @@
 #' @return A `svyplan_alloc` object with `type = "alloc"` and `stages`, 1
 #'   for an element frame and \eqn{S \ge 2} for a cluster frame. The total
 #'   `n`, `cost`, `status` and the precision `se`, `moe`, `cv` and `rmoe`
-#'   are those of the integer solution. `binding` is `"lower_bound"` when a stratum is
+#'   are those of the integer solution. A cluster frame also gives the number
+#'   of PSUs `n_1`. `binding` is `"lower_bound"` when a stratum is
 #'   at its lower bound, `"upper_bound"` when a stratum is at its upper
 #'   bound and none at its lower bound, and `"none"` otherwise.
 #'
@@ -161,7 +166,9 @@
 #'   `N_{S-1}` and the first-stage sampling fraction `.frac_1 = .n_1 / N_1`.
 #'
 #'   `$continuous` is the continuous solution, with the same fields and its
-#'   own `detail` and `domains`. `status` is the search status in the
+#'   own `detail` and `domains`. It is the solution of the allocation rule
+#'   and not a bound, so its cost can exceed the one of the integer
+#'   solution, mainly under `fpc = "unit"`. `status` is the search status in the
 #'   searched modes, `"optimal"` for the exact whole allocation at a fixed `n`, and `NA` for
 #'   a rounded design. `as.integer()` returns the total, and
 #'   `as.data.frame()` returns either table. `$optimization` records the search
@@ -404,7 +411,7 @@ n_alloc.default <- function(
   moe = NULL,
   rmoe = NULL,
   budget = NULL,
-  alloc = c("neyman", "optimal", "proportional", "power"),
+  alloc = c("optimal", "neyman", "proportional", "power"),
   unit_cost = NULL,
   alpha = 0.05,
   deff = 1,
@@ -420,11 +427,12 @@ n_alloc.default <- function(
   control = NULL,
   plan = NULL
 ) {
+  .check_target_range(moe, cv, rmoe, prop = .is_prop_frame(frame))
   .plan <- .merge_plan_args(plan, n_alloc.default, match.call(), environment())
   if (!is.null(.plan)) {
     return(do.call(n_alloc.default, c(.plan, list(...))))
   }
-  frame <- .check_table_columns(frame, "'frame'")
+  frame <- .check_table_columns(frame, "'frame'", "frame", domains)
   min_n_domain <- .check_table_columns(min_n_domain, "'min_n_domain'")
   .check_alloc_joint_args(list(...), "n_alloc_joint()")
   .check_unused_dots(...)
@@ -1453,6 +1461,7 @@ n_alloc.svyplan_prec <- function(
   rmoe = NULL,
   budget = NULL
 ) {
+  .check_target_range(moe, cv, rmoe, prop = .is_prop_frame(frame$params$frame))
   x <- frame
   if (identical(x$type, "alloc_joint")) {
     stop(
@@ -3696,6 +3705,13 @@ n_alloc.svyplan_prec <- function(
     ))
   }
   n[on] <- r$x * k
+  # The search returns the first design with the least total.
+  if (mode == "cv" && all(cost[on] == cost[on][1L]) && all(k == k[1L])) {
+    x <- .whole_inverse(a[on] / max(a[on]), lo, hi, sum(r$x))
+    if (sum(a[on] / x) < sum(a[on] / r$x) * (1 - 1e-12)) {
+      n[on] <- x * k
+    }
+  }
   list(
     n_int = as.integer(round(n)),
     status = r$status,
@@ -4175,7 +4191,7 @@ n_alloc.svyplan_prec <- function(
   fit$status <- status %||%
     fit$optimization$classification %||%
     NA_character_
-  .store_solutions(fit, integer)
+  .store_n_psu(.store_solutions(fit, integer))
 }
 
 #' Whether each stratum of a whole joint design sits on a bound

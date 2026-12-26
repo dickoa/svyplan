@@ -119,7 +119,7 @@ Valid parameters for \code{newdata} by object type:
 \itemize{
 \item \strong{\code{n_prop}}: \code{p}, \code{moe}, \code{rmoe}, \code{cv}, \code{alpha}, \code{N}, \code{deff},
 \code{resp_rate}, \code{eligibility_rate}, \code{eligible_per_unit}, \code{df}, \code{min_cases}
-\item \strong{\code{n_mean}}: \code{var}, \code{mu}, \code{moe}, \code{rmoe}, \code{cv}, \code{alpha}, \code{N}, \code{deff},
+\item \strong{\code{n_mean}}: \code{var}, \code{mean}, \code{moe}, \code{rmoe}, \code{cv}, \code{alpha}, \code{N}, \code{deff},
 \code{resp_rate}, \code{eligibility_rate}, \code{eligible_per_unit}, \code{df}
 \item \strong{\code{n_ratio}}: \code{r}, \code{cv_num}, \code{cv_den}, \code{component_cor}, \code{moe}, \code{rmoe},
 \code{cv}, \code{alpha}, \code{N}, \code{deff}, \code{resp_rate}, \code{eligibility_rate},
@@ -134,7 +134,7 @@ those of the result, so the grid varies the design and not the
 estimand. Varying \code{overlap} and \code{overlap_cor} compares a rotation with
 a new sample at each round.
 \item \strong{\code{n_pooled}}: \code{moe}, \code{rmoe}, \code{cv}, \code{alpha}, \code{N}, \code{deff}, \code{resp_rate},
-\code{eligibility_rate}, \code{eligible_per_unit}, \code{df}, \code{mu} on the mean scale, \code{r}, \code{cv_num},
+\code{eligibility_rate}, \code{eligible_per_unit}, \code{df}, \code{mean} on the mean scale, \code{r}, \code{cv_num},
 \code{cv_den} and \code{component_cor} on the ratio scale. Where the overlap is
 the same at every lag, also \code{overlap}. Where the correlation is, also
 \code{overlap_cor}. Where both are, also \code{occasions}, because a shaped
@@ -183,9 +183,9 @@ remain fixed, so \code{n_phase1} cannot be cleared on such a fit.
 \item \strong{\code{prec_prop}}: \code{p}, \code{n}, \code{alpha}, \code{N}, \code{deff}, \code{resp_rate},
 \code{eligibility_rate}, \code{eligible_per_unit}, \code{df}. A result that solved for
 \code{p} varies the target it solved from, \code{cv} or \code{rmoe}, in place of \code{p}.
-\item \strong{\code{prec_mean}}: \code{var}, \code{n}, \code{mu}, \code{alpha}, \code{N}, \code{deff}, \code{resp_rate},
+\item \strong{\code{prec_mean}}: \code{var}, \code{n}, \code{mean}, \code{alpha}, \code{N}, \code{deff}, \code{resp_rate},
 \code{eligibility_rate}, \code{eligible_per_unit}, \code{df}. A result that solved for
-\code{mu} varies the target it solved from, \code{cv} or \code{rmoe}, in place of \code{mu}.
+\code{mean} varies the target it solved from, \code{cv} or \code{rmoe}, in place of \code{mean}.
 \item \strong{\code{prec_ratio}}: \code{r}, \code{n}, \code{cv_num}, \code{cv_den}, \code{component_cor},
 \code{alpha}, \code{N}, \code{deff}, \code{resp_rate}, \code{eligibility_rate},
 \code{eligible_per_unit}, \code{df}
@@ -195,7 +195,7 @@ remain fixed, so \code{n_phase1} cannot be cleared on such a fit.
 \code{cv_num}, \code{cv_den} and \code{component_cor} on the ratio scale, each applied
 to both occasions.
 \item \strong{\code{prec_pooled}}: \code{n}, \code{alpha}, \code{N}, \code{deff}, \code{resp_rate},
-\code{eligibility_rate}, \code{eligible_per_unit}, \code{df}, \code{mu} on the mean scale, and \code{r}, \code{cv_num},
+\code{eligibility_rate}, \code{eligible_per_unit}, \code{df}, \code{mean} on the mean scale, and \code{r}, \code{cv_num},
 \code{cv_den} and \code{component_cor} on the ratio scale. Where the
 overlap is the same at every lag, also \code{overlap}. Where the correlation
 is, also \code{overlap_cor}. Where both are, also \code{occasions}. \code{cor_decay}

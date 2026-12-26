@@ -443,11 +443,29 @@ test_that("a clustered allocation deff is the exact variance ratio when sd agree
   }
 })
 
-test_that("a sizing result other than an allocation is an error", {
-  expect_error(
-    design_effect(n_prop(p = 0.3, moe = 0.05)),
-    "accepts a stratified allocation"
+test_that("a result with one indicator returns its input design effect", {
+  fits <- list(
+    n_prop(p = 0.3, moe = 0.05, deff = 1.5),
+    n_mean(sd = 10, moe = 1, deff = 1.5),
+    n_change(p = c(0.3, 0.4), moe = 0.05, deff = 1.5),
+    n_pooled(p = 0.3, occasions = 3, moe = 0.05, deff = 1.5),
+    prec_prop(0.3, 400, deff = 1.5),
+    prec_change(p = c(0.3, 0.4), n = 400, deff = 1.5)
   )
+  for (fit in fits) {
+    expect_s3_class(design_effect(fit), "svyplan_deff")
+    expect_equal(as.double(design_effect(fit)), 1.5)
+  }
+  expect_equal(as.double(design_effect(n_prop(p = 0.3, moe = 0.05))), 1)
+  expect_error(
+    design_effect(n_multi(data.frame(p = 0.3, moe = 0.05))),
+    "each indicator"
+  )
+  expect_error(
+    design_effect(fits[[1]], weights = c(1, 2)),
+    "'weights' cannot be combined"
+  )
+  expect_error(design_effect(fits[[5]], aux_r2 = 0.2), "'aux_r2' cannot be")
 })
 
 test_that("design effects can be used directly and combined", {
@@ -718,10 +736,14 @@ test_that("design_effect and effective_n read a prec_cluster result", {
   expect_equal(as.double(design_effect(p)), as.double(deff))
 })
 
-test_that("other prec types store the deff given as input and are an error", {
-  pp <- prec_prop(p = 0.3, n = 500)
-  expect_error(design_effect(pp), "accepts a cluster design")
-  expect_error(effective_n(pp), "accepts a cluster design")
+test_that("other prec types return the deff given as input", {
+  pp <- prec_prop(p = 0.3, n = 400, deff = 1.5)
+  expect_equal(as.double(design_effect(pp)), 1.5)
+  expect_equal(effective_n(pp), 400 / 1.5)
+  expect_error(
+    design_effect(pp, strata = data.frame(N = 1:2, n = 1:2)),
+    "'strata' cannot be combined"
+  )
 })
 
 test_that("a planning design effect cannot be modified in place", {

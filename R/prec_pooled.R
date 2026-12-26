@@ -22,11 +22,11 @@
 #' @param p The proportion being averaged, an alternative to `var`. The
 #'   variance on one occasion is then
 #'   \eqn{N_{elig} p(1-p)/(N_{elig}-1)}{N_elig p(1-p)/(N_elig-1)}, with
-#'   \eqn{N_{elig}}{N_elig} the eligible population defined in Details, as in [prec_prop()]. `mu` is
+#'   \eqn{N_{elig}}{N_elig} the eligible population defined in Details, as in [prec_prop()]. `mean` is
 #'   then `p` and must not be supplied.
 #' @param r The ratio of totals being averaged, `mean(y) / mean(x)` as in
 #'   [n_ratio()], the same on every occasion, an alternative to `var` and
-#'   `p`. `mu` is then `r` and must not be supplied. See the section on a
+#'   `p`. `mean` is then `r` and must not be supplied. See the section on a
 #'   ratio of totals.
 #' @param cv_num Coefficient of variation of the numerator variable of the
 #'   ratio. Used with `r` only.
@@ -35,7 +35,7 @@
 #' @param component_cor Correlation between the numerator and the
 #'   denominator of the ratio on one unit, in \eqn{[-1, 1]}. Used with `r`
 #'   only. It is not `overlap_cor`, which correlates the occasions.
-#' @param mu The level being averaged, on the scale of `var`. Required only
+#' @param mean The level being averaged, on the scale of `var`. Required only
 #'   for `cv` and `rmoe`, which are `NA` without it.
 #' @param alpha Significance level, default 0.05.
 #' @param N Population size, in sampled units. `Inf` (default) applies no
@@ -97,9 +97,9 @@
 #'   \item{`moe`}{Margin of error, `q * se`, with `q` the normal quantile
 #'     `qnorm(1 - alpha / 2)`, or the t quantile `qt(1 - alpha / 2, df)`
 #'     with `df`.}
-#'   \item{`cv`}{Standard error relative to the level, `se / abs(mu)`. `NA`
+#'   \item{`cv`}{Standard error relative to the level, `se / abs(mean)`. `NA`
 #'     when the level is unknown or zero.}
-#'   \item{`rmoe`}{Margin of error relative to the level, `moe / abs(mu)`,
+#'   \item{`rmoe`}{Margin of error relative to the level, `moe / abs(mean)`,
 #'     `NA` when `cv` is.}
 #'   \item{`params`}{The validated inputs. The dispersion is stored as
 #'     `var`. `overlap` and `overlap_cor` have one entry per lag in any
@@ -349,7 +349,7 @@ prec_pooled.default <- function(
   cv_num = NULL,
   cv_den = NULL,
   component_cor = NULL,
-  mu = NULL,
+  mean = NULL,
   alpha = 0.05,
   N = Inf,
   deff = 1,
@@ -374,6 +374,7 @@ prec_pooled.default <- function(
     return(do.call(prec_pooled.default, c(.plan, list(...))))
   }
   .check_unused_dots(...)
+  .require_args("n", "occasions")
   check_population_size(N)
   check_resp_rate(eligibility_rate, "eligibility_rate")
   check_eligible_per_unit(eligible_per_unit)
@@ -385,7 +386,7 @@ prec_pooled.default <- function(
     var,
     sd,
     p,
-    mu,
+    mean,
     N_elig,
     r,
     cv_num,
@@ -460,7 +461,7 @@ prec_pooled.default <- function(
   }
   params <- .add_ratio_params(params, inputs$ratio)
   if (!is.null(inputs$mu)) {
-    params$mu <- inputs$mu_stored
+    params$mean <- inputs$mu_stored
   }
 
   .new_svyplan_prec(
@@ -486,7 +487,7 @@ prec_pooled.svyplan_n <- function(var, ..., solution = "integer") {
   }
   par <- x$params
   args <- c(
-    .repeated_scale_args(par, "mu"),
+    .repeated_scale_args(par, "mean"),
     list(
       n = x$n,
       occasions = par$occasions,

@@ -135,7 +135,7 @@ test_that("the estimator is named in the print and is an error for a derived icc
   expect_true(is.na(varcomp(deff = 2, take = 10)$estimator))
   expect_error(
     varcomp(y ~ psu, data = fr, estimator = "mean"),
-    "should be one of"
+    "'estimator' must be one of"
   )
 })
 

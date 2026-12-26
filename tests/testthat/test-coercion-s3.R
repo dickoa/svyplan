@@ -19,10 +19,10 @@ test_that("as.data.frame() and as.integer() read the same whole sizes", {
   expect_identical(c(pw_df$n1, pw_df$n2), as.numeric(as.integer(pw)))
 })
 
-## S2. A two-phase mu is one finite number
+## S2. A two-phase mean is one finite number
 ## Oracle: specification, and the message n_mean() gives at mu = 0.
 
-test_that("a two-phase mu must be one finite number", {
+test_that("a two-phase mean must be one finite number", {
   ft <- data.frame(
     stratum = c("A", "B"),
     share = c(0.4, 0.6),
@@ -31,23 +31,23 @@ test_that("a two-phase mu must be one finite number", {
   )
   for (mode in list(list(budget = 2000), list(cv = 0.05))) {
     call <- function(mu) {
-      do.call(n_twophase, c(list(ft, phase1_cost = 1, mu = mu), mode))
+      do.call(n_twophase, c(list(ft, phase1_cost = 1, mean = mu), mode))
     }
-    expect_error(call(c(10, 20)), "'mu' must be a numeric scalar")
-    expect_error(call("a"), "'mu' must be a numeric scalar")
-    expect_error(call(NA_real_), "'mu' must not be NA")
-    expect_error(call(Inf), "'mu' must be finite")
+    expect_error(call(c(10, 20)), "'mean' must be a numeric scalar")
+    expect_error(call("a"), "'mean' must be a numeric scalar")
+    expect_error(call(NA_real_), "'mean' must not be NA")
+    expect_error(call(Inf), "'mean' must be finite")
   }
   expect_error(
-    n_twophase(ft, phase1_cost = 1, cv = 0.05, mu = 0),
-    "'cv' is undefined at 'mu' = 0"
+    n_twophase(ft, phase1_cost = 1, cv = 0.05, mean = 0),
+    "'cv' is undefined at 'mean' = 0"
   )
   expect_true(is.na(
-    n_twophase(ft, phase1_cost = 1, budget = 2000, mu = 0)$continuous$cv
+    n_twophase(ft, phase1_cost = 1, budget = 2000, mean = 0)$continuous$cv
   ))
   expect_error(
-    prec_twophase(ft, n_phase1 = 500, n = 100, mu = c(1, 2)),
-    "'mu' must be a numeric scalar"
+    prec_twophase(ft, n_phase1 = 500, n = 100, mean = c(1, 2)),
+    "'mean' must be a numeric scalar"
   )
 })
 

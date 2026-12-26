@@ -140,7 +140,8 @@
 #'     cluster frame, and 2 for a PSU register. In a register fit,
 #'     `params$stages` is 1 because clustering enters the precision model
 #'     through a design effect.
-#'   * `n`, `cost` and `status` are those of the integer solution, and
+#'   * `n`, `n_1` (the number of PSUs, with two stages or more), `cost` and
+#'     `status` are those of the integer solution, and
 #'     `detail` gives its ultimate units `.n` and weights `.weight` by
 #'     stratum. Cluster frames also report PSU counts `.n_1` and stage takes
 #'     `.take_2`, ..., `.take_S` (an input `take_s` is kept as a separate
@@ -446,6 +447,7 @@ n_alloc_joint.default <- function(
   fpc = c("auto", "unit", "stage", "none"),
   plan = NULL
 ) {
+  .check_table_target_range(targets, measures)
   .plan <- .merge_plan_args(
     plan,
     n_alloc_joint.default,
@@ -455,10 +457,15 @@ n_alloc_joint.default <- function(
   if (!is.null(.plan)) {
     return(do.call(n_alloc_joint.default, c(.plan, list(...))))
   }
-  frame <- .check_table_columns(frame, "'frame'")
-  measures <- .check_table_columns(measures, "'measures'")
-  targets <- .check_table_columns(targets, "'targets'")
-  objective <- .check_table_columns(objective, "'objective'")
+  frame <- .check_table_columns(
+    frame,
+    "'frame'",
+    "frame",
+    .joint_domain_columns(targets, objective, min_n_domain)
+  )
+  measures <- .check_table_columns(measures, "'measures'", "measures")
+  targets <- .check_table_columns(targets, "'targets'", "targets")
+  objective <- .check_table_columns(objective, "'objective'", "objective")
   min_n_domain <- .check_table_columns(min_n_domain, "'min_n_domain'")
   psu <- .check_table_columns(psu, "'psu'")
   .check_alloc_classic_args(list(...), "n_alloc()")

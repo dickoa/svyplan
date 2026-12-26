@@ -166,7 +166,7 @@ test_that("a fit at the bound round trips", {
 ## Outside the condition
 
 test_that("a mean, a ratio and a partial overlap have no binary bound", {
-  expect_both_accept(c(0.7, 0.1), var = 0.25, mu = 0.5)
+  expect_both_accept(c(0.7, 0.1), var = 0.25, mean = 0.5)
   expect_both_accept(
     c(0.7, 0.1),
     overlap = 0.75,

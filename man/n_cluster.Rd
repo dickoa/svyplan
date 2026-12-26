@@ -36,6 +36,7 @@ n_cluster(x = NULL, ...)
   stage_cost = NULL,
   icc = NULL,
   unit_relvar = NULL,
+  p = NULL,
   var_ratio = NULL,
   deff = 1,
   cv = NULL,
@@ -138,7 +139,11 @@ column.}
 \item A vector of length \code{stages} gives the rate of each stage. Names
 place each rate: the stage names, \verb{stage_<k>}, or \code{resp_rate_1},
 ..., \verb{resp_rate_\{S-1\}} and \code{resp_rate} for the last.
-}}
+}
+
+Each stage after the first takes at least one expected response, so its
+take is at least \code{1 / resp_rate}. At the last stage, \code{resp_rate} is
+multiplied by \code{eligibility_rate} and \code{eligible_per_unit}.}
 
 \item{eligibility_rate}{Proportion of issued final-stage units in scope,
 such as occupied dwellings, in (0, 1]. Default 1.}
@@ -149,7 +154,9 @@ number that can exceed 1. Default 1. It multiplies the final-stage
 response rate, and the sizes stay in final-stage units. In an
 indicator table, an \code{eligible_per_unit} column gives each row its own
 value, and this argument fills the rows where the column is absent or
-\code{NA}.}
+\code{NA}. The eligible units of one final-stage unit are treated as
+independent given the PSU. When they are correlated, give them as a
+last stage with a fixed take.}
 
 \item{N}{Optional numeric vector of length \code{stages} of population counts
 from stage 1 to stage \eqn{S}, so that \verb{N[1] <= N[2] <= ... <= N[S]}.
@@ -193,6 +200,10 @@ result it must not be given here. A budget does not require it,
 because the most precise design does not depend on it, and \code{cv} is
 then \code{NA}.}
 
+\item{p}{Anticipated proportion, in (0, 1), given in place of
+\code{unit_relvar}, which is then \code{(1 - p) / p}. An indicator table has a
+\code{p} column.}
+
 \item{var_ratio}{Ratio of the unit variance of the stage component to
 the unit variance of the variable, default 1.
 \itemize{
@@ -213,6 +224,7 @@ It must not be given with a \code{\link[=varcomp]{varcomp()}} result, which sets
 A \code{svyplan_cluster} object with components:
 \describe{
 \item{\code{n}}{Named integer vector of the sizes of the stages.}
+\item{\code{n_1}}{Number of PSUs, the total over the domains if any.}
 \item{\code{stages}}{Number of stages \eqn{S}.}
 \item{\code{total_n}}{Total sample size, \code{prod(n)}.}
 \item{\code{se}, \code{moe}}{\code{NA}. The precision of the design is stated by

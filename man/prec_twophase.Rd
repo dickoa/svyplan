@@ -15,7 +15,7 @@ prec_twophase(frame, ...)
   n = NULL,
   phase1_cost = 1,
   between = NULL,
-  mu = NULL,
+  mean = NULL,
   N = Inf,
   alpha = 0.05,
   phase1_deff = 1,
@@ -48,7 +48,7 @@ usable \code{nu} is \code{r_1 = resp_rate * eligibility_rate} rather than 1.}
 \code{frame$stratum} (every stratum once), used in place of the \code{nu}
 column. Zero is allowed for a stratum with no classified unit.}
 
-\item{phase1_cost, between, mu, N, phase1_deff, resp_rate, eligibility_rate, fixed_cost, plan}{As
+\item{phase1_cost, between, mean, N, phase1_deff, resp_rate, eligibility_rate, fixed_cost, plan}{As
 in \code{\link[=n_twophase]{n_twophase()}}. The phase-2 design effect and response rate of each
 stratum are the \code{deff} and \code{resp_rate} columns of \code{frame}, as there.}
 

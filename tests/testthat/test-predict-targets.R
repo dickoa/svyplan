@@ -136,7 +136,7 @@ test_that("mean and ratio grids take one precision target per row", {
   ## Oracle: n = var / s^2 for a mean, n = relvar / cv^2 for a ratio
   z <- qnorm(0.975)
   m <- predict(
-    n_mean(var = 100, mu = 50, moe = 2),
+    n_mean(var = 100, mean = 50, moe = 2),
     data.frame(
       moe = c(2, NA, NA),
       cv = c(NA, 0.05, NA),
@@ -345,16 +345,16 @@ test_that("a row whose refit fails leaves the other targets computed", {
       data.frame(moe = c(2, NA), cv = c(NA, 0.05)),
       solution = "continuous"
     ),
-    "predict row 2 failed: 'mu' is required"
+    "predict row 2 failed: 'mean' is required"
   )
   expect_equal(res$.n[1], fit$continuous$n)
   expect_true(is.na(res$.n[2]))
   both <- predict(
     fit,
-    data.frame(moe = c(2, NA), cv = c(NA, 0.05), mu = 50),
+    data.frame(moe = c(2, NA), cv = c(NA, 0.05), mean = 50),
     solution = "continuous"
   )
-  expect_equal(both$.n[2], n_mean(var = 100, mu = 50, cv = 0.05)$continuous$n)
+  expect_equal(both$.n[2], n_mean(var = 100, mean = 50, cv = 0.05)$continuous$n)
 })
 
 test_that("the fitted target leaves the base as named NULL elements", {

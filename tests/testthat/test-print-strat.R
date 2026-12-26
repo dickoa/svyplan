@@ -126,7 +126,13 @@ test_that("the print reports the field design the object stores", {
     out <- capture.output(print(x))
     op <- x
     expect_identical(strat_number(out, "n"), as.numeric(op$n), label = nm)
-    expect_identical(strat_rows(out, "cost"), .fmt_amount(op$cost), label = nm)
+    given <- any(grepl("cost", names(x$params$frame))) ||
+      !is.null(x$params$budget)
+    expect_identical(
+      strat_rows(out, "cost"),
+      if (given) .fmt_amount(op$cost) else character(0),
+      label = nm
+    )
     if (".n_1" %in% names(x$detail)) {
       expect_identical(
         strat_number(out, "n_1"),
@@ -295,7 +301,7 @@ test_that("the title names the stages read from the take columns", {
   )
   expect_identical(
     capture.output(print(summary(fits$cluster)))[1L],
-    "Stratified allocation (Neyman, 2 stages, 2 strata)"
+    "Stratified allocation (optimal, 2 stages, 2 strata)"
   )
   expect_identical(.alloc_stages(data.frame(stratum = "A", n = 1)), 1L)
   expect_identical(.alloc_stages(data.frame(stratum = "A", n_1 = 1)), 2L)

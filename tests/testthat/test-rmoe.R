@@ -27,16 +27,16 @@ test_that("n_prop(rmoe) equals n_prop(moe = rmoe * p) under all four methods", {
   }
 })
 
-test_that("n_mean(rmoe) uses the magnitude of mu", {
+test_that("n_mean(rmoe) uses the magnitude of the mean", {
   for (mu in c(50, -50)) {
-    by_rmoe <- n_mean(var = 2500, mu = mu, rmoe = 0.05, N = 10000)
-    by_moe <- n_mean(var = 2500, mu = mu, moe = 0.05 * abs(mu), N = 10000)
+    by_rmoe <- n_mean(var = 2500, mean = mu, rmoe = 0.05, N = 10000)
+    by_moe <- n_mean(var = 2500, mean = mu, moe = 0.05 * abs(mu), N = 10000)
     expect_identical(by_rmoe$continuous$n, by_moe$continuous$n)
     expect_equal(by_rmoe$continuous$rmoe, 0.05, tolerance = 1e-10)
   }
   expect_identical(
-    n_mean(var = 2500, mu = 50, rmoe = 0.05)$continuous$n,
-    n_mean(var = 2500, mu = -50, rmoe = 0.05)$continuous$n
+    n_mean(var = 2500, mean = 50, rmoe = 0.05)$continuous$n,
+    n_mean(var = 2500, mean = -50, rmoe = 0.05)$continuous$n
   )
 })
 
@@ -79,7 +79,7 @@ test_that("params records the target as supplied", {
 
 test_that("rmoe is NA when the estimand has no scale", {
   expect_true(is.na(n_mean(var = 100, moe = 2)$continuous$rmoe))
-  expect_false(is.na(n_mean(var = 100, mu = 50, moe = 2)$continuous$rmoe))
+  expect_false(is.na(n_mean(var = 100, mean = 50, moe = 2)$continuous$rmoe))
 })
 
 ## prec_prop solves for the level from an rmoe target
@@ -377,7 +377,7 @@ test_that("an allocation reports rmoe against its population mean", {
 test_that("rmoe needs the estimand it is relative to", {
   expect_error(
     n_mean(var = 100, rmoe = 0.1),
-    "'mu' is required when 'rmoe' is specified"
+    "'mean' is required when 'rmoe' is specified"
   )
   expect_error(
     n_multi(data.frame(name = "x", var = 100, rmoe = 0.1)),
@@ -395,7 +395,7 @@ test_that("rmoe is exclusive with moe and with cv", {
     "exactly one of 'moe', 'cv', or 'rmoe'"
   )
   expect_error(
-    n_mean(var = 100, mu = 50, rmoe = 0.1, cv = 0.05),
+    n_mean(var = 100, mean = 50, rmoe = 0.1, cv = 0.05),
     "exactly one of 'moe', 'cv', or 'rmoe'"
   )
   expect_error(
@@ -484,7 +484,7 @@ test_that("the prec round trip accepts an rmoe override", {
   # The achieved margin of error is the implied target only when the caller
   # names none of the three; restoring it alongside an override would send
   # two targets into a function that takes one.
-  m <- n_mean(prec_mean(var = 100, n = 400, mu = 50), rmoe = 0.05)
+  m <- n_mean(prec_mean(var = 100, n = 400, mean = 50), rmoe = 0.05)
   expect_equal(m$continuous$rmoe, 0.05, tolerance = 1e-10)
   expect_equal(m$params$rmoe, 0.05)
   expect_null(m$params$moe)
@@ -497,7 +497,7 @@ test_that("the prec round trip accepts an rmoe override", {
 
 test_that("naming no target still implies the achieved moe", {
   expect_equal(
-    n_mean(prec_mean(var = 100, n = 400, mu = 50))$continuous$n,
+    n_mean(prec_mean(var = 100, n = 400, mean = 50))$continuous$n,
     400,
     tolerance = 1e-9
   )
@@ -507,7 +507,7 @@ test_that("naming no target still implies the achieved moe", {
     tolerance = 1e-9
   )
   expect_equal(
-    n_mean(prec_mean(var = 100, n = 400, mu = 50), cv = 0.05)$continuous$cv,
+    n_mean(prec_mean(var = 100, n = 400, mean = 50), cv = 0.05)$continuous$cv,
     0.05,
     tolerance = 1e-10
   )
@@ -528,7 +528,7 @@ test_that("an allocation keeps Inf at a zero overall mean", {
   )
   expect_identical(a$continuous$cv, Inf)
   expect_identical(a$continuous$rmoe, Inf)
-  expect_true(is.na(prec_mean(var = 4, n = 100, mu = 0)$rmoe))
+  expect_true(is.na(prec_mean(var = 4, n = 100, mean = 0)$rmoe))
 })
 
 ## The log-odds relative margin's floor at large n

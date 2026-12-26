@@ -3,7 +3,7 @@ test_that("n_alloc: neyman allocation correctness", {
     N = c(1000, 2000, 3000),
     sd = c(10, 20, 15)
   )
-  res <- n_alloc(frame, n = 600)
+  res <- n_alloc(frame, n = 600, alloc = "neyman")
   expect_s3_class(res, "svyplan_alloc")
   expect_equal(res$type, "alloc")
   expect_equal(res$method, "neyman")
@@ -198,7 +198,7 @@ test_that("n_alloc: print output", {
   )
   res <- n_alloc(frame, n = 600)
   out <- capture.output(print(res))
-  expect_identical(out[1L], "Stratified allocation (Neyman, 3 strata)")
+  expect_identical(out[1L], "Stratified allocation (optimal, 3 strata)")
 })
 
 test_that("n_alloc: format output", {
@@ -1616,7 +1616,7 @@ test_that("integerization is bounded by N_1 independently of the element bound",
     cost_2 = 100,
     N_1 = 10
   )
-  fit <- n_alloc(fr, n = 95, fpc = "unit")
+  fit <- n_alloc(fr, n = 95, alloc = "neyman", fpc = "unit")
   d <- fit$continuous$detail
   expect_equal(d$.take_2, 9.5, tolerance = 1e-9)
   expect_equal(d$.upper, 95)

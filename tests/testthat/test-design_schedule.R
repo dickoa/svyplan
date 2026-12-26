@@ -531,8 +531,8 @@ test_that("a panel with eligibility below one gives a valid schedule", {
 test_that("operational counts remain whole-valued above the integer range", {
   large <- as.double(.Machine$integer.max) + 1000
   plan <- prec_panel(
-    large,
     n_prop(p = 0.5, moe = 0.03),
+    large,
     retention = rep(0.9, 3),
     design = "rotating",
     start = "immediate"

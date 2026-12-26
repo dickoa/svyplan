@@ -259,6 +259,7 @@
   } else {
     list(
       n = .fmt_count_n(s$total[["total_n"]]),
+      n_1 = .fmt_count_n(x$n_1),
       cost = if (!is.null(p$stage_cost)) .fmt_amount(s$total[["cost"]]),
       targets = n_targets,
       `domain floors` = floors

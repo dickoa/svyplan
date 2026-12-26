@@ -15,14 +15,14 @@
 #' @param sd Population standard deviation, an alternative to `var`.
 #' @param n Sample size in sampled units, gross of response and
 #'   eligibility. With a finite `N`, `n` must not exceed `N`.
-#' @param mu Population mean, used for `cv` and `rmoe`. It can be zero, and
+#' @param mean Population mean, used for `cv` and `rmoe`. It can be zero, and
 #'   `cv` and `rmoe` are then `NA`.
-#' @param cv Target coefficient of variation, given instead of `mu` to solve
+#' @param cv Target coefficient of variation, given instead of `mean` to solve
 #'   for the smallest mean estimated with that coefficient of variation.
-#'   Give at most one of `mu`, `cv` and `rmoe`.
-#' @param rmoe Target margin of error relative to the mean, `moe / abs(mu)`,
-#'   given instead of `mu` to solve for the smallest mean estimated with
-#'   that relative margin. Give at most one of `mu`, `cv` and `rmoe`.
+#'   Give at most one of `mean`, `cv` and `rmoe`.
+#' @param rmoe Target margin of error relative to the mean, `moe / abs(mean)`,
+#'   given instead of `mean` to solve for the smallest mean estimated with
+#'   that relative margin. Give at most one of `mean`, `cv` and `rmoe`.
 #' @param alpha Significance level, default 0.05.
 #' @param N Population size, in sampled units. `Inf` (default) applies no
 #'   finite population correction.
@@ -52,15 +52,15 @@
 #' \describe{
 #'   \item{`se`}{Standard error of the estimated mean.}
 #'   \item{`moe`}{Margin of error, `q * se`, with `q` defined in Details.
-#'     The interval is symmetric, with limits `mu - moe` and `mu + moe`.}
-#'   \item{`cv`}{Coefficient of variation, `se / abs(mu)`. `NA` when `mu`
+#'     The interval is symmetric, with limits `mean - moe` and `mean + moe`.}
+#'   \item{`cv`}{Coefficient of variation, `se / abs(mean)`. `NA` when `mean`
 #'     is not given or is zero.}
-#'   \item{`rmoe`}{Margin of error relative to the mean, `moe / abs(mu)`,
+#'   \item{`rmoe`}{Margin of error relative to the mean, `moe / abs(mean)`,
 #'     `NA` when `cv` is.}
-#'   \item{`solved`}{`"mu"` when the mean was solved for, absent otherwise.
-#'     The solved value is in `params$mu`, and an `rmoe` target in
+#'   \item{`solved`}{`"mean"` when the mean was solved for, absent otherwise.
+#'     The solved value is in `params$mean`, and an `rmoe` target in
 #'     `params$rmoe`.}
-#'   \item{`params`}{The validated inputs, including `mu` when given or
+#'   \item{`params`}{The validated inputs, including `mean` when given or
 #'     solved for, and `eligibility_rate` and `eligible_per_unit` when they
 #'     differ from 1. The dispersion is stored as `var`, also when `sd` was
 #'     given. [predict()], [confint()] and [n_mean()] read the design from
@@ -85,12 +85,12 @@
 #' changes the margin of error, not the standard error or the coefficient
 #' of variation.
 #'
-#' With `cv` or `rmoe` in place of `mu`, the function returns the smallest
+#' With `cv` or `rmoe` in place of `mean`, the function returns the smallest
 #' absolute mean that the design estimates with that precision,
 #' `se / cv` or `moe / rmoe`. The standard error of a mean does not depend
 #' on the mean, so only its magnitude is determined, and the positive value
 #' is returned. At a census, \eqn{n_\mathrm{net} = N_\mathrm{elig}}{n_net = N_elig},
-#' the standard error is zero and `mu` is required. [prec_prop()] solves
+#' the standard error is zero and `mean` is required. [prec_prop()] solves
 #' the same question for a proportion.
 #'
 #' ## Precision of a total
@@ -111,18 +111,18 @@
 #'
 #' @examples
 #' # Precision of a mean of 50 from 400 units
-#' res <- prec_mean(var = 100, n = 400, mu = 50)
+#' res <- prec_mean(var = 100, n = 400, mean = 50)
 #' res
 #' res$moe
 #'
-#' # Without mu, cv and rmoe are NA
+#' # Without mean, cv and rmoe are NA
 #' prec_mean(var = 100, n = 400)
 #'
 #' # Smallest mean that 400 units estimate with a 5 percent cv
-#' prec_mean(var = 100, n = 400, cv = 0.05)$params$mu
+#' prec_mean(var = 100, n = 400, cv = 0.05)$params$mean
 #'
 #' # Smallest mean that 400 units estimate within 10 percent of itself
-#' prec_mean(var = 100, n = 400, rmoe = 0.10)$params$mu
+#' prec_mean(var = 100, n = 400, rmoe = 0.10)$params$mean
 #'
 #' # Round trip from n_mean(), at the whole sample to field and at the
 #' # continuous solution
@@ -132,7 +132,7 @@
 #'
 #' # Precision of a total over N = 10000 units
 #' N <- 10000
-#' p <- prec_mean(var = 2500, n = 400, mu = 300, N = N)
+#' p <- prec_mean(var = 2500, n = 400, mean = 300, N = N)
 #' p$moe * N
 #' p$se * N
 #' p$cv
@@ -156,7 +156,7 @@ prec_mean.default <- function(
   n,
   ...,
   sd = NULL,
-  mu = NULL,
+  mean = NULL,
   cv = NULL,
   rmoe = NULL,
   alpha = 0.05,
@@ -179,7 +179,8 @@ prec_mean.default <- function(
     return(do.call(prec_mean.default, c(.plan, list(...))))
   }
   .check_unused_dots(...)
-  var <- .resolve_var(var, sd)
+  .require_args("n")
+  var <- .resolve_var(var, sd, mean, "prec_prop")
   check_scalar(var, "var")
   check_scalar(n, "n")
   check_alpha(alpha)
@@ -191,24 +192,24 @@ prec_mean.default <- function(
   .check_gross_n(n, N)
   N_elig <- check_eligible_population(N, eligible_per_unit, eligibility_rate)
   rate <- resp_rate * eligibility_rate * eligible_per_unit
-  if (sum(!vapply(list(mu, cv, rmoe), is.null, logical(1L))) > 1L) {
-    stop("specify at most one of 'mu', 'cv' or 'rmoe'", call. = FALSE)
+  if (sum(!vapply(list(mean, cv, rmoe), is.null, logical(1L))) > 1L) {
+    stop("specify at most one of 'mean', 'cv' or 'rmoe'", call. = FALSE)
   }
-  if (!is.null(mu)) {
-    check_mu(mu, zero_ok = TRUE)
+  if (!is.null(mean)) {
+    check_mu(mean, zero_ok = TRUE)
   }
 
   if (!is.null(df)) {
     check_df(df)
   }
 
-  solved <- if (!is.null(cv) || !is.null(rmoe)) "mu" else NULL
+  solved <- if (!is.null(cv) || !is.null(rmoe)) "mean" else NULL
   if (!is.null(cv)) {
     check_scalar(cv, "cv")
-    mu <- .prec_solve_mean(cv, var, n, alpha, N_elig, deff, rate, df)
+    mean <- .prec_solve_mean(cv, var, n, alpha, N_elig, deff, rate, df)
   } else if (!is.null(rmoe)) {
     check_scalar(rmoe, "rmoe")
-    mu <- .prec_solve_mean(
+    mean <- .prec_solve_mean(
       rmoe,
       var,
       n,
@@ -221,7 +222,7 @@ prec_mean.default <- function(
     )
   }
 
-  prec <- .prec_engine_mean(var, mu, n, alpha, N_elig, deff, rate, df)
+  prec <- .prec_engine_mean(var, mean, n, alpha, N_elig, deff, rate, df)
   se <- prec$se
   moe <- prec$moe
   cv_val <- prec$cv
@@ -242,8 +243,8 @@ prec_mean.default <- function(
     params$eligible_per_unit <- eligible_per_unit
   }
 
-  if (!is.null(mu)) {
-    params$mu <- mu
+  if (!is.null(mean)) {
+    params$mean <- mean
   }
   if (!is.null(rmoe)) {
     params$rmoe <- rmoe
@@ -275,7 +276,7 @@ prec_mean.svyplan_n <- function(var, ..., solution = "integer") {
   args <- list(
     var = par$var,
     n = x$n,
-    mu = par$mu,
+    mean = par$mean,
     alpha = par$alpha,
     N = par$N,
     deff = par$deff,

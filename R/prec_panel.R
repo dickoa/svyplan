@@ -5,15 +5,14 @@
 #' [n_panel()], with the same rates and the same embedded estimand, from a
 #' size instead of to one.
 #'
-#' @param n_recruit For the default method, the units recruited, the whole
-#'   issue to one cohort for a fixed panel and the entrants per period for a
-#'   rotating one. For a `svyplan_panel` object, a result of [n_panel()] or
-#'   of this function.
-#' @param target A `svyplan_n` or `svyplan_prec` result for a mean, a
-#'   proportion or a ratio of totals. Required in the default method, and
-#'   the same object [n_panel()] takes. It gives the estimand whose
-#'   precision is computed at each wave and the responding sample the design
-#'   is compared with.
+#' @param target For the default method, a `svyplan_n` or `svyplan_prec`
+#'   result for a mean, a proportion or a ratio of totals, the same object
+#'   [n_panel()] takes. It gives the estimand whose precision is computed at
+#'   each wave and the responding sample the design is compared with. For a
+#'   `svyplan_panel` object, a result of [n_panel()] or of this function.
+#' @param n_recruit The units recruited, the whole issue to one cohort for a
+#'   fixed panel and the entrants per period for a rotating one. Required in
+#'   the default method.
 #' @param retention Conditional retention, one value per wave transition,
 #'   each in (0, 1\], as in [n_panel()].
 #' @param ... Arguments passed to methods. An unused argument is an error.
@@ -76,7 +75,7 @@
 #' ret <- c(0.878, 0.963, 0.936, 0.956)
 #'
 #' # A budget of 1500 addresses rather than the 1815 the target requires
-#' short <- prec_panel(1500, target, retention = ret, resp_rate = 0.728)
+#' short <- prec_panel(target, 1500, retention = ret, resp_rate = 0.728)
 #' short
 #'
 #' # The round trip: precision at the wave the panel was sized for
@@ -89,15 +88,15 @@
 #' prec_panel(plan, retention = c(0.80, 0.90, 0.90, 0.92))$waves
 #'
 #' @export
-prec_panel <- function(n_recruit, ...) {
+prec_panel <- function(target, ...) {
   UseMethod("prec_panel")
 }
 
 #' @rdname prec_panel
 #' @export
 prec_panel.default <- function(
-  n_recruit,
   target,
+  n_recruit,
   retention,
   ...,
   resp_rate = 1,
@@ -109,6 +108,19 @@ prec_panel.default <- function(
   rotation = NULL
 ) {
   .check_unused_dots(...)
+  .require_args("target", "n_recruit", "retention")
+  if (is.numeric(target)) {
+    stop(
+      "'target' is a number. The target comes before the size, as in prec_panel(target, n_recruit, retention)",
+      call. = FALSE
+    )
+  }
+  if (inherits(n_recruit, "svyplan_panel")) {
+    stop(
+      "the target of a stored panel cannot be replaced. Use prec_panel(target, n_recruit, retention)",
+      call. = FALSE
+    )
+  }
   design <- .check_panel_design(design)
   tgt <- .panel_target(target)
   q <- .panel_q(resp_rate, retention, eligibility_rate)
@@ -135,8 +147,8 @@ prec_panel.default <- function(
 
 #' @rdname prec_panel
 #' @export
-prec_panel.svyplan_panel <- function(n_recruit, ..., solution = "integer") {
-  x <- n_recruit
+prec_panel.svyplan_panel <- function(target, ..., solution = "integer") {
+  x <- target
   dots <- list(...)
   solution <- .panel_solution(x, solution, missing(solution))
   p <- x$params
@@ -145,7 +157,7 @@ prec_panel.svyplan_panel <- function(n_recruit, ..., solution = "integer") {
   if ("design" %in% names(dots)) {
     stop(
       sprintf(
-        "'design' cannot be overridden on a stored panel: its recruitment is %s, which is not the count of a %s design; give the intended count with prec_panel(n_recruit, target, ..., design = \"%s\")",
+        "'design' cannot be overridden on a stored panel: its recruitment is %s, which is not the count of a %s design; give the intended count with prec_panel(target, n_recruit, ..., design = \"%s\")",
         if (identical(p$design, "fixed")) {
           "the whole issue to one cohort"
         } else {

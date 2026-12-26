@@ -101,10 +101,13 @@ test_that("power_mean coercion methods", {
 
 test_that("power_mean validates inputs", {
   expect_error(power_mean(var = 100), "exactly one")
-  expect_error(power_mean(effect = 5, var = 100, n = 200), "exactly one")
+  expect_error(
+    power_mean(effect = 5, var = 100, n = 200, power = 0.8),
+    "exactly one"
+  )
   expect_error(
     power_mean(effect = 5, var = 100, alternative = "bad"),
-    "should be one of"
+    "'alternative' must be one of"
   )
   expect_error(power_mean(effect = 5, var = 100, overlap = -1), "overlap")
 })

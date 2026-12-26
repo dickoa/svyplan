@@ -672,7 +672,7 @@ test_that("a register is an error in prec_alloc outside a joint allocation", {
       targets = z$targets,
       psu = z$psu
     ),
-    "length nrow\\(frame\\)"
+    "one finite size per stratum"
   )
 })
 
@@ -692,7 +692,8 @@ test_that("print reports the certainty split and stays terse", {
 
   expect_match(out[1L], "^Joint allocation \\(Bethel, PSU register, ")
   expect_lte(max(nchar(out)), 80L)
-  expect_lte(length(out), 10L)
+  # Ten lines besides the table of the four strata, its title and its gap.
+  expect_lte(length(out), 10L + 7L)
 
   # The counts on the block are the plan's own, and together they are the
   # register: the split is the design decision, not a derived figure.
@@ -1128,7 +1129,7 @@ test_that("prec_alloc requires one allocation per stratum", {
       targets = z$targets,
       psu = z$psu
     ),
-    "length nrow\\(frame\\)"
+    "one finite size per stratum"
   )
   expect_error(
     prec_alloc_joint(
@@ -1138,7 +1139,7 @@ test_that("prec_alloc requires one allocation per stratum", {
       targets = z$targets,
       psu = z$psu
     ),
-    "length nrow\\(frame\\)"
+    "one finite size per stratum"
   )
   expect_s3_class(
     prec_alloc_joint(

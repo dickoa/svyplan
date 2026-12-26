@@ -214,7 +214,7 @@ test_that("a profile default yields to its alternative in the call", {
       var = 4,
       occasions = 3,
       cv = 0.05,
-      mu = 10,
+      mean = 10,
       overlap = 0.5,
       cor_decay = 0.8,
       plan = svyplan(overlap_cor = 0.9)
@@ -223,7 +223,7 @@ test_that("a profile default yields to its alternative in the call", {
       var = 4,
       occasions = 3,
       cv = 0.05,
-      mu = 10,
+      mean = 10,
       overlap = 0.5,
       cor_decay = 0.8
     )$continuous$n

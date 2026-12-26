@@ -94,10 +94,10 @@ test_that("a binding min_cases and eligible units keep their fields", {
 })
 
 test_that("mean and ratio summaries name their inputs", {
-  s <- summary(n_mean(var = 225, mu = 100, rmoe = 0.05))
+  s <- summary(n_mean(var = 225, mean = 100, rmoe = 0.05))
   expect_identical(names(s), scalar_fields)
   expect_null(s$expected_cases)
-  expect_identical(s$estimand, "mu = 100")
+  expect_identical(s$estimand, "mean = 100")
   expect_identical(s$assumptions$var, 225)
   s <- summary(n_mean(var = 225, moe = 2))
   expect_identical(s$estimand, "var = 225")
