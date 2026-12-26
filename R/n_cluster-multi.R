@@ -13,11 +13,12 @@ n_cluster.data.frame <- function(
   domain_sampling = c("separate", "natural"),
   min_n_domain = NULL,
   fixed_cost = 0,
+  deff = 1,
   resp_rate = 1,
   eligibility_rate = 1,
   eligible_per_unit = 1,
   N = NULL,
-  fpc = c("auto", "none", "stage"),
+  fpc = c("auto", "unit", "stage", "none"),
   control = NULL,
   plan = NULL
 ) {
@@ -34,6 +35,7 @@ n_cluster.data.frame <- function(
   }
   fpc <- match.arg(fpc)
   sc_len <- if (is.numeric(stage_cost)) length(stage_cost) else NULL
+  plan <- .refuse_profile_deff(plan, "n_cluster", missing(deff), x)
   plan <- .plan_for_cluster_mode(plan, TRUE, fpc, stages = sc_len)
   x <- .plan_fill_columns(x, plan, c("alpha", "df", "prop_method"), "n_cluster")
   .plan <- .merge_plan_args(
@@ -70,6 +72,7 @@ n_cluster.data.frame <- function(
     domain_sampling = domain_sampling,
     min_n_domain = min_n_domain,
     fixed_cost = fixed_cost,
+    deff = deff,
     resp_rate = resp_rate,
     eligibility_rate = eligibility_rate,
     eligible_per_unit = eligible_per_unit,
@@ -105,9 +108,9 @@ n_cluster.data.frame <- function(
     )
   }
   pop_cols <- grep("^N(_[0-9]+)?$", nms, value = TRUE)
-  if (length(pop_cols) > 0L || !is.null(N_arg) || identical(fpc, "stage")) {
+  if (length(pop_cols) > 0L || !is.null(N_arg) || fpc %in% c("stage", "unit")) {
     stop(
-      "stage population sizes are not supported with a 'deff' column. Drop 'N', the N_ columns and fpc = \"stage\"",
+      "stage population sizes are not supported with a 'deff' column. Drop 'N', the N_ columns and 'fpc'",
       call. = FALSE
     )
   }
@@ -147,6 +150,26 @@ n_cluster.data.frame <- function(
   list(indicators = out, deff = deff, stages = stages)
 }
 
+#' Read the 'deff' argument as a factor on the unit relvariance
+#'
+#' `split` is the reading of a `deff` column, which gives the total design
+#' effect of each row and excludes the argument.
+#' @keywords internal
+#' @noRd
+.cluster_deff_factor <- function(deff, split) {
+  deff <- .check_deff_beside_icc(deff)
+  if (deff == 1) {
+    return(split)
+  }
+  if (!is.null(split)) {
+    stop(
+      "give the design effect as the 'deff' column of the table or as the 'deff' argument, not both",
+      call. = FALSE
+    )
+  }
+  list(deff = deff, factor = deff)
+}
+
 #' Multiply the filled unit relvariance by the design effect of each row
 #' @keywords internal
 #' @noRd
@@ -165,12 +188,15 @@ n_cluster.data.frame <- function(
   if (is.null(split) || is.null(tbl)) {
     return(tbl)
   }
-  b <- seq_len(split$stages - 1L)
   if ("unit_relvar" %in% names(tbl)) {
     tbl$unit_relvar <- tbl$unit_relvar / split$deff
   }
+  if (!is.null(split$factor)) {
+    return(tbl)
+  }
   nms <- names(tbl)
   at <- match("icc_1", nms)
+  b <- seq_len(split$stages - 1L)
   drop <- c(paste0("icc_", b), paste0("var_ratio_", b), paste0("resp_rate_", b))
   keep <- tbl[setdiff(nms, drop)]
   before <- setdiff(nms[seq_len(at - 1L)], drop)
@@ -521,6 +547,7 @@ n_cluster.data.frame <- function(
   domain_sampling = c("separate", "natural"),
   min_n_domain = NULL,
   fixed_cost = 0,
+  deff = 1,
   resp_rate = 1,
   eligibility_rate = 1,
   eligible_per_unit = 1,
@@ -605,6 +632,7 @@ n_cluster.data.frame <- function(
     }
     indicators <- deff_split$indicators
   }
+  deff_split <- .cluster_deff_factor(deff, deff_split)
 
   indicators <- .indicators_var_from_sd(indicators, domains)
   .stop_min_cases_column(
@@ -619,7 +647,7 @@ n_cluster.data.frame <- function(
     domains = domains,
     stages = stages,
     context = "n_cluster()",
-    icc_open = is.null(deff_split)
+    icc_open = is.null(sn) || anyNA(sn[-1L])
   )
   indicators <- .fill_defaults(
     indicators,
@@ -809,6 +837,9 @@ n_cluster.data.frame <- function(
   if (eligible_per_unit != 1 || "eligible_per_unit" %in% names(indicators)) {
     res$params$eligible_per_unit <- eligible_per_unit
   }
+  if (!is.null(deff_split$factor)) {
+    res$params$deff <- deff_split$factor
+  }
   res$params$indicators_input <- indicators_input
   if (!is.null(control)) {
     res$params$control <- control
@@ -853,7 +884,8 @@ n_cluster.data.frame <- function(
   S <- ncol(R)
   q <- c(1, cumprod(upper[-1L]))
   G <- sum(tel$alpha[j, ] / q)
-  need <- ceiling(G / (cv_t[j]^2 + tel$kappa[j]) - 1e-9)
+  kappa <- .stage_kappa(tel, M, upper[-1L])
+  need <- ceiling(G / (cv_t[j]^2 + kappa[j]) - 1e-9)
   fixed <- which(lower == upper)
   at <- if (length(fixed)) {
     sprintf(
@@ -1182,7 +1214,8 @@ n_cluster.data.frame <- function(
   tel <- .stage_telescoping(R, rates, M)
   q_opt <- c(1, cumprod(cont_n[2L:stages]))
   G_row <- as.numeric(tel$alpha %*% (1 / q_opt))
-  row_n1 <- pmax(1, G_row / (cv_t^2 + tel$kappa))
+  kappa <- .stage_kappa(tel, M, cont_n[2L:stages])
+  row_n1 <- pmax(1, G_row / (cv_t^2 + kappa))
   if (!is.null(pop_collapsed)) {
     row_n1 <- pmin(pop_collapsed$M_take[1L], row_n1)
   }
@@ -1220,7 +1253,7 @@ n_cluster.data.frame <- function(
     params$fixed_cost <- fixed_cost
   }
   if (!is.null(pop_collapsed)) {
-    params$fpc <- "stage"
+    params$fpc <- pop_collapsed$fpc
     if (record_pop) params$N <- pop_collapsed$N
   }
 
@@ -1326,7 +1359,7 @@ n_cluster.data.frame <- function(
     floor_total = floor_total
   )
   if (!is.null(row_pops)) {
-    res$params$fpc <- "stage"
+    res$params$fpc <- row_pops[[1L]]$fpc
   }
   res
 }
@@ -1730,7 +1763,7 @@ n_cluster.data.frame <- function(
   names(res$operational$search$shares) <- domain_levels
   res$params$joint <- TRUE
   if (!is.null(row_pops)) {
-    res$params$fpc <- "stage"
+    res$params$fpc <- row_pops[[1L]]$fpc
     res$cost <- fixed_cost + sum(res$domains$.cost)
   } else if (fixed_cost > 0) {
     res$cost <- budget
@@ -1926,11 +1959,12 @@ prec_cluster.data.frame <- function(
   ...,
   domains = NULL,
   stage_cost = NULL,
+  deff = 1,
   resp_rate = 1,
   eligibility_rate = 1,
   eligible_per_unit = 1,
   N = NULL,
-  fpc = c("auto", "none", "stage"),
+  fpc = c("auto", "unit", "stage", "none"),
   plan = NULL
 ) {
   dots <- list(...)
@@ -1942,6 +1976,7 @@ prec_cluster.data.frame <- function(
   )
   fpc <- match.arg(fpc)
   sc_len <- if (is.numeric(stage_cost)) length(stage_cost) else NULL
+  plan <- .refuse_profile_deff(plan, "prec_cluster", missing(deff), x)
   plan <- .plan_for_cluster_mode(plan, TRUE, fpc, stages = sc_len)
   x <- .plan_fill_columns(
     x,
@@ -2035,6 +2070,7 @@ prec_cluster.data.frame <- function(
     domain_cols = domain_cols,
     fpc = fpc,
     N_arg = N,
+    deff = deff,
     resp_rate = resp_rate,
     eligibility_rate = eligibility_rate,
     eligible_per_unit = eligible_per_unit
@@ -2051,6 +2087,7 @@ prec_cluster.data.frame <- function(
   domain_cols = character(0),
   fpc = "auto",
   N_arg = NULL,
+  deff = 1,
   resp_rate = 1,
   eligibility_rate = 1,
   eligible_per_unit = 1
@@ -2061,6 +2098,7 @@ prec_cluster.data.frame <- function(
   if (!is.null(deff_split)) {
     indicators <- deff_split$indicators
   }
+  deff_split <- .cluster_deff_factor(deff, deff_split)
   .check_indicator_columns(
     indicators,
     domain_cols,
@@ -2318,6 +2356,9 @@ prec_cluster.data.frame <- function(
   if (!is.null(stage_cost)) {
     params$stage_cost <- stage_cost
   }
+  if (!is.null(deff_split$factor)) {
+    params$deff <- deff_split$factor
+  }
   if (eligibility_rate != 1) {
     params$eligibility_rate <- eligibility_rate
   }
@@ -2325,7 +2366,7 @@ prec_cluster.data.frame <- function(
     params$eligible_per_unit <- eligible_per_unit
   }
   if (!is.null(row_pops)) {
-    params$fpc <- "stage"
+    params$fpc <- row_pops[[1L]]$fpc
     if (!is.null(N_arg)) params$N <- N_arg
   }
 

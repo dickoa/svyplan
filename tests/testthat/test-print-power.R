@@ -169,11 +169,7 @@ test_that("power and effect report which one was solved", {
   expect_identical(pw_rows(out, "power"), "0.8")
   expect_identical(
     pw_rows(out, "effect"),
-    sprintf(
-      "%s (minimum detectable), p2 = %s",
-      .fmt_sig(x$effect),
-      .fmt_sig(x$params$p2)
-    )
+    sprintf("%s (minimum detectable)", .fmt_sig(x$effect))
   )
   expect_false(grepl("p2 =", pw_rows(out, "assumptions")))
   expect_identical(pw_rows(capture.output(print(fits$did_mean)), "effect"), "4")

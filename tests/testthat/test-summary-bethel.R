@@ -123,7 +123,12 @@ test_that("Bethel precision summary assesses the supplied allocation exactly", {
 
 test_that("multistage Bethel summary exposes PSU decisions and fixed takes", {
   z <- .bethel_multistage_fixture(3L)
-  x <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
+  x <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    fpc = "unit"
+  )
   s <- summary(x)
 
   expect_identical(s$stages, 3L)

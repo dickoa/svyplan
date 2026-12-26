@@ -47,8 +47,7 @@
 #'   element frames only.
 #' @param min_n_domain Optional sample floors on the levels of one domain
 #'   column of `frame`, as in [n_alloc_joint()]. Element frames only.
-#' @param fpc Finite population correction, `"unit"` (default), `"stage"`
-#'   or `"none"`. A PSU register requires the default.
+#' @param fpc Finite population correction, as in [n_alloc_joint()].
 #' @param plan Optional [svyplan()] profile with design defaults.
 #'
 #' @return A `svyplan_prec` object with `type = "alloc_joint"`, per-constraint
@@ -152,7 +151,7 @@ prec_alloc_joint.default <- function(
   min_n_stratum = NULL,
   max_n_stratum = NULL,
   min_n_domain = NULL,
-  fpc = c("unit", "stage", "none"),
+  fpc = c("auto", "unit", "stage", "none"),
   plan = NULL
 ) {
   .plan <- .merge_plan_args(
@@ -189,7 +188,10 @@ prec_alloc_joint.default <- function(
     eligibility_rate = eligibility_rate,
     eligible_per_unit = eligible_per_unit
   )
-  fpc <- match.arg(fpc)
+  fpc <- .resolve_alloc_fpc(match.arg(fpc), frame, measures, psu)
+  if (.args_have_icc(list(frame = frame, measures = measures))) {
+    .refuse_deff_cluster(deff, frame[["deff"]], measures[["deff"]])
+  }
   objective_rule <- match.arg(objective_rule)
   .check_objective_rule(objective_rule, objective, NULL)
 

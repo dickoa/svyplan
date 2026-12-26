@@ -496,7 +496,13 @@ test_that("the stage tables name the domains of repeated stratum names", {
       expect_identical(keys, c("province stratum", ids), info = title)
     }
   }
-  two <- n_alloc(fr, domains = "province", n = 500, alloc = "proportional")
+  two <- n_alloc(
+    fr,
+    domains = "province",
+    n = 500,
+    alloc = "proportional",
+    fpc = "unit"
+  )
   check(two, "Stage decisions")
   expect_match(
     paste(trimws(capture.output(print(two))), collapse = " "),
@@ -508,7 +514,8 @@ test_that("the stage tables name the domains of repeated stratum names", {
     three,
     domains = "province",
     n = 1000,
-    alloc = "proportional"
+    alloc = "proportional",
+    fpc = "unit"
   )
   check(three, c("Stage decisions", "Stage decisions, continuous"))
 })

@@ -52,12 +52,13 @@ in the same way, and a \code{deff} or rate default fills only the rows where
 its column is \code{NA}. A default is also unused with its alternative in the
 call,
 \code{cor_decay} for \code{overlap_cor} or \code{n} for \code{ratio}. A default outside a
-function's model is ignored,
-such as \code{deff} for a cluster table, whose clustering comes from \code{icc}.
+function's model is ignored, such as a single \code{N} for \code{\link[=n_cluster]{n_cluster()}},
+which reads one count per stage.
 Three defaults are an error in a function that has no single place for
-them. \code{\link[=n_twophase]{n_twophase()}} and \code{\link[=prec_twophase]{prec_twophase()}} take a design effect per phase
-(\code{phase1_deff}, \code{single_deff}), so a \code{deff} in the profile is an error
-there. A function without \code{eligibility_rate} would size from the units
+them. A \code{deff} is the total design effect. \code{\link[=n_twophase]{n_twophase()}} and
+\code{\link[=prec_twophase]{prec_twophase()}} take one per phase (\code{phase1_deff}, \code{single_deff}), and
+a cluster design counts the clustering through \code{icc}, so a \code{deff} in the
+profile is an error there. A function without \code{eligibility_rate} would size from the units
 issued as if all were in scope, and one without \code{eligible_per_unit}
 would count eligible persons where the profile counts households, so
 either is an error.

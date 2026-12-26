@@ -653,7 +653,7 @@ test_that("the free-take continuous optimum at a PSU-count bound is found and ce
   )
   measures <- data.frame(stratum = "S1", name = "y", p = 0.37, icc_1 = 0.31)
   targets <- data.frame(name = "y", cv = 0.01)
-  fit <- n_alloc_joint(frame, measures, targets = targets)
+  fit <- n_alloc_joint(frame, measures, targets = targets, fpc = "unit")
   oracle <- freetake_textbook_cost(
     frame,
     measures,
@@ -749,7 +749,7 @@ test_that("a two-stratum free-take design reaches the continuous optimum", {
     resp_rate = c(0.7764507945, 0.5294326289, 0.5780274237, 0.9691422998)
   )
   targets$cv <- c(0.05776353821, 0.02820768642, 0.06520689642)
-  fit <- n_alloc_joint(frame, exact, targets = targets)
+  fit <- n_alloc_joint(frame, exact, targets = targets, fpc = "unit")
   ## 12198.1: a grid over both takes, each a convex fixed-take solve.
   expect_lte(fit$params$achieved$cost, 12198.1 * (1 + 1e-6))
   expect_lte(fit$optimization$dual_value, 12198.1 * (1 + 1e-6))
@@ -761,7 +761,7 @@ test_that("a two-stratum free-take design reaches the continuous optimum", {
   rounded$icc_1 <- c(0.80867548, 0.7207274, 0.03605451, 0.04637341)
   rounded$resp_rate <- c(0.7764508, 0.5294326, 0.5780274, 0.9691423)
   targets$cv <- c(0.05776354, 0.02820769, 0.0652069)
-  fit_r <- n_alloc_joint(frame, rounded, targets = targets)
+  fit_r <- n_alloc_joint(frame, rounded, targets = targets, fpc = "unit")
   expect_equal(fit_r$cost, 12276)
   expect_lte(fit_r$params$achieved$cost, fit_r$cost)
 })
@@ -811,7 +811,8 @@ test_that("a free-take design whose first dual bound is loose is still certified
     frame,
     measures,
     targets = targets,
-    take_2_max = c(51, 54)
+    take_2_max = c(51, 54),
+    fpc = "unit"
   )
   opt <- fit$optimization
   ## 5215.5653: multi-start Nelder-Mead over the takes, each a convex solve.
@@ -935,7 +936,8 @@ test_that("a free-take budget is an error only below the dual bound", {
     frame,
     measures,
     targets = targets,
-    take_2_max = take_2_max
+    take_2_max = take_2_max,
+    fpc = "unit"
   )
   opt <- base$optimization
   expect_identical(opt$classification, "feasible")
@@ -959,7 +961,8 @@ test_that("a free-take budget is an error only below the dual bound", {
       targets = targets,
       objective = "y1",
       budget = budget,
-      take_2_max = take_2_max
+      take_2_max = take_2_max,
+      fpc = "unit"
     )
   }
   expect_error(run(low * 0.999), "costs at least")
@@ -976,7 +979,8 @@ test_that("a free-take budget is an error only below the dual bound", {
       measures,
       objective = "y1",
       budget = budget,
-      take_2_max = take_2_max
+      take_2_max = take_2_max,
+      fpc = "unit"
     )$optimization
   }
   expect_identical(objective_only(8000)$classification, "optimal")
@@ -1182,7 +1186,8 @@ test_that("a non-default take step survives size to precision to size", {
     targets = fx$targets,
     take_2_min = 6,
     take_2_max = 18,
-    take_2_step = 4
+    take_2_step = 4,
+    fpc = "unit"
   )
   again <- n_alloc_joint(prec_alloc_joint(fit, solution = "continuous"))
   expect_identical(again$params$take_2_step, 4)
@@ -1199,7 +1204,8 @@ test_that("a non-default take step survives size to precision to size", {
     psu = rx$psu,
     take_2_min = 2,
     take_2_max = 17,
-    take_2_step = 6
+    take_2_step = 6,
+    fpc = "unit"
   )
   expect_true(all(reg$detail$.take_2 %in% c(2, 8, 14)))
   reg_again <- n_alloc_joint(prec_alloc_joint(reg))
@@ -1322,7 +1328,8 @@ test_that("free-take cost slopes need a certified fit with verified multipliers"
     frame,
     measures,
     targets = data.frame(name = "y1", cv = 0.00733288432015429),
-    take_2_max = c(84, 10)
+    take_2_max = c(84, 10),
+    fpc = "unit"
   )
   expect_identical(feasible$optimization$classification, "feasible")
   expect_identical(feasible$optimization$slopes, "not_optimal")
@@ -1440,7 +1447,8 @@ test_that("an infeasible whole free-take design names the constraint", {
     n_alloc_joint(
       fr,
       measures = ms,
-      targets = data.frame(name = "y", cv = 0.01)
+      targets = data.frame(name = "y", cv = 0.01),
+      fpc = "unit"
     ),
     "no feasible integer allocation meets constraints: y@.overall:cv$"
   )
@@ -1449,7 +1457,8 @@ test_that("an infeasible whole free-take design names the constraint", {
     n_alloc_joint(
       fr,
       measures = ms2,
-      targets = data.frame(name = c("y", "z"), cv = c(0.01, 0.5))
+      targets = data.frame(name = c("y", "z"), cv = c(0.01, 0.5)),
+      fpc = "unit"
     ),
     "no feasible integer allocation meets constraints: y@.overall:cv$"
   )

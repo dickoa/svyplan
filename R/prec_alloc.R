@@ -35,8 +35,7 @@
 #' @param min_n_stratum,max_n_stratum Bounds on the issued units of each
 #'   stratum, in the forms of [n_alloc()]. Ceilings apply to element frames
 #'   only.
-#' @param fpc Finite population correction, `"unit"` (default), `"stage"`
-#'   or `"none"`, as in [n_alloc()].
+#' @param fpc Finite population correction, as in [n_alloc()].
 #' @param plan Optional [svyplan()] profile with design defaults.
 #'
 #' @return A `svyplan_prec` object with `type = "alloc"`, the precision of
@@ -51,8 +50,8 @@
 #' `eligibility_rate * eligible_per_unit`,
 #' \eqn{\lambda_h = r_h e_h}{lambda_h = r_h e_h} and
 #' \eqn{W_h = N_h e_h / \sum_g N_g e_g}{W_h = N_h e_h / sum_g N_g e_g} its
-#' share of the eligible population. On an element frame under
-#' `fpc = "unit"`, the variance of the estimated mean is
+#' share of the eligible population. On an element frame,
+#' the variance of the estimated mean is
 #'
 #' \deqn{V = \sum_h W_h^2 \frac{S_h^2 d_h}{n_h\lambda_h}\Big(1 - \frac{n_h\lambda_h}{N_h e_h}\Big),}{V = sum_h W_h^2 S_h^2 d_h / (n_h lambda_h) (1 - n_h lambda_h / (N_h e_h)),}
 #'
@@ -123,7 +122,7 @@ prec_alloc.default <- function(
   unit_cost = NULL,
   min_n_stratum = NULL,
   max_n_stratum = NULL,
-  fpc = c("unit", "stage", "none"),
+  fpc = c("auto", "unit", "stage", "none"),
   plan = NULL
 ) {
   .plan <- .merge_plan_args(
@@ -146,7 +145,7 @@ prec_alloc.default <- function(
     eligibility_rate = eligibility_rate,
     eligible_per_unit = eligible_per_unit
   )
-  fpc <- match.arg(fpc)
+  fpc <- .resolve_alloc_fpc(match.arg(fpc), frame)
   check_alpha(alpha)
 
   prep <- .alloc_prepare_frame(

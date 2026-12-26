@@ -23,7 +23,7 @@ prec_alloc(frame, ...)
   unit_cost = NULL,
   min_n_stratum = NULL,
   max_n_stratum = NULL,
-  fpc = c("unit", "stage", "none"),
+  fpc = c("auto", "unit", "stage", "none"),
   plan = NULL
 )
 
@@ -72,8 +72,7 @@ of \code{frame} of the same name as in \code{\link[=n_alloc]{n_alloc()}}.}
 stratum, in the forms of \code{\link[=n_alloc]{n_alloc()}}. Ceilings apply to element frames
 only.}
 
-\item{fpc}{Finite population correction, \code{"unit"} (default), \code{"stage"}
-or \code{"none"}, as in \code{\link[=n_alloc]{n_alloc()}}.}
+\item{fpc}{Finite population correction, as in \code{\link[=n_alloc]{n_alloc()}}.}
 
 \item{plan}{Optional \code{\link[=svyplan]{svyplan()}} profile with design defaults.}
 
@@ -99,8 +98,8 @@ its response rate, \eqn{e_h} its product
 \code{eligibility_rate * eligible_per_unit},
 \eqn{\lambda_h = r_h e_h}{lambda_h = r_h e_h} and
 \eqn{W_h = N_h e_h / \sum_g N_g e_g}{W_h = N_h e_h / sum_g N_g e_g} its
-share of the eligible population. On an element frame under
-\code{fpc = "unit"}, the variance of the estimated mean is
+share of the eligible population. On an element frame,
+the variance of the estimated mean is
 
 \deqn{V = \sum_h W_h^2 \frac{S_h^2 d_h}{n_h\lambda_h}\Big(1 - \frac{n_h\lambda_h}{N_h e_h}\Big),}{V = sum_h W_h^2 S_h^2 d_h / (n_h lambda_h) (1 - n_h lambda_h / (N_h e_h)),}
 

@@ -844,7 +844,8 @@ test_that("with a free-take component at its floor, the second stage is free", {
       objective_rule = "worst",
       take_2_min = c(20, 5, 5),
       take_2_max = c(20, 15, 15),
-      ...
+      ...,
+      fpc = "unit"
     )
   }
   W <- fr$N / sum(fr$N)
@@ -856,11 +857,12 @@ test_that("with a free-take component at its floor, the second stage is free", {
   fixed <- .quiet_lonely_psu(n_alloc_joint(
     transform(fr, take_2 = c(20, 15, 15)),
     ms,
-    targets = tg
+    targets = tg,
+    fpc = "unit"
   ))
   for (d in list(c(10, 13, 7), c(10, 18, 2))) {
     expect_equal(
-      prec_alloc_joint(fixed, n = d * c(20, 15, 15))$cv^2,
+      prec_alloc_joint(fixed, n = d * c(20, 15, 15), fpc = "unit")$cv^2,
       c(relvar(d, c(20, 15, 15), sd$y1), relvar(d, c(20, 15, 15), sd$y2)),
       tolerance = 1e-12
     )
@@ -896,7 +898,7 @@ test_that("with a free-take component at its floor, the second stage is free", {
 
   fits <- list(fit_with(), fit_with(min_n_stratum = c(A = 200, B = 5, C = 5)))
   for (f in fits) {
-    got <- prec_alloc_joint(f, n = f$detail$.n)$cv^2
+    got <- prec_alloc_joint(f, n = f$detail$.n, fpc = "unit")$cv^2
     expect_lte(max(got), best[["worst"]] * (1 + 1e-9))
     expect_equal(sum(got), best[["sum"]], tolerance = 1e-9)
     expect_equal(f$optimization$budget_residual, 0, tolerance = 1e-6)

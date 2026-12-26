@@ -620,7 +620,8 @@
   effect,
   type,
   solved,
-  params = list()
+  params = list(),
+  detectable = NULL
 ) {
   stopifnot(
     is.numeric(n),
@@ -639,7 +640,7 @@
     .check_size_range(n)
   }
 
-  structure(
+  out <- structure(
     list(
       n = n,
       power = power,
@@ -650,6 +651,10 @@
     ),
     class = c("svyplan_power", "list")
   )
+  if (!is.null(detectable)) {
+    out$detectable <- detectable
+  }
+  out
 }
 
 #' Construct a svyplan_strata object

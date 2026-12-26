@@ -27,6 +27,8 @@
 #'   and deeper ratios follow `k_s = k_{s-1} * (1 - icc_{s-1})`. In a
 #'   vector, an `NA` after the first entry is derived the same way. It must
 #'   not be given with a [varcomp()] result.
+#' @param deff Design effect not due to clustering, default 1, as in
+#'   [n_cluster()].
 #' @param resp_rate Expected response rate in (0, 1\], default 1. A scalar
 #'   applies to the final stage, and earlier stages take 1. A vector of
 #'   length `stages` gives the rate of each stage, with names as in
@@ -40,7 +42,7 @@
 #' @param N Optional numeric vector of length `stages` of population counts
 #'   from stage 1 to stage \eqn{S}, with names as in [n_cluster()].
 #' @param fpc Finite population correction of the variance, as in
-#'   [n_cluster()]: `"auto"` (default), `"stage"` or `"none"`.
+#'   [n_cluster()].
 #' @param domains Optional character vector of the domain columns of an
 #'   indicator table.
 #' @param stage_cost Optional stage costs, of length `stages`, stored on the
@@ -63,7 +65,8 @@
 #' @details
 #' Let \eqn{n_1, \dots, n_S} be the gross stage sizes, \eqn{r_1, \dots,
 #' r_S} the stage response rates, with \eqn{r_S} multiplied by
-#' `eligibility_rate * eligible_per_unit`, \eqn{V} the unit relvariance,
+#' `eligibility_rate * eligible_per_unit`, \eqn{V} the unit relvariance
+#' multiplied by `deff`,
 #' and \eqn{\delta_s} and \eqn{k_s} the homogeneity and the variance ratio
 #' of stage \eqn{s}. The stage variance components are
 #' \eqn{R_s = V k_s \delta_s} for \eqn{s < S} and
@@ -76,6 +79,9 @@
 #'
 #' \deqn{CV = \sqrt{\sum_{s=1}^{S} \frac{R_s}{\prod_{j=1}^{s} n_j r_j}
 #'   \left(1 - \frac{n_s r_s}{M_s}\right)}.}{CV = sqrt(sum_{s=1}^S (R_s / prod_{j=1}^s (n_j r_j)) (1 - n_s r_s / M_s)).}
+#'
+#' Under `fpc = "unit"`, every \eqn{M_s} is infinite and the sum is
+#' multiplied by \eqn{1 - \prod_j n_j r_j / (N e)}{1 - prod_j (n_j r_j) / (N e)}.
 #'
 #' @references
 #' Valliant, R., Dever, J. A., and Kreuter, F. (2018). *Practical Tools for
@@ -143,11 +149,12 @@ prec_cluster.default <- function(
   icc = NULL,
   unit_relvar = NULL,
   var_ratio = NULL,
+  deff = 1,
   resp_rate = 1,
   eligibility_rate = 1,
   eligible_per_unit = 1,
   N = NULL,
-  fpc = c("auto", "none", "stage"),
+  fpc = c("auto", "unit", "stage", "none"),
   stage_cost = NULL,
   plan = NULL
 ) {
@@ -189,6 +196,7 @@ prec_cluster.default <- function(
   }
   fpc <- match.arg(fpc)
   n_len <- if (is.numeric(n)) length(n) else NULL
+  plan <- .refuse_profile_deff(plan, "prec_cluster", missing(deff))
   plan <- .plan_for_cluster_mode(plan, FALSE, fpc, stages = n_len)
   plan <- .check_varcomp_components(
     icc,
@@ -231,8 +239,14 @@ prec_cluster.default <- function(
   resp_vec <- .expand_stage_resp_rate(resp_rate, stages, stage_nms)
   fpc_resolved <- .resolve_stage_fpc(fpc, N)
   yield <- eligibility_rate * eligible_per_unit
-  pop <- if (identical(fpc_resolved, "stage")) {
-    .stage_population(N, stages, yield = yield, stage_nms = stage_nms)
+  pop <- if (!identical(fpc_resolved, "none")) {
+    .stage_population(
+      N,
+      stages,
+      yield = yield,
+      stage_nms = stage_nms,
+      fpc = fpc_resolved
+    )
   } else {
     NULL
   }
@@ -250,7 +264,7 @@ prec_cluster.default <- function(
         call. = FALSE
       )
     }
-    if (!is.null(pop)) {
+    if (identical(fpc_resolved, "stage")) {
       .check_stage_fpc_varcomp(vc)
     }
     icc <- vc$icc
@@ -262,6 +276,7 @@ prec_cluster.default <- function(
   var_ratio <- .reorder_stage_vec(var_ratio, "var_ratio")
   check_icc(icc, expected_length = stages - 1L)
   check_scalar(unit_relvar, "unit_relvar")
+  deff <- .check_deff_beside_icc(deff)
   .check_var_ratio(var_ratio)
   var_ratio_input <- .var_ratio_given(var_ratio, length(icc))
   var_ratio <- .expand_var_ratio(var_ratio, icc)
@@ -298,9 +313,9 @@ prec_cluster.default <- function(
     .check_stage_sizes(n, pop, stage_nms)
   }
 
-  R_mat <- .stage_R_matrix(icc, unit_relvar, var_ratio)
+  R_mat <- .stage_R_matrix(icc, unit_relvar * deff, var_ratio)
   rates_mat <- matrix(rates, nrow = 1L)
-  M_mat <- matrix(if (!is.null(pop)) pop$M else rep(Inf, stages), nrow = 1L)
+  M_mat <- matrix(pop$M %||% rep(Inf, stages), nrow = 1L)
   cv_val <- sqrt(.stage_cv2(unname(n), R_mat, rates_mat, M_mat)[1L])
 
   names(icc) <- paste0("icc_", seq_len(stages - 1L))
@@ -316,6 +331,9 @@ prec_cluster.default <- function(
     resp_rate = .name_stage_resp_rate(resp_vec),
     stages = stages
   )
+  if (deff != 1) {
+    params$deff <- deff
+  }
   if (eligibility_rate != 1) {
     params$eligibility_rate <- eligibility_rate
   }
@@ -326,7 +344,7 @@ prec_cluster.default <- function(
     params$stage_cost <- stage_cost
   }
   if (!is.null(pop)) {
-    params$fpc <- "stage"
+    params$fpc <- fpc_resolved
     params$N <- pop$N
   }
   if (anyNA(var_ratio_input)) {
@@ -367,6 +385,7 @@ prec_cluster.svyplan_cluster <- function(x, ..., solution = "integer") {
     icc = p$icc,
     unit_relvar = p$unit_relvar,
     var_ratio = p[["var_ratio_input"]] %||% p$var_ratio,
+    deff = p[["deff"]] %||% 1,
     resp_rate = p[["resp_rate"]] %||% 1,
     eligibility_rate = p[["eligibility_rate"]] %||% 1,
     eligible_per_unit = p[["eligible_per_unit"]] %||% 1,
@@ -461,6 +480,7 @@ prec_cluster.svyplan_cluster <- function(x, ..., solution = "integer") {
     domain_cols = dom_cols,
     fpc = x$params[["fpc"]] %||% "auto",
     N_arg = x$params[["N"]],
+    deff = x$params[["deff"]] %||% 1,
     resp_rate = x$params[["resp_rate"]] %||% 1,
     eligibility_rate = x$params[["eligibility_rate"]] %||% 1,
     eligible_per_unit = x$params[["eligible_per_unit"]] %||% 1
@@ -468,6 +488,7 @@ prec_cluster.svyplan_cluster <- function(x, ..., solution = "integer") {
   allowed <- c(
     "stage_cost",
     "domains",
+    "deff",
     "resp_rate",
     "eligibility_rate",
     "eligible_per_unit"
@@ -495,6 +516,9 @@ prec_cluster.svyplan_cluster <- function(x, ..., solution = "integer") {
       stop("'domains' must name columns in indicators", call. = FALSE)
     }
     args$domain_cols <- dots$domains %||% character(0)
+  }
+  if ("deff" %in% names(dots)) {
+    args$deff <- dots$deff
   }
   if ("resp_rate" %in% names(dots)) {
     args$resp_rate <- .expand_stage_resp_rate(dots$resp_rate, stages)

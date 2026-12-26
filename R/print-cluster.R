@@ -110,6 +110,7 @@
       "unit_relvar",
       if (!is.null(p$unit_relvar)) .fmt_input_vector(p$unit_relvar)
     ),
+    pair("deff", if (!is.null(p[["deff"]])) .fmt_input(p[["deff"]])),
     pair(
       "resp_rate",
       if (!is.null(resp) && any(resp < 1)) {
@@ -134,8 +135,10 @@
       "fpc",
       if (identical(fpc, "none")) {
         "none"
-      } else if (identical(fpc, "stage") && is.null(p[["N"]])) {
-        "stage, N from the indicators"
+      } else if (!is.null(fpc) && is.null(p[["N"]])) {
+        paste0(fpc, ", N from the indicators")
+      } else if (identical(fpc, "unit")) {
+        "unit"
       }
     ),
     pair("allocation", if (isTRUE(p$joint)) "joint"),

@@ -142,11 +142,11 @@ test_that("n_cluster round-trips with prec_cluster", {
 test_that("boundary icc values are an error in n_cluster", {
   expect_error(
     n_cluster(stage_cost = c(500, 50), icc = 0, budget = 1e5, unit_relvar = 1),
-    "stay away from 0 and 1"
+    "to optimize a take"
   )
   expect_error(
     n_cluster(stage_cost = c(500, 50), icc = 1, cv = 0.05, unit_relvar = 1),
-    "stay away from 0 and 1"
+    "to optimize a take"
   )
 })
 
@@ -158,7 +158,7 @@ test_that("near-boundary icc values are an error in n_cluster", {
       budget = 1e5,
       unit_relvar = 1
     ),
-    "stay away from 0 and 1"
+    "to optimize a take"
   )
   expect_error(
     n_cluster(
@@ -167,7 +167,7 @@ test_that("near-boundary icc values are an error in n_cluster", {
       cv = 0.05,
       unit_relvar = 1
     ),
-    "stay away from 0 and 1"
+    "to optimize a take"
   )
 })
 
@@ -182,7 +182,7 @@ test_that("a svyplan_varcomp with near-zero icc is an error in n_cluster", {
   )
   expect_error(
     n_cluster(stage_cost = c(500, 50), icc = vc, cv = 0.1),
-    "stay away from 0 and 1"
+    "to optimize a take"
   )
 })
 
@@ -2271,5 +2271,127 @@ test_that("a domain column named like a stage is an error", {
     n_cluster(tab, stage_cost = c(ea = 500, hh = 50), domains = "ea"),
     "domain column(s) 'ea' are named like a stage of the design",
     fixed = TRUE
+  )
+})
+
+## Homogeneity of 0 and 1 at fixed takes
+
+# Rung 2. At a take m, the design effect is 1 for icc = 0 and m for icc = 1.
+test_that("fixed takes accept an icc of 0 and 1", {
+  psus <- function(deff) ceiling(2 * deff / (0.05^2 * 10) - 1e-9)
+  for (icc in c(0, 1)) {
+    deff <- 1 + icc * 9
+    fit <- n_cluster(stage_n = c(NA, 10), icc = icc, cv = 0.05, unit_relvar = 2)
+    expect_equal(unname(fit$n), c(psus(deff), 10))
+    expect_equal(fit$cv, sqrt(2 * deff / (psus(deff) * 10)))
+
+    plan <- svyplan(stage_n = c(NA, 10), icc = icc, unit_relvar = 2)
+    expect_equal(n_cluster(cv = 0.05, plan = plan)$n, fit$n)
+
+    row <- data.frame(name = "x", p = 1 / 3, icc_1 = icc, cv = 0.05)
+    several <- n_cluster(row, stage_n = c(NA, 10))
+    expect_equal(unname(several$n), unname(fit$n))
+  }
+  three <- n_cluster(
+    stage_n = c(NA, 4, 5),
+    icc = c(0, 0.1),
+    cv = 0.05,
+    unit_relvar = 2
+  )
+  expect_equal(unname(three$n[1]), ceiling(2 * 1.4 / (0.05^2 * 20)))
+})
+
+test_that("a free take names the way to fix it when icc is 0", {
+  expect_error(
+    n_cluster(
+      stage_n = c(50, NA),
+      stage_cost = c(300, 40),
+      icc = 0,
+      cv = 0.05,
+      unit_relvar = 2
+    ),
+    "Fix every take after the first stage with 'stage_n'"
+  )
+  plan <- svyplan(stage_cost = c(300, 40), icc = 0, unit_relvar = 2)
+  expect_error(n_cluster(cv = 0.05, plan = plan), "to optimize a take")
+})
+
+## Design effect not due to clustering
+
+# Rung 2. The variance is multiplied by the factor in closed form, with the
+# correction of each stage when counts are given.
+test_that("deff multiplies the variance of a cluster design", {
+  cv2 <- function(a, b, deff, A = Inf, M = Inf) {
+    2 * deff * (0.05 * (1 - a / A) + 0.95 * (1 - b / M) / b) / a
+  }
+  psus <- function(deff, ...) {
+    a <- 1:400
+    a[which(cv2(a, 10, deff, ...) <= 0.05^2 * (1 + 1e-9))[1]]
+  }
+  sized <- function(...) {
+    n_cluster(stage_n = c(NA, 10), icc = 0.05, cv = 0.05, unit_relvar = 2, ...)
+  }
+  for (deff in c(0.8, 1.3, 2)) {
+    fit <- sized(deff = deff)
+    expect_equal(unname(fit$n), c(psus(deff), 10))
+    expect_equal(fit$cv, sqrt(cv2(psus(deff), 10, deff)))
+    expect_equal(prec_cluster(fit)$cv, fit$cv)
+    expect_equal(n_cluster(prec_cluster(fit))$n, fit$n)
+    expect_equal(as.double(design_effect(fit)), deff * 1.45)
+    expect_equal(effective_n(fit), 2 / fit$cv^2)
+
+    with_counts <- sized(deff = deff, N = c(200, 20000))
+    expect_equal(with_counts$n[[1]], psus(deff, A = 200, M = 100))
+
+    row <- data.frame(name = "y", p = 1 / 3, icc_1 = 0.05, cv = 0.05)
+    several <- n_cluster(row, stage_n = c(NA, 10), deff = deff)
+    expect_equal(unname(several$n), unname(fit$n))
+    expect_equal(several$indicators$unit_relvar, 2)
+    back <- prec_cluster(several)
+    expect_equal(back$detail$.cv, fit$cv)
+    expect_equal(n_cluster(back)$n, several$n)
+  }
+  grid <- data.frame(deff = c(1, 1.3))
+  expect_equal(
+    predict(sized(), grid)$.stage_1,
+    vapply(grid$deff, psus, numeric(1))
+  )
+  row <- data.frame(name = "y", p = 1 / 3, icc_1 = 0.05, cv = 0.05)
+  several <- n_cluster(row, stage_n = c(NA, 10), deff = 2)
+  expect_equal(predict(several, grid)$.stage_1, predict(sized(), grid)$.stage_1)
+  expect_equal(
+    predict(several, data.frame(target_mult = 1))$.stage_1,
+    several$n[[1]]
+  )
+})
+
+test_that("a design effect with a clustering component is an error beside an icc", {
+  cluster <- design_effect(icc = 0.05, take = 10)
+  weights <- design_effect(weights = rep(1:3, 20))
+  sized <- function(deff) {
+    n_cluster(
+      stage_n = c(NA, 10),
+      icc = 0.05,
+      cv = 0.05,
+      unit_relvar = 2,
+      deff = deff
+    )
+  }
+  expect_error(sized(cluster), "'cluster' component")
+  expect_equal(sized(weights)$n, sized(as.double(weights))$n)
+  expect_error(
+    prec_cluster(c(80, 10), icc = 0.05, unit_relvar = 2, deff = cluster),
+    "'cluster' component"
+  )
+  frame <- data.frame(stratum = "a", N = 1e5, sd = 1, mean = 2)
+  expect_no_error(n_alloc(frame, cv = 0.05, deff = cluster))
+  frame[c("icc_1", "take_2")] <- list(0.05, 10)
+  expect_error(n_alloc(frame, cv = 0.05, deff = cluster), "'cluster' component")
+  frame$deff <- cluster
+  expect_error(prec_alloc(frame, n = 500), "'cluster' component")
+  total <- data.frame(name = "y", p = 0.3, cv = 0.1, deff = 1.8)
+  expect_error(
+    n_cluster(total, stage_n = c(NA, 10), deff = 1.3),
+    "not both"
   )
 })

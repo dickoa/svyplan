@@ -151,7 +151,7 @@ targets), \code{deff}, \code{resp_rate}, \code{eligibility_rate}, \code{eligible
 sizes (\code{n_1}, \code{take_2}, ..., \code{take_S}), stage deltas (\code{icc} for 2-stage
 or \code{icc_1}, ..., \verb{icc_\{S-1\}}), stage ratios (\code{var_ratio} for 2-stage or
 \code{var_ratio_1}, ..., \verb{var_ratio_\{S-1\}}), and stage costs (\code{cost_1}, ...,
-\code{cost_S}). Fits with stage-by-stage finite population correction also
+\code{cost_S}). Fits with a finite population correction also
 accept \code{N_1}, ..., \verb{N_\{S-1\}}, and \code{N}.
 \item \strong{\code{n_cluster}} (multi-indicator \code{indicators} table): \code{target_mult},
 \code{cost_mult}, \code{icc_mult}, \code{budget}, \code{resp_rate}, \code{eligibility_rate},

@@ -254,12 +254,19 @@ test_that("more PSUs than N_1 at the takes is an error in prec_alloc()", {
     sd = 1,
     mean = 1
   )
-  expect_equal(prec_alloc(fc, n = c(500, 500))$se, 0.0335824, tolerance = 1e-6)
+  expect_equal(
+    prec_alloc(fc, n = c(500, 500), fpc = "unit")$se,
+    0.0335824,
+    tolerance = 1e-6
+  )
   psu <- "requires more PSUs than 'N_1' at its takes for stratum: A$"
   for (fpc in c("unit", "stage", "none")) {
     expect_error(prec_alloc(fc, n = c(1000, 500), fpc = fpc), psu)
   }
-  expect_error(prec_alloc(fc, n = c(1100, 500)), "population bound")
+  expect_error(
+    prec_alloc(fc, n = c(1100, 500), fpc = "unit"),
+    "population bound"
+  )
   free <- data.frame(
     stratum = "A",
     N = 1000,
@@ -270,7 +277,7 @@ test_that("more PSUs than N_1 at the takes is an error in prec_alloc()", {
     sd = 1,
     mean = 1
   )
-  rise <- prec_alloc(free, n = 980)
+  rise <- prec_alloc(free, n = 980, fpc = "unit")
   expect_equal(rise$detail$take_2, 19.6)
   expect_equal(rise$detail$.n_1, 50)
   room <- data.frame(
@@ -284,7 +291,10 @@ test_that("more PSUs than N_1 at the takes is an error in prec_alloc()", {
     sd = 1,
     mean = 1
   )
-  expect_warning(prec_alloc(room, n = 40), "puts more units in its PSUs")
+  expect_warning(
+    prec_alloc(room, n = 40, fpc = "unit"),
+    "puts more units in its PSUs"
+  )
   open <- data.frame(
     stratum = "A",
     N = 1000,

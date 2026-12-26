@@ -61,7 +61,9 @@ design effect from the component arguments.}
 \item{icc}{Homogeneity of units within a cluster, in \eqn{[0, 1]}, a
 vector of length \code{stages - 1}: a scalar for two stages, two values for
 three stages. It is the survey planning measure that \code{\link[=varcomp]{varcomp()}}
-returns, not the intraclass correlation of a mixed model.}
+returns, not the intraclass correlation of a mixed model. With
+\code{strata}, it is the homogeneity within strata, not over the whole
+population.}
 
 \item{take}{Take per parent unit at stages 2 to \eqn{S}, of length
 \code{stages - 1} like \code{icc}: units per PSU for two stages, SSUs per PSU and
@@ -193,9 +195,10 @@ were computed from regression residuals rather than from the variable,
 
 \subsection{Accuracy of the product}{
 
-The product of components given by hand is the Kish approximation. It is
-exact when the stratum standard deviations are equal, for any stratum
-sizes, means and sample sizes, and not otherwise. The error can have
+The product of components given by hand is the Kish approximation. For an
+\code{icc} within strata that is common to the strata, it is exact when the
+allocation is proportional or the stratum standard deviations are equal,
+and not otherwise. The error can have
 either sign, so the product is not a bound. The weighting component
 counts a disproportionate allocation as a loss without regard to the
 strata that receive more units. A Neyman allocation over strata whose

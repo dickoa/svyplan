@@ -44,6 +44,12 @@
 #'     entry is derived as for a scalar.
 #'
 #'   It must not be given with a [varcomp()] result, which sets it.
+#' @param deff Design effect not due to clustering, such as the loss of
+#'   precision from unequal weights, default 1. It multiplies
+#'   `unit_relvar`. The clustering comes from `icc`, so a [design_effect()]
+#'   result with a clustering component is an error. With an indicator
+#'   table it applies to every row, and it must not be given with a `deff`
+#'   column.
 #' @param cv Target coefficient of variation. Give exactly one of `cv` and
 #'   `budget` in the single-indicator method.
 #' @param budget Total budget. Give exactly one of `cv` and `budget` in the
@@ -82,8 +88,13 @@
 #' @param fpc Finite population correction of the variance.
 #'   - `"auto"` (default), `"stage"` when population counts are given and
 #'     `"none"` otherwise.
-#'   - `"stage"`, a correction at each stage. Requires `N` or population
-#'     columns.
+#'   - `"stage"`, a correction at each stage. The planned cv supposes an
+#'     analysis with the same correction. An analysis that treats the PSUs
+#'     as drawn with replacement reports a larger cv, close to the one of
+#'     `"none"`.
+#'   - `"unit"`, the correction `1 - n / N` of the ultimate units applied to
+#'     the whole variance. It gives a larger sample than `"stage"`, and both
+#'     require `N` or population columns.
 #'   - `"none"`, no correction. Population counts must not be given.
 #' @param domains Optional character vector of the domain columns of an
 #'   indicator table. Each domain is sized as its own design, unless
@@ -307,6 +318,7 @@ n_cluster.default <- function(
   icc = NULL,
   unit_relvar = NULL,
   var_ratio = NULL,
+  deff = 1,
   cv = NULL,
   budget = NULL,
   stage_n = NULL,
@@ -315,7 +327,7 @@ n_cluster.default <- function(
   eligible_per_unit = 1,
   fixed_cost = 0,
   N = NULL,
-  fpc = c("auto", "none", "stage"),
+  fpc = c("auto", "unit", "stage", "none"),
   control = NULL,
   plan = NULL
 ) {
@@ -355,6 +367,7 @@ n_cluster.default <- function(
   }
   fpc <- match.arg(fpc)
   sc_len <- if (is.numeric(stage_cost)) length(stage_cost) else NULL
+  plan <- .refuse_profile_deff(plan, "n_cluster", missing(deff))
   plan <- .plan_for_cluster_mode(plan, FALSE, fpc, stages = sc_len)
   plan <- .check_varcomp_components(
     icc,
@@ -406,8 +419,14 @@ n_cluster.default <- function(
 
   fpc_resolved <- .resolve_stage_fpc(fpc, N)
   yield <- eligibility_rate * eligible_per_unit
-  pop <- if (identical(fpc_resolved, "stage")) {
-    .stage_population(N, stages, yield = yield, stage_nms = stage_nms)
+  pop <- if (!identical(fpc_resolved, "none")) {
+    .stage_population(
+      N,
+      stages,
+      yield = yield,
+      stage_nms = stage_nms,
+      fpc = fpc_resolved
+    )
   } else {
     NULL
   }
@@ -422,7 +441,7 @@ n_cluster.default <- function(
         call. = FALSE
       )
     }
-    if (!is.null(pop)) {
+    if (identical(fpc_resolved, "stage")) {
       .check_stage_fpc_varcomp(vc)
     }
     icc <- vc$icc
@@ -434,12 +453,16 @@ n_cluster.default <- function(
     .stop_cv_needs_relvar("n_cluster()")
   }
   check_scalar(unit_relvar, "unit_relvar")
+  deff <- .check_deff_beside_icc(deff)
   .check_var_ratio(var_ratio)
 
   icc <- .reorder_stage_vec(icc, "icc")
   var_ratio <- .reorder_stage_vec(var_ratio, "var_ratio")
   check_icc(icc, expected_length = stages - 1L)
-  .check_cluster_icc_open(icc, context = "n_cluster()")
+  sn <- .validate_stage_n(stage_n, stages, stage_nms)
+  if (is.null(sn) || anyNA(sn[-1L])) {
+    .check_cluster_icc_open(icc)
+  }
   var_ratio_input <- .var_ratio_given(var_ratio, length(icc))
   var_ratio <- .expand_var_ratio(var_ratio, icc)
 
@@ -455,8 +478,6 @@ n_cluster.default <- function(
     check_scalar(budget, "budget")
   }
   check_fixed_cost(fixed_cost, budget)
-
-  sn <- .validate_stage_n(stage_n, stages, stage_nms)
 
   rates <- resp_vec
   rates[stages] <- rates[stages] * yield
@@ -519,9 +540,9 @@ n_cluster.default <- function(
     )
   }
 
-  R_mat <- .stage_R_matrix(icc, unit_relvar, var_ratio)
+  R_mat <- .stage_R_matrix(icc, unit_relvar * deff, var_ratio)
   rates_mat <- matrix(rates, nrow = 1L)
-  M_mat <- matrix(if (!is.null(pop)) pop$M else rep(Inf, stages), nrow = 1L)
+  M_mat <- matrix(pop$M %||% rep(Inf, stages), nrow = 1L)
 
   sol <- .stage_solve_continuous_one(
     R_mat,
@@ -681,6 +702,9 @@ n_cluster.default <- function(
   if (fixed_cost > 0) {
     params$fixed_cost <- fixed_cost
   }
+  if (deff != 1) {
+    params$deff <- deff
+  }
   if (eligibility_rate != 1) {
     params$eligibility_rate <- eligibility_rate
   }
@@ -688,7 +712,7 @@ n_cluster.default <- function(
     params$eligible_per_unit <- eligible_per_unit
   }
   if (!is.null(pop)) {
-    params$fpc <- "stage"
+    params$fpc <- fpc_resolved
     params$N <- pop$N
   }
   if (anyNA(var_ratio_input)) {
@@ -739,6 +763,7 @@ n_cluster.svyplan_prec <- function(x, ..., cv = NULL, budget = NULL) {
     icc = p$icc,
     unit_relvar = p$unit_relvar,
     var_ratio = p[["var_ratio_input"]] %||% p$var_ratio,
+    deff = p[["deff"]] %||% 1,
     cv = cv,
     budget = budget,
     stage_n = p[["stage_n"]],
@@ -814,6 +839,7 @@ n_cluster.svyplan_prec <- function(x, ..., cv = NULL, budget = NULL) {
     min_n_domain = p[["min_n_domain"]],
     domain_sampling = p[["domain_sampling"]] %||% "separate",
     fixed_cost = p[["fixed_cost"]] %||% 0,
+    deff = p[["deff"]] %||% 1,
     resp_rate = p[["resp_rate"]] %||% 1,
     eligibility_rate = p[["eligibility_rate"]] %||% 1,
     eligible_per_unit = p[["eligible_per_unit"]] %||% 1,
@@ -950,7 +976,7 @@ n_cluster.svyplan_prec <- function(x, ..., cv = NULL, budget = NULL) {
     bad <- names(sel)[which(sel == "pps")[1L]]
     stop(
       sprintf(
-        "fpc = \"stage\" assumes equal-probability selection at every stage, and these components describe a size-proportional %s. Estimate them without 'prob', or plan with fpc = \"none\"",
+        "fpc = \"stage\" assumes equal-probability selection at every stage, and these components describe a size-proportional %s. Estimate them without 'prob', or plan with fpc = \"unit\"",
         bad
       ),
       call. = FALSE
@@ -1007,7 +1033,7 @@ n_cluster.svyplan_prec <- function(x, ..., cv = NULL, budget = NULL) {
     N_arg,
     has_pop_cols = length(present_cols) > 0L
   )
-  if (!identical(fpc_resolved, "stage")) {
+  if (identical(fpc_resolved, "none")) {
     return(NULL)
   }
 
@@ -1020,16 +1046,17 @@ n_cluster.svyplan_prec <- function(x, ..., cv = NULL, budget = NULL) {
     if (length(domain_cols) > 0L) {
       stop(
         sprintf(
-          "with 'domains', fpc = \"stage\" reads each domain's population from 'indicators' columns %s, constant within a domain",
+          "with 'domains', fpc = \"%s\" reads each domain's population from 'indicators' columns %s, constant within a domain",
+          fpc_resolved,
           .quote_names(pop_cols)
         ),
         call. = FALSE
       )
     }
-    one <- .stage_population(N_arg, stages, yield = 1)
+    one <- .stage_population(N_arg, stages, fpc = fpc_resolved)
     return(lapply(yield_vec, function(y) {
       p <- one
-      p$M[stages] <- p$M_take[stages] * y
+      p$M <- .stage_net_counts(p, y)
       p
     }))
   }
@@ -1044,7 +1071,8 @@ n_cluster.svyplan_prec <- function(x, ..., cv = NULL, budget = NULL) {
   if (length(missing_cols) > 0L) {
     stop(
       sprintf(
-        "fpc = \"stage\" for %d stages requires all population columns %s; missing %s",
+        "fpc = \"%s\" for %d stages requires all population columns %s; missing %s",
+        fpc_resolved,
         stages,
         .quote_names(pop_cols),
         .quote_names(missing_cols)
@@ -1086,10 +1114,10 @@ n_cluster.svyplan_prec <- function(x, ..., cv = NULL, budget = NULL) {
       }
       N_dom[s] <- vals
     }
-    one <- .stage_population(N_dom, stages, yield = 1)
+    one <- .stage_population(N_dom, stages, fpc = fpc_resolved)
     for (r in rows) {
       p <- one
-      p$M[stages] <- p$M_take[stages] * yield_vec[r]
+      p$M <- .stage_net_counts(p, yield_vec[r])
       out[[r]] <- p
     }
   }
@@ -1102,12 +1130,11 @@ n_cluster.svyplan_prec <- function(x, ..., cv = NULL, budget = NULL) {
 .collapse_row_pops <- function(pops) {
   base <- pops[[1L]]
   J <- length(pops)
-  S <- length(base$N)
-  M_mat <- matrix(0, nrow = J, ncol = S)
+  M_mat <- matrix(0, nrow = J, ncol = length(base$M))
   for (j in seq_len(J)) {
     M_mat[j, ] <- pops[[j]]$M
   }
-  list(N = base$N, M_take = base$M_take, M_mat = M_mat)
+  list(N = base$N, M_take = base$M_take, M_mat = M_mat, fpc = base$fpc)
 }
 
 #' Store the two solutions of a cluster result

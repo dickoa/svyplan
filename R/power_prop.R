@@ -6,10 +6,9 @@
 #'
 #' @param p1 Baseline proportion, in (0, 1).
 #' @param p2 Alternative proportion, in (0, 1), or `NULL` to solve for the
-#'   minimum detectable effect (MDE). The solver searches both above and
-#'   below `p1` and returns the alternative closest to `p1` that achieves the
-#'   target power. When `p1` is near 0 or 1, the MDE may only be detectable
-#'   in one direction.
+#'   minimum detectable effect (MDE). A decrease and an increase of the
+#'   same size do not have the same power, because the variance depends on
+#'   the proportion, and `direction` selects the change to detect.
 #' @param n Per-group sample size, measured as gross units drawn and bounded
 #'   by the corresponding finite `N`, or `NULL` to solve for it. A scalar
 #'   for equal groups, or a length-2 vector `c(n1, n2)` for unequal groups.
@@ -42,6 +41,12 @@
 #'   decrease both matter, or `"one.sided"`, when only one direction does,
 #'   such as a reduction of stunting. A one-sided test requires a smaller
 #'   sample for the same power.
+#' @param direction Change to detect when `p2` is solved for. `"both"`
+#'   (default) returns the smallest change detected as a decrease and as an
+#'   increase, and `"decrease"` or `"increase"` the smallest change in that
+#'   direction, as for a one-sided test. Near 0 or 1, one direction can
+#'   have no solution, and under `"both"` a warning states it. With `p2`
+#'   given, it is an error.
 #' @param ratio Allocation ratio `n1 / n2`, 1 by default, so `ratio = 2`
 #'   gives group 1 twice the sample of group 2. It applies when `n` is
 #'   solved, and with `n` given it is an error.
@@ -69,6 +74,8 @@
 #'   \item{`continuous`}{When solving for `n`, the continuous solution, `n`
 #'     before rounding and `power` at those sizes.}
 #'   \item{`effect`}{Difference in proportions (`abs(p2 - p1)`).}
+#'   \item{`detectable`}{When solving for the MDE, the detectable second
+#'     proportions, named `decrease` and `increase`.}
 #'   \item{`type`}{`"proportion"`.}
 #'   \item{`solved`}{Which quantity was solved for
 #'     (`"n"`, `"power"`, or `"mde"`).}
@@ -203,6 +210,7 @@
 #'
 #' # MDE with n = 1000
 #' power_prop(p1 = 0.30, n = 1000)
+#' power_prop(p1 = 0.30, n = 1000, direction = "decrease")
 #'
 #' # Arcsine transform for a low proportion
 #' power_prop(p1 = 0.15, p2 = 0.18, alternative = "one.sided",
@@ -242,6 +250,7 @@ power_prop.default <- function(
   eligibility_rate = 1,
   eligible_per_unit = 1,
   alternative = c("two.sided", "one.sided"),
+  direction = c("both", "increase", "decrease"),
   ratio = 1,
   overlap = 0,
   overlap_cor = 0,
@@ -262,6 +271,7 @@ power_prop.default <- function(
   .check_unused_dots(...)
   check_proportion(p1, "p1")
   alternative <- match.arg(alternative)
+  direction <- match.arg(direction)
   method <- match.arg(method)
   check_alpha(alpha)
   N_pair <- .check_power_N(N)
@@ -294,6 +304,12 @@ power_prop.default <- function(
 
   if (!is.null(p2)) {
     check_proportion(p2, "p2")
+    if (direction != "both") {
+      stop(
+        "'direction' applies when 'p2' is solved for, and 'p2' already gives the change",
+        call. = FALSE
+      )
+    }
   }
   if (!is.null(n)) {
     n <- .check_power_n(n)
@@ -561,13 +577,17 @@ power_prop.default <- function(
       )
     )
 
+    res <- .power_prop_detectable(p1, res, direction)
+    params$direction <- direction
+
     .new_svyplan_power(
       n = n,
       power = power,
-      effect = abs(p1 - res),
+      effect = abs(p1 - res$p2),
       type = "proportion",
       solved = "mde",
-      params = c(params, list(p2 = res))
+      params = c(params, list(p2 = res$p2)),
+      detectable = res$detectable
     )
   }
 }
@@ -712,58 +732,26 @@ power_prop.default <- function(
   }
 
   eps <- 1e-8
-  roots <- list()
   feasible <- .bernoulli_cor_interval(p1, overlap_cor, overlap)
-
   ## At p1 power is alpha, below any target, so the brackets start there and
   ## reach an alternative however close a large sample puts it.
-  up_lo <- p1
-  up_hi <- min(1 - eps, feasible[2L])
-  if (up_lo < up_hi) {
-    f_lo <- target_fn(up_lo)
-    f_hi <- target_fn(up_hi)
-    if (is.finite(f_lo) && is.finite(f_hi)) {
-      if (f_lo == 0) {
-        roots <- c(roots, list(up_lo))
-      } else if (f_hi == 0) {
-        roots <- c(roots, list(up_hi))
-      } else if (sign(f_lo) != sign(f_hi)) {
-        roots <- c(
-          roots,
-          list(uniroot(target_fn, c(up_lo, up_hi), tol = 1e-15)$root)
-        )
-      }
+  side_root <- function(far) {
+    f_near <- target_fn(p1)
+    f_far <- target_fn(far)
+    if (!is.finite(f_near) || !is.finite(f_far) || f_far < 0) {
+      return(NA_real_)
     }
-  }
-
-  dn_lo <- max(eps, feasible[1L])
-  dn_hi <- p1
-  if (dn_lo < dn_hi) {
-    f_lo <- target_fn(dn_lo)
-    f_hi <- target_fn(dn_hi)
-    if (is.finite(f_lo) && is.finite(f_hi)) {
-      if (f_hi == 0) {
-        roots <- c(roots, list(dn_hi))
-      } else if (f_lo == 0) {
-        roots <- c(roots, list(dn_lo))
-      } else if (sign(f_lo) != sign(f_hi)) {
-        roots <- c(
-          roots,
-          list(uniroot(target_fn, c(dn_lo, dn_hi), tol = 1e-15)$root)
-        )
-      }
+    if (f_far == 0) {
+      return(far)
     }
+    uniroot(target_fn, sort(c(p1, far)), tol = 1e-15)$root
   }
-
-  if (length(roots) == 0L) {
-    stop(
-      "no detectable alternative exists for the given n and power",
-      call. = FALSE
-    )
-  }
-
-  dists <- vapply(roots, function(r) abs(r - p1), numeric(1L))
-  roots[[which.min(dists)]]
+  lo <- max(eps, feasible[1L])
+  hi <- min(1 - eps, feasible[2L])
+  c(
+    decrease = if (lo < p1) side_root(lo) else NA_real_,
+    increase = if (hi > p1) side_root(hi) else NA_real_
+  )
 }
 
 ## Arcsine internals
@@ -856,26 +844,11 @@ power_prop.default <- function(
   mde_phi <- .solve_normal_mde(power, se_phi, alpha, alternative)
 
   phi1 <- asin(sqrt(p1))
-
-  roots <- list()
-  if (phi1 - mde_phi >= 0) {
-    p2_dn <- sin(phi1 - mde_phi)^2
-    if (p2_dn > 0 && p2_dn < 1 && p2_dn != p1) roots <- c(roots, list(p2_dn))
+  at <- function(phi) {
+    p2 <- if (phi >= 0 && phi <= pi / 2) sin(phi)^2 else NA_real_
+    if (is.na(p2) || p2 <= 0 || p2 >= 1 || p2 == p1) NA_real_ else p2
   }
-  if (phi1 + mde_phi <= pi / 2) {
-    p2_up <- sin(phi1 + mde_phi)^2
-    if (p2_up > 0 && p2_up < 1 && p2_up != p1) roots <- c(roots, list(p2_up))
-  }
-
-  if (length(roots) == 0L) {
-    stop(
-      "no detectable alternative exists for the given n and power",
-      call. = FALSE
-    )
-  }
-
-  dists <- vapply(roots, function(r) abs(r - p1), numeric(1L))
-  roots[[which.min(dists)]]
+  c(decrease = at(phi1 - mde_phi), increase = at(phi1 + mde_phi))
 }
 
 ## Log-odds internals
@@ -993,13 +966,12 @@ power_prop.default <- function(
   }
 
   eps <- 1e-8
-  roots <- list()
 
   # Power along p2 is not monotone. It peaks and falls back toward the edges,
   # so each side is bracketed between p1 and its peak.
   side_root <- function(near, far) {
     if (abs(far - near) <= eps) {
-      return(NULL)
+      return(NA_real_)
     }
     peak <- stats::optimize(
       target_fn,
@@ -1011,20 +983,46 @@ power_prop.default <- function(
     f_near <- target_fn(near)
     f_top <- target_fn(top)
     if (!is.finite(f_near) || !is.finite(f_top) || f_near >= 0 || f_top < 0) {
-      return(NULL)
+      return(NA_real_)
     }
     uniroot(target_fn, sort(c(near, top)), tol = 1e-15)$root
   }
-  roots <- c(roots, list(side_root(p1, 1 - eps)), list(side_root(p1, eps)))
-  roots <- Filter(Negate(is.null), roots)
+  c(decrease = side_root(p1, eps), increase = side_root(p1, 1 - eps))
+}
 
-  if (length(roots) == 0L) {
+#' The detectable alternatives in the directions asked for
+#'
+#' `found` has the alternative below and above `p1`, `NA` where no
+#' alternative reaches the power. The effect is the larger change, which is
+#' detected in either direction.
+#' @keywords internal
+#' @noRd
+.power_prop_detectable <- function(p1, found, direction) {
+  asked <- if (direction == "both") c("decrease", "increase") else direction
+  found <- found[asked]
+  none <- is.na(found)
+  if (all(none)) {
     stop(
-      "no detectable alternative exists for the given n and power",
+      if (direction == "both") {
+        "no detectable alternative exists for the given n and power"
+      } else {
+        sprintf("no detectable %s exists for the given n and power", direction)
+      },
       call. = FALSE
     )
   }
-
-  dists <- vapply(roots, function(r) abs(r - p1), numeric(1L))
-  roots[[which.min(dists)]]
+  if (any(none)) {
+    warning(
+      sprintf(
+        "no %s from 'p1' reaches the power at this 'n', so 'effect' applies to the %s only",
+        asked[none],
+        asked[!none]
+      ),
+      call. = FALSE
+    )
+  }
+  change <- abs(found - p1)
+  largest <- max(change, na.rm = TRUE)
+  p2 <- found[!none & change >= largest - 1e-9]
+  list(p2 = unname(p2[length(p2)]), detectable = found)
 }

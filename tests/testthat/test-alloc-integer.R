@@ -286,7 +286,12 @@ test_that("a fixed take stays fixed and neyman keeps the rule's takes", {
   for (seed in 1:8) {
     fr <- cluster_frame(seed, fixed = TRUE)
     H <- nrow(fr)
-    fit <- suppressWarnings(n_alloc(fr, cv = 0.12, alloc = "optimal"))
+    fit <- suppressWarnings(n_alloc(
+      fr,
+      cv = 0.12,
+      alloc = "optimal",
+      fpc = "unit"
+    ))
     expect_identical(fit$detail$.take_2, as.integer(fr$take_2))
     st <- cluster_states(
       fr,
@@ -303,7 +308,12 @@ test_that("a fixed take stays fixed and neyman keeps the rule's takes", {
       label = paste("seed", seed)
     )
     fr$take_2 <- NULL
-    ney <- suppressWarnings(n_alloc(fr, cv = 0.12, alloc = "neyman"))
+    ney <- suppressWarnings(n_alloc(
+      fr,
+      cv = 0.12,
+      alloc = "neyman",
+      fpc = "unit"
+    ))
     take <- ney$continuous$detail$.take_2
     expect_true(all(
       ney$detail$.take_2 %in% c(floor(take), ceiling(take))
@@ -411,7 +421,7 @@ test_that("the rule's continuous design fields every PSU at a risen take", {
     cost_1 = 100,
     cost_2 = 10
   )
-  fit <- n_alloc(fr, cv = 0.05, alloc = "optimal")
+  fit <- n_alloc(fr, cv = 0.05, alloc = "optimal", fpc = "unit")
   expect_equal(fit$continuous$detail$.n_1, 5)
   expect_equal(fit$continuous$detail$.take_2, fit$continuous$detail$.n / 5)
   expect_equal(fit$continuous$cv, 0.05, tolerance = 1e-8)
@@ -425,15 +435,16 @@ test_that("the rule's continuous design fields every PSU at a risen take", {
     n_alloc(
       transform(fr, take_2 = 100),
       cv = 0.05,
-      alloc = "optimal"
+      alloc = "optimal",
+      fpc = "unit"
     )$cost
   )
-  fb <- n_alloc(fr, budget = 2000, alloc = "optimal")
+  fb <- n_alloc(fr, budget = 2000, alloc = "optimal", fpc = "unit")
   expect_equal(fb$cost, 2000)
   expect_equal(fb$detail$.take_2, 30L)
-  expect_equal(prec_alloc(fr, n = 400)$detail$.n_1, 5)
+  expect_equal(prec_alloc(fr, n = 400, fpc = "unit")$detail$.n_1, 5)
   expect_error(
-    n_alloc(fr, cv = 0.05, alloc = "neyman"),
+    n_alloc(fr, cv = 0.05, alloc = "neyman", fpc = "unit"),
     "At the stage takes this allocation holds"
   )
 })
@@ -694,13 +705,12 @@ test_that("a free take stays within the average PSU size", {
       label = paste("seed", seed)
     )
   }
-  # Without N_1 no PSU size bounds the take, so it stays at the rule's.
+  # Without N_1 no PSU size bounds the take, so it stays within twice the
+  # whole take at or above the cost-optimal one.
   cl$N_1 <- NULL
   free <- suppressWarnings(n_alloc(cl, cv = 0.01, alloc = "optimal"))
   take <- free$continuous$detail$.take_2
-  expect_true(all(
-    free$detail$.take_2 %in% c(floor(take), ceiling(take))
-  ))
+  expect_true(all(free$detail$.take_2 <= 2 * ceiling(take)))
 })
 
 test_that("the n mode raises a free take, so the round trip holds", {

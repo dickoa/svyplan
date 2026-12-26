@@ -726,6 +726,7 @@ summary.svyplan_cluster <- function(object, ...) {
     list(unit_relvar = p$unit_relvar),
     as.list(p$var_ratio)
   )
+  assumptions$deff <- p[["deff"]]
   assumptions$resp_rate <- if (
     length(rr) == object$stages &&
       all(rr[-object$stages] == 1)
@@ -736,7 +737,10 @@ summary.svyplan_cluster <- function(object, ...) {
   }
   assumptions$eligibility_rate <- p[["eligibility_rate"]]
   assumptions$eligible_per_unit <- epu
-  if (identical(p[["fpc"]], "stage")) {
+  if (identical(p[["fpc"]], "unit")) {
+    assumptions$fpc <- "unit"
+  }
+  if (!is.null(p[["fpc"]])) {
     N <- p[["N"]]
     if (length(N) == object$stages) {
       names(N) <- .stage_names(object$stages, names(p$stage_cost))
@@ -856,6 +860,7 @@ summary.svyplan_cluster <- function(object, ...) {
       assumptions = c(
         .summary_constant_assumptions(indicators),
         list(
+          deff = p[["deff"]],
           eligibility_rate = p[["eligibility_rate"]],
           eligible_per_unit = if (!"eligible_per_unit" %in% names(indicators)) {
             p[["eligible_per_unit"]]
@@ -871,7 +876,7 @@ summary.svyplan_cluster <- function(object, ...) {
           fixed_cost = p$fixed_cost,
           allocation = if (isTRUE(p[["joint"]])) "joint",
           min_n_domain = p[["min_n_domain"]],
-          fpc = if (identical(p[["fpc"]], "stage")) "stage"
+          fpc = p[["fpc"]]
         )
       ),
       search = object$search,

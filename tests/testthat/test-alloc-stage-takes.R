@@ -592,6 +592,8 @@ test_that("every PSU of the frame keeps a unit when a stage size is missing", {
 test_that("searched designs at a missing stage size match enumeration under the room bound", {
   ## Oracle: every whole design that leaves each other PSU a unit, priced
   ## from the stage costs and assessed by prec_alloc() at its fixed takes.
+  ## The cost-optimal takes 30 and 3 are reduced to the 31 units of the room,
+  ## 17.6 and 1.76, so without N_2 the takes are at most 2 * 18 and 2 * 2.
   f <- data.frame(
     stratum = "A",
     N = 40,
@@ -604,7 +606,7 @@ test_that("searched designs at a missing stage size match enumeration under the 
     cost_2 = 1,
     cost_3 = 1
   )
-  grid <- expand.grid(a = 1:10, b = 1:31, c = 1:31)
+  grid <- expand.grid(a = 1:10, b = 1:31, c = 1:4)
   grid <- grid[grid$a * grid$b * grid$c <= 30 + grid$a, ]
   grid$cost <- with(grid, a * 1000 + a * b + a * b * c)
   checked <- character(0)
@@ -1637,12 +1639,13 @@ cap_measures <- function(sd_A = 10, icc = 0.1) {
 cap_target <- data.frame(name = "y", cv = 0.05)
 
 test_that("a fixed take above N / N_1 under fpc = 'stage' is an error in every solver", {
-  msg <- "^take_2 = 20 in stratum 'A' exceeds the 10 units per parent unit at that stage$"
+  msg <- "^take_2 = 20 in stratum 'A' exceeds the 10 units per parent unit at that stage"
+  joint <- paste0(msg, ". Lower the take, or use fpc = \"unit\"")
   e <- cap_frame(20, 5)
   e$sd <- c(10, 12)
   e$mean <- 50
   e$icc_1 <- 0.1
-  expect_error(n_alloc(e, cv = 0.05, fpc = "stage"), msg)
+  expect_error(n_alloc(e, cv = 0.05, fpc = "stage"), paste0(msg, "$"))
   for (sd_A in c(10, 60)) {
     expect_error(
       n_alloc_joint(
@@ -1651,7 +1654,7 @@ test_that("a fixed take above N / N_1 under fpc = 'stage' is an error in every s
         targets = cap_target,
         fpc = "stage"
       ),
-      msg
+      joint
     )
     expect_error(
       n_alloc_joint(
@@ -1660,7 +1663,7 @@ test_that("a fixed take above N / N_1 under fpc = 'stage' is an error in every s
         targets = cap_target,
         fpc = "stage"
       ),
-      msg
+      joint
     )
   }
 })
@@ -1689,4 +1692,157 @@ test_that("no joint fit is classified optimal with a failing constraint", {
     }
   }
   expect_length(unique(seen), 3L * 3L * 2L * 2L * 2L)
+})
+
+## Takes without a stage size
+
+# Rung 2. Every design of a small two-stage frame without N_1, with takes up
+# to twice the cost-optimal ones, priced and assessed in closed form.
+test_that("without N_1 the search returns the best design within twice the takes", {
+  f <- data.frame(
+    stratum = c("a", "b"),
+    N = c(900, 2500),
+    sd = c(0.45, 0.48),
+    mean = c(0.35, 0.25),
+    icc_1 = c(0.03, 0.08),
+    cost_1 = c(300, 600),
+    cost_2 = c(40, 60)
+  )
+  best_take <- sqrt(f$cost_1 / f$cost_2 * (1 - f$icc_1) / f$icc_1)
+  W <- f$N / sum(f$N)
+  mu <- sum(W * f$mean)
+  designs <- function(h, fpc, most) {
+    g <- expand.grid(
+      a = seq_len(floor(most / f$cost_1[h])),
+      b = seq_len(2 * ceiling(best_take[h]))
+    )
+    g$cost <- g$a * (f$cost_1[h] + f$cost_2[h] * g$b)
+    g <- g[g$cost <= most & g$a * g$b <= f$N[h], ]
+    deff <- 1 + f$icc_1[h] * (g$b - 1)
+    correction <- if (fpc == "unit") 1 / f$N[h] else 0
+    g$var <- (W[h] * f$sd[h])^2 * deff * (1 / (g$a * g$b) - correction)
+    g
+  }
+  for (fpc in c("unit", "none")) {
+    fit <- n_alloc(f, cv = 0.08, alloc = "optimal", fpc = fpc)
+    a <- designs(1, fpc, fit$cost)
+    b <- designs(2, fpc, fit$cost)
+    met <- outer(a$var, b$var, "+") <= (0.08 * mu)^2 * (1 + 1e-10)
+    expect_equal(fit$cost, min(outer(a$cost, b$cost, "+")[met]), info = fpc)
+    expect_identical(fit$status, "optimal")
+
+    fit <- n_alloc(f, budget = 60000, alloc = "optimal", fpc = fpc)
+    a <- designs(1, fpc, 60000)
+    b <- designs(2, fpc, 60000)
+    paid <- outer(a$cost, b$cost, "+") <= 60000
+    expect_equal(
+      fit$cv,
+      sqrt(min(outer(a$var, b$var, "+")[paid])) / mu,
+      info = fpc
+    )
+  }
+})
+
+# Under the unit correction, one PSU holding its whole stratum has no
+# variance in the formula, whatever its homogeneity.
+test_that("a take without a stage size does not fill a stratum with one PSU", {
+  f <- data.frame(
+    stratum = c("a", "b"),
+    N = c(20000, 100000),
+    sd = 0.48,
+    mean = 0.36,
+    icc_1 = 0.2,
+    icc_2 = 0.05,
+    cost_1 = 2000,
+    cost_2 = 100,
+    cost_3 = 25
+  )
+  two <- f[setdiff(names(f), c("icc_2", "cost_3"))]
+  for (frame in list(two, f, transform(f, N_1 = N / 200))) {
+    fit <- n_alloc(frame, cv = 0.02, alloc = "optimal")
+    takes <- grep("^.take_", names(fit$detail), value = TRUE)
+    limit <- 2 * ceiling(as.matrix(fit$continuous$detail[takes]))
+    expect_true(all(as.matrix(fit$detail[takes]) <= limit))
+    expect_true(all(fit$detail$.n_1 > 50))
+    expect_lte(fit$cv, 0.02 * (1 + 1e-8))
+  }
+})
+
+# With three stages, the continuous takes are 4 and 7 at most, so the limits
+# are 8 and 14. Two PSUs cost 4,000 or more, and one PSU of 200 units
+# requires a take above its limit.
+test_that("the limit of a take widens when no design within it is feasible", {
+  f <- data.frame(
+    stratum = "a",
+    N = 5000,
+    sd = 0.48,
+    mean = 0.36,
+    icc_1 = 0.2,
+    icc_2 = 0.05,
+    cost_1 = 1000,
+    cost_2 = 20,
+    cost_3 = 10
+  )
+  best_take <- c(
+    sqrt(1000 / 20 * 0.05 * 0.8 / 0.2),
+    sqrt(20 / 10 * 0.95 / 0.05)
+  )
+  expect_equal(2 * ceiling(best_take), c(8, 14))
+  fit <- suppressWarnings(n_alloc(
+    f,
+    budget = 3200,
+    alloc = "optimal",
+    min_n_stratum = 200
+  ))
+  expect_identical(fit$detail$.n_1, 1)
+  expect_identical(c(fit$detail$.take_2, fit$detail$.take_3), c(10, 20))
+  expect_equal(fit$cost, 3200)
+})
+
+## Homogeneity of 0 and 1 at fixed takes
+
+# Rung 2. The clustering factor is 1 for icc = 0 and the take for icc = 1.
+test_that("fixed takes accept an icc of 0 and 1 in n_alloc() and prec_alloc()", {
+  f <- data.frame(
+    stratum = c("a", "b"),
+    N = c(50000, 80000),
+    sd = c(0.45, 0.48),
+    mean = c(0.35, 0.25),
+    take_2 = 10
+  )
+  W <- f$N / sum(f$N)
+  cv_of <- function(n, icc) {
+    var <- W^2 * f$sd^2 * (1 + icc * 9) * (1 / n - 1 / f$N)
+    sqrt(sum(var)) / sum(W * f$mean)
+  }
+  for (icc in list(c(0, 0), c(1, 1), c(0, 0.05))) {
+    frame <- transform(f, icc_1 = icc)
+    expect_equal(prec_alloc(frame, n = c(400, 600))$cv, cv_of(c(400, 600), icc))
+    fit <- n_alloc(frame, cv = 0.05)
+    expect_equal(fit$cv, cv_of(fit$detail$.n, icc))
+    expect_lte(fit$cv, 0.05)
+  }
+  expect_error(
+    n_alloc(transform(f, icc_1 = -0.1), cv = 0.05),
+    "'icc_1' values must be in \\[0, 1\\]"
+  )
+})
+
+test_that("a stratum with a free take requires an icc between 0 and 1", {
+  f <- data.frame(
+    stratum = c("a", "b"),
+    N = c(50000, 80000),
+    sd = 0.45,
+    mean = 0.35,
+    icc_1 = c(0, 0.05),
+    take_2 = c(10, NA),
+    cost_1 = 300,
+    cost_2 = 40
+  )
+  expect_no_error(n_alloc(f, cv = 0.05, alloc = "optimal"))
+  f$take_2 <- c(NA, 10)
+  expect_error(
+    n_alloc(f, cv = 0.05, alloc = "optimal"),
+    "with the 'take_' columns of 'frame'"
+  )
 })

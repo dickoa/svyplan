@@ -169,6 +169,32 @@
   table
 }
 
+#' Require the design effect of a profile to be given in the call
+#'
+#' A profile's `deff` is the total design effect of [n_prop()], and beside
+#' an `icc` only the part not due to clustering is a factor. A `deff`
+#' column of the table takes precedence over the profile, so the returned
+#' profile has none.
+#' @keywords internal
+#' @noRd
+.refuse_profile_deff <- function(plan, fn, unset, table = NULL) {
+  deff <- if (inherits(plan, "svyplan")) plan$defaults[["deff"]]
+  if ("deff" %in% names(table)) {
+    plan$defaults[["deff"]] <- NULL
+    return(plan)
+  }
+  if (!unset || is.null(deff) || deff == 1) {
+    return(plan)
+  }
+  stop(
+    sprintf(
+      "the profile sets 'deff', and %s() counts the clustering through 'icc'. Give the part of the design effect not due to clustering as 'deff' in the call, or 'deff = 1' for none",
+      fn
+    ),
+    call. = FALSE
+  )
+}
+
 #' Refuse a profile default a function has no single slot for
 #' @keywords internal
 #' @noRd
@@ -279,7 +305,18 @@
   args[names(fill)] <- fill
   unused <- .profile_defaults_unused(args, names(fill), explicit)
   args[unused] <- called[unused]
+  if ("deff" %in% setdiff(names(fill), unused) && .args_have_icc(args)) {
+    .refuse_profile_deff(plan, .plan_target_name(fn, mc), TRUE)
+  }
   args
+}
+
+#' Whether an allocation frame or its measures give stage homogeneities
+#' @keywords internal
+#' @noRd
+.args_have_icc <- function(args) {
+  cols <- c(names(args[["frame"]]), names(args[["measures"]]))
+  any(grepl("^icc_[0-9]+$", cols))
 }
 
 #' Profile defaults that yield to a frame column or to a given alternative

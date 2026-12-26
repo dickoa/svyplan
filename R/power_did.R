@@ -19,7 +19,8 @@
 #'   so `var` is an error there. The cell variances stay at those values
 #'   when the effect is solved for, so the detectable effect is a linear
 #'   approximation and can exceed 2, the largest difference-in-differences
-#'   of proportions, at a very small `n`. A value of length 1 is a common
+#'   of proportions, at a very small `n`. Its power is below the target when
+#'   the effect moves the proportions toward 0.5. A value of length 1 is a common
 #'   variance for the four cells. Length 2 gives the variance of each group,
 #'   `c(var_treat, var_control)`, equal across waves. Length 4 gives the
 #'   variance of each cell, in the order

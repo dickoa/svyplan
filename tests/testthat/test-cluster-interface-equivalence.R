@@ -52,7 +52,8 @@ test_that("two-stage cluster interfaces agree at full response", {
 
   by_alloc <- n_alloc(
     .eq_alloc_frame(icc, m),
-    cv = .eq_cv
+    cv = .eq_cv,
+    fpc = "unit"
   )$continuous$detail$.n /
     m
 
@@ -72,7 +73,8 @@ test_that("two-stage cluster interfaces agree at full response", {
       icc_1 = icc,
       var_ratio_1 = 1
     ),
-    targets = .eq_targets
+    targets = .eq_targets,
+    fpc = "unit"
   )$continuous$detail$.n /
     m
 
@@ -105,7 +107,8 @@ test_that("two-stage cluster interfaces agree below full response", {
   by_alloc <- n_alloc(
     .eq_alloc_frame(icc, m),
     cv = .eq_cv,
-    resp_rate = rr
+    resp_rate = rr,
+    fpc = "unit"
   )$continuous$detail$.n /
     m
 
@@ -126,7 +129,8 @@ test_that("two-stage cluster interfaces agree below full response", {
       var_ratio_1 = 1,
       resp_rate = rr
     ),
-    targets = .eq_targets
+    targets = .eq_targets,
+    fpc = "unit"
   )$continuous$detail$.n /
     m
 
@@ -174,7 +178,8 @@ test_that("three-stage cluster interfaces agree below full response", {
       var_ratio_1 = 1,
       resp_rate = rr
     ),
-    targets = .eq_targets
+    targets = .eq_targets,
+    fpc = "unit"
   )$continuous$detail$.n /
     (m * q)
 
@@ -207,7 +212,8 @@ test_that("ultimate-unit response enters the clustering bracket", {
       var_ratio_1 = 1,
       resp_rate = rr
     ),
-    targets = .eq_targets
+    targets = .eq_targets,
+    fpc = "unit"
   )$continuous$detail$.n /
     m
 
@@ -241,7 +247,8 @@ test_that("PSU response scales the design without touching the bracket", {
         resp_rate = rr,
         resp_rate_1 = psu_rate
       ),
-      targets = .eq_targets
+      targets = .eq_targets,
+      fpc = "unit"
     )$continuous$detail$.n /
       m
   }

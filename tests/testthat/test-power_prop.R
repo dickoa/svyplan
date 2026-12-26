@@ -941,7 +941,12 @@ test_that("the log-odds detectable effect is found on the rise to the peak", {
     }
   }
   expect_equal(
-    power_prop(p1 = 0.3, n = 500, power = 0.8, method = "logodds")$params$p2,
+    power_prop(
+      p1 = 0.3,
+      n = 500,
+      power = 0.8,
+      method = "logodds"
+    )$detectable[["decrease"]],
     0.2224067,
     tolerance = 1e-6
   )
@@ -1007,4 +1012,80 @@ test_that("a one-sided log-odds size is the least that reaches the power", {
     seen <- seen + 1L
   }
   expect_identical(c(seen, floor_hit), c(7L, 3L))
+})
+
+## The two directions of the detectable effect
+
+# Rung 2. The power of the two-sided Wald test, written out.
+test_that("both directions of the detectable effect reach the power", {
+  power_of <- function(p1, p2, n, z) {
+    shift <- abs(p2 - p1) / sqrt((p1 * (1 - p1) + p2 * (1 - p2)) / n)
+    pnorm(shift - z) + if (z > 1.9) pnorm(-shift - z) else 0
+  }
+  for (alternative in c("two.sided", "one.sided")) {
+    z <- qnorm(if (alternative == "two.sided") 0.975 else 0.95)
+    for (p1 in c(0.1, 0.3, 0.8)) {
+      fit <- power_prop(p1 = p1, n = 500, alternative = alternative)
+      p2 <- fit$detectable
+      expect_named(p2, c("decrease", "increase"))
+      expect_true(p2[["decrease"]] < p1 && p2[["increase"]] > p1)
+      expect_equal(power_of(p1, unname(p2), 500, z), c(0.8, 0.8))
+      expect_equal(fit$effect, max(abs(p2 - p1)))
+      expect_equal(
+        fit$params$p2,
+        p2[[if (p1 < 0.5) "increase" else "decrease"]]
+      )
+      either <- power_of(p1, p1 + c(-1, 1) * fit$effect, 500, z)
+      expect_true(all(either >= 0.8 - 1e-9))
+      for (way in names(p2)) {
+        one <- power_prop(
+          p1 = p1,
+          n = 500,
+          alternative = alternative,
+          direction = way
+        )
+        expect_equal(one$detectable, p2[way])
+        expect_equal(one$effect, abs(p2[[way]] - p1))
+        expect_equal(predict(one, data.frame(n = 500))$.effect, one$effect)
+      }
+    }
+  }
+})
+
+test_that("each method solves both directions", {
+  for (method in c("wald", "arcsine", "logodds")) {
+    fit <- power_prop(p1 = 0.2, n = 800, method = method)
+    reached <- vapply(
+      fit$detectable,
+      function(p2) {
+        power_prop(
+          p1 = 0.2,
+          p2 = p2,
+          n = 800,
+          power = NULL,
+          method = method
+        )$power
+      },
+      numeric(1)
+    )
+    expect_equal(unname(reached), c(0.8, 0.8), info = method)
+  }
+})
+
+test_that("a direction without a detectable change is stated", {
+  expect_warning(
+    fit <- power_prop(p1 = 0.02, n = 100),
+    "no decrease from 'p1' reaches the power"
+  )
+  expect_identical(is.na(fit$detectable), c(decrease = TRUE, increase = FALSE))
+  expect_equal(fit$effect, fit$detectable[["increase"]] - 0.02)
+  expect_error(
+    power_prop(p1 = 0.02, n = 100, direction = "decrease"),
+    "no detectable decrease exists"
+  )
+  expect_no_warning(power_prop(p1 = 0.02, n = 100, direction = "increase"))
+  expect_error(
+    power_prop(p1 = 0.2, p2 = 0.3, direction = "increase"),
+    "'direction' applies when 'p2' is solved for"
+  )
 })

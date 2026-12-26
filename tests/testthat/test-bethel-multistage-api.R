@@ -34,7 +34,8 @@ test_that("three-stage generalized allocation preserves fixed-take identities", 
     z$frame,
     measures = z$measures,
     targets = z$targets,
-    min_n_stratum = 20
+    min_n_stratum = 20,
+    fpc = "unit"
   )
   d <- fit$continuous$detail
   di <- fit$detail
@@ -53,7 +54,12 @@ test_that("three-stage generalized allocation preserves fixed-take identities", 
 
 test_that("the take sweep reproduces a refit at every grid point", {
   z <- .bethel_multistage_fixture(2L)
-  fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
+  fit <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    fpc = "unit"
+  )
   takes <- c(6, 8, 10, 14, 20)
 
   sweep <- predict(
@@ -67,7 +73,12 @@ test_that("the take sweep reproduces a refit at every grid point", {
   refits <- lapply(takes, function(m) {
     frame <- z$frame
     frame$take_2 <- m
-    n_alloc_joint(frame, measures = z$measures, targets = z$targets)
+    n_alloc_joint(
+      frame,
+      measures = z$measures,
+      targets = z$targets,
+      fpc = "unit"
+    )
   })
   manual <- do.call(
     rbind,
@@ -126,7 +137,12 @@ test_that("the take sweep varies every stratum and keeps the rest of the plan", 
 
 test_that("a three-stage fit sweeps either take", {
   z <- .bethel_multistage_fixture(3L)
-  fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
+  fit <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    fpc = "unit"
+  )
 
   ssu <- predict(
     fit,
@@ -200,7 +216,8 @@ test_that("a budget-objective fit sweeps takes alongside the budget", {
     measures = z$measures,
     targets = z$targets,
     objective = "income",
-    budget = 60000
+    budget = 60000,
+    fpc = "unit"
   )
 
   crossed <- predict(

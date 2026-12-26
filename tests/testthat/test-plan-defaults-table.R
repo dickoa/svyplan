@@ -44,6 +44,7 @@ plan_applied <- list(
   ),
   n_cluster.data.frame = c(
     "N",
+    "deff",
     "resp_rate",
     "eligibility_rate",
     "eligible_per_unit",
@@ -54,6 +55,7 @@ plan_applied <- list(
   ),
   n_cluster.default = c(
     "N",
+    "deff",
     "resp_rate",
     "eligibility_rate",
     "eligible_per_unit",
@@ -199,6 +201,7 @@ plan_applied <- list(
   ),
   prec_cluster.data.frame = c(
     "N",
+    "deff",
     "resp_rate",
     "eligibility_rate",
     "eligible_per_unit",
@@ -206,6 +209,7 @@ plan_applied <- list(
   ),
   prec_cluster.default = c(
     "N",
+    "deff",
     "resp_rate",
     "eligibility_rate",
     "eligible_per_unit",
@@ -353,16 +357,59 @@ test_that("a profile fills the columns a table lacks, and a column takes precede
       stage_cost = c(50, 5)
     )$detail$.moe
   )
-  # A cluster table carries clustering through icc, so a deff is ignored.
-  expect_identical(
-    n_cluster(
-      ci,
-      stage_cost = c(50, 5),
-      plan = svyplan(deff = 3)
-    )$n,
-    n_cluster(ci, stage_cost = c(50, 5))$n
+})
+
+test_that("a profile deff is an error in a model with an icc", {
+  plan <- svyplan(deff = 1.3)
+  row <- data.frame(name = "y", p = 0.3, cv = 0.1, icc_1 = 0.05)
+  frame <- data.frame(stratum = "a", N = 1e5, sd = 1, mean = 2, icc_1 = 0.05)
+  frame$take_2 <- 10
+  sized <- list(stage_n = c(NA, 10), icc = 0.05, cv = 0.05, unit_relvar = 2)
+  counts <- function(...) do.call(n_cluster, c(sized, list(...)))$n
+  expect_error(counts(plan = plan), "n_cluster\\(\\) counts the clustering")
+  expect_error(
+    n_cluster(row, stage_n = c(NA, 10), plan = plan),
+    "counts the clustering"
   )
-  expect_length(n_cluster(ci, stage_cost = c(50, 5))$n, 2L)
+  expect_error(
+    prec_cluster(c(80, 10), icc = 0.05, unit_relvar = 2, plan = plan),
+    "prec_cluster\\(\\) counts the clustering"
+  )
+  expect_error(n_alloc(frame, cv = 0.05, plan = plan), "n_alloc\\(\\) counts")
+  expect_error(plan |> n_alloc(frame, cv = 0.05), "counts the clustering")
+  expect_error(
+    prec_alloc(frame, n = 500, plan = plan),
+    "prec_alloc\\(\\) counts"
+  )
+  strata <- data.frame(stratum = "a", N = 1e5, N_1 = 1000, take_2 = 10)
+  strata[c("cost_1", "cost_2")] <- list(300, 20)
+  measures <- data.frame(stratum = "a", name = "y", p = 0.3, icc_1 = 0.05)
+  expect_error(
+    n_alloc_joint(
+      strata,
+      measures = measures,
+      targets = data.frame(name = "y", cv = 0.1),
+      plan = plan
+    ),
+    "n_alloc_joint\\(\\) counts"
+  )
+
+  expect_equal(counts(plan = plan, deff = 1), counts())
+  expect_equal(counts(plan = plan, deff = 1.2), counts(deff = 1.2))
+  expect_equal(
+    n_alloc(transform(frame, deff = 1.2), cv = 0.05, plan = plan)$n,
+    n_alloc(frame, cv = 0.05, deff = 1.2)$n
+  )
+  total <- data.frame(name = "y", p = 0.3, cv = 0.1, deff = 1.8)
+  expect_equal(
+    n_cluster(total, stage_n = c(NA, 10), plan = plan)$n,
+    n_cluster(total, stage_n = c(NA, 10))$n
+  )
+  elements <- frame[c("stratum", "N", "sd", "mean")]
+  expect_equal(
+    n_alloc(elements, cv = 0.05, plan = plan)$n,
+    n_alloc(elements, cv = 0.05, deff = 1.3)$n
+  )
 })
 
 test_that("a profile deff is an error in a two-phase design", {

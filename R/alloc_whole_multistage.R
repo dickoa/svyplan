@@ -228,7 +228,8 @@
 #' Status `"heuristic"` with a `reason` when it cannot search, `"infeasible"` when none fits.
 #' A budget within the relative `1e-8` that `n_alloc()` accepts below the
 #' cheapest whole design buys that design: the search is repeated at its
-#' cost.
+#' cost. A free take without a stage size starts within `.take_limit()`, and
+#' the limit doubles while no design within it is feasible.
 #' @keywords internal
 #' @noRd
 .alloc_whole_cluster_multistage <- function(
@@ -237,22 +238,52 @@
   mode,
   cv,
   budget,
+  deff,
+  resp_rate,
+  lo_i,
+  hi_i,
+  b_rule,
   ...
 ) {
-  w <- .alloc_whole_cluster_multistage_at(prep, alloc, mode, cv, budget, ...)
-  if (
-    identical(mode, "budget") &&
-      identical(w$status, "infeasible") &&
-      isTRUE(w$min_cost <= budget * (1 + 1e-8))
-  ) {
-    w <- .alloc_whole_cluster_multistage_at(
+  search_at <- function(budget, limit) {
+    .alloc_whole_cluster_multistage_at(
       prep,
       alloc,
       mode,
       cv,
-      w$min_cost,
+      budget,
+      deff,
+      resp_rate,
+      lo_i,
+      hi_i,
+      b_rule,
+      limit,
       ...
     )
+  }
+  caps <- t(vapply(
+    seq_along(prep$N_h),
+    function(h) .cluster_take_caps(prep, h),
+    numeric(prep$stages - 1L)
+  ))
+  limit <- .take_limit(
+    prep$takes_mat,
+    b_rule,
+    !prep$takes_fixed_mat & is.infinite(caps)
+  )
+  repeat {
+    w <- search_at(budget, limit)
+    if (
+      identical(mode, "budget") &&
+        identical(w$status, "infeasible") &&
+        isTRUE(w$min_cost <= budget * (1 + 1e-8))
+    ) {
+      w <- search_at(w$min_cost, limit)
+    }
+    if (!identical(w$status, "infeasible") || !any(limit < hi_i)) {
+      break
+    }
+    limit <- 2 * limit
   }
   w
 }
@@ -271,6 +302,7 @@
   lo_i,
   hi_i,
   b_rule,
+  limit,
   max_nodes,
   gap = 0,
   target_se = NULL,
@@ -284,6 +316,11 @@
   costed <- alloc == "optimal" && isTRUE(prep$has_stage_costs)
   free_mat <- costed & !prep$takes_fixed_mat
   floor_mat <- .cluster_take_floor(prep)
+  caps_mat <- t(vapply(
+    seq_len(H),
+    function(h) pmin(.whole_caps(.cluster_take_caps(prep, h)), limit[h, ]),
+    numeric(ncol(limit))
+  ))
   se_goal <- if (mode == "cv") {
     if (!is.null(target_se)) {
       target_se
@@ -321,6 +358,7 @@
       terms_of,
       free_mat,
       floor_mat,
+      caps_mat,
       b_rule,
       lo_i,
       hi_i,
@@ -341,7 +379,7 @@
       low <- ifelse(free_mat[h, ], floor_mat[h, ], b_rule[h, ])
       high <- ifelse(
         free_mat[h, ],
-        .whole_caps(.cluster_take_caps(prep, h)),
+        caps_mat[h, ],
         b_rule[h, ]
       )
       unit_cost <- if (costed) prep$cost_mat[h, ] else c(rep(0, length(low)), 1)
@@ -370,14 +408,13 @@
         B <- matrix(b_rule[h, ], nrow = 1L)
         B <- B[fits(B), , drop = FALSE]
       } else {
-        caps <- .whole_caps(.cluster_take_caps(prep, h))
         B <- .ms_enumerate(
           prep,
           h,
           b_rule[h, ],
           free_mat[h, ],
           floor_mat[h, ],
-          caps,
+          caps_mat[h, ],
           lo_i[h],
           hi_i[h],
           slack,
@@ -464,6 +501,7 @@
   terms_of,
   free_mat,
   floor_mat,
+  caps_mat,
   b_rule,
   lo_i,
   hi_i,
@@ -487,7 +525,7 @@
           b_rule[h, ],
           free_mat[h, ],
           floor_mat[h, ],
-          .whole_caps(.cluster_take_caps(prep, h)),
+          caps_mat[h, ],
           lo_i[h],
           hi_i[h],
           cap_h,

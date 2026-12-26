@@ -205,34 +205,77 @@
   rate
 }
 
-#' Resolve fpc = c("auto", "none", "stage") against population vector N
+#' Resolve the finite population correction against population vector N
 #' @keywords internal
 #' @noRd
 .resolve_stage_fpc <- function(fpc, N, has_pop_cols = FALSE) {
-  fpc <- match.arg(fpc, c("auto", "none", "stage"))
+  fpc <- match.arg(fpc, c("auto", "unit", "stage", "none"))
   has_pop <- !is.null(N) || has_pop_cols
   if (identical(fpc, "auto")) {
     return(if (has_pop) "stage" else "none")
   }
   if (identical(fpc, "none") && has_pop) {
     stop(
-      "'N' is supplied for finite population correction, but fpc = \"none\" disables it. Use fpc = \"auto\" (the default) or fpc = \"stage\", or drop 'N'",
+      "'N' is supplied for finite population correction, but fpc = \"none\" disables it. Use fpc = \"auto\" (the default), or drop 'N'",
       call. = FALSE
     )
   }
-  if (identical(fpc, "stage") && !has_pop) {
+  if (fpc %in% c("stage", "unit") && !has_pop) {
     stop(
-      "fpc = \"stage\" requires stage population counts 'N' (length equal to the number of stages)",
+      sprintf(
+        "fpc = \"%s\" requires stage population counts 'N' (length equal to the number of stages)",
+        fpc
+      ),
       call. = FALSE
     )
   }
   fpc
 }
 
-#' Validate and build an S-stage population structure from aggregate counts N
+#' The correction to print, `NULL` when it is the one of an unset `fpc`
+#' without stage counts
 #' @keywords internal
 #' @noRd
-.stage_population <- function(N, stages, yield = 1, stage_nms = NULL) {
+.alloc_fpc_shown <- function(p) {
+  fpc <- p$fpc %||% "unit"
+  counted <- .resolve_alloc_fpc("auto", p$frame, p$measures) == "stage"
+  if (fpc != "unit" || counted) fpc
+}
+
+#' Resolve the finite population correction of a stratified allocation
+#'
+#' The correction is by stage when the frame has the count of every stage
+#' above the last. A PSU register and an element frame have the correction
+#' of the ultimate units.
+#' @keywords internal
+#' @noRd
+.resolve_alloc_fpc <- function(fpc, frame, measures = NULL, psu = NULL) {
+  if (!identical(fpc, "auto")) {
+    return(fpc)
+  }
+  cols <- unique(c(names(frame), names(measures)))
+  above <- length(grep("^icc_[0-9]+$", cols))
+  if (!is.null(psu) || above == 0L || !is.data.frame(frame)) {
+    return("unit")
+  }
+  counts <- paste0("N_", seq_len(above))
+  known <- all(counts %in% names(frame)) &&
+    !anyNA(unlist(frame[counts], use.names = FALSE))
+  if (known) "stage" else "unit"
+}
+
+#' Validate and build an S-stage population structure from aggregate counts N
+#'
+#' `M` holds the counts the correction uses, as `.stage_cv2()` reads them.
+#' @keywords internal
+#' @noRd
+.stage_population <- function(
+  N,
+  stages,
+  yield = 1,
+  stage_nms = NULL,
+  fpc = "stage"
+) {
   if (is.null(N)) {
     return(NULL)
   }
@@ -277,9 +320,26 @@
   if (stages > 1L) {
     M_take[2L:stages] <- N[2L:stages] / N[seq_len(stages - 1L)]
   }
-  M <- M_take
-  M[stages] <- M_take[stages] * yield
-  list(N = N, M_take = M_take, M = M)
+  pop <- list(N = N, M_take = M_take, fpc = fpc)
+  pop$M <- .stage_net_counts(pop, yield)
+  pop
+}
+
+#' Population counts of the correction, net of eligibility
+#'
+#' By stage, the units per parent at each of the S stages. For the correction
+#' of the ultimate units, `Inf` at each stage and their total as an entry
+#' S + 1.
+#' @keywords internal
+#' @noRd
+.stage_net_counts <- function(pop, yield) {
+  S <- length(pop$N)
+  if (identical(pop$fpc, "unit")) {
+    return(c(rep(Inf, S), pop$N[S] * yield))
+  }
+  M <- pop$M_take
+  M[S] <- M[S] * yield
+  M
 }
 
 #' Stage variance components R_1, ..., R_S for single or multiple indicators
@@ -322,7 +382,9 @@
 #'
 #' Given J x S matrices `R`, `rates`, and `M` (`Inf` where no FPC applies),
 #' computes exact telescoping coefficients satisfying
-#' `cv2_j(n) = sum_s alpha[j, s] / prod(n[1:s]) - kappa[j]`.
+#' `cv2_j(n) = sum_s alpha[j, s] / prod(n[1:s]) - kappa[j]`. For the
+#' correction of the ultimate units, `kappa` depends on the takes and is
+#' given by `.stage_kappa()`.
 #' @keywords internal
 #' @noRd
 .stage_telescoping <- function(R, rates, M) {
@@ -343,10 +405,27 @@
   list(alpha = alpha, kappa = kappa, rbar = rbar)
 }
 
+#' The constant `kappa` of each row at the takes of stages 2 to S
+#'
+#' With the correction `1 - n / N` of the ultimate units, the part removed
+#' from the squared cv is the design effect of the takes over the eligible
+#' population, whatever the number of PSUs.
+#' @keywords internal
+#' @noRd
+.stage_kappa <- function(tel, M, takes) {
+  S <- ncol(tel$alpha)
+  if (ncol(M) == S) {
+    return(tel$kappa)
+  }
+  q <- c(1, cumprod(takes))
+  as.numeric(tel$alpha %*% (q[S] / q)) * tel$rbar[, S] / M[, S + 1L]
+}
+
 #' Exact squared CV vector for an S-stage allocation n (length S)
 #'
 #' Uses the positive stage-by-stage FPC form so near-census allocations suffer
-#' no floating-point cancellation.
+#' no floating-point cancellation. A column S + 1 of `M` is the population of
+#' the ultimate units, whose correction applies to the whole variance.
 #' @keywords internal
 #' @noRd
 .stage_cv2 <- function(n, R, rates, M) {
@@ -360,6 +439,9 @@
     n_eff_cum <- n_eff_cum * n_eff_s
     fpc_s <- ifelse(is.finite(M[, s]), pmax(0, 1 - n_eff_s / M[, s]), 1)
     out <- out + R[, s] * fpc_s / n_eff_cum
+  }
+  if (ncol(M) > S) {
+    out <- out * pmax(0, 1 - n_eff_cum / M[, S + 1L])
   }
   pmax(out, 0)
 }
@@ -651,6 +733,19 @@
   if (!is.matrix(M)) {
     M <- matrix(M, nrow = 1L)
   }
+  if (ncol(M) > ncol(R)) {
+    return(.stage_solve_continuous_multi(
+      R,
+      rates,
+      M,
+      cv %||% 1,
+      stage_cost,
+      lower,
+      upper,
+      budget = budget,
+      fixed_cost = fixed_cost
+    ))
+  }
   tel <- .stage_telescoping(R, rates, M)
   alpha <- as.numeric(tel$alpha[1L, ])
   kappa <- tel$kappa[1L]
@@ -702,7 +797,8 @@
   cv2_target <- cv_target^2
   vb <- if (!is.null(budget)) budget - fixed_cost else NULL
 
-  if (J == 1L && min_total <= 0) {
+  unit <- ncol(M) > S
+  if (J == 1L && min_total <= 0 && !unit) {
     return(.stage_solve_continuous_one(
       R,
       rates,
@@ -719,6 +815,7 @@
   tel <- .stage_telescoping(R, rates, M)
   alpha <- tel$alpha
   kappa <- tel$kappa
+  rbar_net <- tel$rbar[, S]
   fixed_mask <- abs(upper - lower) <= 1e-12 * pmax(1, lower)
   free_idx <- which(!fixed_mask)
   if (length(free_idx) == 0L) {
@@ -727,6 +824,7 @@
     return(list(
       ok = TRUE,
       n = n,
+      cv = max(cvs),
       cv_by_target = cvs,
       ratio = max(cvs / cv_target),
       cost = .stage_cost(n, stage_cost, fixed_cost)
@@ -743,6 +841,32 @@
   }
   pivot <- free_idx[1L]
   other_free <- free_idx[-1L]
+
+  ## Smallest pivot size of each row under the correction 1 - n / N, `Inf`
+  ## when none meets the target.
+  unit_need <- function(n) {
+    n[pivot] <- 1
+    P <- cumprod(n)
+    removed <- alpha * rbar_net / M[, S + 1L]
+    at_or_after <- seq_len(S) >= pivot
+    const <- !at_or_after
+    g <- as.numeric(alpha[, at_or_after, drop = FALSE] %*% (1 / P[at_or_after]))
+    room <- cv2_target +
+      as.numeric(
+        removed[, at_or_after, drop = FALSE] %*% (P[S] / P[at_or_after])
+      )
+    slope <- numeric(J)
+    if (any(const)) {
+      room <- room - as.numeric(alpha[, const, drop = FALSE] %*% (1 / P[const]))
+      slope <- as.numeric(removed[, const, drop = FALSE] %*% (P[S] / P[const]))
+    }
+    disc <- sqrt(room^2 + 4 * slope * g)
+    ifelse(
+      room > 0,
+      2 * g / (room + disc),
+      ifelse(slope > 0, (disc - room) / (2 * slope), Inf)
+    )
+  }
 
   solve_pivot <- function(other_vals) {
     n <- lower
@@ -800,8 +924,8 @@
         G_suf_j <- G_suf_j + alpha[, pivot + k - 1L] / q_suf[k]
       }
       room_j <- cv2_target - base_j
-      n_p <- lo_p
-      for (j in seq_len(J)) {
+      n_p <- if (unit) max(lo_p, unit_need(n)) else lo_p
+      for (j in if (unit) integer(0) else seq_len(J)) {
         if (G_suf_j[j] > 0) {
           if (room_j[j] <= 0) {
             return(NULL)
@@ -835,6 +959,7 @@
     return(list(
       ok = TRUE,
       n = hit$n,
+      cv = max(cvs),
       cv_by_target = cvs,
       ratio = max(cvs / cv_target),
       cost = fixed_cost + hit$cost
@@ -864,7 +989,7 @@
     s1 <- .stage_solve_continuous_one(
       R[j, , drop = FALSE],
       rates[j, , drop = FALSE],
-      M[j, , drop = FALSE],
+      M[j, seq_len(S), drop = FALSE],
       stage_cost,
       lower,
       upper,
@@ -1079,15 +1204,33 @@
           G_suf_j <- G_suf_j + alpha[, pivot + k - 1L] / q_suf[k]
         }
         room_j <- cv2_target - base_j
-        if (any(G_suf_j > 0 & room_j <= 0)) {
+        if (unit) {
+          reqs <- unit_need(n)
+        } else {
+          reqs <- ifelse(G_suf_j > 0, G_suf_j / (P_pre * room_j), lo_p)
+        }
+        if (
+          any(!is.finite(reqs)) || (!unit && any(G_suf_j > 0 & room_j <= 0))
+        ) {
           return(1e12 + sum(pmax(0, -room_j) * 1e6))
         }
-        reqs <- ifelse(G_suf_j > 0, G_suf_j / (P_pre * room_j), lo_p)
         reqs <- pmax(reqs, lo_p)
         mx <- max(reqs)
         n_p_sm <- mx * (sum((reqs / mx)^tau))^(1 / tau)
         pen <- if (n_p_sm > hi_p) 1e8 * (n_p_sm / hi_p - 1)^2 else 0
         C_pre + P_pre * min(hi_p, n_p_sm) * H_suf + pen
+      }
+    }
+
+    if (unit) {
+      axes <- lapply(seq_len(d), function(k) {
+        exp(seq(log_lo[k], log_hi[k], length.out = 9L))
+      })
+      grid <- as.matrix(expand.grid(axes))
+      at <- apply(grid, 1L, function(v) eval_log(log(v)))
+      for (i in order(at)[1:2]) {
+        update_best(grid[i, ])
+        starts <- c(list(unname(grid[i, ])), starts)
       }
     }
 
@@ -1210,6 +1353,7 @@
   list(
     ok = TRUE,
     n = best_hit$n,
+    cv = max(cvs),
     cv_by_target = cvs,
     ratio = max(cvs / cv_target),
     cost = fixed_cost + best_hit$cost
@@ -1259,6 +1403,206 @@
   )
 }
 
+#' Whole-unit search under the correction of the ultimate units
+#'
+#' The squared cv is `G(takes) / n_1 - kappa(takes)`, so the best number of
+#' PSUs of each set of takes has a closed form. The search enumerates the
+#' takes, the last one as a vector, and leaves out those whose least cost
+#' exceeds the best design found. The rules of comparison and the tolerances
+#' are those of the C search.
+#' @keywords internal
+#' @noRd
+.stage_search_unit <- function(
+  R,
+  rates,
+  M,
+  cv2_target,
+  cost,
+  lower,
+  upper,
+  budget_var = NA_real_,
+  min_total = 0,
+  n_init = NULL,
+  max_nodes = 2e7
+) {
+  S <- ncol(R)
+  J <- nrow(R)
+  tel <- .stage_telescoping(R, rates, M)
+  net_N <- M[, S + 1L]
+  limit <- cv2_target * (1 + 1e-9)
+  by_budget <- !is.na(budget_var)
+  cap <- if (by_budget) {
+    budget_var + 8 * .Machine$double.eps * abs(budget_var)
+  } else {
+    Inf
+  }
+  best <- NULL
+  nodes <- 0
+  stopped <- FALSE
+
+  ## `Q` is the product of the takes above the last one, `last` its values.
+  parts <- function(head, last) {
+    q <- c(1, cumprod(head))
+    Q <- q[length(q)]
+    total <- Q * last
+    G <- matrix(0, J, length(last))
+    D <- matrix(0, J, length(last))
+    for (s in seq_len(S - 1L)) {
+      G <- G + tel$alpha[, s] / q[s]
+      D <- D + tel$alpha[, s] %o% total / q[s]
+    }
+    G <- G + tel$alpha[, S] %o% (1 / total)
+    D <- D + tel$alpha[, S]
+    list(
+      G = G,
+      kappa = D * tel$rbar[, S] / net_N,
+      total = total,
+      per_psu = sum(cost[seq_len(S - 1L)] * q) + cost[S] * total
+    )
+  }
+  cv2_at <- function(p, a) {
+    share <- (tel$rbar[, S] / net_N) %o% (p$total * a)
+    p$G / rep(a, each = J) * pmax(0, 1 - share)
+  }
+  worst <- function(x) {
+    if (J == 1L) as.numeric(x) else do.call(pmax, asplit(x, 1L))
+  }
+  meets <- function(p, a) worst(cv2_at(p, a) / limit) <= 1
+  psus <- function(p) {
+    a <- pmax(
+      lower[1L],
+      ceiling(worst(p$G / (limit + p$kappa)) - 1e-9),
+      ceiling(min_total / p$total - 1e-9)
+    )
+    floor_a <- pmax(lower[1L], ceiling(min_total / p$total - 1e-9))
+    a <- a + !meets(p, a)
+    over <- a > upper[1L] & floor_a <= upper[1L]
+    a[over] <- upper[1L]
+    a[a > upper[1L] | !meets(p, a)] <- NA_real_
+    a
+  }
+
+  consider <- function(head, last) {
+    nodes <<- nodes + length(last)
+    p <- parts(head, last)
+    if (by_budget) {
+      a <- pmin(upper[1L], floor(cap / p$per_psu))
+      a[a < lower[1L] | a * p$total < min_total - 1e-9] <- NA_real_
+      ok <- which(!is.na(a))
+      if (length(ok) == 0L) {
+        return(invisible(NULL))
+      }
+      a[-ok] <- lower[1L]
+      prim <- worst(cv2_at(p, a) / cv2_target)
+      size <- numeric(length(a))
+    } else {
+      a <- psus(p)
+      ok <- which(!is.na(a))
+      if (length(ok) == 0L) {
+        return(invisible(NULL))
+      }
+      prim <- a * p$per_psu
+      size <- a * p$total
+    }
+    tie <- 1e-12 * abs(min(prim[ok]))
+    ok <- ok[prim[ok] <= min(prim[ok]) + tie]
+    ok <- ok[size[ok] <= min(size[ok]) + 1e-9]
+    i <- ok[which.min(last[ok])]
+    new <- list(
+      n = c(a[i], head, last[i]),
+      prim = prim[i],
+      size = size[i],
+      takes = sum(head) + last[i]
+    )
+    if (is.null(best) || better(new, best)) {
+      best <<- new
+    }
+    invisible(NULL)
+  }
+  better <- function(x, y) {
+    tie <- 1e-12 * max(abs(x$prim), abs(y$prim))
+    if (abs(x$prim - y$prim) > tie) {
+      return(x$prim < y$prim)
+    }
+    if (abs(x$size - y$size) > 1e-9) {
+      return(x$size < y$size)
+    }
+    x$takes < y$takes
+  }
+
+  ## Least cost of the designs whose first takes are `head`, the takes that
+  ## follow at their upper bounds for the PSUs and lower bounds for the cost.
+  least_psus <- function(head) {
+    if (by_budget) {
+      return(lower[1L])
+    }
+    takes <- c(head, upper[-seq_len(length(head) + 1L)])
+    p <- parts(takes[-(S - 1L)], takes[S - 1L])
+    max(lower[1L], ceiling(worst(p$G / (limit + p$kappa)) - 1e-6))
+  }
+  room <- function() {
+    if (by_budget || is.null(best)) cap else best$prim * (1 + 1e-9)
+  }
+
+  scan <- function(head) {
+    k <- length(head) + 2L
+    lo <- lower[k]
+    hi <- upper[k]
+    a <- least_psus(head)
+    if (a > upper[1L]) {
+      return(invisible(NULL))
+    }
+    q <- c(1, cumprod(head))
+    base <- sum(cost[seq_len(k - 1L)] * q)
+    after <- cumprod(c(1, lower[-seq_len(k)]))
+    slope <- q[k - 1L] * sum(cost[k:S] * after)
+    reach <- function() {
+      if (!is.finite(room())) {
+        hi
+      } else {
+        min(hi, floor((room() / a - base) / slope))
+      }
+    }
+    if (k == S) {
+      at <- lo
+      while (at <= reach()) {
+        if (nodes >= max_nodes) {
+          stopped <<- TRUE
+          return(invisible(NULL))
+        }
+        end <- min(reach(), at + 9999, at + max_nodes - nodes)
+        consider(head, seq(at, end))
+        at <- end + 1
+      }
+      return(invisible(NULL))
+    }
+    take <- lo
+    while (take <= reach() && !stopped) {
+      scan(c(head, take))
+      take <- take + 1
+    }
+    invisible(NULL)
+  }
+
+  if (!is.null(n_init)) {
+    near <- lapply(2:S, function(s) {
+      v <- c(floor(n_init[s]), ceiling(n_init[s]))
+      unique(pmin(upper[s], pmax(lower[s], v)))
+    })
+    grid <- as.matrix(expand.grid(near))
+    for (i in seq_len(nrow(grid))) {
+      consider(unname(grid[i, -(S - 1L)]), unname(grid[i, S - 1L]))
+    }
+  }
+  scan(numeric(0))
+  list(
+    found = !is.null(best),
+    exact = !stopped,
+    n = if (is.null(best)) rep(NA_real_, S) else best$n,
+    nodes = nodes
+  )
+}
+
 #' Whole-unit S-stage discrete solver via C branch-and-bound
 #' @keywords internal
 #' @noRd
@@ -1289,20 +1633,36 @@
   storage.mode(M) <- "double"
   cap <- .Machine$integer.max
   upper <- pmin(as.numeric(upper), cap)
-  out <- .Call(
-    C_stage_search,
-    R,
-    rates,
-    M,
-    as.double(cv2_target),
-    as.double(stage_cost),
-    as.double(lower),
-    as.double(upper),
-    as.double(budget_var),
-    as.double(min_total),
-    if (is.null(n_init)) NULL else as.double(n_init),
-    as.double(max_nodes)
-  )
+  out <- if (ncol(M) > ncol(R)) {
+    .stage_search_unit(
+      R,
+      rates,
+      M,
+      cv2_target,
+      stage_cost,
+      as.double(lower),
+      upper,
+      budget_var,
+      min_total,
+      n_init,
+      max_nodes
+    )
+  } else {
+    .Call(
+      C_stage_search,
+      R,
+      rates,
+      M,
+      as.double(cv2_target),
+      as.double(stage_cost),
+      as.double(lower),
+      as.double(upper),
+      as.double(budget_var),
+      as.double(min_total),
+      if (is.null(n_init)) NULL else as.double(n_init),
+      as.double(max_nodes)
+    )
+  }
   big_init <- !is.null(n_init) && any(n_init > cap, na.rm = TRUE)
   if (
     (isTRUE(out$found) && any(out$n >= cap)) ||

@@ -1,7 +1,12 @@
 test_that("the fixed-take precision of both solutions round-trips", {
   for (stages in 2:3) {
     z <- .bethel_multistage_fixture(stages)
-    fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
+    fit <- n_alloc_joint(
+      z$frame,
+      measures = z$measures,
+      targets = z$targets,
+      fpc = "unit"
+    )
     continuous <- prec_alloc_joint(fit, solution = "continuous")
     operational <- prec_alloc_joint(fit, n = fit$detail$.n)
     expect_equal(prec_alloc_joint(fit)$detail, operational$detail)
@@ -21,7 +26,12 @@ test_that("the fixed-take precision of both solutions round-trips", {
 
 test_that("named ultimate-unit allocations convert to whole PSU counts", {
   z <- .bethel_multistage_fixture(3L)
-  fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
+  fit <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    fpc = "unit"
+  )
   n <- setNames(fit$detail$.n, fit$detail$stratum)
   direct <- prec_alloc_joint(fit, n = n)
   reordered <- prec_alloc_joint(fit, n = n[rev(names(n))])
@@ -38,7 +48,12 @@ test_that("named ultimate-unit allocations convert to whole PSU counts", {
 test_that("fixed-take precision inverts to the same continuous allocation", {
   for (stages in 2:3) {
     z <- .bethel_multistage_fixture(stages)
-    first <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
+    first <- n_alloc_joint(
+      z$frame,
+      measures = z$measures,
+      targets = z$targets,
+      fpc = "unit"
+    )
     second <- n_alloc_joint(prec_alloc_joint(first, solution = "continuous"))
     expect_equal(
       second$continuous$detail$.n_1,

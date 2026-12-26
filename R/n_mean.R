@@ -103,6 +103,14 @@
 #' margin of error `moe_total` as `moe = moe_total / N`, with `N` also
 #' given. See [prec_mean()] for the precision of a total.
 #'
+#' This holds when every unit of `N` is eligible, or when the number of
+#' eligible units is known and replaces `N` in the total. Otherwise, with a
+#' proportion \eqn{P} of eligible units, the total is planned with `var`
+#' equal to \eqn{P S^2 + P(1 - P)\mu^2}{P S^2 + P (1 - P) mu^2}, `mu` equal
+#' to \eqn{P\mu}{P mu} and without `eligibility_rate`. With several eligible
+#' units per sampled unit, `var` and `mu` are those of the totals per
+#' sampled unit.
+#'
 #' @references
 #' Cochran, W. G. (1977). *Sampling Techniques*, 3rd ed. Wiley.
 #'

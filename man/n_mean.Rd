@@ -147,6 +147,14 @@ variation of the mean and \eqn{N} times its margin of error. A \code{cv}
 target for a total is therefore given to \code{n_mean()} unchanged, and a
 margin of error \code{moe_total} as \code{moe = moe_total / N}, with \code{N} also
 given. See \code{\link[=prec_mean]{prec_mean()}} for the precision of a total.
+
+This holds when every unit of \code{N} is eligible, or when the number of
+eligible units is known and replaces \code{N} in the total. Otherwise, with a
+proportion \eqn{P} of eligible units, the total is planned with \code{var}
+equal to \eqn{P S^2 + P(1 - P)\mu^2}{P S^2 + P (1 - P) mu^2}, \code{mu} equal
+to \eqn{P\mu}{P mu} and without \code{eligibility_rate}. With several eligible
+units per sampled unit, \code{var} and \code{mu} are those of the totals per
+sampled unit.
 }
 }
 \examples{

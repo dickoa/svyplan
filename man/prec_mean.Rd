@@ -144,7 +144,9 @@ The total \eqn{\hat Y = N \bar y}{Yhat = N ybar} has
 \eqn{SE(\hat Y) = N \times SE(\bar y)}{SE(Yhat) = N * SE(ybar)} and
 \eqn{MOE(\hat Y) = N \times MOE(\bar y)}{MOE(Yhat) = N * MOE(ybar)}, and
 the same coefficient of variation as the mean. Multiply \code{se} and \code{moe}
-of the result by \eqn{N} for the total.
+of the result by \eqn{N} for the total. This holds when every unit of
+\code{N} is eligible, or when the number of eligible units is known and
+replaces \eqn{N}. \code{\link[=n_mean]{n_mean()}} gives the inputs for the other cases.
 }
 }
 \examples{

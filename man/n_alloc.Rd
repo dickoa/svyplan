@@ -29,7 +29,7 @@ n_alloc(frame, ...)
   max_n_stratum = NULL,
   min_n_domain = NULL,
   alloc_q = 0.5,
-  fpc = c("unit", "stage", "none"),
+  fpc = c("auto", "unit", "stage", "none"),
   control = NULL,
   plan = NULL
 )
@@ -55,9 +55,8 @@ urban or rural area, has one row per crossed stratum. A frame with
 \item{\code{N}}{Number of units in the stratum, a positive finite number.}
 \item{\code{sd} or \code{var}}{Standard deviation or variance of the variable
 in the stratum, not both. Without them, a frame with \code{p} uses the
-variance \code{N * p * (1 - p) / (N - 1)} in an element design under
-\code{fpc = "unit"}, and \code{p * (1 - p)} in a cluster design or under
-\code{fpc = "none"}. A fixed \code{n} under \code{alloc = "proportional"} or
+variance \code{N * p * (1 - p) / (N - 1)} in an element design,
+and \code{p * (1 - p)} in a cluster design or under \code{fpc = "none"}. A fixed \code{n} under \code{alloc = "proportional"} or
 \code{"power"} does not require a variance. It then allocates from the
 stratum sizes and reports \code{NA} precision.}
 }
@@ -143,7 +142,9 @@ stratum, replacing \code{frame$unit_cost}. Element frames only.}
 \item{alpha}{Significance level for \code{moe} and \code{rmoe}, default 0.05.}
 
 \item{deff}{Design effect, a positive number. A scalar fills the \code{NA}
-rows of \code{frame$deff}, and one value per row replaces the column.}
+rows of \code{frame$deff}, and one value per row replaces the column. In a
+cluster frame, it is the part not due to clustering, as in
+\code{\link[=n_cluster]{n_cluster()}}.}
 
 \item{resp_rate}{Expected response rate among eligible units, in
 (0, 1]. Default 1. A scalar fills the \code{NA} rows of \code{frame$resp_rate},
@@ -187,11 +188,11 @@ whole units, is an error.}
 \item{alloc_q}{Exponent of the Bankier power allocation, in
 \eqn{[0, 1]}, used by \code{alloc = "power"} only. Default 0.5.}
 
-\item{fpc}{Finite population correction, \code{"unit"} (default), \code{"stage"}
-or \code{"none"}. \code{"unit"} applies \code{1 - n / N} to the variance of each
-stratum. \code{"stage"} applies the correction at each stage of a cluster
-frame and requires \code{N_1}, ..., \verb{N_\{S-1\}}. \code{"none"} applies no
-correction.}
+\item{fpc}{Finite population correction, as in \code{\link[=n_cluster]{n_cluster()}}. \code{"auto"}
+(default) is \code{"stage"} for a cluster frame with \code{N_1}, ..., \verb{N_\{S-1\}}
+and \code{"unit"} otherwise. \code{"unit"} applies \code{1 - n / N} to the variance of
+each stratum. \code{"stage"} applies the correction at each stage. \code{"none"}
+applies no correction.}
 
 \item{control}{\code{NULL} (default) or a list of settings of the
 branch-and-bound search, \code{max_nodes} and \code{gap}. The search runs for a
@@ -298,17 +299,18 @@ that floor binds. A free take whose stage size per parent unit is below
 that floor is an error, continuously and in whole units.
 
 \code{N_1}, ..., \verb{N_\{S-1\}} limit the stage counts of each stratum, and
-\code{fpc = "stage"} uses them for the correction at each stage. Under every
+are the counts of the correction at each stage. Under every
 \code{fpc}, a take is at most the ratio of adjacent stage sizes,
 \verb{N_s / N_\{s-1\}} with \code{N} for the last stage, continuously and, rounded
 down, in whole units. A fixed take above that ratio is an error, and so
 is a total that all the PSUs at those takes cannot contain. The ratios
 describe stages of equal size, so a design that draws more from its
 larger parent units requires capacity data that the frame does not
-contain. A take whose two stage sizes are not both given has no upper
-limit. Under \code{fpc = "unit"} without \code{N_1}, a small stratum can then be
-drawn mostly or entirely in one PSU, so such strata require \code{N_1} and
-\code{N_2}.
+contain. A take whose two stage sizes are not both given is at most twice
+its cost-optimal value in the integer solution. With three or more
+stages, the limit increases when no design within it is feasible.
+Without \code{N_1}, a small stratum can still be drawn mostly or
+entirely in one PSU, so such strata require \code{N_1} and \code{N_2}.
 
 Every PSU counted in \code{N_1} is assumed to contain at least one of the
 units counted in \code{N}. The sampled PSUs of a stratum then contain at most
@@ -335,8 +337,9 @@ not found, and a floor that only such designs meet is an error. Under
 takes every PSU and raises its free takes.
 
 In the searched modes, the integer solution is found by branch-and-bound
-over the whole PSU counts and the whole takes at every stage, within the
-limits of \code{control}. \verb{$status} is \code{"optimal"}, or \code{"limit"}
+over the whole PSU counts and, under \code{"optimal"} with stage costs, the
+whole takes at every stage, within the limits of \code{control}.
+\verb{$status} is \code{"optimal"}, or \code{"limit"}
 when the node limit stopped the search, and \verb{$optimization$search}
 records the search. With three or more stages, a stratum whose take
 combinations are too many to list keeps a greedy rounding of the

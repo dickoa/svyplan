@@ -39,12 +39,13 @@
 #' its column is `NA`. A default is also unused with its alternative in the
 #' call,
 #' `cor_decay` for `overlap_cor` or `n` for `ratio`. A default outside a
-#' function's model is ignored,
-#' such as `deff` for a cluster table, whose clustering comes from `icc`.
+#' function's model is ignored, such as a single `N` for [n_cluster()],
+#' which reads one count per stage.
 #' Three defaults are an error in a function that has no single place for
-#' them. [n_twophase()] and [prec_twophase()] take a design effect per phase
-#' (`phase1_deff`, `single_deff`), so a `deff` in the profile is an error
-#' there. A function without `eligibility_rate` would size from the units
+#' them. A `deff` is the total design effect. [n_twophase()] and
+#' [prec_twophase()] take one per phase (`phase1_deff`, `single_deff`), and
+#' a cluster design counts the clustering through `icc`, so a `deff` in the
+#' profile is an error there. A function without `eligibility_rate` would size from the units
 #' issued as if all were in scope, and one without `eligible_per_unit`
 #' would count eligible persons where the profile counts households, so
 #' either is an error.
@@ -283,7 +284,7 @@ update.svyplan <- function(object, ...) {
     if (length(defaults$N) == 1L) {
       check_population_size(defaults$N)
     } else {
-      .stage_population(defaults$N, length(defaults$N))
+      .stage_population(defaults$N, length(defaults$N), fpc = "stage")
     }
   }
   if ("deff" %in% nms) {
@@ -377,7 +378,6 @@ update.svyplan <- function(object, ...) {
     }
     icc <- .reorder_stage_vec(icc, "icc")
     check_icc(icc)
-    .check_cluster_icc_open(icc, context = "svyplan()")
     if (!is.null(stage_cost)) {
       check_icc(icc, expected_length = length(stage_cost) - 1L)
     }

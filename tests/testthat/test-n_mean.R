@@ -216,3 +216,24 @@ test_that("n_multi accepts a zero mean on a moe row and not on a cv row", {
     "multistage mode"
   )
 })
+
+## A total with ineligible units
+
+# Rung 2. The variance of the expansion total of a simple random sample is
+# known from the population, where the ineligible units count as 0.
+test_that("the inputs given for a total with ineligible units are exact", {
+  N <- 5000
+  for (P in c(0.9, 0.6, 0.2)) {
+    set.seed(9)
+    y <- 10 + 5 * as.vector(scale(rnorm(N * P)))
+    all_units <- c(y, rep(0, N * (1 - P)))
+    exact <- sqrt((1 / 500 - 1 / N) * var(all_units)) / mean(all_units)
+    inputs <- list(var = P * 25 + P * (1 - P) * 100, mu = P * 10, N = N)
+    planned <- do.call(prec_mean, c(inputs, n = 500))$cv
+    expect_equal(planned, exact, tolerance = 1e-3)
+    size <- do.call(n_mean, c(inputs, cv = exact))$continuous$n
+    expect_equal(size, 500, tolerance = 2e-3)
+    of_mean <- prec_mean(25, n = 500, mu = 10, N = N, eligibility_rate = P)$cv
+    expect_gt(exact, 1.1 * of_mean)
+  }
+})

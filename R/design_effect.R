@@ -100,9 +100,10 @@
 #'
 #' ## Accuracy of the product
 #'
-#' The product of components given by hand is the Kish approximation. It is
-#' exact when the stratum standard deviations are equal, for any stratum
-#' sizes, means and sample sizes, and not otherwise. The error can have
+#' The product of components given by hand is the Kish approximation. For an
+#' `icc` within strata that is common to the strata, it is exact when the
+#' allocation is proportional or the stratum standard deviations are equal,
+#' and not otherwise. The error can have
 #' either sign, so the product is not a bound. The weighting component
 #' counts a disproportionate allocation as a loss without regard to the
 #' strata that receive more units. A Neyman allocation over strata whose
@@ -222,7 +223,9 @@ design_effect <- function(x = NULL, ...) {
 #' @param icc Homogeneity of units within a cluster, in \eqn{[0, 1]}, a
 #'   vector of length `stages - 1`: a scalar for two stages, two values for
 #'   three stages. It is the survey planning measure that [varcomp()]
-#'   returns, not the intraclass correlation of a mixed model.
+#'   returns, not the intraclass correlation of a mixed model. With
+#'   `strata`, it is the homogeneity within strata, not over the whole
+#'   population.
 #' @param take Take per parent unit at stages 2 to \eqn{S}, of length
 #'   `stages - 1` like `icc`: units per PSU for two stages, SSUs per PSU and
 #'   units per SSU for three. Required with `icc`.
@@ -330,7 +333,7 @@ design_effect.svyplan_cluster <- function(
     x$stages,
     x$params
   )
-  .deff_compose(
+  out <- .deff_compose(
     icc = x$params$icc,
     take = take,
     var_ratio = x$params$var_ratio %||% 1,
@@ -338,6 +341,7 @@ design_effect.svyplan_cluster <- function(
     strata = strata,
     aux_r2 = aux_r2
   )
+  .deff_with_input(out, x$params[["deff"]])
 }
 
 #' @describeIn design_effect Reads the design of a [prec_cluster()] result
@@ -379,7 +383,7 @@ design_effect.svyplan_prec <- function(
     )
   }
   take <- .deff_cluster_takes(x$params$n, x$params$stages, x$params)
-  .deff_compose(
+  out <- .deff_compose(
     icc = x$params$icc,
     take = take,
     var_ratio = x$params$var_ratio %||% 1,
@@ -387,6 +391,7 @@ design_effect.svyplan_prec <- function(
     strata = strata,
     aux_r2 = aux_r2
   )
+  .deff_with_input(out, x$params[["deff"]])
 }
 
 #' @describeIn design_effect Reads `icc` and `var_ratio` of a [varcomp()]
@@ -418,7 +423,7 @@ design_effect.svyplan_varcomp <- function(
       call. = FALSE
     )
   }
-  .deff_compose(
+  out <- .deff_compose(
     icc = x$icc,
     take = take,
     var_ratio = x$var_ratio,
@@ -426,6 +431,15 @@ design_effect.svyplan_varcomp <- function(
     strata = strata,
     aux_r2 = aux_r2
   )
+  if (
+    identical(x$source, "data") && "strata" %in% names(attr(out, "components"))
+  ) {
+    warning(
+      "the 'icc' of an unstratified varcomp() includes the variance between strata, which 'strata' also counts. Estimate it with varcomp(strata = ) and pass the within-strata icc",
+      call. = FALSE
+    )
+  }
+  out
 }
 
 #' @describeIn design_effect Reads the planned allocation of an
@@ -768,6 +782,20 @@ design_effect.svyplan_n <- function(x, ..., weights = NULL) {
   }
 
   .new_svyplan_deff(prod(parts), components = parts, notes = notes)
+}
+
+#' Multiply a composed design effect by the 'deff' a cluster design was given
+#' @keywords internal
+#' @noRd
+.deff_with_input <- function(out, deff) {
+  if (is.null(deff)) {
+    return(out)
+  }
+  .new_svyplan_deff(
+    as.double(out) * deff,
+    components = c(attr(out, "components"), input = deff),
+    notes = c(attr(out, "notes"), input = sprintf("input deff = %.4g", deff))
+  )
 }
 
 #' Calibration variance reduction factor from auxiliary R^2

@@ -405,7 +405,8 @@
       matrix(!free),
       N,
       matrix(N_1),
-      as.character(frame[["stratum"]] %||% seq_len(H))
+      as.character(frame[["stratum"]] %||% seq_len(H)),
+      hint = .stage_cap_hint
     )
   }
 
@@ -441,7 +442,7 @@
       any(free & !is.na(t_max_user) & t_max_user > M_bar + 1e-8)
   ) {
     stop(
-      "under fpc = \"stage\", 'take_2_max' cannot exceed the average PSU size 'N / N_1'",
+      "under fpc = \"stage\" (the default with 'N_1'), 'take_2_max' cannot exceed the average PSU size 'N / N_1'. Lower it or use fpc = \"unit\"",
       call. = FALSE
     )
   }

@@ -376,6 +376,37 @@ check_deff <- function(deff) {
   invisible(TRUE)
 }
 
+#' Refuse a design effect that holds the clustering 'icc' already counts
+#'
+#' A [design_effect()] result records its components. The clustering of a
+#' plain number cannot be read. The arguments are the `deff` inputs of one
+#' call, the argument and the table columns.
+#' @keywords internal
+#' @noRd
+.refuse_deff_cluster <- function(...) {
+  has_cluster <- vapply(
+    list(...),
+    function(d) "cluster" %in% names(attr(d, "components", exact = TRUE)),
+    logical(1L)
+  )
+  if (any(has_cluster)) {
+    stop(
+      "the design effect given as 'deff' has a 'cluster' component, and 'icc' already counts the clustering. Build it without 'icc' and 'take'",
+      call. = FALSE
+    )
+  }
+  invisible(TRUE)
+}
+
+#' Check the design effect of a model that has an 'icc'
+#' @keywords internal
+#' @noRd
+.check_deff_beside_icc <- function(deff) {
+  .refuse_deff_cluster(deff)
+  check_deff(deff)
+  as.double(deff)
+}
+
 #' Resolve a design parameter that may vary by stratum
 #'
 #' The scalar default is not `NULL`, so a supplied value cannot be detected by
@@ -793,19 +824,27 @@ check_icc <- function(icc, expected_length = NULL) {
   1e-8
 }
 
-#' Reject cluster homogeneity values that are too close to 0 or 1
+#' Require a homogeneity strictly between 0 and 1 where a take is optimized
+#'
+#' The cost-optimal take is infinite at 0 and zero at 1. A design whose takes
+#' are all fixed accepts both values.
 #' @keywords internal
 #' @noRd
-.check_cluster_icc_open <- function(icc, context = "n_cluster()") {
+.check_cluster_icc_open <- function(
+  icc,
+  context = "n_cluster()",
+  fix = "'stage_n'"
+) {
   tol <- .cluster_icc_tol()
   bad <- icc <= tol | icc >= 1 - tol
   if (any(bad)) {
     stop(
       sprintf(
-        "'icc' must stay away from 0 and 1 for %s; values <= %.0e or >= %.8f make cluster optimization degenerate",
-        context,
+        "'icc' must be above %.0e and below 1 - %.0e for %s to optimize a take. Fix every take after the first stage with %s, or give an 'icc' within that range",
         tol,
-        1 - tol
+        tol,
+        context,
+        fix
       ),
       call. = FALSE
     )

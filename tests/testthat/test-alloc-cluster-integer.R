@@ -50,7 +50,7 @@ test_that("the field total is the closest the whole takes can reach", {
 test_that("a binding N_1 bounds the PSU count and loses no units", {
   fr <- cluster_frame(N_1 = c(40, 900))
   for (n in c(2000, 2500, 3000, 3500)) {
-    x <- n_alloc(fr, n = n)
+    x <- n_alloc(fr, n = n, fpc = "unit")
     d <- x$detail
     expect_identical(d$.bound_source[[1L]], "N_1")
     expect_true(all(d$.n_1 <= fr$N_1))
@@ -112,13 +112,13 @@ test_that("a capped stratum's shortfall moves to strata with room", {
 
 test_that("a take rises rather than the total falling when every stratum is capped", {
   fr <- cluster_frame(N_1 = c(1000, 1000))
-  fit <- n_alloc(fr, n = 23200)
+  fit <- n_alloc(fr, n = 23200, fpc = "unit")
   d <- fit$detail
   expect_equal(fit$n, 23200)
   expect_true(all(d$.n_1 <= fr$N_1))
   expect_equal(d$.n, d$.n_1 * d$.take_2)
   for (n in seq(22800, 23250, by = 50)) {
-    op <- n_alloc(fr, n = n)$n
+    op <- n_alloc(fr, n = n, fpc = "unit")$n
     expect_lte(abs(op - n), 7, label = paste("n =", n))
   }
 })
@@ -136,7 +136,7 @@ test_that("a shortfall within half a take keeps the cost-optimal take", {
     cost_2 = 20,
     N_1 = 50
   )
-  fit <- n_alloc(fr, n = 997)
+  fit <- n_alloc(fr, n = 997, fpc = "unit")
   d <- fit$continuous$detail
   di <- fit$detail
   expect_lt(abs(di$.take_2 - d$.take_2), 1)
@@ -212,7 +212,7 @@ test_that("an element allocation's field design needs no take", {
 })
 
 test_that("the take_2 override is honored and validated", {
-  fit <- n_alloc(cluster_frame(), n = 2000)
+  fit <- n_alloc(cluster_frame(), n = 2000, fpc = "unit")
   d <- fit$detail
   base <- prec_alloc(fit, n = d$.n)$cv
   expect_false(isTRUE(all.equal(
@@ -242,7 +242,8 @@ test_that("the take_2 override is honored and validated", {
       icc_1 = 0.05,
       var_ratio_1 = 1
     ),
-    targets = data.frame(name = "y", cv = 0.05)
+    targets = data.frame(name = "y", cv = 0.05),
+    fpc = "unit"
   )
   same <- prec_alloc_joint(joint, take_2 = 20)$detail$.achieved
   expect_equal(same, prec_alloc_joint(joint)$detail$.achieved)

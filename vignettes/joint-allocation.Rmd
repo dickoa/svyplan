@@ -231,8 +231,8 @@ continuous take can differ from the take the field team uses.
 
 Replace `N_1` with a register table. Give each PSU its stratum and size
 `N`, with sizes summing to the stratum's ultimate-unit total. Keep
-`psu_id` to match the planned takes and zones back to the register. The
-default `fpc` setting is required for this register model.
+`psu_id` to match the planned takes and zones back to the register. Keep
+the default `fpc` for this register model.
 
 ```{r zoned-register}
 register <- data.frame(stratum = "A", psu_id = seq_len(100), N = 1000)

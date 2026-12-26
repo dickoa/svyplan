@@ -1160,7 +1160,8 @@ test_that("a joint cluster allocation warns at construction for a lonely PSU", {
     fit <- n_alloc_joint(
       transform(frame, take_2 = 10),
       measures,
-      targets = targets
+      targets = targets,
+      fpc = "unit"
     ),
     "stratum 'a'",
     class = cls
@@ -1172,13 +1173,16 @@ test_that("a joint cluster allocation warns at construction for a lonely PSU", {
       measures,
       targets = targets,
       take_2_min = 2,
-      take_2_max = 20
+      take_2_max = 20,
+      fpc = "unit"
     ),
     "stratum 'a'",
     class = cls
   )
   census <- transform(frame, take_2 = 10, N = c(20, 60000), N_1 = c(1, 600))
-  expect_no_warning(fit <- n_alloc_joint(census, measures, targets = targets))
+  expect_no_warning(
+    fit <- n_alloc_joint(census, measures, targets = targets, fpc = "unit")
+  )
   expect_equal(fit$detail$.n_1[1L], 1)
 })
 

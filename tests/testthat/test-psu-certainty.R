@@ -2238,14 +2238,16 @@ test_that("the register clusters on the responding take", {
       measures = measures,
       targets = targets,
       psu = psu,
-      resp_rate = rate
+      resp_rate = rate,
+      fpc = "unit"
     )
     ordinary <- prec_alloc_joint(
       transform(frame, N_1 = 100),
       n = 300,
       measures = measures,
       targets = targets,
-      resp_rate = rate
+      resp_rate = rate,
+      fpc = "unit"
     )
     expect_false(any(register$psu$.certainty))
     expect_equal(
@@ -2258,7 +2260,8 @@ test_that("the register clusters on the responding take", {
       n = 300,
       measures = transform(measures, resp_rate = rate),
       targets = targets,
-      psu = psu
+      psu = psu,
+      fpc = "unit"
     )
     expect_equal(
       by_row$detail$.achieved,

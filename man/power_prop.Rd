@@ -20,6 +20,7 @@ power_prop(p1, ...)
   eligibility_rate = 1,
   eligible_per_unit = 1,
   alternative = c("two.sided", "one.sided"),
+  direction = c("both", "increase", "decrease"),
   ratio = 1,
   overlap = 0,
   overlap_cor = 0,
@@ -34,10 +35,9 @@ power_prop(p1, ...)
 \item{...}{Arguments passed to methods. An unused argument is an error.}
 
 \item{p2}{Alternative proportion, in (0, 1), or \code{NULL} to solve for the
-minimum detectable effect (MDE). The solver searches both above and
-below \code{p1} and returns the alternative closest to \code{p1} that achieves the
-target power. When \code{p1} is near 0 or 1, the MDE may only be detectable
-in one direction.}
+minimum detectable effect (MDE). A decrease and an increase of the
+same size do not have the same power, because the variance depends on
+the proportion, and \code{direction} selects the change to detect.}
 
 \item{n}{Per-group sample size, measured as gross units drawn and bounded
 by the corresponding finite \code{N}, or \code{NULL} to solve for it. A scalar
@@ -80,6 +80,13 @@ decrease both matter, or \code{"one.sided"}, when only one direction does,
 such as a reduction of stunting. A one-sided test requires a smaller
 sample for the same power.}
 
+\item{direction}{Change to detect when \code{p2} is solved for. \code{"both"}
+(default) returns the smallest change detected as a decrease and as an
+increase, and \code{"decrease"} or \code{"increase"} the smallest change in that
+direction, as for a one-sided test. Near 0 or 1, one direction can
+have no solution, and under \code{"both"} a warning states it. With \code{p2}
+given, it is an error.}
+
 \item{ratio}{Allocation ratio \code{n1 / n2}, 1 by default, so \code{ratio = 2}
 gives group 1 twice the sample of group 2. It applies when \code{n} is
 solved, and with \code{n} given it is an error.}
@@ -112,6 +119,8 @@ whole units when solved for.}
 \item{\code{continuous}}{When solving for \code{n}, the continuous solution, \code{n}
 before rounding and \code{power} at those sizes.}
 \item{\code{effect}}{Difference in proportions (\code{abs(p2 - p1)}).}
+\item{\code{detectable}}{When solving for the MDE, the detectable second
+proportions, named \code{decrease} and \code{increase}.}
 \item{\code{type}}{\code{"proportion"}.}
 \item{\code{solved}}{Which quantity was solved for
 (\code{"n"}, \code{"power"}, or \code{"mde"}).}
@@ -238,6 +247,7 @@ power_prop(p1 = 0.30, p2 = 0.35, n = 500, power = NULL)
 
 # MDE with n = 1000
 power_prop(p1 = 0.30, n = 1000)
+power_prop(p1 = 0.30, n = 1000, direction = "decrease")
 
 # Arcsine transform for a low proportion
 power_prop(p1 = 0.15, p2 = 0.18, alternative = "one.sided",

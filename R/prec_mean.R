@@ -99,7 +99,9 @@
 #' \eqn{SE(\hat Y) = N \times SE(\bar y)}{SE(Yhat) = N * SE(ybar)} and
 #' \eqn{MOE(\hat Y) = N \times MOE(\bar y)}{MOE(Yhat) = N * MOE(ybar)}, and
 #' the same coefficient of variation as the mean. Multiply `se` and `moe`
-#' of the result by \eqn{N} for the total.
+#' of the result by \eqn{N} for the total. This holds when every unit of
+#' `N` is eligible, or when the number of eligible units is known and
+#' replaces \eqn{N}. [n_mean()] gives the inputs for the other cases.
 #'
 #' @family sample size and precision functions
 #' @seealso [n_mean()] for the sample size for a target, [prec_prop()] for

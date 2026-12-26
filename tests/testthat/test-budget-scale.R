@@ -151,7 +151,7 @@ test_that("a continuous free-take design stays within its budget", {
   )
   for (icc in c(.9, .99, .999999)) {
     mb <- data.frame(stratum = c("A", "B"), name = "y", p = .37, icc_1 = icc)
-    fit <- n_alloc_joint(fb, mb, objective = "y", budget = 600)
+    fit <- n_alloc_joint(fb, mb, objective = "y", budget = 600, fpc = "unit")
     expect_lte(fit$params$achieved$cost, 600 * (1 + 1e-6))
     expect_lte(fit$cost, 600)
     expect_identical(fit$optimization$classification, "feasible")

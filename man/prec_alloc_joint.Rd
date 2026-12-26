@@ -30,7 +30,7 @@ prec_alloc_joint(frame, ...)
   min_n_stratum = NULL,
   max_n_stratum = NULL,
   min_n_domain = NULL,
-  fpc = c("unit", "stage", "none"),
+  fpc = c("auto", "unit", "stage", "none"),
   plan = NULL
 )
 
@@ -98,8 +98,7 @@ element frames only.}
 \item{min_n_domain}{Optional sample floors on the levels of one domain
 column of \code{frame}, as in \code{\link[=n_alloc_joint]{n_alloc_joint()}}. Element frames only.}
 
-\item{fpc}{Finite population correction, \code{"unit"} (default), \code{"stage"}
-or \code{"none"}. A PSU register requires the default.}
+\item{fpc}{Finite population correction, as in \code{\link[=n_alloc_joint]{n_alloc_joint()}}.}
 
 \item{plan}{Optional \code{\link[=svyplan]{svyplan()}} profile with design defaults.}
 

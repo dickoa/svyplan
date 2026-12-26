@@ -120,7 +120,12 @@ test_that("several domain columns are joined in the order of 'domains'", {
 test_that("a message that names the domain gives the stratum name alone", {
   fr <- labels_cluster()
   fr$N_1 <- c(3, 4, 3, 4)
-  text <- message_of(n_alloc(fr, domains = "province", cv = 0.001))
+  text <- message_of(n_alloc(
+    fr,
+    domains = "province",
+    cv = 0.001,
+    fpc = "unit"
+  ))
   expect_match(text, "unattainable in domain 'North'", fixed = TRUE)
   ## Only the strata of that domain can raise its ceiling.
   listed <- sub(" rather than.*", "", sub(".*PSU universe in ", "", text))

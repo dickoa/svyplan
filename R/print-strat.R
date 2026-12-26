@@ -159,7 +159,7 @@
     pair("deff", per_stratum(p$deff %||% 1)),
     pair("alloc_q", if (!is.null(p$alloc_q)) .fmt_input(p$alloc_q)),
     pair("df", if (!is.null(p$df)) .fmt_input(p$df)),
-    pair("fpc", if (!identical(p$fpc %||% "unit", "unit")) p$fpc)
+    pair("fpc", .alloc_fpc_shown(p))
   )
 }
 
@@ -544,7 +544,7 @@
     },
     alloc_q = if (!is.null(a$alloc_q)) .fmt_input(a$alloc_q),
     df = if (!is.null(a$df)) .fmt_input(a$df),
-    fpc = if (!identical(a$fpc %||% "unit", "unit")) a$fpc
+    fpc = .alloc_fpc_shown(a)
   )
   skipped <- .search_skipped_text(x$search)
 

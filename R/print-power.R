@@ -95,7 +95,9 @@
     paste(
       c(
         sprintf("%s (minimum detectable)", .fmt_sig(x$effect)),
-        if (!is.null(p$p2)) sprintf("p2 = %s", .fmt_prob(p$p2, "%.4g"))
+        if (!is.null(p$p2) && length(x$detectable) < 2L) {
+          sprintf("p2 = %s", .fmt_prob(p$p2, "%.4g"))
+        }
       ),
       collapse = ", "
     )
@@ -119,6 +121,13 @@
       list(
         power = power,
         effect = effect,
+        detectable = if (length(x$detectable) == 2L) {
+          found <- x$detectable[!is.na(x$detectable)]
+          paste(
+            sprintf("%s to %s", names(found), .fmt_prob(found, "%.4g")),
+            collapse = ", "
+          )
+        },
         assumptions = .power_assumptions(x)
       )
     ))

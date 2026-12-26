@@ -1732,7 +1732,8 @@
       stage$takes > 0,
       N,
       stage$N_stages,
-      stratum
+      stratum,
+      hint = .stage_cap_hint
     )
   }
 

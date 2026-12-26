@@ -128,11 +128,11 @@
 #'   size of the smallest noncertainty PSU with `psu`.
 #' @param take_2_step Step between the candidate takes of a free take, in
 #'   the forms of `take_2_min`, replacing `frame$take_2_step`. Default 1.
-#' @param fpc Finite population correction. `"unit"` (default) applies the
-#'   correction of the ultimate units, `"stage"` the correction of each
-#'   stage with `N_1`, ..., `N_{S-1}`, and `"none"` no correction. A PSU
-#'   register requires the default, because its variance model separates
-#'   the certainty PSUs from the remainder.
+#' @param fpc Finite population correction, as in [n_alloc()]. `"unit"`
+#'   applies the correction of the ultimate units, `"stage"` the correction
+#'   of each stage with `N_1`, ..., `N_{S-1}`, and `"none"` no correction.
+#'   A PSU register requires `"auto"` (default) or `"unit"`, because its
+#'   variance model separates the certainty PSUs from the remainder.
 #' @param plan Optional [svyplan()] profile with design defaults.
 #'
 #' @return A `svyplan_alloc_joint` object inheriting from `svyplan_alloc`.
@@ -443,7 +443,7 @@ n_alloc_joint.default <- function(
   take_2_min = NULL,
   take_2_max = NULL,
   take_2_step = NULL,
-  fpc = c("unit", "stage", "none"),
+  fpc = c("auto", "unit", "stage", "none"),
   plan = NULL
 ) {
   .plan <- .merge_plan_args(
@@ -482,7 +482,10 @@ n_alloc_joint.default <- function(
   )
   min_n_stratum <- .resolve_min_n_stratum(min_n_stratum, frame)
   max_n_stratum <- .resolve_max_n_stratum(max_n_stratum, frame)
-  fpc <- match.arg(fpc)
+  fpc <- .resolve_alloc_fpc(match.arg(fpc), frame, measures, psu)
+  if (.args_have_icc(list(frame = frame, measures = measures))) {
+    .refuse_deff_cluster(deff, frame[["deff"]], measures[["deff"]])
+  }
   objective_rule <- match.arg(objective_rule)
   .check_objective_rule(objective_rule, objective, control)
 

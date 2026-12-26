@@ -5,11 +5,17 @@ test_that("generalized allocation is invariant to table permutations", {
     } else {
       .bethel_multistage_fixture(stages)
     }
-    fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
+    fit <- n_alloc_joint(
+      z$frame,
+      measures = z$measures,
+      targets = z$targets,
+      fpc = "unit"
+    )
     permuted <- n_alloc_joint(
       z$frame[nrow(z$frame):1, , drop = FALSE],
       measures = z$measures[nrow(z$measures):1, , drop = FALSE],
-      targets = z$targets[nrow(z$targets):1, , drop = FALSE]
+      targets = z$targets[nrow(z$targets):1, , drop = FALSE],
+      fpc = "unit"
     )
 
     x <- setNames(fit$continuous$detail$.n, fit$detail$stratum)
@@ -33,7 +39,12 @@ test_that("rescaling every field cost preserves the continuous allocation", {
     } else {
       .bethel_multistage_fixture(stages)
     }
-    fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
+    fit <- n_alloc_joint(
+      z$frame,
+      measures = z$measures,
+      targets = z$targets,
+      fpc = "unit"
+    )
     scaled_frame <- z$frame
     if (stages == 1L) {
       scaled_frame$unit_cost <- scaled_frame$unit_cost * scale
@@ -46,7 +57,8 @@ test_that("rescaling every field cost preserves the continuous allocation", {
     scaled <- n_alloc_joint(
       scaled_frame,
       measures = z$measures,
-      targets = z$targets
+      targets = z$targets,
+      fpc = "unit"
     )
 
     expect_equal(
@@ -69,7 +81,12 @@ test_that("tightening all targets cannot reduce minimum continuous cost", {
     } else {
       .bethel_multistage_fixture(stages)
     }
-    loose <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
+    loose <- n_alloc_joint(
+      z$frame,
+      measures = z$measures,
+      targets = z$targets,
+      fpc = "unit"
+    )
     tight_targets <- z$targets
     if ("cv" %in% names(tight_targets)) {
       tight_targets$cv <- tight_targets$cv * 0.9
@@ -80,7 +97,8 @@ test_that("tightening all targets cannot reduce minimum continuous cost", {
     tight <- n_alloc_joint(
       z$frame,
       measures = z$measures,
-      targets = tight_targets
+      targets = tight_targets,
+      fpc = "unit"
     )
     expect_gte(
       tight$params$achieved$cost,
@@ -125,7 +143,12 @@ test_that("joint result schemas are stable across one to three stages", {
     } else {
       .bethel_multistage_fixture(stages)
     }
-    fit <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
+    fit <- n_alloc_joint(
+      z$frame,
+      measures = z$measures,
+      targets = z$targets,
+      fpc = "unit"
+    )
     assessed <- prec_alloc_joint(fit)
 
     expect_identical(names(fit$continuous$constraints), constraint_names)

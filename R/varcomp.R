@@ -254,7 +254,8 @@
 #'
 #' From a sample, the moment estimate of each `"expansion"` component is
 #' unbiased, but the `"ratio"` components, `icc` and the relvariances
-#' depend on ratios of estimates, with a bias that decreases quickly with the number of PSUs.
+#' depend on ratios of estimates, with a bias that decreases quickly with
+#' the number of PSUs.
 #'
 #' ## When a sample does not identify a between component
 #'
@@ -263,7 +264,7 @@
 #' `icc` stays in \eqn{[0, 1]}. No nonnegative estimator is unbiased for a
 #' component that can be zero. The floor therefore biases the component
 #' upward on average, and a sample whose noise exceeds the spread has an
-#' `icc` of 0, which a plan then treats as no clustering. The noise
+#' `icc` of 0, which a plan at fixed takes treats as no clustering. The noise
 #' dominates when few units are drawn per cluster and most of the variance
 #' is below the stage.
 #'

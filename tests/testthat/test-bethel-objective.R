@@ -459,7 +459,8 @@ test_that("fixed-take multistage budget objectives keep the take identities", {
       measures = z$measures,
       targets = z$targets,
       objective = "vaccination",
-      budget = 400000
+      budget = 400000,
+      fpc = "unit"
     )
     take <- if (stages == 2L) {
       fit$continuous$detail$.take_2

@@ -1559,7 +1559,7 @@ test_that("an unreachable total blames the PSU universe, not the population", {
     N_1 = c(60, 600)
   )
   # 6600 ultimate units are reachable, far short of the 50000 + 60000 frame.
-  err <- tryCatch(n_alloc(fr, n = 8000), error = conditionMessage)
+  err <- tryCatch(n_alloc(fr, n = 8000, fpc = "unit"), error = conditionMessage)
   expect_match(err, "PSU universe")
   expect_match(err, "with-replacement first-stage approximation")
   expect_match(err, "not a statement that the target is unattainable")
@@ -1591,13 +1591,15 @@ test_that("an appreciable PSU sampling fraction is disclosed, not warned about",
     cost_2 = c(10, 10),
     N_1 = c(60, 600)
   )
-  expect_no_warning(res <- n_alloc(fr, n = 2000))
+  expect_no_warning(res <- n_alloc(fr, n = 2000, fpc = "unit"))
   expect_output(print(res), "with-replacement first stage")
   expect_output(print(res), "bound active in A")
 
   ## 10 and 12 units per PSU still hold the fixed take of 10.
   fr$N_1 <- c(5000, 5000)
-  expect_silent(out <- capture.output(print(n_alloc(fr, n = 2000))))
+  expect_silent(
+    out <- capture.output(print(n_alloc(fr, n = 2000, fpc = "unit")))
+  )
   expect_false(any(grepl("with-replacement first stage", out)))
 })
 
@@ -1614,7 +1616,7 @@ test_that("integerization is bounded by N_1 independently of the element bound",
     cost_2 = 100,
     N_1 = 10
   )
-  fit <- n_alloc(fr, n = 95)
+  fit <- n_alloc(fr, n = 95, fpc = "unit")
   d <- fit$continuous$detail
   expect_equal(d$.take_2, 9.5, tolerance = 1e-9)
   expect_equal(d$.upper, 95)
@@ -2021,7 +2023,7 @@ test_that("the PSU fraction note is printed only without the stage correction", 
   cv <- 0.10 / (qnorm(0.975) * 0.314)
   staged <- capture.output(print(n_alloc(island, cv = cv, fpc = "stage")))
   expect_false(any(grepl("available PSUs", staged)))
-  unit <- capture.output(print(n_alloc(island, n = 16 * 8)))
+  unit <- capture.output(print(n_alloc(island, n = 16 * 8, fpc = "unit")))
   expect_true(any(grepl("with-replacement first stage", unit)))
 })
 

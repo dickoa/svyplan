@@ -143,7 +143,8 @@ print.summary.svyplan_deff <- function(x, ...) {
     weight = "Weighting",
     strata = "Stratification",
     calibration = "Calibration",
-    allocation = "Allocation"
+    allocation = "Allocation",
+    input = "Input deff"
   )
   out <- unname(labels[components])
   unknown <- is.na(out)

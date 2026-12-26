@@ -1235,7 +1235,8 @@ test_that("with a fixed-take component at its floor, the second stage is free", 
     ms,
     budget = 8000,
     objective = c("y1", "y2"),
-    objective_rule = "worst"
+    objective_rule = "worst",
+    fpc = "unit"
   )
   W <- fr$N / sum(fr$N)
   relvar <- function(n1, s) {

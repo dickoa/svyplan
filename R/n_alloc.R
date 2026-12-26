@@ -17,9 +17,8 @@
 #'     \item{`N`}{Number of units in the stratum, a positive finite number.}
 #'     \item{`sd` or `var`}{Standard deviation or variance of the variable
 #'       in the stratum, not both. Without them, a frame with `p` uses the
-#'       variance `N * p * (1 - p) / (N - 1)` in an element design under
-#'       `fpc = "unit"`, and `p * (1 - p)` in a cluster design or under
-#'       `fpc = "none"`. A fixed `n` under `alloc = "proportional"` or
+#'       variance `N * p * (1 - p) / (N - 1)` in an element design,
+#'       and `p * (1 - p)` in a cluster design or under `fpc = "none"`. A fixed `n` under `alloc = "proportional"` or
 #'       `"power"` does not require a variance. It then allocates from the
 #'       stratum sizes and reports `NA` precision.}
 #'   }
@@ -94,7 +93,9 @@
 #'   stratum, replacing `frame$unit_cost`. Element frames only.
 #' @param alpha Significance level for `moe` and `rmoe`, default 0.05.
 #' @param deff Design effect, a positive number. A scalar fills the `NA`
-#'   rows of `frame$deff`, and one value per row replaces the column.
+#'   rows of `frame$deff`, and one value per row replaces the column. In a
+#'   cluster frame, it is the part not due to clustering, as in
+#'   [n_cluster()].
 #' @param resp_rate Expected response rate among eligible units, in
 #'   (0, 1\]. Default 1. A scalar fills the `NA` rows of `frame$resp_rate`,
 #'   and one value per row replaces the column.
@@ -129,11 +130,11 @@
 #'   whole units, is an error.
 #' @param alloc_q Exponent of the Bankier power allocation, in
 #'   \eqn{[0, 1]}, used by `alloc = "power"` only. Default 0.5.
-#' @param fpc Finite population correction, `"unit"` (default), `"stage"`
-#'   or `"none"`. `"unit"` applies `1 - n / N` to the variance of each
-#'   stratum. `"stage"` applies the correction at each stage of a cluster
-#'   frame and requires `N_1`, ..., `N_{S-1}`. `"none"` applies no
-#'   correction.
+#' @param fpc Finite population correction, as in [n_cluster()]. `"auto"`
+#'   (default) is `"stage"` for a cluster frame with `N_1`, ..., `N_{S-1}`
+#'   and `"unit"` otherwise. `"unit"` applies `1 - n / N` to the variance of
+#'   each stratum. `"stage"` applies the correction at each stage. `"none"`
+#'   applies no correction.
 #' @param control `NULL` (default) or a list of settings of the
 #'   branch-and-bound search, `max_nodes` and `gap`. The search runs for a
 #'   `cv`, `moe` or `rmoe` target under `"optimal"` or `"neyman"`, and for a
@@ -226,17 +227,18 @@
 #' that floor is an error, continuously and in whole units.
 #'
 #' `N_1`, ..., `N_{S-1}` limit the stage counts of each stratum, and
-#' `fpc = "stage"` uses them for the correction at each stage. Under every
+#' are the counts of the correction at each stage. Under every
 #' `fpc`, a take is at most the ratio of adjacent stage sizes,
 #' `N_s / N_{s-1}` with `N` for the last stage, continuously and, rounded
 #' down, in whole units. A fixed take above that ratio is an error, and so
 #' is a total that all the PSUs at those takes cannot contain. The ratios
 #' describe stages of equal size, so a design that draws more from its
 #' larger parent units requires capacity data that the frame does not
-#' contain. A take whose two stage sizes are not both given has no upper
-#' limit. Under `fpc = "unit"` without `N_1`, a small stratum can then be
-#' drawn mostly or entirely in one PSU, so such strata require `N_1` and
-#' `N_2`.
+#' contain. A take whose two stage sizes are not both given is at most twice
+#' its cost-optimal value in the integer solution. With three or more
+#' stages, the limit increases when no design within it is feasible.
+#' Without `N_1`, a small stratum can still be drawn mostly or
+#' entirely in one PSU, so such strata require `N_1` and `N_2`.
 #'
 #' Every PSU counted in `N_1` is assumed to contain at least one of the
 #' units counted in `N`. The sampled PSUs of a stratum then contain at most
@@ -263,8 +265,9 @@
 #' takes every PSU and raises its free takes.
 #'
 #' In the searched modes, the integer solution is found by branch-and-bound
-#' over the whole PSU counts and the whole takes at every stage, within the
-#' limits of `control`. `$status` is `"optimal"`, or `"limit"`
+#' over the whole PSU counts and, under `"optimal"` with stage costs, the
+#' whole takes at every stage, within the limits of `control`.
+#' `$status` is `"optimal"`, or `"limit"`
 #' when the node limit stopped the search, and `$optimization$search`
 #' records the search. With three or more stages, a stratum whose take
 #' combinations are too many to list keeps a greedy rounding of the
@@ -413,7 +416,7 @@ n_alloc.default <- function(
   max_n_stratum = NULL,
   min_n_domain = NULL,
   alloc_q = 0.5,
-  fpc = c("unit", "stage", "none"),
+  fpc = c("auto", "unit", "stage", "none"),
   control = NULL,
   plan = NULL
 ) {
@@ -449,7 +452,7 @@ n_alloc.default <- function(
   if (.alloc_is_cluster(frame)) {
     .refuse_min_weight(frame)
   }
-  fpc <- match.arg(fpc)
+  fpc <- .resolve_alloc_fpc(match.arg(fpc), frame)
   alloc <- match.arg(alloc)
   check_alpha(alpha)
   alloc_measure <- if ("alloc_measure" %in% names(frame)) {
@@ -1652,6 +1655,9 @@ n_alloc.svyplan_prec <- function(
     cost_h <- rep(1, nrow(frame))
   }
 
+  if (.alloc_is_cluster(frame)) {
+    .refuse_deff_cluster(deff, frame[["deff"]])
+  }
   deff_h <- .alloc_resolve_h(deff, frame, "deff", nrow(frame), .check_deff_h)
   resp_given_h <- .alloc_resolve_h(
     resp_rate,
@@ -1973,7 +1979,9 @@ n_alloc.svyplan_prec <- function(
         call. = FALSE
       )
     }
-    .check_cluster_icc_open(v, context = "n_alloc()")
+    if (any(v < 0 | v > 1)) {
+      stop(sprintf("'%s' values must be in [0, 1]", col), call. = FALSE)
+    }
     icc_mat[, s] <- as.numeric(v)
   }
 
@@ -2041,6 +2049,11 @@ n_alloc.svyplan_prec <- function(
     }
   }
   takes_fixed_mat <- !is.na(takes_mat)
+  .check_cluster_icc_open(
+    icc_mat[rowSums(!takes_fixed_mat) > 0L, ],
+    context = "n_alloc()",
+    fix = "the 'take_' columns of 'frame'"
+  )
 
   N_cols <- paste0("N_", seq_len(S - 1L))
   present_N <- N_cols[N_cols %in% nms]
@@ -2114,7 +2127,7 @@ n_alloc.svyplan_prec <- function(
     if (length(missing_N) > 0L) {
       stop(
         sprintf(
-          "fpc = \"stage\" requires stage population column(s) %s, or use the default fpc = \"unit\"",
+          "fpc = \"stage\" requires stage population column(s) %s, or use fpc = \"unit\"",
           paste(sQuote(missing_N), collapse = ", ")
         ),
         call. = FALSE
@@ -2617,7 +2630,14 @@ n_alloc.svyplan_prec <- function(
 #' `takes` and `fixed` are H x (S - 1), and `N_st` may be `NULL`.
 #' @keywords internal
 #' @noRd
-.check_stage_take_caps <- function(takes, fixed, N_h, N_st, stratum) {
+.check_stage_take_caps <- function(
+  takes,
+  fixed,
+  N_h,
+  N_st,
+  stratum,
+  hint = ""
+) {
   if (is.null(N_st)) {
     return(invisible(TRUE))
   }
@@ -2637,11 +2657,12 @@ n_alloc.svyplan_prec <- function(
       s <- over[1L]
       stop(
         sprintf(
-          "take_%d = %s in stratum '%s' exceeds the %s units per parent unit at that stage",
+          "take_%d = %s in stratum '%s' exceeds the %s units per parent unit at that stage%s",
           s + 1L,
           format(takes[h, s], digits = 15, scientific = FALSE),
           stratum[h],
-          format(caps[s], digits = 15, scientific = FALSE)
+          format(caps[s], digits = 15, scientific = FALSE),
+          hint
         ),
         call. = FALSE
       )
@@ -2649,6 +2670,11 @@ n_alloc.svyplan_prec <- function(
   }
   invisible(TRUE)
 }
+
+#' How to state a take above the average size of a parent unit
+#' @keywords internal
+#' @noRd
+.stage_cap_hint <- ". Lower the take, or use fpc = \"unit\" when the PSUs drawn are larger than the average"
 
 #' The whole take a ratio of stage sizes admits, exact for whole sizes below 2^53
 #' @keywords internal
@@ -2704,6 +2730,17 @@ n_alloc.svyplan_prec <- function(
     if (all(low)) break
   }
   t
+}
+
+#' The largest whole take searched where the stage sizes give none
+#'
+#' Under the unit correction, a take without a limit lets one PSU draw a
+#' census of its stratum. The limit is twice the whole take at or above the
+#' cost-optimal one, and `Inf` where a stage size bounds the take.
+#' @keywords internal
+#' @noRd
+.take_limit <- function(takes, b_rule, open) {
+  ifelse(open, 2 * pmax(b_rule, ceiling(takes - 1e-9)), Inf)
 }
 
 #' Whole takes within stage capacities
@@ -3668,8 +3705,9 @@ n_alloc.svyplan_prec <- function(
 
 #' The integer solution of a two-stage cv or budget mode, by exact search
 #'
-#' A take stays at `b_rule` without stage costs and `N_1`, since then the
-#' smallest sample would take one unit a PSU or no size would bound the take.
+#' A take stays at `b_rule` without stage costs, since the smallest sample
+#' would take one unit a PSU. Without `N_1`, a take stays within
+#' `.take_limit()`.
 #' @keywords internal
 #' @noRd
 .alloc_whole_cluster <- function(
@@ -3696,9 +3734,7 @@ n_alloc.svyplan_prec <- function(
   fpc <- prep$fpc %||% "unit"
   N_psu <- prep$N_psu_h %||% rep(Inf, H)
   costed <- alloc == "optimal" && isTRUE(prep$has_stage_costs)
-  # A take moves only where N_psu gives a PSU size to bound it. Under the
-  # unit correction an unbounded take lets one PSU draw a census.
-  free <- costed & !prep$n_per_psu_fixed_h & is.finite(N_psu)
+  free <- costed & !prep$n_per_psu_fixed_h
   b_max <- ifelse(
     free,
     pmin(
@@ -3713,6 +3749,10 @@ n_alloc.svyplan_prec <- function(
       )
     ),
     b_rule
+  )
+  b_max <- pmin(
+    b_max,
+    .take_limit(prep$takes_mat[, 1L], b_rule, free & !is.finite(N_psu))
   )
   b_min <- pmin(.cluster_take_floor(prep)[, 1L], b_max)
 

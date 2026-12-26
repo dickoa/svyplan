@@ -33,7 +33,7 @@ n_alloc_joint(frame, ...)
   take_2_min = NULL,
   take_2_max = NULL,
   take_2_step = NULL,
-  fpc = c("unit", "stage", "none"),
+  fpc = c("auto", "unit", "stage", "none"),
   plan = NULL
 )
 
@@ -185,11 +185,11 @@ size of the smallest noncertainty PSU with \code{psu}.}
 \item{take_2_step}{Step between the candidate takes of a free take, in
 the forms of \code{take_2_min}, replacing \code{frame$take_2_step}. Default 1.}
 
-\item{fpc}{Finite population correction. \code{"unit"} (default) applies the
-correction of the ultimate units, \code{"stage"} the correction of each
-stage with \code{N_1}, ..., \verb{N_\{S-1\}}, and \code{"none"} no correction. A PSU
-register requires the default, because its variance model separates
-the certainty PSUs from the remainder.}
+\item{fpc}{Finite population correction, as in \code{\link[=n_alloc]{n_alloc()}}. \code{"unit"}
+applies the correction of the ultimate units, \code{"stage"} the correction
+of each stage with \code{N_1}, ..., \verb{N_\{S-1\}}, and \code{"none"} no correction.
+A PSU register requires \code{"auto"} (default) or \code{"unit"}, because its
+variance model separates the certainty PSUs from the remainder.}
 
 \item{plan}{Optional \code{\link[=svyplan]{svyplan()}} profile with design defaults.}
 }

@@ -787,11 +787,17 @@ test_that("without a correction the joint plan equals the folded rate", {
   expect_equal(elig$continuous$detail$.n, folded$continuous$detail$.n)
   expect_identical(elig$detail$.n_1, folded$detail$.n_1)
 
-  default <- n_alloc_joint(z$frame, measures = z$measures, targets = z$targets)
+  default <- n_alloc_joint(
+    z$frame,
+    measures = z$measures,
+    targets = z$targets,
+    fpc = "unit"
+  )
   folded_default <- n_alloc_joint(
     z$frame,
     measures = .fold_rate(z$measures),
-    targets = z$targets
+    targets = z$targets,
+    fpc = "unit"
   )
   expect_lt(
     sum(default$continuous$detail$.n),

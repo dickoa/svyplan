@@ -553,7 +553,8 @@ test_that("free-take budget proofs and bounds use the scaled dual price", {
           objective_rule = rule,
           budget = 450,
           take_2_min = 6,
-          take_2_max = 18
+          take_2_max = 18,
+          fpc = "unit"
         ),
         "'budget' cannot fund the precision targets"
       )
@@ -576,7 +577,8 @@ test_that("free-take budget proofs and bounds use the scaled dual price", {
         objective_rule = rule,
         budget = 3053,
         take_2_min = 6,
-        take_2_max = 18
+        take_2_max = 18,
+        fpc = "unit"
       )
     })
     expect_true(fits[[1]]$continuous$constraints$.binding)

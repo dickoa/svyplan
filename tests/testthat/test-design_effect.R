@@ -923,7 +923,12 @@ test_that("a free-take allocation reports the design effect of its field design"
   seen <- character()
   for (frame in list(fr, fr3)) {
     for (al in c("optimal", "neyman", "proportional")) {
-      fit <- suppressWarnings(n_alloc(frame, cv = 0.03, alloc = al))
+      fit <- suppressWarnings(n_alloc(
+        frame,
+        cv = 0.03,
+        alloc = al,
+        fpc = "unit"
+      ))
       d <- fit$detail
       takes <- d[grep("^\\.take_[0-9]$", names(d))]
       names(takes) <- sub("^\\.", "", names(takes))
@@ -948,7 +953,8 @@ test_that("a free-take allocation reports the design effect of its field design"
   )
   fixed <- suppressWarnings(n_alloc(
     transform(fr, take_2 = c(10, 8)),
-    cv = 0.03
+    cv = 0.03,
+    fpc = "unit"
   ))
   expect_equal(as.double(design_effect(fixed)), 1.471326, tolerance = 1e-6)
 })
@@ -1035,5 +1041,77 @@ test_that("a classed design effect column gives the plain-number results", {
   expect_identical(
     fit(list2DF(c(strata, list(deff = d)))),
     fit(transform(strata, deff = as.double(d)))
+  )
+})
+
+## Homogeneity within strata
+
+# Rung 2. Three strata with separated means. The reference is the variance of
+# the stratified two-stage design over that of a simple random sample.
+test_that("icc within strata gives the exact design effect of a stratified design", {
+  set.seed(5)
+  mean_zero <- function(n) as.vector(scale(rnorm(n)))
+  strata <- c("a", "b", "c")
+  d <- do.call(
+    rbind,
+    lapply(1:3, function(h) {
+      psu <- rep(1:60, each = 40)
+      within <- unlist(lapply(1:60, function(i) mean_zero(40)))
+      y <- sqrt(0.08) * mean_zero(60)[psu] + sqrt(0.92) * within
+      data.frame(st = strata[h], psu = paste(h, psu), y = 20 + 4 * h + 8 * y)
+    })
+  )
+  sd_h <- unname(tapply(d$y, d$st, sd))
+  mean_h <- unname(tapply(d$y, d$st, mean))
+  within <- varcomp(y ~ psu, data = d, strata = ~st)$strata
+  whole <- varcomp(y ~ psu, data = d)
+  factor_h <- within$var_ratio_1 * (1 + within$icc_1 * 19)
+  for (n in list(c(400, 400, 400), c(200, 400, 600))) {
+    alloc <- data.frame(N = 2400, n = n, sd = sd_h, mean = mean_h)
+    S2 <- mean(sd_h^2) + mean((mean_h - mean(mean_h))^2)
+    exact <- sum(sd_h^2 * factor_h / (9 * n)) * sum(n) / S2
+    planned <- design_effect(
+      icc = within$icc_1[1],
+      take = 20,
+      var_ratio = within$var_ratio_1[1],
+      strata = alloc
+    )
+    expect_equal(as.numeric(planned), exact, tolerance = 1e-3)
+    expect_warning(
+      too_large <- design_effect(whole, take = 20, strata = alloc),
+      "includes the variance between strata"
+    )
+    expect_gt(as.numeric(too_large), 1.5 * exact)
+  }
+})
+
+test_that("the product is exact under proportional allocation with unequal sd", {
+  N <- c(20000, 50000, 80000)
+  sd <- c(4, 9, 15)
+  mean <- c(30, 24, 41)
+  W <- N / sum(N)
+  S2 <- sum(W * sd^2) + sum(W * (mean - sum(W * mean))^2)
+  exact <- sum(W * sd^2) * (1 + 0.06 * 19) / S2
+  planned <- design_effect(
+    icc = 0.06,
+    take = 20,
+    strata = data.frame(N = N, n = N / 100, sd = sd, mean = mean)
+  )
+  expect_equal(as.numeric(planned), exact, tolerance = 1e-12)
+})
+
+test_that("the icc warning needs a data varcomp and the stratum means", {
+  set.seed(1)
+  d <- data.frame(
+    y = rnorm(400, rep(rnorm(20), each = 20)),
+    psu = rep(1:20, each = 20)
+  )
+  vc <- varcomp(y ~ psu, data = d)
+  s <- data.frame(N = c(100, 300), n = c(20, 30), sd = 1, mean = c(0, 1))
+  expect_no_warning(design_effect(vc, take = 10))
+  expect_no_warning(design_effect(vc, take = 10, strata = s[c("N", "n")]))
+  expect_no_warning(design_effect(icc = 0.05, take = 10, strata = s))
+  expect_no_warning(
+    design_effect(varcomp(deff = 1.8, take = 20), take = 10, strata = s)
   )
 })

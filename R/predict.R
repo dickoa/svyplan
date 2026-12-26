@@ -115,7 +115,7 @@
 #'   sizes (`n_1`, `take_2`, ..., `take_S`), stage deltas (`icc` for 2-stage
 #'   or `icc_1`, ..., `icc_{S-1}`), stage ratios (`var_ratio` for 2-stage or
 #'   `var_ratio_1`, ..., `var_ratio_{S-1}`), and stage costs (`cost_1`, ...,
-#'   `cost_S`). Fits with stage-by-stage finite population correction also
+#'   `cost_S`). Fits with a finite population correction also
 #'   accept `N_1`, ..., `N_{S-1}`, and `N`.
 #' - **`n_cluster`** (multi-indicator `indicators` table): `target_mult`,
 #'   `cost_mult`, `icc_mult`, `budget`, `resp_rate`, `eligibility_rate`,
@@ -1028,13 +1028,14 @@ predict.svyplan_cluster <- function(
     "cv",
     "budget",
     "unit_relvar",
+    "deff",
     rr_stage_cols,
     "resp_rate",
     "eligibility_rate",
     "eligible_per_unit",
     "fixed_cost",
     sn_cols,
-    if (identical(object$params[["fpc"]], "stage")) N_stage_cols,
+    if (!is.null(object$params[["fpc"]])) N_stage_cols,
     icc_meta$allowed,
     k_meta$allowed,
     cost_meta$allowed
@@ -1057,6 +1058,7 @@ predict.svyplan_cluster <- function(
     icc = p$icc,
     unit_relvar = p$unit_relvar,
     var_ratio = p[["var_ratio_input"]] %||% p$var_ratio,
+    deff = p[["deff"]] %||% 1,
     eligibility_rate = p[["eligibility_rate"]] %||% 1,
     eligible_per_unit = p[["eligible_per_unit"]] %||% 1,
     fixed_cost = p$fixed_cost %||% 0
@@ -1122,6 +1124,7 @@ predict.svyplan_cluster <- function(
         icc = row_icc,
         unit_relvar = params$unit_relvar,
         var_ratio = row_k,
+        deff = params$deff,
         cv = params$cv,
         budget = params$budget,
         stage_n = row_sn,
@@ -1273,7 +1276,8 @@ predict.svyplan_power <- function(object, newdata, ..., solution = "integer") {
         overlap = p$overlap,
         overlap_cor = p$overlap_cor,
         overlap_draw = p$overlap_draw,
-        method = method
+        method = method,
+        direction = p[["direction"]] %||% "both"
       )
       args[excluded] <- list(NULL)
       res <- do.call(power_prop, args)
@@ -2530,6 +2534,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
     "cost_mult",
     "icc_mult",
     "budget",
+    if (!"deff" %in% names(object$indicators)) "deff",
     "resp_rate",
     "eligibility_rate",
     "eligible_per_unit",
@@ -2557,6 +2562,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
     target_mult = 1,
     cost_mult = 1,
     icc_mult = 1,
+    deff = p[["deff"]] %||% 1,
     budget = p$budget,
     resp_rate = p$resp_rate %||% 1,
     eligibility_rate = p[["eligibility_rate"]] %||% 1,
@@ -2597,6 +2603,7 @@ predict.svyplan_prec <- function(object, newdata, ...) {
         domain_sampling = p[["domain_sampling"]] %||% "separate",
         min_n_domain = p[["min_n_domain"]],
         fixed_cost = r$fixed_cost,
+        deff = r$deff,
         resp_rate = .predict_final_rate(
           p$resp_rate %||% 1,
           r$resp_rate,

@@ -135,11 +135,11 @@ test_that("n_multi errors on icc_1 outside [0, 1]", {
 test_that("n_multi errors on near-boundary icc values in multistage mode", {
   expect_error(
     nm(data.frame(p = 0.3, cv = 0.1, icc_1 = 0), stage_cost = c(500, 50)),
-    "stay away from 0 and 1"
+    "to optimize a take"
   )
   expect_error(
     nm(data.frame(p = 0.3, cv = 0.1, icc_1 = 1e-12), stage_cost = c(500, 50)),
-    "stay away from 0 and 1"
+    "to optimize a take"
   )
   expect_error(
     nm(
@@ -152,7 +152,7 @@ test_that("n_multi errors on near-boundary icc values in multistage mode", {
       ),
       stage_cost = c(500, 100, 50)
     ),
-    "stay away from 0 and 1"
+    "to optimize a take"
   )
 })
 

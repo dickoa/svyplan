@@ -18,11 +18,12 @@
   domain_sampling = c("separate", "natural"),
   min_n_domain = NULL,
   fixed_cost = 0,
+  deff = 1,
   resp_rate = 1,
   eligibility_rate = 1,
   eligible_per_unit = 1,
   N = NULL,
-  fpc = c("auto", "none", "stage"),
+  fpc = c("auto", "unit", "stage", "none"),
   control = NULL,
   plan = NULL
 )
@@ -36,6 +37,7 @@ n_cluster(x = NULL, ...)
   icc = NULL,
   unit_relvar = NULL,
   var_ratio = NULL,
+  deff = 1,
   cv = NULL,
   budget = NULL,
   stage_n = NULL,
@@ -44,7 +46,7 @@ n_cluster(x = NULL, ...)
   eligible_per_unit = 1,
   fixed_cost = 0,
   N = NULL,
-  fpc = c("auto", "none", "stage"),
+  fpc = c("auto", "unit", "stage", "none"),
   control = NULL,
   plan = NULL
 )
@@ -123,6 +125,13 @@ separate allocation sizes each domain as its own design and counts
 \eqn{C_0} once per domain. \code{allocation = "joint"} counts it once for
 the whole budget.}
 
+\item{deff}{Design effect not due to clustering, such as the loss of
+precision from unequal weights, default 1. It multiplies
+\code{unit_relvar}. The clustering comes from \code{icc}, so a \code{\link[=design_effect]{design_effect()}}
+result with a clustering component is an error. With an indicator
+table it applies to every row, and it must not be given with a \code{deff}
+column.}
+
 \item{resp_rate}{Expected response rate in (0, 1], default 1.
 \itemize{
 \item A scalar applies to the final stage, and earlier stages take 1.
@@ -152,8 +161,13 @@ from stage 1 to stage \eqn{S}, so that \verb{N[1] <= N[2] <= ... <= N[S]}.
 \itemize{
 \item \code{"auto"} (default), \code{"stage"} when population counts are given and
 \code{"none"} otherwise.
-\item \code{"stage"}, a correction at each stage. Requires \code{N} or population
-columns.
+\item \code{"stage"}, a correction at each stage. The planned cv supposes an
+analysis with the same correction. An analysis that treats the PSUs
+as drawn with replacement reports a larger cv, close to the one of
+\code{"none"}.
+\item \code{"unit"}, the correction \code{1 - n / N} of the ultimate units applied to
+the whole variance. It gives a larger sample than \code{"stage"}, and both
+require \code{N} or population columns.
 \item \code{"none"}, no correction. Population counts must not be given.
 }}
 

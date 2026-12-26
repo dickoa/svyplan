@@ -12,11 +12,12 @@
   ...,
   domains = NULL,
   stage_cost = NULL,
+  deff = 1,
   resp_rate = 1,
   eligibility_rate = 1,
   eligible_per_unit = 1,
   N = NULL,
-  fpc = c("auto", "none", "stage"),
+  fpc = c("auto", "unit", "stage", "none"),
   plan = NULL
 )
 
@@ -29,11 +30,12 @@ prec_cluster(x = NULL, ...)
   icc = NULL,
   unit_relvar = NULL,
   var_ratio = NULL,
+  deff = 1,
   resp_rate = 1,
   eligibility_rate = 1,
   eligible_per_unit = 1,
   N = NULL,
-  fpc = c("auto", "none", "stage"),
+  fpc = c("auto", "unit", "stage", "none"),
   stage_cost = NULL,
   plan = NULL
 )
@@ -62,6 +64,9 @@ indicator table.}
 result so that \code{\link[=n_cluster]{n_cluster()}} can size the design again from it. Costs
 do not enter the precision.}
 
+\item{deff}{Design effect not due to clustering, default 1, as in
+\code{\link[=n_cluster]{n_cluster()}}.}
+
 \item{resp_rate}{Expected response rate in (0, 1], default 1. A scalar
 applies to the final stage, and earlier stages take 1. A vector of
 length \code{stages} gives the rate of each stage, with names as in
@@ -79,7 +84,7 @@ takes this argument.}
 from stage 1 to stage \eqn{S}, with names as in \code{\link[=n_cluster]{n_cluster()}}.}
 
 \item{fpc}{Finite population correction of the variance, as in
-\code{\link[=n_cluster]{n_cluster()}}: \code{"auto"} (default), \code{"stage"} or \code{"none"}.}
+\code{\link[=n_cluster]{n_cluster()}}.}
 
 \item{plan}{Optional \code{\link[=svyplan]{svyplan()}} object providing design defaults.}
 
@@ -122,7 +127,8 @@ computes the stage sizes for a target or a budget.
 \details{
 Let \eqn{n_1, \dots, n_S} be the gross stage sizes, \eqn{r_1, \dots,
 r_S} the stage response rates, with \eqn{r_S} multiplied by
-\code{eligibility_rate * eligible_per_unit}, \eqn{V} the unit relvariance,
+\code{eligibility_rate * eligible_per_unit}, \eqn{V} the unit relvariance
+multiplied by \code{deff},
 and \eqn{\delta_s} and \eqn{k_s} the homogeneity and the variance ratio
 of stage \eqn{s}. The stage variance components are
 \eqn{R_s = V k_s \delta_s} for \eqn{s < S} and
@@ -135,6 +141,9 @@ under \code{fpc = "none"}. The coefficient of variation is
 
 \deqn{CV = \sqrt{\sum_{s=1}^{S} \frac{R_s}{\prod_{j=1}^{s} n_j r_j}
   \left(1 - \frac{n_s r_s}{M_s}\right)}.}{CV = sqrt(sum_{s=1}^S (R_s / prod_{j=1}^s (n_j r_j)) (1 - n_s r_s / M_s)).}
+
+Under \code{fpc = "unit"}, every \eqn{M_s} is infinite and the sum is
+multiplied by \eqn{1 - \prod_j n_j r_j / (N e)}{1 - prod_j (n_j r_j) / (N e)}.
 }
 \examples{
 rv <- (1 - 0.3) / 0.3
