@@ -112,7 +112,9 @@
 #' A sampled stratum with a single PSU, a lonely PSU in the sense of the
 #' \pkg{survey} package, gives no within-stratum variance estimate. Its
 #' contribution is zero, `$strata` marks it `"singleton"`, and a warning
-#' of class `svyplan_warning_lonely_psu` names the stratum. A stratum
+#' of class `svyplan_warning_lonely_psu` names the stratum. In an element
+#' design, a stratum whose population is one unit is marked `"census"`
+#' instead, without a warning, when its planned variance is zero. A stratum
 #' without units, such as a two-phase stratum without a phase-2 sample, is
 #' marked `"unsampled"` and is not counted among the strata. A small
 #' positive df is reported without a warning.
@@ -403,6 +405,11 @@ design_df.svyplan_alloc <- function(
   }
   detail <- x$detail
   parts <- .df_alloc_parts(detail)
+  if (identical(parts$stage, "element")) {
+    parts$census <- parts$census |
+      (.df_whole_unit(parts$units, detail$N, x$params[["fpc"]]) &
+        .df_no_variance(x))
+  }
   out <- .df_stratified(parts, x, .df_domain_idx(x))
   if (identical(method, "satterthwaite")) {
     out <- .df_satterthwaite(out, detail[[".share"]], parts$census)
@@ -500,10 +507,12 @@ design_df.svyplan_strata <- function(x, ...) {
       call. = FALSE
     )
   }
+  units <- as.numeric(tab[["n_int"]] %||% tab$n)
   parts <- list(
     stratum = as.character(tab$stratum),
-    units = as.numeric(tab[["n_int"]] %||% tab$n),
-    census = .df_take_all(tab),
+    units = units,
+    census = .df_take_all(tab) |
+      .df_whole_unit(units, tab$N, fpc = "unit"),
     stage = "element"
   )
   .df_stratified(parts, x, NULL)
@@ -625,6 +634,40 @@ design_df.svyplan_twophase <- function(x, ...) {
 .df_take_all <- function(tab) {
   flag <- tab[["take_all"]]
   if (is.null(flag)) rep(FALSE, nrow(tab)) else as.logical(flag)
+}
+
+#' Strata whose population is one unit, selected
+#' @keywords internal
+#' @noRd
+.df_whole_unit <- function(units, N, fpc) {
+  units >= 1 & N <= 1 & !identical(fpc, "none")
+}
+
+#' Strata without variance when all their units are selected
+#'
+#' With one indicator, the planned share of the variance is zero. With several,
+#' each measure of the stratum has a zero variance or a full response.
+#' @keywords internal
+#' @noRd
+.df_no_variance <- function(x) {
+  p <- x$params
+  if (is.null(p$measures)) {
+    share <- x$detail[[".share"]]
+    return(is.na(share) | share == 0)
+  }
+  measures <- p$measures
+  frame <- p$frame
+  stratum <- as.character(x$detail$stratum)
+  m_stratum <- as.character(measures$stratum)
+  row_value <- function(name) {
+    .joint_row_value(name, measures, frame, p[[name]] %||% 1)
+  }
+  N <- x$detail$N[match(m_stratum, stratum)]
+  per_unit <- row_value("eligible_per_unit")
+  values <- .joint_measure_values(measures, N, per_unit, p$fpc)
+  one_unit <- .one_eligible_unit(N, per_unit, p$fpc)
+  varies <- values$var > 0 & !(values$has_p & one_unit)
+  !stratum %in% m_stratum[varies & row_value("resp_rate") < 1]
 }
 
 #' The domain-to-stratum mapping an allocation carries, if any

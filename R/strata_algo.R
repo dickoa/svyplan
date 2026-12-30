@@ -313,8 +313,8 @@
 #' refused. A take-all stratum is enumerated, so one unit is enough there.
 #' @keywords internal
 #' @noRd
-.strata_degenerate <- function(N_h, take_all_idx = NULL) {
-  floor_h <- rep(2L, length(N_h))
+.strata_degenerate <- function(N_h, take_all_idx = NULL, min_units = 2L) {
+  floor_h <- rep(min_units, length(N_h))
   if (!is.null(take_all_idx)) {
     floor_h[take_all_idx] <- 1L
   }
@@ -613,7 +613,8 @@
   deff = 1,
   resp_rate = 1,
   target_V = NULL,
-  objective = "n"
+  objective = "n",
+  min_units = 2L
 ) {
   if (is.unsorted(bk)) {
     return(Inf)
@@ -624,7 +625,7 @@
     idx <- .bk_to_idx(.pre$x_sort, bk)
     stats <- .strata_stats_from_prefix(.pre, idx)
     N_h <- stats$N_h
-    if (.strata_degenerate(N_h, take_all_idx)) {
+    if (.strata_degenerate(N_h, take_all_idx, min_units)) {
       return(Inf)
     }
     N <- .pre$n
@@ -637,7 +638,7 @@
       bins[x >= bk[take_all_idx - 1L]] <- take_all_idx
     }
     N_h <- tabulate(bins, nbins = L)
-    if (.strata_degenerate(N_h, take_all_idx)) {
+    if (.strata_degenerate(N_h, take_all_idx, min_units)) {
       return(Inf)
     }
     N <- length(x)

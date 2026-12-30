@@ -330,6 +330,7 @@
     geo = "Geometric",
     lh = "LH-inspired coordinate search",
     kozak = "Kozak random search",
+    given = "given boundaries",
     x$method
   )
   take_all <- x$strata$take_all %||% rep(FALSE, nrow(x$strata))

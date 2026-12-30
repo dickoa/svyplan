@@ -1347,3 +1347,160 @@ test_that("the strata of design_df() name the domains of repeated names", {
   a <- prec_alloc(fr, n = rep(20, 4), domains = "province")
   expect_identical(names(design_df(a)$strata)[1L], "stratum")
 })
+
+## A stratum whose population is one unit is observed in full. It has no df
+## and no variance to estimate, and a second unit does not exist.
+
+test_that("a stratum of one unit in the population is a census", {
+  fr <- data.frame(
+    stratum = c("a", "b", "c"),
+    N = c(100, 50, 1),
+    sd = c(3, 4, NA),
+    mean = 9
+  )
+  joint <- list(
+    frame = fr[c("stratum", "N")],
+    measures = data.frame(name = "y", fr[c("stratum", "mean", "sd")]),
+    targets = data.frame(name = "y", cv = 0.05)
+  )
+  n <- c(13, 7, 1)
+  fits <- list(
+    n_alloc(fr, n = 21),
+    n_alloc(fr, cv = 0.05, resp_rate = 0.8),
+    prec_alloc(fr, n = n),
+    do.call(n_alloc_joint, joint)
+  )
+  for (fit in fits) {
+    expect_no_warning(d <- design_df(fit))
+    units <- d$strata$n_units
+    expect_identical(d$strata$.status, c("ok", "ok", "census"))
+    expect_equal(units[3], 1)
+    expect_equal(d$df, sum(units[1:2]) - 2)
+    expect_equal(d$n_strata, 2)
+  }
+  expect_equal(
+    expect_no_warning(design_df(fits[[1]], method = "satterthwaite"))$n_strata,
+    2
+  )
+  fr$dom <- c("x", "x", "y")
+  d <- expect_no_warning(design_df(n_alloc(fr, n = 21, domains = "dom")))
+  expect_identical(d$domains$.status, c("ok", "census"))
+})
+
+test_that("one unit from a larger stratum remains a singleton", {
+  fr <- data.frame(stratum = c("a", "b"), N = c(100, 1), sd = c(3, 1), mean = 9)
+  single <- function(fit) {
+    expect_warning(d <- design_df(fit), "'b' has a single unit")
+    expect_identical(d$strata$.status, c("ok", "singleton"))
+  }
+  ## An infinite population, and N = 2
+  single(prec_alloc(fr, n = c(10, 1), fpc = "none"))
+  single(prec_alloc(transform(fr, N = c(100, 2)), n = c(10, 1)))
+})
+
+test_that("one unit with a planned nonresponse variance is a singleton", {
+  fr <- data.frame(
+    stratum = c("a", "b"),
+    N = c(100, 1),
+    sd = c(3, 60),
+    mean = 9
+  )
+  fit <- prec_alloc(fr, n = c(10, 1), resp_rate = 0.8)
+  expect_gt(fit$detail$.share[2], 0)
+  for (method in c("nominal", "satterthwaite")) {
+    expect_warning(
+      d <- design_df(fit, method = method),
+      "'b' has a single unit"
+    )
+    expect_identical(d$strata$.status, c("ok", "singleton"))
+    ## Its variance has no df, so the approximation gives 0
+    expect_equal(d$df, if (method == "nominal") 9 else 0)
+  }
+  ## Without the variance, or with a full response, the df are those of 'a'
+  controls <- list(
+    prec_alloc(transform(fr, sd = c(3, 0)), n = c(10, 1), resp_rate = 0.8),
+    prec_alloc(fr, n = c(10, 1)),
+    prec_alloc(fr, n = c(10, 1), eligible_per_unit = 3)
+  )
+  for (fit in controls) {
+    expect_equal(fit$detail$.share[2], 0)
+    d <- expect_no_warning(design_df(fit, method = "satterthwaite"))
+    expect_identical(d$strata$.status, c("ok", "census"))
+    expect_equal(d$df, 9)
+  }
+})
+
+test_that("the status in a joint design does not depend on the table", {
+  frame <- data.frame(stratum = c("a", "b"), N = c(100, 1))
+  measures <- data.frame(
+    stratum = rep(c("a", "b"), 2),
+    name = rep(c("y", "z"), each = 2),
+    sd = c(3, 60, 3, 0),
+    mean = 9
+  )
+  targets <- data.frame(name = c("y", "z"), cv = 0.9)
+  status <- function(frame, measures, ...) {
+    fit <- n_alloc_joint(
+      frame,
+      measures = measures,
+      targets = targets,
+      min_n_stratum = 1,
+      ...
+    )
+    warned <- FALSE
+    d <- withCallingHandlers(
+      design_df(fit),
+      svyplan_warning_lonely_psu = function(w) {
+        if (grepl("'b'", conditionMessage(w))) {
+          warned <<- TRUE
+        }
+        invokeRestart("muffleWarning")
+      }
+    )
+    b <- d$strata$.status[d$strata$stratum == "b"]
+    expect_identical(warned, b == "singleton")
+    b
+  }
+  for (value in c(1, 3)) {
+    u <- c(1, value)
+    expect_identical(
+      status(transform(frame, eligible_per_unit = u), measures),
+      "census"
+    )
+    expect_identical(
+      status(frame, transform(measures, eligible_per_unit = rep(u, 2))),
+      "census"
+    )
+  }
+  ## A response rate in the frame, in the measures or as a scalar
+  r <- c(1, 0.8)
+  low <- transform(measures, resp_rate = rep(r, 2))
+  expect_identical(
+    status(transform(frame, resp_rate = r), measures),
+    "singleton"
+  )
+  expect_identical(status(frame, low), "singleton")
+  expect_identical(status(frame, measures, resp_rate = 0.8), "singleton")
+  ## Rows in another order, and a value in the measures before the frame
+  expect_identical(status(frame[2:1, ], low[c(4, 1, 3, 2), ]), "singleton")
+  expect_identical(
+    status(
+      transform(frame, resp_rate = r),
+      transform(measures, resp_rate = c(1, 1, 1, NA))
+    ),
+    "census"
+  )
+  ## Nonresponse of the indicator without variance only
+  expect_identical(
+    status(frame, transform(measures, resp_rate = c(1, 1, 1, 0.8))),
+    "census"
+  )
+  ## A proportion of one eligible unit has no variance, of three it has
+  p <- data.frame(stratum = c("a", "b"), name = "y", p = 0.3)
+  targets <- targets[1, ]
+  expect_identical(status(frame, p, resp_rate = 0.8), "census")
+  expect_identical(
+    status(frame, transform(p, eligible_per_unit = 3), resp_rate = 0.8),
+    "singleton"
+  )
+})

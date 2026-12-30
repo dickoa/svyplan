@@ -106,6 +106,7 @@ plot.svyplan_strata <- function(x, ...) {
     geo = "Geometric",
     lh = "LH-inspired coordinate search",
     kozak = "Kozak random search",
+    given = "Given boundaries",
     x$method
   )
 

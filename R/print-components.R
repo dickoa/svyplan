@@ -537,7 +537,7 @@ predict.svyplan_strata <- function(object, newdata, labels = NULL, ...) {
 .strata_interval_labels <- function(edges, take_all) {
   h <- length(edges) - 1L
   fin <- is.finite(edges)
-  for (digits in 3:15) {
+  for (digits in 3:17) {
     e <- trimws(formatC(edges, digits = digits, width = 1L))
     if (!anyDuplicated(e[fin])) break
   }

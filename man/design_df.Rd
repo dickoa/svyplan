@@ -155,7 +155,9 @@ make the nominal first-stage count too large.
 A sampled stratum with a single PSU, a lonely PSU in the sense of the
 \pkg{survey} package, gives no within-stratum variance estimate. Its
 contribution is zero, \verb{$strata} marks it \code{"singleton"}, and a warning
-of class \code{svyplan_warning_lonely_psu} names the stratum. A stratum
+of class \code{svyplan_warning_lonely_psu} names the stratum. In an element
+design, a stratum whose population is one unit is marked \code{"census"}
+instead, without a warning, when its planned variance is zero. A stratum
 without units, such as a two-phase stratum without a phase-2 sample, is
 marked \code{"unsampled"} and is not counted among the strata. A small
 positive df is reported without a warning.

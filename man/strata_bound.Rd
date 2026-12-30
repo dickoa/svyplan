@@ -12,6 +12,7 @@ strata_bound(x, ...)
   x,
   n_strata,
   ...,
+  boundaries = NULL,
   n = NULL,
   cv = NULL,
   method = c("lh", "cumrootf", "geo", "kozak"),
@@ -35,17 +36,24 @@ without missing values.}
 \item{...}{Arguments passed to the default method. An unused argument is
 an error, and every argument after \code{n_strata} must be named.}
 
-\item{n_strata}{Number of strata, a whole number of at least 2, including
-the take-all stratum when \code{take_all_above} is given. Every sampled
-stratum must contain at least two population units, so a request that
-only sparse or tied data could meet is an error, not a partition with a
-stratum without variance. A take-all stratum is enumerated, so one unit
-is enough there.}
+\item{n_strata}{Number of strata to search for, a whole number of at
+least 2, including the take-all stratum when \code{take_all_above} is given.
+Every sampled stratum must contain at least two population units, so a
+request that only sparse or tied data could meet is an error, not a
+partition with a stratum without variance. A take-all stratum is
+enumerated, so one unit is enough there. Optional with \code{boundaries}.}
+
+\item{boundaries}{Boundaries fixed in advance, an increasing numeric vector
+without the two ends of the range, such as size classes or \code{\link[=quantile]{quantile()}}
+values. A unit equal to a boundary belongs to the lower stratum, so 19
+separates the integer classes 10 to 19 and 20 to 49. \code{method}, \code{n_class},
+\code{max_iter} and \code{n_restart} are then errors. \code{numeric(0)} gives one
+stratum, and a stratum may have one unit.}
 
 \item{n}{Target total sample size, a whole number. At most one of \code{n} and
 \code{cv} is given, and methods \code{"lh"} and \code{"kozak"} require one. With
-neither, methods \code{"cumrootf"} and \code{"geo"} report the allocation at half
-the population size.}
+neither, methods \code{"cumrootf"} and \code{"geo"} and given \code{boundaries} report
+the allocation at half the population size.}
 
 \item{cv}{Target coefficient of variation of the estimated mean or total
 of \code{x}. \code{cv = 0.05} requires a standard error of at most 5 percent of
@@ -122,7 +130,7 @@ of the continuous solution, and \code{params$cv_target} the target.}
 \code{upper}, \code{N}, \code{share}, \code{sd}, \code{mean}, \code{n} and \code{take_all}. Its \code{N},
 \code{sd} and \code{mean} are the columns of \code{\link[=n_alloc]{n_alloc()}}, which accepts the
 table as \code{frame}.}
-\item{method}{Method used.}
+\item{method}{Method used, or \code{"given"} with \code{boundaries}.}
 \item{alloc}{Allocation rule.}
 \item{params}{List of the other inputs.}
 \item{converged}{Logical, for the iterative methods. For \code{"kozak"},
@@ -259,6 +267,9 @@ x <- rlnorm(500, meanlog = 6, sdlog = 1.5)
 
 # Dalenius-Hodges (non-iterative)
 strata_bound(x, n_strata = 4, method = "cumrootf", n = 100)
+
+# Boundaries fixed in advance
+strata_bound(x, boundaries = c(200, 500, 1500), n = 100)
 
 # LH (default, iterative)
 strata_bound(x, n_strata = 4, n = 100)

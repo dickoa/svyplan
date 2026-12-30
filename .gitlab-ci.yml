@@ -14,6 +14,8 @@ cache:
   paths:
     - $CI_PROJECT_DIR/ci/lib
 
+# rocker/r-ver installs binary packages from its own repository. A failed
+# download is only a warning in install.packages(), so warn = 2 stops the job.
 check-release:
   stage: check
   image: rocker/r-ver:latest
@@ -28,7 +30,7 @@ check-release:
         cmake
     - mkdir -p $R_LIBS_USER
     # Install package dependencies including vignette builders
-    - Rscript -e "install.packages(c('remotes', 'rcmdcheck'), repos='https://cloud.r-project.org')"
+    - Rscript -e "options(warn = 2); install.packages(c('remotes', 'rcmdcheck'))"
     - Rscript -e "remotes::install_deps(dependencies = TRUE)"
   script:
     - Rscript -e "rcmdcheck::rcmdcheck(args = c('--no-manual', '--as-cran'), error_on = 'error')"
@@ -66,7 +68,7 @@ coverage:
         git
         cmake
     - mkdir -p $R_LIBS_USER
-    - Rscript -e "install.packages(c('remotes', 'covr', 'xml2'), repos='https://cloud.r-project.org')"
+    - Rscript -e "options(warn = 2); install.packages(c('remotes', 'covr', 'xml2'))"
     - Rscript -e "remotes::install_deps(dependencies = TRUE)"
   script:
     - Rscript -e "covr::codecov(quiet = FALSE, token = Sys.getenv('CODECOV_TOKEN'))"
@@ -95,7 +97,7 @@ pages:
         libjpeg-dev
         cmake
     - mkdir -p $R_LIBS_USER
-    - Rscript -e "install.packages(c('remotes', 'pkgdown', 'bslib', 'fs', 'rmarkdown'), repos='https://cloud.r-project.org')"
+    - Rscript -e "options(warn = 2); install.packages(c('remotes', 'pkgdown', 'bslib', 'fs', 'rmarkdown'))"
     - Rscript -e "remotes::install_deps(dependencies = TRUE)"
     - Rscript -e "remotes::install_gitlab('stats4d/stats4dtemplate')"
   script:

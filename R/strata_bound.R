@@ -31,18 +31,24 @@
 #'
 #' @param x Numeric vector of finite values of the stratification variable,
 #'   without missing values.
-#' @param n_strata Number of strata, a whole number of at least 2, including
-#'   the take-all stratum when `take_all_above` is given. Every sampled
-#'   stratum must contain at least two population units, so a request that
-#'   only sparse or tied data could meet is an error, not a partition with a
-#'   stratum without variance. A take-all stratum is enumerated, so one unit
-#'   is enough there.
+#' @param n_strata Number of strata to search for, a whole number of at
+#'   least 2, including the take-all stratum when `take_all_above` is given.
+#'   Every sampled stratum must contain at least two population units, so a
+#'   request that only sparse or tied data could meet is an error, not a
+#'   partition with a stratum without variance. A take-all stratum is
+#'   enumerated, so one unit is enough there. Optional with `boundaries`.
 #' @param ... Arguments passed to the default method. An unused argument is
 #'   an error, and every argument after `n_strata` must be named.
+#' @param boundaries Boundaries fixed in advance, an increasing numeric vector
+#'   without the two ends of the range, such as size classes or [quantile()]
+#'   values. A unit equal to a boundary belongs to the lower stratum, so 19
+#'   separates the integer classes 10 to 19 and 20 to 49. `method`, `n_class`,
+#'   `max_iter` and `n_restart` are then errors. `numeric(0)` gives one
+#'   stratum, and a stratum may have one unit.
 #' @param n Target total sample size, a whole number. At most one of `n` and
 #'   `cv` is given, and methods `"lh"` and `"kozak"` require one. With
-#'   neither, methods `"cumrootf"` and `"geo"` report the allocation at half
-#'   the population size.
+#'   neither, methods `"cumrootf"` and `"geo"` and given `boundaries` report
+#'   the allocation at half the population size.
 #' @param cv Target coefficient of variation of the estimated mean or total
 #'   of `x`. `cv = 0.05` requires a standard error of at most 5 percent of
 #'   the estimate.
@@ -105,7 +111,7 @@
 #'     `upper`, `N`, `share`, `sd`, `mean`, `n` and `take_all`. Its `N`,
 #'     `sd` and `mean` are the columns of [n_alloc()], which accepts the
 #'     table as `frame`.}
-#'   \item{method}{Method used.}
+#'   \item{method}{Method used, or `"given"` with `boundaries`.}
 #'   \item{alloc}{Allocation rule.}
 #'   \item{params}{List of the other inputs.}
 #'   \item{converged}{Logical, for the iterative methods. For `"kozak"`,
@@ -273,6 +279,9 @@
 #' # Dalenius-Hodges (non-iterative)
 #' strata_bound(x, n_strata = 4, method = "cumrootf", n = 100)
 #'
+#' # Boundaries fixed in advance
+#' strata_bound(x, boundaries = c(200, 500, 1500), n = 100)
+#'
 #' # LH (default, iterative)
 #' strata_bound(x, n_strata = 4, n = 100)
 #'
@@ -311,6 +320,7 @@ strata_bound.default <- function(
   x,
   n_strata,
   ...,
+  boundaries = NULL,
   n = NULL,
   cv = NULL,
   method = c("lh", "cumrootf", "geo", "kozak"),
@@ -334,7 +344,7 @@ strata_bound.default <- function(
     environment()
   )
   if (!is.null(.plan)) {
-    return(do.call(strata_bound.default, .plan))
+    return(do.call(strata_bound.default, c(.plan, list(...))))
   }
   .check_unused_dots(...)
   if (!is.numeric(x) || length(x) < 2L) {
@@ -347,12 +357,38 @@ strata_bound.default <- function(
     stop("'x' must contain only finite values", call. = FALSE)
   }
 
-  if (missing(n_strata)) {
-    stop("'n_strata' is required", call. = FALSE)
+  given <- !is.null(boundaries)
+  if (given) {
+    if (!identical(method, eval(formals(strata_bound.default)$method))) {
+      stop(
+        "'method' searches for boundaries and 'boundaries' gives them. Supply one of the two",
+        call. = FALSE
+      )
+    }
+    boundaries <- .check_given_boundaries(boundaries, take_all_above)
+    n_given <- length(boundaries) + 1L + !is.null(take_all_above)
+    if (!missing(n_strata)) {
+      n_strata <- check_count(n_strata, "n_strata")
+      if (n_strata != n_given) {
+        stop(
+          sprintf(
+            "'n_strata' is %d and 'boundaries' gives %s. Leave out 'n_strata'",
+            n_strata,
+            .fmt_count_noun(n_given, "stratum", "strata")
+          ),
+          call. = FALSE
+        )
+      }
+    }
+    n_strata <- n_given
+    method <- "given"
+  } else {
+    if (missing(n_strata)) {
+      stop("'n_strata' is required, or 'boundaries'", call. = FALSE)
+    }
+    n_strata <- check_count(n_strata, "n_strata", minimum = 2L)
+    method <- match.arg(method)
   }
-  n_strata <- check_count(n_strata, "n_strata", minimum = 2L)
-
-  method <- match.arg(method)
 
   has_n <- !is.null(n)
   has_cv <- !is.null(cv)
@@ -430,6 +466,9 @@ strata_bound.default <- function(
     x_work <- x[x < take_all_above]
   }
 
+  if (given) {
+    .check_given_strata(x_work, boundaries, take_all_above)
+  }
   n_uniq <- length(unique(x_work))
   if (n_uniq < L_work) {
     stop("fewer unique values than requested strata", call. = FALSE)
@@ -465,7 +504,11 @@ strata_bound.default <- function(
     cost_h <- rep_len(unit_cost, n_strata)
   }
 
-  .check_method_controls(method, n_class, max_iter, n_restart)
+  if (given) {
+    .check_no_search_controls(n_class, max_iter, n_restart)
+  } else {
+    .check_method_controls(method, n_class, max_iter, n_restart)
+  }
   if (!is.null(n_class)) {
     n_class <- check_count(n_class, "n_class")
   }
@@ -507,7 +550,9 @@ strata_bound.default <- function(
       0
     }
     room <- (cv * abs(mean(x)))^2 - V_ta
-    if (!(room > 0)) {
+    # Given strata without variance can leave the whole target to the take-all.
+    unattainable <- if (given) room < -1e-12 * V_ta else !(room > 0)
+    if (unattainable) {
       stop(
         sprintf(
           "the take-all stratum alone gives cv %.4g at a response rate of %.4g, above the target %.4g, so no boundary meets it. Raise 'cv', 'resp_rate' or 'take_all_above'",
@@ -523,7 +568,13 @@ strata_bound.default <- function(
 
   # Every sampled stratum needs two units, and a take-all stratum is enumerated
   # in full, so the total is bounded below before any boundary is chosen.
-  min_required <- 2L * L_work + if (is.null(take_all_above)) 0L else n_take_all
+  sampled_floor <- if (given) {
+    sum(pmin(2L, .given_counts(x_work, boundaries)))
+  } else {
+    2L * L_work
+  }
+  min_required <- sampled_floor +
+    if (is.null(take_all_above)) 0L else n_take_all
   if (has_n && n < min_required) {
     stop(
       "'n' is infeasible: minimum feasible is ",
@@ -553,7 +604,9 @@ strata_bound.default <- function(
 
   search_feasible <- TRUE
 
-  if (L_work == 1L) {
+  if (given) {
+    bk <- boundaries
+  } else if (L_work == 1L) {
     bk <- numeric(0)
     converged <- TRUE
   } else if (method == "cumrootf") {
@@ -634,7 +687,8 @@ strata_bound.default <- function(
   }
   N_h <- tabulate(bins, nbins = n_strata)
 
-  if (.strata_degenerate(N_h, take_all_strata)) {
+  min_units <- if (given) 1L else 2L
+  if (.strata_degenerate(N_h, take_all_strata, min_units)) {
     stop(
       "computed strata must contain at least two population units, ",
       "except for an explicitly take-all stratum; ",
@@ -689,10 +743,13 @@ strata_bound.default <- function(
       cost_h,
       take_all_idx = take_all_strata,
       deff = deff_v,
-      resp_rate = resp_rate
+      resp_rate = resp_rate,
+      # A target equal to the variance of a feasible size allows for roundoff.
+      target_V = if (given) (cv * mean(x))^2 * (1 + 1e-12),
+      min_units = min_units
     )
     if (!is.finite(n_total)) {
-      stop("target 'cv' is unattainable for the computed strata", call. = FALSE)
+      stop("target 'cv' is unattainable for these strata", call. = FALSE)
     }
   } else if (!has_n) {
     n_total <- length(x) / 2
@@ -804,6 +861,99 @@ strata_bound.default <- function(
     converged = conv,
     search = search
   )
+}
+
+#' Reject search controls with given boundaries
+#' @keywords internal
+#' @noRd
+.check_no_search_controls <- function(n_class, max_iter, n_restart) {
+  supplied <- c(
+    n_class = !is.null(n_class),
+    max_iter = !is.null(max_iter),
+    n_restart = !is.null(n_restart)
+  )
+  if (any(supplied)) {
+    stop(
+      sprintf(
+        "'%s' controls a search for boundaries and does not apply with 'boundaries'",
+        names(supplied)[supplied][1L]
+      ),
+      call. = FALSE
+    )
+  }
+  invisible(TRUE)
+}
+
+#' Boundaries given by the user
+#' @keywords internal
+#' @noRd
+.check_given_boundaries <- function(boundaries, take_all_above = NULL) {
+  if (!is.numeric(boundaries) || anyNA(boundaries)) {
+    stop("'boundaries' must be a numeric vector without NA", call. = FALSE)
+  }
+  boundaries <- as.numeric(boundaries)
+  if (any(!is.finite(boundaries))) {
+    stop(
+      "'boundaries' must contain finite values, the limits between the strata without the two ends",
+      call. = FALSE
+    )
+  }
+  if (anyDuplicated(boundaries)) {
+    stop(
+      sprintf(
+        "'boundaries' must be distinct. Repeated: %s. unique() removes the repeated values, with fewer strata",
+        paste(
+          format(unique(boundaries[duplicated(boundaries)]), trim = TRUE),
+          collapse = ", "
+        )
+      ),
+      call. = FALSE
+    )
+  }
+  if (is.unsorted(boundaries)) {
+    stop("'boundaries' must be in increasing order", call. = FALSE)
+  }
+  if (
+    is.numeric(take_all_above) &&
+      length(take_all_above) == 1L &&
+      isTRUE(any(boundaries >= take_all_above))
+  ) {
+    stop("'boundaries' must be below 'take_all_above'", call. = FALSE)
+  }
+  boundaries
+}
+
+#' Number of units in each stratum of given boundaries
+#' @keywords internal
+#' @noRd
+.given_counts <- function(x, boundaries) {
+  tabulate(
+    findInterval(x, boundaries, left.open = TRUE) + 1L,
+    nbins = length(boundaries) + 1L
+  )
+}
+
+#' Require a unit in each stratum of given boundaries
+#' @keywords internal
+#' @noRd
+.check_given_strata <- function(x, boundaries, take_all_above = NULL) {
+  empty <- .given_counts(x, boundaries) == 0L
+  if (any(empty)) {
+    stop(
+      sprintf(
+        "each stratum of 'boundaries' must contain a unit of 'x'. Empty: %s",
+        paste(
+          .strata_interval_labels(
+            c(-Inf, boundaries, take_all_above, Inf),
+            !is.null(take_all_above)
+          )[which(empty)],
+          collapse = ", "
+        )
+      ),
+      call. = FALSE
+    )
+  }
+  invisible(TRUE)
 }
 
 #' Reject stratification controls the chosen method cannot use
