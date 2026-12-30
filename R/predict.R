@@ -37,7 +37,8 @@
 #'     in `$status` and `$continuous$status` of [n_alloc()]. The precision
 #'     columns are those of the whole population. With `domains`,
 #'     `.max_domain_moe`, `.max_domain_cv` and `.max_domain_rmoe` give the
-#'     largest value over the domains
+#'     largest value over the domains, and `.max_ratio` gives the largest
+#'     ratio of achieved value to target
 #'   - `svyplan_alloc_joint` from [n_alloc_joint()]: the design and cost
 #'     columns described under Details
 #'   - `svyplan_multi`: `.n` and `.binding`, the name of the binding
@@ -765,6 +766,11 @@ predict.svyplan_alloc <- function(
         row$.max_domain_moe <- max(v$domains$.moe)
         row$.max_domain_cv <- max(v$domains$.cv)
         row$.max_domain_rmoe <- max(v$domains$.rmoe)
+        if (identical(row_mode, "cv")) {
+          achieved <- v$domains[[paste0(".", res$params$mode)]]
+          held <- !is.na(v$domains$.target)
+          row$.max_ratio <- max((achieved / v$domains$.target)[held])
+        }
       }
       row$.cost <- v$cost
       row$.status <- v$status

@@ -1523,10 +1523,34 @@ check_eligible_population <- function(
   value
 }
 
+#' Stratum floors, with the origin of a single value
+#'
+#' One unnamed value is common to every stratum. In a frame of one row, a
+#' `frame` column or a named value has length one too, and the attribute
+#' `by_stratum` marks it.
 #' @keywords internal
 #' @noRd
 .resolve_min_n_stratum <- function(min_n_stratum, frame) {
-  .resolve_stratum_bound(min_n_stratum, frame, "min_n_stratum", "floor")
+  value <- .resolve_stratum_bound(
+    min_n_stratum,
+    frame,
+    "min_n_stratum",
+    "floor"
+  )
+  if (
+    length(value) == 1L &&
+      (is.null(min_n_stratum) || !is.null(names(min_n_stratum)))
+  ) {
+    attr(value, "by_stratum") <- TRUE
+  }
+  value
+}
+
+#' Whether stratum floors are one value common to every stratum
+#' @keywords internal
+#' @noRd
+.is_common_floor <- function(min_n_stratum) {
+  length(min_n_stratum) == 1L && is.null(attr(min_n_stratum, "by_stratum"))
 }
 
 #' @keywords internal
@@ -1776,6 +1800,57 @@ check_resp_rate <- function(resp_rate, name = "resp_rate") {
   }
   keys <- lapply(cols, function(col) as.character(frame[[col]]))
   do.call(paste, c(keys, list(stratum), sep = "/"))
+}
+
+#' Up to five stratum names for a message
+#' @keywords internal
+#' @noRd
+.first_strata <- function(label) {
+  label <- unique(as.character(label))
+  shown <- paste(sQuote(utils::head(label, 5L)), collapse = ", ")
+  if (length(label) > 5L) {
+    shown <- sprintf("%s and %d more", shown, length(label) - 5L)
+  }
+  shown
+}
+
+#' Strata of one eligible unit, whose finite-population variance is 0
+#'
+#' `fpc = "none"` describes an infinite population, where one unit in the
+#' frame does not make the variance 0.
+#' @keywords internal
+#' @noRd
+.one_eligible_unit <- function(N, eligible_per_unit, fpc) {
+  !identical(fpc, "none") & N <= 1 & eligible_per_unit <= 1
+}
+
+.missing_spread_hint <- "NA is read as 0 only in a stratum of one eligible unit, with a finite population correction"
+
+#' The 'sd' or 'var' column of an allocation frame
+#' @keywords internal
+#' @noRd
+.check_spread <- function(x, name, one_unit, label) {
+  if (is.logical(x) && all(is.na(x))) {
+    x <- as.numeric(x)
+  }
+  if (!is.numeric(x)) {
+    stop(sprintf("'%s' must be numeric", name), call. = FALSE)
+  }
+  absent <- is.na(x) & !is.nan(x)
+  x[absent & one_unit] <- 0
+  bad <- !is.finite(x) | x < 0
+  if (any(bad)) {
+    stop(
+      sprintf(
+        "'%s' must contain non-negative finite values. Check stratum %s%s",
+        name,
+        .first_strata(label[bad]),
+        if (any(absent & bad)) paste0(". ", .missing_spread_hint) else ""
+      ),
+      call. = FALSE
+    )
+  }
+  x
 }
 
 #' Refuse names on a domain floor that applies to every domain

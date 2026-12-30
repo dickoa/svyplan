@@ -218,7 +218,12 @@ prec_alloc.default <- function(
       psu_cap = psu_cap,
       step = prep$step_h,
       stratum = prep$label,
-      min_weight = prep$min_weight
+      min_weight = prep$min_weight,
+      room = if (is.null(psu_cap) || !.is_common_floor(min_n_stratum)) {
+        Inf
+      } else {
+        .alloc_whole_room(prep, psu_cap)
+      }
     )
     lower <- bounds$m_h
     upper <- bounds$M_h

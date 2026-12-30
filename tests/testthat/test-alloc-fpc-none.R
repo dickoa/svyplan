@@ -137,7 +137,10 @@ test_that("round trips and predict keep fpc = none", {
 
 test_that("fpc = none takes a proportion frame with a one-unit stratum", {
   tiny <- data.frame(stratum = c("A", "B"), N = c(1, 500), p = c(0.3, 0.4))
-  expect_error(prec_alloc(tiny, n = c(1, 50)), "greater than 1")
+  ## With the correction, the unit of A is enumerated and only B varies
+  S2_b <- 500 * 0.4 * 0.6 / 499
+  se <- 500 / 501 * sqrt(S2_b * (1 / 50 - 1 / 500))
+  expect_equal(prec_alloc(tiny, n = c(1, 50))$se, se, tolerance = 1e-10)
   expect_equal(
     prec_alloc(tiny, n = c(1, 50), fpc = "none")$cv,
     .none_cv(tiny$N, tiny$p, c(1, 50), fpc = FALSE),

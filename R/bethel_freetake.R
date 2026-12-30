@@ -833,7 +833,13 @@
     )
   }
 
-  ultimate_bounds <- .alloc_bounds(N, max_weight, rep(FALSE, H), min_n_stratum)
+  ultimate_bounds <- .alloc_bounds(
+    N,
+    max_weight,
+    rep(FALSE, H),
+    min_n_stratum,
+    room = .freetake_whole_room(N, N_1, ft_spec$cand_takes)
+  )
   L_ult <- ultimate_bounds$m_h
   y_max <- pmin(N, N_1 * ft_spec$take_2_max_cont)
   y_min <- pmax(L_ult, ft_spec$take_2_min)
@@ -864,60 +870,16 @@
   m_name <- as.character(measures$name)
   measure_key <- .bethel_key(m_stratum, m_name)
 
-  mcol <- function(name) {
-    if (name %in% names(measures)) {
-      measures[[name]]
-    } else {
-      rep(NA_real_, nrow(measures))
-    }
-  }
-  p <- mcol("p")
-  mean_value <- mcol("mean")
-  var_value <- mcol("var")
-  sd_value <- mcol("sd")
-  for (z in list(p = p, mean = mean_value, var = var_value, sd = sd_value)) {
-    if (!is.numeric(z)) {
-      stop("measure statistics must be numeric", call. = FALSE)
-    }
-  }
-  has_p <- !is.na(p)
-  has_mean <- !is.na(mean_value)
-  has_var <- !is.na(var_value)
-  has_sd <- !is.na(sd_value)
-  if (
-    any(
-      !((has_p & !has_mean & !has_var & !has_sd) |
-        (!has_p & has_mean & xor(has_var, has_sd)))
-    )
-  ) {
-    stop(
-      "each measure row must specify either 'p', or 'mean' and exactly one of 'var'/'sd'",
-      call. = FALSE
-    )
-  }
-  if (any(has_p & (!is.finite(p) | p < 0 | p > 1))) {
-    stop("'p' must contain values in [0, 1]", call. = FALSE)
-  }
-  if (any(has_mean & !is.finite(mean_value))) {
-    stop("'mean' must contain finite values", call. = FALSE)
-  }
-  if (
-    any(has_var & (!is.finite(var_value) | var_value < 0)) ||
-      any(has_sd & (!is.finite(sd_value) | sd_value < 0))
-  ) {
-    stop(
-      "'var' and 'sd' must contain non-negative finite values",
-      call. = FALSE
-    )
-  }
-  mean_norm <- ifelse(has_p, p, mean_value)
-  var_norm <- ifelse(has_p, p * (1 - p), ifelse(has_var, var_value, sd_value^2))
   elig_norm <- .joint_row_value(
     "eligible_per_unit",
     measures,
     frame,
     eligible_per_unit
   )
+  row_N <- N[match(m_stratum, stratum)]
+  values <- .joint_measure_values(measures, row_N, elig_norm, fpc)
+  mean_norm <- values$mean
+  var_norm <- values$var
   scope_norm <- .joint_row_value(
     "eligibility_rate",
     measures,
@@ -2605,6 +2567,54 @@
   )
 }
 
+#' The most units a stratum holds in whole PSUs over its candidate takes
+#' @keywords internal
+#' @noRd
+.freetake_whole_room <- function(N, N_1, cand_takes) {
+  vapply(
+    seq_along(N),
+    function(h) {
+      take <- as.numeric(cand_takes[[h]])
+      max(pmin(floor(N_1[h] + 1e-9), floor(N[h] / take + 1e-9)) * take)
+    },
+    numeric(1)
+  )
+}
+
+#' The same units over the takes that a recorded fit searched
+#' @param p The `params` of the fit.
+#' @keywords internal
+#' @noRd
+.freetake_fit_room <- function(p) {
+  indicators <- c(
+    as.character(p$targets$name),
+    as.character(
+      if (is.data.frame(p$objective)) p$objective$name else p$objective
+    )
+  )
+  spec <- .resolve_freetake_spec(
+    p$frame,
+    p$measures,
+    take_2_min = p[["take_2_min"]],
+    take_2_max = p[["take_2_max"]],
+    take_2_step = p[["take_2_step"]],
+    fpc = p$fpc %||% "unit",
+    rate = .freetake_rates(
+      p$frame,
+      p$measures,
+      indicators,
+      p$resp_rate,
+      p[["eligibility_rate"]] %||% 1,
+      p$eligible_per_unit %||% 1
+    )
+  )
+  .freetake_whole_room(
+    as.numeric(p$frame$N),
+    as.numeric(round(p$frame$N_1)),
+    spec$cand_takes
+  )
+}
+
 #' Public-wrapper engine for free-take 2-stage joint constrained allocation
 #' @keywords internal
 #' @noRd
@@ -3028,7 +3038,8 @@
   take_2_min = NULL,
   take_2_max = NULL,
   take_2_step = NULL,
-  objective_rule = "sum"
+  objective_rule = "sum",
+  .room = NULL
 ) {
   n_1 <- as.numeric(n) / as.numeric(take_2)
   ev <- .freetake_assess(
@@ -3054,7 +3065,14 @@
   N <- as.numeric(frame$N)
   N_1 <- as.numeric(round(frame$N_1))
   max_weight <- .check_weight_bounds(frame)$max_weight
-  ub <- .alloc_bounds(N, max_weight, rep(FALSE, nrow(frame)), min_n_stratum)
+  ub <- .alloc_bounds(
+    N,
+    max_weight,
+    rep(FALSE, nrow(frame)),
+    min_n_stratum,
+    room = .room %||%
+      .freetake_whole_room(N, N_1, as.list(round(as.numeric(take_2))))
+  )
   lo <- pmax(ub$m_h, as.numeric(take_2))
   hi <- pmin(N, N_1 * as.numeric(take_2))
   tol <- .bethel_control()$tolerance

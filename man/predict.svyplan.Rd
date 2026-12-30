@@ -67,7 +67,8 @@ a \code{type = "change"} result, which reports one size per occasion as
 in \verb{$status} and \verb{$continuous$status} of \code{\link[=n_alloc]{n_alloc()}}. The precision
 columns are those of the whole population. With \code{domains},
 \code{.max_domain_moe}, \code{.max_domain_cv} and \code{.max_domain_rmoe} give the
-largest value over the domains
+largest value over the domains, and \code{.max_ratio} gives the largest
+ratio of achieved value to target
 \item \code{svyplan_alloc_joint} from \code{\link[=n_alloc_joint]{n_alloc_joint()}}: the design and cost
 columns described under Details
 \item \code{svyplan_multi}: \code{.n} and \code{.binding}, the name of the binding

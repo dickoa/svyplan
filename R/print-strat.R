@@ -71,7 +71,13 @@
 #' The precision entry of a print: the target metric, else the cv
 #' @keywords internal
 #' @noRd
-.alloc_precision_entry <- function(values, mode, target, alpha) {
+.alloc_precision_entry <- function(
+  values,
+  mode,
+  target,
+  alpha,
+  where = NULL
+) {
   metric <- if (mode %in% c("cv", "moe", "se", "rmoe")) mode else "cv"
   value <- values[[metric]]
   if (is.null(value) || is.na(value)) {
@@ -86,7 +92,12 @@
     shown <- paste(shown, .fmt_level(alpha))
   }
   if (!is.null(target)) {
-    shown <- sprintf("%s (target %s)", shown, .fmt_input(target))
+    shown <- sprintf(
+      "%s (target %s%s)",
+      shown,
+      .fmt_input(target),
+      if (is.null(where)) "" else paste(" in", where)
+    )
   }
   stats::setNames(list(shown), metric)
 }
@@ -167,20 +178,7 @@
 #' @keywords internal
 #' @noRd
 .alloc_domain_rows <- function(dom, cols) {
-  key <- setdiff(
-    names(dom),
-    c(
-      cols,
-      "population",
-      "n",
-      "expected_respondents",
-      "se",
-      "moe",
-      "rmoe",
-      "cv",
-      "cost"
-    )
-  )
+  key <- setdiff(names(dom), .domain_value_names)
   out <- dom[key]
   undefined <- vapply(cols, function(nm) all(is.na(dom[[nm]])), NA)
   cols <- cols[!(cols %in% c("se", "moe", "rmoe", "cv") & undefined)]
@@ -195,10 +193,16 @@
       n = vapply(v, .fmt_input, ""),
       expected_respondents = .fmt_expected(v),
       cost = .fmt_amount(v),
+      .target = ifelse(is.na(v), "", vapply(v, .fmt_input, "")),
       .fmt_sig(v)
     )
   }
   names(out)[names(out) == "expected_respondents"] <- "respondents"
+  names(out)[names(out) == ".target"] <- if ("target" %in% key) {
+    paste(intersect(cols, c("moe", "rmoe", "cv")), "target")
+  } else {
+    "target"
+  }
   out
 }
 
@@ -234,6 +238,10 @@
   ## A target with domains applies in each domain, not to the overall row.
   per_domain <- !is.null(target) && !is.null(s$domains)
   dom_metric <- if (per_domain) mode else "cv"
+  by_domain <- per_domain && length(target) > 1L
+  if (by_domain) {
+    s$domains$.target <- unname(target)
+  }
   unspent <- if (
     identical(mode, "budget") &&
       !is.null(p$budget) &&
@@ -281,11 +289,17 @@
       }
     ),
     if (!is.null(s$domains)) {
+      value <- s$domains[[dom_metric]]
+      at <- if (by_domain) which.max(value / target)
       worst <- .alloc_precision_entry(
-        stats::setNames(list(max(s$domains[[dom_metric]])), dom_metric),
+        stats::setNames(
+          list(if (by_domain) value[at] else max(value)),
+          dom_metric
+        ),
         dom_metric,
-        if (per_domain) target,
-        p$alpha
+        if (per_domain) unname(target[if (by_domain) at else 1L]),
+        p$alpha,
+        where = if (by_domain) names(target)[at]
       )
       if (length(worst) > 0L) {
         stats::setNames(worst, paste("worst domain", names(worst)))
@@ -314,7 +328,10 @@
     if (!is.null(s$domains)) {
       .joint_table(
         "Domains",
-        .alloc_domain_rows(s$domains, c("n", dom_metric)),
+        .alloc_domain_rows(
+          s$domains,
+          c("n", dom_metric, if (by_domain) ".target")
+        ),
         6L,
         "summary()$domains"
       )

@@ -71,7 +71,9 @@ For the \code{svyplan_prec} method, a result from \code{\link[=prec_alloc_joint]
 \item{measures}{Long data frame keyed by \code{stratum} and indicator \code{name}.
 It has one row for each indicator and each stratum that its targets or
 objective cover. Each row gives \code{p} in \eqn{[0, 1]}, or \code{mean} and one
-of \code{sd} and \code{var}, not negative. Optional columns \code{deff}, \code{resp_rate},
+of \code{sd} and \code{var}, not negative. In a stratum of one eligible unit, a
+missing \code{sd} or \code{var} is read as 0, except under \code{fpc = "none"}.
+Optional columns \code{deff}, \code{resp_rate},
 \code{eligibility_rate}, \code{eligible_per_unit}, \code{icc_1}, ..., \verb{icc_\{S-1\}},
 \code{var_ratio_1}, ..., \verb{var_ratio_\{S-1\}}, and \code{resp_rate_1}, ...,
 \verb{resp_rate_\{S-1\}} override stratum defaults in \code{frame} and scalar
@@ -159,7 +161,8 @@ converts \code{moe} and \code{rmoe} targets into variances.}
 
 \item{min_n_stratum}{Smallest sample size per stratum, as one number for
 every stratum, one per row of \code{frame}, or a vector named by
-\code{frame$stratum}, in which a stratum not named has no floor. Replaces
+\code{frame$stratum}, in which a stratum not named has no floor. One number is
+limited to the units available in each stratum. Replaces
 \code{frame$min_n_stratum}.}
 
 \item{max_n_stratum}{Largest sample size per stratum, in the forms of

@@ -58,7 +58,9 @@ in the stratum, not both. Without them, a frame with \code{p} uses the
 variance \code{N * p * (1 - p) / (N - 1)} in an element design,
 and \code{p * (1 - p)} in a cluster design or under \code{fpc = "none"}. A fixed \code{n} under \code{alloc = "proportional"} or
 \code{"power"} does not require a variance. It then allocates from the
-stratum sizes and reports \code{NA} precision.}
+stratum sizes and reports \code{NA} precision. In a stratum of one
+eligible unit, \code{NA} is read as 0, and the variance from \code{p} is 0 in
+an element design, except under \code{fpc = "none"}.}
 }
 
 \strong{Optional columns}
@@ -110,8 +112,8 @@ planned under that target.}
 \item{...}{Arguments passed to methods. An unused argument is an error.}
 
 \item{domains}{Character vector of columns of \code{frame} that partition the
-strata into domains, or \code{NULL} (default). A \code{cv}, \code{moe} or \code{rmoe}
-target applies in every domain. With a single \code{n} or a \code{budget}, the
+strata into domains, or \code{NULL} (default). A single \code{cv}, \code{moe} or
+\code{rmoe} target applies in every domain. With a single \code{n} or a \code{budget}, the
 domains are reported in \verb{$domains} and constrained only by
 \code{min_n_domain}.}
 
@@ -121,7 +123,9 @@ Each total is then allocated within its domain. Exactly one of \code{n},
 \code{cv}, \code{moe}, \code{rmoe} and \code{budget} is given.}
 
 \item{cv}{Target coefficient of variation of the estimated mean.
-Requires \code{mean} or \code{p} in \code{frame}.}
+Requires \code{mean} or \code{p} in \code{frame}. With a single \code{domains} column,
+\code{cv}, \code{moe} and \code{rmoe} also accept one target per domain, as a vector
+named by level, in which \code{NA} sets no target.}
 
 \item{moe}{Target margin of error, the half-width of the confidence
 interval at level \code{1 - alpha}.}
@@ -172,7 +176,8 @@ use the Student t quantile with \code{df}, and the normal quantile with
 
 \item{min_n_stratum}{Smallest number of issued units per stratum, as one
 number for every stratum, one per row of \code{frame}, or a vector named by
-\code{frame$stratum}, in which a stratum not named has no floor. Replaces
+\code{frame$stratum}, in which a stratum not named has no floor. One number is
+limited to the units available in each stratum. Replaces
 \code{frame$min_n_stratum}.}
 
 \item{max_n_stratum}{Largest number of issued units per stratum, in the
@@ -234,7 +239,7 @@ searched modes, \code{"optimal"} for the exact whole allocation at a fixed \code
 a rounded design. \code{as.integer()} returns the total, and
 \code{as.data.frame()} returns either table. \verb{$optimization} records the search
 in the searched modes. \verb{$domains} has one row per domain when
-\code{domains} is set. \verb{$rates} has the rates of each stratum after the
+\code{domains} is set, with its precision target in \code{.target}. \verb{$rates} has the rates of each stratum after the
 arguments and the columns of \code{frame} are combined: \code{resp_rate_1}, ...,
 \verb{resp_rate_\{S-1\}} on a cluster frame, then \code{resp_rate} and
 \code{eligibility_rate}. \code{eligible_per_unit} is a yield and is not listed.
@@ -423,7 +428,7 @@ frame_domains <- data.frame(
   mean = c(55, 48, 58, 50)
 )
 n_alloc(frame_domains, domains = "province",
-        cv = 0.04, alloc = "power", alloc_q = 0.3)
+        cv = c(North = 0.04, South = 0.05), alloc = "power", alloc_q = 0.3)
 
 # Power allocation on a size measure alone
 sizes <- data.frame(stratum = c("A", "B", "C"), N = c(4e5, 1e5, 2.5e4))

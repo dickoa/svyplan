@@ -1,4 +1,4 @@
-# svyplan 0.45.0
+# svyplan 0.46.0
 
 First CRAN release.
 
@@ -6,8 +6,10 @@ First CRAN release.
   Plan for several indicators or domains with common response and
   eligibility assumptions or specify them separately.
 - Construct strata and allocate samples across strata and stages for a
-  fixed size, a budget or a precision target. Compare the continuous
-  allocation with the recommended whole sample sizes.
+  fixed size, a budget or a precision target, common to the domains or
+  set for each. Set one minimum size for every stratum, limited to the
+  units available in each. Compare the continuous allocation with the
+  recommended whole sample sizes.
 - Allocate a sample jointly for several estimates, including overlapping
   domains and PSU registers with certainty units. Use `tradeoff_alloc()`
   to compare precision targets at a fixed budget.

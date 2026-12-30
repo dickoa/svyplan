@@ -323,9 +323,10 @@ tradeoff_alloc <- function(
     targets$cv <- NA_real_
   }
   min_n <- .resolve_min_n_stratum(p$min_n_stratum, p$frame)
-  lower <- rep_len(
-    if (is.null(min_n)) NA_real_ else min_n,
-    length(problem$cost)
+  ## The bounds of the fit have limited a common floor already.
+  lower <- pmin(
+    rep_len(if (is.null(min_n)) NA_real_ else min_n, length(problem$cost)),
+    problem$lower * problem$stage$take
   )
   fixed <- problem$lower >= problem$upper
   for (k in setdiff(seq_along(requested), allow)) {

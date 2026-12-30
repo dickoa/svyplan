@@ -35,7 +35,9 @@
 #' @param measures Long data frame keyed by `stratum` and indicator `name`.
 #'   It has one row for each indicator and each stratum that its targets or
 #'   objective cover. Each row gives `p` in \eqn{[0, 1]}, or `mean` and one
-#'   of `sd` and `var`, not negative. Optional columns `deff`, `resp_rate`,
+#'   of `sd` and `var`, not negative. In a stratum of one eligible unit, a
+#'   missing `sd` or `var` is read as 0, except under `fpc = "none"`.
+#'   Optional columns `deff`, `resp_rate`,
 #'   `eligibility_rate`, `eligible_per_unit`, `icc_1`, ..., `icc_{S-1}`,
 #'   `var_ratio_1`, ..., `var_ratio_{S-1}`, and `resp_rate_1`, ...,
 #'   `resp_rate_{S-1}` override stratum defaults in `frame` and scalar
@@ -108,7 +110,8 @@
 #'   converts `moe` and `rmoe` targets into variances.
 #' @param min_n_stratum Smallest sample size per stratum, as one number for
 #'   every stratum, one per row of `frame`, or a vector named by
-#'   `frame$stratum`, in which a stratum not named has no floor. Replaces
+#'   `frame$stratum`, in which a stratum not named has no floor. One number is
+#'   limited to the units available in each stratum. Replaces
 #'   `frame$min_n_stratum`.
 #' @param max_n_stratum Largest sample size per stratum, in the forms of
 #'   `min_n_stratum`, replacing `frame$max_n_stratum`. Element frames only.

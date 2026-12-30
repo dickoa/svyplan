@@ -1113,20 +1113,16 @@ summary.svyplan_prec <- function(object, ...) {
         method
       )
     },
-    cv = sprintf(
-      "find the smallest %s allocation attaining cv = %.4g",
-      method,
-      p$cv
-    ),
-    moe = sprintf(
-      "find the smallest %s allocation attaining moe = %.4g",
-      method,
-      p$moe
-    ),
+    cv = ,
+    moe = ,
     rmoe = sprintf(
-      "find the smallest %s allocation attaining rmoe = %.4g",
+      "find the smallest %s allocation attaining %s",
       method,
-      p$rmoe
+      if (length(p[[p$mode]]) > 1L) {
+        sprintf("one %s target per domain", p$mode)
+      } else {
+        sprintf("%s = %.4g", p$mode, p[[p$mode]])
+      }
     ),
     budget = sprintf(
       "find the best %s allocation within budget = %.6g",

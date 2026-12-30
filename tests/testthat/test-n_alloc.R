@@ -1212,7 +1212,9 @@ test_that("prec_alloc reports the same domain table n_alloc does", {
   )
   fit <- n_alloc(f, cv = 0.05, domains = "dom")
   assessed <- prec_alloc(f, n = fit$continuous$detail$.n, domains = "dom")
-  expect_equal(assessed$domains, fit$continuous$domains)
+  planned <- fit$continuous$domains
+  expect_equal(planned$.target, c(0.05, 0.05))
+  expect_equal(assessed$domains, planned[names(planned) != ".target"])
   expect_equal(assessed$cv, fit$continuous$cv)
 })
 
@@ -1572,10 +1574,11 @@ test_that("a PSU universe below the lower bound is a distinct message", {
     sd = 10,
     icc_1 = 0.05,
     take_2 = 10,
-    N_1 = 3
+    N_1 = 3,
+    min_n_stratum = 100
   )
   expect_error(
-    n_alloc(fr, n = 30, min_n_stratum = 100),
+    n_alloc(fr, n = 30),
     "PSU universe 'N_1' caps the stratum below its own lower bound"
   )
 })
@@ -2000,12 +2003,12 @@ test_that("every rule and target accepts p alone", {
   expect_output(print(prop), "\n  cv +0\\.[0-9]")
 })
 
-test_that("p alone needs more than one unit per stratum at one stage", {
+test_that("p alone needs more than one expected eligible unit in a larger stratum", {
   f <- .p_frame()
-  f$N[3] <- 1
+  f$N[3] <- 2
   expect_error(
-    prec_alloc(f, n = c(100, 100, 1)),
-    "'N' must be greater than 1 in every stratum"
+    prec_alloc(f, n = c(100, 100, 1), eligibility_rate = 0.5),
+    "'N \\* eligibility_rate' must be greater than 1 in every stratum"
   )
 })
 

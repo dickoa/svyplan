@@ -20,7 +20,9 @@
 #'       variance `N * p * (1 - p) / (N - 1)` in an element design,
 #'       and `p * (1 - p)` in a cluster design or under `fpc = "none"`. A fixed `n` under `alloc = "proportional"` or
 #'       `"power"` does not require a variance. It then allocates from the
-#'       stratum sizes and reports `NA` precision.}
+#'       stratum sizes and reports `NA` precision. In a stratum of one
+#'       eligible unit, `NA` is read as 0, and the variance from `p` is 0 in
+#'       an element design, except under `fpc = "none"`.}
 #'   }
 #'
 #'   **Optional columns**
@@ -70,8 +72,8 @@
 #'   planned under that target.
 #' @param ... Arguments passed to methods. An unused argument is an error.
 #' @param domains Character vector of columns of `frame` that partition the
-#'   strata into domains, or `NULL` (default). A `cv`, `moe` or `rmoe`
-#'   target applies in every domain. With a single `n` or a `budget`, the
+#'   strata into domains, or `NULL` (default). A single `cv`, `moe` or
+#'   `rmoe` target applies in every domain. With a single `n` or a `budget`, the
 #'   domains are reported in `$domains` and constrained only by
 #'   `min_n_domain`.
 #' @param n Total sample size, or with a single `domains` column, one total
@@ -79,7 +81,9 @@
 #'   Each total is then allocated within its domain. Exactly one of `n`,
 #'   `cv`, `moe`, `rmoe` and `budget` is given.
 #' @param cv Target coefficient of variation of the estimated mean.
-#'   Requires `mean` or `p` in `frame`.
+#'   Requires `mean` or `p` in `frame`. With a single `domains` column,
+#'   `cv`, `moe` and `rmoe` also accept one target per domain, as a vector
+#'   named by level, in which `NA` sets no target.
 #' @param moe Target margin of error, the half-width of the confidence
 #'   interval at level `1 - alpha`.
 #' @param rmoe Target relative margin of error, `moe / abs(mean)`. Requires
@@ -118,7 +122,8 @@
 #'   `NULL` (default).
 #' @param min_n_stratum Smallest number of issued units per stratum, as one
 #'   number for every stratum, one per row of `frame`, or a vector named by
-#'   `frame$stratum`, in which a stratum not named has no floor. Replaces
+#'   `frame$stratum`, in which a stratum not named has no floor. One number is
+#'   limited to the units available in each stratum. Replaces
 #'   `frame$min_n_stratum`.
 #' @param max_n_stratum Largest number of issued units per stratum, in the
 #'   forms of `min_n_stratum`, replacing `frame$max_n_stratum`. Element
@@ -173,7 +178,7 @@
 #'   a rounded design. `as.integer()` returns the total, and
 #'   `as.data.frame()` returns either table. `$optimization` records the search
 #'   in the searched modes. `$domains` has one row per domain when
-#'   `domains` is set. `$rates` has the rates of each stratum after the
+#'   `domains` is set, with its precision target in `.target`. `$rates` has the rates of each stratum after the
 #'   arguments and the columns of `frame` are combined: `resp_rate_1`, ...,
 #'   `resp_rate_{S-1}` on a cluster frame, then `resp_rate` and
 #'   `eligibility_rate`. `eligible_per_unit` is a yield and is not listed.
@@ -378,7 +383,7 @@
 #'   mean = c(55, 48, 58, 50)
 #' )
 #' n_alloc(frame_domains, domains = "province",
-#'         cv = 0.04, alloc = "power", alloc_q = 0.3)
+#'         cv = c(North = 0.04, South = 0.05), alloc = "power", alloc_q = 0.3)
 #'
 #' # Power allocation on a size measure alone
 #' sizes <- data.frame(stratum = c("A", "B", "C"), N = c(4e5, 1e5, 2.5e4))
@@ -529,6 +534,22 @@ n_alloc.default <- function(
       call. = FALSE
     )
   }
+  precision <- list(cv = cv, moe = moe, rmoe = rmoe)
+  for (nm in names(precision)) {
+    if (
+      is.numeric(precision[[nm]]) &&
+        length(precision[[nm]]) > 1L &&
+        length(domains) == 0L
+    ) {
+      stop(
+        sprintf(
+          "'%s' must be one number without 'domains'. One target per domain requires their column in 'domains'",
+          nm
+        ),
+        call. = FALSE
+      )
+    }
+  }
   prep <- .alloc_prepare_frame(
     frame,
     domains = domains,
@@ -572,12 +593,21 @@ n_alloc.default <- function(
   }
   mode <- if (target_mode %in% c("cv", "moe", "rmoe")) "cv" else target_mode
   target_se <- NULL
-  if (target_mode == "rmoe") {
-    check_scalar(rmoe, "rmoe")
-    cv <- rmoe / .q_alpha(alpha, df)
+  target <- switch(target_mode, cv = cv, moe = moe, rmoe = rmoe)
+  targets <- if (mode == "cv") {
+    .alloc_domain_targets(target, target_mode, prep)
+  }
+  if (mode == "cv" && is.null(targets)) {
+    check_scalar(target, target_mode)
+  }
+  target <- targets %||% target
+  goal_d <- ifelse(is.na(target), Inf, target)
+  if (target_mode == "cv") {
+    cv <- goal_d
+  } else if (target_mode == "rmoe") {
+    cv <- goal_d / .q_alpha(alpha, df)
   } else if (target_mode == "moe") {
-    check_scalar(moe, "moe")
-    target_se <- moe / .q_alpha(alpha, df)
+    target_se <- goal_d / .q_alpha(alpha, df)
   }
   searched <- .classic_searched(alloc, mode, length(prep$domain_idx) > 0L)
   per_domain <- .domain_searched(alloc, mode, length(prep$domain_idx) > 0L)
@@ -598,6 +628,7 @@ n_alloc.default <- function(
     take_rule_refusal <<- take_rule_refusal %||% msg
   }
   psu_cap <- NULL
+  whole_room <- Inf
   whole_cap <- rep(Inf, length(prep$N_h))
   if (!is.null(prep$N_psu_h)) {
     room <- .alloc_psu_room(prep)
@@ -613,6 +644,9 @@ n_alloc.default <- function(
       whole_cap[whole_rows] <- cap$whole[whole_rows]
       prep$takes_rise_h <- rise
     }
+    if (.is_common_floor(min_n_stratum)) {
+      whole_room <- .alloc_whole_room(prep, psu_cap, rise)
+    }
   }
   prep$whole_cap_h <- whole_cap
   bounds <- .alloc_bounds(
@@ -624,7 +658,8 @@ n_alloc.default <- function(
     psu_cap = psu_cap,
     step = prep$step_h,
     stratum = prep$label,
-    min_weight = prep$min_weight
+    min_weight = prep$min_weight,
+    room = whole_room
   )
   m_h <- bounds$m_h
   M_h <- bounds$M_h
@@ -780,7 +815,6 @@ n_alloc.default <- function(
     target_total <- n
   } else if (mode == "cv" && length(prep$domain_idx) > 0L) {
     if (is.null(target_se)) {
-      check_scalar(cv, "cv")
       if (anyNA(mean_h)) {
         stop(
           sprintf(
@@ -790,7 +824,7 @@ n_alloc.default <- function(
           call. = FALSE
         )
       }
-      if (cv <= 0) {
+      if (any(cv <= 0)) {
         stop("'cv' must be positive", call. = FALSE)
       }
     }
@@ -829,7 +863,6 @@ n_alloc.default <- function(
     }
   } else if (mode == "cv") {
     if (is.null(target_se)) {
-      check_scalar(cv, "cv")
       if (anyNA(mean_h)) {
         stop(
           sprintf(
@@ -839,7 +872,7 @@ n_alloc.default <- function(
           call. = FALSE
         )
       }
-      if (cv <= 0) {
+      if (any(cv <= 0)) {
         stop("'cv' must be positive", call. = FALSE)
       }
     }
@@ -946,7 +979,8 @@ n_alloc.default <- function(
         max_n_stratum = NULL,
         psu_cap = psu_cap,
         step = prep$step_h,
-        stratum = prep$label
+        stratum = prep$label,
+        room = whole_room
       )
       cost_census <- cost_at(census$M_h)
     }
@@ -1066,6 +1100,10 @@ n_alloc.default <- function(
     df = df
   )
 
+  if (mode == "cv" && !is.null(domain_summary)) {
+    domain_summary$.target <- rep_len(unname(target), nrow(domain_summary))
+  }
+
   params <- list(
     frame = frame,
     alloc = alloc,
@@ -1093,9 +1131,9 @@ n_alloc.default <- function(
   params[[target_mode]] <- switch(
     target_mode,
     n = n,
-    cv = cv,
-    moe = moe,
-    rmoe = rmoe,
+    cv = ,
+    moe = ,
+    rmoe = target,
     budget = budget
   )
   if (!is.null(floors)) {
@@ -1198,11 +1236,20 @@ n_alloc.default <- function(
           next
         }
         idx <- prep$domain_idx[[d]]
+        sub <- .alloc_prep_slice(prep, idx)
+        goal <- .alloc_domain_goal(
+          cv,
+          target_se,
+          d,
+          sub,
+          .subset_h(deff, idx),
+          .subset_h(resp_rate, idx)
+        )
         w <- .alloc_whole_element(
-          .alloc_prep_slice(prep, idx),
+          sub,
           alloc,
           mode,
-          cv,
+          goal$cv,
           budget,
           .subset_h(deff, idx),
           .subset_h(resp_rate, idx),
@@ -1210,7 +1257,7 @@ n_alloc.default <- function(
           hi_i[idx],
           max_nodes = .search_control(control)$max_nodes,
           gap = .search_control(control)$gap,
-          target_se = target_se
+          target_se = goal$se
         )
         detail$n_int[idx] <- w$n_int
         records[[nm]] <- w$search %||% list(status = w$status)
@@ -1369,6 +1416,7 @@ n_alloc.default <- function(
       resp_rate = resp_rate,
       df = df
     )
+    operational$domains$.target <- domain_summary$.target
     if (!is.null(floors)) {
       operational$domains$.min_n <- domain_summary$.min_n
       operational$domains$.floor_binding <- binds_w
@@ -1584,21 +1632,21 @@ n_alloc.svyplan_prec <- function(
     stop("'frame' must contain either 'mean' or 'p', not both", call. = FALSE)
   }
 
+  label <- .frame_stratum_labels(frame, domains)
+  one_unit <- .one_eligible_unit(N_h, elig_h, fpc)
   if ("sd" %in% names(frame)) {
-    S_h <- frame$sd
-    if (
-      !is.numeric(S_h) || anyNA(S_h) || any(!is.finite(S_h)) || any(S_h < 0)
-    ) {
-      stop("'sd' must contain non-negative finite values", call. = FALSE)
-    }
+    S_h <- .check_spread(frame$sd, "sd", one_unit, label)
   } else if ("var" %in% names(frame)) {
-    vv <- frame$var
-    if (!is.numeric(vv) || anyNA(vv) || any(!is.finite(vv)) || any(vv < 0)) {
-      stop("'var' must contain non-negative finite values", call. = FALSE)
-    }
-    S_h <- sqrt(vv)
+    S_h <- sqrt(.check_spread(frame$var, "var", one_unit, label))
   } else if ("p" %in% names(frame)) {
-    S_h <- .alloc_sd_from_p(.alloc_check_p(frame$p), N_h, yield_h, frame, fpc)
+    S_h <- .alloc_sd_from_p(
+      .alloc_check_p(frame$p),
+      N_h,
+      yield_h,
+      frame,
+      fpc,
+      one_unit
+    )
   } else if (size_only) {
     S_h <- rep(NA_real_, nrow(frame))
   } else {
@@ -1683,7 +1731,6 @@ n_alloc.svyplan_prec <- function(
   )
   resp_rate_h <- resp_given_h * yield_h
 
-  label <- .frame_stratum_labels(frame, domains)
   weight_bounds <- .check_weight_bounds(frame, label = label)
 
   take_all <- .check_take_all(frame[["take_all"]], nrow(frame))
@@ -1704,6 +1751,7 @@ n_alloc.svyplan_prec <- function(
         call. = FALSE
       )
     }
+    .check_domain_names(domains)
   }
   domain_cols <- domains %||% character(0)
   domain_idx <- list()
@@ -1834,6 +1882,50 @@ n_alloc.svyplan_prec <- function(
   ph
 }
 
+#' Names of the value columns in a domain table and in its summary
+#' @keywords internal
+#' @noRd
+.domain_value_names <- c(
+  ".n",
+  ".se",
+  ".moe",
+  ".rmoe",
+  ".cv",
+  ".cost",
+  ".target",
+  ".min_n",
+  ".floor_binding",
+  "population",
+  "n",
+  "expected_respondents",
+  "se",
+  "moe",
+  "rmoe",
+  "cv",
+  "cost"
+)
+
+#' Require domain columns whose names differ from those of the domain table
+#' @keywords internal
+#' @noRd
+.check_domain_names <- function(domains) {
+  clash <- intersect(domains, .domain_value_names)
+  if (length(clash) > 0L) {
+    one <- length(clash) == 1L
+    stop(
+      sprintf(
+        "'domains' column%s %s share%s a name with the columns of the domain table. Rename %s",
+        if (one) "" else "s",
+        paste(sQuote(clash), collapse = ", "),
+        if (one) "s" else "",
+        if (one) "it" else "them"
+      ),
+      call. = FALSE
+    )
+  }
+  invisible(TRUE)
+}
+
 #' Carry a frame's label columns into an allocation's stratum detail
 #' @keywords internal
 #' @noRd
@@ -1843,7 +1935,13 @@ n_alloc.svyplan_prec <- function(
     function(v) is.character(v) || is.factor(v) || is.logical(v),
     logical(1)
   )
-  labels <- setdiff(names(frame)[is_label], c("stratum", "take_all", "n_step"))
+  ## A column of NA is logical, also for a missing sd or var
+  no_spread <- vapply(frame, function(v) is.logical(v) && all(is.na(v)), NA) &
+    names(frame) %in% c("sd", "var")
+  labels <- setdiff(
+    names(frame)[is_label & !no_spread],
+    c("stratum", "take_all", "n_step")
+  )
   if (length(labels) == 0L) {
     return(list(detail = detail, keys = NULL))
   }
@@ -3007,6 +3105,24 @@ n_alloc.svyplan_prec <- function(
   ifelse(P0 > 1, (prep$N_h - prep$N_psu_h) / (P0 - 1), Inf)
 }
 
+#' The whole units a cluster stratum can issue
+#'
+#' `rise` marks the strata whose free takes can increase up to their stage
+#' capacity. The other strata keep the takes of `prep`, rounded.
+#' @keywords internal
+#' @noRd
+.alloc_whole_room <- function(prep, psu_cap, rise = FALSE) {
+  prep$takes_fixed_mat[!rep_len(rise, length(prep$N_h)), ] <- TRUE
+  pmin(.cluster_capacity(prep)$whole, floor(psu_cap + 1e-9))
+}
+
+#' Lower and upper bounds of the stratum sizes, with the source of each
+#'
+#' A floor common to every stratum is limited to the largest whole size of
+#' the stratum, from `N_h`, `step` and `room`, the whole units that a cluster
+#' stratum can issue. A floor given by stratum is not limited.
+#' @keywords internal
+#' @noRd
 .alloc_bounds <- function(
   N_h,
   max_weight,
@@ -3016,7 +3132,8 @@ n_alloc.svyplan_prec <- function(
   psu_cap = NULL,
   step = NULL,
   stratum = NULL,
-  min_weight = NULL
+  min_weight = NULL,
+  room = Inf
 ) {
   H <- length(N_h)
   m_h <- pmin(rep(1, H), N_h)
@@ -3029,6 +3146,11 @@ n_alloc.svyplan_prec <- function(
   floor_h <- rep(NA_real_, H)
   if (!is.null(min_n_stratum)) {
     floor_h <- rep_len(min_n_stratum, H)
+    if (.is_common_floor(min_n_stratum)) {
+      by <- step %||% 1
+      largest <- by * floor(pmin(floor(N_h + 1e-9), room) / by + 1e-9)
+      floor_h <- ifelse(largest >= 1, pmin(floor_h, largest), floor_h)
+    }
     has_floor <- !is.na(floor_h)
     hit <- has_floor & floor_h > m_h
     m_h[hit] <- floor_h[hit]
@@ -3153,14 +3275,15 @@ n_alloc.svyplan_prec <- function(
 #'
 #' An element frame under the unit FPC reads the finite-population variance
 #' of the eligible population `N_h * e_h`, so the value moves with the
-#' eligibility rate. A cluster frame and `fpc = "none"` read `p (1 - p)`.
+#' eligibility rate. It is 0 in the strata of one eligible unit, `one_unit`.
+#' A cluster frame and `fpc = "none"` read `p (1 - p)`.
 #' @keywords internal
 #' @noRd
-.alloc_sd_from_p <- function(ph, N_h, e_h, frame, fpc) {
+.alloc_sd_from_p <- function(ph, N_h, e_h, frame, fpc, one_unit) {
   if (.alloc_is_cluster(frame) || identical(fpc, "none")) {
     return(sqrt(ph * (1 - ph)))
   }
-  if (any(N_h * e_h <= 1)) {
+  if (any(N_h * e_h <= 1 & !one_unit)) {
     stop(
       sprintf(
         "'%s' must be greater than 1 in every stratum when the variance is derived from 'p'",
@@ -3169,7 +3292,7 @@ n_alloc.svyplan_prec <- function(
       call. = FALSE
     )
   }
-  sqrt(.bernoulli_var(ph, N_h * e_h))
+  sqrt(ifelse(one_unit, 0, .bernoulli_var(ph, N_h * e_h)))
 }
 
 #' Stratum population in scope, N_h * e_h, or N_h for a frame prepared
@@ -4279,30 +4402,35 @@ n_alloc.svyplan_prec <- function(
   invisible(n)
 }
 
-#' One total per domain, in domain order, or NULL for one overall `n`
+#' One value per domain, in domain order, or NULL for one overall value
+#'
+#' `name` is the argument and `what` its value for one domain, "total" or
+#' "target".
 #' @keywords internal
 #' @noRd
-.alloc_domain_totals <- function(n, prep) {
+.alloc_by_domain <- function(x, prep, name, what) {
   cols <- prep$domain_cols
   values <- if (length(cols) == 1L) as.character(prep$domain_values[[cols]])
-  named <- names(n)
-  if (
-    !is.numeric(n) ||
-      length(n) == 0L ||
-      (length(n) == 1L && !any(named %in% values))
-  ) {
+  named <- names(x)
+  if (length(x) == 0L || (length(x) == 1L && !any(named %in% values))) {
     return(NULL)
   }
   if (length(cols) != 1L) {
     stop(
-      "one total per domain in 'n' requires a single 'domains' column",
+      sprintf(
+        "one %s per domain in '%s' requires a single 'domains' column",
+        what,
+        name
+      ),
       call. = FALSE
     )
   }
   if (is.null(named) || anyNA(named) || !all(nzchar(named))) {
     stop(
       sprintf(
-        "'n' must be one number, or one total per domain named by the levels of '%s'",
+        "'%s' must be one number, or one %s per domain named by the levels of '%s'",
+        name,
+        what,
         cols
       ),
       call. = FALSE
@@ -4312,7 +4440,8 @@ n_alloc.svyplan_prec <- function(
   if (anyDuplicated(named)) {
     stop(
       sprintf(
-        "'n' must name each level of '%s' once. Repeated: %s",
+        "'%s' must name each level of '%s' once. Repeated: %s",
+        name,
         cols,
         quoted(unique(named[duplicated(named)]))
       ),
@@ -4322,7 +4451,12 @@ n_alloc.svyplan_prec <- function(
   unknown <- setdiff(named, values)
   if (length(unknown) > 0L) {
     stop(
-      sprintf("'n' names level(s) not in '%s': %s", cols, quoted(unknown)),
+      sprintf(
+        "'%s' names level(s) not in '%s': %s",
+        name,
+        cols,
+        quoted(unknown)
+      ),
       call. = FALSE
     )
   }
@@ -4330,17 +4464,90 @@ n_alloc.svyplan_prec <- function(
   if (length(absent) > 0L) {
     stop(
       sprintf(
-        "'n' must give a total for every level of '%s'. Missing: %s",
+        "'%s' must give a %s for every level of '%s'. Missing: %s%s",
+        name,
+        what,
         cols,
-        quoted(absent)
+        quoted(absent),
+        if (what == "target") ". NA sets no target" else ""
       ),
       call. = FALSE
     )
   }
-  if (any(!is.finite(n)) || any(n <= 0)) {
+  x[values]
+}
+
+#' One total per domain, in domain order, or NULL for one overall `n`
+#' @keywords internal
+#' @noRd
+.alloc_domain_totals <- function(n, prep) {
+  if (!is.numeric(n)) {
+    return(NULL)
+  }
+  totals <- .alloc_by_domain(n, prep, "n", "total")
+  if (any(!is.finite(totals)) || any(totals <= 0)) {
     stop("the domain totals in 'n' must be positive and finite", call. = FALSE)
   }
-  n[values]
+  totals
+}
+
+#' One precision target per domain, in domain order, or NULL for one target
+#'
+#' `NA` sets no target for its domain.
+#' @keywords internal
+#' @noRd
+.alloc_domain_targets <- function(x, name, prep) {
+  if (!is.numeric(x) && !(is.logical(x) && all(is.na(x)))) {
+    return(NULL)
+  }
+  targets <- .alloc_by_domain(x, prep, name, "target")
+  if (is.null(targets)) {
+    return(NULL)
+  }
+  absent <- is.na(targets) & !is.nan(targets)
+  if (all(absent)) {
+    stop(
+      sprintf("'%s' must give a target for at least one domain", name),
+      call. = FALSE
+    )
+  }
+  if (any(!absent & !(is.finite(targets) & targets > 0))) {
+    stop(
+      sprintf(
+        "the domain targets in '%s' must be positive and finite, or NA",
+        name
+      ),
+      call. = FALSE
+    )
+  }
+  targets
+}
+
+#' The precision target of one domain, for a solver that takes one target
+#'
+#' `cv` and `se` have one value, or one per domain with `Inf` for no target.
+#' A domain without a target gets a standard error above that of any design
+#' of `prep`, the prepared frame of its strata, so its lower bounds hold.
+#' @keywords internal
+#' @noRd
+.alloc_domain_goal <- function(cv, se, d, prep, deff, resp_rate) {
+  one <- function(v) if (length(v) > 1L) v[[d]] else v
+  cv <- one(cv)
+  se <- one(se)
+  if (is.finite(se %||% cv)) {
+    return(list(cv = cv, se = se))
+  }
+  W <- .alloc_scope_N(prep) / sum(.alloc_scope_N(prep))
+  S_h <- pmax(prep$S_h, prep$S_raw_h %||% 0)
+  loose <- 1e3 * sqrt(sum(W^2 * S_h^2 * deff / resp_rate))
+  list(cv = NULL, se = if (isTRUE(loose > 0)) loose else 1)
+}
+
+#' Whether a whole design misses its target, by domain
+#' @keywords internal
+#' @noRd
+.alloc_misses_goal <- function(value, goal) {
+  is.finite(goal) & (!is.finite(value) | value > goal + 1e-8)
 }
 
 #' Evaluate `expr` for one domain, named in its errors and warnings
@@ -4994,11 +5201,20 @@ n_alloc.svyplan_prec <- function(
         next
       }
       idx <- prep$domain_idx[[d]]
+      sub <- .alloc_prep_slice(prep, idx)
+      goal <- .alloc_domain_goal(
+        target_cv,
+        target_se,
+        d,
+        sub,
+        .subset_h(deff, idx),
+        .subset_h(resp_rate, idx)
+      )
       w <- .alloc_whole_cluster(
-        .alloc_prep_slice(prep, idx),
+        sub,
         alloc,
         mode,
-        target_cv,
+        goal$cv,
         budget,
         .subset_h(deff, idx),
         .subset_h(resp_rate, idx),
@@ -5007,7 +5223,7 @@ n_alloc.svyplan_prec <- function(
         b_h[idx],
         max_nodes,
         gap,
-        target_se = target_se
+        target_se = goal$se
       )
       b_h[idx] <- w$b
       searched_a[idx] <- w$a
@@ -5260,7 +5476,7 @@ n_alloc.svyplan_prec <- function(
     )
   }
   if (!is.null(target_se)) {
-    op_se <- .alloc_op_metric(
+    op_se <- .alloc_op_metric_by_domain(
       prep,
       e_h,
       S_op,
@@ -5271,7 +5487,7 @@ n_alloc.svyplan_prec <- function(
       df,
       metric = "se"
     )
-    if (!is.finite(op_se) || op_se > target_se + 1e-8) {
+    if (any(.alloc_misses_goal(op_se, target_se))) {
       stop(
         sprintf(
           "no whole-cluster design found that attains target precision under the integer bounds%s",
@@ -5282,12 +5498,22 @@ n_alloc.svyplan_prec <- function(
     }
     op_cv <- m$cv
   } else if (!is.null(target_cv)) {
-    op_cv <- .alloc_op_cv(prep, e_h, S_op, N_fpc_op, alpha, deff, resp_rate, df)
-    if (!is.finite(op_cv) || op_cv > target_cv + 1e-8) {
+    op_cv <- .alloc_op_metric_by_domain(
+      prep,
+      e_h,
+      S_op,
+      N_fpc_op,
+      alpha,
+      deff,
+      resp_rate,
+      df
+    )
+    missed <- .alloc_misses_goal(op_cv, target_cv)
+    if (any(missed)) {
       stop(
         sprintf(
           "no whole-cluster design found that attains target CV %.4g under the integer bounds%s",
-          target_cv,
+          rep_len(target_cv, length(missed))[missed][1L],
           .alloc_psu_bound_note(prep)
         ),
         call. = FALSE
@@ -5427,6 +5653,18 @@ n_alloc.svyplan_prec <- function(
     for (k in seq_along(groups)) {
       idx <- groups[[k]]
       sub <- if (is.null(domain_search)) prep else .alloc_prep_slice(prep, idx)
+      goal <- if (is.null(domain_search)) {
+        list(cv = target_cv, se = target_se)
+      } else {
+        .alloc_domain_goal(
+          target_cv,
+          target_se,
+          match(names(groups)[k], names(prep$domain_idx)),
+          sub,
+          .subset_h(deff, idx),
+          .subset_h(resp_rate, idx)
+        )
+      }
       ## The takes-first route fields the design its first search proved.
       w <- prep$given_whole
       if (is.null(w)) {
@@ -5439,8 +5677,8 @@ n_alloc.svyplan_prec <- function(
             mode,
             lo_i[idx],
             hi_i[idx],
-            target_cv,
-            target_se,
+            goal$cv,
+            goal$se,
             budget,
             alpha,
             .subset_h(deff, idx),
@@ -5454,7 +5692,7 @@ n_alloc.svyplan_prec <- function(
           sub,
           alloc,
           mode,
-          target_cv,
+          goal$cv,
           budget,
           .subset_h(deff, idx),
           .subset_h(resp_rate, idx),
@@ -5463,7 +5701,7 @@ n_alloc.svyplan_prec <- function(
           b_mat[idx, , drop = FALSE],
           max_nodes,
           gap,
-          target_se = target_se,
+          target_se = goal$se,
           incumbent = inc
         )
       } else {
@@ -5642,7 +5880,7 @@ n_alloc.svyplan_prec <- function(
   )
 
   if (!is.null(target_se)) {
-    op_se <- .alloc_op_metric(
+    op_se <- .alloc_op_metric_by_domain(
       prep,
       e_h,
       S_op,
@@ -5653,7 +5891,7 @@ n_alloc.svyplan_prec <- function(
       df,
       metric = "se"
     )
-    if (!is.finite(op_se) || op_se > target_se + 1e-8) {
+    if (any(.alloc_misses_goal(op_se, target_se))) {
       stop(
         sprintf(
           "no whole-cluster design found that attains target precision under the integer bounds%s",
@@ -5664,12 +5902,22 @@ n_alloc.svyplan_prec <- function(
     }
     op_cv <- m$cv
   } else if (!is.null(target_cv)) {
-    op_cv <- .alloc_op_cv(prep, e_h, S_op, N_fpc_op, alpha, deff, resp_rate, df)
-    if (!is.finite(op_cv) || op_cv > target_cv + 1e-8) {
+    op_cv <- .alloc_op_metric_by_domain(
+      prep,
+      e_h,
+      S_op,
+      N_fpc_op,
+      alpha,
+      deff,
+      resp_rate,
+      df
+    )
+    missed <- .alloc_misses_goal(op_cv, target_cv)
+    if (any(missed)) {
       stop(
         sprintf(
           "no whole-cluster design found that attains target CV %.4g under the integer bounds%s",
-          target_cv,
+          rep_len(target_cv, length(missed))[missed][1L],
           .alloc_psu_bound_note(prep)
         ),
         call. = FALSE
@@ -6410,42 +6658,7 @@ n_alloc.svyplan_prec <- function(
   best
 }
 
-#' The cv of a whole-cluster design, over its domains where it has them
-#' @keywords internal
-#' @noRd
-.alloc_op_cv <- function(
-  prep,
-  e_h,
-  S_op,
-  N_fpc_op,
-  alpha,
-  deff,
-  resp_rate,
-  df
-) {
-  if (length(prep$domain_idx) == 0L) {
-    return(
-      .alloc_metrics(
-        N_h = prep$N_h,
-        N_pop = .alloc_scope_N(prep),
-        S_h = S_op,
-        mean_h = prep$mean_h,
-        n_h = e_h,
-        alpha = alpha,
-        deff = deff,
-        resp_rate = resp_rate,
-        cost_h = prep$cost_h,
-        df = df,
-        N_fpc = N_fpc_op
-      )$cv
-    )
-  }
-  prep_op <- prep
-  prep_op$S_h <- S_op
-  prep_op$N_fpc_h <- N_fpc_op
-  .alloc_domain_cv_max(prep_op, e_h, alpha, deff, resp_rate)
-}
-
+#' The precision of a whole cluster design without domains, "cv" or "se"
 #' @keywords internal
 #' @noRd
 .alloc_op_metric <- function(
@@ -6459,34 +6672,19 @@ n_alloc.svyplan_prec <- function(
   df,
   metric = "cv"
 ) {
-  if (identical(metric, "cv")) {
-    return(.alloc_op_cv(prep, e_h, S_op, N_fpc_op, alpha, deff, resp_rate, df))
-  }
-  if (length(prep$domain_idx) == 0L) {
-    return(
-      .alloc_metrics(
-        N_h = prep$N_h,
-        N_pop = .alloc_scope_N(prep),
-        S_h = S_op,
-        mean_h = prep$mean_h,
-        n_h = e_h,
-        alpha = alpha,
-        deff = deff,
-        resp_rate = resp_rate,
-        cost_h = prep$cost_h,
-        df = df,
-        N_fpc = N_fpc_op
-      )$se
-    )
-  }
-  prep_op <- prep
-  prep_op$S_h <- S_op
-  prep_op$N_fpc_h <- N_fpc_op
-  max(vapply(
-    prep_op$domain_idx,
-    function(idx) .alloc_domain_se(prep_op, e_h, alpha, deff, resp_rate, idx),
-    numeric(1)
-  ))
+  .alloc_metrics(
+    N_h = prep$N_h,
+    N_pop = .alloc_scope_N(prep),
+    S_h = S_op,
+    mean_h = prep$mean_h,
+    n_h = e_h,
+    alpha = alpha,
+    deff = deff,
+    resp_rate = resp_rate,
+    cost_h = prep$cost_h,
+    df = df,
+    N_fpc = N_fpc_op
+  )[[metric]]
 }
 
 #' The operational cv or se of each domain, or of the whole without domains
@@ -6540,7 +6738,7 @@ n_alloc.svyplan_prec <- function(
   }
   repeat {
     now <- metric_at(a_h)
-    miss <- !is.finite(now) | now > goal * (1 + 1e-8)
+    miss <- is.finite(goal) & (!is.finite(now) | now > goal * (1 + 1e-8))
     if (!any(miss)) {
       return(list(a = a_h, ok = TRUE))
     }
@@ -6596,17 +6794,6 @@ n_alloc.svyplan_prec <- function(
   "none"
 }
 
-#' @keywords internal
-#' @noRd
-.alloc_domain_cv_max <- function(prep, n_h, alpha, deff, resp_rate) {
-  cvs <- vapply(
-    prep$domain_idx,
-    function(idx) .alloc_domain_cv(prep, n_h, alpha, deff, resp_rate, idx),
-    numeric(1)
-  )
-  max(cvs)
-}
-
 #' The cv of one domain's estimate under an allocation
 #' @keywords internal
 #' @noRd
@@ -6647,8 +6834,9 @@ n_alloc.svyplan_prec <- function(
 ) {
   n_h <- m_h
   floored <- rep(FALSE, length(prep$domain_idx))
-  goal <- if (!is.null(target_se)) target_se else cv
+  goals <- rep_len(target_se %||% cv, length(prep$domain_idx))
   for (d in seq_along(prep$domain_idx)) {
+    goal <- goals[[d]]
     idx <- prep$domain_idx[[d]]
     val_at <- function(t) {
       n_try <- n_h
@@ -6662,7 +6850,7 @@ n_alloc.svyplan_prec <- function(
     }
     lo <- sum(m_h[idx])
     hi <- sum(M_h[idx])
-    t <- if (val_at(lo) <= goal * (1 + tol)) {
+    t <- if (!is.finite(goal) || val_at(lo) <= goal * (1 + tol)) {
       lo
     } else {
       val_hi <- val_at(hi)

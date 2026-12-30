@@ -468,13 +468,14 @@ effective_n.svyplan_n <- function(
       is.null(frame[["sd"]]) &&
       is.null(frame[["var"]])
   ) {
-    e_h <- .alloc_summary_response_rates(x)$eligibility
+    rates <- .alloc_summary_response_rates(x)
     x$detail$sd <- .alloc_sd_from_p(
       .alloc_check_p(frame$p),
       x$detail$N,
-      e_h,
+      rates$eligibility,
       frame,
-      x$params[["fpc"]]
+      x$params[["fpc"]],
+      .one_eligible_unit(x$detail$N, rates$per_unit, x$params[["fpc"]])
     )
   }
   x

@@ -876,7 +876,8 @@
     N,
     max_weight,
     rep(FALSE, length(N)),
-    min_n_stratum
+    min_n_stratum,
+    room = floor(upper + 1e-9) * take
   )
   out$lower <- pmax(1, ultimate_bounds$m_h / take)
   if (any(out$lower > out$upper + 1e-8)) {
@@ -1148,6 +1149,20 @@
   invisible(NULL)
 }
 
+#' Stop on an empty `domain`, with the value for the whole population
+#' @keywords internal
+#' @noRd
+.stop_empty_domain <- function(what, tbl) {
+  stop(
+    sprintf(
+      "'%s$domain' must contain non-empty values. For the whole population, use \".overall\"%s",
+      what,
+      if ("level" %in% names(tbl)) " with level = NA" else ""
+    ),
+    call. = FALSE
+  )
+}
+
 #' Expand rows naming a domain but no level to every level of that domain
 #' @keywords internal
 #' @noRd
@@ -1157,10 +1172,7 @@
   }
   domain <- as.character(tbl[["domain"]])
   if (anyNA(domain) || any(!nzchar(domain))) {
-    stop(
-      sprintf("'%s$domain' must contain non-empty values", what),
-      call. = FALSE
-    )
+    .stop_empty_domain(what, tbl)
   }
   levels_of <- lapply(domain, function(d) {
     if (d == ".overall") {
@@ -1253,7 +1265,7 @@
     domain <- as.character(objective$domain)
     level <- as.character(objective$level)
     if (anyNA(domain) || any(!nzchar(domain))) {
-      stop("'objective$domain' must contain non-empty values", call. = FALSE)
+      .stop_empty_domain("objective", objective)
     }
     .bethel_check_levels(domain, level, "objective")
   }
@@ -1435,7 +1447,7 @@
     domain <- as.character(targets$domain)
     level <- as.character(targets$level)
     if (anyNA(domain) || any(!nzchar(domain))) {
-      stop("'targets$domain' must contain non-empty values", call. = FALSE)
+      .stop_empty_domain("targets", targets)
     }
     .bethel_check_levels(domain, level, "targets")
   }
@@ -1620,6 +1632,97 @@
   )
 }
 
+#' Indicator values of the measure rows of a joint allocation
+#'
+#' Returns `p`, `mean` and `var` with one value per row, and `has_p`. `N` and
+#' `eligible_per_unit` have one value per row too.
+#' @keywords internal
+#' @noRd
+.joint_measure_values <- function(measures, N, eligible_per_unit, fpc) {
+  mcol <- function(name) {
+    x <- measures[[name]] %||% NA
+    if (is.logical(x) && all(is.na(x))) {
+      return(rep(NA_real_, nrow(measures)))
+    }
+    if (!is.numeric(x)) {
+      stop("measure statistics must be numeric", call. = FALSE)
+    }
+    bad <- is.nan(x)
+    if (any(bad)) {
+      row <- which(bad)[1L]
+      stop(
+        sprintf(
+          "'%s' in 'measures' must be a number or NA, not NaN. Check '%s' in stratum %s",
+          name,
+          measures$name[row],
+          .first_strata(measures$stratum[
+            bad & measures$name == measures$name[row]
+          ])
+        ),
+        call. = FALSE
+      )
+    }
+    x
+  }
+  p <- mcol("p")
+  mean_value <- mcol("mean")
+  var_value <- mcol("var")
+  sd_value <- mcol("sd")
+  has_p <- !is.na(p)
+  has_mean <- !is.na(mean_value)
+  if (any(c("var", "sd") %in% names(measures))) {
+    absent <- has_mean & !has_p & is.na(var_value) & is.na(sd_value)
+    one_unit <- .one_eligible_unit(N, eligible_per_unit, fpc)
+    sd_value[absent & one_unit] <- 0
+    absent <- absent & is.na(sd_value)
+    if (any(absent)) {
+      row <- which(absent)[1L]
+      stop(
+        sprintf(
+          "'measures' must give 'var' or 'sd' with 'mean'. Check '%s' in stratum %s. %s",
+          measures$name[row],
+          .first_strata(
+            measures$stratum[absent & measures$name == measures$name[row]]
+          ),
+          .missing_spread_hint
+        ),
+        call. = FALSE
+      )
+    }
+  }
+  has_var <- !is.na(var_value)
+  has_sd <- !is.na(sd_value)
+  valid_prop <- has_p & !has_mean & !has_var & !has_sd
+  valid_mean <- !has_p & has_mean & xor(has_var, has_sd)
+  if (any(!(valid_prop | valid_mean))) {
+    stop(
+      "each measure row must specify either 'p', or 'mean' and exactly one of 'var'/'sd'",
+      call. = FALSE
+    )
+  }
+  if (any(has_p & (!is.finite(p) | p < 0 | p > 1))) {
+    stop("'p' must contain values in [0, 1]", call. = FALSE)
+  }
+  if (any(has_mean & !is.finite(mean_value))) {
+    stop("'mean' must contain finite values", call. = FALSE)
+  }
+  if (
+    any(has_var & (!is.finite(var_value) | var_value < 0)) ||
+      any(has_sd & (!is.finite(sd_value) | sd_value < 0))
+  ) {
+    stop(
+      "'var' and 'sd' must contain non-negative finite values",
+      call. = FALSE
+    )
+  }
+  list(
+    mean = ifelse(has_p, p, mean_value),
+    var = ifelse(has_p, p * (1 - p), ifelse(has_var, var_value, sd_value^2)),
+    p = p,
+    has_p = has_p
+  )
+}
+
 #' Build a generalized allocation problem
 #' @keywords internal
 #' @noRd
@@ -1771,51 +1874,6 @@
   } else {
     cost <- rep(1, nrow(frame))
   }
-  mcol <- function(name) {
-    if (name %in% names(measures)) {
-      measures[[name]]
-    } else {
-      rep(NA_real_, nrow(measures))
-    }
-  }
-  p <- mcol("p")
-  mean_value <- mcol("mean")
-  var_value <- mcol("var")
-  sd_value <- mcol("sd")
-  for (x in list(p = p, mean = mean_value, var = var_value, sd = sd_value)) {
-    if (!is.numeric(x)) {
-      stop("measure statistics must be numeric", call. = FALSE)
-    }
-  }
-  has_p <- !is.na(p)
-  has_mean <- !is.na(mean_value)
-  has_var <- !is.na(var_value)
-  has_sd <- !is.na(sd_value)
-  valid_prop <- has_p & !has_mean & !has_var & !has_sd
-  valid_mean <- !has_p & has_mean & xor(has_var, has_sd)
-  if (any(!(valid_prop | valid_mean))) {
-    stop(
-      "each measure row must specify either 'p', or 'mean' and exactly one of 'var'/'sd'",
-      call. = FALSE
-    )
-  }
-  if (any(has_p & (!is.finite(p) | p < 0 | p > 1))) {
-    stop("'p' must contain values in [0, 1]", call. = FALSE)
-  }
-  if (any(has_mean & !is.finite(mean_value))) {
-    stop("'mean' must contain finite values", call. = FALSE)
-  }
-  if (
-    any(has_var & (!is.finite(var_value) | var_value < 0)) ||
-      any(has_sd & (!is.finite(sd_value) | sd_value < 0))
-  ) {
-    stop(
-      "'var' and 'sd' must contain non-negative finite values",
-      call. = FALSE
-    )
-  }
-  mean_norm <- ifelse(has_p, p, mean_value)
-  var_norm <- ifelse(has_p, p * (1 - p), ifelse(has_var, var_value, sd_value^2))
   # Each measure row counts its own eligible units, so every variance term
   # below reads N * eligible_per_unit while bounds and weights keep N.
   elig_norm <- .joint_row_value(
@@ -1824,6 +1882,11 @@
     frame,
     eligible_per_unit
   )
+  row_N <- N[match(m_stratum, stratum)]
+  values <- .joint_measure_values(measures, row_N, elig_norm, fpc)
+  mean_norm <- values$mean
+  var_norm <- values$var
+  has_p <- values$has_p
   scope_norm <- .joint_row_value(
     "eligibility_rate",
     measures,
@@ -1837,8 +1900,9 @@
       identical(fpc, "unit") &&
       any(has_p)
   ) {
-    prop_N <- N[match(m_stratum[has_p], stratum)] * yield_norm[has_p]
-    if (any(prop_N <= 1)) {
+    one_unit <- .one_eligible_unit(row_N, elig_norm, fpc)[has_p]
+    prop_N <- row_N[has_p] * yield_norm[has_p]
+    if (any(prop_N <= 1 & !one_unit)) {
       stop(
         sprintf(
           "'%s', the eligible population, must be greater than 1 for element-level proportion measures",
@@ -1853,7 +1917,11 @@
     }
     # The element-level FPC consumes population variance with denominator
     # N - 1, as in prec_prop(). Multistage working variances retain p(1-p).
-    var_norm[has_p] <- .bernoulli_var(p[has_p], prop_N)
+    var_norm[has_p] <- ifelse(
+      one_unit,
+      0,
+      .bernoulli_var(values$p[has_p], prop_N)
+    )
   }
   deff_norm <- .joint_row_value("deff", measures, frame, deff)
   resp_norm <- .joint_row_value("resp_rate", measures, frame, resp_rate)

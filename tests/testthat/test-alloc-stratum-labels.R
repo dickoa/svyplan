@@ -39,7 +39,7 @@ test_that("a repeated stratum name is given with its domain", {
   cases <- list(
     "lower bounds exceed stratum population" = run(
       labels_frame(N = c(2000, 3000, 10, 3200)),
-      min_n_stratum = 20
+      min_n_stratum = rep(20, 4)
     ),
     "'max_n_stratum' caps 'take_all'" = run(
       labels_frame(take_all = third),
@@ -49,7 +49,7 @@ test_that("a repeated stratum name is given with its domain", {
     "'min_n_stratum' exceeds population" = run(
       labels_frame(take_all = third),
       n = 3000,
-      min_n_stratum = 1900
+      min_n_stratum = rep(1900, 4)
     ),
     "'min_weight' caps 'take_all'" = run(
       labels_frame(take_all = third, min_weight = 5),
@@ -112,7 +112,12 @@ test_that("the single-PSU warning names the domain of each stratum", {
 test_that("several domain columns are joined in the order of 'domains'", {
   fr <- labels_frame(N = c(2000, 3000, 10, 3200), zone = c("a", "a", "b", "b"))
   expect_error(
-    n_alloc(fr, domains = c("zone", "province"), n = 100, min_n_stratum = 20),
+    n_alloc(
+      fr,
+      domains = c("zone", "province"),
+      n = 100,
+      min_n_stratum = rep(20, 4)
+    ),
     "for stratum: b/South/Urban$"
   )
 })
@@ -138,12 +143,12 @@ test_that("unique stratum names stay as they are", {
     stratum = c("A", "B", "C", "D")
   )
   expect_error(
-    n_alloc(fr, domains = "province", n = 100, min_n_stratum = 20),
+    n_alloc(fr, domains = "province", n = 100, min_n_stratum = rep(20, 4)),
     "for stratum: C$"
   )
   fr$stratum <- NULL
   expect_error(
-    n_alloc(fr, domains = "province", n = 100, min_n_stratum = 20),
+    n_alloc(fr, domains = "province", n = 100, min_n_stratum = rep(20, 4)),
     "for stratum: 3$"
   )
 })

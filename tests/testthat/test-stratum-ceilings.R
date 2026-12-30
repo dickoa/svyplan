@@ -227,7 +227,7 @@ test_that("a ceiling below a floor, a weight cap or a take-all census is an erro
     "'max_n_stratum' caps 'take_all' stratum 'A'"
   )
   expect_error(
-    n_alloc(take, n = 180, min_n_stratum = 120),
+    n_alloc(take, n = 180, min_n_stratum = rep(120, 3)),
     "'min_n_stratum' exceeds population 'N' on 'take_all' stratum 'A'"
   )
   ## Closed form: B and C share 80 in proportion to N * sd, 3000 to 3600.

@@ -120,15 +120,25 @@ test_that("budget objectives use the corrected proportion variance", {
 })
 
 test_that("undefined finite-population variances of element proportion measures are an error", {
-  frame <- data.frame(stratum = "S", N = 1)
   measures <- data.frame(stratum = "S", name = "y", p = .3)
+  targets <- data.frame(name = "y", cv = .5)
   expect_error(
     n_alloc_joint(
-      frame,
+      data.frame(stratum = "S", N = 2),
       measures = measures,
-      targets = data.frame(name = "y", cv = .5)
+      targets = targets,
+      eligibility_rate = .5
     ),
     "N.*must be greater than 1.*proportion"
+  )
+  ## A population of one unit has no variance to plan for
+  expect_error(
+    n_alloc_joint(
+      data.frame(stratum = "S", N = 1),
+      measures = measures,
+      targets = targets
+    ),
+    "no positive variance"
   )
 })
 

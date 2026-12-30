@@ -406,7 +406,8 @@ prec_alloc_joint.svyplan_alloc_joint <- function(
         take_2_min = p[["take_2_min"]],
         take_2_max = p[["take_2_max"]],
         take_2_step = p[["take_2_step"]],
-        objective_rule = p$objective_rule %||% "sum"
+        objective_rule = p$objective_rule %||% "sum",
+        .room = if (.is_common_floor(p$min_n_stratum)) .freetake_fit_room(p)
       )
       out <- do.call(
         .prec_alloc_freetake,
